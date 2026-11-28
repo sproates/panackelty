@@ -1284,6 +1284,12 @@ static void state_commit_allocations(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "console-io")) {
+        console_write_faults();
+        console_read_faults();
+        puts("console allocation failures: ok");
+        return 0;
+    }
     Value *state_items[80];
     for (size_t i = 0; i < 80; i++) state_items[i] = value_size(i);
     state_fixture = value_sequence(V_ARRAY, state_items, 80);

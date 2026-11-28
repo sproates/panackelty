@@ -256,5 +256,25 @@ main(): Void {
       match processes.convert[Nat](Error(HostError("run","timeout",0)),command) { Ok(_) => "unexpected success", Error(problem) => problem.render() },
       "Cannot run process '/bin/tool' with working directory '/work': the process did not complete within the requested 2000000000 nanoseconds. The process group was stopped and partial output is not returned.")
   ])
+  checks = checks.concat([
+    testing.equal_str("console diagnostic: invalid read limit",
+      ConsoleError(ConsoleOperation.Read(0),ConsoleErrorKind.InvalidReadLimit(),HostError("console_operation","fixture",0)).render(),
+      "Cannot read standard input (requested limit: 0 bytes): the read limit must be from 1 through 65536 bytes. Choose a limit within that range."),
+    testing.equal_str("console diagnostic: oversized output",
+      ConsoleError(ConsoleOperation.Write(),ConsoleErrorKind.OutputTooLarge(),HostError("console_operation","fixture",0)).render(),
+      "Cannot write standard output: the message exceeds 16384 UTF-8 bytes before the optional newline. Write smaller chunks."),
+    testing.equal_str("console diagnostic: closed output",
+      ConsoleError(ConsoleOperation.WriteLine(),ConsoleErrorKind.IOFailure(),HostError("console_operation","fixture",9)).render(),
+      "Cannot write a line to standard output: the host could not complete the I/O operation. Check that the stream is open and available. Host error number: 9."),
+    testing.equal_str("console diagnostic: worker exhaustion",
+      ConsoleError(ConsoleOperation.WriteError(),ConsoleErrorKind.ResourceLimit(),HostError("console_operation","fixture",0)).render(),
+      "Cannot write standard error: a console worker could not be started or all available workers are occupied. Retry after outstanding operations finish."),
+    testing.equal_str("console diagnostic: unsupported host",
+      ConsoleError(ConsoleOperation.WriteErrorLine(),ConsoleErrorKind.UnsupportedHost(),HostError("console_operation","fixture",0)).render(),
+      "Cannot write a line to standard error: this host does not support the console operation."),
+    testing.equal_str("console diagnostic: unknown error",
+      ConsoleError(ConsoleOperation.Read(10),ConsoleErrorKind.OtherFailure(),HostError("console_operation","fixture",71)).render(),
+      "Cannot read standard input (requested limit: 10 bytes): the host returned an unrecognised failure. The native field preserves its details. Host error number: 71.")
+  ])
   if testing.report(checks) > 0 { host.exit(1) }
 }

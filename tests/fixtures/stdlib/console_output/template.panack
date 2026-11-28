@@ -1,0 +1,14 @@
+import stdlib/consoleSUFFIX as console
+pure require(result: Result[Unit,console.ConsoleError]): Unit {
+  match result { Ok(_) => (), Error(_) => { checked = [0][1]; () } }
+}
+EFFECT main(): Unit {
+  require(WAIT console.write("héllo"))
+  require(WAIT console.write(""))
+  require(WAIT console.write_line(" world"))
+  require(WAIT console.write_line(""))
+  require(WAIT console.write_error("error"))
+  require(WAIT console.write_error(""))
+  require(WAIT console.write_error_line(" details"))
+  require(WAIT console.write_error_line(""))
+}

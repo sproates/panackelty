@@ -40,27 +40,13 @@ Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
 The owner selected **stdlib test coverage improvement** as the first alpha.17
 task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
-SCV1 has inventoried all 69 modules for assertion review and identified a
-core-method attribution and namespace-inventory defects. Both candidate fixes
-pass focused inventory, execution and parity checks. The focused collection now includes 33 sessions over 68 modules, reusing ordinary,
-async, State, resource, filesystem, testing-helper and functional tests. Ten UTF-8/byte assertions, 169 direct
-error-contract assertions, three staging-state assertions and four testing-helper assertions close verified gaps.
-HTTP streaming now runs against a local native peer, checking complete response
-bytes, typed failure details and cleanup in both ordinary and async modes.
-A further 32 compatibility assertions cover compiler path/file adapters and legacy
-digest handles; three known-vector assertions strengthen both typed digest variants.
-Exact-environment process tests pass normally but remain explicitly outside source
-collection because instrumentation would violate that environment contract.
-Staging confinement, raw HTTP adapters and routed-server lifecycle now contribute
-asserting sessions. The only module outside collection is the declaration-only
-`runtime/bytecode` re-export. State create/read/update review is complete with passing native cancellation,
-contention and rollback checks plus source/bytecode/cache tests. Process error
-conversion now has 29 additional direct assertions; exact-environment native and
-ordinary/async domain-error suites pass. Six existing filesystem fixture variants now run under coverage, with two added
-overlap assertions in each ordinary/async general fixture. The focused native
-filesystem checks now also run the existing async cancellation and cleanup tests;
-all passed. Module inclusion does not mean every operation has
-executed: the remaining contract review, subprocess/native evidence mapping and
-final validation are outstanding;
-no slice is accepted yet. Success is behavioural, not a percentage target. RM#163 remains planned, and the other
-allocations retain their existing acceptance boundaries.
+The focused development collector runs **37 sessions over 68 modules** in about
+26.6 seconds locally. The remaining module is a declaration-only re-export;
+module inclusion does not mean every operation has executed. Candidate compiler
+fixes correct core-method attribution and namespace inventory. State and console
+diagnostic reviews are complete; targeted assertions and native checks are passing.
+The [inventory](STDLIB_COVERAGE_INVENTORY.md) records remaining operation, boundary,
+native and subprocess evidence gaps. Final validation, integration and report
+publication remain outstanding; no whole slice is accepted yet. Success is
+behavioural, not a percentage target. RM#163 remains planned; other allocations
+retain their existing acceptance boundaries.

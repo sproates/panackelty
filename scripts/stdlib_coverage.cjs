@@ -1,13 +1,15 @@
 'use strict';
 // Focused development collection. This is deliberately not a publishable SC5 report.
 const fs = require('node:fs'), path = require('node:path');
-const {execFileSync} = require('node:child_process');
+const {execFileSync,spawnSync} = require('node:child_process');
 const {regular,sha,readPlan,readSession,sessionRecords,observations,union,totals} = require('./source_coverage.cjs');
 const checkout = path.resolve(__dirname, '..');
 const preparedFixtures = Object.freeze({
   filesystem_general: {argument: '', inputs: [], sources: ['ordinary.panack']},
   filesystem_confined: {argument: 'root', inputs: ['root/file']},
   filesystem_staging: {argument: '', modeDirectory: true, inputs: []},
+  console_input: {argument: null, inputs: []},
+  console_output: {argument: null, inputs: []},
   http_stream: {argument: null, inputs: []},
   cpu_resources: {argument: null, inputs: ['hello.gz','members.gz']},
   domain_errors: {argument: null, inputs: []},
@@ -28,6 +30,8 @@ function validateBatch(manifest, modules) {
     if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
         entry === prepared || (c.entry !== undefined && !entry) || ((c.fixture !== undefined || c.mode !== undefined) && !prepared) || !['exact','unit'].includes(c.assertion) ||
         (c.stdoutFile !== undefined && !outputFile) ||
+        (c.stdinHex !== undefined && (typeof c.stdinHex !== 'string' || !/^(?:[0-9a-f]{2})*$/.test(c.stdinHex))) ||
+        (c.stderr !== undefined && typeof c.stderr !== 'string') ||
         (c.arguments !== undefined && !(c.arguments === 'reserved-http-port' && c.entry === 'packages/http/src/routed_lifecycle_test.panack')) ||
         (c.assertion === 'exact' && ((typeof c.stdout === 'string') === outputFile)) ||
         (c.assertion === 'unit' && (c.stdout !== undefined || c.stdoutFile !== undefined))) throw Error('Invalid stdlib coverage case');
@@ -46,6 +50,9 @@ function assertOutput(c, output, expected = c.stdout) {
     throw Error(`Stdlib assertions failed: ${c.id}`);
   }
 }
+function assertStderr(c,actual) {
+  if(actual !== (c.stderr || '')) throw Error('Stdlib stderr assertions failed: '+c.id);
+}
 function assertComplete(manifest, sessions) {
   if (sessions.length !== manifest.cases.length || new Set(sessions.map(s=>s.id)).size !== sessions.length ||
       manifest.cases.some(c=>!sessions.some(s=>s.id===c.id && s.executions===1))) {
@@ -54,12 +61,13 @@ function assertComplete(manifest, sessions) {
 }
 function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort) {
   const started = Date.now();
-  const run = (args, env={}) => execFileSync(args[0], args.slice(1), {
+  const options = (env={}) => ({
     cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,
     env:{...process.env, PANACKELTY_STDLIB_PATH:path.join(checkout,'src/stdlib'),
       PANACKELTY_BOOTSTRAP_ROOT:checkout, PANACKELTY_COMPILER_PATH:path.resolve(checkout,compilerPath),
       PANACK_COVERAGE_TICKET:'', PANACK_TEST_RUNNER_REPORT:'', ...env}
   });
+  const run = (args,env={}) => execFileSync(args[0],args.slice(1),options(env));
   const modulePaths = () => run(['git','ls-files','--cached','--others','--exclude-standard','src/stdlib']).trim().split('\n').filter(p=>p.endsWith('.panack')).sort();
   const modules = modulePaths();
   const inventoryFile = 'docs/STDLIB_COVERAGE_INVENTORY.json';
@@ -115,15 +123,21 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
       if(!/^[0-9]+$/.test(port) || Number(port)<1 || Number(port)>65535) throw Error('Invalid reserved HTTP port');
       args.push(port);
     }
-    const stdout = run(['./panack-vm','coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args],env);
+    const input=Buffer.from(c.stdinHex || '', 'hex');
+    const execution=spawnSync('./panack-vm',['coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args],{...options(env),input});
+    if(execution.error) throw execution.error;
+    if(execution.status!==0 || execution.signal) throw Error('Stdlib execution failed: '+c.id+'\n'+execution.stderr);
+    const stdout=execution.stdout, stderr=execution.stderr;
+    assertStderr(c,stderr);
     assertOutput(c,stdout,expected);
     fs.writeFileSync(prefix+'.stdout',stdout);
+    fs.writeFileSync(prefix+'.stderr',stderr);
     const session = readSession(directory,[plan],seen);
     groups.push(observations(plan,session.totals[0]));
     sessions.push({id:c.id,entry:c.entry || `<workspace>/${c.fixture}/${c.mode}.panack`,
       arguments:args.map(arg=>path.isAbsolute(arg)?'<workspace>/'+path.relative(work,arg):arg),
       executions:session.executions,nonce:session.nonce,artifact:sha(plan.artifact),inventory:sha(plan.inventory),
-      stdoutHash:sha(Buffer.from(stdout)),records:sessionRecords(directory),elapsedMs:Date.now()-before});
+      stdinHash:sha(input),stderrHash:sha(Buffer.from(stderr)),stdoutHash:sha(Buffer.from(stdout)),records:sessionRecords(directory),elapsedMs:Date.now()-before});
   }
   assertComplete(manifest,sessions);
   const measured = [...new Set(groups.flatMap(group=>group.filter(s=>s.path.startsWith('src/stdlib/')).map(s=>s.path)))].sort();
@@ -154,7 +168,7 @@ async function collect(output,compilerPath) {
   return withPeer(path.join(checkout,'build/vm/http_fixture'),[portFile],portFile,path.join(peer,'peer.log'),
     port=>collectBatch(output,compilerPath,port));
 }
-module.exports={validateBatch,assertOutput,assertComplete,collect};
+module.exports={validateBatch,assertOutput,assertStderr,assertComplete,collect};
 if(require.main===module) {
   const args=process.argv.slice(2);
   if(args.length<1 || args.length>2) throw Error('Usage: node scripts/stdlib_coverage.cjs OUTPUT [COMPILER]');

@@ -360,7 +360,7 @@
         "tests/console.sh",
         "tests/console_input.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "All five operations execute with shared asserting fixtures: exact stdout/stderr, Unicode/empty/newline output, binary bounded input and repeated EOF. Normal suites retain closed descriptors, input bounds and effect rejection. Native cancellation/busy/recovery and allocation-failure suites pass. Actual output-size boundary still needs explicit review.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -398,7 +398,7 @@
         "tests/console.sh",
         "tests/process_async.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "All five operations execute with shared asserting fixtures: exact stdout/stderr, Unicode/empty/newline output, binary bounded input and repeated EOF. Normal suites retain closed descriptors, input bounds and effect rejection. Native cancellation/busy/recovery and allocation-failure suites pass. Actual output-size boundary still needs explicit review.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -421,7 +421,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/domain_errors/template.panack"
       ],
-      "assertionReview": "conversion categories, limits, success and retained context covered by stdlib_error_contracts_unit; selected exact rendering covered; remaining rendering paths still under review",
+      "assertionReview": "Conversion categories and all operation branches reviewed in direct error suite; all seven rendering reasons, all five actions and zero/nonzero native-number suffix checked by exact-message assertions. Native boundary failures remain separate evidence.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",

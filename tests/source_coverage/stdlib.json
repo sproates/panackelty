@@ -283,6 +283,38 @@
       "mode": "async",
       "assertion": "exact",
       "stdout": "staging: ok\n"
+    },
+    {
+      "id": "console-output-ordinary",
+      "fixture": "console_output",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "héllo world\n\n",
+      "stderr": "error details\n\n"
+    },
+    {
+      "id": "console-output-async",
+      "fixture": "console_output",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "héllo world\n\n",
+      "stderr": "error details\n\n"
+    },
+    {
+      "id": "console-input-ordinary",
+      "fixture": "console_input",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "bounded input passed\n",
+      "stdinHex": "616200ff6364"
+    },
+    {
+      "id": "console-input-async",
+      "fixture": "console_input",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "bounded input passed\n",
+      "stdinHex": "616200ff6364"
     }
   ],
   "omitted": [

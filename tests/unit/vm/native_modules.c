@@ -1736,6 +1736,12 @@ int main(int argc, char **argv)
         puts("native process isolation: ok");
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "console-io")) {
+        console_read_contracts();
+        console_write_contracts();
+        puts("native console contracts: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "filesystem-root")) {
         root_read_contracts();
         filesystem_data_limits_are_independent_of_process_limits();

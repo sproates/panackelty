@@ -1,13 +1,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {validateBatch,assertOutput,assertComplete}=require('../../scripts/stdlib_coverage.cjs');
+const {validateBatch,assertOutput,assertStderr,assertComplete}=require('../../scripts/stdlib_coverage.cjs');
 const {checkPolicy}=require('../../scripts/source_coverage_policy.cjs');
 const manifest=JSON.parse(fs.readFileSync('tests/source_coverage/stdlib.json'));
 const modules=JSON.parse(fs.readFileSync('docs/STDLIB_COVERAGE_INVENTORY.json')).modules.map(m=>m.path);
 const copy=()=>structuredClone(manifest);
 test('focused batch covers ordinary, async, State and resources with existing asserting fixtures',()=>{
   validateBatch(manifest,modules);
-  assert.equal(manifest.cases.length,33);
+  assert.equal(manifest.cases.length,37);
   for(const id of ['stdlib-unit','async-stdlib','state-ordinary','state-async','resources-ordinary','resources-async',
     'filesystem-errors-ordinary','filesystem-errors-async','resource-errors-ordinary','resource-errors-async'])
     assert(manifest.cases.some(c=>c.id===id));
@@ -20,7 +20,7 @@ test('focused batch covers ordinary, async, State and resources with existing as
 });
 test('batch scope rejects duplicate, missing and foreign modules and malformed cases',()=>{
   for(const change of [m=>m.modules.push(m.modules[0]),m=>m.modules.push('src/stdlib/missing.panack'),
-    m=>m.modules=[],m=>m.cases.push(m.cases[0]),m=>m.cases=[],m=>m.cases[0].arguments='reserved-http-port',m=>m.cases[0].entry='packages/http/src/unknown.panack',m=>m.cases[0].entry='../elsewhere.panack',
+    m=>m.modules=[],m=>m.cases.push(m.cases[0]),m=>m.cases=[],m=>m.cases[0].stdinHex='0ff',m=>m.cases[0].stdinHex='zz',m=>m.cases[0].stderr=1,m=>m.cases[0].arguments='reserved-http-port',m=>m.cases[0].entry='packages/http/src/unknown.panack',m=>m.cases[0].entry='../elsewhere.panack',
     m=>{m.cases[0].fixture='cpu_resources';m.cases[0].mode='ordinary';},
     m=>{m.cases[0].entry=undefined;m.cases[0].fixture='unreviewed';m.cases[0].mode='ordinary';},
     m=>{m.cases[0].entry=undefined;m.cases[0].fixture='cpu_resources';m.cases[0].mode='missing';},m=>m.cases[1].stdout=undefined,m=>m.cases[0].assertion='ignore',m=>m.cases[1].stdoutFile='tests/other.stdout',
@@ -82,4 +82,11 @@ test('native coverage peer rejects startup failures and invalid ports',async()=>
     const bad='require("fs").writeFileSync(process.argv[1],"70000");setInterval(()=>{},1000);';
     await assert.rejects(withPeer(process.execPath,['-e',bad,port],port,log,never),/Invalid coverage peer port/);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('stderr is exact and unexpected diagnostics fail admission',()=>{
+  assertStderr({id:'quiet'},'');
+  assert.throws(()=>assertStderr({id:'quiet'},'unexpected\n'));
+  assertStderr({id:'console',stderr:'error details\n\n'},'error details\n\n');
+  assert.throws(()=>assertStderr({id:'console',stderr:'error details\n\n'},'error details\n'));
 });

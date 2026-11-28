@@ -40,8 +40,8 @@ Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
 The owner selected **stdlib test coverage improvement** as the first alpha.17
 task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
-The focused development collector runs **42 sessions over 68 modules** in about
-29 seconds locally, including TCP exchange, all three server forms and collection fixtures.
+The focused development collector runs **45 sessions over 68 modules** in about
+35 seconds locally, including TCP servers and routed HTTP requests.
 The remaining module is a declaration-only re-export;
 module inclusion does not mean every operation has executed. Candidate compiler
 fixes correct core-method attribution and namespace inventory. State and canonical console
@@ -49,6 +49,8 @@ operation reviews are complete. The error suite has 192 assertions; console size
 boundaries and native process I/O/fault checks pass. New descendant cleanup checks
 pass for cancellation, timeout and output-limit termination. Native networking
 contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
+A VM fix seals coverage records on explicit exit and graceful HTTP shutdown;
+focused regressions pass, with final full validation still outstanding.
 The [inventory](STDLIB_COVERAGE_INVENTORY.md) records remaining operation, boundary,
 native and subprocess evidence gaps. Final validation, integration and report
 publication remain outstanding; no whole slice is accepted yet. Success is

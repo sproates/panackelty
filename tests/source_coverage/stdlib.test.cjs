@@ -7,10 +7,10 @@ const modules=JSON.parse(fs.readFileSync('docs/STDLIB_COVERAGE_INVENTORY.json'))
 const copy=()=>structuredClone(manifest);
 test('focused batch covers ordinary, async, State and resources with existing asserting fixtures',()=>{
   validateBatch(manifest,modules);
-  assert.equal(manifest.cases.length,42);
+  assert.equal(manifest.cases.length,45);
   for(const id of ['stdlib-unit','async-stdlib','state-ordinary','state-async','resources-ordinary','resources-async',
     'filesystem-errors-ordinary','filesystem-errors-async','resource-errors-ordinary','resource-errors-async',
-    'functional-collections','functional-stdlib','tcp-server-bounded','tcp-server-stream','tcp-server-continuous'])
+    'functional-collections','functional-stdlib','tcp-server-bounded','tcp-server-stream','tcp-server-continuous','http-parser','http-routing-policy','http-routed-requests'])
     assert(manifest.cases.some(c=>c.id===id));
   assert.deepEqual(manifest.omitted.map(c=>c.id),['domain-errors-ordinary','domain-errors-async','testing-process-ordinary','testing-process-async']);
   for(const c of manifest.cases) {
@@ -20,6 +20,10 @@ test('focused batch covers ordinary, async, State and resources with existing as
   }
 });
 test('batch scope rejects duplicate, missing and foreign modules and malformed cases',()=>{
+  for(const change of [c=>delete c.arguments,c=>c.stdinHex='61']) {
+    const m=copy(); change(m.cases.find(c=>c.id==='http-routed-requests'));
+    assert.throws(()=>validateBatch(m,modules));
+  }
   for(const change of [c=>c.mode='ordinary',c=>c.stdinHex='61']) {
     const m=copy(); change(m.cases.find(c=>c.fixture==='tcp_server'));
     assert.throws(()=>validateBatch(m,modules));
@@ -43,8 +47,8 @@ test('assertions require exact output or a successful nonempty unit summary',()=
     'FAIL hidden\ntests: 1, failures: 0\n','tests: 1, failures: 0\nextra\n']) assert.throws(()=>assertOutput(unit,output));
 });
 test('complete-batch admission rejects omitted, duplicate and unexpected child executions',()=>{
-  const good=manifest.cases.map(c=>({id:c.id,executions:c.fixture==='tcp_server'?(c.mode==='stream'?2:3):1}));assertComplete(manifest,good);
-  for(const id of ['tcp-server-bounded','tcp-server-stream','tcp-server-continuous']) {
+  const good=manifest.cases.map(c=>({id:c.id,executions:c.id==='http-routed-requests'?39:c.fixture==='tcp_server'?(c.mode==='stream'?2:3):1}));assertComplete(manifest,good);
+  for(const id of ['tcp-server-bounded','tcp-server-stream','tcp-server-continuous','http-routed-requests']) {
     for(const delta of [-1,1]) assert.throws(()=>assertComplete(manifest,good.map(s=>s.id===id?{...s,executions:s.executions+delta}:s)));
   }
   assert.throws(()=>assertComplete(manifest,good.slice(1)));

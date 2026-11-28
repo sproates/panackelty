@@ -67,13 +67,13 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current forty-two-case batch without compiler self-compilation:
+Run the current forty-five-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
 ```
 
-Build the native peers with `make build/vm/http_fixture build/vm/tcp_client` if absent.
+Build the native peers with `make build/vm/http_fixture build/vm/http_client build/vm/tcp_client` if absent.
 Collection now needs localhost socket access. The collector starts an independent
 native peer on a dynamically allocated port and reaps it on success or failure;
 its executable and source hashes are retained with the other inputs. No public
@@ -83,15 +83,15 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current forty-two-case batch took 28.9 seconds.
+took 12 seconds; the current forty-five-case batch took 34.8 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the forty-two cases and
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the forty-five cases and
 68 included source modules. The remaining module, `runtime/bytecode`, contains
 only a re-export; its nested-execution contract is checked outside this batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
-rejected. TCP fixtures admit exact counts for their handlers/readiness callback;
+rejected. Server fixtures admit exact counts for their handlers/readiness callback;
 Panack child-process collection has not yet been integrated into this pilot.
 
 The JSON report uses a distinct development schema and `publishable: false`.
@@ -195,8 +195,8 @@ not stdlib source coverage or evidence that every native branch executes.
 Seven new Panack assertions preserve HTTP read/close context and TCP operation
 context, including callback ambiguity. The error suite passes 192 assertions.
 Fresh collection passes all 37 sessions over 68 modules in 26.6 seconds locally.
-The remaining HTTP connection/body wrapper
-mapping and complete diagnostic rendering review are still outstanding. Native
+The HTTP connection/body wrapper mapping was addressed below; complete diagnostic
+rendering review remains outstanding. Native
 fault-injection coverage is separate from this successful focused run.
 No product code changed. The selector only exposes existing test groups; the new
 assertions add negligible work to those groups. Public documentation and website
@@ -251,6 +251,45 @@ module is observed. Remaining zero branches and unrelated operation gaps stay
 visible; no whole slice is accepted. The result remains development evidence.
 Changes affect tests and collection only, with no compiler rebuild or website
 change required for this batch. Final full validation remains outstanding.
+
+### Routed HTTP collection and exit finalisation
+
+The existing package `parser_test`, `routed_test` and `routed_socket_test` fixtures
+now run under collection without changing their programs. The socket fixture uses
+the existing native client's 35 table requests and three fragmented-body requests.
+Collection requires the root plus all 38 handler records, exact readiness stdout
+and all eight expected diagnostics. Deliberate handler traps are retained as
+trapped records; no terminal or counter-integrity check is relaxed.
+
+| HTTP runtime operations | Asserting evidence |
+| --- | --- |
+| context, setup_error, invalid_route, register, bytes_slice | Measured routing-policy fixture checks contextual values, duplicate routes/fallbacks, invalid endpoints/routes and response/header/body boundaries. |
+| writer_get_status, writer_get_headers, writer_reject, writer_status, writer_headers, writer_commit | Measured socket fixture checks response status/headers/body, rejected oversized or invalid responses, empty 204/304 responses, missing sends and failures after a committed response. |
+| connection_writer, connection_routes, connection_fallback, connection_admit, connection_invoke | Measured requests check routing, case-sensitive paths, method rejection, body echo and handler failure isolation. |
+| body, body_size, body_append, connection_continue | Measured fixed-length/chunked bodies, fragmented writes, 100-continue, malformed framing and body limits. |
+| listen_ordinary, close, destroy | Socket and existing lifecycle collection cover serving and shutdown; lifecycle assertions retain invalid/repeated operations and port reuse. |
+| listen_contextual | Still unobserved in this batch. The existing `http_package.sh` contextual source/bytecode examples assert responses through this wrapper. The native writer/typed-invocation fixture was rerun and verifies context 42 reaches the handler, but is not a measured invocation of this wrapper. |
+
+All HTTP runtime wrapper functions except `listen_contextual` now execute in the
+development batch. The nine-scenario native writer fixture also passes, including
+header replacement, repeated send/status mutation, invalid responses and retained
+first-response bytes. Existence of these assertions is not complete branch coverage.
+
+This integration exposed a VM coverage lifecycle defect: explicit exit bypassed
+`main`'s final coverage write. Graceful routed HTTP shutdown therefore left all
+handler records but no sealed root record. The explicit-exit path now finalises
+its invocation and any suspended bytecode parents before exiting. Native regressions
+verify root/nested sealing and unchanged exit statuses 0 and 7. A write failure
+still reports incomplete coverage; the reader still rejects missing records.
+The change adds no work during ordinary execution and only walks invocation parents
+at process exit. No compiler rebuild or bytecode-format change was needed.
+
+All 45 collection cases pass over 68 modules in 34.8 seconds locally, including
+the complete HTTP session. The 25 reader/collector regressions and documentation
+checks pass. The native fix still requires the branch's final full validation;
+this is not a published coverage result or completion of the whole programme.
+No website change is needed because public APIs and ordinary program exit statuses
+are unchanged.
 
 ## Reviewed compatibility operations
 

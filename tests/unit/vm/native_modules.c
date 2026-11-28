@@ -1731,6 +1731,11 @@ int main(int argc, char **argv)
         http_writer_artifact(argv[2]);
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "coverage-session")) {
+        coverage_session_contracts();
+        puts("native coverage session contracts: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "network-io")) {
         tcp_contracts();
         tcp_server_contracts();

@@ -348,6 +348,26 @@
       "mode": "continuous",
       "assertion": "exact",
       "stdout": ""
+    },
+    {
+      "id": "http-parser",
+      "entry": "packages/http/src/parser_test.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-routing-policy",
+      "entry": "packages/http/src/routed_test.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-routed-requests",
+      "entry": "packages/http/src/routed_socket_test.panack",
+      "arguments": "reserved-http-port",
+      "assertion": "exact",
+      "stdout": "READY\n\n",
+      "stderr": "handler diagnostic only\nVM trap: index is out of bounds\nVM trap: division by zero\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nHTTP handler returned without sending a response\nfailure after send\n"
     }
   ],
   "omitted": [

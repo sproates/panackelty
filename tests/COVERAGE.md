@@ -1,5 +1,17 @@
 # Specification coverage
 
+## Stdlib coverage development
+
+The [stdlib inventory](../docs/STDLIB_COVERAGE_INVENTORY.md) tracks the current
+assertion review and expanded development collection. It is separate from the
+published report below; final validation and publication remain outstanding.
+
+Native coverage-session regressions now check that explicit exit seals the root
+record, preserves exit status 0 or 7, and seals both nested and parent records
+when nested bytecode exits. This fixes the missing root record found when the
+routed HTTP fixture shut down through the same exit path. Handler records remain
+subject to the reader's existing completeness and counter checks.
+
 ## Source report scope repair — 28 November 2026
 
 The source-coverage scope fixture explicitly imports the canonical `stdlib/process`

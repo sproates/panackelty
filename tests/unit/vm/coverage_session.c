@@ -4,12 +4,14 @@
 #endif
 #include "coverage_session.h"
 #include "tasks.h"
+#include "host.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 #ifndef __wasi__
 #include <dirent.h>
 #include <unistd.h>
+#include <sys/wait.h>
 #endif
 
 #ifndef __wasi__
@@ -85,6 +87,38 @@ void coverage_session_contracts(void)
     assert(result && vm_coverage_entries(vm.coverage, 0) == 1); release(result);
     assert(vm_coverage_run_close(root) && terminal(directory, "0") == 1);
     clean(directory);
+    /* Explicit exit bypasses main's normal finalisation, but must still seal
+     * this invocation and retain the caller's requested process status. */
+    for (size_t status = 0; status <= 7; status += 7) {
+        pid_t pid = fork();
+        assert(pid >= 0);
+        if (!pid) {
+            VMCoverageRun *run = vm_coverage_session_create(directory, 1, artifacts, inventories, &program);
+            assert(run);
+            VM exiting = {.program = &program, .coverage_run = run, .coverage = vm_coverage_run_collector(run)};
+            Value *done = execute(&exiting, &function, NULL);
+            assert(done); release(done);
+            Value *code = value_size(status);
+            if (status) {
+                VMCoverageRun *nested = vm_coverage_child(run, &program, NULL, 0, "nested\n");
+                assert(nested);
+                VM inner = {.program = &program, .resource_parent = &exiting,
+                    .coverage_run = nested, .coverage = vm_coverage_run_collector(nested)};
+                done = execute(&inner, &function, NULL);
+                assert(done); release(done);
+                host_call(&inner, "process_exit", &code);
+            } else host_call(&exiting, "process_exit", &code);
+            _exit(99);
+        }
+        int result_status;
+        assert(waitpid(pid, &result_status, 0) == pid && WIFEXITED(result_status));
+        assert(WEXITSTATUS(result_status) == (int)status && terminal(directory, "0") == 3);
+        if (status) assert(terminal(directory, "0.1") == 3);
+        char closed[1100];
+        snprintf(closed, sizeof(closed), "%s/closed", directory);
+        assert(access(closed, F_OK) == 0);
+        clean(directory);
+    }
     /* Inventory capacity is independent of the bytecode identity bound. */
     FILE *large = fopen(inventory, "wb");
     assert(large && !ftruncate(fileno(large), VM_COVERAGE_MAX_INVENTORY + 1) && !fclose(large));

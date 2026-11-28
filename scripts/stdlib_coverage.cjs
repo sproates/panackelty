@@ -25,16 +25,17 @@ function validateBatch(manifest, modules) {
       manifest.modules.some(p => !modules.includes(p))) throw Error('Invalid stdlib coverage module scope');
   const ids = new Set();
   for (const c of manifest.cases) {
-    const entry = typeof c.entry === 'string' && /^(?:tests\/[a-zA-Z0-9_/.-]+|packages\/http\/src\/routed_lifecycle_test)\.panack$/.test(c.entry) && !c.entry.includes('..');
+    const entry = typeof c.entry === 'string' && /^(?:tests\/[a-zA-Z0-9_/.-]+|packages\/http\/src\/(?:routed_lifecycle_test|routed_test|parser_test|routed_socket_test))\.panack$/.test(c.entry) && !c.entry.includes('..');
     const prepared = Object.hasOwn(preparedFixtures,c.fixture) && (preparedFixtures[c.fixture].modes || ['ordinary','async']).includes(c.mode);
     const outputFile = typeof c.stdoutFile === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.stdout$/.test(c.stdoutFile) && !c.stdoutFile.includes('..');
     if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
         entry === prepared || (c.entry !== undefined && !entry) || ((c.fixture !== undefined || c.mode !== undefined) && !prepared) || !['exact','unit'].includes(c.assertion) ||
         (c.stdoutFile !== undefined && !outputFile) ||
         (c.stdinHex !== undefined && (typeof c.stdinHex !== 'string' || !/^(?:[0-9a-f]{2})*$/.test(c.stdinHex))) ||
-        (c.fixture === 'tcp_server' && c.stdinHex !== undefined && c.stdinHex !== '') ||
+        ((c.fixture === 'tcp_server' || c.entry === 'packages/http/src/routed_socket_test.panack') && c.stdinHex !== undefined && c.stdinHex !== '') ||
+        (c.entry === 'packages/http/src/routed_socket_test.panack' && c.arguments !== 'reserved-http-port') ||
         (c.stderr !== undefined && typeof c.stderr !== 'string') ||
-        (c.arguments !== undefined && !(c.arguments === 'reserved-http-port' && c.entry === 'packages/http/src/routed_lifecycle_test.panack')) ||
+        (c.arguments !== undefined && !(c.arguments === 'reserved-http-port' && ['packages/http/src/routed_lifecycle_test.panack','packages/http/src/routed_socket_test.panack'].includes(c.entry))) ||
         (c.assertion === 'exact' && ((typeof c.stdout === 'string') === outputFile)) ||
         (c.assertion === 'unit' && (c.stdout !== undefined || c.stdoutFile !== undefined))) throw Error('Invalid stdlib coverage case');
     ids.add(c.id);
@@ -56,8 +57,9 @@ function assertStderr(c,actual) {
   if(actual !== (c.stderr || '')) throw Error('Stdlib stderr assertions failed: '+c.id);
 }
 function assertComplete(manifest, sessions) {
-  // Root plus two bounded handlers, one stream handler, or readiness + handler.
-  const count=c=>c.fixture==='tcp_server' ? (c.mode==='stream'?2:3) : 1;
+  // TCP: root plus two bounded handlers, one stream handler, or readiness + handler.
+  // Routed HTTP: root plus 35 table requests and three fragmented-body requests.
+  const count=c=>c.entry==='packages/http/src/routed_socket_test.panack' ? 39 : c.fixture==='tcp_server' ? (c.mode==='stream'?2:3) : 1;
   if (sessions.length !== manifest.cases.length || new Set(sessions.map(s=>s.id)).size !== sessions.length ||
       manifest.cases.some(c=>!sessions.some(s=>s.id===c.id && s.executions===count(c)))) {
     throw Error('Incomplete stdlib batch or unexpected child execution');
@@ -118,7 +120,7 @@ async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', h
     const expected=c.stdoutFile ? regular(path.join(checkout,c.stdoutFile)).toString('utf8') : c.stdout;
     console.log(`Collect: ${c.id}`);
     const before = Date.now();
-    const exportEnv=c.entry==='packages/http/src/routed_lifecycle_test.panack' ? {PANACKELTY_BOOTSTRAP_ROOT:path.join(checkout,'packages/http/src')} : {};
+    const exportEnv=c.entry?.startsWith('packages/http/src/') ? {PANACKELTY_BOOTSTRAP_ROOT:path.join(checkout,'packages/http/src')} : {};
     if (run(['./panack-vm','run',tool,entry,prefix],exportEnv) !== 'plan: wrote\n') throw Error(`Plan export failed: ${c.id}`);
     const plan = readPlan(prefix,entry,checkout,compiler);
     for (const source of plan.sources) remember(source.path);
@@ -136,17 +138,21 @@ async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', h
     }
     const input=Buffer.from(c.stdinHex || '', 'hex');
     const command=['coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args];
-    const execution=c.fixture==='tcp_server' ?
+    const routed=c.entry==='packages/http/src/routed_socket_test.panack';
+    if(routed) { remember('build/vm/http_client'); remember('tests/http_client.c'); }
+    const execution=routed ?
+      await require('./coverage_fixture.cjs').serverExchange('./panack-vm',command,{...options(env),timeout:20000},
+        path.join(checkout,'build/vm/http_client'),[args[0],'routed'],true) : c.fixture==='tcp_server' ?
       await require('./coverage_fixture.cjs').serverExchange('./panack-vm',command,{...options(env),timeout:20000},
         path.join(checkout,'build/vm/tcp_client'),[tcpPort,c.mode==='bounded'?'echo':'stream'],c.mode==='continuous') :
       spawnSync('./panack-vm',command,{...options(env),input});
     if(execution.error) throw execution.error;
     if(execution.status!==0 || execution.signal) throw Error('Stdlib execution failed: '+c.id+'\n'+execution.stderr);
     const stdout=execution.stdout, stderr=execution.stderr;
-    assertStderr(c,stderr);
-    assertOutput(c,stdout,expected);
     fs.writeFileSync(prefix+'.stdout',stdout);
     fs.writeFileSync(prefix+'.stderr',stderr);
+    assertStderr(c,stderr);
+    assertOutput(c,stdout,expected);
     const session = readSession(directory,[plan],seen);
     groups.push(observations(plan,session.totals[0]));
     sessions.push({id:c.id,entry:c.entry || `<workspace>/${c.fixture}/${c.mode}.panack`,

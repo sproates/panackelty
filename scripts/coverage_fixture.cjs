@@ -63,7 +63,7 @@ async function serverExchange(executable,args,options,client,clientArgs,continuo
   try {
     peer=start(client,clientArgs);
     const result=await peer.done;
-    if(result.stdout || result.stderr) throw Error('Unexpected TCP peer output');
+    if(result.stdout || result.stderr) throw Error('Unexpected network peer output');
     if(continuous) server.child.kill('SIGTERM');
     return await server.done;
   } finally {

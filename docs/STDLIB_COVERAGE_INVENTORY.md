@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current nineteen-case batch without compiler self-compilation:
+Run the current twenty-two-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -76,11 +76,11 @@ node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/can
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current nineteen-case batch took 18.5 seconds.
+took 12 seconds; the current twenty-two-case batch took 19.7 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the nineteen cases and
-51 included source modules. The other 18 modules are explicitly unmeasured in this
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-two cases and
+59 included source modules. The other 10 modules are explicitly unmeasured in this
 batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
@@ -97,7 +97,7 @@ published baseline; their percentages must not be compared as identical scope.
 | `encoding_values` | UTF-8 classification, offsets, byte/path methods and exact output. | Checked decoder and rendering measured; the five previously untested error-rendering branches now execute. Bounds/decode trap cases remain in the normal shell test, outside this successful-session batch. |
 | `async_stdlib` | Sleep bounds, duration conversion, present/empty/missing environment values, argument forwarding, monotonic clock reads and stdout. | Existing async assertions execute under coverage. Effect-rejection cases remain in the normal shell test. |
 | State ordinary/async/captures/recursive fixtures | Retained updates and reads, aliases versus distinct cells, captured cell state, generic payload recursion. | All three ordinary and three async wrapper functions execute. Recursive fixture is a successful-execution check; cancellation, contention, rejection and native behaviour need their separate existing tests reviewed. |
-| Error contract unit suite | 53 assertions for digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
+| Error contract unit suite | 140 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
 | Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
 | Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
 | Testing filesystem/reporting ordinary/async | Workspace creation, sorted directory discovery, refusal to remove nonempty directories, cleanup and exact reporting output. | Four new assertions cover empty discovery, file-versus-directory errors and empty reporting. Subprocess assertions run in the full normal suite, but the measured selection explicitly excludes them. Imported process modules remain in the denominator; inclusion is not evidence their operations executed. |
@@ -127,6 +127,33 @@ No VM behaviour, process environment or coverage completeness rule was changed t
 admit them. Direct console/timer error-contract tests supply narrower measured
 evidence; they do not replace process execution tests. This limitation needs an
 explicit collection design or retained measurement exclusion before SCV2 closes.
+
+## Reviewed networking contracts
+
+The new error-contract cases check conversion directly. They do not manufacture
+DNS, TLS or socket failures and call them native test evidence.
+
+| Public operations | Asserting evidence | Remaining work |
+| --- | --- | --- |
+| HTTP errors: `convert` | All 18 recognised native categories, both exact text and newline-delimited native details; each category rejects a similar prefix. Operation, native detail and empty-byte success are preserved. Existing host-runtime cases cover unknown text. | No remaining classification category gap found; native causes remain the transport tests' responsibility. |
+| HTTP errors: `render` | Exact incomplete-response warning added; TLS details and invalid arguments are checked by `http_stream_errors.sh`. | Audit remaining action/reason combinations before marking rendering complete. |
+| TCP errors: `convert` | All 24 recognised native texts mapped to expected categories and retained exchange context. Continuous-service callback text cannot impersonate a bind failure. Existing host-runtime cases cover unknown text and successful conversion. | Other operation contexts and all rendering categories still need review. |
+| TCP errors: `configuration`, `outcomes` | Zero-valued success, duration failure details, empty outcomes, mixed success/failure ordering, callback/native ambiguity and outer server failure. | These are wrapper assertions, not cancellation or socket-lifecycle evidence. |
+| TCP errors: `render` | Exact exchange context, duration/limit and unsafe-retry warning. | Remaining action/reason combinations need review. |
+| TCP async: `exchange`, `serve_bounded`, `serve_stream`, `serve` | Shared `tcp_limits.panack` exercises negative, zero, sub-millisecond and excessive durations, valid boundary durations and invalid-address errors. Existing `tcp_canonical.sh` also checks real loopback exchange and all three server forms in source and bytecode. | The limit fixture is measured; peer-backed success paths still need collection integration. `read_chunk` success remains in the streaming-peer tests. |
+
+Native cancellation/lifecycle assertions already exist in
+`tests/unit/vm/http.c`, `tests/unit/vm/tcp.c` and
+`tests/unit/vm/tcp_server.c`. Their existence is recorded here, not counted as a
+fresh execution or proof of complete native coverage. This batch adds 87 network
+error-contract assertions and reuses the prelude and async-await functional
+fixtures with their saved expected output. The prelude has declarations only;
+its presence does not imply executable lines needing hits.
+
+The 140-assertion error suite, 22-session collection, collector regression tests
+and documentation checks passed. The full TCP canonical suite passed against
+local peers in source and saved-bytecode modes, including callback error
+preservation. The extracted duration fixture is byte-identical to its original.
 
 ## Module accounting
 

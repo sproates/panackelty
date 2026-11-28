@@ -742,7 +742,7 @@
         "tests/unit/harness/compiler_shared.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/environment/async.panack",
@@ -1731,8 +1731,8 @@
         "tests/http_stream_errors.sh",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Classification and context retention reviewed in stdlib_error_contracts_unit; rendering review remains partial. See networking contract table in STDLIB_COVERAGE_INVENTORY.md. Native behaviour requires separate loopback/cancellation tests.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/network/tcp/async.panack",
@@ -1772,7 +1772,7 @@
         "tests/tcp_canonical.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/network/tcp/errors.panack",
@@ -1800,8 +1800,8 @@
       "directTestConsumers": [
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Classification and context retention reviewed in stdlib_error_contracts_unit; rendering review remains partial. See networking contract table in STDLIB_COVERAGE_INVENTORY.md. Native behaviour requires separate loopback/cancellation tests.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/package_filesystem.panack",
@@ -1946,7 +1946,7 @@
         "tests/source_coverage/scope.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/process.panack",
@@ -2207,7 +2207,7 @@
         "tests/tcp_serve.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/tcp_service.panack",
@@ -2222,7 +2222,7 @@
       "imports": [],
       "directTestConsumers": [],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing.panack",
@@ -2476,7 +2476,7 @@
         "tests/namespace_seed.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing_commands.panack",

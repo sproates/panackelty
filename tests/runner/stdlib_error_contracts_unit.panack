@@ -1,3 +1,7 @@
+import stdlib/network/http_stream/errors as http
+import stdlib/network/http_stream/errors::{HttpStreamOperation, HttpStreamErrorKind, HttpStreamError}
+import stdlib/network/tcp/errors as tcp
+import stdlib/network/tcp/errors::{TcpOperation, TcpErrorKind, TcpError}
 import stdlib/testing as testing
 import stdlib/testing::{TestResult}
 import stdlib/host as host
@@ -14,6 +18,8 @@ import stdlib/compression/gzip/errors::{GzipError, GzipErrorKind, GzipOperation}
 
 // Exercise error contracts without making the host exhaust resources or fail
 // OpenSSL/zlib initialization. Native failure injection remains separate.
+record HttpCase { native: Str, kind: HttpStreamErrorKind }
+record TcpCase { native: Str, kind: TcpErrorKind }
 record DigestCase { code: Str, operation: Sha256Operation, kind: Sha256ErrorKind }
 record GzipCase { code: Str, operation: GzipOperation, kind: GzipErrorKind }
 record TimerCase { code: Str, kind: SleepErrorKind }
@@ -111,6 +117,88 @@ main(): Void {
     testing.equal_str("console busy explains recovery",
       ConsoleError(ConsoleOperation.Read(10),ConsoleErrorKind.ReadBusy(),HostError("console_read","busy",0)).render(),
       "Cannot read standard input (requested limit: 10 bytes): another read of standard input is still outstanding. Wait for that read to finish before starting another.")
+  ])
+  // HTTP accepts a native detail line, but never a merely similar prefix.
+  for item in [
+    HttpCase("invalid HTTP transport arguments", HttpStreamErrorKind.InvalidArguments()),
+    HttpCase("HTTP transport timed out", HttpStreamErrorKind.TimedOut()),
+    HttpCase("HTTP DNS failed", HttpStreamErrorKind.NameResolutionFailed()),
+    HttpCase("HTTP TLS verification failed", HttpStreamErrorKind.TlsVerificationFailed()),
+    HttpCase("HTTP TLS failed", HttpStreamErrorKind.TlsFailed()),
+    HttpCase("HTTP connection failed", HttpStreamErrorKind.ConnectionFailed()),
+    HttpCase("HTTP transport write failed", HttpStreamErrorKind.WriteFailed()),
+    HttpCase("HTTP transport read failed", HttpStreamErrorKind.ReadFailed()),
+    HttpCase("HTTP response limit exceeded", HttpStreamErrorKind.ResponseLimitExceeded()),
+    HttpCase("invalid HTTP stream handle", HttpStreamErrorKind.InvalidStream()),
+    HttpCase("HTTP stream read is already in progress", HttpStreamErrorKind.ReadBusy()),
+    HttpCase("HTTP stream resource limit exceeded", HttpStreamErrorKind.ResourceLimit()),
+    HttpCase("HTTP transport is unavailable on this host", HttpStreamErrorKind.Unavailable()),
+    HttpCase("HTTP asynchronous DNS is unavailable", HttpStreamErrorKind.ResolverUnavailable()),
+    HttpCase("HTTP transport clock failed", HttpStreamErrorKind.ClockFailed()),
+    HttpCase("HTTP transport initialization failed", HttpStreamErrorKind.InitializationFailed()),
+    HttpCase("HTTP transport polling failed", HttpStreamErrorKind.PollingFailed()),
+    HttpCase("HTTP stream invocation has ended", HttpStreamErrorKind.InvocationEnded())
+  ] {
+    operation = HttpStreamOperation.Open("example.invalid",443,true,1024,time.seconds(2))
+    for detail in [item.native, item.native + "\ntransport detail"] {
+      checks = checks.append(testing.expect("HTTP category and native details: " + detail,
+        http.convert[Nat](Error(detail),operation) == Error(HttpStreamError(operation,item.kind,detail)),
+        "category, operation or native details changed"))
+    }
+    near = item.native + " unexpectedly"
+    checks = checks.append(testing.expect("HTTP rejects a similar prefix: " + item.native,
+      http.convert[Nat](Error(near),operation) == Error(HttpStreamError(operation,HttpStreamErrorKind.OtherFailure(),near)),
+      "unknown failure was misclassified"))
+  }
+  for item in [
+    TcpCase("invalid TCP arguments", TcpErrorKind.InvalidArguments()),
+    TcpCase("invalid TCP server arguments", TcpErrorKind.InvalidArguments()),
+    TcpCase("invalid IPv4 address", TcpErrorKind.InvalidAddress()),
+    TcpCase("TCP timed out", TcpErrorKind.TimedOut()),
+    TcpCase("TCP connect failed", TcpErrorKind.ConnectFailed()),
+    TcpCase("TCP socket failed", TcpErrorKind.SocketFailed()),
+    TcpCase("TCP server socket failed", TcpErrorKind.SocketFailed()),
+    TcpCase("TCP server bind failed", TcpErrorKind.BindFailed()),
+    TcpCase("TCP server listen failed", TcpErrorKind.ListenFailed()),
+    TcpCase("TCP server accept failed", TcpErrorKind.AcceptFailed()),
+    TcpCase("TCP read failed", TcpErrorKind.ReadFailed()),
+    TcpCase("TCP client read failed", TcpErrorKind.ReadFailed()),
+    TcpCase("TCP write failed", TcpErrorKind.WriteFailed()),
+    TcpCase("TCP shutdown failed", TcpErrorKind.ShutdownFailed()),
+    TcpCase("TCP peer closed before request completed", TcpErrorKind.PeerClosed()),
+    TcpCase("TCP response limit exceeded", TcpErrorKind.ResponseLimitExceeded()),
+    TcpCase("TCP request limit exceeded", TcpErrorKind.RequestLimitExceeded()),
+    TcpCase("TCP clock failed", TcpErrorKind.ClockFailed()),
+    TcpCase("TCP server clock failed", TcpErrorKind.ClockFailed()),
+    TcpCase("TCP poll failed", TcpErrorKind.PollFailed()),
+    TcpCase("TCP server poll failed", TcpErrorKind.PollFailed()),
+    TcpCase("TCP server listener failed", TcpErrorKind.PollFailed()),
+    TcpCase("TCP is unavailable on this host", TcpErrorKind.Unavailable()),
+    TcpCase("TCP server is unavailable on this host", TcpErrorKind.Unavailable())
+  ] {
+    operation = TcpOperation.Exchange("127.0.0.1",1234,time.seconds(2),1024)
+    checks = checks.append(testing.expect("TCP category and native details: " + item.native,
+      tcp.convert[Nat](Error(item.native),operation) == Error(TcpError(operation,item.kind,item.native)),
+      "category, operation or native details changed"))
+  }
+  checks = checks.concat([
+    testing.expect("HTTP success preserves empty bytes", http.convert[Bytes](Ok(bytes()),HttpStreamOperation.Close()) == Ok(bytes()), "success changed"),
+    testing.expect("TCP configuration preserves zero", tcp.configuration[Nat](Ok(0),TcpOperation.ReadChunk(0)) == Ok(0), "success changed"),
+    testing.expect("TCP configuration retains duration failure", tcp.configuration[Nat](Error("timeout exceeds range"),TcpOperation.ReadChunk(7)) ==
+      Error(TcpError(TcpOperation.ReadChunk(7),TcpErrorKind.InvalidDuration(),"timeout exceeds range")), "configuration detail lost"),
+    testing.expect("TCP service callback cannot impersonate bind failure", tcp.convert[Nat](Error("TCP server bind failed"),TcpOperation.Serve("127.0.0.1",1234)) ==
+      Error(TcpError(TcpOperation.Serve("127.0.0.1",1234),TcpErrorKind.ServiceOrCallbackFailure(),"TCP server bind failed")), "ambiguous callback attributed to host"),
+    testing.expect("TCP outcomes preserve empty batch", tcp.outcomes(Ok([]),TcpOperation.ServeBounded("127.0.0.1",1234)) == Ok([]), "empty outcomes changed"),
+    testing.expect("TCP outcomes preserve order and callback failure", tcp.outcomes(Ok([Ok(()),Error("TCP timed out"),Ok(())]),TcpOperation.ServeStream("127.0.0.1",1234)) ==
+      Ok([Ok(()),Error(TcpError(TcpOperation.ClientOutcome(),TcpErrorKind.ClientFailure(),"TCP timed out")),Ok(())]), "outcomes lost order or misclassified callback"),
+    testing.expect("TCP outcomes preserve outer failure", tcp.outcomes(Error("TCP server bind failed"),TcpOperation.ServeBounded("127.0.0.1",1234)) ==
+      Error(TcpError(TcpOperation.ServeBounded("127.0.0.1",1234),TcpErrorKind.BindFailed(),"TCP server bind failed")), "outer failure changed"),
+    testing.equal_str("HTTP read failure warns about incomplete response",
+      HttpStreamError(HttpStreamOperation.Read(),HttpStreamErrorKind.ReadFailed(),"native detail").render(),
+      "Cannot read the HTTP stream: reading the response failed. The response may be incomplete; the native details describe the failure.\nNative details: native detail"),
+    testing.equal_str("TCP write failure warns against unsafe retry",
+      TcpError(TcpOperation.Exchange("127.0.0.1",1234,time.seconds(2),1024),TcpErrorKind.WriteFailed(),"native detail").render(),
+      "Cannot exchange TCP bytes with '127.0.0.1:1234' (timeout: 2000000000 nanoseconds, response limit: 1024 bytes): sending bytes failed. Some bytes may already have been sent; do not assume retrying is safe.\nDetails: native detail")
   ])
   if testing.report(checks) > 0 { host.exit(1) }
 }

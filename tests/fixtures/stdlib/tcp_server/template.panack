@@ -1,0 +1,7 @@
+import stdlib/network/tcp/async as tcp
+import stdlib/time as time
+pure expect(ok: Bool): Unit { n = [0][if ok { 0 } else { 1 }]; () }
+async reply(data: Bytes): Result[Bytes,Str] { Ok(data) }
+async worker(limit: Nat): Result[Bytes,Str] { match await tcp.read_chunk(limit) { Ok(data) => Ok(data), Error(problem) => Error(problem.native) } }
+async ready(info: tcp.TcpServiceReady): Result[Unit,Str] { expect(info.port == PORT); Ok(()) }
+async main(): Unit { SERVER_CALL; () }

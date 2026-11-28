@@ -67,13 +67,13 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current thirty-nine-case batch without compiler self-compilation:
+Run the current forty-two-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
 ```
 
-Build the native HTTP fixture with `make build/vm/http_fixture` if it is absent.
+Build the native peers with `make build/vm/http_fixture build/vm/tcp_client` if absent.
 Collection now needs localhost socket access. The collector starts an independent
 native peer on a dynamically allocated port and reaps it on success or failure;
 its executable and source hashes are retained with the other inputs. No public
@@ -83,15 +83,16 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current thirty-nine-case batch took 30.0 seconds.
+took 12 seconds; the current forty-two-case batch took 28.9 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the thirty-nine cases and
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the forty-two cases and
 68 included source modules. The remaining module, `runtime/bytecode`, contains
 only a re-export; its nested-execution contract is checked outside this batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
-rejected: Panack child-process collection has not yet been integrated into this pilot.
+rejected. TCP fixtures admit exact counts for their handlers/readiness callback;
+Panack child-process collection has not yet been integrated into this pilot.
 
 The JSON report uses a distinct development schema and `publishable: false`.
 It cannot pass the existing publication gate. Raw plans, sessions and stdout remain
@@ -148,7 +149,7 @@ DNS, TLS or socket failures and call them native test evidence.
 | TCP errors: `convert` | All 24 recognised native texts mapped to expected categories and retained exchange context. Bounded/streaming server and read-chunk contexts are preserved. Identical native text remains ambiguous for continuous-service and client callbacks. Existing host-runtime cases cover unknown text and successful conversion. | Remaining rendering categories still need review. |
 | TCP errors: `configuration`, `outcomes` | Zero-valued success, duration failure details, empty outcomes, mixed success/failure ordering, callback/native ambiguity and outer server failure. | These are wrapper assertions, not cancellation or socket-lifecycle evidence. |
 | TCP errors: `render` | Exact exchange context, duration/limit and unsafe-retry warning. | Remaining action/reason combinations need review. |
-| TCP async: `exchange`, `serve_bounded`, `serve_stream`, `serve` | Shared `tcp_limits.panack` exercises negative, zero, sub-millisecond and excessive durations, valid boundary durations and invalid-address errors. Existing `tcp_canonical.sh` also checks real loopback exchange and all three server forms in source and bytecode. | The limit fixture and successful peer-backed exchange are measured. Server success paths and `read_chunk` success remain in the streaming-peer tests outside collection. |
+| TCP async: `exchange`, `serve_bounded`, `serve_stream`, `serve`, `read_chunk` | Shared `tcp_limits.panack` exercises negative, zero, sub-millisecond and excessive durations, valid boundary durations and invalid-address errors. Existing `tcp_canonical.sh` checks real loopback exchange and all three server forms in source and bytecode. | Limit, exchange and all three server success fixtures are measured, including streaming reads and continuous-service readiness. All TCP wrapper functions execute; this is not complete branch coverage. |
 
 Native cancellation/lifecycle assertions already exist in
 `tests/unit/vm/http.c`, `tests/unit/vm/tcp.c` and
@@ -194,7 +195,7 @@ not stdlib source coverage or evidence that every native branch executes.
 Seven new Panack assertions preserve HTTP read/close context and TCP operation
 context, including callback ambiguity. The error suite passes 192 assertions.
 Fresh collection passes all 37 sessions over 68 modules in 26.6 seconds locally.
-Peer-backed TCP server source collection, the remaining HTTP connection/body wrapper
+The remaining HTTP connection/body wrapper
 mapping and complete diagnostic rendering review are still outstanding. Native
 fault-injection coverage is separate from this successful focused run.
 No product code changed. The selector only exposes existing test groups; the new
@@ -221,7 +222,35 @@ assertions, not newly implemented collection behaviour.
 
 The expanded 39-session batch passes over the same 68 modules in 30.0 seconds
 locally. All eight collector regression groups pass. No product code or website
-claims changed. Remaining server collection and operation-review gaps stay open.
+claims changed. Server collection was addressed in the following batch; other
+operation-review gaps stay open.
+
+### TCP server collection
+
+Bounded, streaming and continuous fixtures now share one template and preparation
+script between `tcp_canonical.sh` and coverage. Their existing assertions and
+independent native client are retained: concurrent binary/empty requests, streaming
+response before client EOF, and the continuous service summary/readiness port.
+The complete normal source/bytecode suite passes after extraction.
+
+Collection requires exactly three execution records for bounded serving, two for
+streaming, and three for continuous serving. These comprise the root and its
+expected handlers/readiness callback. Missing or extra records fail admission.
+The reader now recognises the existing VM `server-ready` child kind; a regression
+checks acceptance with complete records, rejects it as a root kind, rejects an
+unknown child kind and rejects a missing child record. No VM format changed.
+
+The server/client runner enforces deadlines, checks client exit and output, sends
+SIGTERM for normal continuous-service shutdown, and reaps both children on every
+exit path. Tests cover finite/continuous success, client failure, unexpected client
+output and server timeout. All 25 reader/collector regression tests pass.
+
+Fresh collection passes 42 sessions over 68 modules in 28.9 seconds locally.
+Every function in the canonical TCP wrapper, retained TCP adapters and TCP error
+module is observed. Remaining zero branches and unrelated operation gaps stay
+visible; no whole slice is accepted. The result remains development evidence.
+Changes affect tests and collection only, with no compiler rebuild or website
+change required for this batch. Final full validation remains outstanding.
 
 ## Reviewed compatibility operations
 

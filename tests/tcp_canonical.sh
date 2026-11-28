@@ -47,25 +47,10 @@ SOURCE
 wait_server
 for mode in bounded stream continuous; do
   port=$("$client" port)
-  call='result = await tcp.serve_bounded("127.0.0.1", PORT, @reply, tcp.TcpServerLimits(2,2,32768,32768,time.seconds(3),time.seconds(10),time.seconds(1))); match result { Ok(reports) => expect(reports == [Ok(()),Ok(())]), Error(_) => expect(false) }'
-  client_mode=echo
-  if [ "$mode" = stream ]; then
-    call='result = await tcp.serve_stream("127.0.0.1",PORT,@worker,64,tcp.TcpServerLimits(1,1,256,256,time.seconds(3),time.seconds(10),time.seconds(1))); match result { Ok(reports) => expect(reports == [Ok(())]), Error(_) => expect(false) }'
-    client_mode=stream
-  elif [ "$mode" = continuous ]; then
-    call='result = await tcp.serve("127.0.0.1",PORT,@worker,64,tcp.TcpServiceLimits(1,256,256,time.seconds(3),time.seconds(1)),@ready); match result { Ok(summary) => expect(summary.accepted == 1 && summary.succeeded == 1), Error(_) => expect(false) }'
-    client_mode=stream
-  fi
-  cat > "$work/template.panack" <<SOURCE
-import stdlib/network/tcp/async as tcp
-import stdlib/time as time
-pure expect(ok: Bool): Unit { n = [0][if ok { 0 } else { 1 }]; () }
-async reply(data: Bytes): Result[Bytes,Str] { Ok(data) }
-async worker(limit: Nat): Result[Bytes,Str] { match await tcp.read_chunk(limit) { Ok(data) => Ok(data), Error(problem) => Error(problem.native) } }
-async ready(info: tcp.TcpServiceReady): Result[Unit,Str] { expect(info.port == PORT); Ok(()) }
-async main(): Unit { $call; () }
-SOURCE
-  sed "s/PORT/$port/g" "$work/template.panack" > "$work/server.panack"
+  sh tests/fixtures/stdlib/tcp_server/prepare.sh "$work" "$port"
+  client_mode=stream
+  if [ "$mode" = bounded ]; then client_mode=echo; fi
+  cp "$work/$mode.panack" "$work/server.panack"
   "$command" compile "$work/server.panack" -o "$work/server.bc" > /dev/null
   for extension in panack bc; do
     "$command" run "$work/server.$extension" > "$work/stdout" 2> "$work/stderr" &

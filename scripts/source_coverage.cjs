@@ -160,7 +160,7 @@ function readSession(directory, plans, seen) {
     if (id.length >= 192 || !/^0(?:\.[1-9][0-9]*)*$/.test(id) || (id !== '0' && !ids.includes(id.slice(0,id.lastIndexOf('.'))))) fail('Invalid execution ID');
     for (const prefix of ['expect-','claim-','raw-']) expected.add(prefix + id);
     const kind = regular(path.join(directory,'expect-'+id),16).toString();
-    if (id === '0' ? kind !== 'root\n' : !['nested\n','task\n','server\n','process\n'].includes(kind)) fail('Invalid admission kind');
+    if (id === '0' ? kind !== 'root\n' : !['nested\n','task\n','server\n','server-ready\n','process\n'].includes(kind)) fail('Invalid admission kind');
     if (!regular(path.join(directory,'claim-'+id),16).equals(Buffer.from('claimed\n'))) fail('Missing claim');
     const data = regular(path.join(directory,'raw-'+id), MAX_CONTAINER); bytes += data.length;
     const r = new Reader(data); r.magic('PANACKEXEC1\n');

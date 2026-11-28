@@ -327,6 +327,27 @@
       "assertion": "exact",
       "stdout": "bounded input passed\n",
       "stdinHex": "616200ff6364"
+    },
+    {
+      "id": "tcp-server-bounded",
+      "fixture": "tcp_server",
+      "mode": "bounded",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "tcp-server-stream",
+      "fixture": "tcp_server",
+      "mode": "stream",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "tcp-server-continuous",
+      "fixture": "tcp_server",
+      "mode": "continuous",
+      "assertion": "exact",
+      "stdout": ""
     }
   ],
   "omitted": [

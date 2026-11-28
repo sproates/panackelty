@@ -136,3 +136,24 @@ test('session record hashes reject linked files and keep metadata bounded',t=>{
   fs.truncateSync(path.join(root,'closed'),16*1024*1024+1);
   assert.throws(()=>sessionRecords(root),/oversized/);
 });
+
+test('server readiness admission requires a complete bound child record',t=>{
+  const root=fixture(t);session(root);
+  const nonce=Buffer.alloc(16,1);
+  const record=(id,children)=>Buffer.concat([Buffer.from('PANACKEXEC1\n'),nonce,blob(Buffer.from(id)),u32(0),u32(children),raw()]);
+  const parent=record('0',1),child=record('0.1',0);
+  fs.writeFileSync(path.join(root,'raw-0'),parent);
+  fs.writeFileSync(path.join(root,'raw-0.1'),child);
+  fs.writeFileSync(path.join(root,'expect-0.1'),'server-ready\n');
+  fs.writeFileSync(path.join(root,'claim-0.1'),'claimed\n');
+  fs.writeFileSync(path.join(root,'budget'),Buffer.concat([u32(2),u32(parent.length+child.length)]));
+  assert.equal(readSession(root,[plan],new Set()).executions,2);
+  fs.writeFileSync(path.join(root,'expect-0.1'),'unknown-ready\n');
+  assert.throws(()=>readSession(root,[plan],new Set()),/Invalid admission/);
+  fs.writeFileSync(path.join(root,'expect-0.1'),'server-ready\n');
+  fs.writeFileSync(path.join(root,'expect-0'),'server-ready\n');
+  assert.throws(()=>readSession(root,[plan],new Set()),/Invalid admission/);
+  fs.writeFileSync(path.join(root,'expect-0'),'root\n');
+  fs.unlinkSync(path.join(root,'raw-0.1'));
+  assert.throws(()=>readSession(root,[plan],new Set()));
+});

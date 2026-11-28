@@ -43,3 +43,34 @@ async function withPeer(executable,args,portFile,logFile,action,timeoutMs=5000) 
   }
 }
 module.exports={withPeer};
+
+// Execute an instrumented server beside an independent asserting native client.
+// Each child has a deadline and is reaped before returning, including failures.
+async function serverExchange(executable,args,options,client,clientArgs,continuous=false) {
+  const {execFile}=require('node:child_process');
+  function start(file,words) {
+    let child;
+    const done=new Promise((resolve,reject)=>{
+      child=execFile(file,words,{...options,timeout:options.timeout || 20000,killSignal:'SIGKILL'},
+        (error,stdout,stderr)=>error ? reject(error) : resolve({stdout,stderr,status:0,signal:null}));
+      child.stdin.end();
+    });
+    done.catch(()=>{}); // A server can fail before the client finishes connecting.
+    return {child,done};
+  }
+  const server=start(executable,args);
+  let peer;
+  try {
+    peer=start(client,clientArgs);
+    const result=await peer.done;
+    if(result.stdout || result.stderr) throw Error('Unexpected TCP peer output');
+    if(continuous) server.child.kill('SIGTERM');
+    return await server.done;
+  } finally {
+    for(const process of [peer,server]) if(process) {
+      if(process.child.exitCode===null && process.child.signalCode===null) process.child.kill('SIGKILL');
+      await process.done.catch(()=>{});
+    }
+  }
+}
+module.exports.serverExchange=serverExchange;

@@ -5,6 +5,7 @@ const {execFileSync,spawnSync} = require('node:child_process');
 const {regular,sha,readPlan,readSession,sessionRecords,observations,union,totals} = require('./source_coverage.cjs');
 const checkout = path.resolve(__dirname, '..');
 const preparedFixtures = Object.freeze({
+  tcp_server: {argument: null, inputs: [], modes: ['bounded','stream','continuous']},
   filesystem_general: {argument: '', inputs: [], sources: ['ordinary.panack']},
   filesystem_confined: {argument: 'root', inputs: ['root/file']},
   filesystem_staging: {argument: '', modeDirectory: true, inputs: []},
@@ -25,12 +26,13 @@ function validateBatch(manifest, modules) {
   const ids = new Set();
   for (const c of manifest.cases) {
     const entry = typeof c.entry === 'string' && /^(?:tests\/[a-zA-Z0-9_/.-]+|packages\/http\/src\/routed_lifecycle_test)\.panack$/.test(c.entry) && !c.entry.includes('..');
-    const prepared = Object.hasOwn(preparedFixtures,c.fixture) && ['ordinary','async'].includes(c.mode);
+    const prepared = Object.hasOwn(preparedFixtures,c.fixture) && (preparedFixtures[c.fixture].modes || ['ordinary','async']).includes(c.mode);
     const outputFile = typeof c.stdoutFile === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.stdout$/.test(c.stdoutFile) && !c.stdoutFile.includes('..');
     if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
         entry === prepared || (c.entry !== undefined && !entry) || ((c.fixture !== undefined || c.mode !== undefined) && !prepared) || !['exact','unit'].includes(c.assertion) ||
         (c.stdoutFile !== undefined && !outputFile) ||
         (c.stdinHex !== undefined && (typeof c.stdinHex !== 'string' || !/^(?:[0-9a-f]{2})*$/.test(c.stdinHex))) ||
+        (c.fixture === 'tcp_server' && c.stdinHex !== undefined && c.stdinHex !== '') ||
         (c.stderr !== undefined && typeof c.stderr !== 'string') ||
         (c.arguments !== undefined && !(c.arguments === 'reserved-http-port' && c.entry === 'packages/http/src/routed_lifecycle_test.panack')) ||
         (c.assertion === 'exact' && ((typeof c.stdout === 'string') === outputFile)) ||
@@ -54,12 +56,14 @@ function assertStderr(c,actual) {
   if(actual !== (c.stderr || '')) throw Error('Stdlib stderr assertions failed: '+c.id);
 }
 function assertComplete(manifest, sessions) {
+  // Root plus two bounded handlers, one stream handler, or readiness + handler.
+  const count=c=>c.fixture==='tcp_server' ? (c.mode==='stream'?2:3) : 1;
   if (sessions.length !== manifest.cases.length || new Set(sessions.map(s=>s.id)).size !== sessions.length ||
-      manifest.cases.some(c=>!sessions.some(s=>s.id===c.id && s.executions===1))) {
+      manifest.cases.some(c=>!sessions.some(s=>s.id===c.id && s.executions===count(c)))) {
     throw Error('Incomplete stdlib batch or unexpected child execution');
   }
 }
-function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort) {
+async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort) {
   const started = Date.now();
   const options = (env={}) => ({
     cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,
@@ -92,11 +96,17 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
   const work = fs.mkdtempSync(path.join(checkout,'build/stdlib-coverage-'));
   const tool = path.join(work,'export.bc');
   run(['./panack-vm','run',path.resolve(checkout,compilerPath),'compile','tests/source_coverage/export.panack','-o',tool]);
+  let tcpPort;
   for (const family of new Set(manifest.cases.filter(c=>c.fixture).map(c=>c.fixture))) {
     const root=path.join(work,family), base='tests/fixtures/stdlib/'+family;
     remember(base+'/template.panack'); remember(base+'/prepare.sh');
     for(const source of preparedFixtures[family].sources || []) remember(base+'/'+source);
-    run(['sh',base+'/prepare.sh',root,...(family==='http_stream'?[String(httpPort)]:[])]);
+    if(family==='tcp_server') {
+      remember('build/vm/tcp_client'); remember('tests/tcp_client.c');
+      tcpPort=run([path.join(checkout,'build/vm/tcp_client'),'port']).trim();
+      if(!/^[0-9]+$/.test(tcpPort) || Number(tcpPort)<1 || Number(tcpPort)>65535) throw Error('Invalid reserved TCP port');
+    }
+    run(['sh',base+'/prepare.sh',root,...(family==='http_stream'?[String(httpPort)]:family==='tcp_server'?[tcpPort]:[])]);
     for (const input of preparedFixtures[family].inputs) remember(path.join(root,input));
   }
   const groups = [], sessions = [], seen = new Set();
@@ -125,7 +135,11 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
       args.push(port);
     }
     const input=Buffer.from(c.stdinHex || '', 'hex');
-    const execution=spawnSync('./panack-vm',['coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args],{...options(env),input});
+    const command=['coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args];
+    const execution=c.fixture==='tcp_server' ?
+      await require('./coverage_fixture.cjs').serverExchange('./panack-vm',command,{...options(env),timeout:20000},
+        path.join(checkout,'build/vm/tcp_client'),[tcpPort,c.mode==='bounded'?'echo':'stream'],c.mode==='continuous') :
+      spawnSync('./panack-vm',command,{...options(env),input});
     if(execution.error) throw execution.error;
     if(execution.status!==0 || execution.signal) throw Error('Stdlib execution failed: '+c.id+'\n'+execution.stderr);
     const stdout=execution.stdout, stderr=execution.stderr;

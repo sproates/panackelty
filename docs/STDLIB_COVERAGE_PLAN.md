@@ -58,6 +58,8 @@ Native networking contracts pass with stronger lifetime/error assertions.
 TCP server collection includes bounded/streaming handlers and service readiness.
 HTTP parser, routing and socket fixtures now execute under collection; explicit
 exit finalises coverage records, including graceful HTTP shutdown.
+Legacy gzip and pure testing helpers now have direct assertions; the existing
+native digest/gzip allocation-failure sweeps pass through a focused selector.
 Remaining families and native/subprocess
 mapping are tracked in the inventory. No whole slice has yet been accepted.
 

@@ -4,7 +4,7 @@ import stdlib/digest as digest
 import stdlib/filesystem as filesystem
 import stdlib/path as path
 import stdlib/testing as testing
-import stdlib/testing::{TestResult}
+import stdlib/testing::{TestResult, TestOutcome}
 import stdlib/host as host
 
 pure require[T,E](result: Result[T,E]): T {
@@ -21,6 +21,18 @@ pure hex(data: Bytes): Str {
 }
 main(): Void {
   mut checks: [TestResult] = [
+    testing.expect("assertion success retains name", testing.expect("sample",true,"unused") ==
+      TestResult("sample",TestOutcome.TestPassed()),"incorrect assertion result"),
+    testing.expect("assertion failure retains empty reason", testing.expect("sample",false,"") ==
+      TestResult("sample",TestOutcome.TestFailed("")),"empty reason was changed"),
+    testing.expect("natural equality success", testing.equal_nat("zero",0,0) ==
+      TestResult("zero",TestOutcome.TestPassed()),"equal values failed"),
+    testing.expect("natural equality failure explains values", testing.equal_nat("numbers",7,9) ==
+      TestResult("numbers",TestOutcome.TestFailed("expected 9, got 7")),"values were reversed or lost"),
+    testing.expect("text equality success", testing.equal_str("text","λ","λ") ==
+      TestResult("text",TestOutcome.TestPassed()),"equal text failed"),
+    testing.expect("text equality failure explains values", testing.equal_str("text","λ","") ==
+      TestResult("text",TestOutcome.TestFailed("expected , got λ")),"values were reversed or lost"),
     testing.equal_str("relative join normalises parent", paths.join("a/b","../c"),"a/c"),
     testing.equal_str("absolute child replaces base", paths.join("a/b","/c"),"/c"),
     testing.equal_str("join normalises current directory", paths.join("a","./b"),"a/b"),

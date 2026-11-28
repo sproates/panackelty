@@ -51,6 +51,8 @@ pass for cancellation, timeout and output-limit termination. Native networking
 contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
 A VM fix seals coverage records on explicit exit and graceful HTTP shutdown;
 focused regressions pass, with final full validation still outstanding.
+Legacy gzip and assertion-helper checks pass, as do native digest/gzip allocation
+failure sweeps.
 The [inventory](STDLIB_COVERAGE_INVENTORY.md) records remaining operation, boundary,
 native and subprocess evidence gaps. Final validation, integration and report
 publication remain outstanding; no whole slice is accepted yet. Success is

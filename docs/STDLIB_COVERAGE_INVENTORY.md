@@ -83,7 +83,7 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current forty-five-case batch took 34.8 seconds.
+took 12 seconds; the latest forty-five-case batch took 35.2 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
 The [batch manifest](../tests/source_coverage/stdlib.json) fixes the forty-five cases and
@@ -299,13 +299,41 @@ are unchanged.
 | `compiler_files`: exists, read_text, read_file_bytes, write_file_bytes | Missing/existing files, multilingual UTF-8 text, exact binary bytes including NUL/invalid UTF-8, overwrite/truncation and cleanup. | Trapping missing/unreadable/invalid-UTF-8 cases remain in `cli_environment_files` and host-runtime tests; they are not measured as successful sessions here. |
 | `digest`: sha256_open, update, finish, close | Literal empty/abc SHA-256 vectors, update success, consumed handles after finish/close. | Native unsupported-host, exhaustion and injected failures still need their existing assertions mapped. Typed-resource error conversion is measured separately. |
 
-The compatibility suite has 32 assertions and is registered in normal runtime
+The compatibility suite has 38 assertions and is registered in normal runtime
 probes as well as focused collection. The typed digest fixture adds three literal
 known-vector assertions in each ordinary/async run. Its complete normal
 source/bytecode, ownership and effect-rejection suite passes. These additions
 strengthen assertions; they do not change product behaviour.
 
 ### Remaining adapter collection
+
+The retained `stdlib/gzip` adapter now has eight direct assertions in the shared
+ordinary resource fixture. They verify exact `hello` bytes, complete input
+consumption and finished state at the five-byte output limit; rejection after
+completion; successful close; rejection of closed handles for both close and
+step; output-limit failure at four bytes with successful cleanup; and rejection
+of a decoder limit above 256 MiB. This adapter has no async API; the existing typed
+ordinary/async assertions remain unchanged. All source/bytecode and effect checks
+in `cpu_resources.sh` pass, and all three legacy gzip wrapper functions execute
+under coverage.
+
+Six compatibility assertions check `testing.expect`, `equal_nat` and `equal_str`:
+success retains the supplied name, failure retains an empty reason, and unequal
+natural/text values produce the expected message with actual and expected values
+in the correct order. The compatibility suite passes all 38 assertions. Existing
+reporting fixtures separately check pass/fail counts and exact output. Every
+function in `stdlib/testing` is now observed; subprocess testing helpers retain
+their separate measurement limitations.
+
+The new `build/fault/test_faults cpu-resources` selector reuses the existing
+SHA-256 and typed digest/gzip allocation sweeps. They pass with no live tracked
+allocations, including resource values surviving teardown of their invocation
+table. These are VM allocation-failure checks, not injected OpenSSL/zlib internal
+failures or whole-native coverage. No duplicate sweep implementation was added.
+
+Fresh collection passes 45 sessions over 68 modules in 35.2 seconds. This batch
+changes tests only, with no product, compiler, website or API change. Final full
+validation of the accumulated branch remains outstanding.
 
 The shared host-capabilities link fixture retains its sixteen expected output
 lines: relative and dangling links, ancestor-symlink/traversal rejection, duplicate

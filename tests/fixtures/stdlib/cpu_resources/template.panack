@@ -4,6 +4,8 @@ import stdlib/filesystemSUFFIX as files
 import stdlib/path as path
 import stdlib/bytes as byte_buffer
 import stdlib/hostSUFFIX as host
+import stdlib/gzip as legacy_gzip
+import stdlib/filesystem as ordinary_files
 pure p(value: Str): Path { path.from_text(value).value_or(path.current()) }
 ASYNC fail(status: Nat): Unit { AWAIT host.exit(status); () }
 ASYNC expect(ok: Bool): Unit { if !ok { AWAIT fail(1) }; () }
@@ -18,6 +20,7 @@ pure hex(data: Bytes): Str {
 }
 pure known_hash(): Bytes { digest.hash("abc".encode_utf8()) }
 ASYNC main(): Unit {
+  LEGACY_CHECK
   AWAIT expect(known_hash().length() == 32)
   AWAIT expect(hex(known_hash()) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
   AWAIT expect(hex(digest.hash(bytes())) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
@@ -82,4 +85,33 @@ ASYNC main(): Unit {
       }
     }
   }
+}
+
+pure legacy_require[T,E](result: Result[T,E]): T {
+  match result { Ok(value) => value, Error(_) => { empty: [T] = []; empty[0] } }
+}
+pure legacy_expect(ok: Bool): Unit { checked = [0][if ok { 0 } else { 1 }]; () }
+legacy_gzip_checks(): Unit {
+  input = legacy_require(ordinary_files.read(p("ROOT/hello.gz"),65536))
+  decoder = legacy_require(legacy_gzip.open(5))
+  chunk = legacy_require(legacy_gzip.step(decoder,input,true))
+  legacy_expect(chunk.consumed == input.length() && chunk.data == "hello".encode_utf8() && chunk.finished)
+  legacy_expect(match legacy_gzip.step(decoder,bytes(),true) {
+    Ok(_) => false, Error(problem) => problem.code == "decoder_finished"
+  })
+  legacy_expect(legacy_gzip.close(decoder) == Ok(()))
+  legacy_expect(match legacy_gzip.close(decoder) {
+    Ok(_) => false, Error(problem) => problem.code == "invalid_handle"
+  })
+  legacy_expect(match legacy_gzip.step(decoder,input,true) {
+    Ok(_) => false, Error(problem) => problem.code == "invalid_handle"
+  })
+  limited = legacy_require(legacy_gzip.open(4))
+  legacy_expect(match legacy_gzip.step(limited,input,true) {
+    Ok(_) => false, Error(problem) => problem.code == "output_limit"
+  })
+  legacy_expect(legacy_gzip.close(limited) == Ok(()))
+  legacy_expect(match legacy_gzip.open(268435457) {
+    Ok(_) => false, Error(problem) => problem.code == "output_limit"
+  })
 }

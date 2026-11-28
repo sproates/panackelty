@@ -979,6 +979,15 @@ static void hash_allocations(void)
     release(data);
 }
 
+static void cpu_resource_faults(void)
+{
+    sweep("pure SHA-256", hash_allocations);
+    for (unsigned kind = 0; kind < 2; kind++) {
+        cpu_gzip = kind == 1;
+        for (cpu_mode = 0; cpu_mode < 3; cpu_mode++) sweep("typed digest/gzip", cpu_resource_allocations);
+    }
+}
+
 static unsigned stream_fault_mode;
 static void http_stream_allocations(void)
 {
@@ -1284,6 +1293,12 @@ static void state_commit_allocations(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "cpu-resources")) {
+        cpu_resource_faults();
+        assert(fault_live() == 0);
+        puts("digest/gzip allocation failures: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "process-io")) {
         process_async_faults();
         puts("process allocation failures: ok");
@@ -1405,11 +1420,7 @@ int main(int argc, char **argv)
         return 0;
     }
     sweep("TCP request and completion", tcp_allocations);
-    sweep("pure SHA-256", hash_allocations);
-    for (unsigned kind = 0; kind < 2; kind++) {
-        cpu_gzip = kind == 1;
-        for (cpu_mode = 0; cpu_mode < 3; cpu_mode++) sweep("typed digest/gzip", cpu_resource_allocations);
-    }
+    cpu_resource_faults();
     sweep("HTTP transport ownership", http_allocations);
     for (stream_fault_mode = 0; stream_fault_mode < 4; stream_fault_mode++)
         sweep("HTTP typed stream ownership", http_stream_allocations);

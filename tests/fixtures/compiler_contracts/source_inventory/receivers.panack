@@ -1,0 +1,31 @@
+import "receiver_library.panack" as values
+import "receiver_exports.panack" as tools
+
+enum Choice { Pick(Str) }
+record Box { text: Str }
+pure imported(): Str { values.make() }
+pure reexported(): Str { tools.inner.make() }
+pure variant(): Choice { Choice.Pick("x") }
+pure parameter(values: Str): Nat { values.len() }
+pure binding(): Nat {
+  values: Str = values.make()
+  values.len()
+}
+pure inferred(): Nat {
+  values = values.make()
+  values.len()
+}
+pure anonymous(): PureFn[Str,Nat] { (values: Str) => values.len() }
+pure matched(value: Option[Str]): Nat {
+  match value { Some(values) => values.len(), None() => values.make().len() }
+}
+pure loop(): Nat {
+  mut total: Nat = 0
+  for values in ["abc"] { total = total + values.len(); }
+  total + values.make().len()
+}
+pure nested(): Nat {
+  if true { values: Str = "a"; values.len(); }
+  values.make().len()
+}
+pure field(values: Box): Nat { values.text.len() }

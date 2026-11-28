@@ -19,8 +19,17 @@ const p=readPlan(prefix,entry,checkout,regular(compilerIdentity)),seen=new Set()
 for(const value of ['true','false']) {
   const directory=path.join(work,value);
   assert.equal(run(['coverage-session',directory,prefix+'.bc',prefix+'.inv','--',value],
-    {PANACKELTY_BOOTSTRAP_ROOT:checkout}),value==='true'?'2\n21\ntrue\n':'3\n27\nfalse\n');
+    {PANACKELTY_BOOTSTRAP_ROOT:checkout}),value==='true'?'2\n1\n5\n21\ntrue\n':'3\n1\n5\n27\nfalse\n');
   const observed=observations(p,readSession(directory,[p],seen).totals[0]);
+  const golden = observed.find(source => source.path === entry);
+  const qualifiers = golden.items.filter(item => item.detail === 'namespace-qualifier');
+  assert.equal(qualifiers.length, 2, 'the std_host import qualifier is compile-time only');
+  for (const qualifier of qualifiers) assert.equal(qualifier.state, 'excluded');
+  const shadow = golden.items.find(item => item.kind === 'function' && item.detail === 'shadow');
+  const receiver = golden.items.find(item => item.id === shadow.id + '/tail/receiver');
+  assert.equal(receiver.kind, 'expression', 'a parameter shadowing an import is a runtime receiver');
+  assert.equal(receiver.state, 'observed');
+  assert.equal(receiver.attempted, 1n);
   const core = observed.find(source => source.path === 'src/stdlib/core.panack');
   const suffix = core.items.find(item => item.kind === 'function' && item.detail === '$owned$Str$ends_with');
   assert.equal(suffix.state, 'observed', 'core method must have a source association');

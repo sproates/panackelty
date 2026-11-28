@@ -41,6 +41,7 @@ and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/record
 The owner selected **stdlib test coverage improvement** as the first alpha.17
 task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
 SCV1 has inventoried all 69 modules for assertion review and identified a
-core-method measurement defect. Its candidate correction passes focused parity
-checks; no slice is accepted yet. Success is behavioural, not a percentage target. RM#163 remains planned, and the other
+core-method attribution and namespace-inventory defects. Both candidate fixes
+pass focused inventory, execution and parity checks. Review has also identified
+specific missing UTF-8 diagnostic and byte-slice assertions; no slice is accepted yet. Success is behavioural, not a percentage target. RM#163 remains planned, and the other
 allocations retain their existing acceptance boundaries.

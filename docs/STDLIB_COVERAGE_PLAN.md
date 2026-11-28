@@ -47,8 +47,8 @@ measurements visible. Expanding measured scope may initially lower the percentag
 
 ## Delivery slices
 
-Weights are provisional effort allocations, totalling 100. SCV1 is in progress, with an early SCV2 measurement correction under focused
-validation. All slices still have zero accepted delivery credit. They are not time estimates.
+Weights are provisional effort allocations, totalling 100. SCV1 is in progress, with early SCV2 core-method and namespace measurement corrections passing focused
+validation. The inventory records the first reviewed assertion gaps. All slices still have zero accepted delivery credit. They are not time estimates.
 
 | Slice | Weight | Work and exit evidence |
 | --- | ---: | --- |

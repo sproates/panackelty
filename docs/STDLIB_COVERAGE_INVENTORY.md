@@ -23,15 +23,47 @@ A diagnostic exporter found 66 mode-5 items in the scope fixture, all with zero
 matching probes and all receiver items. Their source text is an imported namespace
 qualifier (for example `errors`, `std_testing` or `std_process`), which is resolved
 at compile time. These include the remaining 41 unavailable baseline lines.
-The syntax inventory currently visits namespace receivers as expressions. Any
-correction must distinguish these from actual runtime receivers, including local
-shadowing; dropping every receiver or guessing execution would be wrong.
-The core-method correction now uses the existing callable-symbol rule shared by
-emission, rather than duplicating `$core_` naming in the exporter. A development
-compiler passes the two-path CLI/exporter parity regression (732 items per path),
-including one exact execution of `Str.ends_with` each time. Plan-cache integration
-also passes with four distinct fresh sessions. Full validation and integration
-remain outstanding; the released bootstrap seed has not been changed.
+The candidate inventory now records these as explicit `namespace-qualifier`
+exclusions. It uses the compiler's namespace resolution and tracks lexical bindings,
+so parameters, local declarations, anonymous-function parameters, match bindings
+and loop variables remain executable receivers when they shadow an import.
+The original source IDs and spans remain visible; no hit counts are invented.
+Coverage attribution advances only at function declarations, so an exclusion
+inside a function cannot disrupt the following functions.
+
+The core-method correction uses the existing callable-symbol rule shared by
+emission. Focused candidate validation now passes:
+
+- 30 inventory assertions, including namespaces, re-exports, enum constructors,
+  lexical shadowing and scope restoration.
+- Two-path CLI/exporter parity for 746 items per path, with independent execution
+  assertions for a core method and a receiver that shadows a namespace.
+- Plan-cache integration with four distinct fresh sessions.
+- All 15 reader tests and the existing 42-assertion stdlib unit suite.
+
+Re-exporting the scope fixture classifies all 66 namespace qualifiers explicitly:
+filesystem 15, filesystem/legacy 14, process 6, testing_commands 30 and time 1.
+There are no remaining mode-5 probe associations in that fixture's stdlib sources.
+Un-emitted functions remain unavailable. These results explain measurement defects;
+they are not additional behavioural tests or a new whole-stdlib coverage result.
+Full validation, bootstrap refresh and integration remain outstanding.
+
+## Reviewed assertions: bytes, paths and checked UTF-8
+
+[encoding_values.sh](../tests/encoding_values.sh), registered in `make check`,
+runs the same asserting fixture from source and saved bytecode. Its trap fixtures
+also require a VM trap, rather than merely any nonzero result.
+
+| Operation | Existing assertions | Remaining gaps or collection work |
+| --- | --- | --- |
+| `encoding/utf8.decode` | Empty and multilingual text; valid scalar boundaries; all 256 single-byte inputs; all six error kinds; first-error offsets, including a multibyte prefix. | Move the existing fixture into measured collection without losing its assertions. Native validation still needs its own coverage evidence. |
+| `Utf8Error.render` | Exact message and zero-based offset for an invalid continuation byte. | The other five error kinds have classification assertions, but no exact rendered-message assertion in this fixture. |
+| `Bytes.len` | Agrees with `length` for nonempty input. | Add explicit empty/nonempty expected lengths when filling behavioural gaps. |
+| `Bytes.slice`, `bytes.slice` | Whole and empty slices, method/free-function agreement, reversed and excessive bounds trap. | The middle-slice comparison uses two wrappers over the same primitive; add an independent expected byte sequence. |
+| `Path.parent` | Agrees with `directory` for root, current, relative, absolute, trailing-slash and repeated-separator forms. | Existing host-types functional expectations independently cover directory results. Include both fixtures when collecting. |
+
+This is a partial assertion review, not completion of SCV1. The remaining public
+operations, re-exports and native contracts still need the same review.
 
 ## Module accounting
 
@@ -113,7 +145,6 @@ mean untested because imports can be transitive and core is loaded implicitly.
 ## Next verification
 
 Trace the listed consumers to their registered runners and assertions; attach
-success, error, boundary and lifecycle cases per operation. Inspect lowered
-probe associations for the remaining 41 unavailable lines. Reuse existing
+success, error, boundary and lifecycle cases per operation. The namespace association cause is resolved in the candidate. Reuse existing
 fixtures in focused collection before introducing duplicate programs. No
 percentage threshold is a task acceptance criterion.

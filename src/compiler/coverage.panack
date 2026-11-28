@@ -431,14 +431,14 @@ pub pure render_coverage(
   for snapshot in source_snapshots(project, root, stdlib) {
     for module in project.modules {
       if module.source_path == snapshot.path {
-        items: [InventoryItem] = inventory_module(module)
+        items: [InventoryItem] = inventory_module(module, graph)
         mut function_name: Str = ""
         mut declaration_index: Nat = 0
         mut lines: Map[Nat, Bool] = map()
         mut line_order: [Nat] = []
         mut line_states: Map[Nat, Str] = map()
         for item in items {
-          if item.kind == "function" || item.kind == "excluded" {
+          if item.kind == "function" {
             while declaration_index < module.parsed.program.declarations.len() &&
               item.id != "declaration/${declaration_index}" {
               declaration_index = declaration_index + 1

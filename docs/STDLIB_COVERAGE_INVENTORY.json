@@ -154,7 +154,7 @@
         "tests/runner/vm_unit.panack",
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "partial: see STDLIB_COVERAGE_INVENTORY.md, Reviewed assertions: bytes, paths and checked UTF-8; existing source/bytecode cases and specific assertion gaps recorded"
     },
     {
       "path": "src/stdlib/compiler_files.panack",
@@ -671,7 +671,7 @@
       "directTestConsumers": [
         "tests/encoding_values.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "partial: see STDLIB_COVERAGE_INVENTORY.md, Reviewed assertions: bytes, paths and checked UTF-8; existing source/bytecode cases and specific assertion gaps recorded"
     },
     {
       "path": "src/stdlib/environment.panack",

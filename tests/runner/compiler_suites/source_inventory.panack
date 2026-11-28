@@ -2,7 +2,7 @@ import project/src/compiler/module_bindings::{ModuleBodyAvailability.CompleteMod
 import project/src/compiler/path_support as path_support
 import stdlib/testing as std_testing
 import project/src/compiler/source_inventory::{InventoryItem, inventory_module, serialize_source_inventory, serialize_source_inventory_checked, source_inventory_limit_error, inventory_arguments}
-import project/src/compiler/loader::{LoadedProject, load_project, load_project_for_source_map, load_project_for_inventory}
+import project/src/compiler/loader::{LoadedProject, load_project, load_project_for_source_map, load_project_for_inventory, loaded_binding_graph}
 import project/src/compiler/module_bindings::{LoadedModule, ModuleIdentity, source_module_identity, collect_module_bindings, loaded_module_declaration_index}
 import project/src/compiler/lexer::{lex_file}
 import project/src/compiler/parser::{parse_module_complete}
@@ -33,7 +33,7 @@ pure chain_inventory_decisions(source: Str): Str {
           loaded_module_declaration_index(parsed), CompleteModuleBodies(), false
         )
         mut output: Str = ""
-        for item in inventory_module(module) {
+        for item in inventory_module(module, loaded_binding_graph([module], "", "")) {
           if item.kind == "decision" || item.kind == "outcome" {
             output = output + item.kind + ":" + item.detail + ":" +
               source.slice(item.span.start.offset, item.span.end.offset) + ";"
@@ -60,12 +60,32 @@ pub run_suite(): Void {
     chain_inventory_decisions("pure f(): PureFn[Bool,Nat] { (flag: Bool) => if flag { 1 } else { 2 } }"),
     "decision:if:flag;outcome:true:flag;outcome:false:flag;"))
 
+  receiver_entry: Str = path_support.resolve("tests/fixtures/compiler_contracts/source_inventory/receivers.panack")
+  receiver_project: LoadedProject = load_project_for_inventory(receiver_entry)
+  results = results.append(std_testing.expect("namespace receiver fixture checks", receiver_project.diagnostics.len() == 0, "receiver fixture failed to check"))
+  receiver_graph = loaded_binding_graph(receiver_project.modules, path_support.parent(receiver_entry), "")
+  mut receivers: Str = ""
+  for module in receiver_project.modules {
+    if module.source_path == receiver_entry {
+      for item in inventory_module(module, receiver_graph) {
+        if item.id.ends_with("/receiver") {
+          receivers = receivers + item.kind + ":" +
+            receiver_project.sources.get(receiver_entry).slice(item.span.start.offset, item.span.end.offset) + ";"
+        }
+      }
+    }
+  }
+  results = results.append(std_testing.equal_str("namespace qualifiers excluded, shadowed and computed receivers executable", receivers,
+    "excluded:values;excluded:tools.inner;excluded:Choice;expression:values;excluded:values;expression:values;excluded:values;expression:values;expression:values;expression:values;expression:values.make();excluded:values;expression:values;expression:values.make();excluded:values;expression:values;expression:values.make();excluded:values;expression:values.text;expression:values;"))
+
   entry: Str = path_support.resolve("tests/fixtures/compiler_contracts/source_inventory/main.panack")
   project: LoadedProject = load_project_for_source_map(entry)
+  graph = loaded_binding_graph(project.modules, path_support.parent(entry),
+    path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or("")))
   results = results.append(std_testing.expect("inventory fixture checks", project.diagnostics.len() == 0, "fixture failed to check"))
   for module in project.modules {
     if module.source_path == entry {
-      items: [InventoryItem] = inventory_module(module)
+      items: [InventoryItem] = inventory_module(module, graph)
       mut functions: Str = ""
       mut decisions: Str = ""
       mut outcomes: Str = ""
@@ -91,7 +111,7 @@ pub run_suite(): Void {
     }
     if module.source_path.ends_with("/unused") {
       results = results.append(std_testing.equal_str("unused imported function exact inventory",
-        inventory_summary(inventory_module(module), project.sources.get(module.source_path)),
+        inventory_summary(inventory_module(module, graph), project.sources.get(module.source_path)),
         "declaration/0|excluded|compile-time-refinement|type Positive = Nat where value => value > 0;\ndeclaration/1|excluded|record-declaration|record Box { value: Nat }\ndeclaration/2|excluded|enum-declaration|enum Choice { Yes, No }\ndeclaration/3|function|never_called|pure never_called(): Nat { 9 }\ndeclaration/3/tail|expression|attempt|9\n"))
     }
   }
@@ -105,7 +125,7 @@ pub run_suite(): Void {
       Ok(parsed) => {
         identity: ModuleIdentity = source_module_identity("fixture", "", "")
         module: LoadedModule = LoadedModule("fixture", parsed, parsed.program, collect_module_bindings(identity, parsed), loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
-        items: [InventoryItem] = inventory_module(module)
+        items: [InventoryItem] = inventory_module(module, loaded_binding_graph([module], "", ""))
         results = results.append(std_testing.equal_str("literal complete inventory", inventory_summary(items, source),
           "declaration/0|function|sample|pure sample(flag: Bool): Void { if flag {}; }\ndeclaration/0/statement/0|statement|expression|if flag {}\ndeclaration/0/statement/0/value|expression|attempt|if flag {}\ndeclaration/0/statement/0/value/decision|decision|if|flag\ndeclaration/0/statement/0/value/decision/true|outcome|true|flag\ndeclaration/0/statement/0/value/decision/false|outcome|false|flag\ndeclaration/0/statement/0/value/condition|expression|attempt|flag\n"))
         results = results.append(std_testing.expect("Unicode source positions", items[0].span.start.offset == 6 && items[0].span.start.line == 2 && items[0].span.start.column == 1, "positions are not code points"))
@@ -119,13 +139,13 @@ pub run_suite(): Void {
   results = results.append(std_testing.expect("unimported library root checks without main", extra.diagnostics.len() == 0, "extra root failed"))
   for module in extra.modules {
     if module.source_path == extra_entry {
-      results = results.append(std_testing.equal_str("unimported library exact inventory", inventory_summary(inventory_module(module), extra.sources.get(extra_entry)),
+      results = results.append(std_testing.equal_str("unimported library exact inventory", inventory_summary(inventory_module(module, loaded_binding_graph([module], "", "")), extra.sources.get(extra_entry)),
         "declaration/0|function|never_loaded|pure never_loaded(): Nat { 11 }\ndeclaration/0/tail|expression|attempt|11\n"))
     }
   }
   mut exclusions: Str = ""
   for module in project.modules {
-    for item in inventory_module(module) {
+    for item in inventory_module(module, graph) {
       if item.kind == "excluded" && module.source_path == entry { exclusions = exclusions + item.detail + ";"; }
     }
   }

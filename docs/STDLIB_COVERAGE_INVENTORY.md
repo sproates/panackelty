@@ -249,7 +249,21 @@ The native exact-environment isolation test and both ordinary/async domain-error
 source/bytecode suites passed again. These establish real process behaviour
 outside coverage; the converter tests do not replace them. Exact-environment
 execution remains excluded from measured sessions because adding an instrumentation
-variable would violate its contract. Focused native process I/O and fault selectors now rerun the existing VM tests: environment snapshotting, worker exhaustion, direct-child cancellation/reaping, timeout, allocation failures and injected pthread/pipe/fork/poll/read failures all pass. These direct-child checks do not by themselves prove descendant-process cleanup; that evidence still needs review.
+variable would violate its contract. Focused native process I/O and fault selectors
+rerun the existing VM tests: environment snapshotting, worker exhaustion,
+direct-child cancellation/reaping, timeout, allocation failures and injected
+pthread/pipe/fork/poll/read failures all pass.
+
+An added native regression starts a descendant that holds a FIFO reader open.
+The test retains the writer, preventing EOF from independently ending the child.
+Cancellation, timeout and output-limit termination each leave no FIFO reader and
+no active async process worker. The timeout and output-limit cases also assert
+their error codes. This tests descendant resource cleanup through the async
+adapter and shared native process implementation; it does not measure subprocess
+Panack source coverage or claim cleanup of descendants that escape the process
+group. The focused `process-io` suite passes. Runtime code is unchanged; the test
+adds one three-second timeout case, with bounded readiness and cleanup waits.
+There is no website impact because the public API and behaviour are unchanged.
 The remaining ten process diagnostic categories now have exact-message assertions. Together with existing timeout, output-limit and launch-error assertions, every current rendering category is checked. Execution evidence remains a separate review.
 
 ## Filesystem operation review

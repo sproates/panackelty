@@ -368,6 +368,20 @@
       "assertion": "exact",
       "stdout": "READY\n\n",
       "stderr": "handler diagnostic only\nVM trap: index is out of bounds\nVM trap: division by zero\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nHTTP handler returned without sending a response\nfailure after send\n"
+    },
+    {
+      "id": "filesystem-legacy-ordinary",
+      "fixture": "filesystem_legacy",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "filesystem-legacy-async",
+      "fixture": "filesystem_legacy",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": ""
     }
   ],
   "omitted": [

@@ -49,7 +49,7 @@ measurements visible. Expanding measured scope may initially lower the percentag
 
 Weights are provisional effort allocations, totalling 100; they are not time
 estimates. SCV1 operation review is still in progress. The SCV2 development
-collector now runs 45 sessions over 68 modules without compiler self-compilation;
+collector now runs 47 sessions over 68 modules without compiler self-compilation;
 the remaining module is a declaration-only re-export. SCV3 has added targeted
 assertions, including 192 direct error-contract checks. State and canonical console
 operation reviews are complete; process diagnostic categories and descendant
@@ -60,7 +60,8 @@ HTTP parser, routing and socket fixtures now execute under collection; explicit
 exit finalises coverage records, including graceful HTTP shutdown.
 Legacy gzip and pure testing helpers now have direct assertions; the existing
 native digest/gzip allocation-failure sweeps pass through a focused selector.
-Remaining families and native/subprocess
+Ordinary and async legacy filesystem adapters now have shared source/bytecode
+assertions across all 14 public operations. Remaining families and native/subprocess
 mapping are tracked in the inventory. No whole slice has yet been accepted.
 
 | Slice | Weight | Work and exit evidence |

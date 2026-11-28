@@ -1114,7 +1114,7 @@
         "tests/runner/vm_unit.panack",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "All 14 public adapters exercised by shared filesystem_legacy fixture in source, saved bytecode and focused collection: binary data, metadata, temporary resources, chunk/EOF/limit reads, atomic replacement, relative directory entries, overlap, cleanup and retained native errors. Native permission/cancellation/fault completeness remains separate; see filesystem compatibility table.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1192,7 +1192,7 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "All 14 public adapters exercised by shared filesystem_legacy fixture in source, saved bytecode and focused collection: binary data, metadata, temporary resources, chunk/EOF/limit reads, atomic replacement, relative directory entries, overlap, cleanup and retained native errors. Native permission/cancellation/fault completeness remains separate; see filesystem compatibility table.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {

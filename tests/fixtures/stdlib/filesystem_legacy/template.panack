@@ -1,0 +1,62 @@
+import stdlib/filesystem/legacySUFFIX as fs
+import stdlib/hostSUFFIX as host
+import stdlib/path as path
+pure expect(value: Bool): Unit { checked = [0][if value { 0 } else { 1 }]; () }
+pure require[T,E](result: Result[T,E]): T {
+  match result { Ok(value) => value, Error(_) => { failed: [T] = []; failed[0] } }
+}
+pure p(text: Str): Path { require(path.from_text(text)) }
+EFFECT main(): Unit {
+  arguments = WAIT host.arguments()
+  parent = p(arguments[0])
+  directory = require(WAIT fs.create_temp_directory(parent))
+  other = require(WAIT fs.temp_directory(parent))
+  expect(directory != other)
+  expect(!require(WAIT fs.directories_overlap(directory,other)))
+  expect(require(WAIT fs.directories_overlap(directory,parent)))
+  expect(require(WAIT fs.directories_overlap(parent,directory)))
+  first = require(WAIT fs.create_temp_file(directory))
+  second = require(WAIT fs.temp_file(directory))
+  expect(first != second)
+  expect(require(WAIT fs.read(first,1)) == bytes())
+  expect(require(WAIT fs.read(second,1)) == bytes())
+  binary = bytes().push(0).push(255).push(65)
+  require(WAIT fs.write(first,binary))
+  expect(require(WAIT fs.read(first,3)) == binary)
+  info = require(WAIT fs.metadata(first))
+  expect(info.kind == fs.FileKind.RegularFile() && info.size == 3)
+  expect(require(WAIT fs.read_chunk(first,1,2)) == bytes().push(255).push(65))
+  expect(require(WAIT fs.read_chunk(first,3,2)) == bytes())
+  expect(require(WAIT fs.read_chunk(first,999,2)) == bytes())
+  match WAIT fs.read_chunk(first,0,65537) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.operation == "fs_read_chunk" && problem.code == "CHUNK_ERROR")
+  }
+  match WAIT fs.read(first,134217729) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.code == "out_of_range")
+  }
+  require(WAIT fs.write_atomic(first,"replaced".encode_utf8()))
+  expect(require(WAIT fs.read(first,8)) == "replaced".encode_utf8())
+  require(WAIT fs.write_atomic(first,bytes()))
+  expect(require(WAIT fs.read(first,1)) == bytes())
+  names = require(WAIT fs.list_directory(directory))
+  expect(names.len() == 2 && names[0] != names[1])
+  listed_first = require(directory.join(names[0]))
+  listed_second = require(directory.join(names[1]))
+  expect((listed_first == first || listed_first == second) && (listed_second == first || listed_second == second))
+  child = require(directory.join(p("child")))
+  require(WAIT fs.create_directory(child))
+  expect(require(WAIT fs.metadata(child)).kind == fs.FileKind.Directory())
+  expect(require(WAIT fs.directories_overlap(directory,child)))
+  match WAIT fs.remove_directory(directory) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_empty")
+  }
+  require(WAIT fs.remove_directory(child))
+  require(WAIT fs.remove_file(first))
+  match WAIT fs.read(first,1) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_found")
+  }
+  require(WAIT fs.remove_file(second))
+  expect(require(WAIT fs.list_directory(directory)) == [])
+  require(WAIT fs.remove_directory(directory))
+  require(WAIT fs.remove_directory(other))
+}

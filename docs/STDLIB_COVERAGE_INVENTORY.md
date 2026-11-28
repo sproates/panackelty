@@ -48,6 +48,29 @@ Un-emitted functions remain unavailable. These results explain measurement defec
 they are not additional behavioural tests or a new whole-stdlib coverage result.
 Full validation, bootstrap refresh and integration remain outstanding.
 
+## Filesystem compatibility adapters
+
+The shared `filesystem_legacy` fixture runs the same assertions in ordinary and
+async modes, from source and saved bytecode in `async_filesystem_general.sh`, and
+in the focused collector. All 14 public functions in each adapter are exercised.
+
+| Operations | Assertions |
+| --- | --- |
+| create_temp_directory, temp_directory, create_temp_file, temp_file | Distinct resources, initially empty files, successful removal. |
+| write, read, metadata | Exact binary bytes including NUL and 255; regular-file kind and byte size; empty contents; oversized read limit and missing-file errors. |
+| read_chunk | Exact offset bytes, EOF at and beyond the file end, oversized chunk rejection with the original operation and code. |
+| write_atomic | Replacement contents and truncation to empty; directory listing contains no leftover temporary file. |
+| list_directory | Two distinct relative child names resolving to the created files, then an empty directory after removal. |
+| create_directory, remove_directory, remove_file | Directory kind, nonempty-directory rejection, successful cleanup and missing-file read after removal. |
+| directories_overlap | Separate directories do not overlap; parent/child overlap in both argument orders. |
+
+For oversized chunks, ordinary execution preserves `filesystem_error` from the
+native EINVAL result, while async preflight returns `out_of_range`. The test
+asserts each existing result separately. It does not change or normalise the API.
+Fresh collection passes 47 sessions over 68 modules in 37.8 seconds.
+These wrapper checks supplement the existing native filesystem tests; they do not
+establish complete permission, cancellation or allocation-failure coverage.
+
 ## Reviewed assertions: bytes, paths and checked UTF-8
 
 [encoding_values.sh](../tests/encoding_values.sh), registered in `make check`,

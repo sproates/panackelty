@@ -102,3 +102,13 @@ panack compile "$work/staging-async.panack" -o "$work/staging-async.bc" > /dev/n
 ./bin/panack run "$work/staging-async.bc" "$work/staging-async-bytecode" > "$work/output"
 cmp "$work/expected" "$work/output"
 printf 'Async opaque staging source/bytecode passed.\n'
+# Compatibility wrappers retain HostError and the same filesystem effects.
+sh tests/fixtures/stdlib/filesystem_legacy/prepare.sh "$work/legacy"
+for effect in ordinary async; do
+  panack run "$work/legacy/$effect.panack" "$work" > "$work/output"
+  test ! -s "$work/output"
+  panack compile "$work/legacy/$effect.panack" -o "$work/legacy/$effect.bc" > /dev/null
+  panack run "$work/legacy/$effect.bc" "$work" > "$work/output"
+  test ! -s "$work/output"
+done
+printf 'Legacy filesystem ordinary/async source/bytecode contracts passed.\n'

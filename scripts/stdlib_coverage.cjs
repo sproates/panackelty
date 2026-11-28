@@ -7,6 +7,7 @@ const checkout = path.resolve(__dirname, '..');
 const preparedFixtures = Object.freeze({
   tcp_server: {argument: null, inputs: [], modes: ['bounded','stream','continuous']},
   filesystem_general: {argument: '', inputs: [], sources: ['ordinary.panack']},
+  filesystem_legacy: {argument: '', inputs: []},
   filesystem_confined: {argument: 'root', inputs: ['root/file']},
   filesystem_staging: {argument: '', modeDirectory: true, inputs: []},
   console_input: {argument: null, inputs: []},

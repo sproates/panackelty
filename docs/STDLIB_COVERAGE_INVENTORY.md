@@ -83,7 +83,7 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current thirty-seven-case batch took 26.6 seconds.
+took 12 seconds; the current thirty-seven-case batch took 26.7 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
 The [batch manifest](../tests/source_coverage/stdlib.json) fixes the thirty-seven cases and
@@ -104,7 +104,7 @@ published baseline; their percentages must not be compared as identical scope.
 | `encoding_values` | UTF-8 classification, offsets, byte/path methods and exact output. | Checked decoder and rendering measured; the five previously untested error-rendering branches now execute. Bounds/decode trap cases remain in the normal shell test, outside this successful-session batch. |
 | `async_stdlib` | Sleep bounds, duration conversion, present/empty/missing environment values, argument forwarding, monotonic clock reads and stdout. | Existing async assertions execute under coverage. Effect-rejection cases remain in the normal shell test. |
 | State ordinary/async/captures/recursive fixtures | Retained updates and reads, aliases versus distinct cells, captured cell state, generic payload recursion. | All three ordinary and three async wrapper functions execute. Recursive fixture is a successful-execution check; cancellation, contention, rejection and native behaviour need their separate existing tests reviewed. |
-| Error contract unit suite | 175 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
+| Error contract unit suite | 185 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
 | Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
 | Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
 | HTTP streaming ordinary/async | Complete raw response bytes, bounded chunks, repeated EOF, successful close, alias invalidation, invalid timeout categories/context, response-limit category/context and successful cleanup. | Same fixture runs in the normal source/bytecode suite. The native peer is separate from Panack child execution; it does not weaken child-session completeness checks. TLS, handler yielding and effect rejection remain in their normal tests. |
@@ -249,9 +249,8 @@ The native exact-environment isolation test and both ordinary/async domain-error
 source/bytecode suites passed again. These establish real process behaviour
 outside coverage; the converter tests do not replace them. Exact-environment
 execution remains excluded from measured sessions because adding an instrumentation
-variable would violate its contract. Async cancellation and process-group cleanup
-have existing VM tests whose complete evidence mapping remains outstanding.
-Remaining process-rendering branches also need review before the family closes.
+variable would violate its contract. Focused native process I/O and fault selectors now rerun the existing VM tests: environment snapshotting, worker exhaustion, direct-child cancellation/reaping, timeout, allocation failures and injected pthread/pipe/fork/poll/read failures all pass. These direct-child checks do not by themselves prove descendant-process cleanup; that evidence still needs review.
+The remaining ten process diagnostic categories now have exact-message assertions. Together with existing timeout, output-limit and launch-error assertions, every current rendering category is checked. Execution evidence remains a separate review.
 
 ## Filesystem operation review
 
@@ -287,17 +286,32 @@ malformed input encoding and missing/extra diagnostic output.
 
 | Operations and risk | Asserting evidence | Review outcome |
 | --- | --- | --- |
-| write, write_line, write_error, write_error_line | Exact separate output/error streams, empty text, Unicode and newline behaviour in source, bytecode and collection. Native checked-output tests also preserve embedded NUL bytes. | Success and stream separation reviewed. Actual 16384/16385-byte native boundary needs explicit review; conversion tests alone are insufficient. |
+| write, write_line, write_error, write_error_line | Exact separate output/error streams, empty text, Unicode and newline behaviour in source, bytecode and collection. Native checked-output tests also preserve embedded NUL bytes. | Success, stream separation and actual 16384/16385-byte native boundary reviewed. Optional newline is outside the byte limit; rejection emits no prefix or newline. |
 | read | Exact binary data including NUL and invalid UTF-8 bytes, nonempty chunks within the requested bound, repeated EOF, invalid limits. | Both wrappers execute in collection. Normal source/bytecode tests retain maximum-size regular-file reads, closed stdin and legacy line-buffer interaction. |
 | busy, cancellation and recovery | Native console input tests reject a second reader, cancel a waiting read and verify the next read receives the original bytes; race cases repeat cancellation. | Focused native console contracts passed. |
 | allocation failure and ownership | Existing console read/write fault sweeps verify recovery, remaining input and worker/reference/descriptor cleanup. | Added a focused `console-io` selector to the fault executable; both sweeps passed. No native product code changed. |
 | error conversion and rendering | Existing category/context tests plus six new exact renderings. Together they cover all seven reasons, five operation labels and zero/nonzero host error-number suffixes. | Console diagnostic review complete for the current contract. |
 
 Fresh checks: `console.sh`, `console_input.sh`, native console contracts,
-console allocation-failure sweeps, the 175-assertion error suite, collector
+console allocation-failure sweeps, the 185-assertion error suite, collector
 regressions and complete focused collection all passed. Existing tests were
 extracted, not replaced by weaker smoke tests. Input boundary/closed-descriptor
 cases remain in normal validation rather than being claimed as measured sessions.
+
+### Console boundary follow-up
+
+The native suite now tests all four output forms, both ordinary and async, with
+16384-byte and 16385-byte UTF-8 messages. The payload uses two-byte characters so
+a character-count mistake cannot pass. Every accepted result has exact bytes and
+the correct optional newline; every rejection has the expected native category
+and emits zero bytes. No workers remain afterwards. The shared Panack fixture
+also checks all four oversized-operation categories/context before its successful
+small writes, proving subsequent output still works.
+
+The full console source/bytecode suite and native contracts pass. This closes the
+identified console size-boundary gap and the canonical console operation review.
+The process I/O and allocation-fault selectors also pass. These selectors expose
+existing tests for focused use; they do not change runtime behaviour.
 
 ## Module accounting
 

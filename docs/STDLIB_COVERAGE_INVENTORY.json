@@ -360,7 +360,7 @@
         "tests/console.sh",
         "tests/console_input.sh"
       ],
-      "assertionReview": "All five operations execute with shared asserting fixtures: exact stdout/stderr, Unicode/empty/newline output, binary bounded input and repeated EOF. Normal suites retain closed descriptors, input bounds and effect rejection. Native cancellation/busy/recovery and allocation-failure suites pass. Actual output-size boundary still needs explicit review.",
+      "assertionReview": "Reviewed all five operations: exact streams/Unicode/empty/newline output, bounded binary input/EOF, closed descriptors, 16384-byte acceptance and 16385-byte rejection, typed failure context, cancellation/busy/recovery and allocation faults. Normal source/bytecode plus focused native checks pass; see console matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -398,7 +398,7 @@
         "tests/console.sh",
         "tests/process_async.sh"
       ],
-      "assertionReview": "All five operations execute with shared asserting fixtures: exact stdout/stderr, Unicode/empty/newline output, binary bounded input and repeated EOF. Normal suites retain closed descriptors, input bounds and effect rejection. Native cancellation/busy/recovery and allocation-failure suites pass. Actual output-size boundary still needs explicit review.",
+      "assertionReview": "Reviewed all five operations: exact streams/Unicode/empty/newline output, bounded binary input/EOF, closed descriptors, 16384-byte acceptance and 16385-byte rejection, typed failure context, cancellation/busy/recovery and allocation faults. Normal source/bytecode plus focused native checks pass; see console matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2009,7 +2009,7 @@
         "tests/process_async.sh",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Domain-error source/bytecode tests pass outside coverage (ExactEnvironment). Focused native process I/O/fault selectors pass: snapshotting, worker limits, direct-child cancellation/reaping, timeout, allocation/syscall cleanup. Descendant-process cleanup and remaining inherited-environment wrapper paths need explicit evidence mapping.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2033,7 +2033,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/domain_errors/template.panack"
       ],
-      "assertionReview": "All conversion categories, duration-boundary distinction, safe context and unknown native detail reviewed in 169-assertion error suite. Timeout/output-limit/launch rendering also covered by domain_errors; remaining rendering branches still need review.",
+      "assertionReview": "Conversion categories, duration boundaries, safe context and native detail reviewed. All current rendering categories now have exact-message assertions across the 185-assertion suite and existing domain_errors tests. Process execution/descendant cleanup evidence remains separately tracked.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {

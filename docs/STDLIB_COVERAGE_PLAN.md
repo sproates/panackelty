@@ -51,8 +51,8 @@ Weights are provisional effort allocations, totalling 100; they are not time
 estimates. SCV1 operation review is still in progress. The SCV2 development
 collector now runs 37 sessions over 68 modules without compiler self-compilation;
 the remaining module is a declaration-only re-export. SCV3 has added targeted
-assertions, including 175 direct error-contract checks. State and console
-diagnostic reviews are complete; remaining families and native/subprocess
+assertions, including 185 direct error-contract checks. State and canonical console
+operation reviews are complete; process diagnostic categories are covered; remaining families and native/subprocess
 mapping are tracked in the inventory. No whole slice has yet been accepted.
 
 | Slice | Weight | Work and exit evidence |

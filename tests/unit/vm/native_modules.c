@@ -1731,6 +1731,12 @@ int main(int argc, char **argv)
         http_writer_artifact(argv[2]);
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "process-io")) {
+        process_async_contracts();
+        process_environment_isolation_is_exact();
+        puts("native process I/O contracts: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "process-isolation")) {
         process_environment_isolation_is_exact();
         puts("native process isolation: ok");

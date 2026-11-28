@@ -1284,6 +1284,11 @@ static void state_commit_allocations(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "process-io")) {
+        process_async_faults();
+        puts("process allocation failures: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "console-io")) {
         console_write_faults();
         console_read_faults();

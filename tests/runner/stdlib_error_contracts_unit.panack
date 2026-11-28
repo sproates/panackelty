@@ -23,6 +23,7 @@ import stdlib/compression/gzip/errors::{GzipError, GzipErrorKind, GzipOperation}
 
 // Exercise error contracts without making the host exhaust resources or fail
 // OpenSSL/zlib initialization. Native failure injection remains separate.
+record ProcessDiagnostic { kind: ProcessErrorKind, expected: Str }
 record ProcessCase { code: Str, timeout: Duration, kind: ProcessErrorKind }
 record HttpCase { native: Str, kind: HttpStreamErrorKind }
 record TcpCase { native: Str, kind: TcpErrorKind }
@@ -276,5 +277,30 @@ main(): Void {
       ConsoleError(ConsoleOperation.Read(10),ConsoleErrorKind.OtherFailure(),HostError("console_operation","fixture",71)).render(),
       "Cannot read standard input (requested limit: 10 bytes): the host returned an unrecognised failure. The native field preserves its details. Host error number: 71.")
   ])
+  for item in [
+    ProcessDiagnostic(ProcessErrorKind.InvalidTimeout(),
+      "Cannot run process '/bin/tool' with working directory '/work': the timeout must be positive and within the supported range. Choose a timeout greater than zero and no longer than 365 days."),
+    ProcessDiagnostic(ProcessErrorKind.LimitExceeded(),
+      "Cannot run process '/bin/tool' with working directory '/work': a command input, argument, environment or output limit exceeds the supported bounds. Check the command limits."),
+    ProcessDiagnostic(ProcessErrorKind.InvalidArgument(),
+      "Cannot run process '/bin/tool' with working directory '/work': a command argument is invalid. Arguments must not contain NUL bytes."),
+    ProcessDiagnostic(ProcessErrorKind.InvalidEnvironment(),
+      "Cannot run process '/bin/tool' with working directory '/work': an environment entry is invalid or repeats a key. Use unique nonempty NAME=value entries without NUL bytes."),
+    ProcessDiagnostic(ProcessErrorKind.ClockUnavailable(),
+      "Cannot run process '/bin/tool' with working directory '/work': the host clock needed to enforce the timeout was unavailable."),
+    ProcessDiagnostic(ProcessErrorKind.ResourceLimit(),
+      "Cannot run process '/bin/tool' with working directory '/work': the host could not allocate resources for this process. Retry after outstanding work finishes."),
+    ProcessDiagnostic(ProcessErrorKind.Cancelled(),
+      "Cannot run process '/bin/tool' with working directory '/work': process execution was cancelled. Partial output is not returned."),
+    ProcessDiagnostic(ProcessErrorKind.HostFailure(),
+      "Cannot run process '/bin/tool' with working directory '/work': the host could not complete process execution."),
+    ProcessDiagnostic(ProcessErrorKind.UnsupportedHost(),
+      "Cannot run process '/bin/tool' with working directory '/work': this host does not support process execution."),
+    ProcessDiagnostic(ProcessErrorKind.OtherFailure(),
+      "Cannot run process '/bin/tool' with working directory '/work': the host returned an unrecognised process failure. The native field preserves its details.")
+  ] {
+    checks = checks.append(testing.equal_str("process diagnostic category",
+      ProcessError(executable,directory,time.seconds(2),42,item.kind,HostError("run","fixture",0)).render(),item.expected))
+  }
   if testing.report(checks) > 0 { host.exit(1) }
 }

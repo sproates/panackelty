@@ -22,7 +22,7 @@
         "stdlib/package_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -84,7 +84,7 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -845,7 +845,7 @@
         "tests/runner/host_runtime_unit.panack",
         "tests/stdlib_nominal_identity.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -921,7 +921,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -953,7 +953,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -984,7 +984,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1239,7 +1239,7 @@
         "tests/async_filesystem_general.sh",
         "tests/fixtures/stdlib/filesystem_errors/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Shared staging success/error fixtures measured: create/path/directory/link/write, CreateOnly conflict, ReplaceExisting, consumed aliases and discard. Native selector checks cancelled publication and unaccepted temporary resources. Remaining diagnostic branches still need review.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1286,7 +1286,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Shared staging success/error fixtures measured: create/path/directory/link/write, CreateOnly conflict, ReplaceExisting, consumed aliases and discard. Native selector checks cancelled publication and unaccepted temporary resources. Remaining diagnostic branches still need review.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1831,7 +1831,7 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/resolved_project_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1848,7 +1848,7 @@
         "stdlib/async_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {

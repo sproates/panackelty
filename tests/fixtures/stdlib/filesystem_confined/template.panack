@@ -1,0 +1,26 @@
+import stdlib/filesystem/confined/async as fs
+import stdlib/filesystem/confined as ordinary
+import stdlib/host/async as host
+import stdlib/path as path
+pure require[T,E](result: Result[T,E]): T {
+  match result { Ok(value) => value, Error(_) => { empty: [T] = []; empty[0] } }
+}
+pure expect(value: Bool): Unit { checked = [0][if value { 0 } else { 1 }]; () }
+async main(): Unit {
+  arguments = await host.arguments()
+  root = path.from_text(arguments[0]).value_or(path.current())
+  file = path.from_text("file").value_or(path.current())
+  link = path.from_text("link").value_or(path.current())
+  identity: ordinary.FilesystemRootIdentity = require(await fs.root_identity(root))
+  read = require(await fs.read(root, file, 100))
+  expect(read.identity == identity)
+  expect(read.contents == "confined".encode_utf8())
+  expect(require(await fs.read_link(root, link)) == "file".encode_utf8())
+  expect(require(await fs.read(root, link, 100)).contents == "confined".encode_utf8())
+  escaping_link = path.from_text("escape").value_or(path.current())
+  match await fs.read(root, escaping_link, 100) { Ok(_) => expect(false), Error(_) => () }
+  escape = path.from_text("../outside").value_or(path.current())
+  match await fs.read_link(root, escape) { Ok(_) => expect(false), Error(_) => () }
+  printed = require(await host.stdout("confined: ok"))
+  ()
+}

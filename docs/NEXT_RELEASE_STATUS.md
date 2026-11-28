@@ -42,7 +42,7 @@ The owner selected **stdlib test coverage improvement** as the first alpha.17
 task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
 SCV1 has inventoried all 69 modules for assertion review and identified a
 core-method attribution and namespace-inventory defects. Both candidate fixes
-pass focused inventory, execution and parity checks. The focused collection now includes 27 sessions over 68 modules, reusing ordinary,
+pass focused inventory, execution and parity checks. The focused collection now includes 33 sessions over 68 modules, reusing ordinary,
 async, State, resource, filesystem, testing-helper and functional tests. Ten UTF-8/byte assertions, 169 direct
 error-contract assertions, three staging-state assertions and four testing-helper assertions close verified gaps.
 HTTP streaming now runs against a local native peer, checking complete response
@@ -56,7 +56,10 @@ asserting sessions. The only module outside collection is the declaration-only
 `runtime/bytecode` re-export. State create/read/update review is complete with passing native cancellation,
 contention and rollback checks plus source/bytecode/cache tests. Process error
 conversion now has 29 additional direct assertions; exact-environment native and
-ordinary/async domain-error suites pass. Module inclusion does not mean every operation has
+ordinary/async domain-error suites pass. Six existing filesystem fixture variants now run under coverage, with two added
+overlap assertions in each ordinary/async general fixture. The focused native
+filesystem checks now also run the existing async cancellation and cleanup tests;
+all passed. Module inclusion does not mean every operation has
 executed: the remaining contract review, subprocess/native evidence mapping and
 final validation are outstanding;
 no slice is accepted yet. Success is behavioural, not a percentage target. RM#163 remains planned, and the other

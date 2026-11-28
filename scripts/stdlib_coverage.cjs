@@ -5,6 +5,9 @@ const {execFileSync} = require('node:child_process');
 const {regular,sha,readPlan,readSession,sessionRecords,observations,union,totals} = require('./source_coverage.cjs');
 const checkout = path.resolve(__dirname, '..');
 const preparedFixtures = Object.freeze({
+  filesystem_general: {argument: '', inputs: [], sources: ['ordinary.panack']},
+  filesystem_confined: {argument: 'root', inputs: ['root/file']},
+  filesystem_staging: {argument: '', modeDirectory: true, inputs: []},
   http_stream: {argument: null, inputs: []},
   cpu_resources: {argument: null, inputs: ['hello.gz','members.gz']},
   domain_errors: {argument: null, inputs: []},
@@ -84,6 +87,7 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
   for (const family of new Set(manifest.cases.filter(c=>c.fixture).map(c=>c.fixture))) {
     const root=path.join(work,family), base='tests/fixtures/stdlib/'+family;
     remember(base+'/template.panack'); remember(base+'/prepare.sh');
+    for(const source of preparedFixtures[family].sources || []) remember(base+'/'+source);
     run(['sh',base+'/prepare.sh',root,...(family==='http_stream'?[String(httpPort)]:[])]);
     for (const input of preparedFixtures[family].inputs) remember(path.join(root,input));
   }
@@ -101,7 +105,7 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
     const plan = readPlan(prefix,entry,checkout,compiler);
     for (const source of plan.sources) remember(source.path);
     const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined};
-    const argument=c.fixture ? preparedFixtures[c.fixture].argument : null;
+    const argument=c.fixture ? (preparedFixtures[c.fixture].modeDirectory ? c.mode+'-root' : preparedFixtures[c.fixture].argument) : null;
     const args=argument===null ? [] : [path.join(work,c.fixture,argument),...(preparedFixtures[c.fixture].extraArguments || [])];
     if(c.arguments==='reserved-http-port') {
       remember('build/vm/http_fixture'); remember('tests/http_fixture.c');

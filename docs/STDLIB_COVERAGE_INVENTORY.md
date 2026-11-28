@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current twenty-seven-case batch without compiler self-compilation:
+Run the current thirty-three-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -83,10 +83,10 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current twenty-seven-case batch took 23.0 seconds.
+took 12 seconds; the current thirty-three-case batch took 26.0 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-seven cases and
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the thirty-three cases and
 68 included source modules. The remaining module, `runtime/bytecode`, contains
 only a re-export; its nested-execution contract is checked outside this batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
@@ -252,6 +252,30 @@ execution remains excluded from measured sessions because adding an instrumentat
 variable would violate its contract. Async cancellation and process-group cleanup
 have existing VM tests whose complete evidence mapping remains outstanding.
 Remaining process-rendering branches also need review before the family closes.
+
+## Filesystem operation review
+
+Six ordinary/async fixture variants were extracted from
+`tests/async_filesystem_general.sh` and are shared with collection. The normal
+script still runs all source/bytecode and numeric-handle rejection checks. The
+ordinary general fixture retains its narrower original scope; the async fixture
+also exercises metadata, listing, bounds and failure paths.
+
+| Operations and risk | Evidence now measured | Native or remaining evidence |
+| --- | --- | --- |
+| Temporary files/directories, read/write, metadata, listing and removal | General fixtures assert payload bytes, size/kind, listing counts, missing-file errors and cleanup. | `temporary_contracts` verifies abandoned/cancelled creation leaves no unreported object. |
+| Atomic write and chunk reads | Exact `cde` slice after writing `abcdef`; EOF beyond the end and excessive chunk limit in async fixture. | Atomic publication/failure semantics need their remaining native/package-test mapping; success alone does not establish crash durability. |
+| Directory overlap | Same directory, nested directory, newly added disjoint siblings and reverse ancestor ordering. | Both ordinary and async new assertions pass. |
+| Confined root identity, read and read_link | Identity matches the read result; exact file/link bytes; permitted internal symlink; escape/traversal rejection. | Native root tests cover physical aliases and escaping/racing links; shared async contracts check completion/cancellation. |
+| Staging create/path/directory/symlink/write/publish/discard | Successful CreateOnly, conflict, ReplaceExisting payload, alias consumption and discard, alongside the existing typed-error fixture. | `stage_creation_contracts` checks unaccepted stages are removed. `stage_cancelled_publication` verifies cancellation does not undo a committed rename. |
+
+The focused `build/vm/test_modules filesystem-root` selector now includes the
+existing `root_read_contracts` suite. It passes, as do the complete filesystem
+source/bytecode script and the expanded source collection. No new native test
+logic or product behaviour was added. The two overlap assertions run in each
+ordinary/async general fixture; the rest is existing test evidence now measured.
+Remaining filesystem work includes error-rendering coverage, legacy forwards and
+specific native failure-path mapping. This is not a whole-family completion claim.
 
 ## Module accounting
 

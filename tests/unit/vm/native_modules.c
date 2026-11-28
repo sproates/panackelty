@@ -1737,6 +1737,7 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "filesystem-root")) {
+        root_read_contracts();
         filesystem_data_limits_are_independent_of_process_limits();
         filesystem_root_reads_stay_beneath_the_open_root();
         puts("native filesystem contracts: ok");

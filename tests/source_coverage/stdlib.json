@@ -241,6 +241,48 @@
       "arguments": "reserved-http-port",
       "assertion": "exact",
       "stdout": ""
+    },
+    {
+      "id": "filesystem-general-ordinary",
+      "fixture": "filesystem_general",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "ordinary filesystem canonical names: ok\n"
+    },
+    {
+      "id": "filesystem-general-async",
+      "fixture": "filesystem_general",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "async filesystem general: ok\n"
+    },
+    {
+      "id": "filesystem-confined-ordinary",
+      "fixture": "filesystem_confined",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "confined: ok\n"
+    },
+    {
+      "id": "filesystem-confined-async",
+      "fixture": "filesystem_confined",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "confined: ok\n"
+    },
+    {
+      "id": "filesystem-staging-ordinary",
+      "fixture": "filesystem_staging",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "staging: ok\n"
+    },
+    {
+      "id": "filesystem-staging-async",
+      "fixture": "filesystem_staging",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "staging: ok\n"
     }
   ],
   "omitted": [

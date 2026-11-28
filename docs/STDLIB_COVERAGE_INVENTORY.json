@@ -2033,7 +2033,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/domain_errors/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "All conversion categories, duration-boundary distinction, safe context and unknown native detail reviewed in 169-assertion error suite. Timeout/output-limit/launch rendering also covered by domain_errors; remaining rendering branches still need review.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2099,7 +2099,7 @@
         "stdlib/process/legacy"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "convert reviewed: error identity, nonzero exit, signal precedence, exact binary stdout/stderr. Added direct assertions in stdlib_error_contracts_unit.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2151,8 +2151,52 @@
         "tests/fixtures/compiler_contracts/state_cells/transitive.invalid.panack",
         "tests/state_cells.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "included in current development collection; not publication acceptance"
+      "assertionReview": "Reviewed create/read/update success, alias/snapshot semantics, payload/effect restrictions, contention, cancellation, trap rollback and subsequent progress. Source/bytecode/cache checks and native State contracts passed; see State contract matrix in STDLIB_COVERAGE_INVENTORY.md.",
+      "focusedBatch": "included in current development collection; not publication acceptance",
+      "operationReviews": [
+        {
+          "operation": "create",
+          "status": "reviewed: existing asserting evidence",
+          "sourceTests": [
+            "tests/state_cells.sh",
+            "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+            "tests/fixtures/compiler_contracts/state_cells/async.panack",
+            "tests/fixtures/compiler_contracts/state_cells/captures.panack"
+          ],
+          "nativeTests": [
+            "tests/unit/vm/state.c"
+          ],
+          "remainingGap": "none identified in this review; native coverage percentage remains separate"
+        },
+        {
+          "operation": "read",
+          "status": "reviewed: existing asserting evidence",
+          "sourceTests": [
+            "tests/state_cells.sh",
+            "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+            "tests/fixtures/compiler_contracts/state_cells/async.panack",
+            "tests/fixtures/compiler_contracts/state_cells/captures.panack"
+          ],
+          "nativeTests": [
+            "tests/unit/vm/state.c"
+          ],
+          "remainingGap": "none identified in this review; native coverage percentage remains separate"
+        },
+        {
+          "operation": "update",
+          "status": "reviewed: existing asserting evidence",
+          "sourceTests": [
+            "tests/state_cells.sh",
+            "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+            "tests/fixtures/compiler_contracts/state_cells/async.panack",
+            "tests/fixtures/compiler_contracts/state_cells/captures.panack"
+          ],
+          "nativeTests": [
+            "tests/unit/vm/state.c"
+          ],
+          "remainingGap": "none identified in this review; native coverage percentage remains separate"
+        }
+      ]
     },
     {
       "path": "src/stdlib/state/async.panack",
@@ -2178,8 +2222,52 @@
         "tests/fixtures/compiler_contracts/state_cells/captures.panack",
         "tests/fixtures/compiler_contracts/state_cells/closure-generic.invalid.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "included in current development collection; not publication acceptance"
+      "assertionReview": "Reviewed create/read/update success, alias/snapshot semantics, payload/effect restrictions, contention, cancellation, trap rollback and subsequent progress. Source/bytecode/cache checks and native State contracts passed; see State contract matrix in STDLIB_COVERAGE_INVENTORY.md.",
+      "focusedBatch": "included in current development collection; not publication acceptance",
+      "operationReviews": [
+        {
+          "operation": "create",
+          "status": "reviewed: existing asserting evidence",
+          "sourceTests": [
+            "tests/state_cells.sh",
+            "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+            "tests/fixtures/compiler_contracts/state_cells/async.panack",
+            "tests/fixtures/compiler_contracts/state_cells/captures.panack"
+          ],
+          "nativeTests": [
+            "tests/unit/vm/state.c"
+          ],
+          "remainingGap": "none identified in this review; native coverage percentage remains separate"
+        },
+        {
+          "operation": "read",
+          "status": "reviewed: existing asserting evidence",
+          "sourceTests": [
+            "tests/state_cells.sh",
+            "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+            "tests/fixtures/compiler_contracts/state_cells/async.panack",
+            "tests/fixtures/compiler_contracts/state_cells/captures.panack"
+          ],
+          "nativeTests": [
+            "tests/unit/vm/state.c"
+          ],
+          "remainingGap": "none identified in this review; native coverage percentage remains separate"
+        },
+        {
+          "operation": "update",
+          "status": "reviewed: existing asserting evidence",
+          "sourceTests": [
+            "tests/state_cells.sh",
+            "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+            "tests/fixtures/compiler_contracts/state_cells/async.panack",
+            "tests/fixtures/compiler_contracts/state_cells/captures.panack"
+          ],
+          "nativeTests": [
+            "tests/unit/vm/state.c"
+          ],
+          "remainingGap": "none identified in this review; native coverage percentage remains separate"
+        }
+      ]
     },
     {
       "path": "src/stdlib/tcp.panack",

@@ -83,7 +83,7 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current twenty-seven-case batch took 23.2 seconds.
+took 12 seconds; the current twenty-seven-case batch took 23.0 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
 The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-seven cases and
@@ -104,7 +104,7 @@ published baseline; their percentages must not be compared as identical scope.
 | `encoding_values` | UTF-8 classification, offsets, byte/path methods and exact output. | Checked decoder and rendering measured; the five previously untested error-rendering branches now execute. Bounds/decode trap cases remain in the normal shell test, outside this successful-session batch. |
 | `async_stdlib` | Sleep bounds, duration conversion, present/empty/missing environment values, argument forwarding, monotonic clock reads and stdout. | Existing async assertions execute under coverage. Effect-rejection cases remain in the normal shell test. |
 | State ordinary/async/captures/recursive fixtures | Retained updates and reads, aliases versus distinct cells, captured cell state, generic payload recursion. | All three ordinary and three async wrapper functions execute. Recursive fixture is a successful-execution check; cancellation, contention, rejection and native behaviour need their separate existing tests reviewed. |
-| Error contract unit suite | 140 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
+| Error contract unit suite | 169 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
 | Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
 | Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
 | HTTP streaming ordinary/async | Complete raw response bytes, bounded chunks, repeated EOF, successful close, alias invalidation, invalid timeout categories/context, response-limit category/context and successful cleanup. | Same fixture runs in the normal source/bytecode suite. The native peer is separate from Panack child execution; it does not weaken child-session completeness checks. TLS, handler yielding and effect rejection remain in their normal tests. |
@@ -213,6 +213,45 @@ the batch is `runtime/bytecode`, a declaration-only re-export of `host.run`.
 `stdlib_support.sh` retains its source/bytecode nested argument/output assertions
 and async rejection test. Measuring nested execution needs registered child plans;
 no local runtime lines or execution percentage are invented for the re-export.
+
+## State contract matrix
+
+This review covers both `state` and `state/async`. All six wrapper functions
+execute in the focused batch. Scheduling and payload enforcement belong to the
+VM, so wrapper hits alone are not the acceptance evidence.
+
+| Operations and risk | Existing asserting evidence | Review outcome |
+| --- | --- | --- |
+| create: initial value, distinct cells, shared aliases | Ordinary/async fixtures; native `creation_effects` and `reservations_preserve_snapshots`. | No additional gap identified. |
+| read: retained immutable snapshot and subsequent value | Source fixtures; native snapshot assertions before/after commit and queued-reader result assertions. | No additional gap identified. |
+| update: transformation and captured immutable data | Ordinary/async/captures fixtures; native `captured_transforms_and_payload_rejection`. | No additional gap identified. |
+| contention and independent-cell progress | Native `scheduler_reservations` advances exact instruction boundaries, queues a reader/updater and verifies an unrelated cell progresses. | Existing deterministic test is preferable to a timing-based duplicate. |
+| cancellation/trap before commit and cancellation after commit | Native scheduler modes verify the resulting value, waiter/reader progress and released references. `deadlines_release_cells` verifies deadline cancellation. | No additional gap identified. |
+| invalid handles, effects and payloads | Native invalid-handle, forged-effect, payload-sealing and collection-key tests; compile-time rejection fixtures. | Both static rejection and forged-bytecode enforcement have evidence. |
+| cached generic callers cannot bypass payload rules | `state_cells.sh` checks cold/warm bytecode equality, code reuse and rejection after a caller edit. | Existing test passed unchanged. |
+
+Fresh verification: `build/vm/test_modules state-cells` and the complete
+`tests/state_cells.sh` passed using the candidate compiler. No extra State tests
+were needed. This closes the State portion of the operation review, not SCV1 as a
+whole and not a claim of complete native line coverage.
+
+## Process contract review
+
+The error suite adds 29 direct assertions. Conversion covers every current error
+category, all recognised host-failure codes, unknown-code preservation, zero and
+negative timeouts, the 365-day boundary, and a positive timeout that really means
+`TimedOut`. Representation conversion preserves binary stdout/stderr, nonzero
+exit status and signal precedence. An exact timeout rendering assertion includes
+secret arguments/input/environment in the command and confirms they do not appear
+in the diagnostic.
+
+The native exact-environment isolation test and both ordinary/async domain-error
+source/bytecode suites passed again. These establish real process behaviour
+outside coverage; the converter tests do not replace them. Exact-environment
+execution remains excluded from measured sessions because adding an instrumentation
+variable would violate its contract. Async cancellation and process-group cleanup
+have existing VM tests whose complete evidence mapping remains outstanding.
+Remaining process-rendering branches also need review before the family closes.
 
 ## Module accounting
 

@@ -1,3 +1,8 @@
+import stdlib/process/errors as processes
+import stdlib/process/errors::{ProcessError, ProcessErrorKind}
+import stdlib/process/types as process_types
+import stdlib/process/legacy as legacy_process
+import stdlib/path as path
 import stdlib/network/http_stream/errors as http
 import stdlib/network/http_stream/errors::{HttpStreamOperation, HttpStreamErrorKind, HttpStreamError}
 import stdlib/network/tcp/errors as tcp
@@ -18,6 +23,7 @@ import stdlib/compression/gzip/errors::{GzipError, GzipErrorKind, GzipOperation}
 
 // Exercise error contracts without making the host exhaust resources or fail
 // OpenSSL/zlib initialization. Native failure injection remains separate.
+record ProcessCase { code: Str, timeout: Duration, kind: ProcessErrorKind }
 record HttpCase { native: Str, kind: HttpStreamErrorKind }
 record TcpCase { native: Str, kind: TcpErrorKind }
 record DigestCase { code: Str, operation: Sha256Operation, kind: Sha256ErrorKind }
@@ -199,6 +205,56 @@ main(): Void {
     testing.equal_str("TCP write failure warns against unsafe retry",
       TcpError(TcpOperation.Exchange("127.0.0.1",1234,time.seconds(2),1024),TcpErrorKind.WriteFailed(),"native detail").render(),
       "Cannot exchange TCP bytes with '127.0.0.1:1234' (timeout: 2000000000 nanoseconds, response limit: 1024 bytes): sending bytes failed. Some bytes may already have been sent; do not assume retrying is safe.\nDetails: native detail")
+  ])
+  executable = path.from_text("/bin/tool").value_or(path.current())
+  directory = path.from_text("/work").value_or(path.current())
+  for item in [
+    ProcessCase("negative_duration",time.nanoseconds(-1),ProcessErrorKind.InvalidTimeout()),
+    ProcessCase("timeout",time.nanoseconds(0),ProcessErrorKind.InvalidTimeout()),
+    ProcessCase("timeout",time.nanoseconds(-1),ProcessErrorKind.InvalidTimeout()),
+    ProcessCase("out_of_range",time.seconds(31536001),ProcessErrorKind.InvalidTimeout()),
+    ProcessCase("out_of_range",time.seconds(31536000),ProcessErrorKind.LimitExceeded()),
+    ProcessCase("invalid_argument",time.seconds(2),ProcessErrorKind.InvalidArgument()),
+    ProcessCase("invalid_environment",time.seconds(2),ProcessErrorKind.InvalidEnvironment()),
+    ProcessCase("launch_failed",time.seconds(2),ProcessErrorKind.LaunchFailed()),
+    ProcessCase("timeout",time.nanoseconds(1),ProcessErrorKind.TimedOut()),
+    ProcessCase("output_limit",time.seconds(2),ProcessErrorKind.OutputLimitExceeded()),
+    ProcessCase("clock_unavailable",time.seconds(2),ProcessErrorKind.ClockUnavailable()),
+    ProcessCase("resource_limit",time.seconds(2),ProcessErrorKind.ResourceLimit()),
+    ProcessCase("out_of_memory",time.seconds(2),ProcessErrorKind.ResourceLimit()),
+    ProcessCase("cancelled",time.seconds(2),ProcessErrorKind.Cancelled()),
+    ProcessCase("unsupported_host",time.seconds(2),ProcessErrorKind.UnsupportedHost()),
+    ProcessCase("io_error",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("not_found",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("permission_denied",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("already_exists",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("not_directory",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("is_directory",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("not_empty",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("symlink_loop",time.seconds(2),ProcessErrorKind.HostFailure()),
+    ProcessCase("future_code",time.seconds(2),ProcessErrorKind.OtherFailure())
+  ] {
+    command = process_types.Command(executable,["secret-argument"],"secret-input".encode_utf8(),directory,
+      process_types.ProcessEnvironment.ExactEnvironment(["KEY=secret-environment"]),item.timeout,42)
+    native = HostError("native_operation",item.code,71)
+    checks = checks.append(testing.expect("process error category and safe context: " + item.code,
+      processes.convert[Nat](Error(native),command) == Error(ProcessError(executable,directory,item.timeout,42,item.kind,native)),
+      "category, command context or native details changed"))
+  }
+  command = process_types.Command(executable,["secret-argument"],"secret-input".encode_utf8(),directory,
+    process_types.ProcessEnvironment.ExactEnvironment(["KEY=secret-environment"]),time.seconds(2),42)
+  binary = bytes().push(0).push(255)
+  native = HostError("native_operation","future_code",71)
+  checks = checks.concat([
+    testing.expect("process error conversion preserves zero",processes.convert[Nat](Ok(0),command)==Ok(0),"success changed"),
+    testing.expect("process exit keeps binary streams",process_types.convert(Ok(legacy_process.ProcessOutput(7,0,binary,bytes()))) ==
+      Ok(process_types.ProcessOutput(process_types.ProcessTermination.Exited(7),binary,bytes())),"exit or bytes changed"),
+    testing.expect("process signal takes precedence over exit",process_types.convert(Ok(legacy_process.ProcessOutput(7,15,bytes(),binary))) ==
+      Ok(process_types.ProcessOutput(process_types.ProcessTermination.Signalled(15),bytes(),binary)),"signal or bytes changed"),
+    testing.expect("process representation preserves native failure",process_types.convert(Error(native)) == Error(native),"native failure changed"),
+    testing.equal_str("process rendering excludes arguments input and environment",
+      match processes.convert[Nat](Error(HostError("run","timeout",0)),command) { Ok(_) => "unexpected success", Error(problem) => problem.render() },
+      "Cannot run process '/bin/tool' with working directory '/work': the process did not complete within the requested 2000000000 nanoseconds. The process group was stopped and partial output is not returned.")
   ])
   if testing.report(checks) > 0 { host.exit(1) }
 }

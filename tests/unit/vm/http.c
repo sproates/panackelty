@@ -264,6 +264,13 @@ static void typed_arguments(Value **args, size_t port)
     assert(args[5]);
 }
 
+static void stream_error_is(Value *result, const char *expected)
+{
+    Value *message = stream_payload(result, "Error");
+    assert(message->kind == V_STR && message->as.bytes.length == strlen(expected));
+    assert(!memcmp(message->as.bytes.data, expected, strlen(expected)));
+}
+
 static void typed_stream_lifetime(void)
 {
     size_t port;
@@ -276,24 +283,24 @@ static void typed_stream_lifetime(void)
     Value *handle = stream_payload(opened, "Ok"), *error = NULL;
     assert(handle->kind == V_HTTP_STREAM);
     assert(!http_stream_read_start(&other, handle, &error));
-    stream_payload(error, "Error"); release(error);
+    stream_error_is(error, "invalid HTTP stream handle"); release(error);
     Value *numeric = value_size(1), *numeric_args[] = {numeric};
     Value *forged = http_stream_call(&vm, "http_stream_close", numeric_args);
-    stream_payload(forged, "Error"); release(forged);
+    stream_error_is(forged, "invalid HTTP stream handle"); release(forged);
     assert(!http_stream_read_start(&vm, numeric, &error));
-    stream_payload(error, "Error"); release(error); release(numeric);
+    stream_error_is(error, "invalid HTTP stream handle"); release(error); release(numeric);
     VMHttpStreamRead *read = http_stream_read_start(&vm, handle, &error);
     assert(read && !error);
     assert(!http_stream_read_start(&vm, handle, &error));
-    stream_payload(error, "Error"); release(error);
+    stream_error_is(error, "HTTP stream read is already in progress"); release(error);
     Value *closed = http_stream_close_typed(&vm, handle);
-    stream_payload(closed, "Error"); release(closed);
+    stream_error_is(closed, "HTTP stream read is already in progress"); release(closed);
     assert(!http_stream_read_poll(read, 0));
     http_stream_read_cancel(read);
     assert(!http_stream_read_start(&vm, handle, &error));
-    stream_payload(error, "Error"); release(error);
+    stream_error_is(error, "invalid HTTP stream handle"); release(error);
     closed = http_stream_close_typed(&vm, handle);
-    stream_payload(closed, "Error"); release(closed);
+    stream_error_is(closed, "invalid HTTP stream handle"); release(closed);
     http_stream_destroy(&vm);
     release(opened);
 
@@ -304,7 +311,7 @@ static void typed_stream_lifetime(void)
     http_stream_destroy(&other);
     assert(http_stream_read_poll(read, 0));
     Value *ended = http_stream_read_finish(read);
-    stream_payload(ended, "Error"); release(ended);
+    stream_error_is(ended, "HTTP stream invocation has ended"); release(ended);
     http_stream_destroy(&other);
     release_arguments(args);
     close(server);

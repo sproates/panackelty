@@ -44,9 +44,10 @@ The focused development collector runs **37 sessions over 68 modules** in about
 26.7 seconds locally. The remaining module is a declaration-only re-export;
 module inclusion does not mean every operation has executed. Candidate compiler
 fixes correct core-method attribution and namespace inventory. State and canonical console
-operation reviews are complete. The error suite has 185 assertions; console size
+operation reviews are complete. The error suite has 192 assertions; console size
 boundaries and native process I/O/fault checks pass. New descendant cleanup checks
-pass for cancellation, timeout and output-limit termination.
+pass for cancellation, timeout and output-limit termination. Native networking
+contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
 The [inventory](STDLIB_COVERAGE_INVENTORY.md) records remaining operation, boundary,
 native and subprocess evidence gaps. Final validation, integration and report
 publication remain outstanding; no whole slice is accepted yet. Success is

@@ -104,7 +104,7 @@ published baseline; their percentages must not be compared as identical scope.
 | `encoding_values` | UTF-8 classification, offsets, byte/path methods and exact output. | Checked decoder and rendering measured; the five previously untested error-rendering branches now execute. Bounds/decode trap cases remain in the normal shell test, outside this successful-session batch. |
 | `async_stdlib` | Sleep bounds, duration conversion, present/empty/missing environment values, argument forwarding, monotonic clock reads and stdout. | Existing async assertions execute under coverage. Effect-rejection cases remain in the normal shell test. |
 | State ordinary/async/captures/recursive fixtures | Retained updates and reads, aliases versus distinct cells, captured cell state, generic payload recursion. | All three ordinary and three async wrapper functions execute. Recursive fixture is a successful-execution check; cancellation, contention, rejection and native behaviour need their separate existing tests reviewed. |
-| Error contract unit suite | 185 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
+| Error contract unit suite | 192 assertions for HTTP, TCP, process, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
 | Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
 | Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
 | HTTP streaming ordinary/async | Complete raw response bytes, bounded chunks, repeated EOF, successful close, alias invalidation, invalid timeout categories/context, response-limit category/context and successful cleanup. | Same fixture runs in the normal source/bytecode suite. The native peer is separate from Panack child execution; it does not weaken child-session completeness checks. TLS, handler yielding and effect rejection remain in their normal tests. |
@@ -145,7 +145,7 @@ DNS, TLS or socket failures and call them native test evidence.
 | --- | --- | --- |
 | HTTP errors: `convert` | All 18 recognised native categories, both exact text and newline-delimited native details; each category rejects a similar prefix. Operation, native detail and empty-byte success are preserved. Existing host-runtime cases cover unknown text. | No remaining classification category gap found; native causes remain the transport tests' responsibility. |
 | HTTP errors: `render` | Exact incomplete-response warning added; TLS details and invalid arguments are checked by `http_stream_errors.sh`. | Audit remaining action/reason combinations before marking rendering complete. |
-| TCP errors: `convert` | All 24 recognised native texts mapped to expected categories and retained exchange context. Continuous-service callback text cannot impersonate a bind failure. Existing host-runtime cases cover unknown text and successful conversion. | Other operation contexts and all rendering categories still need review. |
+| TCP errors: `convert` | All 24 recognised native texts mapped to expected categories and retained exchange context. Bounded/streaming server and read-chunk contexts are preserved. Identical native text remains ambiguous for continuous-service and client callbacks. Existing host-runtime cases cover unknown text and successful conversion. | Remaining rendering categories still need review. |
 | TCP errors: `configuration`, `outcomes` | Zero-valued success, duration failure details, empty outcomes, mixed success/failure ordering, callback/native ambiguity and outer server failure. | These are wrapper assertions, not cancellation or socket-lifecycle evidence. |
 | TCP errors: `render` | Exact exchange context, duration/limit and unsafe-retry warning. | Remaining action/reason combinations need review. |
 | TCP async: `exchange`, `serve_bounded`, `serve_stream`, `serve` | Shared `tcp_limits.panack` exercises negative, zero, sub-millisecond and excessive durations, valid boundary durations and invalid-address errors. Existing `tcp_canonical.sh` also checks real loopback exchange and all three server forms in source and bytecode. | The limit fixture is measured; peer-backed success paths still need collection integration. `read_chunk` success remains in the streaming-peer tests. |
@@ -173,6 +173,33 @@ Both ordinary and async variants run in coverage. The complete normal suite pass
 from source and saved bytecode, including effect rejection and a handler yielding
 to another handler. Native cancellation remains covered separately by the VM tests;
 this batch does not claim to have rerun those native tests.
+
+### Native networking assertion review
+
+The focused `build/vm/test_modules network-io` selector runs the existing TCP,
+TCP server, HTTP transport and HTTP state contracts without unrelated VM suites.
+It passes locally with loopback sockets. These are native behavioural assertions,
+not stdlib source coverage or evidence that every native branch executes.
+
+| Public contract | Native assertion evidence |
+| --- | --- |
+| TCP exchange and cancellation | `tests/unit/vm/tcp.c`: binary response assembled from partial writes, request half-close, a fast exchange progressing beside a stalled one, timeout, 32 cancellation/peer-EOF cases, invalid arguments/IPv4 addresses and forged-effect rejection. |
+| Bounded TCP serving | `tests/unit/vm/tcp_server.c`: binary echo, empty requests, slot reuse while another client stalls, request/response limits, client/admission deadlines, conflicting listeners, drain/destruction closing sockets, and malformed/trapping/endless handlers. |
+| Streaming TCP and `read_chunk` | The streaming cases reply before the peer half-closes, enforce request limits and reject chunk sizes 0 and 16385. Reading without the server service traps. The request-limit assertion now checks the exact failure text, rather than its length alone. |
+| Continuous TCP service | 300 successful clients followed by a stopped waiting client produce an exact summary of 301 accepted, 300 succeeded and one failed. Explicit stop also terminates an endless readiness callback. Retained callback tests check captured context lifetime. |
+| HTTP streaming and cancellation | `tests/unit/vm/http.c`: exact 32 MiB content in bounded chunks, response-limit rejection, deadline/readiness races, cancellation during plain/TLS connection setup, typed delivery and cancellation, malformed arguments, owner isolation and stale handles. |
+| HTTP stream lifetime errors | Eight strengthened assertions distinguish invalid owner/forged/cancelled handles, competing reads/close while busy, and an ended invocation. Each now checks exact error text, so an unrelated failure cannot satisfy it. |
+| Routed HTTP state and response ownership | `tests/unit/vm/http_state.c`: duplicate routes retain the first handler, closed registration fails, invalid endpoint/port bounds, forged state rejection, retained route captures, single response commit, and ended-writer rejection. |
+
+Seven new Panack assertions preserve HTTP read/close context and TCP operation
+context, including callback ambiguity. The error suite passes 192 assertions.
+Fresh collection passes all 37 sessions over 68 modules in 26.6 seconds locally.
+Peer-backed TCP source collection, the remaining HTTP connection/body wrapper
+mapping and complete diagnostic rendering review are still outstanding. Native
+fault-injection coverage is separate from this successful focused run.
+No product code changed. The selector only exposes existing test groups; the new
+assertions add negligible work to those groups. Public documentation and website
+behaviour are unchanged.
 
 ## Reviewed compatibility operations
 

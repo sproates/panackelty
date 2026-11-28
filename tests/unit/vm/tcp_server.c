@@ -381,6 +381,8 @@ static void streaming_contracts(void)
     Value *failure = reports->as.sequence.items[0];
     assert(!strcmp(failure->as.named.name, "Error"));
     assert(failure->as.named.values[0]->as.bytes.length == strlen("TCP request limit exceeded"));
+    assert(!memcmp(failure->as.named.values[0]->as.bytes.data, "TCP request limit exceeded",
+                   strlen("TCP request limit exceeded")));
     struct pollfd ready = {.fd = fd, .events = POLLIN};
     assert(poll(&ready, 1, 1000) == 1);
     assert(recv(fd, (uint8_t[1]){0}, 1, 0) == 0);

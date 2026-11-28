@@ -302,5 +302,30 @@ main(): Void {
     checks = checks.append(testing.equal_str("process diagnostic category",
       ProcessError(executable,directory,time.seconds(2),42,item.kind,HostError("run","fixture",0)).render(),item.expected))
   }
+  // Identical native text has different meaning when it can originate in a
+  // callback. Preserve the selected operation, including its limits/address.
+  for operation in [TcpOperation.ServeBounded("127.0.0.1",4321),
+    TcpOperation.ServeStream("127.0.0.2",4322), TcpOperation.ReadChunk(123)] {
+    checks = checks.append(testing.expect("TCP transport failure retains operation",
+      tcp.convert[Nat](Error("TCP read failed"),operation) ==
+        Error(TcpError(operation,TcpErrorKind.ReadFailed(),"TCP read failed")),
+      "transport category or operation was lost"))
+  }
+  checks = checks.concat([
+    testing.expect("TCP client outcome cannot impersonate a transport failure",
+      tcp.convert[Unit](Error("TCP read failed"),TcpOperation.ClientOutcome()) ==
+        Error(TcpError(TcpOperation.ClientOutcome(),TcpErrorKind.ClientFailure(),"TCP read failed")),
+      "callback text was treated as a transport failure"),
+    testing.expect("TCP service callback failure retains endpoint",
+      tcp.convert[Nat](Error("TCP read failed"),TcpOperation.Serve("127.0.0.3",4323)) ==
+        Error(TcpError(TcpOperation.Serve("127.0.0.3",4323),TcpErrorKind.ServiceOrCallbackFailure(),"TCP read failed")),
+      "callback ambiguity or endpoint was lost")
+  ])
+  for operation in [HttpStreamOperation.Read(),HttpStreamOperation.Close()] {
+    checks = checks.append(testing.expect("HTTP failure retains read or close context",
+      http.convert[Unit](Error("invalid HTTP stream handle\nfixture detail"),operation) ==
+        Error(HttpStreamError(operation,HttpStreamErrorKind.InvalidStream(),"invalid HTTP stream handle\nfixture detail")),
+      "operation, category or native detail was lost"))
+  }
   if testing.report(checks) > 0 { host.exit(1) }
 }

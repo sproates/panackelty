@@ -48,7 +48,7 @@ measurements visible. Expanding measured scope may initially lower the percentag
 ## Delivery slices
 
 Weights are provisional effort allocations, totalling 100. SCV1 is in progress, with early SCV2 core-method and namespace measurement corrections passing focused
-validation. The initial SCV2 pilot runs nine existing test cases over 28 modules without compiler self-compilation. Ten early SCV3 assertions close the first verified UTF-8 and byte-value gaps; the broader SCV1 review is still incomplete. All slices still have zero accepted delivery credit. They are not time estimates.
+validation. The SCV2 pilot now runs 14 cases over 37 modules without compiler self-compilation. Early SCV3 work adds ten UTF-8/byte assertions, 53 error-contract assertions and three staging-state assertions. Exact-environment process collection remains an explicit limitation; the broader SCV1 review is still incomplete. All slices still have zero accepted delivery credit. They are not time estimates.
 
 | Slice | Weight | Work and exit evidence |
 | --- | ---: | --- |

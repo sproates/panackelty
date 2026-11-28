@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the initial nine-case batch without compiler self-compilation:
+Run the current fourteen-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -75,15 +75,16 @@ node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/can
 
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
-fresh sessions. It currently has no preparation cache. The first local collection
-took 12 seconds; this is one Mac measurement, not a performance guarantee.
+fresh sessions. It currently has no preparation cache. The initial nine-case collection
+took 12 seconds; the current fourteen-case batch took 15.8 seconds.
+These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the nine cases and
-28 included source modules. The other 41 modules are explicitly unmeasured in this
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the fourteen cases and
+37 included source modules. The other 32 modules are explicitly unmeasured in this
 batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
-rejected: child-process collection has not yet been integrated into this pilot.
+rejected: Panack child-process collection has not yet been integrated into this pilot.
 
 The JSON report uses a distinct development schema and `publishable: false`.
 It cannot pass the existing publication gate. Raw plans, sessions and stdout remain
@@ -96,20 +97,40 @@ published baseline; their percentages must not be compared as identical scope.
 | `encoding_values` | UTF-8 classification, offsets, byte/path methods and exact output. | Checked decoder and rendering measured; the five previously untested error-rendering branches now execute. Bounds/decode trap cases remain in the normal shell test, outside this successful-session batch. |
 | `async_stdlib` | Sleep bounds, duration conversion, present/empty/missing environment values, argument forwarding, monotonic clock reads and stdout. | Existing async assertions execute under coverage. Effect-rejection cases remain in the normal shell test. |
 | State ordinary/async/captures/recursive fixtures | Retained updates and reads, aliases versus distinct cells, captured cell state, generic payload recursion. | All three ordinary and three async wrapper functions execute. Recursive fixture is a successful-execution check; cancellation, contention, rejection and native behaviour need their separate existing tests reviewed. |
-| CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error, cancellation and native fault tests are not yet in this batch. A matching hash from two APIs is not independent algorithm evidence; package SHA-256 unit tests contain literal known vectors. |
+| Error contract unit suite | 53 assertions for digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
+| Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
+| Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
+| CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error tests are now included; cancellation and native fault tests remain separate. A matching hash from two APIs is not independent algorithm evidence; package SHA-256 unit tests contain literal known vectors. |
 
 The ordinary test scripts and coverage collector share the extracted fixture files
 and resource preparation script. Existing source/bytecode, disassembly, traps and
 compile-time rejection checks remain in the normal scripts. Ten new assertions
 close the first identified UTF-8-rendering and byte-value gaps; no existing assertion
-has been removed. The scripts were rerun after extraction.
+has been removed. The scripts were rerun after extraction. The second batch adds 53 direct error-contract assertions and three filesystem-state assertions.
+
+### Exact-environment process limitation
+
+The ordinary domain-error suite passes its output assertions but its coverage
+record is rejected as `Partial or gapped collection`. It uses
+`ProcessEnvironment.ExactEnvironment`, so the VM deliberately does not inject
+`PANACK_COVERAGE_TICKET` and marks the child unobserved. Both ordinary
+(`src/vm/host_capabilities.c`) and async (`src/vm/process_async.c`) implementations
+preserve this contract. The reader's rejection is unchanged.
+
+Both domain-error variants are explicitly listed in the batch's omissions, with
+this reason. [domain_errors.sh](../tests/domain_errors.sh) still runs their complete
+source/bytecode assertions in normal validation, using the same extracted fixture.
+No VM behaviour, process environment or coverage completeness rule was changed to
+admit them. Direct console/timer error-contract tests supply narrower measured
+evidence; they do not replace process execution tests. This limitation needs an
+explicit collection design or retained measurement exclusion before SCV2 closes.
 
 ## Module accounting
 
 “Direct consumers” counts source references, including fixtures; zero does not
 mean untested because imports can be transitive and core is loaded implicitly.
 
-| Module | Current measurement | Direct consumers | Declared public functions |
+| Module | Published measurement | Direct consumers | Declared public functions |
 | --- | --- | ---: | ---: |
 | [async_filesystem](../src/stdlib/async_filesystem.panack) | unmeasured | 0 | 2 |
 | [async_host](../src/stdlib/async_host.panack) | unmeasured | 4 | 4 |

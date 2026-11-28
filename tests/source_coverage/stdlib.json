@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "purpose": "Initial development batch: existing ordinary, async, State and resource assertions; not whole-stdlib coverage or publication acceptance.",
+  "purpose": "Development collection with reviewed omissions: ordinary, async, State, resource and filesystem assertions; not whole-stdlib coverage or publication acceptance.",
   "modules": [
     "src/stdlib/async_filesystem.panack",
     "src/stdlib/async_host.panack",
@@ -9,6 +9,9 @@
     "src/stdlib/compression/gzip.panack",
     "src/stdlib/compression/gzip/async.panack",
     "src/stdlib/compression/gzip/errors.panack",
+    "src/stdlib/console.panack",
+    "src/stdlib/console/async.panack",
+    "src/stdlib/console/errors.panack",
     "src/stdlib/core.panack",
     "src/stdlib/digest/sha256.panack",
     "src/stdlib/digest/sha256/async.panack",
@@ -17,7 +20,13 @@
     "src/stdlib/environment/async.panack",
     "src/stdlib/filesystem.panack",
     "src/stdlib/filesystem/async.panack",
+    "src/stdlib/filesystem/confined.panack",
+    "src/stdlib/filesystem/confined/async.panack",
     "src/stdlib/filesystem/errors.panack",
+    "src/stdlib/filesystem/legacy.panack",
+    "src/stdlib/filesystem/legacy/async.panack",
+    "src/stdlib/filesystem/staging.panack",
+    "src/stdlib/filesystem/staging/async.panack",
     "src/stdlib/gzip.panack",
     "src/stdlib/host.panack",
     "src/stdlib/host/async.panack",
@@ -75,15 +84,64 @@
     },
     {
       "id": "resources-ordinary",
-      "resource": "ordinary",
       "assertion": "exact",
-      "stdout": ""
+      "stdout": "",
+      "fixture": "cpu_resources",
+      "mode": "ordinary"
     },
     {
       "id": "resources-async",
-      "resource": "async",
       "assertion": "exact",
-      "stdout": ""
+      "stdout": "",
+      "fixture": "cpu_resources",
+      "mode": "async"
+    },
+    {
+      "id": "filesystem-errors-ordinary",
+      "fixture": "filesystem_errors",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "filesystem errors passed\n"
+    },
+    {
+      "id": "filesystem-errors-async",
+      "fixture": "filesystem_errors",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "filesystem errors passed\n"
+    },
+    {
+      "id": "resource-errors-ordinary",
+      "fixture": "resource_errors",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "resource errors passed\n"
+    },
+    {
+      "id": "resource-errors-async",
+      "fixture": "resource_errors",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "resource errors passed\n"
+    },
+    {
+      "id": "stdlib-error-contracts",
+      "entry": "tests/runner/stdlib_error_contracts_unit.panack",
+      "assertion": "unit"
+    }
+  ],
+  "omitted": [
+    {
+      "id": "domain-errors-ordinary",
+      "fixture": "domain_errors",
+      "mode": "ordinary",
+      "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
+    },
+    {
+      "id": "domain-errors-async",
+      "fixture": "domain_errors",
+      "mode": "async",
+      "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
     }
   ]
 }

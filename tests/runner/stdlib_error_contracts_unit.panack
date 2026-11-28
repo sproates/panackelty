@@ -1,0 +1,116 @@
+import stdlib/testing as testing
+import stdlib/testing::{TestResult}
+import stdlib/host as host
+import stdlib/host::{HostError}
+import stdlib/time as time
+import stdlib/time/errors as timers
+import stdlib/time/errors::{SleepError, SleepErrorKind}
+import stdlib/console/errors as console
+import stdlib/console/errors::{ConsoleError, ConsoleErrorKind, ConsoleOperation}
+import stdlib/digest/sha256/errors as digest
+import stdlib/digest/sha256/errors::{Sha256Error, Sha256ErrorKind, Sha256Operation}
+import stdlib/compression/gzip/errors as gzip
+import stdlib/compression/gzip/errors::{GzipError, GzipErrorKind, GzipOperation}
+
+// Exercise error contracts without making the host exhaust resources or fail
+// OpenSSL/zlib initialization. Native failure injection remains separate.
+record DigestCase { code: Str, operation: Sha256Operation, kind: Sha256ErrorKind }
+record GzipCase { code: Str, operation: GzipOperation, kind: GzipErrorKind }
+record TimerCase { code: Str, kind: SleepErrorKind }
+record ConsoleCase { code: Str, operation: ConsoleOperation, kind: ConsoleErrorKind }
+
+main(): Void {
+  mut checks: [TestResult] = []
+  for item in [
+    DigestCase("invalid_handle", Sha256Operation.Finish(), Sha256ErrorKind.InvalidContext()),
+    DigestCase("invalid_argument", Sha256Operation.Update(65536), Sha256ErrorKind.InvalidArgument()),
+    DigestCase("invalid_argument", Sha256Operation.Update(65537), Sha256ErrorKind.ChunkTooLarge()),
+    DigestCase("invalid_argument", Sha256Operation.Create(), Sha256ErrorKind.InvalidArgument()),
+    DigestCase("invalid_argument", Sha256Operation.Finish(), Sha256ErrorKind.InvalidArgument()),
+    DigestCase("invalid_argument", Sha256Operation.Close(), Sha256ErrorKind.InvalidArgument()),
+    DigestCase("digest_unavailable", Sha256Operation.Create(), Sha256ErrorKind.InitializationFailed()),
+    DigestCase("digest_failed", Sha256Operation.Finish(), Sha256ErrorKind.DigestFailed()),
+    DigestCase("resource_limit", Sha256Operation.Create(), Sha256ErrorKind.ResourceLimit()),
+    DigestCase("unsupported", Sha256Operation.Create(), Sha256ErrorKind.UnsupportedHost()),
+    DigestCase("unsupported_host", Sha256Operation.Create(), Sha256ErrorKind.UnsupportedHost()),
+    DigestCase("future_code", Sha256Operation.Close(), Sha256ErrorKind.OtherFailure())
+  ] {
+    raw = HostError("original_digest_operation", item.code, 37)
+    checks = checks.append(testing.expect("digest category and retained context: " + item.code,
+      digest.convert[Nat](Error(raw), item.operation) == Error(Sha256Error(item.operation, item.kind, raw)),
+      "incorrect category, operation or native detail"))
+  }
+  for item in [
+    GzipCase("invalid_handle", GzipOperation.Close(), GzipErrorKind.InvalidDecoder()),
+    GzipCase("invalid_argument", GzipOperation.CreateDecoder(268435456), GzipErrorKind.InvalidArgument()),
+    GzipCase("invalid_argument", GzipOperation.CreateDecoder(268435457), GzipErrorKind.UnsupportedOutputLimit()),
+    GzipCase("invalid_argument", GzipOperation.DecodeChunk(65536,false), GzipErrorKind.InvalidArgument()),
+    GzipCase("invalid_argument", GzipOperation.DecodeChunk(65537,true), GzipErrorKind.ChunkTooLarge()),
+    GzipCase("invalid_argument", GzipOperation.Close(), GzipErrorKind.InvalidArgument()),
+    GzipCase("output_limit", GzipOperation.CreateDecoder(1), GzipErrorKind.UnsupportedOutputLimit()),
+    GzipCase("output_limit", GzipOperation.DecodeChunk(1,true), GzipErrorKind.OutputLimitExceeded()),
+    GzipCase("output_limit", GzipOperation.Close(), GzipErrorKind.OtherFailure()),
+    GzipCase("decoder_finished", GzipOperation.DecodeChunk(0,true), GzipErrorKind.DecoderStopped()),
+    GzipCase("invalid_gzip", GzipOperation.DecodeChunk(1,true), GzipErrorKind.DecodeFailed()),
+    GzipCase("truncated_gzip", GzipOperation.DecodeChunk(1,true), GzipErrorKind.IncompleteInput()),
+    GzipCase("decoder_unavailable", GzipOperation.CreateDecoder(1), GzipErrorKind.DecoderUnavailable()),
+    GzipCase("resource_limit", GzipOperation.CreateDecoder(1), GzipErrorKind.ResourceLimit()),
+    GzipCase("unsupported", GzipOperation.CreateDecoder(1), GzipErrorKind.UnsupportedHost()),
+    GzipCase("unsupported_host", GzipOperation.CreateDecoder(1), GzipErrorKind.UnsupportedHost()),
+    GzipCase("future_code", GzipOperation.Close(), GzipErrorKind.OtherFailure())
+  ] {
+    raw = HostError("original_gzip_operation", item.code, 41)
+    checks = checks.append(testing.expect("gzip category and retained context: " + item.code,
+      gzip.convert[Nat](Error(raw), item.operation) == Error(GzipError(item.operation, item.kind, raw)),
+      "incorrect category, operation or native detail"))
+  }
+  for item in [
+    TimerCase("negative_duration", SleepErrorKind.NegativeDuration()),
+    TimerCase("out_of_range", SleepErrorKind.DurationTooLarge()),
+    TimerCase("io_error", SleepErrorKind.TimerFailure()),
+    TimerCase("clock_unavailable", SleepErrorKind.TimerFailure()),
+    TimerCase("unsupported_host", SleepErrorKind.UnsupportedHost()),
+    TimerCase("future_code", SleepErrorKind.OtherFailure())
+  ] {
+    raw = HostError("original_timer_operation", item.code, 43)
+    checks = checks.append(testing.expect("timer category and retained duration: " + item.code,
+      timers.convert(Error(raw),time.nanoseconds(123)) == Error(SleepError(time.nanoseconds(123),item.kind,raw)),
+      "incorrect category, duration or native detail"))
+  }
+  for item in [
+    ConsoleCase("out_of_range", ConsoleOperation.Read(0), ConsoleErrorKind.InvalidReadLimit()),
+    ConsoleCase("out_of_range", ConsoleOperation.Write(), ConsoleErrorKind.OutputTooLarge()),
+    ConsoleCase("out_of_range", ConsoleOperation.WriteLine(), ConsoleErrorKind.OutputTooLarge()),
+    ConsoleCase("out_of_range", ConsoleOperation.WriteError(), ConsoleErrorKind.OutputTooLarge()),
+    ConsoleCase("out_of_range", ConsoleOperation.WriteErrorLine(), ConsoleErrorKind.OutputTooLarge()),
+    ConsoleCase("busy", ConsoleOperation.Read(1), ConsoleErrorKind.ReadBusy()),
+    ConsoleCase("io_error", ConsoleOperation.Write(), ConsoleErrorKind.IOFailure()),
+    ConsoleCase("resource_limit", ConsoleOperation.Read(1), ConsoleErrorKind.ResourceLimit()),
+    ConsoleCase("unsupported_host", ConsoleOperation.Write(), ConsoleErrorKind.UnsupportedHost()),
+    ConsoleCase("future_code", ConsoleOperation.Write(), ConsoleErrorKind.OtherFailure())
+  ] {
+    raw = HostError("original_console_operation", item.code, 47)
+    checks = checks.append(testing.expect("console category and retained operation: " + item.code,
+      console.convert[Nat](Error(raw),item.operation) == Error(ConsoleError(item.operation,item.kind,raw)),
+      "incorrect category, operation or native detail"))
+  }
+  checks = checks.concat([
+    testing.expect("digest success preserves zero", digest.convert[Nat](Ok(0),Sha256Operation.Create()) == Ok(0), "success changed"),
+    testing.expect("gzip success preserves empty text", gzip.convert[Str](Ok(""),GzipOperation.Close()) == Ok(""), "success changed"),
+    testing.expect("timer success preserves Unit", timers.convert(Ok(()),time.nanoseconds(0)) == Ok(()), "success changed"),
+    testing.expect("console success preserves zero", console.convert[Nat](Ok(0),ConsoleOperation.Read(1)) == Ok(0), "success changed"),
+    testing.equal_str("timer failure explains duration and host detail",
+      SleepError(time.nanoseconds(123),SleepErrorKind.TimerFailure(),HostError("sleep","io_error",43)).render(),
+      "Cannot sleep for 123 nanoseconds: the host timer could not complete the wait. Host error number: 43."),
+    testing.equal_str("unavailable digest explains cause limitation",
+      Sha256Error(Sha256Operation.Create(),Sha256ErrorKind.InitializationFailed(),HostError("sha256_create","digest_unavailable",0)).render(),
+      "Cannot create a SHA-256 context: OpenSSL could not initialise a SHA-256 context. No context was created; the native API has not supplied a more specific cause."),
+    testing.equal_str("gzip chunk explains nonfinal input and retained native detail",
+      GzipError(GzipOperation.DecodeChunk(9,false),GzipErrorKind.DecoderUnavailable(),HostError("gzip_decode","decoder_unavailable",51)).render(),
+      "Cannot decode a gzip chunk of 9 bytes (with more input allowed): zlib could not initialise or reset the decoder. The native API has not supplied a more specific cause; if a decoder already exists, close it before creating another. Host error number: 51."),
+    testing.equal_str("console busy explains recovery",
+      ConsoleError(ConsoleOperation.Read(10),ConsoleErrorKind.ReadBusy(),HostError("console_read","busy",0)).render(),
+      "Cannot read standard input (requested limit: 10 bytes): another read of standard input is still outstanding. Wait for that read to finish before starting another.")
+  ])
+  if testing.report(checks) > 0 { host.exit(1) }
+}

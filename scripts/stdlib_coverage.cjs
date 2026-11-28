@@ -4,6 +4,12 @@ const fs = require('node:fs'), path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {regular,sha,readPlan,readSession,sessionRecords,observations,union,totals} = require('./source_coverage.cjs');
 const checkout = path.resolve(__dirname, '..');
+const preparedFixtures = Object.freeze({
+  cpu_resources: {argument: null, inputs: ['hello.gz','members.gz']},
+  domain_errors: {argument: null, inputs: []},
+  filesystem_errors: {argument: 'root', inputs: ['root/file']},
+  resource_errors: {argument: '', inputs: ['hello.gz','empty.gz','truncated.gz','corrupt.gz','oversized']}
+});
 const manifestFile = 'tests/source_coverage/stdlib.json';
 function validateBatch(manifest, modules) {
   if (manifest?.schema !== 1 || !Array.isArray(manifest.cases) || !manifest.cases.length ||
@@ -12,11 +18,17 @@ function validateBatch(manifest, modules) {
   const ids = new Set();
   for (const c of manifest.cases) {
     const entry = typeof c.entry === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.panack$/.test(c.entry) && !c.entry.includes('..');
-    const resource = ['ordinary','async'].includes(c.resource);
+    const prepared = Object.hasOwn(preparedFixtures,c.fixture) && ['ordinary','async'].includes(c.mode);
     if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
-        entry === resource || (c.entry !== undefined && !entry) || (c.resource !== undefined && !resource) || !['exact','unit'].includes(c.assertion) ||
+        entry === prepared || (c.entry !== undefined && !entry) || ((c.fixture !== undefined || c.mode !== undefined) && !prepared) || !['exact','unit'].includes(c.assertion) ||
         (c.assertion === 'exact' && typeof c.stdout !== 'string')) throw Error('Invalid stdlib coverage case');
     ids.add(c.id);
+  }
+  if (!Array.isArray(manifest.omitted)) throw Error('Missing explicit batch omissions');
+  for (const item of manifest.omitted) {
+    if (typeof item.id!=='string' || ids.has(item.id) || typeof item.reason!=='string' || !item.reason.trim() ||
+      !Object.hasOwn(preparedFixtures,item.fixture) || !['ordinary','async'].includes(item.mode)) throw Error('Invalid batch omission');
+    ids.add(item.id);
   }
 }
 function assertOutput(c, output) {
@@ -55,18 +67,22 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
   };
   const commit = run(['git','rev-parse','HEAD']).trim();
   for (const file of [manifestFile,inventoryFile,'scripts/stdlib_coverage.cjs','scripts/source_coverage.cjs',
-    'tests/source_coverage/export.panack','tests/fixtures/stdlib/cpu_resources/template.panack',
-    'tests/fixtures/stdlib/cpu_resources/prepare.sh']) remember(file);
+    'tests/source_coverage/export.panack','tests/fixtures/stdlib/prepare_modes.sh']) remember(file);
   // Scope changes anywhere in the stdlib invalidate this result, including modules outside this batch.
   for (const file of modules) remember(file);
   fs.mkdirSync(path.join(checkout,'build'),{recursive:true});
   const work = fs.mkdtempSync(path.join(checkout,'build/stdlib-coverage-'));
   const tool = path.join(work,'export.bc');
   run(['./panack-vm','run',path.resolve(checkout,compilerPath),'compile','tests/source_coverage/export.panack','-o',tool]);
-  run(['sh','tests/fixtures/stdlib/cpu_resources/prepare.sh',path.join(work,'resources')]);
+  for (const family of new Set(manifest.cases.filter(c=>c.fixture).map(c=>c.fixture))) {
+    const root=path.join(work,family), base='tests/fixtures/stdlib/'+family;
+    remember(base+'/template.panack'); remember(base+'/prepare.sh');
+    run(['sh',base+'/prepare.sh',root]);
+    for (const input of preparedFixtures[family].inputs) remember(path.join(root,input));
+  }
   const groups = [], sessions = [], seen = new Set();
   for (const c of manifest.cases) {
-    const entry = c.entry || path.relative(checkout,path.join(work,'resources',c.resource+'.panack'));
+    const entry = c.entry || path.relative(checkout,path.join(work,c.fixture,c.mode+'.panack'));
     const prefix = path.join(work,c.id), directory = prefix+'-session';
     remember(entry);
     console.log(`Collect: ${c.id}`);
@@ -75,12 +91,15 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
     const plan = readPlan(prefix,entry,checkout,compiler);
     for (const source of plan.sources) remember(source.path);
     const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined};
-    const stdout = run(['./panack-vm','coverage-session',directory,prefix+'.bc',prefix+'.inv','--'],env);
+    const argument=c.fixture ? preparedFixtures[c.fixture].argument : null;
+    const args=argument===null ? [] : [path.join(work,c.fixture,argument)];
+    const stdout = run(['./panack-vm','coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args],env);
     assertOutput(c,stdout);
     fs.writeFileSync(prefix+'.stdout',stdout);
     const session = readSession(directory,[plan],seen);
     groups.push(observations(plan,session.totals[0]));
-    sessions.push({id:c.id,entry:c.entry || `<workspace>/resources/${c.resource}.panack`,
+    sessions.push({id:c.id,entry:c.entry || `<workspace>/${c.fixture}/${c.mode}.panack`,
+      arguments:args.map(arg=>'<workspace>/'+path.relative(work,arg)),
       executions:session.executions,nonce:session.nonce,artifact:sha(plan.artifact),inventory:sha(plan.inventory),
       stdoutHash:sha(Buffer.from(stdout)),records:sessionRecords(directory),elapsedMs:Date.now()-before});
   }

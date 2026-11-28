@@ -22,7 +22,7 @@
         "stdlib/package_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -56,7 +56,7 @@
         "tests/fixtures/compiler_contracts/anonymous_functions/http.panack",
         "tests/http_package.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Host: host_runtime_unit/process_exit asserts stderr and status, continuous_service asserts legacy async stderr/status, stdlib_support asserts nested arguments/output, async_stdlib asserts compatibility sleep. Keep subprocess evidence outside focused collection.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -84,7 +84,7 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -157,7 +157,7 @@
         "tests/runner/vm_unit.panack",
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "partial: reviewed source/bytecode cases and first assertion gaps closed; see STDLIB_COVERAGE_INVENTORY.md",
+      "assertionReview": "Data and paths: stdlib_unit, stdlib_compatibility_unit, encoding_values and collections/core_methods/host_types functional assertions. No additional test batch selected beyond final regression acceptance.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -194,7 +194,7 @@
         "tests/runner/oracle_command.panack",
         "tests/runner/stdlib_compatibility_unit.panack"
       ],
-      "assertionReview": "Direct success/boundary/lifecycle assertions in stdlib_compatibility_unit; trapping file failure and native resource-failure evidence remain in existing suites. See compatibility operation table in STDLIB_COVERAGE_INVENTORY.md.",
+      "assertionReview": "Data and paths: stdlib_unit, stdlib_compatibility_unit, encoding_values and collections/core_methods/host_types functional assertions. No additional test batch selected beyond final regression acceptance.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -234,7 +234,7 @@
         "tests/runner/host_runtime_unit.panack",
         "tests/runner/stdlib_compatibility_unit.panack"
       ],
-      "assertionReview": "Direct success/boundary/lifecycle assertions in stdlib_compatibility_unit; trapping file failure and native resource-failure evidence remain in existing suites. See compatibility operation table in STDLIB_COVERAGE_INVENTORY.md.",
+      "assertionReview": "Data and paths: stdlib_unit, stdlib_compatibility_unit, encoding_values and collections/core_methods/host_types functional assertions. No additional test batch selected beyond final regression acceptance.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -265,7 +265,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/cpu_resources/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "CPU resources: shared cpu_resources/resource_errors source and bytecode assertions, known vectors and native cpu-resources fault sweeps. Existing evidence mapped; final regression acceptance remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -294,7 +294,7 @@
         "stdlib/gzip"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "CPU resources: shared cpu_resources/resource_errors source and bytecode assertions, known vectors and native cpu-resources fault sweeps. Existing evidence mapped; final regression acceptance remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -318,7 +318,7 @@
         "tests/fixtures/stdlib/resource_errors/template.panack",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "conversion categories, limits, success and retained context covered by stdlib_error_contracts_unit; selected exact rendering covered; remaining rendering paths still under review",
+      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",
@@ -551,7 +551,7 @@
         "tests/runner/compiler_suites/contracts.panack",
         "tests/runner/compiler_suites/module_bindings.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Data and paths: stdlib_unit, stdlib_compatibility_unit, encoding_values and collections/core_methods/host_types functional assertions. No additional test batch selected beyond final regression acceptance.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -582,7 +582,7 @@
       "directTestConsumers": [
         "tests/runner/stdlib_compatibility_unit.panack"
       ],
-      "assertionReview": "Direct success/boundary/lifecycle assertions in stdlib_compatibility_unit; trapping file failure and native resource-failure evidence remain in existing suites. See compatibility operation table in STDLIB_COVERAGE_INVENTORY.md.",
+      "assertionReview": "CPU resources: shared cpu_resources/resource_errors source and bytecode assertions, known vectors and native cpu-resources fault sweeps. Existing evidence mapped; final regression acceptance remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -620,7 +620,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/cpu_resources/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "CPU resources: shared cpu_resources/resource_errors source and bytecode assertions, known vectors and native cpu-resources fault sweeps. Existing evidence mapped; final regression acceptance remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -653,7 +653,7 @@
         "stdlib/digest/sha256"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "CPU resources: shared cpu_resources/resource_errors source and bytecode assertions, known vectors and native cpu-resources fault sweeps. Existing evidence mapped; final regression acceptance remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -677,7 +677,7 @@
         "tests/fixtures/stdlib/resource_errors/template.panack",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "conversion categories, limits, success and retained context covered by stdlib_error_contracts_unit; selected exact rendering covered; remaining rendering paths still under review",
+      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",
@@ -704,7 +704,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/encoding_values.panack"
       ],
-      "assertionReview": "partial: reviewed source/bytecode cases and first assertion gaps closed; see STDLIB_COVERAGE_INVENTORY.md",
+      "assertionReview": "Data and paths: stdlib_unit, stdlib_compatibility_unit, encoding_values and collections/core_methods/host_types functional assertions. No additional test batch selected beyond final regression acceptance.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -745,7 +745,7 @@
         "tests/source_coverage/export.panack",
         "tests/unit/harness/compiler_shared.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Time/environment: async_stdlib, domain_errors, host_runtime_unit and host_types assert conversions, wait bounds, monotonic readings and present/empty/missing values. Source observation gaps are not missing behavioural tests.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -763,7 +763,7 @@
         "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Time/environment: async_stdlib, domain_errors, host_runtime_unit and host_types assert conversions, wait bounds, monotonic readings and present/empty/missing values. Source observation gaps are not missing behavioural tests.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -845,7 +845,7 @@
         "tests/runner/host_runtime_unit.panack",
         "tests/stdlib_nominal_identity.sh"
       ],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -921,7 +921,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -953,7 +953,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -984,7 +984,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1007,7 +1007,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/filesystem_errors/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1114,7 +1114,7 @@
         "tests/runner/vm_unit.panack",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "All 14 public adapters exercised by shared filesystem_legacy fixture in source, saved bytecode and focused collection: binary data, metadata, temporary resources, chunk/EOF/limit reads, atomic replacement, relative directory entries, overlap, cleanup and retained native errors. Native permission/cancellation/fault completeness remains separate; see filesystem compatibility table.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1192,7 +1192,7 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "All 14 public adapters exercised by shared filesystem_legacy fixture in source, saved bytecode and focused collection: binary data, metadata, temporary resources, chunk/EOF/limit reads, atomic replacement, relative directory entries, overlap, cleanup and retained native errors. Native permission/cancellation/fault completeness remains separate; see filesystem compatibility table.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1239,7 +1239,7 @@
         "tests/async_filesystem_general.sh",
         "tests/fixtures/stdlib/filesystem_errors/template.panack"
       ],
-      "assertionReview": "Shared staging success/error fixtures measured: create/path/directory/link/write, CreateOnly conflict, ReplaceExisting, consumed aliases and discard. Native selector checks cancelled publication and unaccepted temporary resources. Remaining diagnostic branches still need review.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1286,7 +1286,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "Shared staging success/error fixtures measured: create/path/directory/link/write, CreateOnly conflict, ReplaceExisting, consumed aliases and discard. Native selector checks cancelled publication and unaccepted temporary resources. Remaining diagnostic branches still need review.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1331,7 +1331,7 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "Shared host-capabilities link fixture verifies relative/dangling links, traversal and ancestor-symlink rejection, duplicates, cleanup and closed handles. Publish and native failure contracts remain in package/filesystem suites for evidence review.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1356,7 +1356,7 @@
         "stdlib/host"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "CPU resources: shared cpu_resources/resource_errors source and bytecode assertions, known vectors and native cpu-resources fault sweeps. Existing evidence mapped; final regression acceptance remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1478,7 +1478,7 @@
         "tests/unit/harness/compilation_cache.sh",
         "tests/unit/harness/compiler_shared.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Host: host_runtime_unit/process_exit asserts stderr and status, continuous_service asserts legacy async stderr/status, stdlib_support asserts nested arguments/output, async_stdlib asserts compatibility sleep. Keep subprocess evidence outside focused collection.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1496,7 +1496,7 @@
         "tests/http_stream_async.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Host: host_runtime_unit/process_exit asserts stderr and status, continuous_service asserts legacy async stderr/status, stdlib_support asserts nested arguments/output, async_stdlib asserts compatibility sleep. Keep subprocess evidence outside focused collection.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1611,7 +1611,7 @@
         "tests/functional/cases/cli_explanations/proofs.panack",
         "tests/http_package.sh"
       ],
-      "assertionReview": "Existing routed lifecycle fixture measured: invalid setup, duplicate routes, repeated listen/close/destroy, port conflict and reuse. Writer, connection and body operations still need their native/socket test mapping.",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1637,7 +1637,7 @@
         "tests/http_client_package.sh",
         "tests/http_stream_errors.sh"
       ],
-      "assertionReview": "Shared HTTP fixture verifies exact raw response and invalid deadlines; legacy stream also checks bounded reads, repeated EOF, close and stale handles. Native failures and cancellation remain separate evidence.",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1655,7 +1655,7 @@
         "tests/functional/cases/cli_explanations/main.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "Shared HTTP fixture verifies exact raw response and invalid deadlines; legacy stream also checks bounded reads, repeated EOF, close and stale handles. Native failures and cancellation remain separate evidence.",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1684,7 +1684,7 @@
       "directTestConsumers": [
         "tests/http_stream_async.sh"
       ],
-      "assertionReview": "Shared HTTP streaming fixture: complete response bytes, EOF, close/alias invalidation, typed timeout and response-limit failures, cleanup; normal source/bytecode/effect checks retained. TLS and cancellation remain separate native/functional evidence.",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1713,7 +1713,7 @@
       "directTestConsumers": [
         "tests/http_stream_async.sh"
       ],
-      "assertionReview": "Shared HTTP streaming fixture: complete response bytes, EOF, close/alias invalidation, typed timeout and response-limit failures, cleanup; normal source/bytecode/effect checks retained. TLS and cancellation remain separate native/functional evidence.",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1735,7 +1735,7 @@
         "tests/http_stream_errors.sh",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "Classification and context retention reviewed in stdlib_error_contracts_unit; rendering review remains partial. See networking contract table in STDLIB_COVERAGE_INVENTORY.md. Native behaviour requires separate loopback/cancellation tests.",
+      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1775,7 +1775,7 @@
       "directTestConsumers": [
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1804,7 +1804,7 @@
       "directTestConsumers": [
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "Classification and context retention reviewed in stdlib_error_contracts_unit; rendering review remains partial. See networking contract table in STDLIB_COVERAGE_INVENTORY.md. Native behaviour requires separate loopback/cancellation tests.",
+      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1831,7 +1831,7 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/resolved_project_unit.panack"
       ],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1848,7 +1848,7 @@
         "stdlib/async_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "General/confined fixtures measured: temporary resources, atomic replacement, chunk/EOF/limit reads, metadata, directory overlap, cleanup, root identity and link confinement; filesystem-root native selector includes async cancellation and temporary cleanup. Error rendering and remaining legacy forwards still need review; see filesystem matrix.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1927,7 +1927,7 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Data and paths: stdlib_unit, stdlib_compatibility_unit, encoding_values and collections/core_methods/host_types functional assertions. No additional test batch selected beyond final regression acceptance.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1949,7 +1949,7 @@
         "tests/functional/failures/stdlib_legacy_api_removed/main.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Declaration/import surface checked through prelude and stdlib functional fixtures with saved output; no executable probes needed for declarations.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1984,7 +1984,7 @@
         "tests/process_async.sh",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2009,7 +2009,7 @@
         "tests/process_async.sh",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "Domain-error source/bytecode tests pass outside coverage (ExactEnvironment). Focused native process I/O/fault selectors pass: snapshotting, worker limits, direct-child cancellation/reaping, timeout, allocation/syscall cleanup. Descendant-process cleanup and remaining inherited-environment wrapper paths need explicit evidence mapping.",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2081,7 +2081,7 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/vm_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2099,7 +2099,7 @@
         "stdlib/process/legacy"
       ],
       "directTestConsumers": [],
-      "assertionReview": "convert reviewed: error identity, nonzero exit, signal precedence, exact binary stdout/stderr. Added direct assertions in stdlib_error_contracts_unit.",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2298,7 +2298,7 @@
         "tests/tcp.sh",
         "tests/tcp_serve.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2313,7 +2313,7 @@
       ],
       "imports": [],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Network: shared loopback, TCP server and routed HTTP parser/socket fixtures, http_package contextual listeners and native network-io contracts. Existing assertions mapped; no new transport redesign or duplicated peer suite selected.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2405,7 +2405,7 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/compiler_shared.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2427,7 +2427,7 @@
         "stdlib/testing_files"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2456,7 +2456,7 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2474,7 +2474,7 @@
         "stdlib/testing_commands"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2506,7 +2506,7 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2525,7 +2525,7 @@
         "stdlib/console"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2546,7 +2546,7 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2567,7 +2567,7 @@
         "tests/functional/cases/owned_async_handlers/main.panack",
         "tests/namespace_seed.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2637,7 +2637,7 @@
         "tests/runner/vm_unit.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2692,7 +2692,7 @@
         "tests/runner/vm_unit.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Testing: stdlib_support shared workspace/reporting/process assertions, host_runtime library_commands/library_reports, stdlib_compatibility pure helpers, and async-await functional fixture. Subprocess measurement exclusion retained; final full-suite execution remains.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2783,7 +2783,7 @@
         "tests/tcp.sh",
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Time/environment: async_stdlib, domain_errors, host_runtime_unit and host_types assert conversions, wait bounds, monotonic readings and present/empty/missing values. Source observation gaps are not missing behavioural tests.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2810,7 +2810,7 @@
         "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Time/environment: async_stdlib, domain_errors, host_runtime_unit and host_types assert conversions, wait bounds, monotonic readings and present/empty/missing values. Source observation gaps are not missing behavioural tests.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2833,7 +2833,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/domain_errors/template.panack"
       ],
-      "assertionReview": "conversion categories, limits, success and retained context covered by stdlib_error_contracts_unit; selected exact rendering covered; remaining rendering paths still under review",
+      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",
@@ -2854,7 +2854,7 @@
       "directTestConsumers": [
         "tests/runner/compiler_suites/contracts.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Existing domain_constraints transcript covers structured failures/rendering; C1 reviews and closes remaining renderer branches without expanding language scope.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     }
   ]

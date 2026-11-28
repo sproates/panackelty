@@ -1,11 +1,82 @@
 # Stdlib coverage inventory
 
-28 November 2026. SCV1 is in progress. This inventory accounts for all 69
-tracked stdlib source modules, but does not yet establish per-operation test
-completeness. The [machine-readable inventory](STDLIB_COVERAGE_INVENTORY.json)
+29 November 2026. This inventory accounts for all 69 tracked stdlib source
+modules. Existing assertion evidence has been reconciled; the completion
+checklist records the selected remaining tests and acceptance work. The [machine-readable inventory](STDLIB_COVERAGE_INVENTORY.json)
 lists public function declarations, imports and candidate direct test consumers.
 References are discovery evidence, not proof that a test runs or asserts the
-relevant contract. Re-export and native method contracts still need review.
+relevant contract. The evidence tables distinguish asserting tests from discovery
+references and source instrumentation. This is not a claim of exhaustive coverage.
+
+## Completion checklist, reconciled 29 November 2026
+
+This is the current remaining-work list. The chronological notes below explain
+how the evidence was obtained; their older counts and “remaining review” wording
+are not additional tasks. The current collector passes 47 sessions over 68
+modules in 37.8 seconds. Its 27 unobserved functions are not 27 missing tests.
+
+- [x] Reconcile existing assertions with the module inventory. Record the normal
+  test evidence below instead of treating missing instrumentation as missing tests.
+- [ ] **C1: Finish one test batch.** Complete exact diagnostic assertions for
+  `filesystem/errors`, `digest/sha256/errors`, `compression/gzip/errors`,
+  `network/http_stream/errors`, `network/tcp/errors`, `time/errors` and
+  `validation`. Reuse existing assertions; cover each remaining action/reason
+  branch, relevant value interpolation and native-detail handling, not every
+  Cartesian combination of actions and reasons. Add direct success/consumption
+  checks for the retained numeric `filesystem_stage.publish` wrapper and a
+  standalone ordinary `process.exit` status check. These are the selected final
+  wrapper checks, not a request to instrument all unobserved functions.
+- [ ] **C2: Final local acceptance.** Run the affected tests after C1, refresh the
+  bootstrap for the accumulated compiler attribution fixes, perform applicable
+  unchanged-artifact compatibility checks, then run one final `make check` and
+  focused collection. Fix actual failures within this scope; do not repeat the
+  full run after documentation-only corrections.
+- [ ] **C3: Integrate and publish evidence.** Connect the verified stdlib batch to
+  the existing hosted coverage/report path, retaining source hashes and complete
+  session checks. Run required integration CI, publish the hosted result, verify
+  provenance, and record comparable per-module before/after figures with changed
+  denominators separated. The current development JSON is not a publishable
+  report. This integration still needs implementation and verification; it is
+  not merely an administrative upload.
+
+C1 replaces the open-ended instruction to keep finding another stdlib family.
+Existing data, State, console, filesystem, process and networking tests remain
+required in final validation. No percentage or claim of exhaustive native branch
+coverage is an acceptance criterion. A newly discovered product defect must be
+reported with a specific disposition, not silently added as another programme.
+
+### Existing evidence that does not need duplicate tests
+
+| Family | Evidence retained for acceptance |
+| --- | --- |
+| Core, collections, bytes, paths and UTF-8 | `stdlib_unit`, `stdlib_compatibility_unit`, `encoding_values.sh`, and the collections/core_methods/host_types/stdlib functional fixtures with exact expected outputs; native collection and value contracts remain in `make check`. |
+| Digest and gzip, including compatibility wrappers | Shared cpu_resources/resource_errors fixtures, literal SHA-256 vectors, member consumption/output-limit/lifetime assertions, and the existing cpu-resources allocation-failure selector. Remaining prose branches are C1. |
+| State | Completed operation matrix below: aliases, snapshots, contention, cancellation, rollback, payload/effect restrictions and cached caller rejection. |
+| Console | Completed operation matrix below: exact streams, input/EOF, byte boundaries, cancellation, closed descriptors and allocation failures. |
+| Filesystem | Shared canonical, confined, staging and legacy fixtures; `root_read.c` cancellation/temporary cleanup; `filesystem_stage_native.c` committed replacement, conflicting targets, symlink/renamed-parent rejection, abandoned stages and post-publication cleanup failures. Remaining diagnostic branches and numeric publish forwarding are C1. |
+| HTTP and TCP | Existing peer/source/bytecode fixtures, routed parser/socket fixtures, `http_package.sh` contextual listeners and the network-io native contracts. Remaining diagnostic branches are C1. |
+| Time and environment | `async_stdlib.sh`, domain_errors, host_runtime_unit and host-types fixtures assert conversions, zero/negative/excessive waits, monotonic clock results and present/empty/missing environment values. Remaining timer prose branches are C1. |
+| Process and host compatibility | domain_errors, host_runtime_unit, continuous_service.sh, stdlib_support.sh and native process I/O/fault tests assert execution, exact environment, timeout/output limits, binary streams, exit status, nested execution and descendant cleanup. Ordinary process.exit gets a direct wrapper check in C1. |
+| Testing helpers | Shared testing_support fixture checks discovery/workspace cleanup, process match/mismatch, captured reports and failed capture preserving an existing file; library_commands/library_reports fixtures check comparison reasons and exact reporting. The compatibility suite checks all pure assertion helpers. |
+| Validation | domain_constraints functional fixture checks structured failures and rendered output with its saved transcript. C1 closes remaining rendering branch assertions; it does not reopen validated-domain-type language design. |
+| Re-exports | Prelude import/dispatch functional cases and runtime/bytecode nested source/bytecode assertions. Declaration-only modules do not require artificial executable probes. |
+
+### Measurement limitations retained at completion
+
+Exact-environment subprocess tests remain normal asserting tests outside the
+focused collection: injecting a coverage ticket would violate their contract.
+Testing subprocess and nested-bytecode fixtures also retain their normal tests;
+registering their child plans is not required for this test-improvement task.
+Reports must label these paths unobserved by this collector and link the separate
+test evidence, rather than imply that zero observations means untested behaviour.
+Native allocation, cancellation and fault tests provide separate behavioural
+evidence, not Panack source hit counts. The declaration-only runtime/bytecode
+module stays in the inventory with no executable denominator.
+
+These limitations must be visible in the published report. Do not weaken the
+complete-session reader, change process environments or launch a general coverage
+redesign to remove them. If the existing publication contract cannot represent
+this distinction, C3 must report that concrete blocker before broadening scope.
 
 ## Measurement investigation
 
@@ -90,7 +161,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current forty-five-case batch without compiler self-compilation:
+Run the current forty-seven-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -106,10 +177,10 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the latest forty-five-case batch took 35.2 seconds.
+took 12 seconds; the latest forty-seven-case batch took 37.8 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the forty-five cases and
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the forty-seven cases and
 68 included source modules. The remaining module, `runtime/bytecode`, contains
 only a re-export; its nested-execution contract is checked outside this batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
@@ -455,8 +526,9 @@ existing `root_read_contracts` suite. It passes, as do the complete filesystem
 source/bytecode script and the expanded source collection. No new native test
 logic or product behaviour was added. The two overlap assertions run in each
 ordinary/async general fixture; the rest is existing test evidence now measured.
-Remaining filesystem work includes error-rendering coverage, legacy forwards and
-specific native failure-path mapping. This is not a whole-family completion claim.
+The current completion checklist supersedes this earlier open review: legacy
+forwards now have shared assertions and native failure evidence is mapped above.
+The selected remaining filesystem checks are in C1.
 
 ## Console operation and diagnostic review
 

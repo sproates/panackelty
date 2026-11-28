@@ -54,8 +54,11 @@ focused regressions pass, with final full validation still outstanding.
 Legacy gzip and assertion-helper checks pass, as do native digest/gzip allocation
 failure sweeps. All 14 functions in each legacy filesystem adapter now have
 shared ordinary/async source/bytecode assertions.
-The [inventory](STDLIB_COVERAGE_INVENTORY.md) records remaining operation, boundary,
-native and subprocess evidence gaps. Final validation, integration and report
-publication remain outstanding; no whole slice is accepted yet. Success is
+The [completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
+now fixes the remaining work: one batch for seven diagnostic renderers and two
+direct wrapper checks; final local validation; hosted integration and report
+publication. Existing assertions replace stale pending-review entries. Subprocess
+measurement limitations remain documented, without expanding this task into a
+coverage redesign. No whole slice is accepted yet. Success is
 behavioural, not a percentage target. RM#163 remains planned; other allocations
 retain their existing acceptance boundaries.

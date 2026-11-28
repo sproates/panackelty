@@ -45,6 +45,18 @@ The owner clarified that this task does not target a percentage. Completion is
 judged against the behavioural inventory, with branch gaps and unavailable
 measurements visible. Expanding measured scope may initially lower the percentage.
 
+## Completion boundary, 29 November 2026
+
+The [reconciled completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
+is the finite remaining-work register. C1 finishes diagnostic and direct wrapper
+assertions in one batch; C2 performs final local acceptance; C3 integrates and
+publishes hosted evidence. Existing asserting tests are reused, including those
+that cannot be included in the focused collector. Exact-environment, nested and
+testing subprocess measurement limitations remain explicit at completion; fixing
+those limitations is not required to prove their independently tested behaviour.
+This does not waive final validation or permit a development report to bypass the
+publication gate. Historical investigation notes are not extra open tasks.
+
 ## Delivery slices
 
 Weights are provisional effort allocations, totalling 100; they are not time

@@ -6,6 +6,8 @@
     "src/stdlib/async_host.panack",
     "src/stdlib/bounded_filesystem.panack",
     "src/stdlib/bytes.panack",
+    "src/stdlib/compiler_files.panack",
+    "src/stdlib/compiler_paths.panack",
     "src/stdlib/compression/gzip.panack",
     "src/stdlib/compression/gzip/async.panack",
     "src/stdlib/compression/gzip/errors.panack",
@@ -13,6 +15,7 @@
     "src/stdlib/console/async.panack",
     "src/stdlib/console/errors.panack",
     "src/stdlib/core.panack",
+    "src/stdlib/digest.panack",
     "src/stdlib/digest/sha256.panack",
     "src/stdlib/digest/sha256/async.panack",
     "src/stdlib/digest/sha256/errors.panack",
@@ -216,6 +219,11 @@
       "mode": "async",
       "assertion": "exact",
       "stdout": ""
+    },
+    {
+      "id": "stdlib-compatibility",
+      "entry": "tests/runner/stdlib_compatibility_unit.panack",
+      "assertion": "unit"
     }
   ],
   "omitted": [

@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current twenty-four-case batch without compiler self-compilation:
+Run the current twenty-five-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -83,11 +83,11 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current twenty-four-case batch took 20.2 seconds.
+took 12 seconds; the current twenty-five-case batch took 20.7 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-four cases and
-61 included source modules. The other 8 modules are explicitly unmeasured in this
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-five cases and
+64 included source modules. The other 5 modules are explicitly unmeasured in this
 batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
@@ -110,7 +110,7 @@ published baseline; their percentages must not be compared as identical scope.
 | HTTP streaming ordinary/async | Complete raw response bytes, bounded chunks, repeated EOF, successful close, alias invalidation, invalid timeout categories/context, response-limit category/context and successful cleanup. | Same fixture runs in the normal source/bytecode suite. The native peer is separate from Panack child execution; it does not weaken child-session completeness checks. TLS, handler yielding and effect rejection remain in their normal tests. |
 | Testing filesystem/reporting ordinary/async | Workspace creation, sorted directory discovery, refusal to remove nonempty directories, cleanup and exact reporting output. | Four new assertions cover empty discovery, file-versus-directory errors and empty reporting. Subprocess assertions run in the full normal suite, but the measured selection explicitly excludes them. Imported process modules remain in the denominator; inclusion is not evidence their operations executed. |
 | Functional domain constraints, core methods and host types | Existing saved expected output for validation failures/success, core dispatch, paths, durations and clock values. | Existing functional fixtures and their exact stdout files are reused without duplicating their expectations. |
-| CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error tests are now included; cancellation and native fault tests remain separate. A matching hash from two APIs is not independent algorithm evidence; package SHA-256 unit tests contain literal known vectors. |
+| CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error tests are now included; cancellation and native fault tests remain separate. Three added known-vector checks now assert literal SHA-256 digests for one-shot abc, one-shot empty input and a fresh streaming context. The streamed abc result is also checked against the verified one-shot result. |
 
 The ordinary test scripts and coverage collector share the extracted fixture files
 and resource preparation script. Existing source/bytecode, disassembly, traps and
@@ -173,6 +173,28 @@ Both ordinary and async variants run in coverage. The complete normal suite pass
 from source and saved bytecode, including effect rejection and a handler yielding
 to another handler. Native cancellation remains covered separately by the VM tests;
 this batch does not claim to have rerun those native tests.
+
+## Reviewed compatibility operations
+
+| Module and public operations | Direct assertion evidence | Remaining review |
+| --- | --- | --- |
+| `compiler_paths`: join, parent, suffix, is_absolute, with_suffix, resolve | Seventeen cases cover relative/absolute joins, parent traversal, trailing separators, hidden files, directory dots, replacement/removal of suffixes, empty input and lexical absolute resolution. | Relative resolution depends on the working directory; existing CLI tests exercise it, but this direct suite does not yet assert it. NUL traps remain in native/host tests. |
+| `compiler_files`: exists, read_text, read_file_bytes, write_file_bytes | Missing/existing files, multilingual UTF-8 text, exact binary bytes including NUL/invalid UTF-8, overwrite/truncation and cleanup. | Trapping missing/unreadable/invalid-UTF-8 cases remain in `cli_environment_files` and host-runtime tests; they are not measured as successful sessions here. |
+| `digest`: sha256_open, update, finish, close | Literal empty/abc SHA-256 vectors, update success, consumed handles after finish/close. | Native unsupported-host, exhaustion and injected failures still need their existing assertions mapped. Typed-resource error conversion is measured separately. |
+
+The compatibility suite has 32 assertions and is registered in normal runtime
+probes as well as focused collection. The typed digest fixture adds three literal
+known-vector assertions in each ordinary/async run. Its complete normal
+source/bytecode, ownership and effect-rejection suite passes. These additions
+strengthen assertions; they do not change product behaviour.
+
+The five remaining modules outside this batch are `filesystem_stage`,
+`http_runtime`, `http_stream`, `http_transport` and `runtime/bytecode`.
+The last is a declaration-only re-export of `host.run`; its nested-execution
+contract still needs evidence mapping, not invented runtime lines. The others
+have existing staging, routed-server and raw-transport tests to integrate or
+explicitly classify. Subprocess and native lifecycle evidence remains separate
+from this module count.
 
 ## Module accounting
 

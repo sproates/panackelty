@@ -191,6 +191,7 @@ unit-runtime-native: $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-wat
 unit-runtime-probes:
 	@$(PROBES) tests/runner/stdlib_unit.panack \
 		tests/runner/stdlib_error_contracts_unit.panack \
+		tests/runner/stdlib_compatibility_unit.panack \
 		tests/runner/host_runtime_unit.panack \
 		tests/runner/bytecode_unit.panack \
 		tests/runner/bytecode_native_unit.panack

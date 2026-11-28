@@ -7,9 +7,27 @@ import stdlib/hostSUFFIX as host
 pure p(value: Str): Path { path.from_text(value).value_or(path.current()) }
 ASYNC fail(status: Nat): Unit { AWAIT host.exit(status); () }
 ASYNC expect(ok: Bool): Unit { if !ok { AWAIT fail(1) }; () }
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut result = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    result = result + alphabet.slice(byte.divide(16),byte.divide(16)+1) + alphabet.slice(byte % 16,byte % 16+1)
+  }
+  result
+}
 pure known_hash(): Bytes { digest.hash("abc".encode_utf8()) }
 ASYNC main(): Unit {
   AWAIT expect(known_hash().length() == 32)
+  AWAIT expect(hex(known_hash()) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+  AWAIT expect(hex(digest.hash(bytes())) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+  match AWAIT digest.create() {
+    Error(_) => AWAIT fail(14),
+    Ok(context) => match AWAIT digest.finish(context) {
+      Error(_) => AWAIT fail(15),
+      Ok(hash) => AWAIT expect(hex(hash) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    }
+  }
   match AWAIT digest.create() {
     Error(_) => AWAIT fail(2),
     Ok(context) => {

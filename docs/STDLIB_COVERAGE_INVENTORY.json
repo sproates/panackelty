@@ -191,10 +191,11 @@
         "tests/functional/cases/cli_environment_files/main.panack",
         "tests/owned_dispatch_removal.sh",
         "tests/runner/host_runtime_unit.panack",
-        "tests/runner/oracle_command.panack"
+        "tests/runner/oracle_command.panack",
+        "tests/runner/stdlib_compatibility_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Direct success/boundary/lifecycle assertions in stdlib_compatibility_unit; trapping file failure and native resource-failure evidence remain in existing suites. See compatibility operation table in STDLIB_COVERAGE_INVENTORY.md.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/compiler_paths.panack",
@@ -230,10 +231,11 @@
       "directTestConsumers": [
         "tests/fixtures/host_runtime/path_join.panack",
         "tests/functional/cases/cli_explanations/main.panack",
-        "tests/runner/host_runtime_unit.panack"
+        "tests/runner/host_runtime_unit.panack",
+        "tests/runner/stdlib_compatibility_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Direct success/boundary/lifecycle assertions in stdlib_compatibility_unit; trapping file failure and native resource-failure evidence remain in existing suites. See compatibility operation table in STDLIB_COVERAGE_INVENTORY.md.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/compression/gzip.panack",
@@ -577,9 +579,11 @@
       "imports": [
         "stdlib/host"
       ],
-      "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "directTestConsumers": [
+        "tests/runner/stdlib_compatibility_unit.panack"
+      ],
+      "assertionReview": "Direct success/boundary/lifecycle assertions in stdlib_compatibility_unit; trapping file failure and native resource-failure evidence remain in existing suites. See compatibility operation table in STDLIB_COVERAGE_INVENTORY.md.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/digest/sha256.panack",

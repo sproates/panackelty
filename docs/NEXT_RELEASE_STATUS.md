@@ -40,8 +40,9 @@ Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
 The owner selected **stdlib test coverage improvement** as the first alpha.17
 task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
-The focused development collector runs **37 sessions over 68 modules** in about
-26.7 seconds locally. The remaining module is a declaration-only re-export;
+The focused development collector runs **39 sessions over 68 modules** in about
+30 seconds locally, including peer-backed TCP exchange and collection fixtures.
+The remaining module is a declaration-only re-export;
 module inclusion does not mean every operation has executed. Candidate compiler
 fixes correct core-method attribution and namespace inventory. State and canonical console
 operation reviews are complete. The error suite has 192 assertions; console size

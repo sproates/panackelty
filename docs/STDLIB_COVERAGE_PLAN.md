@@ -49,7 +49,7 @@ measurements visible. Expanding measured scope may initially lower the percentag
 
 Weights are provisional effort allocations, totalling 100; they are not time
 estimates. SCV1 operation review is still in progress. The SCV2 development
-collector now runs 37 sessions over 68 modules without compiler self-compilation;
+collector now runs 39 sessions over 68 modules without compiler self-compilation;
 the remaining module is a declaration-only re-export. SCV3 has added targeted
 assertions, including 192 direct error-contract checks. State and canonical console
 operation reviews are complete; process diagnostic categories and descendant

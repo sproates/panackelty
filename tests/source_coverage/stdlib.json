@@ -205,6 +205,18 @@
       "stdoutFile": "tests/functional/cases/async_await/expected.stdout"
     },
     {
+      "id": "functional-collections",
+      "entry": "tests/functional/cases/collections/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/collections/expected.stdout"
+    },
+    {
+      "id": "functional-stdlib",
+      "entry": "tests/functional/cases/stdlib/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/stdlib/expected.stdout"
+    },
+    {
       "id": "tcp-duration-limits",
       "entry": "tests/fixtures/stdlib/tcp_limits.panack",
       "assertion": "exact",

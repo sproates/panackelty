@@ -1,5 +1,6 @@
 import stdlib/http_stream as legacy
 import stdlib/http_transport as transport
+import stdlib/network/tcp/async as tcp
 import stdlib/network/http_stream/errors as errors
 import stdlib/network/http_streamSUFFIX as stream
 import stdlib/time as time
@@ -71,4 +72,18 @@ async transport_checks(): Unit {
   check(result == Ok(response()))
   invalid = await transport.exchange("127.0.0.1",PORT,false,request_bytes(),4096,0)
   check(invalid == Error("invalid HTTP transport arguments"))
+  // The independent HTTP peer also provides a known wire response for raw TCP.
+  // Exercise the exact response limit, a smaller limit, and a fresh exchange
+  // after failure. HTTP parsing is not part of the TCP contract.
+  exact = await tcp.exchange("127.0.0.1",PORT,request_bytes(),response().length(),time.seconds(2))
+  check(exact == Ok(response()))
+  limited = await tcp.exchange("127.0.0.1",PORT,request_bytes(),1,time.seconds(2))
+  check(match limited {
+    Ok(_) => false,
+    Error(problem) => problem.kind == tcp.TcpErrorKind.ResponseLimitExceeded() &&
+      problem.operation == tcp.TcpOperation.Exchange("127.0.0.1",PORT,time.seconds(2),1) &&
+      problem.native == "TCP response limit exceeded"
+  })
+  recovered = await tcp.exchange("127.0.0.1",PORT,request_bytes(),4096,time.seconds(2))
+  check(recovered == Ok(response()))
 }

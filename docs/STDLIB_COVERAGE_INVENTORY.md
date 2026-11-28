@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current thirty-seven-case batch without compiler self-compilation:
+Run the current thirty-nine-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -83,10 +83,10 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current thirty-seven-case batch took 26.7 seconds.
+took 12 seconds; the current thirty-nine-case batch took 30.0 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the thirty-seven cases and
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the thirty-nine cases and
 68 included source modules. The remaining module, `runtime/bytecode`, contains
 only a re-export; its nested-execution contract is checked outside this batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
@@ -148,7 +148,7 @@ DNS, TLS or socket failures and call them native test evidence.
 | TCP errors: `convert` | All 24 recognised native texts mapped to expected categories and retained exchange context. Bounded/streaming server and read-chunk contexts are preserved. Identical native text remains ambiguous for continuous-service and client callbacks. Existing host-runtime cases cover unknown text and successful conversion. | Remaining rendering categories still need review. |
 | TCP errors: `configuration`, `outcomes` | Zero-valued success, duration failure details, empty outcomes, mixed success/failure ordering, callback/native ambiguity and outer server failure. | These are wrapper assertions, not cancellation or socket-lifecycle evidence. |
 | TCP errors: `render` | Exact exchange context, duration/limit and unsafe-retry warning. | Remaining action/reason combinations need review. |
-| TCP async: `exchange`, `serve_bounded`, `serve_stream`, `serve` | Shared `tcp_limits.panack` exercises negative, zero, sub-millisecond and excessive durations, valid boundary durations and invalid-address errors. Existing `tcp_canonical.sh` also checks real loopback exchange and all three server forms in source and bytecode. | The limit fixture is measured; peer-backed success paths still need collection integration. `read_chunk` success remains in the streaming-peer tests. |
+| TCP async: `exchange`, `serve_bounded`, `serve_stream`, `serve` | Shared `tcp_limits.panack` exercises negative, zero, sub-millisecond and excessive durations, valid boundary durations and invalid-address errors. Existing `tcp_canonical.sh` also checks real loopback exchange and all three server forms in source and bytecode. | The limit fixture and successful peer-backed exchange are measured. Server success paths and `read_chunk` success remain in the streaming-peer tests outside collection. |
 
 Native cancellation/lifecycle assertions already exist in
 `tests/unit/vm/http.c`, `tests/unit/vm/tcp.c` and
@@ -194,12 +194,34 @@ not stdlib source coverage or evidence that every native branch executes.
 Seven new Panack assertions preserve HTTP read/close context and TCP operation
 context, including callback ambiguity. The error suite passes 192 assertions.
 Fresh collection passes all 37 sessions over 68 modules in 26.6 seconds locally.
-Peer-backed TCP source collection, the remaining HTTP connection/body wrapper
+Peer-backed TCP server source collection, the remaining HTTP connection/body wrapper
 mapping and complete diagnostic rendering review are still outstanding. Native
 fault-injection coverage is separate from this successful focused run.
 No product code changed. The selector only exposes existing test groups; the new
 assertions add negligible work to those groups. Public documentation and website
 behaviour are unchanged.
+
+### Additional peer and collection evidence
+
+The shared HTTP transport fixture now uses the same independent peer for raw TCP
+exchange. It checks the complete response bytes at the exact response-size limit,
+the typed error and operation context when the limit is too small, and a fresh
+successful exchange after that failure. These assertions pass in source and saved
+bytecode alongside the existing stream lifetime and handler-yield checks. The
+async fixture executes them under coverage as well; no additional peer or service
+is needed. TCP does not interpret the HTTP response.
+
+The existing `collections` and `stdlib` functional fixtures are now measured with
+their unchanged expected-output files. They cover persistent collection snapshots,
+mutation during iteration, sorting, map/set access, UTF-8 operations, Option/Result
+values and prelude environment access. Collection explicitly removes the fixture's
+environment key, matching its expected missing-value result. A run with that key
+set in the parent environment still passes. These are newly measured existing
+assertions, not newly implemented collection behaviour.
+
+The expanded 39-session batch passes over the same 68 modules in 30.0 seconds
+locally. All eight collector regression groups pass. No product code or website
+claims changed. Remaining server collection and operation-review gaps stay open.
 
 ## Reviewed compatibility operations
 

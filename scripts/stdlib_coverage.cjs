@@ -112,7 +112,8 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
     if (run(['./panack-vm','run',tool,entry,prefix],exportEnv) !== 'plan: wrote\n') throw Error(`Plan export failed: ${c.id}`);
     const plan = readPlan(prefix,entry,checkout,compiler);
     for (const source of plan.sources) remember(source.path);
-    const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined};
+    const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined,
+      PANACKELTY_STDLIB_VALUE:undefined};
     const argument=c.fixture ? (preparedFixtures[c.fixture].modeDirectory ? c.mode+'-root' : preparedFixtures[c.fixture].argument) : null;
     const args=argument===null ? [] : [path.join(work,c.fixture,argument),...(preparedFixtures[c.fixture].extraArguments || [])];
     if(c.arguments==='reserved-http-port') {

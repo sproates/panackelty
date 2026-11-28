@@ -1981,7 +1981,7 @@
         "tests/source_coverage/scope.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/process/async.panack",
@@ -2006,7 +2006,7 @@
         "tests/stdlib_support.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/process/errors.panack",
@@ -2030,7 +2030,7 @@
         "tests/fixtures/stdlib/domain_errors/template.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/process/legacy.panack",
@@ -2078,7 +2078,7 @@
         "tests/runner/vm_unit.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/process/types.panack",
@@ -2096,7 +2096,7 @@
       ],
       "directTestConsumers": [],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/runtime/bytecode.panack",
@@ -2336,7 +2336,7 @@
       ],
       "directTestConsumers": [],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing/filesystem/async.panack",
@@ -2365,7 +2365,7 @@
         "tests/stdlib_support.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing/process.panack",
@@ -2383,7 +2383,7 @@
       ],
       "directTestConsumers": [],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing/process/async.panack",
@@ -2415,7 +2415,7 @@
         "tests/stdlib_support.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing/reporting.panack",
@@ -2434,7 +2434,7 @@
       ],
       "directTestConsumers": [],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing/reporting/async.panack",
@@ -2455,7 +2455,7 @@
         "tests/stdlib_support.sh"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing_async.panack",
@@ -2546,7 +2546,7 @@
         "tests/source_coverage/scope.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing_files.panack",
@@ -2601,7 +2601,7 @@
         "tests/source_coverage/scope.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/time.panack",
@@ -2763,7 +2763,7 @@
         "tests/runner/compiler_suites/contracts.panack"
       ],
       "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "focusedBatch": "included in current development collection; not publication acceptance"
     }
   ]
 }

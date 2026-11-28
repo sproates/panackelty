@@ -7,19 +7,24 @@ const modules=JSON.parse(fs.readFileSync('docs/STDLIB_COVERAGE_INVENTORY.json'))
 const copy=()=>structuredClone(manifest);
 test('focused batch covers ordinary, async, State and resources with existing asserting fixtures',()=>{
   validateBatch(manifest,modules);
-  assert.equal(manifest.cases.length,14);
+  assert.equal(manifest.cases.length,19);
   for(const id of ['stdlib-unit','async-stdlib','state-ordinary','state-async','resources-ordinary','resources-async',
     'filesystem-errors-ordinary','filesystem-errors-async','resource-errors-ordinary','resource-errors-async'])
     assert(manifest.cases.some(c=>c.id===id));
-  assert.deepEqual(manifest.omitted.map(c=>c.id),['domain-errors-ordinary','domain-errors-async']);
-  for(const c of manifest.cases) if(c.entry) assert(fs.statSync(c.entry).isFile());
+  assert.deepEqual(manifest.omitted.map(c=>c.id),['domain-errors-ordinary','domain-errors-async','testing-process-ordinary','testing-process-async']);
+  for(const c of manifest.cases) {
+    if(c.entry) assert(fs.statSync(c.entry).isFile());
+    if(c.stdoutFile) { const expected=fs.readFileSync(c.stdoutFile,'utf8'); assertOutput(c,expected,expected);
+      assert.throws(()=>assertOutput(c,expected+'unexpected',expected)); }
+  }
 });
 test('batch scope rejects duplicate, missing and foreign modules and malformed cases',()=>{
   for(const change of [m=>m.modules.push(m.modules[0]),m=>m.modules.push('src/stdlib/missing.panack'),
     m=>m.modules=[],m=>m.cases.push(m.cases[0]),m=>m.cases=[],m=>m.cases[0].entry='../elsewhere.panack',
     m=>{m.cases[0].fixture='cpu_resources';m.cases[0].mode='ordinary';},
     m=>{m.cases[0].entry=undefined;m.cases[0].fixture='unreviewed';m.cases[0].mode='ordinary';},
-    m=>{m.cases[0].entry=undefined;m.cases[0].fixture='cpu_resources';m.cases[0].mode='missing';},m=>m.cases[1].stdout=undefined,m=>m.cases[0].assertion='ignore',m=>m.omitted=undefined,
+    m=>{m.cases[0].entry=undefined;m.cases[0].fixture='cpu_resources';m.cases[0].mode='missing';},m=>m.cases[1].stdout=undefined,m=>m.cases[0].assertion='ignore',m=>m.cases[1].stdoutFile='tests/other.stdout',
+    m=>{delete m.cases[1].stdout;m.cases[1].stdoutFile='../outside.stdout';},m=>m.omitted=undefined,
     m=>m.omitted[0].reason='',m=>m.omitted[0].id=m.cases[0].id]) {
     const m=copy();change(m);assert.throws(()=>validateBatch(m,modules));
   }

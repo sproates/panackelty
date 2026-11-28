@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current fourteen-case batch without compiler self-compilation:
+Run the current nineteen-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -76,11 +76,11 @@ node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/can
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current fourteen-case batch took 15.8 seconds.
+took 12 seconds; the current nineteen-case batch took 18.5 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the fourteen cases and
-37 included source modules. The other 32 modules are explicitly unmeasured in this
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the nineteen cases and
+51 included source modules. The other 18 modules are explicitly unmeasured in this
 batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
@@ -100,13 +100,15 @@ published baseline; their percentages must not be compared as identical scope.
 | Error contract unit suite | 53 assertions for digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
 | Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
 | Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
+| Testing filesystem/reporting ordinary/async | Workspace creation, sorted directory discovery, refusal to remove nonempty directories, cleanup and exact reporting output. | Four new assertions cover empty discovery, file-versus-directory errors and empty reporting. Subprocess assertions run in the full normal suite, but the measured selection explicitly excludes them. Imported process modules remain in the denominator; inclusion is not evidence their operations executed. |
+| Functional domain constraints, core methods and host types | Existing saved expected output for validation failures/success, core dispatch, paths, durations and clock values. | Existing functional fixtures and their exact stdout files are reused without duplicating their expectations. |
 | CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error tests are now included; cancellation and native fault tests remain separate. A matching hash from two APIs is not independent algorithm evidence; package SHA-256 unit tests contain literal known vectors. |
 
 The ordinary test scripts and coverage collector share the extracted fixture files
 and resource preparation script. Existing source/bytecode, disassembly, traps and
 compile-time rejection checks remain in the normal scripts. Ten new assertions
 close the first identified UTF-8-rendering and byte-value gaps; no existing assertion
-has been removed. The scripts were rerun after extraction. The second batch adds 53 direct error-contract assertions and three filesystem-state assertions.
+has been removed. The scripts were rerun after extraction. The second batch adds 53 direct error-contract assertions and three filesystem-state assertions. The third adds four testing-helper assertions; its full ordinary/async source and bytecode suite also passes.
 
 ### Exact-environment process limitation
 
@@ -118,7 +120,8 @@ record is rejected as `Partial or gapped collection`. It uses
 preserve this contract. The reader's rejection is unchanged.
 
 Both domain-error variants are explicitly listed in the batch's omissions, with
-this reason. [domain_errors.sh](../tests/domain_errors.sh) still runs their complete
+this reason. The testing-helper subprocess sections are also explicitly omitted
+until child execution registration is integrated; their normal assertions are retained. [domain_errors.sh](../tests/domain_errors.sh) still runs their complete
 source/bytecode assertions in normal validation, using the same extracted fixture.
 No VM behaviour, process environment or coverage completeness rule was changed to
 admit them. Direct console/timer error-contract tests supply narrower measured

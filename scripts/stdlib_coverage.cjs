@@ -7,6 +7,7 @@ const checkout = path.resolve(__dirname, '..');
 const preparedFixtures = Object.freeze({
   cpu_resources: {argument: null, inputs: ['hello.gz','members.gz']},
   domain_errors: {argument: null, inputs: []},
+  testing_support: {argument: '', extraArguments: ['--filesystem-reporting-only'], inputs: []},
   filesystem_errors: {argument: 'root', inputs: ['root/file']},
   resource_errors: {argument: '', inputs: ['hello.gz','empty.gz','truncated.gz','corrupt.gz','oversized']}
 });
@@ -19,9 +20,12 @@ function validateBatch(manifest, modules) {
   for (const c of manifest.cases) {
     const entry = typeof c.entry === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.panack$/.test(c.entry) && !c.entry.includes('..');
     const prepared = Object.hasOwn(preparedFixtures,c.fixture) && ['ordinary','async'].includes(c.mode);
+    const outputFile = typeof c.stdoutFile === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.stdout$/.test(c.stdoutFile) && !c.stdoutFile.includes('..');
     if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
         entry === prepared || (c.entry !== undefined && !entry) || ((c.fixture !== undefined || c.mode !== undefined) && !prepared) || !['exact','unit'].includes(c.assertion) ||
-        (c.assertion === 'exact' && typeof c.stdout !== 'string')) throw Error('Invalid stdlib coverage case');
+        (c.stdoutFile !== undefined && !outputFile) ||
+        (c.assertion === 'exact' && ((typeof c.stdout === 'string') === outputFile)) ||
+        (c.assertion === 'unit' && (c.stdout !== undefined || c.stdoutFile !== undefined))) throw Error('Invalid stdlib coverage case');
     ids.add(c.id);
   }
   if (!Array.isArray(manifest.omitted)) throw Error('Missing explicit batch omissions');
@@ -31,8 +35,8 @@ function validateBatch(manifest, modules) {
     ids.add(item.id);
   }
 }
-function assertOutput(c, output) {
-  if (c.assertion === 'exact' ? output !== c.stdout :
+function assertOutput(c, output, expected = c.stdout) {
+  if (c.assertion === 'exact' ? output !== expected :
       !/tests: [1-9][0-9]*, failures: 0\n$/.test(output) || /^FAIL /m.test(output)) {
     throw Error(`Stdlib assertions failed: ${c.id}`);
   }
@@ -85,6 +89,8 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
     const entry = c.entry || path.relative(checkout,path.join(work,c.fixture,c.mode+'.panack'));
     const prefix = path.join(work,c.id), directory = prefix+'-session';
     remember(entry);
+    if (c.stdoutFile) remember(c.stdoutFile);
+    const expected=c.stdoutFile ? regular(path.join(checkout,c.stdoutFile)).toString('utf8') : c.stdout;
     console.log(`Collect: ${c.id}`);
     const before = Date.now();
     if (run(['./panack-vm','run',tool,entry,prefix]) !== 'plan: wrote\n') throw Error(`Plan export failed: ${c.id}`);
@@ -92,14 +98,14 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
     for (const source of plan.sources) remember(source.path);
     const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined};
     const argument=c.fixture ? preparedFixtures[c.fixture].argument : null;
-    const args=argument===null ? [] : [path.join(work,c.fixture,argument)];
+    const args=argument===null ? [] : [path.join(work,c.fixture,argument),...(preparedFixtures[c.fixture].extraArguments || [])];
     const stdout = run(['./panack-vm','coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args],env);
-    assertOutput(c,stdout);
+    assertOutput(c,stdout,expected);
     fs.writeFileSync(prefix+'.stdout',stdout);
     const session = readSession(directory,[plan],seen);
     groups.push(observations(plan,session.totals[0]));
     sessions.push({id:c.id,entry:c.entry || `<workspace>/${c.fixture}/${c.mode}.panack`,
-      arguments:args.map(arg=>'<workspace>/'+path.relative(work,arg)),
+      arguments:args.map(arg=>path.isAbsolute(arg)?'<workspace>/'+path.relative(work,arg):arg),
       executions:session.executions,nonce:session.nonce,artifact:sha(plan.artifact),inventory:sha(plan.inventory),
       stdoutHash:sha(Buffer.from(stdout)),records:sessionRecords(directory),elapsedMs:Date.now()-before});
   }

@@ -33,12 +33,26 @@
     "src/stdlib/package_filesystem.panack",
     "src/stdlib/package_filesystem/async.panack",
     "src/stdlib/path.panack",
+    "src/stdlib/process.panack",
+    "src/stdlib/process/async.panack",
+    "src/stdlib/process/errors.panack",
+    "src/stdlib/process/legacy.panack",
+    "src/stdlib/process/types.panack",
     "src/stdlib/state.panack",
     "src/stdlib/state/async.panack",
     "src/stdlib/testing.panack",
+    "src/stdlib/testing/filesystem.panack",
+    "src/stdlib/testing/filesystem/async.panack",
+    "src/stdlib/testing/process.panack",
+    "src/stdlib/testing/process/async.panack",
+    "src/stdlib/testing/reporting.panack",
+    "src/stdlib/testing/reporting/async.panack",
+    "src/stdlib/testing_commands.panack",
+    "src/stdlib/testing_files.panack",
     "src/stdlib/time.panack",
     "src/stdlib/time/async.panack",
-    "src/stdlib/time/errors.panack"
+    "src/stdlib/time/errors.panack",
+    "src/stdlib/validation.panack"
   ],
   "cases": [
     {
@@ -128,6 +142,38 @@
       "id": "stdlib-error-contracts",
       "entry": "tests/runner/stdlib_error_contracts_unit.panack",
       "assertion": "unit"
+    },
+    {
+      "id": "testing-filesystem-reporting-ordinary",
+      "fixture": "testing_support",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n"
+    },
+    {
+      "id": "testing-filesystem-reporting-async",
+      "fixture": "testing_support",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n"
+    },
+    {
+      "id": "functional-domain-constraints",
+      "entry": "tests/functional/cases/domain_constraints/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/domain_constraints/expected.stdout"
+    },
+    {
+      "id": "functional-core-methods",
+      "entry": "tests/functional/cases/core_methods/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/core_methods/expected.stdout"
+    },
+    {
+      "id": "functional-host-types",
+      "entry": "tests/functional/cases/host_types/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/host_types/expected.stdout"
     }
   ],
   "omitted": [
@@ -142,6 +188,18 @@
       "fixture": "domain_errors",
       "mode": "async",
       "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
+    },
+    {
+      "id": "testing-process-ordinary",
+      "fixture": "testing_support",
+      "mode": "ordinary",
+      "reason": "Only filesystem/reporting selection is measured. Full subprocess, capture-report and nested-runtime checks remain in tests/stdlib_support.sh; child execution registration is not integrated into this batch."
+    },
+    {
+      "id": "testing-process-async",
+      "fixture": "testing_support",
+      "mode": "async",
+      "reason": "Only filesystem/reporting selection is measured. Full subprocess, capture-report and nested-runtime checks remain in tests/stdlib_support.sh; child execution registration is not integrated into this batch."
     }
   ]
 }

@@ -19,12 +19,13 @@ function validateBatch(manifest, modules) {
       manifest.modules.some(p => !modules.includes(p))) throw Error('Invalid stdlib coverage module scope');
   const ids = new Set();
   for (const c of manifest.cases) {
-    const entry = typeof c.entry === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.panack$/.test(c.entry) && !c.entry.includes('..');
+    const entry = typeof c.entry === 'string' && /^(?:tests\/[a-zA-Z0-9_/.-]+|packages\/http\/src\/routed_lifecycle_test)\.panack$/.test(c.entry) && !c.entry.includes('..');
     const prepared = Object.hasOwn(preparedFixtures,c.fixture) && ['ordinary','async'].includes(c.mode);
     const outputFile = typeof c.stdoutFile === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.stdout$/.test(c.stdoutFile) && !c.stdoutFile.includes('..');
     if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
         entry === prepared || (c.entry !== undefined && !entry) || ((c.fixture !== undefined || c.mode !== undefined) && !prepared) || !['exact','unit'].includes(c.assertion) ||
         (c.stdoutFile !== undefined && !outputFile) ||
+        (c.arguments !== undefined && !(c.arguments === 'reserved-http-port' && c.entry === 'packages/http/src/routed_lifecycle_test.panack')) ||
         (c.assertion === 'exact' && ((typeof c.stdout === 'string') === outputFile)) ||
         (c.assertion === 'unit' && (c.stdout !== undefined || c.stdoutFile !== undefined))) throw Error('Invalid stdlib coverage case');
     ids.add(c.id);
@@ -95,12 +96,21 @@ function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPor
     const expected=c.stdoutFile ? regular(path.join(checkout,c.stdoutFile)).toString('utf8') : c.stdout;
     console.log(`Collect: ${c.id}`);
     const before = Date.now();
-    if (run(['./panack-vm','run',tool,entry,prefix]) !== 'plan: wrote\n') throw Error(`Plan export failed: ${c.id}`);
+    const exportEnv=c.entry==='packages/http/src/routed_lifecycle_test.panack' ? {PANACKELTY_BOOTSTRAP_ROOT:path.join(checkout,'packages/http/src')} : {};
+    if (run(['./panack-vm','run',tool,entry,prefix],exportEnv) !== 'plan: wrote\n') throw Error(`Plan export failed: ${c.id}`);
     const plan = readPlan(prefix,entry,checkout,compiler);
     for (const source of plan.sources) remember(source.path);
     const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined};
     const argument=c.fixture ? preparedFixtures[c.fixture].argument : null;
     const args=argument===null ? [] : [path.join(work,c.fixture,argument),...(preparedFixtures[c.fixture].extraArguments || [])];
+    if(c.arguments==='reserved-http-port') {
+      remember('build/vm/http_fixture'); remember('tests/http_fixture.c');
+      const portFile=prefix+'.port';
+      run([path.join(checkout,'build/vm/http_fixture'),'--reserve-port',portFile]);
+      const port=regular(portFile).toString('utf8').trim();
+      if(!/^[0-9]+$/.test(port) || Number(port)<1 || Number(port)>65535) throw Error('Invalid reserved HTTP port');
+      args.push(port);
+    }
     const stdout = run(['./panack-vm','coverage-session',directory,prefix+'.bc',prefix+'.inv','--',...args],env);
     assertOutput(c,stdout,expected);
     fs.writeFileSync(prefix+'.stdout',stdout);

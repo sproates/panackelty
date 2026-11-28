@@ -31,9 +31,13 @@
     "src/stdlib/filesystem/legacy/async.panack",
     "src/stdlib/filesystem/staging.panack",
     "src/stdlib/filesystem/staging/async.panack",
+    "src/stdlib/filesystem_stage.panack",
     "src/stdlib/gzip.panack",
     "src/stdlib/host.panack",
     "src/stdlib/host/async.panack",
+    "src/stdlib/http_runtime.panack",
+    "src/stdlib/http_stream.panack",
+    "src/stdlib/http_transport.panack",
     "src/stdlib/network/http_stream.panack",
     "src/stdlib/network/http_stream/async.panack",
     "src/stdlib/network/http_stream/errors.panack",
@@ -224,6 +228,19 @@
       "id": "stdlib-compatibility",
       "entry": "tests/runner/stdlib_compatibility_unit.panack",
       "assertion": "unit"
+    },
+    {
+      "id": "staging-link-confinement",
+      "entry": "tests/functional/cases/host_capabilities/link_checks.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/host_capabilities/link_checks.stdout"
+    },
+    {
+      "id": "routed-http-lifecycle",
+      "entry": "packages/http/src/routed_lifecycle_test.panack",
+      "arguments": "reserved-http-port",
+      "assertion": "exact",
+      "stdout": ""
     }
   ],
   "omitted": [

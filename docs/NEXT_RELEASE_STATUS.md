@@ -42,7 +42,7 @@ The owner selected **stdlib test coverage improvement** as the first alpha.17
 task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
 SCV1 has inventoried all 69 modules for assertion review and identified a
 core-method attribution and namespace-inventory defects. Both candidate fixes
-pass focused inventory, execution and parity checks. The focused collection now includes 25 sessions over 64 modules, reusing ordinary,
+pass focused inventory, execution and parity checks. The focused collection now includes 27 sessions over 68 modules, reusing ordinary,
 async, State, resource, filesystem, testing-helper and functional tests. Ten UTF-8/byte assertions, 140 direct
 error-contract assertions, three staging-state assertions and four testing-helper assertions close verified gaps.
 HTTP streaming now runs against a local native peer, checking complete response
@@ -51,6 +51,10 @@ A further 32 compatibility assertions cover compiler path/file adapters and lega
 digest handles; three known-vector assertions strengthen both typed digest variants.
 Exact-environment process tests pass normally but remain explicitly outside source
 collection because instrumentation would violate that environment contract.
-The remaining inventory, collection expansion and final validation are outstanding;
+Staging confinement, raw HTTP adapters and routed-server lifecycle now contribute
+asserting sessions. The only module outside collection is the declaration-only
+`runtime/bytecode` re-export. Module inclusion does not mean every operation has
+executed: the remaining contract review, subprocess/native evidence mapping and
+final validation are outstanding;
 no slice is accepted yet. Success is behavioural, not a percentage target. RM#163 remains planned, and the other
 allocations retain their existing acceptance boundaries.

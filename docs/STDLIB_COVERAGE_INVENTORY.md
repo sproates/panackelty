@@ -67,7 +67,7 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current twenty-five-case batch without compiler self-compilation:
+Run the current twenty-seven-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
@@ -83,12 +83,12 @@ an assertion failure have harness regression tests.
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current twenty-five-case batch took 20.7 seconds.
+took 12 seconds; the current twenty-seven-case batch took 23.2 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-five cases and
-64 included source modules. The other 5 modules are explicitly unmeasured in this
-batch. Module membership must match the actual compiler plans; all 69 modules must
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-seven cases and
+68 included source modules. The remaining module, `runtime/bytecode`, contains
+only a re-export; its nested-execution contract is checked outside this batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
 rejected: Panack child-process collection has not yet been integrated into this pilot.
@@ -188,13 +188,31 @@ known-vector assertions in each ordinary/async run. Its complete normal
 source/bytecode, ownership and effect-rejection suite passes. These additions
 strengthen assertions; they do not change product behaviour.
 
-The five remaining modules outside this batch are `filesystem_stage`,
-`http_runtime`, `http_stream`, `http_transport` and `runtime/bytecode`.
-The last is a declaration-only re-export of `host.run`; its nested-execution
-contract still needs evidence mapping, not invented runtime lines. The others
-have existing staging, routed-server and raw-transport tests to integrate or
-explicitly classify. Subprocess and native lifecycle evidence remains separate
-from this module count.
+### Remaining adapter collection
+
+The shared host-capabilities link fixture retains its sixteen expected output
+lines: relative and dangling links, ancestor-symlink/traversal rejection, duplicate
+links, cleanup and closed handles. The original complete host-capabilities test
+still passes its unchanged expected output from source and saved bytecode.
+
+The HTTP fixture now also checks the retained raw adapters. Blocking streaming
+asserts exact response bytes, bounded chunks, repeated EOF, close, stale handles
+and invalid deadlines. Async exchange asserts exact response bytes and invalid
+deadlines. The full ordinary/async source/bytecode HTTP suite passes.
+
+The existing routed lifecycle fixture now runs under coverage using its own
+package source root and a dynamically reserved local port. Its assertions cover
+invalid setup, duplicate routes, repeated listen/close/destroy, a conflicting
+listener and reusing the port after shutdown. Writer, connection and body
+operations still need mapping to the existing native and routed-socket tests;
+importing the module does not establish those operations executed.
+
+All executable stdlib modules are now represented in this batch's plans, but many
+operations remain unexecuted or require native evidence. The only module outside
+the batch is `runtime/bytecode`, a declaration-only re-export of `host.run`.
+`stdlib_support.sh` retains its source/bytecode nested argument/output assertions
+and async rejection test. Measuring nested execution needs registered child plans;
+no local runtime lines or execution percentage are invented for the re-export.
 
 ## Module accounting
 

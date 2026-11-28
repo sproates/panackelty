@@ -1331,8 +1331,8 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Shared host-capabilities link fixture verifies relative/dangling links, traversal and ancestor-symlink rejection, duplicates, cleanup and closed handles. Publish and native failure contracts remain in package/filesystem suites for evidence review.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/gzip.panack",
@@ -1611,8 +1611,8 @@
         "tests/functional/cases/cli_explanations/proofs.panack",
         "tests/http_package.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Existing routed lifecycle fixture measured: invalid setup, duplicate routes, repeated listen/close/destroy, port conflict and reuse. Writer, connection and body operations still need their native/socket test mapping.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/http_stream.panack",
@@ -1637,8 +1637,8 @@
         "tests/http_client_package.sh",
         "tests/http_stream_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Shared HTTP fixture verifies exact raw response and invalid deadlines; legacy stream also checks bounded reads, repeated EOF, close and stale handles. Native failures and cancellation remain separate evidence.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/http_transport.panack",
@@ -1655,8 +1655,8 @@
         "tests/functional/cases/cli_explanations/main.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Shared HTTP fixture verifies exact raw response and invalid deadlines; legacy stream also checks bounded reads, repeated EOF, close and stale handles. Native failures and cancellation remain separate evidence.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/network/http_stream.panack",
@@ -2113,7 +2113,7 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "assertionReview": "Declaration-only re-export of host.run. tests/stdlib_support.sh checks argument forwarding and exact nested stdout from source/bytecode, plus async blocking-call rejection. Nested execution requires child-plan registration for collection; no local executable lines to measure.",
       "focusedBatch": "outside current development batch"
     },
     {

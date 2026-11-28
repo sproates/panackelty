@@ -57,13 +57,52 @@ also require a VM trap, rather than merely any nonzero result.
 | Operation | Existing assertions | Remaining gaps or collection work |
 | --- | --- | --- |
 | `encoding/utf8.decode` | Empty and multilingual text; valid scalar boundaries; all 256 single-byte inputs; all six error kinds; first-error offsets, including a multibyte prefix. | Move the existing fixture into measured collection without losing its assertions. Native validation still needs its own coverage evidence. |
-| `Utf8Error.render` | Exact message and zero-based offset for an invalid continuation byte. | The other five error kinds have classification assertions, but no exact rendered-message assertion in this fixture. |
-| `Bytes.len` | Agrees with `length` for nonempty input. | Add explicit empty/nonempty expected lengths when filling behavioural gaps. |
-| `Bytes.slice`, `bytes.slice` | Whole and empty slices, method/free-function agreement, reversed and excessive bounds trap. | The middle-slice comparison uses two wrappers over the same primitive; add an independent expected byte sequence. |
+| `Utf8Error.render` | Exact messages and zero-based offsets for all six error kinds. | Five missing rendering assertions added to the shared fixture. |
+| `Bytes.len` | Agrees with `length`; explicit empty, ASCII and multibyte byte counts. | Independent length assertions added to the shared fixture. |
+| `Bytes.slice`, `bytes.slice` | Whole and empty slices, method/free-function agreement, reversed and excessive bounds trap. | Independent expected `bc` byte sequence now asserted for both the method and free function. |
 | `Path.parent` | Agrees with `directory` for root, current, relative, absolute, trailing-slash and repeated-separator forms. | Existing host-types functional expectations independently cover directory results. Include both fixtures when collecting. |
 
 This is a partial assertion review, not completion of SCV1. The remaining public
 operations, re-exports and native contracts still need the same review.
+
+## Focused collection pilot
+
+Run the initial nine-case batch without compiler self-compilation:
+
+```sh
+node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
+```
+
+Omit the compiler argument to use the checked-in bootstrap compiler. The collector
+compiles the exporter from current sources, generates fresh plans and executes
+fresh sessions. It currently has no preparation cache. The first local collection
+took 12 seconds; this is one Mac measurement, not a performance guarantee.
+
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the nine cases and
+28 included source modules. The other 41 modules are explicitly unmeasured in this
+batch. Module membership must match the actual compiler plans; all 69 modules must
+still match the inventory. Output assertions, complete sessions, source snapshots,
+compiler identity and VM identity are checked. Unexpected child executions are
+rejected: child-process collection has not yet been integrated into this pilot.
+
+The JSON report uses a distinct development schema and `publishable: false`.
+It cannot pass the existing publication gate. Raw plans, sessions and stdout remain
+in the reported build directory for diagnosis. This is separate evidence from the
+published baseline; their percentages must not be compared as identical scope.
+
+| Existing test reused | Assertions retained | Collection evidence and remaining review |
+| --- | --- | --- |
+| `stdlib_unit` | 42 sorting, suffix, Option/Result, owner-dispatch and duration assertions. | All assertions execute under coverage. Broader core contracts still need review. |
+| `encoding_values` | UTF-8 classification, offsets, byte/path methods and exact output. | Checked decoder and rendering measured; the five previously untested error-rendering branches now execute. Bounds/decode trap cases remain in the normal shell test, outside this successful-session batch. |
+| `async_stdlib` | Sleep bounds, duration conversion, present/empty/missing environment values, argument forwarding, monotonic clock reads and stdout. | Existing async assertions execute under coverage. Effect-rejection cases remain in the normal shell test. |
+| State ordinary/async/captures/recursive fixtures | Retained updates and reads, aliases versus distinct cells, captured cell state, generic payload recursion. | All three ordinary and three async wrapper functions execute. Recursive fixture is a successful-execution check; cancellation, contention, rejection and native behaviour need their separate existing tests reviewed. |
+| CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error, cancellation and native fault tests are not yet in this batch. A matching hash from two APIs is not independent algorithm evidence; package SHA-256 unit tests contain literal known vectors. |
+
+The ordinary test scripts and coverage collector share the extracted fixture files
+and resource preparation script. Existing source/bytecode, disassembly, traps and
+compile-time rejection checks remain in the normal scripts. Ten new assertions
+close the first identified UTF-8-rendering and byte-value gaps; no existing assertion
+has been removed. The scripts were rerun after extraction.
 
 ## Module accounting
 

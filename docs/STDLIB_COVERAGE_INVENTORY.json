@@ -22,7 +22,8 @@
         "stdlib/package_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/async_host.panack",
@@ -50,12 +51,13 @@
         "stdlib/host"
       ],
       "directTestConsumers": [
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/continuous_service.sh",
         "tests/fixtures/compiler_contracts/anonymous_functions/http.panack",
         "tests/http_package.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/bounded_filesystem.panack",
@@ -82,7 +84,8 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/bytes.panack",
@@ -101,8 +104,8 @@
       "imports": [],
       "directTestConsumers": [
         "tests/console_input.sh",
-        "tests/cpu_resources.sh",
-        "tests/encoding_values.sh",
+        "tests/fixtures/stdlib/cpu_resources/template.panack",
+        "tests/fixtures/stdlib/encoding_values.panack",
         "tests/fixtures/compiler_contracts/host_types/isolated_process_effect.panack",
         "tests/fixtures/compiler_contracts/snapshot_probe.panack",
         "tests/fixtures/host_runtime/nul_read_bytes.panack",
@@ -154,7 +157,8 @@
         "tests/runner/vm_unit.panack",
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "partial: see STDLIB_COVERAGE_INVENTORY.md, Reviewed assertions: bytes, paths and checked UTF-8; existing source/bytecode cases and specific assertion gaps recorded"
+      "assertionReview": "partial: reviewed source/bytecode cases and first assertion gaps closed; see STDLIB_COVERAGE_INVENTORY.md",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/compiler_files.panack",
@@ -189,7 +193,8 @@
         "tests/runner/host_runtime_unit.panack",
         "tests/runner/oracle_command.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/compiler_paths.panack",
@@ -227,7 +232,8 @@
         "tests/functional/cases/cli_explanations/main.panack",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/compression/gzip.panack",
@@ -255,9 +261,10 @@
         "stdlib/gzip"
       ],
       "directTestConsumers": [
-        "tests/cpu_resources.sh"
+        "tests/fixtures/stdlib/cpu_resources/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/compression/gzip/async.panack",
@@ -285,7 +292,8 @@
         "stdlib/gzip"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/compression/gzip/errors.panack",
@@ -308,7 +316,8 @@
         "tests/resource_errors.sh",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/console.panack",
@@ -345,7 +354,8 @@
         "tests/console.sh",
         "tests/console_input.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/console/async.panack",
@@ -382,7 +392,8 @@
         "tests/console.sh",
         "tests/process_async.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/console/errors.panack",
@@ -404,7 +415,8 @@
       "directTestConsumers": [
         "tests/domain_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/core.panack",
@@ -529,7 +541,8 @@
         "tests/runner/compiler_suites/contracts.panack",
         "tests/runner/compiler_suites/module_bindings.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/digest.panack",
@@ -557,7 +570,8 @@
         "stdlib/host"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/digest/sha256.panack",
@@ -592,9 +606,10 @@
         "stdlib/host"
       ],
       "directTestConsumers": [
-        "tests/cpu_resources.sh"
+        "tests/fixtures/stdlib/cpu_resources/template.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/digest/sha256/async.panack",
@@ -626,7 +641,8 @@
         "stdlib/digest/sha256"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/digest/sha256/errors.panack",
@@ -649,7 +665,8 @@
         "tests/resource_errors.sh",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/encoding/utf8.panack",
@@ -669,9 +686,10 @@
         "stdlib/host"
       ],
       "directTestConsumers": [
-        "tests/encoding_values.sh"
+        "tests/fixtures/stdlib/encoding_values.panack"
       ],
-      "assertionReview": "partial: see STDLIB_COVERAGE_INVENTORY.md, Reviewed assertions: bytes, paths and checked UTF-8; existing source/bytecode cases and specific assertion gaps recorded"
+      "assertionReview": "partial: reviewed source/bytecode cases and first assertion gaps closed; see STDLIB_COVERAGE_INVENTORY.md",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/environment.panack",
@@ -685,7 +703,7 @@
       ],
       "imports": [],
       "directTestConsumers": [
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/fixtures/host_runtime/environment_option.panack",
         "tests/fixtures/host_runtime/environment_snapshot.panack",
         "tests/fixtures/host_runtime/native_boundary.panack",
@@ -711,7 +729,8 @@
         "tests/source_coverage/export.panack",
         "tests/unit/harness/compiler_shared.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/environment/async.panack",
@@ -725,10 +744,11 @@
       ],
       "imports": [],
       "directTestConsumers": [
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/filesystem.panack",
@@ -809,7 +829,8 @@
         "tests/runner/host_runtime_unit.panack",
         "tests/stdlib_nominal_identity.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/filesystem/async.panack",
@@ -884,7 +905,8 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/filesystem/confined.panack",
@@ -915,7 +937,8 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/filesystem/confined/async.panack",
@@ -945,7 +968,8 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/filesystem/errors.panack",
@@ -967,7 +991,8 @@
       "directTestConsumers": [
         "tests/filesystem_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/filesystem/legacy.panack",
@@ -1073,7 +1098,8 @@
         "tests/runner/vm_unit.panack",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/filesystem/legacy/async.panack",
@@ -1150,7 +1176,8 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/filesystem/staging.panack",
@@ -1196,7 +1223,8 @@
         "tests/async_filesystem_general.sh",
         "tests/filesystem_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/filesystem/staging/async.panack",
@@ -1242,7 +1270,8 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/filesystem_stage.panack",
@@ -1286,7 +1315,8 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/gzip.panack",
@@ -1310,7 +1340,8 @@
         "stdlib/host"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/host.panack",
@@ -1349,10 +1380,10 @@
       "imports": [],
       "directTestConsumers": [
         "tests/async_filesystem_general.sh",
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/console.sh",
         "tests/domain_errors.sh",
-        "tests/encoding_values.sh",
+        "tests/fixtures/stdlib/encoding_values.panack",
         "tests/experiments/semantic_impact/evidence.panack",
         "tests/filesystem_errors.sh",
         "tests/fixtures/compiler_contracts/coverage_session/main.panack",
@@ -1431,7 +1462,8 @@
         "tests/unit/harness/compilation_cache.sh",
         "tests/unit/harness/compiler_shared.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/host/async.panack",
@@ -1443,12 +1475,13 @@
       ],
       "directTestConsumers": [
         "tests/async_filesystem_general.sh",
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/http_process.sh",
         "tests/http_stream_async.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/http_runtime.panack",
@@ -1562,7 +1595,8 @@
         "tests/functional/cases/cli_explanations/proofs.panack",
         "tests/http_package.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/http_stream.panack",
@@ -1587,7 +1621,8 @@
         "tests/http_client_package.sh",
         "tests/http_stream_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/http_transport.panack",
@@ -1604,7 +1639,8 @@
         "tests/functional/cases/cli_explanations/main.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/network/http_stream.panack",
@@ -1632,7 +1668,8 @@
       "directTestConsumers": [
         "tests/http_stream_async.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/network/http_stream/async.panack",
@@ -1660,7 +1697,8 @@
       "directTestConsumers": [
         "tests/http_stream_async.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/network/http_stream/errors.panack",
@@ -1681,7 +1719,8 @@
         "tests/http_stream_errors.sh",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/network/tcp/async.panack",
@@ -1720,7 +1759,8 @@
       "directTestConsumers": [
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/network/tcp/errors.panack",
@@ -1748,7 +1788,8 @@
       "directTestConsumers": [
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/package_filesystem.panack",
@@ -1774,7 +1815,8 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/resolved_project_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/package_filesystem/async.panack",
@@ -1790,7 +1832,8 @@
         "stdlib/async_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/path.panack",
@@ -1816,9 +1859,9 @@
       "directTestConsumers": [
         "tests/async_filesystem.sh",
         "tests/async_filesystem_general.sh",
-        "tests/cpu_resources.sh",
+        "tests/fixtures/stdlib/cpu_resources/template.panack",
         "tests/domain_errors.sh",
-        "tests/encoding_values.sh",
+        "tests/fixtures/stdlib/encoding_values.panack",
         "tests/filesystem_errors.sh",
         "tests/fixtures/compiler_contracts/host_types/isolated_process_effect.panack",
         "tests/fixtures/compiler_contracts/host_types/link_primitive_private.panack",
@@ -1868,7 +1911,8 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/prelude.panack",
@@ -1889,7 +1933,8 @@
         "tests/functional/failures/stdlib_legacy_api_removed/main.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/process.panack",
@@ -1923,7 +1968,8 @@
         "tests/process_async.sh",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/process/async.panack",
@@ -1947,7 +1993,8 @@
         "tests/process_async.sh",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/process/errors.panack",
@@ -1970,7 +2017,8 @@
       "directTestConsumers": [
         "tests/domain_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/process/legacy.panack",
@@ -2017,7 +2065,8 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/vm_unit.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/process/types.panack",
@@ -2034,7 +2083,8 @@
         "stdlib/process/legacy"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/runtime/bytecode.panack",
@@ -2047,7 +2097,8 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/state.panack",
@@ -2084,7 +2135,8 @@
         "tests/fixtures/compiler_contracts/state_cells/transitive.invalid.panack",
         "tests/state_cells.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/state/async.panack",
@@ -2110,7 +2162,8 @@
         "tests/fixtures/compiler_contracts/state_cells/captures.panack",
         "tests/fixtures/compiler_contracts/state_cells/closure-generic.invalid.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/tcp.panack",
@@ -2141,7 +2194,8 @@
         "tests/tcp.sh",
         "tests/tcp_serve.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/tcp_service.panack",
@@ -2155,7 +2209,8 @@
       ],
       "imports": [],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing.panack",
@@ -2246,7 +2301,8 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/compiler_shared.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/testing/filesystem.panack",
@@ -2267,7 +2323,8 @@
         "stdlib/testing_files"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing/filesystem/async.panack",
@@ -2295,7 +2352,8 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing/process.panack",
@@ -2312,7 +2370,8 @@
         "stdlib/testing_commands"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing/process/async.panack",
@@ -2343,7 +2402,8 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing/reporting.panack",
@@ -2361,7 +2421,8 @@
         "stdlib/console"
       ],
       "directTestConsumers": [],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing/reporting/async.panack",
@@ -2381,7 +2442,8 @@
       "directTestConsumers": [
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing_async.panack",
@@ -2401,7 +2463,8 @@
         "tests/functional/cases/owned_async_handlers/main.panack",
         "tests/namespace_seed.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing_commands.panack",
@@ -2470,7 +2533,8 @@
         "tests/runner/vm_unit.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/testing_files.panack",
@@ -2524,7 +2588,8 @@
         "tests/runner/vm_unit.panack",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     },
     {
       "path": "src/stdlib/time.panack",
@@ -2571,7 +2636,7 @@
         "stdlib/core"
       ],
       "directTestConsumers": [
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/fixtures/compiler_contracts/host_types/isolated_process_effect.panack",
         "tests/functional/cases/cli_check_disasm/main.panack",
         "tests/functional/cases/cli_commands/main.panack",
@@ -2614,7 +2679,8 @@
         "tests/tcp.sh",
         "tests/tcp_canonical.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/time/async.panack",
@@ -2637,10 +2703,11 @@
         "stdlib/time"
       ],
       "directTestConsumers": [
-        "tests/async_stdlib.sh",
+        "tests/fixtures/stdlib/async_stdlib.panack",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/time/errors.panack",
@@ -2662,7 +2729,8 @@
       "directTestConsumers": [
         "tests/domain_errors.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "included in initial nine-case development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/validation.panack",
@@ -2678,7 +2746,8 @@
       "directTestConsumers": [
         "tests/runner/compiler_suites/contracts.panack"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion"
+      "assertionReview": "pending: source references alone are not proof of an executed assertion",
+      "focusedBatch": "outside initial development batch"
     }
   ]
 }

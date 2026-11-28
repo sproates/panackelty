@@ -1,0 +1,111 @@
+'use strict';
+// Focused development collection. This is deliberately not a publishable SC5 report.
+const fs = require('node:fs'), path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const {regular,sha,readPlan,readSession,sessionRecords,observations,union,totals} = require('./source_coverage.cjs');
+const checkout = path.resolve(__dirname, '..');
+const manifestFile = 'tests/source_coverage/stdlib.json';
+function validateBatch(manifest, modules) {
+  if (manifest?.schema !== 1 || !Array.isArray(manifest.cases) || !manifest.cases.length ||
+      !Array.isArray(manifest.modules) || !manifest.modules.length || new Set(manifest.modules).size !== manifest.modules.length ||
+      manifest.modules.some(p => !modules.includes(p))) throw Error('Invalid stdlib coverage module scope');
+  const ids = new Set();
+  for (const c of manifest.cases) {
+    const entry = typeof c.entry === 'string' && /^tests\/[a-zA-Z0-9_/.-]+\.panack$/.test(c.entry) && !c.entry.includes('..');
+    const resource = ['ordinary','async'].includes(c.resource);
+    if (typeof c.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.id) || ids.has(c.id) ||
+        entry === resource || (c.entry !== undefined && !entry) || (c.resource !== undefined && !resource) || !['exact','unit'].includes(c.assertion) ||
+        (c.assertion === 'exact' && typeof c.stdout !== 'string')) throw Error('Invalid stdlib coverage case');
+    ids.add(c.id);
+  }
+}
+function assertOutput(c, output) {
+  if (c.assertion === 'exact' ? output !== c.stdout :
+      !/tests: [1-9][0-9]*, failures: 0\n$/.test(output) || /^FAIL /m.test(output)) {
+    throw Error(`Stdlib assertions failed: ${c.id}`);
+  }
+}
+function assertComplete(manifest, sessions) {
+  if (sessions.length !== manifest.cases.length || new Set(sessions.map(s=>s.id)).size !== sessions.length ||
+      manifest.cases.some(c=>!sessions.some(s=>s.id===c.id && s.executions===1))) {
+    throw Error('Incomplete stdlib batch or unexpected child execution');
+  }
+}
+function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
+  const started = Date.now();
+  const run = (args, env={}) => execFileSync(args[0], args.slice(1), {
+    cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,
+    env:{...process.env, PANACKELTY_STDLIB_PATH:path.join(checkout,'src/stdlib'),
+      PANACKELTY_BOOTSTRAP_ROOT:checkout, PANACKELTY_COMPILER_PATH:path.resolve(checkout,compilerPath),
+      PANACK_COVERAGE_TICKET:'', PANACK_TEST_RUNNER_REPORT:'', ...env}
+  });
+  const modulePaths = () => run(['git','ls-files','--cached','--others','--exclude-standard','src/stdlib']).trim().split('\n').filter(p=>p.endsWith('.panack')).sort();
+  const modules = modulePaths();
+  const inventoryFile = 'docs/STDLIB_COVERAGE_INVENTORY.json';
+  const inventory = JSON.parse(regular(path.join(checkout,inventoryFile)));
+  if (JSON.stringify(inventory.modules.map(m=>m.path).sort()) !== JSON.stringify(modules)) throw Error('Stdlib inventory differs from current source modules');
+  const manifestBytes = regular(path.join(checkout,manifestFile)), manifest = JSON.parse(manifestBytes);
+  validateBatch(manifest, modules);
+  const compiler = regular(path.resolve(checkout,compilerPath)), vm = regular(path.join(checkout,'panack-vm'));
+  const inputs = new Map();
+  const remember = file => {
+    const name=path.resolve(checkout,file), hash=sha(regular(name));
+    if (inputs.has(name) && inputs.get(name)!==hash) throw Error('Source changed during collection: '+file);
+    inputs.set(name,hash);
+  };
+  const commit = run(['git','rev-parse','HEAD']).trim();
+  for (const file of [manifestFile,inventoryFile,'scripts/stdlib_coverage.cjs','scripts/source_coverage.cjs',
+    'tests/source_coverage/export.panack','tests/fixtures/stdlib/cpu_resources/template.panack',
+    'tests/fixtures/stdlib/cpu_resources/prepare.sh']) remember(file);
+  // Scope changes anywhere in the stdlib invalidate this result, including modules outside this batch.
+  for (const file of modules) remember(file);
+  fs.mkdirSync(path.join(checkout,'build'),{recursive:true});
+  const work = fs.mkdtempSync(path.join(checkout,'build/stdlib-coverage-'));
+  const tool = path.join(work,'export.bc');
+  run(['./panack-vm','run',path.resolve(checkout,compilerPath),'compile','tests/source_coverage/export.panack','-o',tool]);
+  run(['sh','tests/fixtures/stdlib/cpu_resources/prepare.sh',path.join(work,'resources')]);
+  const groups = [], sessions = [], seen = new Set();
+  for (const c of manifest.cases) {
+    const entry = c.entry || path.relative(checkout,path.join(work,'resources',c.resource+'.panack'));
+    const prefix = path.join(work,c.id), directory = prefix+'-session';
+    remember(entry);
+    console.log(`Collect: ${c.id}`);
+    const before = Date.now();
+    if (run(['./panack-vm','run',tool,entry,prefix]) !== 'plan: wrote\n') throw Error(`Plan export failed: ${c.id}`);
+    const plan = readPlan(prefix,entry,checkout,compiler);
+    for (const source of plan.sources) remember(source.path);
+    const env = {PANACK_ASYNC_VALUE:'ready',PANACK_ASYNC_EMPTY:'',PANACK_ASYNC_MISSING:undefined};
+    const stdout = run(['./panack-vm','coverage-session',directory,prefix+'.bc',prefix+'.inv','--'],env);
+    assertOutput(c,stdout);
+    fs.writeFileSync(prefix+'.stdout',stdout);
+    const session = readSession(directory,[plan],seen);
+    groups.push(observations(plan,session.totals[0]));
+    sessions.push({id:c.id,entry:c.entry || `<workspace>/resources/${c.resource}.panack`,
+      executions:session.executions,nonce:session.nonce,artifact:sha(plan.artifact),inventory:sha(plan.inventory),
+      stdoutHash:sha(Buffer.from(stdout)),records:sessionRecords(directory),elapsedMs:Date.now()-before});
+  }
+  assertComplete(manifest,sessions);
+  const measured = [...new Set(groups.flatMap(group=>group.filter(s=>s.path.startsWith('src/stdlib/')).map(s=>s.path)))].sort();
+  if (JSON.stringify(measured)!==JSON.stringify([...manifest.modules].sort())) throw Error('Collected module scope differs from reviewed stdlib batch');
+  for (const [file,hash] of inputs) if (sha(regular(file))!==hash) throw Error(`Source changed during collection: ${file}`);
+  if (!compiler.equals(regular(path.resolve(checkout,compilerPath))) || !vm.equals(regular(path.join(checkout,'panack-vm')))) throw Error('Toolchain changed during collection');
+  if (JSON.stringify(modulePaths())!==JSON.stringify(modules)) throw Error('Stdlib module inventory changed during collection');
+  if (run(['git','rev-parse','HEAD']).trim()!==commit) throw Error('Checkout changed during collection');
+  const files=union(groups,manifest.modules);
+  const report={schema:'panack-stdlib-development-coverage-v1',publishable:false,
+    commit,generatedAt:new Date().toISOString(),
+    compiler:sha(compiler),vm:sha(vm),manifestHash:sha(manifestBytes),manifest,
+    sessions,files,metrics:totals(files),unmeasured:modules.filter(p=>!manifest.modules.includes(p)),
+    inputs:[...inputs].map(([file,hash])=>({path:path.relative(checkout,file),hash})),
+    elapsedMs:Date.now()-started,evidence:path.relative(checkout,work)};
+  fs.mkdirSync(output,{recursive:true});
+  fs.writeFileSync(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
+  console.log(JSON.stringify({output,sessions:sessions.length,modules:files.length,unmeasured:report.unmeasured.length,elapsedMs:report.elapsedMs,metrics:report.metrics},null,2));
+  return report;
+}
+module.exports={validateBatch,assertOutput,assertComplete,collect};
+if(require.main===module) {
+  const args=process.argv.slice(2);
+  if(args.length<1 || args.length>2) throw Error('Usage: node scripts/stdlib_coverage.cjs OUTPUT [COMPILER]');
+  collect(path.resolve(args[0]),args[1]);
+}

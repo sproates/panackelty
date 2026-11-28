@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "purpose": "Initial development batch: existing ordinary, async, State and resource assertions; not whole-stdlib coverage or publication acceptance.",
+  "modules": [
+    "src/stdlib/async_filesystem.panack",
+    "src/stdlib/async_host.panack",
+    "src/stdlib/bounded_filesystem.panack",
+    "src/stdlib/bytes.panack",
+    "src/stdlib/compression/gzip.panack",
+    "src/stdlib/compression/gzip/async.panack",
+    "src/stdlib/compression/gzip/errors.panack",
+    "src/stdlib/core.panack",
+    "src/stdlib/digest/sha256.panack",
+    "src/stdlib/digest/sha256/async.panack",
+    "src/stdlib/digest/sha256/errors.panack",
+    "src/stdlib/encoding/utf8.panack",
+    "src/stdlib/environment/async.panack",
+    "src/stdlib/filesystem.panack",
+    "src/stdlib/filesystem/async.panack",
+    "src/stdlib/filesystem/errors.panack",
+    "src/stdlib/gzip.panack",
+    "src/stdlib/host.panack",
+    "src/stdlib/host/async.panack",
+    "src/stdlib/package_filesystem.panack",
+    "src/stdlib/package_filesystem/async.panack",
+    "src/stdlib/path.panack",
+    "src/stdlib/state.panack",
+    "src/stdlib/state/async.panack",
+    "src/stdlib/testing.panack",
+    "src/stdlib/time.panack",
+    "src/stdlib/time/async.panack",
+    "src/stdlib/time/errors.panack"
+  ],
+  "cases": [
+    {
+      "id": "stdlib-unit",
+      "entry": "tests/runner/stdlib_unit.panack",
+      "assertion": "unit"
+    },
+    {
+      "id": "encoding-values",
+      "entry": "tests/fixtures/stdlib/encoding_values.panack",
+      "assertion": "exact",
+      "stdout": "Cannot decode UTF-8 at byte offset 2 (counting from zero): a UTF-8 continuation byte was required.\nencoding and value methods passed\n"
+    },
+    {
+      "id": "async-stdlib",
+      "entry": "tests/fixtures/stdlib/async_stdlib.panack",
+      "assertion": "exact",
+      "stdout": "async stdlib: ok\n"
+    },
+    {
+      "id": "state-ordinary",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+      "assertion": "exact",
+      "stdout": "0\n1\n2\n2\ntrue\nfalse\nhello!\n"
+    },
+    {
+      "id": "state-async",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/async.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "state-captures",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/captures.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "state-recursive",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/recursive.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "resources-ordinary",
+      "resource": "ordinary",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "resources-async",
+      "resource": "async",
+      "assertion": "exact",
+      "stdout": ""
+    }
+  ]
+}

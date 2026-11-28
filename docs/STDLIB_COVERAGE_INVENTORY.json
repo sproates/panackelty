@@ -22,7 +22,7 @@
         "stdlib/package_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -84,7 +84,7 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -318,7 +318,7 @@
         "tests/fixtures/stdlib/resource_errors/template.panack",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
+      "assertionReview": "C1 complete: fixed expected-output assertions cover every current rendering reason, action/value interpolation and native-detail handling, alongside existing converter/context cases. The combined error-contract suite passes 358 assertions; native faults remain separately evidenced.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",
@@ -677,7 +677,7 @@
         "tests/fixtures/stdlib/resource_errors/template.panack",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
+      "assertionReview": "C1 complete: fixed expected-output assertions cover every current rendering reason, action/value interpolation and native-detail handling, alongside existing converter/context cases. The combined error-contract suite passes 358 assertions; native faults remain separately evidenced.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",
@@ -845,7 +845,7 @@
         "tests/runner/host_runtime_unit.panack",
         "tests/stdlib_nominal_identity.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -921,7 +921,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -953,7 +953,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -984,7 +984,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1007,7 +1007,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/filesystem_errors/template.panack"
       ],
-      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
+      "assertionReview": "C1 complete: fixed expected-output assertions cover every current rendering reason, action/value interpolation and native-detail handling, alongside existing converter/context cases. The combined error-contract suite passes 358 assertions; native faults remain separately evidenced.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1114,7 +1114,7 @@
         "tests/runner/vm_unit.panack",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1192,7 +1192,7 @@
         "tests/stdlib_support.sh",
         "tests/unit/harness/distribution.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1239,7 +1239,7 @@
         "tests/async_filesystem_general.sh",
         "tests/fixtures/stdlib/filesystem_errors/template.panack"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1286,7 +1286,7 @@
       "directTestConsumers": [
         "tests/async_filesystem_general.sh"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1331,7 +1331,7 @@
         "tests/fixtures/package_git/acquire.panack",
         "tests/functional/cases/host_capabilities/main.panack"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1735,7 +1735,7 @@
         "tests/http_stream_errors.sh",
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
+      "assertionReview": "C1 complete: fixed expected-output assertions cover every current rendering reason, action/value interpolation and native-detail handling, alongside existing converter/context cases. The combined error-contract suite passes 358 assertions; native faults remain separately evidenced.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1804,7 +1804,7 @@
       "directTestConsumers": [
         "tests/runner/host_runtime_unit.panack"
       ],
-      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
+      "assertionReview": "C1 complete: fixed expected-output assertions cover every current rendering reason, action/value interpolation and native-detail handling, alongside existing converter/context cases. The combined error-contract suite passes 358 assertions; native faults remain separately evidenced.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1831,7 +1831,7 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/resolved_project_unit.panack"
       ],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1848,7 +1848,7 @@
         "stdlib/async_filesystem"
       ],
       "directTestConsumers": [],
-      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 retains diagnostic branches and numeric publish wrapper check; no duplicate general filesystem batch.",
+      "assertionReview": "Filesystem: shared general/confined/staging/legacy/error fixtures; native root_read cancellation and filesystem_stage_native publication/failure assertions mapped in completion checklist. C1 diagnostic and numeric publish/alias-consumption assertions pass; no duplicate general filesystem batch.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -1984,7 +1984,7 @@
         "tests/process_async.sh",
         "tests/source_coverage/scope.panack"
       ],
-      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 direct ordinary process.exit status and no-continuation assertions pass from source and bytecode.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2009,7 +2009,7 @@
         "tests/process_async.sh",
         "tests/stdlib_support.sh"
       ],
-      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 direct ordinary process.exit status and no-continuation assertions pass from source and bytecode.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2081,7 +2081,7 @@
         "tests/runner/package_filesystem_unit.panack",
         "tests/runner/vm_unit.panack"
       ],
-      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 direct ordinary process.exit status and no-continuation assertions pass from source and bytecode.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2099,7 +2099,7 @@
         "stdlib/process/legacy"
       ],
       "directTestConsumers": [],
-      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 adds a direct ordinary process.exit wrapper status assertion.",
+      "assertionReview": "Process: domain_errors, host_runtime_unit, testing_support and native process I/O/fault/descendant-cleanup assertions. ExactEnvironment and child-plan limitations retained explicitly. C1 direct ordinary process.exit status and no-continuation assertions pass from source and bytecode.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
@@ -2833,7 +2833,7 @@
       "directTestConsumers": [
         "tests/fixtures/stdlib/domain_errors/template.panack"
       ],
-      "assertionReview": "Existing converter/context and selected exact rendering assertions retained. C1 closes remaining action/reason branches, relevant interpolated values and native-detail handling in one final batch; see completion checklist.",
+      "assertionReview": "C1 complete: fixed expected-output assertions cover every current rendering reason, action/value interpolation and native-detail handling, alongside existing converter/context cases. The combined error-contract suite passes 358 assertions; native faults remain separately evidenced.",
       "focusedBatch": "included in current development collection; not publication acceptance",
       "contractEvidence": {
         "convert": "tests/runner/stdlib_error_contracts_unit.panack",
@@ -2854,7 +2854,7 @@
       "directTestConsumers": [
         "tests/runner/compiler_suites/contracts.panack"
       ],
-      "assertionReview": "Existing domain_constraints transcript covers structured failures/rendering; C1 reviews and closes remaining renderer branches without expanding language scope.",
+      "assertionReview": "C1 complete: existing domain_constraints functional transcript plus 38 direct rendering assertions for count units, ordering, control positions, relations, empty-text context and incomplete-record fallback. No language scope change.",
       "focusedBatch": "included in current development collection; not publication acceptance"
     }
   ]

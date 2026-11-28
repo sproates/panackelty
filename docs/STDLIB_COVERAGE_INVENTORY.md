@@ -12,12 +12,14 @@ references and source instrumentation. This is not a claim of exhaustive coverag
 
 This is the current remaining-work list. The chronological notes below explain
 how the evidence was obtained; their older counts and “remaining review” wording
-are not additional tasks. The current collector passes 47 sessions over 68
-modules in 37.8 seconds. Its 27 unobserved functions are not 27 missing tests.
+are not additional tasks. The final test batch passes 47 sessions over 68 modules in 41.7 seconds while
+bootstrap refresh was also running. The earlier idle-machine result was 37.8
+seconds; these are not like-for-like timing comparisons. Its 26 unobserved
+functions are not 26 missing tests.
 
 - [x] Reconcile existing assertions with the module inventory. Record the normal
   test evidence below instead of treating missing instrumentation as missing tests.
-- [ ] **C1: Finish one test batch.** Complete exact diagnostic assertions for
+- [x] **C1: Finish one test batch.** Complete exact diagnostic assertions for
   `filesystem/errors`, `digest/sha256/errors`, `compression/gzip/errors`,
   `network/http_stream/errors`, `network/tcp/errors`, `time/errors` and
   `validation`. Reuse existing assertions; cover each remaining action/reason
@@ -44,6 +46,31 @@ Existing data, State, console, filesystem, process and networking tests remain
 required in final validation. No percentage or claim of exhaustive native branch
 coverage is an acceptance criterion. A newly discovered product defect must be
 reported with a specific disposition, not silently added as another programme.
+
+### Final test batch evidence, 29 November 2026
+
+The error-contract suite passes 358 assertions. The final additions contain 128
+literal diagnostic checks covering all six remaining resource-error reason tables
+and action/value formatting, plus 38 structured validation diagnostic checks.
+They cover singular/plural units, empty and nonempty facts, relation operators,
+control-code formatting and one-based positions, ordered failures, empty-string
+context and safe fallback text for incomplete public records. Expected strings
+are fixed test data, not generated from the implementation during test execution.
+
+The shared legacy filesystem fixture asserts numeric-stage publication preserves
+the bytes and consumes aliases; its normal source/bytecode runs pass. The support
+suite separately asserts ordinary process.exit returns status 7, produces no
+output and never executes the following statement, from source and bytecode.
+Fresh collection observes filesystem_stage.publish. No runtime behaviour or API
+changed in this final test batch. Existing native fault/cancellation evidence is
+retained; renderer tests do not pretend to create native failures.
+
+Bootstrap refresh passed with identical stage 2/3/4 compilers and stdlib artifacts
+and output. The new seed includes the earlier attribution/inventory corrections.
+Unchanged-program native-oracle artifact checks pass; the refreshed seed is
+byte-identical to the candidate used for the focused tests.
+The required full suite remains pending until publication integration edits have
+settled, avoiding a second full run solely for those later shared-harness changes.
 
 ### Existing evidence that does not need duplicate tests
 

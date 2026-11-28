@@ -45,7 +45,7 @@ The focused development collector runs **47 sessions over 68 modules** in about
 The remaining module is a declaration-only re-export;
 module inclusion does not mean every operation has executed. Candidate compiler
 fixes correct core-method attribution and namespace inventory. State and canonical console
-operation reviews are complete. The error suite has 192 assertions; console size
+operation reviews are complete. The error suite has 358 assertions; console size
 boundaries and native process I/O/fault checks pass. New descendant cleanup checks
 pass for cancellation, timeout and output-limit termination. Native networking
 contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
@@ -55,9 +55,9 @@ Legacy gzip and assertion-helper checks pass, as do native digest/gzip allocatio
 failure sweeps. All 14 functions in each legacy filesystem adapter now have
 shared ordinary/async source/bytecode assertions.
 The [completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
-now fixes the remaining work: one batch for seven diagnostic renderers and two
-direct wrapper checks; final local validation; hosted integration and report
-publication. Existing assertions replace stale pending-review entries. Subprocess
+marks the final diagnostic/wrapper batch complete. Bootstrap refresh passes.
+Remaining work is hosted report integration, final full validation after those
+edits settle, and verified publication. Existing assertions replace stale pending-review entries. Subprocess
 measurement limitations remain documented, without expanding this task into a
 coverage redesign. No whole slice is accepted yet. Success is
 behavioural, not a percentage target. RM#163 remains planned; other allocations

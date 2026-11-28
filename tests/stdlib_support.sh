@@ -67,3 +67,17 @@ reject 'import stdlib/testing/filesystem/async as files
 import stdlib/path as path
 async main(): Unit { workspace = files.create_workspace(path.current()); () }' 'async call requires await'
 printf '%s\n' 'Stdlib testing and nested-runtime modules: ordinary/async, source/bytecode, failures and effects passed.'
+# Direct wrapper contract: exit returns the requested status and never resumes.
+cat > "$work/exit.panack" <<'SOURCE'
+import stdlib/process as process
+main(): Unit { process.exit(7); print("unexpected continuation"); () }
+SOURCE
+panack compile "$work/exit.panack" -o "$work/exit.bc" > /dev/null
+for entry in "$work/exit.panack" "$work/exit.bc"; do
+  status=0
+  panack run "$entry" > "$work/stdout" 2> "$work/stderr" || status=$?
+  test "$status" = 7
+  test ! -s "$work/stdout"
+  test ! -s "$work/stderr"
+done
+printf '%s\n' 'Ordinary process.exit preserves status and stops source/bytecode execution.'

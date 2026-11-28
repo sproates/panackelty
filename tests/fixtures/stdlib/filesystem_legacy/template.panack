@@ -1,3 +1,5 @@
+import stdlib/filesystem_stage as legacy_stage
+import stdlib/filesystem/legacy as ordinary_files
 import stdlib/filesystem/legacySUFFIX as fs
 import stdlib/hostSUFFIX as host
 import stdlib/path as path
@@ -59,4 +61,23 @@ EFFECT main(): Unit {
   expect(require(WAIT fs.list_directory(directory)) == [])
   require(WAIT fs.remove_directory(directory))
   require(WAIT fs.remove_directory(other))
+  LEGACY_PUBLICATION
+}
+
+// The retained numeric staging API is ordinary-only.
+legacy_publication(parent: Path): Unit {
+  directory = require(ordinary_files.create_temp_directory(parent))
+  handle = require(legacy_stage.begin(directory))
+  alias = handle
+  require(legacy_stage.write(handle,p("payload"),"published".encode_utf8(),0))
+  require(legacy_stage.publish(handle,p("ready"),false))
+  match legacy_stage.close(alias) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.code == "invalid_handle")
+  }
+  destination = require(directory.join(p("ready")))
+  payload = require(destination.join(p("payload")))
+  expect(require(ordinary_files.read(payload,9)) == "published".encode_utf8())
+  require(ordinary_files.remove_file(payload))
+  require(ordinary_files.remove_directory(destination))
+  require(ordinary_files.remove_directory(directory))
 }

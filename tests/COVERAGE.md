@@ -2486,3 +2486,13 @@ startup clock failure. Fault cases replace exactly one clock read in temporary
 copies; shipped programs have no test switches. The same tests pass with a relocated
 installed command and no source-tree overrides. VM cancellation/commit ordering
 remains covered by CS3 controlled scheduler tests. No new compiler/runtime changes.
+
+### Stdlib coverage final test batch (29 November 2026)
+
+The development error-contract suite now passes 358 assertions, including exact
+renderings across filesystem, digest, gzip, HTTP, TCP, timer and structured
+validation diagnostics. Numeric staging publication/alias consumption and ordinary
+process.exit status/no-continuation pass from source and saved bytecode. All 47
+focused collection cases pass. These are development results; final full validation
+and hosted report integration/publication remain outstanding. The finite remaining
+work is tracked in [the inventory](../docs/STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026).

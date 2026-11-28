@@ -67,20 +67,27 @@ operations, re-exports and native contracts still need the same review.
 
 ## Focused collection pilot
 
-Run the current twenty-two-case batch without compiler self-compilation:
+Run the current twenty-four-case batch without compiler self-compilation:
 
 ```sh
 node scripts/stdlib_coverage.cjs build/stdlib-coverage-report build/compiler/candidate.bc
 ```
 
+Build the native HTTP fixture with `make build/vm/http_fixture` if it is absent.
+Collection now needs localhost socket access. The collector starts an independent
+native peer on a dynamically allocated port and reaps it on success or failure;
+its executable and source hashes are retained with the other inputs. No public
+network service is used. Startup failure, invalid ports, timeout and cleanup after
+an assertion failure have harness regression tests.
+
 Omit the compiler argument to use the checked-in bootstrap compiler. The collector
 compiles the exporter from current sources, generates fresh plans and executes
 fresh sessions. It currently has no preparation cache. The initial nine-case collection
-took 12 seconds; the current twenty-two-case batch took 19.7 seconds.
+took 12 seconds; the current twenty-four-case batch took 20.2 seconds.
 These are local measurements on one Mac, not a performance guarantee.
 
-The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-two cases and
-59 included source modules. The other 10 modules are explicitly unmeasured in this
+The [batch manifest](../tests/source_coverage/stdlib.json) fixes the twenty-four cases and
+61 included source modules. The other 8 modules are explicitly unmeasured in this
 batch. Module membership must match the actual compiler plans; all 69 modules must
 still match the inventory. Output assertions, complete sessions, source snapshots,
 compiler identity and VM identity are checked. Unexpected child executions are
@@ -100,6 +107,7 @@ published baseline; their percentages must not be compared as identical scope.
 | Error contract unit suite | 140 assertions for HTTP, TCP, digest, gzip, timer and console error conversion, boundary classification, preserved operation/native details, successful values and selected diagnostic messages. | No host failure is fabricated as runtime evidence: converters are tested directly; native failure injection remains separate. |
 | Filesystem errors ordinary/async | Missing paths, path kinds, limits, confinement, staging conflicts/stale handles, native details, compatibility and exact messages. | Three added assertions check destination/staged-content preservation on failed publication and directory removal after discard. |
 | Resource errors ordinary/async | Oversized chunks, corrupted/truncated gzip, retry after rejected arguments, stopped/closed handles, quota exhaustion, preserved native details and exact messages. | Existing assertions now execute under coverage. |
+| HTTP streaming ordinary/async | Complete raw response bytes, bounded chunks, repeated EOF, successful close, alias invalidation, invalid timeout categories/context, response-limit category/context and successful cleanup. | Same fixture runs in the normal source/bytecode suite. The native peer is separate from Panack child execution; it does not weaken child-session completeness checks. TLS, handler yielding and effect rejection remain in their normal tests. |
 | Testing filesystem/reporting ordinary/async | Workspace creation, sorted directory discovery, refusal to remove nonempty directories, cleanup and exact reporting output. | Four new assertions cover empty discovery, file-versus-directory errors and empty reporting. Subprocess assertions run in the full normal suite, but the measured selection explicitly excludes them. Imported process modules remain in the denominator; inclusion is not evidence their operations executed. |
 | Functional domain constraints, core methods and host types | Existing saved expected output for validation failures/success, core dispatch, paths, durations and clock values. | Existing functional fixtures and their exact stdout files are reused without duplicating their expectations. |
 | CPU resources ordinary/async | Digest updates and finish, close-after-finish, update-after-close; gzip member consumption, output bounds, finished decoder and repeated close. | All four async digest wrapper functions execute. Resource-error tests are now included; cancellation and native fault tests remain separate. A matching hash from two APIs is not independent algorithm evidence; package SHA-256 unit tests contain literal known vectors. |
@@ -154,6 +162,17 @@ The 140-assertion error suite, 22-session collection, collector regression tests
 and documentation checks passed. The full TCP canonical suite passed against
 local peers in source and saved-bytecode modes, including callback error
 preservation. The extracted duration fixture is byte-identical to its original.
+
+### HTTP streaming follow-up
+
+The shared fixture previously accepted any response longer than 50 bytes and
+several failures of any kind. It now also asserts the complete expected response,
+checks the error category and operation for closed aliases, invalid timeouts and
+response limits, and requires close to succeed after exceeding the response limit.
+Both ordinary and async variants run in coverage. The complete normal suite passes
+from source and saved bytecode, including effect rejection and a handler yielding
+to another handler. Native cancellation remains covered separately by the VM tests;
+this batch does not claim to have rerun those native tests.
 
 ## Module accounting
 

@@ -1,0 +1,42 @@
+import stdlib/network/http_stream/errors as errors
+import stdlib/network/http_streamSUFFIX as stream
+import stdlib/time as time
+import stdlib/hostSUFFIX as host
+EFFECT fail(status: Nat): Unit { WAIT host.exit(status); () }
+EFFECT expect(ok: Bool): Unit { if !ok { WAIT fail(1) }; () }
+EFFECT main(): Unit {
+  request = "GET / HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n".encode_utf8()
+  match WAIT stream.open("127.0.0.1", PORT, false, request, 4096, time.seconds(2)) {
+    Error(problem) => { WAIT fail(2) },
+    Ok(handle) => {
+      alias = handle
+      mut received = bytes()
+      mut total: Nat = 0
+      mut ended = false
+      while !ended {
+        match WAIT stream.read(handle) {
+          Error(problem) => { WAIT fail(3) },
+          Ok(chunk) => { WAIT expect(chunk.length() <= 16384); received = received.join(chunk); total = total + chunk.length(); ended = chunk.length() == 0; () }
+        }
+      }
+      WAIT expect(total > 50)
+      WAIT expect(received == "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-Repeat: one\r\nX-Repeat: two\r\nConnection: close\r\n\r\nok".encode_utf8())
+      match WAIT stream.read(handle) { Ok(chunk) => WAIT expect(chunk.length() == 0), Error(_) => WAIT fail(4) }
+      WAIT expect(WAIT stream.close(handle) == Ok(()))
+      match WAIT stream.read(alias) { Error(problem) => WAIT expect(problem.kind == errors.HttpStreamErrorKind.InvalidStream() && problem.operation == errors.HttpStreamOperation.Read()), Ok(_) => WAIT fail(5) }
+      match WAIT stream.close(alias) { Error(problem) => WAIT expect(problem.kind == errors.HttpStreamErrorKind.InvalidStream() && problem.operation == errors.HttpStreamOperation.Close()), Ok(_) => WAIT fail(6) }
+    }
+  }
+  for timeout in [time.nanoseconds(0), time.seconds(61)] {
+    match WAIT stream.open("127.0.0.1", PORT, false, request, 4096, timeout) {
+      Error(problem) => WAIT expect(problem.kind == errors.HttpStreamErrorKind.InvalidArguments() && problem.operation == errors.HttpStreamOperation.Open("127.0.0.1",PORT,false,4096,timeout)), Ok(handle) => { closed = WAIT stream.close(handle); WAIT fail(7) }
+    }
+  }
+  match WAIT stream.open("127.0.0.1", PORT, false, request, 1, time.seconds(2)) {
+    Error(_) => WAIT fail(8),
+    Ok(handle) => {
+      match WAIT stream.read(handle) { Error(problem) => WAIT expect(problem.kind == errors.HttpStreamErrorKind.ResponseLimitExceeded() && problem.operation == errors.HttpStreamOperation.Read()), Ok(_) => WAIT fail(9) }
+      WAIT expect(WAIT stream.close(handle) == Ok(()))
+    }
+  }
+}

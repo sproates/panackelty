@@ -7,7 +7,7 @@ const modules=JSON.parse(fs.readFileSync('docs/STDLIB_COVERAGE_INVENTORY.json'))
 const copy=()=>structuredClone(manifest);
 test('focused batch covers ordinary, async, State and resources with existing asserting fixtures',()=>{
   validateBatch(manifest,modules);
-  assert.equal(manifest.cases.length,22);
+  assert.equal(manifest.cases.length,24);
   for(const id of ['stdlib-unit','async-stdlib','state-ordinary','state-async','resources-ordinary','resources-async',
     'filesystem-errors-ordinary','filesystem-errors-async','resource-errors-ordinary','resource-errors-async'])
     assert(manifest.cases.some(c=>c.id===id));
@@ -47,4 +47,39 @@ test('complete-batch admission rejects omitted, duplicate and unexpected child e
 test('development evidence cannot pass the published source report gate',()=>{
   const policy=JSON.parse(fs.readFileSync('tests/source_coverage/policy.json'));
   assert.throws(()=>checkPolicy({schema:'panack-stdlib-development-coverage-v1',publishable:false},policy),/report identity/);
+});
+
+test('native coverage peer is reaped after success and collection failure',async()=>{
+  const {withPeer}=require('../../scripts/coverage_fixture.cjs');
+  const os=require('node:os'),path=require('node:path');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'panack-coverage-peer-'));
+  try {
+    for(const fail of [false,true]) {
+      const port=path.join(root,'port'),pid=path.join(root,'pid');
+      fs.rmSync(port,{force:true});
+      const script='require("fs").writeFileSync(process.argv[2],String(process.pid));require("fs").writeFileSync(process.argv[1],"12345");setInterval(()=>{},1000);';
+      const run=()=>withPeer(process.execPath,['-e',script,port,pid],port,path.join(root,'log'),n=>{
+        assert.equal(n,12345);if(fail)throw Error('assertion failed');return 'collected';
+      });
+      if(fail)await assert.rejects(run,/assertion failed/);else assert.equal(await run(),'collected');
+      assert.throws(()=>process.kill(Number(fs.readFileSync(pid,'utf8')),0),{code:'ESRCH'});
+    }
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('native coverage peer rejects startup failures and invalid ports',async()=>{
+  const {withPeer}=require('../../scripts/coverage_fixture.cjs');
+  const os=require('node:os'),path=require('node:path');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'panack-coverage-startup-'));
+  const port=path.join(root,'port'),log=path.join(root,'log'),pid=path.join(root,'pid');
+  const never=()=>assert.fail('collection must not start');
+  try {
+    await assert.rejects(withPeer(path.join(root,'missing'),[],port,log,never),{code:'ENOENT'});
+    await assert.rejects(withPeer(process.execPath,['-e','process.exit(2)'],port,log,never),/exited before/);
+    const script='require("fs").writeFileSync(process.argv[1],String(process.pid));setInterval(()=>{},1000);';
+    await assert.rejects(withPeer(process.execPath,['-e',script,pid],port,log,never,1000),/startup timed out/);
+    assert.throws(()=>process.kill(Number(fs.readFileSync(pid,'utf8')),0),{code:'ESRCH'});
+    const bad='require("fs").writeFileSync(process.argv[1],"70000");setInterval(()=>{},1000);';
+    await assert.rejects(withPeer(process.execPath,['-e',bad,port],port,log,never),/Invalid coverage peer port/);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
 });

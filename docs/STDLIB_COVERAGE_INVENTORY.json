@@ -1680,8 +1680,8 @@
       "directTestConsumers": [
         "tests/http_stream_async.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Shared HTTP streaming fixture: complete response bytes, EOF, close/alias invalidation, typed timeout and response-limit failures, cleanup; normal source/bytecode/effect checks retained. TLS and cancellation remain separate native/functional evidence.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/network/http_stream/async.panack",
@@ -1709,8 +1709,8 @@
       "directTestConsumers": [
         "tests/http_stream_async.sh"
       ],
-      "assertionReview": "pending: source references alone are not proof of an executed assertion",
-      "focusedBatch": "outside current development batch"
+      "assertionReview": "Shared HTTP streaming fixture: complete response bytes, EOF, close/alias invalidation, typed timeout and response-limit failures, cleanup; normal source/bytecode/effect checks retained. TLS and cancellation remain separate native/functional evidence.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
       "path": "src/stdlib/network/http_stream/errors.panack",

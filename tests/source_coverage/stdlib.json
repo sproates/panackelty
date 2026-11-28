@@ -31,6 +31,8 @@
     "src/stdlib/gzip.panack",
     "src/stdlib/host.panack",
     "src/stdlib/host/async.panack",
+    "src/stdlib/network/http_stream.panack",
+    "src/stdlib/network/http_stream/async.panack",
     "src/stdlib/network/http_stream/errors.panack",
     "src/stdlib/network/tcp/async.panack",
     "src/stdlib/network/tcp/errors.panack",
@@ -198,6 +200,20 @@
     {
       "id": "tcp-duration-limits",
       "entry": "tests/fixtures/stdlib/tcp_limits.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-stream-ordinary",
+      "fixture": "http_stream",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-stream-async",
+      "fixture": "http_stream",
+      "mode": "async",
       "assertion": "exact",
       "stdout": ""
     }

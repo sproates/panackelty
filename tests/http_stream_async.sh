@@ -27,50 +27,8 @@ while [ ! -s "$work/port" ]; do
   tries=$((tries + 1)); test "$tries" -lt 100; kill -0 "$fixture_pid"; sleep 0.05
 done
 port=$(cat "$work/port")
-cat > "$work/template.panack" <<'SOURCE'
-import stdlib/network/http_streamSUFFIX as stream
-import stdlib/time as time
-import stdlib/hostSUFFIX as host
-ASYNC fail(status: Nat): Unit { AWAIT host.exit(status); () }
-ASYNC expect(ok: Bool): Unit { if !ok { AWAIT fail(1) }; () }
-ASYNC main(): Unit {
-  request = "GET / HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n".encode_utf8()
-  match AWAIT stream.open("127.0.0.1", PORT, false, request, 4096, time.seconds(2)) {
-    Error(problem) => { AWAIT fail(2) },
-    Ok(handle) => {
-      mut total: Nat = 0
-      mut ended = false
-      while !ended {
-        match AWAIT stream.read(handle) {
-          Error(problem) => { AWAIT fail(3) },
-          Ok(chunk) => { AWAIT expect(chunk.length() <= 16384); total = total + chunk.length(); ended = chunk.length() == 0; () }
-        }
-      }
-      AWAIT expect(total > 50)
-      match AWAIT stream.read(handle) { Ok(chunk) => AWAIT expect(chunk.length() == 0), Error(_) => AWAIT fail(4) }
-      AWAIT expect(AWAIT stream.close(handle) == Ok(()))
-      match AWAIT stream.read(handle) { Error(_) => (), Ok(_) => AWAIT fail(5) }
-      match AWAIT stream.close(handle) { Error(_) => (), Ok(_) => AWAIT fail(6) }
-    }
-  }
-  for timeout in [time.nanoseconds(0), time.seconds(61)] {
-    match AWAIT stream.open("127.0.0.1", PORT, false, request, 4096, timeout) {
-      Error(_) => (), Ok(handle) => { closed = AWAIT stream.close(handle); AWAIT fail(7) }
-    }
-  }
-  match AWAIT stream.open("127.0.0.1", PORT, false, request, 1, time.seconds(2)) {
-    Error(_) => AWAIT fail(8),
-    Ok(handle) => {
-      match AWAIT stream.read(handle) { Error(_) => (), Ok(_) => AWAIT fail(9) }
-      closed = AWAIT stream.close(handle); ()
-    }
-  }
-}
-SOURCE
+sh tests/fixtures/stdlib/http_stream/prepare.sh "$work" "$port"
 for effect in ordinary async; do
-  if [ "$effect" = async ]; then suffix=/async; effect_keyword=async; await_keyword=await
-  else suffix=; effect_keyword=; await_keyword=; fi
-  sed -e "s|SUFFIX|$suffix|g" -e "s/ASYNC/$effect_keyword/g" -e "s/AWAIT/$await_keyword/g" -e "s/PORT/$port/g" "$work/template.panack" > "$work/$effect.panack"
   panack run "$work/$effect.panack"
   panack compile "$work/$effect.panack" -o "$work/$effect.bc" > /dev/null
   panack run "$work/$effect.bc"

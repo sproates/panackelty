@@ -5,6 +5,7 @@ const {execFileSync} = require('node:child_process');
 const {regular,sha,readPlan,readSession,sessionRecords,observations,union,totals} = require('./source_coverage.cjs');
 const checkout = path.resolve(__dirname, '..');
 const preparedFixtures = Object.freeze({
+  http_stream: {argument: null, inputs: []},
   cpu_resources: {argument: null, inputs: ['hello.gz','members.gz']},
   domain_errors: {argument: null, inputs: []},
   testing_support: {argument: '', extraArguments: ['--filesystem-reporting-only'], inputs: []},
@@ -47,7 +48,7 @@ function assertComplete(manifest, sessions) {
     throw Error('Incomplete stdlib batch or unexpected child execution');
   }
 }
-function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
+function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort) {
   const started = Date.now();
   const run = (args, env={}) => execFileSync(args[0], args.slice(1), {
     cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,
@@ -71,7 +72,8 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
   };
   const commit = run(['git','rev-parse','HEAD']).trim();
   for (const file of [manifestFile,inventoryFile,'scripts/stdlib_coverage.cjs','scripts/source_coverage.cjs',
-    'tests/source_coverage/export.panack','tests/fixtures/stdlib/prepare_modes.sh']) remember(file);
+    'tests/source_coverage/export.panack','tests/fixtures/stdlib/prepare_modes.sh','scripts/coverage_fixture.cjs']) remember(file);
+  if (httpPort) { remember('build/vm/http_fixture'); remember('tests/http_fixture.c'); }
   // Scope changes anywhere in the stdlib invalidate this result, including modules outside this batch.
   for (const file of modules) remember(file);
   fs.mkdirSync(path.join(checkout,'build'),{recursive:true});
@@ -81,7 +83,7 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
   for (const family of new Set(manifest.cases.filter(c=>c.fixture).map(c=>c.fixture))) {
     const root=path.join(work,family), base='tests/fixtures/stdlib/'+family;
     remember(base+'/template.panack'); remember(base+'/prepare.sh');
-    run(['sh',base+'/prepare.sh',root]);
+    run(['sh',base+'/prepare.sh',root,...(family==='http_stream'?[String(httpPort)]:[])]);
     for (const input of preparedFixtures[family].inputs) remember(path.join(root,input));
   }
   const groups = [], sessions = [], seen = new Set();
@@ -128,9 +130,19 @@ function collect(output, compilerPath = 'bootstrap/compiler-v9.bc') {
   console.log(JSON.stringify({output,sessions:sessions.length,modules:files.length,unmeasured:report.unmeasured.length,elapsedMs:report.elapsedMs,metrics:report.metrics},null,2));
   return report;
 }
+async function collect(output,compilerPath) {
+  const manifest=JSON.parse(regular(path.join(checkout,manifestFile)));
+  if(!manifest.cases.some(c=>c.fixture==='http_stream')) return collectBatch(output,compilerPath);
+  const {withPeer}=require('./coverage_fixture.cjs');
+  fs.mkdirSync(path.join(checkout,'build'),{recursive:true});
+  const peer=fs.mkdtempSync(path.join(checkout,'build/stdlib-http-peer-'));
+  const portFile=path.join(peer,'port');
+  return withPeer(path.join(checkout,'build/vm/http_fixture'),[portFile],portFile,path.join(peer,'peer.log'),
+    port=>collectBatch(output,compilerPath,port));
+}
 module.exports={validateBatch,assertOutput,assertComplete,collect};
 if(require.main===module) {
   const args=process.argv.slice(2);
   if(args.length<1 || args.length>2) throw Error('Usage: node scripts/stdlib_coverage.cjs OUTPUT [COMPILER]');
-  collect(path.resolve(args[0]),args[1]);
+  collect(path.resolve(args[0]),args[1]).catch(error=>{console.error(error);process.exitCode=1;});
 }

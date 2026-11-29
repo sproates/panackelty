@@ -68,8 +68,63 @@ static void checked_console_contracts(void)
     release(args[1]); release(args[2]); release(message);
 }
 
+static void console_size_contracts(void)
+{
+    /* UTF-8 bytes, not character count; the optional newline is outside the limit. */
+    uint8_t payload[16385];
+    for (size_t i = 0; i < 16384; i += 2) { payload[i] = 0xce; payload[i + 1] = 0xbb; }
+    payload[16384] = 'x';
+    char filename[] = "/tmp/panack-console-boundary-XXXXXX";
+    int output = mkstemp(filename);
+    assert(output >= 0 && unlink(filename) == 0);
+    fflush(stdout); fflush(stderr);
+    int saved_out = dup(STDOUT_FILENO), saved_err = dup(STDERR_FILENO);
+    assert(saved_out >= 0 && saved_err >= 0);
+    assert(dup2(output, STDOUT_FILENO) >= 0 && dup2(output, STDERR_FILENO) >= 0);
+    VM vm = {0};
+    for (size_t ordinary = 0; ordinary < 2; ordinary++) {
+        for (size_t mode = 0; mode < 4; mode++) {
+            for (size_t size = 16384; size <= 16385; size++) {
+                assert(ftruncate(output, 0) == 0 && lseek(output, 0, SEEK_SET) == 0);
+                Value *message = value_data(V_STR, payload, size);
+                Value *flags[] = {message, value_bool(mode >= 2), value_bool(mode % 2)};
+                Value *result;
+                if (ordinary) result = console_output_call(&vm, "console_output", flags);
+                else {
+                    VMConsoleWrite *write = console_write_start_mode(&vm, message, mode >= 2, mode % 2, false);
+                    assert(write);
+                    console_write_wait(write);
+                    result = retain(console_write_result(write));
+                    console_write_destroy(write);
+                }
+                assert(result && !vm.error);
+                if (size == 16384) {
+                    assert(!strcmp(result->as.named.name, "Ok"));
+                    size_t expected = size + mode % 2;
+                    assert(lseek(output, 0, SEEK_END) == (off_t)expected);
+                    assert(lseek(output, 0, SEEK_SET) == 0);
+                    uint8_t actual[16385];
+                    assert(read(output, actual, expected) == (ssize_t)expected);
+                    assert(!memcmp(actual, payload, size));
+                    if (mode % 2) assert(actual[size] == '\n');
+                } else {
+                    assert(!strcmp(result->as.named.name, "Error"));
+                    Value *problem = result->as.named.values[0];
+                    assert(!strcmp((char *)problem->as.named.values[1]->as.bytes.data, "out_of_range"));
+                    assert(lseek(output, 0, SEEK_END) == 0); /* No prefix or newline escaped. */
+                }
+                release(result); release(message); release(flags[1]); release(flags[2]);
+            }
+        }
+    }
+    assert(dup2(saved_out, STDOUT_FILENO) >= 0 && dup2(saved_err, STDERR_FILENO) >= 0);
+    close(saved_out); close(saved_err); close(output);
+    assert(!console_write_active_count());
+}
+
 void console_write_contracts(void)
 {
+    console_size_contracts();
     checked_console_contracts();
     char filename[] = "/tmp/panack-console-XXXXXX";
     int output = mkstemp(filename);

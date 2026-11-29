@@ -1,3 +1,4 @@
+import "link_checks.panack"::{link_capabilities}
 import stdlib/filesystem_stage as staging
 import stdlib/bounded_filesystem as bounded
 import stdlib/filesystem/legacy as std_filesystem
@@ -12,39 +13,6 @@ import stdlib/bytes as byte_buffer
 pure path(text: Str): Path { std_path.from_text(text).value_or(std_path.current()) }
 pure outcome[T](result: Result[T,HostError]): Str {
   match result { Ok(value) => "ok", Error(error) => error.code }
-}
-link_capabilities(): Void {
-  match std_filesystem.temp_directory(path("/tmp")) {
-    Error(problem) => print(problem.code),
-    Ok(parent) => {
-      match staging.begin(parent) {
-        Error(problem) => print(problem.code),
-        Ok(handle) => {
-          print(outcome(staging.directory(handle, path("nested"))))
-          print(outcome(staging.write(handle, path("nested/data"), "payload".encode_utf8(), 0)))
-          print(outcome(staging.symlink(handle, path("nested/link"), path("data"))))
-          print(outcome(staging.symlink(handle, path("dangling"), path("absent"))))
-          print(outcome(staging.symlink(handle, path("parent"), path("nested"))))
-          match staging.path(handle) {
-            Error(problem) => print(problem.code),
-            Ok(root) => {
-              print(bounded.read_link(root, path("nested/link")).value_or(byte_buffer.empty()) == "data".encode_utf8())
-              print(bounded.read_link(root, path("dangling")).value_or(byte_buffer.empty()) == "absent".encode_utf8())
-              print(outcome(bounded.read_link(root, path("parent/link"))) != "ok")
-              print(outcome(bounded.read_link(root, path("../escape"))) != "ok")
-              print(outcome(bounded.read_link(root, path("nested/data"))) != "ok")
-            }
-          }
-          print(outcome(staging.symlink(handle, path("parent/escape"), path("data"))) != "ok")
-          print(outcome(staging.symlink(handle, path("../escape"), path("data"))) != "ok")
-          print(outcome(staging.symlink(handle, path("nested/link"), path("other"))) != "ok")
-          print(outcome(staging.close(handle)))
-          print(outcome(staging.symlink(handle, path("closed"), path("data"))))
-        }
-      }
-      print(outcome(std_filesystem.remove_directory(parent)))
-    }
-  }
 }
 
 main(): Void {

@@ -1731,12 +1731,38 @@ int main(int argc, char **argv)
         http_writer_artifact(argv[2]);
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "coverage-session")) {
+        coverage_session_contracts();
+        puts("native coverage session contracts: ok");
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "network-io")) {
+        tcp_contracts();
+        tcp_server_contracts();
+        http_transport_contracts();
+        http_state_contracts();
+        puts("native networking contracts: ok");
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "process-io")) {
+        process_async_contracts();
+        process_environment_isolation_is_exact();
+        puts("native process I/O contracts: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "process-isolation")) {
         process_environment_isolation_is_exact();
         puts("native process isolation: ok");
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "console-io")) {
+        console_read_contracts();
+        console_write_contracts();
+        puts("native console contracts: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "filesystem-root")) {
+        root_read_contracts();
         filesystem_data_limits_are_independent_of_process_limits();
         filesystem_root_reads_stay_beneath_the_open_root();
         puts("native filesystem contracts: ok");

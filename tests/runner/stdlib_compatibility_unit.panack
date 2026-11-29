@@ -1,0 +1,85 @@
+import stdlib/compiler_paths as paths
+import stdlib/compiler_files as files
+import stdlib/digest as digest
+import stdlib/filesystem as filesystem
+import stdlib/path as path
+import stdlib/testing as testing
+import stdlib/testing::{TestResult, TestOutcome}
+import stdlib/host as host
+
+pure require[T,E](result: Result[T,E]): T {
+  match result { Ok(value) => value, Error(_) => { empty: [T] = []; empty[0] } }
+}
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut result = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    result = result + alphabet.slice(byte.divide(16),byte.divide(16)+1) + alphabet.slice(byte % 16,byte % 16+1)
+  }
+  result
+}
+main(): Void {
+  mut checks: [TestResult] = [
+    testing.expect("assertion success retains name", testing.expect("sample",true,"unused") ==
+      TestResult("sample",TestOutcome.TestPassed()),"incorrect assertion result"),
+    testing.expect("assertion failure retains empty reason", testing.expect("sample",false,"") ==
+      TestResult("sample",TestOutcome.TestFailed("")),"empty reason was changed"),
+    testing.expect("natural equality success", testing.equal_nat("zero",0,0) ==
+      TestResult("zero",TestOutcome.TestPassed()),"equal values failed"),
+    testing.expect("natural equality failure explains values", testing.equal_nat("numbers",7,9) ==
+      TestResult("numbers",TestOutcome.TestFailed("expected 9, got 7")),"values were reversed or lost"),
+    testing.expect("text equality success", testing.equal_str("text","λ","λ") ==
+      TestResult("text",TestOutcome.TestPassed()),"equal text failed"),
+    testing.expect("text equality failure explains values", testing.equal_str("text","λ","") ==
+      TestResult("text",TestOutcome.TestFailed("expected , got λ")),"values were reversed or lost"),
+    testing.equal_str("relative join normalises parent", paths.join("a/b","../c"),"a/c"),
+    testing.equal_str("absolute child replaces base", paths.join("a/b","/c"),"/c"),
+    testing.equal_str("join normalises current directory", paths.join("a","./b"),"a/b"),
+    testing.equal_str("parent of relative filename", paths.parent("file"),"."),
+    testing.equal_str("parent of root", paths.parent("/"),"/"),
+    testing.equal_str("parent removes trailing separators", paths.parent("a/b/"),"a"),
+    testing.equal_str("last suffix only", paths.suffix("archive.tar.gz"),".gz"),
+    testing.equal_str("hidden filename has no suffix", paths.suffix(".profile"),""),
+    testing.equal_str("directory dots are not file suffixes", paths.suffix("a.b/file"),""),
+    testing.equal_str("empty path has no suffix", paths.suffix(""),""),
+    testing.equal_str("replace suffix", paths.with_suffix("a.panack",".bc"),"a.bc"),
+    testing.equal_str("append suffix", paths.with_suffix("a",".bc"),"a.bc"),
+    testing.equal_str("remove suffix", paths.with_suffix("a.panack",""),"a"),
+    testing.expect("absolute path", paths.is_absolute("/a"),"absolute path rejected"),
+    testing.expect("relative path", !paths.is_absolute("a"),"relative path accepted as absolute"),
+    testing.expect("empty path is relative", !paths.is_absolute(""),"empty path accepted as absolute"),
+    testing.equal_str("absolute resolution is lexical", paths.resolve("/a/../b"),"/b")
+  ]
+  root = require(filesystem.create_temp_directory(require(path.from_text("/tmp"))))
+  file = require(root.join(require(path.from_text("data"))))
+  filename = require(file.to_text())
+  checks = checks.append(testing.expect("missing file", !files.exists(filename),"missing file reported present"))
+  files.write_file_bytes(filename,"hello λ".encode_utf8())
+  checks = checks.append(testing.expect("written file exists",files.exists(filename),"written file absent"))
+  checks = checks.append(testing.equal_str("read checked UTF-8",files.read_text(filename),"hello λ"))
+  binary = bytes().push(0).push(255).push(128)
+  files.write_file_bytes(filename,binary)
+  checks = checks.append(testing.expect("binary overwrite and exact bytes",files.read_file_bytes(filename)==binary,"bytes changed or stale tail retained"))
+  files.write_file_bytes(filename,bytes())
+  checks = checks.append(testing.expect("empty overwrite truncates",files.read_file_bytes(filename)==bytes(),"file was not truncated"))
+  checks = checks.append(testing.expect("file cleanup",filesystem.remove_file(file)==Ok(()),"file remains"))
+  checks = checks.append(testing.expect("directory cleanup",filesystem.remove_directory(root)==Ok(()),"directory remains"))
+  for input in ["","abc"] {
+    context = require(digest.sha256_open())
+    checks = checks.append(testing.expect("legacy digest update",digest.update(context,input.encode_utf8())==Ok(()),"update failed"))
+    result = require(digest.finish(context))
+    expected = if input == "" { "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
+      else { "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" }
+    checks = checks.append(testing.equal_str("legacy digest known vector",hex(result),expected))
+    checks = checks.append(testing.expect("legacy finish consumes handle",match digest.finish(context) {
+      Ok(_) => false, Error(problem) => problem.code == "invalid_handle"
+    },"consumed context reused"))
+  }
+  context = require(digest.sha256_open())
+  checks = checks.append(testing.expect("legacy digest close",digest.close(context)==Ok(()),"close failed"))
+  checks = checks.append(testing.expect("legacy close consumes handle",match digest.update(context,bytes()) {
+    Ok(_) => false, Error(problem) => problem.code == "invalid_handle"
+  },"closed context reused"))
+  if testing.report(checks) > 0 { host.exit(1) }
+}

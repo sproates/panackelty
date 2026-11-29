@@ -114,14 +114,14 @@ coverage_plan(
   for snapshot in snapshots {
     for module in project.modules {
       if module.source_path == snapshot.path {
-        items = inventory_module(module)
+        items = inventory_module(module, graph)
         mut decisions: Map[Str,Str] = map()
         for item in items { if item.kind == "decision" { decisions = decisions.put(item.id, item.detail); } }
         chunks = [encode_text(snapshot.name), encode_text(snapshot.text), encode_u32(items.len())]
         mut name: Str = ""
         mut declaration: Nat = 0
         for item in items {
-          if item.kind == "function" || item.kind == "excluded" {
+          if item.kind == "function" {
             while declaration < module.parsed.program.declarations.len() && item.id != "declaration/${declaration}" { declaration = declaration + 1; }
             if declaration < module.execution_program.declarations.len() {
               name = coverage_source_function_name(graph, entry_identity, module.bindings.identity,

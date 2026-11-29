@@ -3,10 +3,13 @@ import project/src/compiler/path_support as path_support
 import stdlib/bytes as byte_buffer
 import stdlib/environment as std_environment
 pub import project/src/compiler/loader::{LoadedProject}
-import project/src/compiler/loader::{load_project_for_inventory}
+import project/src/compiler/loader::{load_project_for_inventory, loaded_binding_graph, loaded_package_binding_graph}
 import project/src/compiler/project_frontend::{prepare_project_program}
 import project/src/compiler/module_bindings::{ModuleIdentity, source_module_identity}
 pub import project/src/compiler/module_bindings::{LoadedModule}
+pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import project/src/compiler/module_resolution::{module_head_is_namespace}
+import project/src/compiler/parser::{expression_reference_path, reference_head}
 import project/src/compiler/parser::{
   Expr, Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr,
   Expr.NameExpr, Expr.FunctionExpr, Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr,
@@ -57,19 +60,41 @@ pure inventory_decision(id: Str, kind: Str, expression: Expr, outcomes: [Str]): 
   items
 }
 
-pure inventory_expressions(values: [Expr], id: Str): [InventoryItem] {
+record InventoryContext {
+  graph: ModuleBindingGraph,
+  identity: ModuleIdentity,
+  locals: Set[Str]
+}
+
+pure inventory_local(context: InventoryContext, name: Str): InventoryContext {
+  InventoryContext(context.graph, context.identity, context.locals.add(name))
+}
+
+// Namespace qualification selects a declaration at compile time. It has no
+// runtime receiver to observe. Lexical values can shadow namespace names.
+pure inventory_receiver(expression: Expr, id: Str, context: InventoryContext): [InventoryItem] {
+  path: Str = expression_reference_path(expression)
+  if path != "" && !context.locals.has(reference_head(path)) &&
+    module_head_is_namespace(context.graph, context.identity, path) {
+    inventory_item(id, "excluded", "namespace-qualifier", expression)
+  } else {
+    inventory_expression(expression, id, context)
+  }
+}
+
+pure inventory_expressions(values: [Expr], id: Str, context: InventoryContext): [InventoryItem] {
   mut items: [InventoryItem] = []
   mut index: Nat = 0
 
   for value in values {
-    items = items.concat(inventory_expression(value, id + "/${index}"))
+    items = items.concat(inventory_expression(value, id + "/${index}", context))
     index = index + 1
   }
 
   items
 }
 
-pure inventory_expression(expression: Expr, id: Str): [InventoryItem] {
+pure inventory_expression(expression: Expr, id: Str, context: InventoryContext): [InventoryItem] {
   mut items: [InventoryItem] = inventory_item(id, "expression", "attempt", expression)
 
   match unlocated_expression(expression) {
@@ -81,13 +106,15 @@ pure inventory_expression(expression: Expr, id: Str): [InventoryItem] {
     NameExpr(value) => {},
     FunctionExpr(value) => {},
     AnonymousExpr(effect, parameters, result_type, body) => {
-      items = items.concat(inventory_expression(body, id + "/body"))
+      mut nested: InventoryContext = context
+      for parameter in parameters { nested = inventory_local(nested, parameter.name); }
+      items = items.concat(inventory_expression(body, id + "/body", nested))
     },
     ArrayExpr(values) => {
-      items = items.concat(inventory_expressions(values, id))
+      items = items.concat(inventory_expressions(values, id, context))
     },
     UnaryExpr(operator, value) => {
-      items = items.concat(inventory_expression(value, id + "/operand"))
+      items = items.concat(inventory_expression(value, id + "/operand", context))
     },
     BinaryExpr(operator, left, right) => {
       if operator == "&&" || operator == "||" {
@@ -95,46 +122,48 @@ pure inventory_expression(expression: Expr, id: Str): [InventoryItem] {
           inventory_decision(id + "/decision", operator, left, ["evaluate-right", "skip-right"])
         )
       }
-      items = items.concat(inventory_expression(left, id + "/left"))
-      items = items.concat(inventory_expression(right, id + "/right"))
+      items = items.concat(inventory_expression(left, id + "/left", context))
+      items = items.concat(inventory_expression(right, id + "/right", context))
     },
     CallExpr(name, arguments, types) => {
-      items = items.concat(inventory_expressions(arguments, id + "/args"))
+      items = items.concat(inventory_expressions(arguments, id + "/args", context))
     },
     OwnedCallExpr(target, name, arguments, types) => {
-      items = items.concat(inventory_expression(target, id + "/receiver"))
-      items = items.concat(inventory_expressions(arguments, id + "/args"))
+      items = items.concat(inventory_expression(target, id + "/receiver", context))
+      items = items.concat(inventory_expressions(arguments, id + "/args", context))
     },
     DotCallExpr(target, name, arguments, types) => {
-      items = items.concat(inventory_expression(target, id + "/receiver"))
-      items = items.concat(inventory_expressions(arguments, id + "/args"))
+      items = items.concat(inventory_receiver(target, id + "/receiver", context))
+      items = items.concat(inventory_expressions(arguments, id + "/args", context))
     },
     FieldExpr(target, name) => {
-      items = items.concat(inventory_expression(target, id + "/receiver"))
+      items = items.concat(inventory_receiver(target, id + "/receiver", context))
     },
     IndexExpr(target, index) => {
-      items = items.concat(inventory_expression(target, id + "/receiver"))
-      items = items.concat(inventory_expression(index, id + "/index"))
+      items = items.concat(inventory_expression(target, id + "/receiver", context))
+      items = items.concat(inventory_expression(index, id + "/index", context))
     },
     IfExpr(condition, yes, no, has_else) => {
       items = items.concat(
         inventory_decision(id + "/decision", "if", condition, ["true", "false"])
       )
-      items = items.concat(inventory_expression(condition, id + "/condition"))
-      items = items.concat(inventory_block(yes, id + "/true"))
-      items = items.concat(inventory_block(no, id + "/false"))
+      items = items.concat(inventory_expression(condition, id + "/condition", context))
+      items = items.concat(inventory_block(yes, id + "/true", context))
+      items = items.concat(inventory_block(no, id + "/false", context))
     },
     BlockExpr(block) => {
-      items = items.concat(inventory_block(block, id + "/block"))
+      items = items.concat(inventory_block(block, id + "/block", context))
     },
     MatchExpr(subject, arms) => {
       items = items.concat(inventory_item(id + "/decision", "decision", "match", subject))
-      items = items.concat(inventory_expression(subject, id + "/subject"))
+      items = items.concat(inventory_expression(subject, id + "/subject", context))
       mut index: Nat = 0
       for arm in arms {
         arm_id: Str = id + "/arm/${index}"
         items = items.concat(inventory_item(arm_id, "outcome", arm.pattern.variant, arm.body))
-        items = items.concat(inventory_expression(arm.body, arm_id + "/body"))
+        mut nested: InventoryContext = context
+        for binding in arm.pattern.bindings { nested = inventory_local(nested, binding); }
+        items = items.concat(inventory_expression(arm.body, arm_id + "/body", nested))
         index = index + 1
       }
     }
@@ -145,42 +174,45 @@ pure inventory_expression(expression: Expr, id: Str): [InventoryItem] {
 
 // Statement anchors are their first evaluated expression, not the declaration
 // name/type or punctuation. They have separate identities from that expression.
-pure inventory_block(block: Block, id: Str): [InventoryItem] {
+pure inventory_block(block: Block, id: Str, context: InventoryContext): [InventoryItem] {
   mut items: [InventoryItem] = []
   mut index: Nat = 0
+  mut visible: InventoryContext = context
 
   for statement in block.statements {
     key: Str = id + "/statement/${index}"
     match statement {
       BindingStatement(name, annotation, annotation_span, mutable, value) => {
         items = items.concat(inventory_item(key, "statement", "binding", value))
-        items = items.concat(inventory_expression(value, key + "/value"))
+        items = items.concat(inventory_expression(value, key + "/value", visible))
+        visible = inventory_local(visible, name)
       },
       AssignmentStatement(name, value) => {
         items = items.concat(
           inventory_item(key, "statement", "assignment-or-inferred-binding", value)
         )
-        items = items.concat(inventory_expression(value, key + "/value"))
+        items = items.concat(inventory_expression(value, key + "/value", visible))
+        visible = inventory_local(visible, name)
       },
       ExpressionStatement(value) => {
         items = items.concat(inventory_item(key, "statement", "expression", value))
-        items = items.concat(inventory_expression(value, key + "/value"))
+        items = items.concat(inventory_expression(value, key + "/value", visible))
       },
       WhileStatement(condition, body) => {
         items = items.concat(inventory_item(key, "statement", "while", condition))
         items = items.concat(
           inventory_decision(key + "/decision", "while", condition, ["body", "exit"])
         )
-        items = items.concat(inventory_expression(condition, key + "/condition"))
-        items = items.concat(inventory_block(body, key + "/body"))
+        items = items.concat(inventory_expression(condition, key + "/condition", visible))
+        items = items.concat(inventory_block(body, key + "/body", visible))
       },
       ForStatement(name, values, body) => {
         items = items.concat(inventory_item(key, "statement", "for", values))
         items = items.concat(
           inventory_decision(key + "/decision", "for", values, ["body", "exit"])
         )
-        items = items.concat(inventory_expression(values, key + "/iterable"))
-        items = items.concat(inventory_block(body, key + "/body"))
+        items = items.concat(inventory_expression(values, key + "/iterable", visible))
+        items = items.concat(inventory_block(body, key + "/body", inventory_local(visible, name)))
       }
     }
     index = index + 1
@@ -188,14 +220,14 @@ pure inventory_block(block: Block, id: Str): [InventoryItem] {
   match block.value {
     NoBlockValue() => {},
     TailBlockValue(value) => {
-      items = items.concat(inventory_expression(value, id + "/tail"))
+      items = items.concat(inventory_expression(value, id + "/tail", visible))
     }
   }
 
   items
 }
 
-pub pure inventory_module(module: LoadedModule): [InventoryItem] {
+pub pure inventory_module(module: LoadedModule, graph: ModuleBindingGraph): [InventoryItem] {
   mut items: [InventoryItem] = []
   mut index: Nat = 0
 
@@ -205,7 +237,9 @@ pub pure inventory_module(module: LoadedModule): [InventoryItem] {
     match declaration {
       FunctionDeclaration(name, parameters, result, pure_effect, async_effect, body, types) => {
         items = items.append(InventoryItem(id, "function", name, span))
-        items = items.concat(inventory_block(body, id))
+        mut context: InventoryContext = InventoryContext(graph, module.bindings.identity, set())
+        for parameter in parameters { context = inventory_local(context, parameter.name); }
+        items = items.concat(inventory_block(body, id, context))
       },
       ImportDeclaration(path) => {
         items = items.append(InventoryItem(id, "excluded", "import", span))
@@ -251,6 +285,13 @@ pub pure serialize_source_inventory_checked(
   stdlib: Str
 ): Result[Bytes,Str] {
   snapshots: [SourceSnapshot] = source_snapshots(project, root, stdlib)
+  // Snapshot paths may be relative to the entry directory while imports were
+  // resolved against a configured project/package root. Retain that context.
+  graph: ModuleBindingGraph = match project.preparation {
+    None() => loaded_binding_graph(project.modules, root, stdlib),
+    Some(context) => loaded_package_binding_graph(project.modules, context.project_root,
+      context.stdlib_root, context.package_confined, context.package_root_identity, context.dependencies)
+  }
   mut chunks: [Bytes] = ["PANACKINV1\nlocal-replay-v9\n".encode_utf8(), source_map_blob(compiler),
     encode_text(source_identifier(
     entry,
@@ -269,7 +310,7 @@ pub pure serialize_source_inventory_checked(
     mut items: [InventoryItem] = []
     for module in project.modules {
       if module.source_path == snapshot.path {
-        items = inventory_module(module)
+        items = inventory_module(module, graph)
       }
     }
     chunks = chunks.append(encode_text(snapshot.name)).append(encode_text(snapshot.text)).append(encode_u32(items.len()))

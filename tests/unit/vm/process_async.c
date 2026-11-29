@@ -7,6 +7,8 @@
 #include "verify.h"
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +42,72 @@ static void finish(VMProcess *process)
 }
 
 #ifndef PANACK_TEST_INJECT
+/* A descendant holds the FIFO reader open. Keeping our writer open prevents EOF
+ * from making it exit independently; ENXIO then proves cleanup closed its reader.
+ * This also avoids depending on how quickly init reaps orphaned zombies. */
+static void descendant_cleanup_contracts(void)
+{
+    for (size_t mode = 0; mode < 3; mode++) {
+        char directory[] = "/tmp/panack-process-tree-XXXXXX";
+        assert(mkdtemp(directory));
+        char fifo[256], ready[256], command[2048];
+        assert(snprintf(fifo, sizeof(fifo), "%s/input", directory) > 0);
+        assert(snprintf(ready, sizeof(ready), "%s/ready", directory) > 0);
+        assert(mkfifo(fifo, 0600) == 0);
+        int bootstrap = open(fifo, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+        assert(bootstrap >= 0);
+        int writer = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+        assert(writer >= 0 && close(bootstrap) == 0);
+        assert(snprintf(command, sizeof(command),
+            "/bin/sh -c 'exec 3< \"$1\"; printf \"%%s\" \"$$\" > \"$2\"; "
+            "IFS= read -r line <&3' descendant '%s' '%s' & "
+            "while [ ! -s '%s' ]; do :; done; %s wait",
+            fifo, ready, ready, mode == 2 ? "printf overflow;" : "") > 0);
+        VM vm = {0};
+        Value *args[7]; inputs(args, command);
+        if (mode == 2) { release(args[6]); args[6] = value_size(0); }
+        VMProcess *process = process_async_start(&vm, args, true);
+        assert(process && !vm.error); release_inputs(args);
+        pid_t descendant = 0;
+        struct timespec delay = {.tv_nsec = 1000000};
+        for (size_t i = 0; i < 2000 && !descendant; i++) {
+            FILE *input = fopen(ready, "r");
+            if (input) {
+                int pid = 0;
+                if (fscanf(input, "%d", &pid) == 1) descendant = (pid_t)pid;
+                fclose(input);
+            }
+            if (!descendant) nanosleep(&delay, NULL);
+        }
+        if (!descendant) {
+            process_async_destroy(process); process_async_drain();
+            close(writer); unlink(fifo); unlink(ready); rmdir(directory);
+            assert(descendant > 0);
+        }
+        if (mode) {
+            process_async_wait(process);
+            Value *result = process_async_result(process);
+            assert(result && !strcmp(result->as.named.name, "Error"));
+            Value *problem = result->as.named.values[0];
+            assert(!strcmp((char *)problem->as.named.values[1]->as.bytes.data,
+                           mode == 1 ? "timeout" : "output_limit"));
+        }
+        process_async_destroy(process); process_async_drain();
+        bool reader_alive = true;
+        for (size_t i = 0; i < 2000; i++) {
+            int probe = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+            if (probe < 0) { assert(errno == ENXIO); reader_alive = false; break; }
+            assert(close(probe) == 0);
+            nanosleep(&delay, NULL);
+        }
+        /* Even a failing implementation must not leave the fixture running. */
+        if (reader_alive) assert(kill(descendant, SIGKILL) == 0);
+        assert(close(writer) == 0 && unlink(fifo) == 0 && unlink(ready) == 0);
+        assert(rmdir(directory) == 0 && !process_async_active_count());
+        assert(!reader_alive);
+    }
+}
+
 static void execution_contracts(void)
 {
     char *names[] = {"exe", "args", "input", "cwd", "env", "timeout", "limit"};
@@ -89,6 +157,7 @@ static void execution_contracts(void)
 
 void process_async_contracts(void)
 {
+    descendant_cleanup_contracts();
     execution_contracts();
     VM vm = {0};
     Value *args[7];

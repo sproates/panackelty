@@ -52,10 +52,10 @@ jobs:
           sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
 
       - name: Build native source collector
-        run: make native
+        run: make native build/vm/http_fixture build/vm/http_client build/vm/tcp_client
       - name: Validate bounded reader and SC4 source parity
         run: |
-          node --test tests/source_coverage/reader.test.cjs tests/source_coverage/cache.test.cjs tests/source_coverage/hosted.test.cjs tests/source_coverage/manifest.test.cjs tests/source_coverage/policy.test.cjs tests/source_coverage/release_gate.test.cjs
+          node --test tests/source_coverage/reader.test.cjs tests/source_coverage/cache.test.cjs tests/source_coverage/hosted.test.cjs tests/source_coverage/manifest.test.cjs tests/source_coverage/policy.test.cjs tests/source_coverage/release_gate.test.cjs tests/source_coverage/stdlib.test.cjs
           node tests/source_coverage/parity.cjs
       - name: Identify reusable preparation
         id: preparation

@@ -3,6 +3,7 @@
 #include "filesystem_stage.h"
 #include "gzip_stream.h"
 #include "digest.h"
+#include "coverage_session.h"
 
 #include "buffer.h"
 #include "builtins_internal.h"
@@ -392,6 +393,19 @@ Value *host_call(VM *vm, const char *name, Value **a)
             gzip_stream_destroy(owner);
             http_stream_destroy(owner);
             digest_destroy(owner);
+        }
+        bool recorded = true;
+        for (VM *owner = vm; owner; owner = owner->resource_parent) {
+            if (owner->coverage_run) {
+                vm_coverage_terminal(owner->coverage, 3);
+                if (!vm_coverage_run_close(owner->coverage_run)) recorded = false;
+                owner->coverage_run = NULL;
+                owner->coverage = NULL;
+            }
+        }
+        if (!recorded) {
+            fputs("error: coverage session record incomplete\n", stderr);
+            exit(1);
         }
         exit((int)code);
     }

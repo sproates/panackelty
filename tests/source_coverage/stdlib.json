@@ -1,0 +1,413 @@
+{
+  "schema": 1,
+  "purpose": "Development collection with reviewed omissions: ordinary, async, State, resource and filesystem assertions; not whole-stdlib coverage or publication acceptance.",
+  "modules": [
+    "src/stdlib/async_filesystem.panack",
+    "src/stdlib/async_host.panack",
+    "src/stdlib/bounded_filesystem.panack",
+    "src/stdlib/bytes.panack",
+    "src/stdlib/compiler_files.panack",
+    "src/stdlib/compiler_paths.panack",
+    "src/stdlib/compression/gzip.panack",
+    "src/stdlib/compression/gzip/async.panack",
+    "src/stdlib/compression/gzip/errors.panack",
+    "src/stdlib/console.panack",
+    "src/stdlib/console/async.panack",
+    "src/stdlib/console/errors.panack",
+    "src/stdlib/core.panack",
+    "src/stdlib/digest.panack",
+    "src/stdlib/digest/sha256.panack",
+    "src/stdlib/digest/sha256/async.panack",
+    "src/stdlib/digest/sha256/errors.panack",
+    "src/stdlib/encoding/utf8.panack",
+    "src/stdlib/environment.panack",
+    "src/stdlib/environment/async.panack",
+    "src/stdlib/filesystem.panack",
+    "src/stdlib/filesystem/async.panack",
+    "src/stdlib/filesystem/confined.panack",
+    "src/stdlib/filesystem/confined/async.panack",
+    "src/stdlib/filesystem/errors.panack",
+    "src/stdlib/filesystem/legacy.panack",
+    "src/stdlib/filesystem/legacy/async.panack",
+    "src/stdlib/filesystem/staging.panack",
+    "src/stdlib/filesystem/staging/async.panack",
+    "src/stdlib/filesystem_stage.panack",
+    "src/stdlib/gzip.panack",
+    "src/stdlib/host.panack",
+    "src/stdlib/host/async.panack",
+    "src/stdlib/http_runtime.panack",
+    "src/stdlib/http_stream.panack",
+    "src/stdlib/http_transport.panack",
+    "src/stdlib/network/http_stream.panack",
+    "src/stdlib/network/http_stream/async.panack",
+    "src/stdlib/network/http_stream/errors.panack",
+    "src/stdlib/network/tcp/async.panack",
+    "src/stdlib/network/tcp/errors.panack",
+    "src/stdlib/package_filesystem.panack",
+    "src/stdlib/package_filesystem/async.panack",
+    "src/stdlib/path.panack",
+    "src/stdlib/prelude.panack",
+    "src/stdlib/process.panack",
+    "src/stdlib/process/async.panack",
+    "src/stdlib/process/errors.panack",
+    "src/stdlib/process/legacy.panack",
+    "src/stdlib/process/types.panack",
+    "src/stdlib/state.panack",
+    "src/stdlib/state/async.panack",
+    "src/stdlib/tcp.panack",
+    "src/stdlib/tcp_service.panack",
+    "src/stdlib/testing.panack",
+    "src/stdlib/testing/filesystem.panack",
+    "src/stdlib/testing/filesystem/async.panack",
+    "src/stdlib/testing/process.panack",
+    "src/stdlib/testing/process/async.panack",
+    "src/stdlib/testing/reporting.panack",
+    "src/stdlib/testing/reporting/async.panack",
+    "src/stdlib/testing_async.panack",
+    "src/stdlib/testing_commands.panack",
+    "src/stdlib/testing_files.panack",
+    "src/stdlib/time.panack",
+    "src/stdlib/time/async.panack",
+    "src/stdlib/time/errors.panack",
+    "src/stdlib/validation.panack"
+  ],
+  "cases": [
+    {
+      "id": "stdlib-unit",
+      "entry": "tests/runner/stdlib_unit.panack",
+      "assertion": "unit"
+    },
+    {
+      "id": "encoding-values",
+      "entry": "tests/fixtures/stdlib/encoding_values.panack",
+      "assertion": "exact",
+      "stdout": "Cannot decode UTF-8 at byte offset 2 (counting from zero): a UTF-8 continuation byte was required.\nencoding and value methods passed\n"
+    },
+    {
+      "id": "async-stdlib",
+      "entry": "tests/fixtures/stdlib/async_stdlib.panack",
+      "assertion": "exact",
+      "stdout": "async stdlib: ok\n"
+    },
+    {
+      "id": "state-ordinary",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+      "assertion": "exact",
+      "stdout": "0\n1\n2\n2\ntrue\nfalse\nhello!\n"
+    },
+    {
+      "id": "state-async",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/async.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "state-captures",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/captures.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "state-recursive",
+      "entry": "tests/fixtures/compiler_contracts/state_cells/recursive.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "resources-ordinary",
+      "assertion": "exact",
+      "stdout": "",
+      "fixture": "cpu_resources",
+      "mode": "ordinary"
+    },
+    {
+      "id": "resources-async",
+      "assertion": "exact",
+      "stdout": "",
+      "fixture": "cpu_resources",
+      "mode": "async"
+    },
+    {
+      "id": "filesystem-errors-ordinary",
+      "fixture": "filesystem_errors",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "filesystem errors passed\n"
+    },
+    {
+      "id": "filesystem-errors-async",
+      "fixture": "filesystem_errors",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "filesystem errors passed\n"
+    },
+    {
+      "id": "resource-errors-ordinary",
+      "fixture": "resource_errors",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "resource errors passed\n"
+    },
+    {
+      "id": "resource-errors-async",
+      "fixture": "resource_errors",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "resource errors passed\n"
+    },
+    {
+      "id": "stdlib-error-contracts",
+      "entry": "tests/runner/stdlib_error_contracts_unit.panack",
+      "assertion": "unit"
+    },
+    {
+      "id": "testing-filesystem-reporting-ordinary",
+      "fixture": "testing_support",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n"
+    },
+    {
+      "id": "testing-filesystem-reporting-async",
+      "fixture": "testing_support",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n"
+    },
+    {
+      "id": "functional-domain-constraints",
+      "entry": "tests/functional/cases/domain_constraints/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/domain_constraints/expected.stdout"
+    },
+    {
+      "id": "functional-core-methods",
+      "entry": "tests/functional/cases/core_methods/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/core_methods/expected.stdout"
+    },
+    {
+      "id": "functional-host-types",
+      "entry": "tests/functional/cases/host_types/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/host_types/expected.stdout"
+    },
+    {
+      "id": "functional-stdlib-module-api",
+      "entry": "tests/functional/cases/stdlib_module_api/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/stdlib_module_api/expected.stdout"
+    },
+    {
+      "id": "functional-async-await",
+      "entry": "tests/functional/cases/async_await/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/async_await/expected.stdout"
+    },
+    {
+      "id": "functional-collections",
+      "entry": "tests/functional/cases/collections/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/collections/expected.stdout"
+    },
+    {
+      "id": "functional-stdlib",
+      "entry": "tests/functional/cases/stdlib/main.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/stdlib/expected.stdout"
+    },
+    {
+      "id": "tcp-duration-limits",
+      "entry": "tests/fixtures/stdlib/tcp_limits.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-stream-ordinary",
+      "fixture": "http_stream",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-stream-async",
+      "fixture": "http_stream",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "stdlib-compatibility",
+      "entry": "tests/runner/stdlib_compatibility_unit.panack",
+      "assertion": "unit"
+    },
+    {
+      "id": "staging-link-confinement",
+      "entry": "tests/functional/cases/host_capabilities/link_checks.panack",
+      "assertion": "exact",
+      "stdoutFile": "tests/functional/cases/host_capabilities/link_checks.stdout"
+    },
+    {
+      "id": "routed-http-lifecycle",
+      "entry": "packages/http/src/routed_lifecycle_test.panack",
+      "arguments": "reserved-http-port",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "filesystem-general-ordinary",
+      "fixture": "filesystem_general",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "ordinary filesystem canonical names: ok\n"
+    },
+    {
+      "id": "filesystem-general-async",
+      "fixture": "filesystem_general",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "async filesystem general: ok\n"
+    },
+    {
+      "id": "filesystem-confined-ordinary",
+      "fixture": "filesystem_confined",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "confined: ok\n"
+    },
+    {
+      "id": "filesystem-confined-async",
+      "fixture": "filesystem_confined",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "confined: ok\n"
+    },
+    {
+      "id": "filesystem-staging-ordinary",
+      "fixture": "filesystem_staging",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "staging: ok\n"
+    },
+    {
+      "id": "filesystem-staging-async",
+      "fixture": "filesystem_staging",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "staging: ok\n"
+    },
+    {
+      "id": "console-output-ordinary",
+      "fixture": "console_output",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "héllo world\n\n",
+      "stderr": "error details\n\n"
+    },
+    {
+      "id": "console-output-async",
+      "fixture": "console_output",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "héllo world\n\n",
+      "stderr": "error details\n\n"
+    },
+    {
+      "id": "console-input-ordinary",
+      "fixture": "console_input",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": "bounded input passed\n",
+      "stdinHex": "616200ff6364"
+    },
+    {
+      "id": "console-input-async",
+      "fixture": "console_input",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": "bounded input passed\n",
+      "stdinHex": "616200ff6364"
+    },
+    {
+      "id": "tcp-server-bounded",
+      "fixture": "tcp_server",
+      "mode": "bounded",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "tcp-server-stream",
+      "fixture": "tcp_server",
+      "mode": "stream",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "tcp-server-continuous",
+      "fixture": "tcp_server",
+      "mode": "continuous",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-parser",
+      "entry": "packages/http/src/parser_test.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-routing-policy",
+      "entry": "packages/http/src/routed_test.panack",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "http-routed-requests",
+      "entry": "packages/http/src/routed_socket_test.panack",
+      "arguments": "reserved-http-port",
+      "assertion": "exact",
+      "stdout": "READY\n\n",
+      "stderr": "handler diagnostic only\nVM trap: index is out of bounds\nVM trap: division by zero\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nHTTP handler returned without sending a response\nfailure after send\n"
+    },
+    {
+      "id": "filesystem-legacy-ordinary",
+      "fixture": "filesystem_legacy",
+      "mode": "ordinary",
+      "assertion": "exact",
+      "stdout": ""
+    },
+    {
+      "id": "filesystem-legacy-async",
+      "fixture": "filesystem_legacy",
+      "mode": "async",
+      "assertion": "exact",
+      "stdout": ""
+    }
+  ],
+  "omitted": [
+    {
+      "id": "domain-errors-ordinary",
+      "fixture": "domain_errors",
+      "mode": "ordinary",
+      "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
+    },
+    {
+      "id": "domain-errors-async",
+      "fixture": "domain_errors",
+      "mode": "async",
+      "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
+    },
+    {
+      "id": "testing-process-ordinary",
+      "fixture": "testing_support",
+      "mode": "ordinary",
+      "reason": "Only filesystem/reporting selection is measured. Full subprocess, capture-report and nested-runtime checks remain in tests/stdlib_support.sh; child execution registration is not integrated into this batch."
+    },
+    {
+      "id": "testing-process-async",
+      "fixture": "testing_support",
+      "mode": "async",
+      "reason": "Only filesystem/reporting selection is measured. Full subprocess, capture-report and nested-runtime checks remain in tests/stdlib_support.sh; child execution registration is not integrated into this batch."
+    }
+  ]
+}

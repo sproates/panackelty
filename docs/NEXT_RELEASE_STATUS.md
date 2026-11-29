@@ -1,6 +1,6 @@
 # Next release status
 
-Updated: 28 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 29 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -38,6 +38,29 @@ candidates, not extra commitments.
 
 Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
-Alpha.17 implementation has not been selected or started. RM#163 is explicitly
-planned; the carried allocations retain their existing acceptance boundaries.
-The next priority discussion follows the repository-health review.
+The owner selected **stdlib test coverage improvement** as the first alpha.17
+task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
+The focused development collector runs **47 sessions over 68 modules** in about
+38 seconds locally, including TCP servers and routed HTTP requests.
+The remaining module is a declaration-only re-export;
+module inclusion does not mean every operation has executed. Candidate compiler
+fixes correct core-method attribution and namespace inventory. State and canonical console
+operation reviews are complete. The error suite has 358 assertions; console size
+boundaries and native process I/O/fault checks pass. New descendant cleanup checks
+pass for cancellation, timeout and output-limit termination. Native networking
+contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
+A VM fix seals coverage records on explicit exit and graceful HTTP shutdown;
+focused regressions and final full validation pass.
+Legacy gzip and assertion-helper checks pass, as do native digest/gzip allocation
+failure sweeps. All 14 functions in each legacy filesystem adapter now have
+shared ordinary/async source/bytecode assertions.
+The [completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
+marks the final diagnostic/wrapper batch complete. Bootstrap refresh passes.
+Core report integration and final local validation pass (791 seconds for the full
+suite). The integrated development report validates 78 sessions over 103 sources;
+[per-module results](STDLIB_COVERAGE_RESULTS.md) distinguish scope and attribution changes. Coverage-publisher PR #9 is merged as 381a322 after its 18 local tests passed. Core PR #721 is running authorised integration CI. Hosted collection, merge
+and publication remain outstanding. Existing assertions replace stale pending-review entries. Subprocess
+measurement limitations remain documented, without expanding this task into a
+coverage redesign. No whole slice is accepted yet. Success is
+behavioural, not a percentage target. RM#163 remains planned; other allocations
+retain their existing acceptance boundaries.

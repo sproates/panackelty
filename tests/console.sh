@@ -10,25 +10,8 @@ panack() {
         ./bin/panack "$@"
     fi
 }
+sh tests/fixtures/stdlib/console_output/prepare.sh "$work"
 for mode in ordinary async; do
-    if [ "$mode" = async ]; then module=stdlib/console/async; effect=async; wait=await
-    else module=stdlib/console; effect=; wait=; fi
-    cat > "$work/$mode.panack" <<SOURCE
-import $module as console
-pure require(result: Result[Unit,console.ConsoleError]): Unit {
-  match result { Ok(_) => (), Error(_) => { checked = [0][1]; () } }
-}
-$effect main(): Unit {
-  require($wait console.write("héllo"))
-  require($wait console.write(""))
-  require($wait console.write_line(" world"))
-  require($wait console.write_line(""))
-  require($wait console.write_error("error"))
-  require($wait console.write_error(""))
-  require($wait console.write_error_line(" details"))
-  require($wait console.write_error_line(""))
-}
-SOURCE
     printf 'héllo world\n\n' > "$work/stdout.expected"
     printf 'error details\n\n' > "$work/stderr.expected"
     panack run "$work/$mode.panack" > "$work/stdout" 2> "$work/stderr"

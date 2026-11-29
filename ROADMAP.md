@@ -141,6 +141,15 @@ The original modules/packages/HTTP programme baseline remains **90/100 earned**;
 P7 retains its deferred 10-point allocation. Alpha.13 release acceptance is complete.
 RM#156 records the GI#518 selection and RM#157 records the performance outcome.
 RM#158–RM#161 identify the Alpha.15 package-management packets.
+**Next selected work, 28 November 2026:** improve stdlib test coverage for
+alpha.17. The [authorised delivery plan](docs/STDLIB_COVERAGE_PLAN.md) is in progress.
+The 69-module inventory is reconciled and the final diagnostic/wrapper test batch
+passes, including 358 diagnostic assertions and 47 focused collection cases.
+Bootstrap refresh and unchanged-artifact checks pass. Core report integration and
+final local validation pass; publisher PR #9 is merged with green checks.
+Integration and verified publication remain acceptance work. This does not start
+the broader coverage architecture redesign.
+
 <a id="rm-162"></a> **[RM#162: Real-program fixes](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#rm-162)**
 continues in alpha.17 after its accepted alpha.16 batches. The ordinary/async
 stdlib and anonymous-function, closure and State programmes are complete and

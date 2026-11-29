@@ -1,5 +1,17 @@
 # Specification coverage
 
+## Stdlib coverage development
+
+The [stdlib inventory](../docs/STDLIB_COVERAGE_INVENTORY.md) tracks the current
+assertion review and expanded development collection. It is separate from the
+published report below; final validation and publication remain outstanding.
+
+Native coverage-session regressions now check that explicit exit seals the root
+record, preserves exit status 0 or 7, and seals both nested and parent records
+when nested bytecode exits. This fixes the missing root record found when the
+routed HTTP fixture shut down through the same exit path. Handler records remain
+subject to the reader's existing completeness and counter checks.
+
 ## Source report scope repair — 28 November 2026
 
 The source-coverage scope fixture explicitly imports the canonical `stdlib/process`
@@ -2474,3 +2486,35 @@ startup clock failure. Fault cases replace exactly one clock read in temporary
 copies; shipped programs have no test switches. The same tests pass with a relocated
 installed command and no source-tree overrides. VM cancellation/commit ordering
 remains covered by CS3 controlled scheduler tests. No new compiler/runtime changes.
+
+### Stdlib coverage final test batch (29 November 2026)
+
+The development error-contract suite now passes 358 assertions, including exact
+renderings across filesystem, digest, gzip, HTTP, TCP, timer and structured
+validation diagnostics. Numeric staging publication/alias consumption and ordinary
+process.exit status/no-continuation pass from source and saved bytecode. All 47
+focused collection cases pass. These are development results; final full validation
+and hosted report integration/publication remain outstanding. The finite remaining
+work is tracked in [the inventory](../docs/STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026).
+
+### Integrated stdlib report contract
+
+The source baseline embeds the reviewed `stdlib.json` batch in its manifest and
+requires all declared stdlib sessions, including exact TCP/HTTP handler counts.
+The collector combines raw observations with the original corpus before computing
+metrics, so shared source files have one denominator. A changed batch requires
+manifest-policy review; changed exclusions still require separate review. The
+publisher accepts nested stdlib paths and enforces the same session counts.
+
+The report lists exact-environment and testing subprocess measurement exclusions.
+Their normal tests remain required; the report does not manufacture observations
+from those results. The declaration-only runtime/bytecode adapter stays outside
+the executable denominator. Publication still requires a successful exact-commit
+hosted run on next and the independent publisher's provenance checks.
+
+Run integrated collection after full validation has finished. The plan cache
+snapshots source candidates beneath `src/` and `tests/`, including temporary
+fixtures. Running functional tests concurrently can legitimately invalidate that
+snapshot and reject the report, even when every assertion passes. Reuse verified
+preparation with fresh executions once those temporary fixtures have been removed;
+do not bypass the input-identity check.

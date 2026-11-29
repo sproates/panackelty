@@ -17,47 +17,7 @@ wait_server() {
   wait "$server_pid" || { cat "$work/stderr"; exit 1; }
   server_pid=
 }
-cat > "$work/limits.panack" <<'SOURCE'
-import stdlib/network/tcp/async as tcp
-import stdlib/time as time
-import stdlib/bytes as byte_buffer
-pure expect(ok: Bool): Unit { n = [0][if ok { 0 } else { 1 }]; () }
-async reply(data: Bytes): Result[Bytes,Str] { Ok(data) }
-async worker(limit: Nat): Result[Bytes,Str] { match await tcp.read_chunk(limit) { Ok(data) => Ok(data), Error(problem) => Error(problem.native) } }
-async ready(info: tcp.TcpServiceReady): Result[Unit,Str] { Ok(()) }
-async main(): Unit {
-  expect(time.milliseconds(2).as_nanoseconds() == time.milliseconds(2).ticks())
-  expect(time.nanoseconds(-1).is_less_than(time.seconds(0)))
-  expect(!time.seconds(1).is_less_than(time.seconds(1)))
-  for invalid in [time.nanoseconds(-1), time.seconds(0), time.nanoseconds(1), time.nanoseconds(1000001), time.seconds(61)] {
-    match await tcp.exchange("invalid", 0, byte_buffer.empty(), 1, invalid) {
-      Error(problem) => expect(problem.native.starts_with_at("TCP timeout must be",0)), Ok(_) => expect(false)
-    }
-    limits = tcp.TcpServerLimits(1,1,1,1,invalid,time.seconds(1),time.seconds(0))
-    match await tcp.serve_bounded("invalid",0,@reply,limits) {
-      Error(problem) => expect(problem.native.starts_with_at("TCP client_timeout must be",0)), Ok(_) => expect(false)
-    }
-    limits2 = tcp.TcpServerLimits(1,1,1,1,time.seconds(1),invalid,time.seconds(0))
-    match await tcp.serve_stream("invalid",0,@worker,1,limits2) {
-      Error(problem) => expect(problem.native.starts_with_at("TCP admission_timeout must be",0)), Ok(_) => expect(false)
-    }
-  }
-  for valid in [time.milliseconds(1), time.seconds(60)] {
-    result = await tcp.exchange("invalid",1,byte_buffer.empty(),1,valid)
-    expect(match result { Error(problem) => problem.native == "invalid IPv4 address", Ok(_) => false })
-    limits = tcp.TcpServerLimits(1,1,1,1,valid,valid,time.seconds(0))
-    report = await tcp.serve_bounded("invalid",1,@reply,limits)
-    expect(match report { Error(problem) => problem.native == "invalid IPv4 address", Ok(_) => false })
-  }
-  for invalid in [time.nanoseconds(-1), time.nanoseconds(1), time.seconds(61)] {
-    limits = tcp.TcpServiceLimits(1,1,1,time.seconds(1),invalid)
-    match await tcp.serve("invalid",0,@worker,1,limits,@ready) {
-      Error(problem) => expect(problem.native.starts_with_at("TCP drain must be",0)), Ok(_) => expect(false)
-    }
-  }
-  ()
-}
-SOURCE
+cp tests/fixtures/stdlib/tcp_limits.panack "$work/limits.panack"
 "$command" run "$work/limits.panack" > "$work/source.out"
 : > "$work/expected"
 cmp "$work/source.out" "$work/expected"
@@ -87,25 +47,10 @@ SOURCE
 wait_server
 for mode in bounded stream continuous; do
   port=$("$client" port)
-  call='result = await tcp.serve_bounded("127.0.0.1", PORT, @reply, tcp.TcpServerLimits(2,2,32768,32768,time.seconds(3),time.seconds(10),time.seconds(1))); match result { Ok(reports) => expect(reports == [Ok(()),Ok(())]), Error(_) => expect(false) }'
-  client_mode=echo
-  if [ "$mode" = stream ]; then
-    call='result = await tcp.serve_stream("127.0.0.1",PORT,@worker,64,tcp.TcpServerLimits(1,1,256,256,time.seconds(3),time.seconds(10),time.seconds(1))); match result { Ok(reports) => expect(reports == [Ok(())]), Error(_) => expect(false) }'
-    client_mode=stream
-  elif [ "$mode" = continuous ]; then
-    call='result = await tcp.serve("127.0.0.1",PORT,@worker,64,tcp.TcpServiceLimits(1,256,256,time.seconds(3),time.seconds(1)),@ready); match result { Ok(summary) => expect(summary.accepted == 1 && summary.succeeded == 1), Error(_) => expect(false) }'
-    client_mode=stream
-  fi
-  cat > "$work/template.panack" <<SOURCE
-import stdlib/network/tcp/async as tcp
-import stdlib/time as time
-pure expect(ok: Bool): Unit { n = [0][if ok { 0 } else { 1 }]; () }
-async reply(data: Bytes): Result[Bytes,Str] { Ok(data) }
-async worker(limit: Nat): Result[Bytes,Str] { match await tcp.read_chunk(limit) { Ok(data) => Ok(data), Error(problem) => Error(problem.native) } }
-async ready(info: tcp.TcpServiceReady): Result[Unit,Str] { expect(info.port == PORT); Ok(()) }
-async main(): Unit { $call; () }
-SOURCE
-  sed "s/PORT/$port/g" "$work/template.panack" > "$work/server.panack"
+  sh tests/fixtures/stdlib/tcp_server/prepare.sh "$work" "$port"
+  client_mode=stream
+  if [ "$mode" = bounded ]; then client_mode=echo; fi
+  cp "$work/$mode.panack" "$work/server.panack"
   "$command" compile "$work/server.panack" -o "$work/server.bc" > /dev/null
   for extension in panack bc; do
     "$command" run "$work/server.$extension" > "$work/stdout" 2> "$work/stderr" &

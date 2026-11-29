@@ -872,3 +872,18 @@ Registry regeneration explicitly rebuilds the VM after writing the include. This
 prevents a same-timestamp incremental build from retaining the pre-generation
 registry. The isolated extension proof exercises that complete build target.
 The migration record and implementation PR own final acceptance evidence.
+
+## Shared digest and gzip resource declarations, 29 November 2026
+
+Twenty-one digest/gzip resource contracts now share compiler queries and C
+registration. Pure one-shot hashing retains its existing declaration path. The
+v9 seed is refreshed to
+`6fabccd69a79166a5e2f70f23680d1267010065cb94884ae98b52b5b963cc8af`.
+Compiler fixed points pass and the stdlib artifact is unchanged. Seed size falls
+from 1,501,493 to 1,490,108 bytes; four ordinary/async resource and error-fixture
+artifacts are identical to the previous compiler's output.
+
+When migrating an operation used by the compiler itself, generate the replacement
+include using the previously registered VM before removing handwritten C rows.
+An intermediate VM missing digest operations cannot run the compiler/emitter.
+The final freshness check rejects retained duplicate registrations.

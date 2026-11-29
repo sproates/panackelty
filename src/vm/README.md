@@ -500,7 +500,8 @@ been proved exhaustively.
 
 ### Generated native registrations
 
-The HTTP-streaming and directory-staging entries in `builtins.c` come from `native_registry.inc`, emitted
+The HTTP-streaming, directory-staging and digest/gzip resource entries in
+`builtins.c` come from `native_registry.inc`, emitted
 from the compiler's shared native declarations by `make native-registry-write`.
 Keep the include checked in so the initial VM can build without first running a
 Panackelty tool. `make native-registry-check` compares fresh output and rejects
@@ -511,4 +512,6 @@ handle checks, embedded networking permissions, cancellation and teardown remain
 explicit runtime code. The extension proof builds a separate fixture toolchain;
 its extra operation never enters the production registry. Directory staging keeps
 its existing confinement, publication, alias invalidation and deferred cleanup
-checks. Typed and legacy staging callbacks remain distinct.
+checks. Typed and legacy staging callbacks remain distinct. Digest/gzip preserves
+CPU-resource scheduling, typed versus numeric handles, update/output limits,
+finish/close invalidation and error codes. Pure `sha256_hash` remains handwritten.

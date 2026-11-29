@@ -1028,21 +1028,7 @@ pure builtin_filesystem_return(name: Str): Str {
 pure builtin_legacy_return(name: Str): Str {
   if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { "Result[Bytes,HostError]" } else
   if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { "Result[Unit,HostError]" } else
-  if name == "digest_sha256_open" { "Result[Nat,HostError]" } else
-  if name == "digest_update" { "Result[Unit,HostError]" } else
-  if name == "digest_finish" { "Result[Bytes,HostError]" } else
-  if name == "digest_close" { "Result[Unit,HostError]" } else
   if name == "sha256_hash" { "Bytes" } else
-  if name == "sha256_create" || name == "sha256_create_async" { "Result[Sha256Context,HostError]" } else
-  if name == "sha256_update" || name == "sha256_update_async" { "Result[Unit,HostError]" } else
-  if name == "sha256_finish" || name == "sha256_finish_async" { "Result[Bytes,HostError]" } else
-  if name == "sha256_close" || name == "sha256_close_async" { "Result[Unit,HostError]" } else
-  if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" { "Result[GzipDecoder,HostError]" } else
-  if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" { "Result[GzipChunk,HostError]" } else
-  if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" { "Result[Unit,HostError]" } else
-  if name == "gzip_open" { "Result[Nat,HostError]" } else
-  if name == "gzip_step" { "Result[GzipChunk,HostError]" } else
-  if name == "gzip_close" { "Result[Unit,HostError]" } else
   if (name == "fs_read_link" || name == "fs_read_link_async") { "Result[Bytes,HostError]" } else
   if name == "tcp_serve" || name == "tcp_serve_stream" {
     "Result[[Result[Unit,Str]],Str]"
@@ -1298,21 +1284,7 @@ pure builtin_service_arity(name: Str): Nat {
 pure builtin_legacy_arity(name: Str): Nat {
   if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { 3 } else
   if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { 2 } else
-  if name == "digest_sha256_open" { 0 } else
-  if name == "digest_update" { 2 } else
-  if name == "digest_finish" { 1 } else
-  if name == "digest_close" { 1 } else
   if name == "sha256_hash" { 1 } else
-  if name == "sha256_create" || name == "sha256_create_async" { 0 } else
-  if name == "sha256_update" || name == "sha256_update_async" { 2 } else
-  if name == "sha256_finish" || name == "sha256_finish_async" { 1 } else
-  if name == "sha256_close" || name == "sha256_close_async" { 1 } else
-  if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" { 1 } else
-  if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" { 3 } else
-  if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" { 1 } else
-  if name == "gzip_open" { 1 } else
-  if name == "gzip_step" { 3 } else
-  if name == "gzip_close" { 1 } else
   if (name == "fs_read_link" || name == "fs_read_link_async") { 2 } else
   if name == "http_transport_exchange" || name == "$http_transport_exchange" {
     6
@@ -1534,21 +1506,7 @@ pure builtin_network_parameter(name: Str, index: Nat): Str {
 pure builtin_legacy_parameter(name: Str, index: Nat): Str {
   if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { if index == 0 { "Path" } else if index == 1 { "Nat" } else if index == 2 { "Nat" } else { "Any" } } else
   if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { if index == 0 { "Path" } else if index == 1 { "Bytes" } else { "Any" } } else
-  if name == "digest_sha256_open" { "Any" } else
-  if name == "digest_update" { if index == 0 { "Nat" } else if index == 1 { "Bytes" } else { "Any" } } else
-  if name == "digest_finish" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "digest_close" { if index == 0 { "Nat" } else { "Any" } } else
   if name == "sha256_hash" { "Bytes" } else
-  if name == "sha256_create" || name == "sha256_create_async" { "Any" } else
-  if name == "sha256_update" || name == "sha256_update_async" { if index == 0 { "Sha256Context" } else if index == 1 { "Bytes" } else { "Any" } } else
-  if name == "sha256_finish" || name == "sha256_finish_async" { if index == 0 { "Sha256Context" } else { "Any" } } else
-  if name == "sha256_close" || name == "sha256_close_async" { if index == 0 { "Sha256Context" } else { "Any" } } else
-  if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" { if index == 0 { "GzipDecoder" } else if index == 1 { "Bytes" } else if index == 2 { "Bool" } else { "Any" } } else
-  if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" { if index == 0 { "GzipDecoder" } else { "Any" } } else
-  if name == "gzip_open" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "gzip_step" { if index == 0 { "Nat" } else if index == 1 { "Bytes" } else if index == 2 { "Bool" } else { "Any" } } else
-  if name == "gzip_close" { if index == 0 { "Nat" } else { "Any" } } else
   if (name == "fs_read_link" || name == "fs_read_link_async") { if index < 2 { "Path" } else { "Any" } } else
   if name == "tcp_serve" {
     if index == 0 {

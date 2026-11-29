@@ -502,28 +502,7 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "filesystem.panack" && owner.name == "remove_directory" && (name == "fs_remove_directory")) ||
     (owner.module.path == "filesystem.panack" && owner.name == "create_directory" && (name == "fs_create_directory")) ||
     (owner.module.path == "filesystem.panack" && owner.name == "temp_directory" && (name == "fs_temp_directory")) ||
-    (owner.module.path == "digest.panack" && owner.name == "sha256_open" && name == "digest_sha256_open") ||
-    (owner.module.path == "digest.panack" && owner.name == "update" && name == "digest_update") ||
-    (owner.module.path == "digest.panack" && owner.name == "finish" && name == "digest_finish") ||
-    (owner.module.path == "digest.panack" && owner.name == "close" && name == "digest_close") ||
-    (owner.module.path == "digest/sha256.panack" && owner.name == "create" && name == "sha256_create") ||
-    (owner.module.path == "digest/sha256/async.panack" && owner.name == "create" && name == "sha256_create_async") ||
-    (owner.module.path == "digest/sha256.panack" && owner.name == "update" && name == "sha256_update") ||
-    (owner.module.path == "digest/sha256/async.panack" && owner.name == "update" && name == "sha256_update_async") ||
-    (owner.module.path == "digest/sha256.panack" && owner.name == "finish" && name == "sha256_finish") ||
-    (owner.module.path == "digest/sha256/async.panack" && owner.name == "finish" && name == "sha256_finish_async") ||
-    (owner.module.path == "digest/sha256.panack" && owner.name == "close" && name == "sha256_close") ||
-    (owner.module.path == "digest/sha256/async.panack" && owner.name == "close" && name == "sha256_close_async") ||
-    (owner.module.path == "compression/gzip.panack" && owner.name == "create_decoder" && name == "gzip_decoder_create") ||
-    (owner.module.path == "compression/gzip/async.panack" && owner.name == "create_decoder" && name == "gzip_decoder_create_async") ||
-    (owner.module.path == "compression/gzip.panack" && owner.name == "decode_chunk" && name == "gzip_decoder_decode") ||
-    (owner.module.path == "compression/gzip/async.panack" && owner.name == "decode_chunk" && name == "gzip_decoder_decode_async") ||
-    (owner.module.path == "compression/gzip.panack" && owner.name == "close" && name == "gzip_decoder_close") ||
-    (owner.module.path == "compression/gzip/async.panack" && owner.name == "close" && name == "gzip_decoder_close_async") ||
     (owner.module.path == "digest/sha256.panack" && owner.name == "hash" && name == "sha256_hash") ||
-    (owner.module.path == "gzip.panack" && owner.name == "open" && name == "gzip_open") ||
-    (owner.module.path == "gzip.panack" && owner.name == "step" && name == "gzip_step") ||
-    (owner.module.path == "gzip.panack" && owner.name == "close" && name == "gzip_close") ||
     (owner.module.path == "bounded_filesystem.panack" && owner.name == "read_chunk" && name == "fs_read_chunk") ||
     (owner.module.path == "bounded_filesystem.panack" && owner.name == "atomic_write" && name == "fs_atomic_write") ||
     (owner.module.path == "filesystem.panack" && owner.name == "temp_file" && (name == "fs_temp_file")) ||
@@ -595,12 +574,7 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     (identity.path == "tcp.panack" && (name == "tcp_exchange" || name == "tcp_serve" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk")) ||
     (identity.path == "path.panack" && (name == "path_current" || name == "path_from_native" || name == "path_from_text")) ||
     (identity.path == "testing_async.panack" && (name == "async_fake_read")) ||
-    (identity.path == "digest.panack" && (name == "digest_sha256_open" || name == "digest_update" || name == "digest_finish" || name == "digest_close")) ||
-    (identity.path == "digest/sha256.panack" && (name == "sha256_create" || name == "sha256_update" || name == "sha256_finish" || name == "sha256_close" || name == "sha256_hash")) ||
-    (identity.path == "digest/sha256/async.panack" && (name == "sha256_create_async" || name == "sha256_update_async" || name == "sha256_finish_async" || name == "sha256_close_async")) ||
-    (identity.path == "compression/gzip.panack" && (name == "gzip_decoder_create" || name == "gzip_decoder_decode" || name == "gzip_decoder_close")) ||
-    (identity.path == "compression/gzip/async.panack" && (name == "gzip_decoder_create_async" || name == "gzip_decoder_decode_async" || name == "gzip_decoder_close_async")) ||
-    (identity.path == "gzip.panack" && (name == "gzip_open" || name == "gzip_step" || name == "gzip_close")) ||
+    (identity.path == "digest/sha256.panack" && name == "sha256_hash") ||
     (identity.path == "filesystem/confined.panack" && name == "fs_root_identity") ||
     (identity.path == "filesystem/confined/async.panack" && name == "fs_read_link_async") ||
     (identity.path == "bounded_filesystem.panack" && (name == "fs_read_link" || name == "fs_read_chunk" || name == "fs_atomic_write")) ||

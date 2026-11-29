@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. HTTP and directory-staging migrations delivered; broader migration planned for alpha.17.**
+**RM#174: Native-interface contracts. HTTP, staging and digest/gzip resources delivered; broader migration planned for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -407,3 +407,51 @@ regression with an unknown call; explicit invalidation passes. Final follow-up
 and installation/package checks. Product sources, compiler seed and coverage
 scope are unchanged from the staging delivery, so their parity and coverage
 evidence remains applicable. The implementation PR records final hosted results.
+
+## Digest and gzip resource migration, 29 November 2026
+
+This batch shares 21 existing resource-operation contracts: four typed ordinary,
+four typed async and four legacy digest operations, plus three typed ordinary,
+three typed async and three legacy gzip operations. The maintained inventory
+reaches 51. Pure one-shot sha256_hash returns Bytes directly and remains for
+the later pure-operation assessment; this batch does not expand the schema to
+pure or non-Result operations.
+
+The emitter admits the existing Sha256Context, GzipDecoder and GzipChunk types,
+requires CPU-resource async dispatch and preserves separate digest/gzip and
+typed/legacy callbacks. Runtime update/output limits, corruption and truncation
+errors, handle ownership, finish/close invalidation, cancellation and cleanup
+remain unchanged. All 209 VM registration rows retain identical field values.
+
+Sixty-seven contract assertions retain the preceding handwritten interfaces and
+reject cross-family scheduling, callback substitution and pure hashing expressed
+as an impure resource. Four ordinary/async CPU-resource and resource-error
+artifacts are byte-identical to baseline, pass both verifiers and execute their
+assertions. Five invalid-use cases retain identical diagnostics.
+
+A fresh compiler build took 13.50 seconds, compared with the previous staging
+observation of 13.62 seconds. These single observations do not establish a
+speedup. Seed size decreases by 11,385 bytes. Fixed points and the unchanged
+stdlib artifact pass. Full local validation passed in 826 seconds; the
+implementation PR records exact-commit cross-platform acceptance.
+
+Generate replacement rows with the previous registered VM before removing
+handwritten registrations used by the compiler itself. The final state must
+contain no duplicate maintained rows. This is a bootstrap editing sequence, not
+a new runtime dependency or a reason to retain parallel registration tables.
+
+This remains an intermediate GI#577 slice for alpha.17. Public APIs, language
+semantics and bytecode v9 are unchanged. No website update is needed.
+
+Source coverage retains all 107 measured files, 79 assertion sessions and 122
+executions. Review found only exclusion line movement in module_bodies.panack
+and native_registry.panack; identities and reasons are unchanged. The completed
+candidate report passes the integrity gate with reviewed hash
+`b870fd62546ba3470230b443f875cf4640b4c3e08e32537665891693129df8a6`.
+This is local candidate evidence, not a published coverage update.
+
+Final local `make check` passed in **826 seconds**, including unit, functional,
+bootstrap, installation/package and quick-start checks. Coverage ran concurrently,
+so the timing is not a controlled speed comparison. Coverage policy regression,
+documentation and whitespace checks pass. The specification and public quick-start
+were reviewed; their language, API and installation claims remain unchanged.

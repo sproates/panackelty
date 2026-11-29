@@ -105,7 +105,70 @@ pub pure native_contracts(): [NativeContract] {
       "filesystem_stage_call", "BUILTIN_ORDINARY", "publish", "filesystem_staging"),
     NativeContract("fs_stage_close", ["Nat"],
       "Unit", "HostError", false, "filesystem_stage.panack", "close",
-      "filesystem_stage_call", "BUILTIN_ORDINARY", "close", "filesystem_staging")
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "close", "filesystem_staging"),
+    NativeContract("sha256_create", [],
+      "Sha256Context", "HostError", false, "digest/sha256.panack", "create",
+      "digest_resource_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("sha256_update", ["Sha256Context", "Bytes"],
+      "Unit", "HostError", false, "digest/sha256.panack", "update",
+      "digest_resource_call", "BUILTIN_ORDINARY", "update", "cpu_resource"),
+    NativeContract("sha256_finish", ["Sha256Context"],
+      "Bytes", "HostError", false, "digest/sha256.panack", "finish",
+      "digest_resource_call", "BUILTIN_ORDINARY", "finish", "cpu_resource"),
+    NativeContract("sha256_close", ["Sha256Context"],
+      "Unit", "HostError", false, "digest/sha256.panack", "close",
+      "digest_resource_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("sha256_create_async", [],
+      "Sha256Context", "HostError", true, "digest/sha256/async.panack", "create",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "create", "cpu_resource"),
+    NativeContract("sha256_update_async", ["Sha256Context", "Bytes"],
+      "Unit", "HostError", true, "digest/sha256/async.panack", "update",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "update", "cpu_resource"),
+    NativeContract("sha256_finish_async", ["Sha256Context"],
+      "Bytes", "HostError", true, "digest/sha256/async.panack", "finish",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "finish", "cpu_resource"),
+    NativeContract("sha256_close_async", ["Sha256Context"],
+      "Unit", "HostError", true, "digest/sha256/async.panack", "close",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "close", "cpu_resource"),
+    NativeContract("digest_sha256_open", [],
+      "Nat", "HostError", false, "digest.panack", "sha256_open",
+      "digest_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("digest_update", ["Nat", "Bytes"],
+      "Unit", "HostError", false, "digest.panack", "update",
+      "digest_call", "BUILTIN_ORDINARY", "update", "cpu_resource"),
+    NativeContract("digest_finish", ["Nat"],
+      "Bytes", "HostError", false, "digest.panack", "finish",
+      "digest_call", "BUILTIN_ORDINARY", "finish", "cpu_resource"),
+    NativeContract("digest_close", ["Nat"],
+      "Unit", "HostError", false, "digest.panack", "close",
+      "digest_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("gzip_decoder_create", ["Nat"],
+      "GzipDecoder", "HostError", false, "compression/gzip.panack", "create_decoder",
+      "gzip_resource_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("gzip_decoder_decode", ["GzipDecoder", "Bytes", "Bool"],
+      "GzipChunk", "HostError", false, "compression/gzip.panack", "decode_chunk",
+      "gzip_resource_call", "BUILTIN_ORDINARY", "decode", "cpu_resource"),
+    NativeContract("gzip_decoder_close", ["GzipDecoder"],
+      "Unit", "HostError", false, "compression/gzip.panack", "close",
+      "gzip_resource_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("gzip_decoder_create_async", ["Nat"],
+      "GzipDecoder", "HostError", true, "compression/gzip/async.panack", "create_decoder",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "create", "cpu_resource"),
+    NativeContract("gzip_decoder_decode_async", ["GzipDecoder", "Bytes", "Bool"],
+      "GzipChunk", "HostError", true, "compression/gzip/async.panack", "decode_chunk",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "decode", "cpu_resource"),
+    NativeContract("gzip_decoder_close_async", ["GzipDecoder"],
+      "Unit", "HostError", true, "compression/gzip/async.panack", "close",
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "close", "cpu_resource"),
+    NativeContract("gzip_open", ["Nat"],
+      "Nat", "HostError", false, "gzip.panack", "open",
+      "gzip_stream_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("gzip_step", ["Nat", "Bytes", "Bool"],
+      "GzipChunk", "HostError", false, "gzip.panack", "step",
+      "gzip_stream_call", "BUILTIN_ORDINARY", "decode", "cpu_resource"),
+    NativeContract("gzip_close", ["Nat"],
+      "Unit", "HostError", false, "gzip.panack", "close",
+      "gzip_stream_call", "BUILTIN_ORDINARY", "close", "cpu_resource")
   ]
 }
 
@@ -114,7 +177,8 @@ pub pure native_contract(name: Str): Option[NativeContract] {
   // Avoid constructing the family table for unrelated compiler queries. The
   // emitter validates this namespace; a matching prefix alone grants nothing.
   if name.starts_with("http_stream_") || name.starts_with("stage_") ||
-    name.starts_with("fs_stage_") {
+    name.starts_with("fs_stage_") || name.starts_with("sha256_") ||
+    name.starts_with("digest_") || name.starts_with("gzip_") {
     for contract in native_contracts() {
       if contract.name == name { found = Some(contract) }
     }

@@ -43,7 +43,7 @@ jobs:
       NIGHTLY_SOURCE_REF: ${{ inputs.branch || 'next' }}
     steps:
       - name: Check out selected branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.branch || 'next' }}
 
@@ -88,7 +88,7 @@ jobs:
       # Use tooling from the workflow revision, independently of the tested branch.
       - name: Check out nightly CI tooling
         if: ${{ !cancelled() }}
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.workflow_sha }}
           path: .nightly-ci
@@ -157,7 +157,7 @@ jobs:
       NIGHTLY_SOURCE_REF: ${{ inputs.branch || 'next' }}
     steps:
       - name: Check out selected branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.branch || 'next' }}
 
@@ -191,7 +191,7 @@ jobs:
       # Use tooling from the workflow revision, independently of the tested branch.
       - name: Check out nightly CI tooling
         if: ${{ !cancelled() }}
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.workflow_sha }}
           path: .nightly-ci
@@ -247,7 +247,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Summarise nightly validation
         env:
           CI_REPORT_KIND: nightly

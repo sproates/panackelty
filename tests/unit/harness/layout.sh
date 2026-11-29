@@ -36,7 +36,7 @@ contains .github/workflows/check.yml 'target: macos-arm64
             runner: macos-15'
 contains .github/workflows/check.yml 'runs-on: ${{ matrix.runner }}'
 contains .github/workflows/check.yml 'run: make check-no-interpreter'
-contains .github/workflows/check.yml 'uses: actions/upload-artifact@v6'
+contains .github/workflows/check.yml 'uses: actions/upload-artifact@'
 contains .github/workflows/check.yml 'build/panackelty-*.tar.gz.sha256'
 contains .github/workflows/check.yml 'build/panackelty-*.tar.gz.provenance'
 contains .github/workflows/check.yml 'echo "source_commit=$GITHUB_SHA"'
@@ -96,7 +96,7 @@ contains .github/workflows/release.yml 'target: linux-x86_64
 contains .github/workflows/release.yml 'target: macos-arm64
             runner: macos-15'
 contains .github/workflows/release.yml 'needs: [validate, package]'
-contains .github/workflows/release.yml 'uses: actions/download-artifact@v7'
+contains .github/workflows/release.yml 'uses: actions/download-artifact@'
 contains .github/workflows/release.yml 'sha256sum -c "${archive}.sha256"'
 contains .github/workflows/release.yml 'grep -Fx "source_commit=$GITHUB_SHA"'
 contains .github/workflows/release.yml 'gh release create "$expected_tag"'

@@ -34,3 +34,6 @@ end
 
 puts "Validated YAML syntax and top-level workflow structure for #{paths.length} workflows."
 RUBY
+
+ruby scripts/check_action_pins.rb
+ruby tests/action_pins.rb

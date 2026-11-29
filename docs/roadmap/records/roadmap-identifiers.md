@@ -14,7 +14,7 @@ Repeated summaries link to the same identity. Checklists describe their parent
 item's scope; policy, review history and navigation sections are not work items.
 
 The initial allocation contained **105 identities**. RM#158–RM#161 were later
-allocated to the Alpha.15 package-management packets. RM#162 records delivered alpha.16 real-program fixes and reserves continuing alpha.17 discoveries. RM#163 records alpha.17 installation and program-running usability. RM#164 is the engineering-assurance programme; RM#165–RM#173 are its nine independently tracked outcomes. **Next available: RM#174.**
+allocated to the Alpha.15 package-management packets. RM#162 records delivered alpha.16 real-program fixes and reserves continuing alpha.17 discoveries. RM#163 records alpha.17 installation and program-running usability. RM#164 is the engineering-assurance programme; RM#165–RM#173 are its nine independently tracked outcomes. RM#174 records native-interface contracts (GI#577). **Next available: RM#175.**
 RM#136–RM#141 are already allocated to source-coverage stages on `next`;
 reserve those identities here to prevent reuse before promotion.
 RM#158–RM#161 track packet outcomes P01–P04 for Alpha.15 package management,

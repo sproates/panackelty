@@ -63,6 +63,15 @@ Documentation housekeeping: current guides and reference are indexed in
 [Documentation](README.md); completed delivery records and experiments are grouped
 in the [archive](history/README.md). This changes navigation, not release scope.
 
+## Selected engineering follow-up
+
+The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
+(GI#577), currently **Assessing**. The bounded inventory/design compares
+source-visible declarations with generated native-contract tables and records
+the nine HTTP-streaming operations and rebuild boundaries. Mechanism agreement,
+implementation and acceptance remain pending; no compiler/runtime change is
+delivered by this slice. RM#163 remains planned.
+
 ## Completed engineering-assurance programme
 
 [RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),

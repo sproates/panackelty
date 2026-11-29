@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1 is in progress; later stages have not started.
+repository settings changes. E1 is accepted; E2 is in progress. Later stages have not started.
 
 ## What finished means
 
@@ -21,8 +21,9 @@ exhaustive correctness. Coverage percentages remain informational.
 
 ## Ordered work register
 
-Execute E1 through E9 in order. E1 is **in progress**; E2–E9 are planned.
-Accepted contribution remains **0/100 points** until E1 integration is verified. Weights reflect relative implementation, verification and
+Execute E1 through E9 in order. E1 is **accepted (100%, 5 points)**; E2 is
+**in progress (0 accepted points)**; E3–E9 are planned. Accepted contribution is
+**5/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -173,7 +174,10 @@ run, post-merge evidence, remaining criteria and earned weight. Keep historical
 evidence linked rather than duplicating logs. E1, 29 November 2026: GitHub reporting changed from disabled to enabled.
 The unauthenticated public Security page exposes the reporting link. Main and next
 protection JSON is byte-identical before and after. Policy correction and scoped
-CI routing are prepared; main/next merges remain pending. No fabricated report
+CI routing merged in main PR #738 (`198d47b`) and next PR #737 (`e8f139b`).
+Focused hosted checks passed in runs 46270231153 and 46270231318. The public
+Security page displays the corrected policy; reporting remains enabled after
+merge and both protection snapshots still match. E1 acceptance is complete. No fabricated report
 was submitted. Only the private-reporting setting was written.
 
 Website impact: no website or published-article edits are part of this programme.
@@ -181,3 +185,9 @@ If implementation changes a public contract, record the affected website follow-
 without silently publishing it. Performance evidence belongs to E6–E8 where
 behaviour/build cost can change; documentation and reporting-only edits have no
 compiler/runtime performance impact.
+
+E2: contribution guide, review/process rules and PR template are reconciled
+locally. Self-review, optional independent advice, exact-head validation and
+branch-specific merge permission are explicit. The active private workflow was
+checked for consistency; no private tooling changes are needed. Integration
+and published-policy verification remain pending.

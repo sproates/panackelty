@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1–E6 are accepted; E7 is in progress. E8–E9 have not started.
+repository settings changes. E1–E7 are accepted. E8–E9 have not started.
 
 ## What finished means
 
@@ -23,7 +23,7 @@ exhaustive correctness. Coverage percentages remain informational.
 
 Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
 E3 is **accepted (100%, 10 points)**; E4 is **accepted (100%, 10 points)**;
-E5 is **accepted (10/10 points)**; E6 is **accepted (20/20 points)**; E7 is in progress with no accepted points; E8–E9 are planned. Accepted contribution is **60/100 points**. Weights reflect relative implementation, verification and
+E5 is **accepted (10/10 points)**; E6 is **accepted (20/20 points)**; E7 is **accepted (15/15 points)**; E8–E9 are planned. Accepted contribution is **75/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -276,3 +276,12 @@ No product code or ordinary runtime path changes; only opt-in fuzz targets incur
 sanitizer/campaign cost. Existing language, architecture and website claims remain
 accurate. Ten minutes of fuzzing is not a security proof. E7 has no accepted
 points until integration and its remaining checks pass.
+
+E7 accepted, 29 November: PR #749 merged at `0d695a9`; the integrated
+fuzz harness, runtime and tests match locally validated head `3a01ff9`.
+Integration Check 46284623550 and Linux ASan/UBSan fuzz smoke 46284623608
+passed. The Linux run also passed the boundary/runner tests and all 148 corpus
+inputs; its evidence artifact was uploaded successfully. The recorded ten-minute
+Apple silicon campaign and full local make check complete the remaining criteria.
+No defect was found that requires a regression fixture. E7 earns 15 points.
+E8 and E9 remain planned; umbrella invariant-testing issues remain open.

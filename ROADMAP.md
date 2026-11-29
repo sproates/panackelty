@@ -204,7 +204,7 @@ The [inventory and proposed migration](docs/roadmap/records/native-contract-inve
 trace HTTP streaming across compiler declarations, the VM registry and lifecycle
 code. On 29 November the owner selected a shared Panackelty declaration module
 with a C emitter for the bounded HTTP proof. The alternatives remain documented.
-PR #753 delivers the design. The HTTP proof shares nine declarations across
+PR #753 delivers the design and PR #754 the HTTP proof, sharing nine declarations across
 compiler queries and generated C registration. Local full validation (827s),
 bootstrap/parity, extension/mutation, permission, WASI and coverage checks pass.
 Broader registry-family migration follows the HTTP acceptance review.

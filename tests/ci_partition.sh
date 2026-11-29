@@ -135,7 +135,7 @@ unset UNIT_CONTROL UNIT_CALLS UNIT_WORKERS UNIT_FAIL
 # The canonical unit path and CI must call the same suite implementations.
 for contract in \
     '$(MAKE) --no-print-directory unit-runtime' \
-    'ci-compiler: policy native' \
+    'ci-compiler: policy native native-registry-check native-contract-proof package-tool' \
     'sh tests/run_suites.sh $(MAKE) unit-harness unit-compiler' \
     'sh tests/run_suites.sh $(MAKE) unit-runtime-native unit-runtime-probes' \
     'tests/check.sh $(MAKE) --no-print-directory ci-runtime-phases' \

@@ -179,7 +179,7 @@ E3 current-documentation review is accepted after PRs #741/#742.
 E4 CI evidence and routing is accepted after PRs #743/#744.
 E5 workflow dependency pinning is accepted after PRs #745/#746.
 E6 runtime value-depth safety is accepted after PR #748.
-E7 bounded bytecode fuzzing is in progress. Accepted progress is **60/100**.
+E7 bounded bytecode fuzzing is accepted after PR #749 and Linux sanitizer verification. Accepted progress is **75/100**.
 Other allocations are unchanged.
 
 <a id="rm-165"></a> [RM#165: Private security reporting](docs/roadmap/records/engineering-assurance-programme.md#rm-165) (E1, GI#726).

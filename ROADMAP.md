@@ -168,19 +168,15 @@ preserving dependency locks and reproducibility. The clean-install HTTP status
 service walkthrough is the end-to-end acceptance case. Implementation has not
 started; the record defines the agreed outcomes and boundaries.
 
-## Selected programme: engineering assurance
+## Completed programme: engineering assurance
 
 <a id="rm-164"></a>
-**[RM#164: Engineering assurance](docs/roadmap/records/engineering-assurance-programme.md).** In progress following the owner's 29 November audit review; [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725).
-Execute the nine items in the recorded order during alpha.17 development.
-E1 is accepted: private reporting and public policy are verified after PRs #737/#738.
-E2 review-rule alignment is accepted after PRs #739/#740.
-E3 current-documentation review is accepted after PRs #741/#742.
-E4 CI evidence and routing is accepted after PRs #743/#744.
-E5 workflow dependency pinning is accepted after PRs #745/#746.
-E6 runtime value-depth safety is accepted after PR #748.
-E7 bounded bytecode fuzzing is accepted after PR #749 and Linux sanitizer verification. Accepted progress is **75/100**.
-E8 compiler intrinsic-contract extraction is in progress. Other allocations are unchanged.
+**[RM#164: Engineering assurance](docs/roadmap/records/engineering-assurance-programme.md).** All nine stages are accepted on next, **100/100**, following the 29 November audit programme; [GI#725](https://github.com/sproates/panackelty/issues/725).
+Security/reporting and workflow guidance are reconciled, runtime depth defects
+are repaired, bounded fuzzing is established, and intrinsic contracts/State
+checking have a coherent compiler boundary. Final validation and repository-health
+evidence are archived in the completion register. Other release allocations are
+unchanged; this is not an alpha.17 release or website promotion.
 
 <a id="rm-165"></a> [RM#165: Private security reporting](docs/roadmap/records/engineering-assurance-programme.md#rm-165) (E1, GI#726).
 

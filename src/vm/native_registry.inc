@@ -8,4 +8,3 @@
     {"http_stream_open", 6, false, BUILTIN_ORDINARY, http_stream_call},
     {"http_stream_read", 1, false, BUILTIN_ORDINARY, http_stream_call},
     {"http_stream_close", 1, false, BUILTIN_ORDINARY, http_stream_call},
-

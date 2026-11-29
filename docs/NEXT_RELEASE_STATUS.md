@@ -74,7 +74,10 @@ Thirty contracts now share compiler queries and generated C registration:
 nine HTTP-streaming operations and 21 ordinary, async and legacy directory-staging
 operations. Public interfaces, runtime confinement, publication and cleanup
 semantics remain unchanged. Registry regeneration explicitly rebuilds the VM;
-the extension proof covers that complete target. Freshness and extension/mutation
+the extension proof covers that complete target with future-dated stale outputs.
+Hosted macOS acceptance exposed a timestamp-dependent relink; the follow-up
+invalidates the registry object and VM explicitly before rebuilding. Its full
+local revalidation passed in 791 seconds. Freshness and extension/mutation
 checks run locally and in the nightly compiler lane.
 
 Staging full local validation passed in 826 seconds, with 43 contract assertions,

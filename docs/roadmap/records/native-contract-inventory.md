@@ -389,3 +389,21 @@ bootstrap, installed/package and quick-start checks. Coverage collection ran
 concurrently, so this is not a controlled speed comparison. Documentation and
 whitespace checks pass. The specification and public quick-start were reviewed;
 no language, bytecode, public API or installation syntax changes need revisions.
+
+### Timestamp-independent registry rebuilding
+
+Hosted macOS compiler acceptance exposed a second timestamp edge in the initial
+rebuild correction: forcing the include dependency could rebuild the object
+without relinking an executable whose timestamp compared equal. Regeneration
+now invalidates only the registry object and development VM, then rebuilds them.
+The isolated extension proof future-dates both stale outputs before regeneration;
+executing the added operation therefore proves correctness independently of
+clock granularity or skew. No compiler or runtime implementation changes are
+needed. The follow-up PR records local and exact-commit hosted acceptance.
+
+The preceding include-forcing implementation fails the controlled timestamp
+regression with an unknown call; explicit invalidation passes. Final follow-up
+`make check` passed in **791 seconds**, including all unit, functional, bootstrap
+and installation/package checks. Product sources, compiler seed and coverage
+scope are unchanged from the staging delivery, so their parity and coverage
+evidence remains applicable. The implementation PR records final hosted results.

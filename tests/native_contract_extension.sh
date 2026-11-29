@@ -47,6 +47,10 @@ export PANACKELTY_BOOTSTRAP_ROOT="$PWD" PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
 # Build from the old include, emit the new registry and rebuild through the
 # public target. Its initial VM does not know the probe; execution below proves
 # regeneration also rebuilt the VM. The root VM only compiles the new compiler.
+make native > "$work/initial-native.log" 2>&1 || { cat "$work/initial-native.log"; exit 1; }
+# Make's timestamp resolution must not decide whether registration is current.
+# Future-date both stale outputs so the proof also covers clock skew.
+touch -t 203001010000 build/vm/builtins.o panack-vm
 make native-registry-write > "$work/native.log" 2>&1 || { cat "$work/native.log"; exit 1; }
 "$root/panack-vm" run bootstrap/compiler-v9.bc compile src/compiler/main.panack -o "$work/compiler.bc" > "$work/compiler.log"
 cat > proof.panack <<'SOURCE'

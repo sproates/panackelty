@@ -1,10 +1,9 @@
 # Specification coverage
 
-## Stdlib coverage development
+## Stdlib coverage acceptance
 
 The [stdlib inventory](../docs/STDLIB_COVERAGE_INVENTORY.md) tracks the current
-assertion review and expanded development collection. It is separate from the
-published report below; final validation and publication remain outstanding.
+completed assertion review and expanded collection. Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github.com/sproates/panackelty/actions/runs/46209316883) passed with 78 sessions over 103 production sources. [Publication 46210239490](https://github.com/sproates/panackelty-coverage/actions/runs/46210239490) passed, including live-file verification. The public source provenance identifies that exact core commit.
 
 Native coverage-session regressions now check that explicit exit seals the root
 record, preserves exit status 0 or 7, and seals both nested and parent records
@@ -2493,9 +2492,7 @@ The development error-contract suite now passes 358 assertions, including exact
 renderings across filesystem, digest, gzip, HTTP, TCP, timer and structured
 validation diagnostics. Numeric staging publication/alias consumption and ordinary
 process.exit status/no-continuation pass from source and saved bytecode. All 47
-focused collection cases pass. These are development results; final full validation
-and hosted report integration/publication remain outstanding. The finite remaining
-work is tracked in [the inventory](../docs/STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026).
+focused collection cases pass. Final full validation, hosted collection and publication pass. Acceptance is tracked in [the inventory](../docs/STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026).
 
 ### Integrated stdlib report contract
 

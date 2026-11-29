@@ -1,6 +1,11 @@
 # Stdlib coverage results
 
-Local integration evidence, 29 November 2026. Hosted publication remains pending.
+Verified hosted results, 29 November 2026.
+
+Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github.com/sproates/panackelty/actions/runs/46209316883) passed with 78 sessions over 103 production sources. [Publication 46210239490](https://github.com/sproates/panackelty-coverage/actions/runs/46210239490) passed, including live-file verification. The public source provenance identifies that exact core commit.
+
+[Published report](https://coverage.panackelty.com/source/html/index.html).
+The hosted figures match the local integration result below.
 
 The published baseline was generated 2026-11-28T15:43:27.319Z from 72d7d1cd0607f78e598c988649a244cd8528f435.
 The candidate combines the original corpus with all 47 stdlib contract cases.
@@ -9,7 +14,7 @@ denominators; it is not a like-for-like percentage improvement attributable only
 to added tests. Core-method attribution and compile-time namespace classification
 were corrected as part of this work.
 
-| Measure | Published baseline | Local integrated result |
+| Measure | Published baseline | Verified integrated result |
 | --- | --- | --- |
 | lines | 87/345 (138 unavailable) | 907/1058 (0 unavailable) |
 | functions | 46/111 (27 unavailable) | 290/316 (0 unavailable) |

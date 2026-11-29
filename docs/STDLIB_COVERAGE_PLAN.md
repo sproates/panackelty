@@ -48,10 +48,9 @@ measurements visible. Expanding measured scope may initially lower the percentag
 ## Completion boundary, 29 November 2026
 
 The [reconciled completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
-is the finite remaining-work register. C1 is complete: diagnostic and direct wrapper assertions pass, including the
+is the completed acceptance register. C1 is complete: diagnostic and direct wrapper assertions pass, including the
 358-assertion error suite. C2 is complete locally: bootstrap refresh, artifact compatibility, final full
-validation and integrated report verification pass. C3 integrates and
-publishes hosted evidence. Existing asserting tests are reused, including those
+validation and integrated report verification pass. C3 is complete: hosted collection, publication and live provenance verification pass. Existing asserting tests are reused, including those
 that cannot be included in the focused collector. Exact-environment, nested and
 testing subprocess measurement limitations remain explicit at completion; fixing
 those limitations is not required to prove their independently tested behaviour.
@@ -61,21 +60,22 @@ publication gate. Historical investigation notes are not extra open tasks.
 ## Delivery slices
 
 Weights are provisional effort allocations, totalling 100; they are not time
-estimates. SCV1 operation review is still in progress. The SCV2 development
-collector now runs 47 sessions over 68 modules without compiler self-compilation;
-the remaining module is a declaration-only re-export. SCV3 has added targeted
-assertions, including 192 direct error-contract checks. State and canonical console
-operation reviews are complete; process diagnostic categories and descendant
-cleanup on cancellation, timeout and output-limit termination have assertions.
-Native networking contracts pass with stronger lifetime/error assertions.
-TCP server collection includes bounded/streaming handlers and service readiness.
-HTTP parser, routing and socket fixtures now execute under collection; explicit
-exit finalises coverage records, including graceful HTTP shutdown.
-Legacy gzip and pure testing helpers now have direct assertions; the existing
-native digest/gzip allocation-failure sweeps pass through a focused selector.
-Ordinary and async legacy filesystem adapters now have shared source/bytecode
-assertions across all 14 public operations. Remaining families and native/subprocess
-mapping are tracked in the inventory. No whole slice has yet been accepted.
+estimates. All four slices are accepted. The inventory accounts for all 69 modules;
+68 contain executable source and one is a declaration-only re-export. The focused
+collector runs 47 sessions, and the integrated hosted report runs 78. The final
+error suite has 358 assertions. Source/bytecode, native lifecycle/fault and final
+full-suite checks pass. Remaining measurement limitations are explicitly recorded
+in the inventory and public report.
+
+Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github.com/sproates/panackelty/actions/runs/46209316883) passed with 78 sessions over 103 production sources. [Publication 46210239490](https://github.com/sproates/panackelty-coverage/actions/runs/46210239490) passed, including live-file verification. The public source provenance identifies that exact core commit.
+
+| Slice | Weight | Accepted completion | Earned points |
+| --- | ---: | ---: | ---: |
+| SCV1: Baseline and operation review | 15 | 100% | 15 |
+| SCV2: Measure existing tests | 30 | 100% | 30 |
+| SCV3: Behavioural assertions | 40 | 100% | 40 |
+| SCV4: Verification and publication | 15 | 100% | 15 |
+| Total | 100 | 100% | 100 |
 
 | Slice | Weight | Work and exit evidence |
 | --- | ---: | --- |

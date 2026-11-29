@@ -242,8 +242,8 @@ A known budget breach or material deterioration requires a reviewable proposed
 disposition before requesting merge approval. Materiality follows the applicable contract,
 representative user impact and observed variance, not an arbitrary percentage.
 Every unresolved concern needs a responsible role, work record, next action and
-review trigger, including an accepted trade-off. The delivery owner and independent
-reviewer must record one of:
+review trigger, including an accepted trade-off. The delivery owner must review
+the evidence and record one of:
 
 - a mitigation and comparable verification;
 - a justified trade-off, explicitly presented for acceptance with the delivery;
@@ -251,8 +251,9 @@ reviewer must record one of:
   record, next action and a concrete review trigger, stating which performance
   acceptance remains open.
 
-The independent reviewer checks the evidence and proposed disposition before
-readiness. The user's ordinary explicit merge approval can accept a clearly
+The delivery owner checks the evidence and proposed disposition before
+readiness. If independent advice was requested, record that assessment separately.
+The user's ordinary explicit merge approval can accept a clearly
 disclosed unresolved trade-off or remediation plan; record that decision, or an
 already recorded acceptance, before merging. No separate approval round is required.
 A warning or backlog link alone is insufficient. Uncertain causal attribution does
@@ -263,7 +264,7 @@ condition. Repeated carry-over requires a renewed disposition when the agreed
 trigger arrives or material evidence changes, rather than silently copying a note.
 
 The delivery owner retains responsibility until a maintainer accepts handover;
-the independent reviewer checks comparability and disposition, and the user owns
+the delivery review covers comparability and disposition, and the user owns
 priority and explicit trade-off decisions.
 At every delivery, release preparation and programme/planning status report, review
 the affected scorecard entries and report unresolved concerns or a reasoned
@@ -317,9 +318,10 @@ No GitHub Project, bulk migration or new labels are required by this change.
 If issue access is unavailable, record the limitation and proposed work in the
 repository PR; never invent issue numbers or claim updates succeeded. Do not
 change repository settings or bypass access controls to complete planning.
-Use feature branches, GitHub noreply commit identity and explicit user permission
-for each PR merge. Approval of this process does not authorise feature delivery,
-settings changes or subsequent merges.
+Use feature branches and GitHub noreply commit identity. Follow the
+[branch-specific merge rules](#independent-review), including existing standing
+authorisation for next and specific approval for main. Approval of this process
+does not itself authorise implementation, settings changes or additional merges.
 
 ## Website impact and follow-ups
 
@@ -350,7 +352,7 @@ Distinguish two cases:
 Recording an entry does not authorise implementation, deployment, a scheduled
 reminder or automatic version promotion. Review pending entries during release
 preparation, website changes and roadmap grooming. Corrections still follow the
-normal PR and explicit merge-approval rules.
+applicable repository PR and merge-approval rules.
 
 The website must describe the versions it actually offers. A newer core release
 may leave it unchanged, provided old artifacts remain available and claims stay
@@ -386,27 +388,33 @@ Finish against that scope, not broad wording such as "comprehensive". Follow
 repository validation requirements; informational documentation uses its
 applicable checks, while implementation work retains canonical validation.
 
-### Independent review
+<a id="independent-review"></a>
+### Review and merge evidence
 
-Before requesting merge approval for a substantive delivery PR, obtain an
-independent review from someone other than its implementer, proportionate to the
-changed scope. This includes code, tests, CI/configuration, releases, design, public
-contracts and contributor instructions. Routine status-only or typo changes may
-use self-review.
+Implementers review their own changes before presenting them for integration.
 Review correctness, acceptance evidence, regression risks and affected records;
-for documentation, review substantive claims and process consistency as well as
-links. Record the exact reviewed commit SHA or tree, findings, their resolution
-and any remaining limitations in the delivery evidence. If independent review is
-unavailable, report that gap rather than describing self-review as independent.
+for documentation, check claims and process consistency as well as links.
+Record the reviewed commit or tree, checks actually run, findings and resolutions,
+and remaining limitations. Call this self-review.
 
-Any later change invalidates coverage of the affected content until the reviewer
-checks the new revision. Before merge approval, verify that the PR head matches
-the reviewed revision or record evidence that its tree is identical. After merge,
-verify that the delivered change matches the reviewed content, inspecting any
-merge resolutions or changes affecting that content before claiming acceptance.
-Identical trees suffice when the base is unchanged; unrelated changes on main do
-not alone invalidate the review. Review, green checks and scope approval never replace
-explicit permission to merge each PR.
+Independent review or advice is optional unless the owner requests it for the
+work. When used, identify it separately and record the revision and findings it
+covers. Do not describe implementer checks as independent review, and do not add
+an unrequested third-party approval gate.
+
+After a later change, review the affected content again and rerun only the checks
+justified by that change. Existing evidence can support unchanged content when
+its source and dependencies still match. Before merging, verify the current PR
+head and applicable checks; after merging, verify the delivered tree and any
+merge resolutions. Review is not a reason to repeat successful full validation
+for an informational status update.
+
+Review, validation and merge permission are separate. Routine integration into
+next may use the owner's standing authorisation once the required checks pass
+on the exact current head. Main-targeting promotions require approval for the
+specific PR. Repository protections still apply; never infer permission to bypass
+them from a review or a previous exception. Do not enable auto-merge or push
+changes directly to main or next.
 
 ### Completion handover
 

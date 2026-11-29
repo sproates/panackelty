@@ -51,6 +51,15 @@ class ActionPinsTest
     end
     assert_raises(RuntimeError) { ActionPins.maintenance(text, dirs + ['.github/actions/new']) }
   end
+  def test_product_fixture_workflows_use_shared_fail_closed_routing
+    %w[http-tls native-filesystem].each do |name|
+      text = File.read(".github/workflows/#{name}.yml")
+      assert_includes text, 'bash scripts/ci_scope.sh "$CI_BASE_SHA" "$CI_HEAD_SHA"'
+      assert_includes text, "needs.changes.result == 'success' && needs.changes.outputs.route == 'full'"
+      assert_includes text, 'case "$route" in docs|workflow|full) ;; *) exit 1 ;; esac'
+      assert_includes text, 'fetch-depth: 0'
+    end
+  end
   def test_publication_permissions_and_safeguards_remain_separate
     smoke = File.read('.github/workflows/action-pins.yml')
     refute_match(/pages: write|id-token: write|contents: write|actions\/deploy-pages@/, smoke)

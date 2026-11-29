@@ -25,7 +25,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      route: ${{ steps.scope.outputs.route }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select applicable fixture validation
+        id: scope
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          route=$(bash scripts/ci_scope.sh "$CI_BASE_SHA" "$CI_HEAD_SHA")
+          case "$route" in docs|workflow|full) ;; *) exit 1 ;; esac
+          echo "route=$route" >> "$GITHUB_OUTPUT"
+          printf 'Selected route: **%s**. Product fixtures run only for the full route; workflow-only changes use Check and Pinned action contracts.\n' "$route" >> "$GITHUB_STEP_SUMMARY"
   tls:
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'full'
     strategy:
       fail-fast: false
       matrix:

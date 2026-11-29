@@ -196,7 +196,19 @@ unchanged; this is not an alpha.17 release or website promotion.
 
 <a id="rm-173"></a> [RM#173: Programme acceptance and repository health](docs/roadmap/records/engineering-assurance-programme.md#rm-173) (E9, GI#734).
 
-**Next available roadmap identifier: RM#174.**
+<a id="rm-174"></a>
+
+**RM#174: Native-interface contracts (GI#577). Planned, alpha.17.**
+The owner selected this engineering follow-up on 29 November after E1–E9.
+The [inventory and proposed migration](docs/roadmap/records/native-contract-inventory.md)
+trace HTTP streaming across compiler declarations, the VM registry and lifecycle
+code. On 29 November the owner selected a shared Panackelty declaration module
+with a C emitter for the bounded HTTP proof. The alternatives remain documented.
+Implementation and proof acceptance remain pending.
+GI#577 stays open. RM#163 install/run usability remains planned. The completed
+E1–E9 programme retains its original scope.
+
+**Next available roadmap identifier: RM#175.**
 
 ## Example inventory preflight — 2026-10-20
 

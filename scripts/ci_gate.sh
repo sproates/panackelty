@@ -57,7 +57,11 @@ case "${CI_SCOPE_ROUTE-}" in
                     } ;;
                 *) echo 'unexpected event for next validation' >&2; exit 1 ;;
             esac
-            echo 'Next PR smoke passed, or post-merge smoke was deferred to nightly.'
+            if [ "${CI_EVENT_NAME-}" = pull_request ]; then
+                echo 'Next Linux PR smoke passed; full suites are deferred to Nightly packages.'
+            else
+                echo 'Next merge policy gate passed; smoke was not repeated and full suites are deferred to Nightly packages.'
+            fi
         else
             [ "${CI_VALIDATION_RESULT-}" = success ] || {
                 echo 'full validation did not succeed' >&2

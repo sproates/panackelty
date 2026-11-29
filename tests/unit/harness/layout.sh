@@ -152,7 +152,7 @@ for text in 'node --test tests/source_coverage/reader.test.cjs' \
     contains "$work/source-job" "$text"
 done
 absent .github/workflows/check.yml 'node scripts/source_coverage_baseline.cjs'
-contains .github/workflows/check.yml 'name: Source coverage policy tests'
+contains .github/workflows/check.yml 'name: Source coverage report-integrity checks'
 contains .github/workflows/check.yml 'tests/source_coverage/manifest.test.cjs'
 contains .github/workflows/check.yml 'tests/source_coverage/release_gate.test.cjs'
 contains .github/workflows/check.yml 'tests/source_coverage/route.test.cjs'

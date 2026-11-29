@@ -1,5 +1,5 @@
 #!/bin/sh
-# Keep the required Package check green while next distributions move to nightly.
+# Enforce the applicable package policy; success does not always mean a build ran.
 set -eu
 
 fail() {
@@ -17,7 +17,7 @@ case "${CI_SCOPE_ROUTE-}" in
             fail 'platform validation unexpectedly ran for a documentation route'
         [ "${CI_WORKFLOW_RESULT-}" = skipped ] || \
             fail 'workflow validation unexpectedly ran for a documentation route'
-        echo 'Documentation checks passed; package and platform validation are not applicable.' ;;
+        echo 'Package policy gate passed: documentation checks passed; package and platform validation are not applicable.' ;;
     workflow)
         [ "${CI_PACKAGE_BUILD_RESULT-}" = skipped ] || \
             fail 'package validation unexpectedly ran for a workflow-only route'
@@ -25,7 +25,7 @@ case "${CI_SCOPE_ROUTE-}" in
             fail 'platform validation unexpectedly ran for a workflow-only route'
         [ "${CI_WORKFLOW_RESULT-}" = success ] || \
             fail 'workflow configuration validation did not succeed'
-        echo 'Workflow syntax and repository contracts passed; package builds are not applicable.' ;;
+        echo 'Package policy gate passed: workflow syntax and repository contracts passed; package builds are not applicable.' ;;
     full)
         [ "${CI_WORKFLOW_RESULT-}" = skipped ] || \
             fail 'unexpected workflow validation outside the workflow-only route'
@@ -34,7 +34,7 @@ case "${CI_SCOPE_ROUTE-}" in
                 fail 'next package matrix must be deferred to nightly'
             [ "${CI_PLATFORM_SMOKE_RESULT-}" = skipped ] || \
                 fail 'next validation must not run a macOS compiler job'
-            echo 'Next PR smoke is Linux-only; full Linux/macOS validation and distribution builds are nightly.'
+            echo 'Package policy gate passed: no packages were built here; full Linux/macOS validation and distribution builds are deferred to Nightly packages.'
         else
             [ "${CI_PACKAGE_BUILD_RESULT-}" = success ] || \
                 fail 'full two-platform package validation did not succeed'

@@ -130,7 +130,7 @@ commit; route docs
 fixture
 mkdir docs
 printf '# New documentation\n' > docs/new.md
-commit; route docs
+commit; route full
 fixture
 git rm -q ROADMAP.md
 commit; route docs
@@ -162,11 +162,72 @@ for path in README.md SPEC.md VERSION CHANGELOG.md \
     printf '\nchange\n' >> "$path"
     commit; route full
 done
-# Markdown documentation in nested docs folders is covered by the same glob.
+# Unknown nested Markdown is not automatically informational.
 fixture
 mkdir -p docs/nested
 printf '# Nested documentation\n' > docs/nested/new.md
+commit; route full
+# Existing guide/spec links can move without changing normative prose or code.
+for path in docs/guides/TEST.md docs/reference/SPEC.md docs/design/CONTRACT.md; do
+    fixture
+    mkdir -p "$(dirname "$path")" docs/history
+    printf '# Old\n' > docs/history/old.md
+    printf '# New\n' > docs/history/new.md
+    printf 'See [evidence](../history/old.md).\n\n```panack\nprint(1)\n```\n' > "$path"
+    git add .; git commit -qm 'linked document baseline'; base=$(git rev-parse HEAD)
+    sed 's@history/old.md@history/new.md@' "$path" > "$work/edit"; mv "$work/edit" "$path"
+    commit; route docs
+    printf '\nChanged normative rule.\n' >> "$path"
+    commit; route full
+done
+# Changing code, even a link-shaped string inside a fence, stays full.
+fixture
+mkdir -p docs/guides docs/history
+printf '# Evidence\n' > docs/history/new.md
+printf '```panack\nprint("[x](../history/old.md)")\n```\n' > docs/guides/TEST.md
+git add .; git commit -qm 'code link baseline'; base=$(git rev-parse HEAD)
+sed 's@old.md@new.md@' docs/guides/TEST.md > "$work/edit"; mv "$work/edit" docs/guides/TEST.md
+commit; route full
+# Broken destinations, executable modes and hidden staged changes stay full.
+fixture
+mkdir -p docs/guides docs/history
+printf '# Evidence\n' > docs/history/new.md
+printf 'See [x](../history/old.md).\n' > docs/guides/TEST.md
+git add .; git commit -qm 'link baseline'; base=$(git rev-parse HEAD)
+printf 'See [x](../history/missing.md).\n' > docs/guides/TEST.md
+commit; route full
+printf 'See [x](../history/new.md).\n' > docs/guides/TEST.md
 commit; route docs
+chmod +x docs/guides/TEST.md
+commit; route full
+chmod -x docs/guides/TEST.md
+printf 'Changed semantics.\n' > docs/guides/TEST.md
+git add docs/guides/TEST.md
+printf 'See [x](../history/new.md).\n' > docs/guides/TEST.md
+actual=$(bash "$root/scripts/ci_scope.sh" --worktree "$base")
+[[ "$actual" == full ]] || fail 'staged semantic change hidden by working-tree links'
+# A working-tree-only link repair is safe even when the unchanged base/index
+# contains the broken old link. Specification link checks are not weakened.
+fixture
+mkdir -p docs/reference docs/history
+printf '# Target\n' > docs/history/new.md
+printf 'See [x](../history/old.md).\n' > docs/reference/SPEC.md
+git add .; git commit -qm 'broken baseline link'; base=$(git rev-parse HEAD)
+printf 'See [x](../history/new.md).\n' > docs/reference/SPEC.md
+actual=$(bash "$root/scripts/ci_scope.sh" --worktree "$base")
+[[ "$actual" == docs ]] || fail 'working-tree-only link repair'
+printf 'See [x](../history/missing.md).\n' > docs/reference/SPEC.md
+reject_docs 'missing local link: docs/reference/SPEC.md'
+# Only the known one-line benchmark header can change; its C body is preserved.
+fixture
+mkdir -p tests/benchmarks docs/history
+printf '# New\n' > docs/history/new.md
+printf '/* Opt-in operation benchmark; see docs/old.md. */\nint main(void) { return 0; }\n' > tests/benchmarks/vm_concat.c
+git add .; git commit -qm 'benchmark baseline'; base=$(git rev-parse HEAD)
+sed 's@docs/old.md@docs/history/new.md@' tests/benchmarks/vm_concat.c > "$work/edit"; mv "$work/edit" tests/benchmarks/vm_concat.c
+commit; route docs
+printf '\nint changed;\n' >> tests/benchmarks/vm_concat.c
+commit; route full
 # Reviewed process prose is not consumed by builds, packages or fixtures.
 for path in CONTRIBUTING.md SECURITY.md docs/ROADMAP_PROCESS.md RELEASE_POLICY.md \
     docs/SOURCE_COVERAGE_BASELINE.md .github/pull_request_template.md; do
@@ -586,3 +647,5 @@ done
 echo 'CI workflow routing and cancellation contracts passed.'
 sh tests/ci_partition.sh
 sh tests/ci_conformance.sh
+
+sh tests/ci_report.sh

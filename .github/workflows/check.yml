@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   source_policy_tests:
-    name: Source coverage policy tests
+    name: Source coverage report-integrity checks
     needs: changes
     if: needs.changes.result == 'success' && needs.changes.outputs.route == 'full' && !cancelled()
     runs-on: ubuntu-24.04
@@ -334,3 +334,26 @@ jobs:
           CI_SCOPE_ROUTE: ${{ needs.changes.outputs.route }}
           CI_SOURCE_POLICY_RESULT: ${{ needs.source_policy_tests.result }}
         run: node scripts/source_coverage_route.cjs --gate
+
+  validation_report:
+    name: Validation evidence summary
+    needs: [changes, workflow_validation, source_policy_tests, next_smoke, test_run, package_build, test, package]
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+      - name: Summarise executed, inapplicable and deferred validation
+        env:
+          CI_SCOPE_RESULT: ${{ needs.changes.result }}
+          CI_SCOPE_ROUTE: ${{ needs.changes.outputs.route }}
+          CI_NEXT_INTEGRATION: ${{ needs.changes.outputs.next_integration }}
+          CI_EVENT_NAME: ${{ github.event_name }}
+          CI_WORKFLOW_RESULT: ${{ needs.workflow_validation.result }}
+          CI_SOURCE_POLICY_RESULT: ${{ needs.source_policy_tests.result }}
+          CI_NEXT_SMOKE_RESULT: ${{ needs.next_smoke.result }}
+          CI_VALIDATION_RESULT: ${{ needs.test_run.result }}
+          CI_PACKAGE_BUILD_RESULT: ${{ needs.package_build.result }}
+          CI_TEST_GATE_RESULT: ${{ needs.test.result }}
+          CI_PACKAGE_GATE_RESULT: ${{ needs.package.result }}
+        run: sh scripts/ci_report.sh

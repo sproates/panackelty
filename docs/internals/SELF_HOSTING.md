@@ -10,7 +10,7 @@ Stages 2, 3 and 4 reproduce compiler SHA-256
 `1f6c6d0f867429b44e4c151dd6cede9e7bc647e7720c500e83def26e0454fd47`.
 The standard-library artifact remains
 `823a5f93fe2886a44b680cb09c1d634bdf6aa8fc0f5cdff57510cfe743eb8a0d`.
-See [the cache contract and measurements](../COMPILER_PERSISTENT_REUSE.md).
+See [the cache contract and measurements](COMPILER_PERSISTENT_REUSE.md).
 Final local `make check` passed in 551 seconds; integration remains pending.
 
 ## Package tool separation on next
@@ -297,7 +297,7 @@ and validation profile. The subsequent GI#180 delivery extends this foundation
 to the maintained checker-decision inventory, interactive source navigation and
 complete instruction origins. The separately compiled explorer is written in
 Panack; its terminal adapter supplies host input only. See the
-[current acceptance record](../COMPILER_UNDERSTANDING_ACCEPTANCE.md), including
+[current acceptance record](../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md), including
 the remaining GI#435 integration. Runtime value explanations are separate.
 
 The U2 deliveries refresh the v9 seed with complete frontend expression spans,
@@ -703,7 +703,7 @@ standard-library conformance output during seed regeneration.
 The declaration-invalidation follow-up regenerated the version-9 seed at
 `a4bd5a03be847e8523414726ea22f162c40a299b37387e4197c6c37a8da62752`.
 Stages 2–4 agree; the standard-library digest remains unchanged. Its final local
-check is recorded in `docs/COMPILER_PERSISTENT_REUSE.md`.
+check is recorded in `docs/internals/COMPILER_PERSISTENT_REUSE.md`.
 
 ## Alpha.16 async stdlib batch
 

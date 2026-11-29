@@ -106,7 +106,7 @@ decimal, rational, compound and opaque keys retain the existing scan. Index
 allocation failure also falls back to scanning. Updates create an unindexed
 value; aliases and older snapshots keep their own index until final release.
 The index does not change ordering, equality, bytecode or per-Value allocation
-size. See the [collection-index record](../../docs/VM_COLLECTION_INDEX_TRIAL.md)
+size. See the [collection-index record](../../docs/history/performance/VM_COLLECTION_INDEX_TRIAL.md)
 for supported domains, measured workloads and memory costs.
 
 Rational arithmetic uses normalized arbitrary-precision numerator/denominator
@@ -236,7 +236,7 @@ them at completion/destruction. The pointer table covers all eligible program
 constants; only used literals are constructed. Slots share existing derived
 instruction storage, and neither slots nor Values are serialized. Unverified
 native programs retain uncached construction. See the
-[literal reuse trial](../../docs/VM_LITERAL_REUSE_TRIAL.md) for memory trade-offs.
+[literal reuse trial](../../docs/history/performance/VM_LITERAL_REUSE_TRIAL.md) for memory trade-offs.
 
 ## Ownership and editing conventions
 

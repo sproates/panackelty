@@ -1,4 +1,4 @@
-/* Opt-in map/set lookup benchmark; see docs/VM_COLLECTION_INDEX_TRIAL.md. */
+/* Opt-in map/set lookup benchmark; see docs/history/performance/VM_COLLECTION_INDEX_TRIAL.md. */
 #ifdef NDEBUG
 #undef NDEBUG
 #endif

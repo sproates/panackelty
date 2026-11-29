@@ -1,32 +1,38 @@
-# Documentation
+# Panackelty documentation
 
-**Current native release: [0.1.0-alpha.15](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.15)**,
-using bytecode version 9. Begin with a guide; use reference pages for precise
-contracts. Design proposals and dated evidence are kept separate from user guides.
+Start here if you're learning Panackelty or looking for a specific feature.
+The current release is [alpha.16](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.16).
 
-| Section | What you will find |
+## Write your first program
+
+1. [Install Panackelty](guides/INSTALLATION.md).
+2. Follow the [language tour](guides/LANGUAGE_TOUR.md).
+3. Run an [example](../examples/README.md), or build an [HTTP service](guides/HTTP_PLAYBOOK.md).
+
+## Find what you need
+
+| I want to… | Read |
 | --- | --- |
-| [Guides](guides/README.md) | Installation, language tour, commands, async and HTTP |
-| [Reference](reference/README.md) | Language specification, inventory and coverage formats |
-| [Internals](internals/README.md) | Architecture, development and compiler bootstrap |
-| [Design](design/README.md) | Design decisions, proposed extensions and their limits |
-| [Releases](releases/README.md) | Support policy and release acceptance evidence |
-| [Roadmap](../ROADMAP.md) | Current direction and links to detailed planning records |
-| [History](history/README.md) | Dated investigations, assessments and recovery records |
+| Use the standard library | [Standard-library reference](reference/STANDARD_LIBRARY.md) and [API recipes](guides/API_RECIPES.md) |
+| Use anonymous functions, closures or shared state | [Callables and State](guides/CALLABLES_AND_STATE.md) |
+| Work with async I/O and resources | [Async guides](guides/README.md#async-programs) |
+| Understand a compiler decision | [Compiler explanations](guides/COMPILER_EXPLANATIONS.md) |
+| Define and validate domain types | [Validated domain types](guides/VALIDATED_DOMAIN_TYPES.md) |
+| Compile, run or check a project | [Toolchain guide](guides/TOOLCHAIN.md) and [incremental compilation](guides/INCREMENTAL_COMPILATION.md) |
+| Check exact language rules | [Language specification](reference/SPEC.md) |
+| Contribute to Panackelty | [Contribution guide](../CONTRIBUTING.md) and [development guide](internals/DEVELOPMENT.md) |
 
-## Code and examples
+## Project records
 
-- [Examples](../examples/README.md): runnable programs and package examples.
-- [Packages](../packages/README.md): HTTP client/server and static file service.
-- [Tools](../tools/README.md): commands built with Panackelty.
-- [Standard library](reference/STANDARD_LIBRARY.md): ordinary/async development APIs, with release boundaries stated.
-- [Standard-library source index](../src/stdlib/README.md): module ownership and implementation.
-- [Tests](../tests/README.md): contributor validation and regression evidence.
+[Next release status](NEXT_RELEASE_STATUS.md) gives the current delivery position.
+The [roadmap](../ROADMAP.md) records planned work.
 
-## Reading dated material
+[Internals](internals/README.md), [design records](design/README.md) and
+[release procedures](releases/README.md) are for contributors working on the
+implementation. Completed plans, experiments and acceptance evidence live in the
+[archive](history/README.md). You don't need to read those to use the language.
 
-Release notes and acceptance records describe a particular version. Old plans,
-measurements and migration records are retained as history; their references to
-“current”, “next” or unfinished delivery apply to the date in that record.
-For today's supported behavior, use the specification, package READMEs and current
-release notes. A proposed feature in a design document is not a released API.
+When adding documentation, put user instructions in guides, exact contracts in
+reference, and implementation detail in internals or design. Move completed plans
+and trial logs into an indexed archive collection, updating incoming links.
+Keep `NEXT_RELEASE_STATUS.md` at its stable path for current status.

@@ -190,12 +190,12 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   source snapshots and transitive import edges. The loader exposes
   `check_project_sources_reusing` with an explicit session-local snapshot;
   signatures, guards, global effects and final emission stay fresh. See the
-  [checked-module trial](../../docs/COMPILER_MODULE_REUSE_TRIAL.md).
+  [checked-module trial](../../docs/history/performance/COMPILER_MODULE_REUSE_TRIAL.md).
 - `compilation_cache.panack` owns the opt-in private local cache for successful
   check/compile/run artifacts. It fingerprints exact source snapshots, resolved
   project descriptors and toolchain bytes; hits skip checking/emission, never
   program execution. Tooling modes remain fresh. See the
-  [unchanged-compilation trial](../../docs/COMPILER_UNCHANGED_REUSE_TRIAL.md).
+  [unchanged-compilation trial](../../docs/history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md).
 - `module_cache.panack` persists encoded functions and compact effect facts for
   incremental builds, with conservative transitive keys and atomic publication.
   `body_cache_codec.panack` uses separate bounded formats for code records and
@@ -203,7 +203,7 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   function ownership/names and canonical encoded bytes. The body reader retains
   shared-type/depth/expansion bounds. Invalid entries fall back to fresh work.
   The VM format is unchanged. See
-  [persistent reuse](../../docs/COMPILER_PERSISTENT_REUSE.md).
+  [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md).
 - `module_emission.panack` lowers fully identity-checked bodies and canonical
   function/type/variant identities to deterministic private names. Entry `main`
   remains the launch point; imported `main` functions are internalized. The
@@ -439,13 +439,13 @@ before integration. These quick inventory/policy checks are separate from
 encoded-function cache. Ordered call/await checks and transitive permissions are
 rechecked against current signatures without restoring checked body trees. The
 rich checker remains the explanation/source-map path and differential oracle.
-See the [cache trial](../../docs/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
+See the [cache trial](../../docs/history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
 
 Standalone incremental commands can validate a successful source-input ledger
 before invoking the loader. `compilation_cache.panack` rereads bounded source and
 toolchain bytes and verifies the existing whole-artifact key; a miss returns to
 normal loading. Package confinement and rich tooling retain their current paths.
-See [persistent reuse](../../docs/COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
+See [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
 
 After a standalone input-key miss, `module_summaries.panack` supplies declaration
 projections for exact unchanged sources. `module_cache.panack` validates and stores
@@ -453,7 +453,7 @@ their private bounded encoding. The loader marks missing bodies explicitly, reta
 loader diagnostics and implicit validation imports, and restores complete parsing
 before checking any module without reusable compiled code. Error fallback restarts
 full discovery. Package and rich-tooling entry points keep full loading. See the
-[summary contract](../../docs/COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
+[summary contract](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
 
 The async stdlib module paths use the existing logical-import hierarchy. The
 parser allows the reserved `async` token as a path segment. Closed primitive

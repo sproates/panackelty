@@ -1,4 +1,4 @@
-/* Opt-in operation benchmark; see docs/VM_CONCAT_TRIAL.md. */
+/* Opt-in operation benchmark; see docs/history/performance/VM_CONCAT_TRIAL.md. */
 #ifdef NDEBUG
 #undef NDEBUG
 #endif

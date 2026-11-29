@@ -233,7 +233,7 @@ mandatory. Detailed implementation evidence belongs in #187.
 **RM#9: Compiler understanding programme** · [GI#180: Compiler understanding programme](https://github.com/sproates/panackelty/issues/180).
 
 **Alpha.15 completion on merge.** GI#134 Compiler explanations and GI#173
-Compilation provenance meet the [final integration criteria](../../COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration).
+Compilation provenance meet the [final integration criteria](../../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration).
 GI#172 Runtime value provenance, GI#174 Counterfactual compilation and GI#175
 Semantic change prediction retain their separate scopes. The register below
 records the earlier investigation and alpha.14 planning.

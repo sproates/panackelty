@@ -1,10 +1,11 @@
 # Explicitly informational files. README.md is eligible only when its changes
 # are confined to a marked positioning or coverage-publication block; other
-# README edits retain package validation.
+# README edits retain package validation unless the narrow link-only comparison passes.
 ci_informational_doc() {
     case "$1" in
-        docs/reference/SPEC.md|docs/guides/*.md) return 1 ;;
-        LICENSE|README.md|ROADMAP.md|ARCHITECTURE.md|SELF_HOSTING.md|RELEASE_POLICY.md|docs/internals/ARCHITECTURE.md|docs/internals/SELF_HOSTING.md|docs/releases/RELEASE_POLICY.md|docs/*.md|tests/README.md|tests/COVERAGE.md|tests/VALIDATION_PROFILE.md|CONTRIBUTING.md|SECURITY.md|docs/roadmap/ROADMAP_PROCESS.md|.github/pull_request_template.md) return 0 ;;
+        docs/reference/README.md|docs/guides/README.md|docs/design/README.md) return 0 ;;
+        docs/reference/*.md|docs/guides/*.md|docs/design/*.md) return 1 ;;
+        LICENSE|README.md|ROADMAP.md|ARCHITECTURE.md|SELF_HOSTING.md|RELEASE_POLICY.md|docs/internals/ARCHITECTURE.md|docs/internals/SELF_HOSTING.md|docs/releases/RELEASE_POLICY.md|docs/README.md|docs/NEXT_RELEASE_STATUS.md|docs/CONTRIBUTOR_CODING_STANDARD.md|docs/MODULE_PACKAGE_DESIGN.md|docs/SOURCE_COVERAGE_BASELINE.md|docs/ROADMAP_PROCESS.md|docs/internals/*.md|docs/history/*.md|docs/roadmap/*.md|docs/releases/*.md|docs/assets/README.md|tests/README.md|tests/COVERAGE.md|tests/VALIDATION_PROFILE.md|CONTRIBUTING.md|SECURITY.md|docs/roadmap/ROADMAP_PROCESS.md|.github/pull_request_template.md) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -95,4 +96,95 @@ ci_readme_informational_only() {
     fi
     rm -rf "$temporary"
     return 0
+}
+
+# Existing docs may change local Markdown destinations without changing their
+# prose or examples. Existing benchmark headers may update their document path.
+# New files, inline/fenced code, unknown inputs and staged reversals fail closed.
+ci_doc_links_only() {
+    local base=$1 head=$2 path=$3 mode=${4-commit} kind temporary current revision
+    if [[ "$path" != README.md ]] && ci_informational_doc "$path"; then return 1; fi
+    case "$path" in
+        README.md|bootstrap/README.md|docs/guides/*.md|docs/reference/*.md|docs/design/*.md|docs/internals/*.md|src/compiler/README.md|src/stdlib/README.md|src/vm/README.md|src/vm/VALUE_MODEL.md) kind=markdown ;;
+        tests/benchmarks/vm_concat.c|tests/benchmarks/vm_collection_lookup.c) kind=comment ;;
+        *) return 1 ;;
+    esac
+    temporary=$(mktemp -d) || return 1
+    if ! git show "$base:$path" > "$temporary/base" 2>/dev/null; then
+        rm -rf "$temporary"; return 1
+    fi
+    if [[ "$mode" == worktree ]]; then
+        if ! git show ":$path" > "$temporary/index" 2>/dev/null ||
+           ! cp "$path" "$temporary/worktree"; then
+            rm -rf "$temporary"; return 1
+        fi
+        current='base index worktree'
+    else
+        if ! git show "$head:$path" > "$temporary/head" 2>/dev/null; then
+            rm -rf "$temporary"; return 1
+        fi
+        current='base head'
+    fi
+    for current in $current; do
+        # Do not normalise binary data or silently repair a missing final newline.
+        LC_ALL=C tr -d '\000' < "$temporary/$current" > "$temporary/text"
+        if ! cmp -s "$temporary/text" "$temporary/$current" ||
+           [[ $(tail -c 1 "$temporary/$current" | od -An -tu1 | tr -d ' ') != 10 ]] ||
+           ! awk -v kind="$kind" -f "$script_dir/ci_doc_links.awk" "$temporary/$current" > "$temporary/$current.normal"; then
+            rm -rf "$temporary"; return 1
+        fi
+        if [[ "$current" != base ]] && ! cmp -s "$temporary/base" "$temporary/$current"; then
+            revision=$current
+            [[ "$current" == head ]] && revision=$head
+            if ! ci_doc_link_targets_valid "$temporary/$current" "$path" "$revision" "$kind"; then
+                rm -rf "$temporary"; return 1
+            fi
+        fi
+        if ! cmp -s "$temporary/base.normal" "$temporary/$current.normal"; then
+            rm -rf "$temporary"; return 1
+        fi
+    done
+    rm -rf "$temporary"
+    return 0
+}
+
+ci_doc_link_targets_valid() {
+    local text=$1 path=$2 revision=$3 kind=$4 target resolved entry
+    local links
+    links=$(mktemp) || return 1
+    if [[ "$kind" == comment ]]; then
+        sed -n '1s@^.*see \(docs/[A-Za-z0-9_/-]*\.md\)\. \*/$@\1@p' "$text" > "$links"
+    else
+        awk -f "$script_dir/doc_links.awk" "$text" > "$links" || { rm -f "$links"; return 1; }
+    fi
+    while IFS= read -r target; do
+        case "$target" in \#*|https://*|http://*|mailto:*) continue ;; esac
+        target=${target%%#*}
+        [[ -n "$target" ]] || continue
+        [[ "$path" == */* && "$kind" != comment ]] && target="${path%/*}/$target"
+        if ! resolved=$(printf '%s\n' "$target" | awk '
+            { n=split($0,a,"/"); top=0;
+              for(i=1;i<=n;i++) {
+                if(a[i]=="" || a[i]==".") continue;
+                if(a[i]=="..") { if(!top) exit 1; top--; }
+                else stack[++top]=a[i];
+              }
+              for(i=1;i<=top;i++) printf "%s%s",(i==1?"":"/"),stack[i]; print "";
+            }'); then rm -f "$links"; return 1; fi
+        if [[ "$revision" == worktree ]]; then
+            [[ -f "$resolved" && ! -L "$resolved" ]] || { rm -f "$links"; return 1; }
+        elif [[ "$revision" == index ]]; then
+            entry=$(git --literal-pathspecs ls-files --stage -- "$resolved")
+            [[ "$entry" == '100644 '* ]] || { rm -f "$links"; return 1; }
+        else
+            entry=$(git --literal-pathspecs ls-tree "$revision" -- "$resolved")
+            [[ "$entry" == '100644 '* ]] || { rm -f "$links"; return 1; }
+        fi
+    done < "$links"
+    rm -f "$links"
+}
+
+# Link validation is broader than permission to skip product validation.
+ci_link_checked_doc() {
+    case "$1" in docs/*.md) return 0 ;; *) ci_informational_doc "$1" ;; esac
 }

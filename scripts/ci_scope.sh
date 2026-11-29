@@ -16,7 +16,7 @@ ci_static_validation_path() {
         .github/workflows/*.yml|.github/workflows/*.yaml|\
         .github/actions/upload-with-diagnostics/action.yml|.github/actions/artifact-network/action.yml|\
         .github/actions/artifact-network/index.cjs|.github/actions/artifact-network/index.test.cjs|\
-        scripts/ci_scope.sh|scripts/validate_change.sh|scripts/ci_gate.sh|scripts/ci_package_gate.sh|\
+        scripts/ci_report.sh|scripts/ci_doc_links.awk|tests/ci_report.sh|scripts/ci_scope.sh|scripts/validate_change.sh|scripts/ci_gate.sh|scripts/ci_package_gate.sh|\
         scripts/ci_next_integration.sh|scripts/source_coverage_route.cjs|scripts/release_source_coverage.cjs|\
         scripts/validation_components.sh|scripts/ci_docs.sh|scripts/check_docs.sh|\
         tests/ci_scope.sh|tests/ci_partition.sh|tests/ci_conformance.sh|\
@@ -79,6 +79,8 @@ position_mode=commit
 [[ "$worktree" == 1 ]] && position_mode=worktree
 while IFS= read -r -d '' path; do
     if [[ "$path" == README.md ]] && ci_readme_informational_only "$base" "$head" "$position_mode"; then
+        component=documentation
+    elif ci_doc_links_only "$base" "$head" "$path" "$position_mode"; then
         component=documentation
     elif ci_static_validation_path "$path"; then
         # CI definitions and their narrow routing-contract suite do not change

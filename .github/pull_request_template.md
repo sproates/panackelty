@@ -2,9 +2,19 @@
 
 Describe the problem, resulting behaviour and relevant validation evidence.
 
+## Review evidence
+
+<!-- Self-review is required. Independent advice is optional unless requested by
+ the owner; label it separately. See docs/roadmap/ROADMAP_PROCESS.md#independent-review.
+ Reuse evidence for unchanged content; do not rerun a full suite just for this section. -->
+
+- Reviewed commit/tree and self-review findings/resolutions:
+- Checks actually run and remaining limitations:
+- Independent advice, only if requested or provided:
+
 ## Performance impact
 
-<!-- Follow docs/ROADMAP_PROCESS.md#performance-impact-and-regression-decisions.
+<!-- Follow docs/roadmap/ROADMAP_PROCESS.md#performance-impact-and-regression-decisions.
 Keep evidence proportionate; do not rerun the whole suite just for this section.
 A warning or issue link alone does not dispose of a known regression. -->
 
@@ -14,12 +24,13 @@ A warning or issue link alone does not dispose of a known regression. -->
 
 ## Task completion
 
-<!-- Follow docs/ROADMAP_PROCESS.md#completion-handover. Choose the actual
+<!-- Follow docs/roadmap/ROADMAP_PROCESS.md#completion-handover. Choose the actual
 outcome: final delivery, intermediate slice, or post-merge verification pending.
 For final delivery, include the roadmap's Done summary in this PR and use
 Closes #... below. Otherwise use Refs #... and state the exact remaining work.
 For post-merge checks, identify who will perform them. Say when no issue applies.
-Merging still requires explicit user approval. -->
+Main-targeting merges require approval for the specific PR. Next integration may
+use standing owner authorisation once required checks pass on the exact head. -->
 
 - Outcome and roadmap entry:
 - Issue linkage:
@@ -27,7 +38,7 @@ Merging still requires explicit user approval. -->
 
 ## Website impact
 
-<!-- Follow docs/ROADMAP_PROCESS.md#website-impact-and-follow-ups. Assess core
+<!-- Follow docs/roadmap/ROADMAP_PROCESS.md#website-impact-and-follow-ups. Assess core
 changes and releases against the versions the site actually offers. Record a
 concrete follow-up in ROADMAP.md in this PR when needed; recording it does not
 start or schedule the website update. -->

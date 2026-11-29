@@ -455,3 +455,44 @@ bootstrap, installation/package and quick-start checks. Coverage ran concurrentl
 so the timing is not a controlled speed comparison. Coverage policy regression,
 documentation and whitespace checks pass. The specification and public quick-start
 were reviewed; their language, API and installation claims remain unchanged.
+
+## Bounded filesystem migration, 29 November 2026
+
+Six existing contracts now share declarations: ordinary and async chunk reads,
+atomic writes and confined symlink reads. This takes the maintained table to 57.
+The schema keeps the existing Path, Bytes, Nat, Unit and HostError types.
+Canonical wrapper ownership, filesystem callbacks and async dispatch are unchanged.
+All 209 VM registration rows retain identical fields.
+
+The remaining filesystem families need a separate assessment: some admit multiple
+authorised wrappers or return compound values. This slice does not expand the
+schema to accommodate them. Runtime confinement, bounds, atomic publication,
+errors and cancellation remain in their existing implementations.
+
+The contract suite passes 75 assertions, including wrong-callback and
+wrong-scheduler rejection. Six ordinary/async general, confined and error-fixture
+artifacts are byte-identical to baseline, pass both verifiers and execute their
+assertions. Five invalid-use cases retain identical diagnostics. Unchanged-program
+native artifact oracles pass. Full local validation passed in 834 seconds; the
+implementation PR records exact-commit integration acceptance.
+
+This is an intermediate GI#577 slice. Public APIs, language semantics and bytecode
+v9 are unchanged. No website update is needed because published API and release
+claims are unaffected.
+
+Coverage integrity retains 107 measured files, 79 assertion sessions and 122
+executions. Only exclusion line numbers move in module_bodies.panack and
+native_registry.panack; every identity and reason is unchanged. The reviewed
+policy hash is
+`6feb48837093980ee825271eb4969c5f7efca3c36293e534b9b2a7900c0e03b7`.
+This is local candidate evidence, not a published coverage update.
+
+The refreshed seed is 3,309 bytes smaller, at 1,486,799 bytes. Unchanged application
+artifacts and runtime implementations support no runtime performance impact; no
+speedup is claimed. Compiler validation timing is recorded with the final run.
+
+Final local `make check` passed in **834 seconds**, including unit, functional,
+bootstrap, installation/package and quick-start checks. Coverage ran concurrently,
+so this is not a controlled speed comparison. Policy regression and documentation
+checks pass. The specification and public quick-start remain accurate because
+this migration changes declaration ownership, not language or public API behaviour.

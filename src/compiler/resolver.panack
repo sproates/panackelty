@@ -74,7 +74,7 @@ pub pure is_builtin(name: Str): Bool {
     (name == "fs_create_directory" || name == "fs_create_directory_async") ||
     (name == "fs_remove_file" || name == "fs_remove_file_async") ||
     (name == "fs_remove_directory" || name == "fs_remove_directory_async") ||
-    (name == "sha256_hash" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) ||
+    (name == "sha256_hash" || native_known(name) || (name == "fs_temp_file" || name == "fs_temp_file_async")) ||
     (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
     name == "host_decode_utf8" ||
     name == "console_input" || name == "console_output" || name == "host_sleep" ||
@@ -599,7 +599,7 @@ pub pure resolve_source(source: Str): Str {
 // Shared closed async-service classification for source and bytecode validation.
 pub pure is_async_builtin(name: Str): Bool {
   name == "state_create_async" || name == "state_read_async" || name == "state_update_async" ||
-  native_async(name) || name == "fs_read_link_async" || name == "fs_read_chunk_async" || name == "fs_atomic_write_async" || name == "fs_metadata_async" ||
+  native_async(name) || name == "fs_metadata_async" ||
     name == "fs_read_async" ||
     name == "fs_write_async" ||
     name == "fs_list_async" ||

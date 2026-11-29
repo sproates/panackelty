@@ -2210,8 +2210,9 @@ boundary, releasing reservations on every unwind. See the
 
 The compiler's `native_contracts.panack` is a trusted leaf declaration module
 shared by source checking and `native_registry.panack`, a build-time C emitter.
-The nine HTTP-streaming, 21 directory-staging and 21 digest/gzip resource rows in
-`src/vm/native_registry.inc` are derived from it. The emitter recognises their
+The nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource and six
+bounded filesystem rows in `src/vm/native_registry.inc` are derived from it.
+The emitter recognises their
 existing nominal types and distinguishes HTTP, filesystem and CPU-resource
 dispatch. Pure one-shot hashing remains outside this Result-returning schema.
 A clean VM uses the checked-in include; regeneration then uses that VM and the

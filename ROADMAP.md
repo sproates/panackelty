@@ -198,7 +198,7 @@ unchanged; this is not an alpha.17 release or website promotion.
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts (GI#577). HTTP, staging and digest/gzip resources delivered; broader migration planned for alpha.17.**
+**RM#174: Native-interface contracts (GI#577). HTTP, staging, digest/gzip and bounded filesystem declarations delivered; broader migration planned for alpha.17.**
 The owner selected this engineering follow-up on 29 November after E1–E9.
 The [inventory and proposed migration](docs/roadmap/records/native-contract-inventory.md)
 trace HTTP streaming across compiler declarations, the VM registry and lifecycle
@@ -212,7 +212,10 @@ directory-staging declarations, with full local validation (826s), 43 contract
 assertions and retained coverage integrity. Remaining registry families stay
 outside this batch. The digest/gzip batch adds 21 shared resource operations, with 67 contract
 assertions and full local validation (826s); pure hashing remains for the
-pure-operation assessment.
+pure-operation assessment. The next batch shares six ordinary/async chunk-read,
+atomic-write and confined-link-read declarations. Focused parity and contract
+checks pass; full local validation passed in 834 seconds. The implementation PR
+records exact-commit integration acceptance.
 GI#577 stays open. RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.
 

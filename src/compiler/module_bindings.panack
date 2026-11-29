@@ -427,8 +427,6 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "state/async.panack" && name == "state_" + owner.name + "_async" &&
       (owner.name == "create" || owner.name == "read" || owner.name == "update")) ||
     (owner.module.path == "filesystem/async.panack" && owner.name == "metadata" && name == "fs_metadata_async") ||
-    (owner.module.path == "filesystem/async.panack" && owner.name == "read_chunk" && name == "fs_read_chunk_async") ||
-    (owner.module.path == "filesystem/async.panack" && owner.name == "write_atomic" && name == "fs_atomic_write_async") ||
     (owner.module.path == "filesystem/async.panack" && owner.name == "read" && name == "fs_read_async") ||
     (owner.module.path == "filesystem/async.panack" && owner.name == "write" && name == "fs_write_async") ||
     (owner.module.path == "filesystem/async.panack" && owner.name == "list_directory" && name == "fs_list_async") ||
@@ -469,8 +467,6 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "process/async.panack" && owner.name == "run" && (name == "process_run_async" || name == "process_run_isolated_async")) ||
     (owner.module.path == "process/legacy.panack" && owner.name == "run_isolated" && name == "process_run_isolated") ||
     (owner.module.path == "filesystem/confined.panack" && owner.name == "root_identity" && name == "fs_root_identity") ||
-    (owner.module.path == "filesystem/confined/async.panack" && owner.name == "read_link" && name == "fs_read_link_async") ||
-    (owner.module.path == "bounded_filesystem.panack" && owner.name == "read_link" && name == "fs_read_link") ||
     (owner.module.path == "process/legacy.panack" && owner.name == "run" && (name == "process_run")) ||
     (owner.module.path == "http_transport.panack" && owner.name == "exchange" && (name == "http_transport_exchange")) ||
     (owner.module.path == "async_filesystem.panack" && owner.name == "read_beneath" && (name == "fs_read_beneath_async")) ||
@@ -503,8 +499,6 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "filesystem.panack" && owner.name == "create_directory" && (name == "fs_create_directory")) ||
     (owner.module.path == "filesystem.panack" && owner.name == "temp_directory" && (name == "fs_temp_directory")) ||
     (owner.module.path == "digest/sha256.panack" && owner.name == "hash" && name == "sha256_hash") ||
-    (owner.module.path == "bounded_filesystem.panack" && owner.name == "read_chunk" && name == "fs_read_chunk") ||
-    (owner.module.path == "bounded_filesystem.panack" && owner.name == "atomic_write" && name == "fs_atomic_write") ||
     (owner.module.path == "filesystem.panack" && owner.name == "temp_file" && (name == "fs_temp_file")) ||
     (owner.module.path == "core.panack" && owner.name == "$owned$Path$join" && (name == "path_append")) ||
     (owner.module.path == "core.panack" && owner.name == "$owned$Path$to_text" && (name == "path_to_text")) ||
@@ -541,7 +535,7 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     (identity.path == "state.panack" && (name == "state_create" || name == "state_read" || name == "state_update")) ||
     (identity.path == "state/async.panack" && (name == "state_create_async" || name == "state_read_async" || name == "state_update_async")) ||
     (identity.path == "filesystem/async.panack" && name == "fs_metadata_async") ||
-    (identity.path == "filesystem/async.panack" && (name == "fs_read_chunk_async" || name == "fs_atomic_write_async" || name == "fs_read_async")) ||
+    (identity.path == "filesystem/async.panack" && name == "fs_read_async") ||
     (identity.path == "filesystem/async.panack" && name == "fs_write_async") ||
     (identity.path == "filesystem/async.panack" && name == "fs_list_async") ||
     (identity.path == "filesystem/async.panack" && name == "fs_remove_file_async") ||
@@ -576,8 +570,6 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     (identity.path == "testing_async.panack" && (name == "async_fake_read")) ||
     (identity.path == "digest/sha256.panack" && name == "sha256_hash") ||
     (identity.path == "filesystem/confined.panack" && name == "fs_root_identity") ||
-    (identity.path == "filesystem/confined/async.panack" && name == "fs_read_link_async") ||
-    (identity.path == "bounded_filesystem.panack" && (name == "fs_read_link" || name == "fs_read_chunk" || name == "fs_atomic_write")) ||
     (identity.path == "filesystem.panack" && (name == "fs_create_directory" || name == "fs_list" || name == "fs_metadata" || name == "fs_read" || name == "fs_remove_directory" || name == "fs_remove_file" || name == "fs_temp_directory" || name == "fs_temp_file" || name == "fs_write")) ||
     (identity.path == "core.panack" && (name == "http_bytes_slice" || name == "duration_from_seconds" || name == "duration_nanoseconds" || name == "path_absolute" || name == "path_append" || name == "path_directory" || name == "path_display" || name == "path_filename" || name == "path_native_bytes" || name == "path_to_text")) ||
     (identity.path == "compiler_paths.panack" && (name == "path_is_absolute" || name == "path_join" || name == "path_parent" || name == "path_resolve" || name == "path_suffix" || name == "path_with_suffix")) ||

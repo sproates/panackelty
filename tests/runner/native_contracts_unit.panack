@@ -71,7 +71,13 @@ main(): Void {
     Expected("gzip_decoder_close_async", ["GzipDecoder"], "Unit", "compression/gzip/async.panack", "close", true),
     Expected("gzip_open", ["Nat"], "Nat", "gzip.panack", "open", false),
     Expected("gzip_step", ["Nat", "Bytes", "Bool"], "GzipChunk", "gzip.panack", "step", false),
-    Expected("gzip_close", ["Nat"], "Unit", "gzip.panack", "close", false)
+    Expected("gzip_close", ["Nat"], "Unit", "gzip.panack", "close", false),
+    Expected("fs_read_chunk", ["Path", "Nat", "Nat"], "Bytes", "bounded_filesystem.panack", "read_chunk", false),
+    Expected("fs_read_chunk_async", ["Path", "Nat", "Nat"], "Bytes", "filesystem/async.panack", "read_chunk", true),
+    Expected("fs_atomic_write", ["Path", "Bytes"], "Unit", "bounded_filesystem.panack", "atomic_write", false),
+    Expected("fs_atomic_write_async", ["Path", "Bytes"], "Unit", "filesystem/async.panack", "write_atomic", true),
+    Expected("fs_read_link", ["Path", "Path"], "Bytes", "bounded_filesystem.panack", "read_link", false),
+    Expected("fs_read_link_async", ["Path", "Path"], "Bytes", "filesystem/confined/async.panack", "read_link", true)
   ]
   mut results: [testing.TestResult] = []
   for expected in cases {
@@ -89,7 +95,7 @@ main(): Void {
   }
   contracts = native_contracts()
   first = contracts[0]
-  results = results.append(testing.expect("closed inventory", contracts.len() == 51 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 57 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
     !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_hash") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_read"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
@@ -129,5 +135,18 @@ main(): Void {
   wrong_resource = NativeContract(decoder.name, decoder.inputs, decoder.value, decoder.error, false,
     decoder.owner_module, decoder.owner_function, "digest_resource_call", decoder.dispatch, decoder.lifecycle, decoder.platform)
   results = results.append(testing.expect("gzip cannot use digest callback", validate_contracts([wrong_resource]) == "invalid ordinary native dispatch", "resource callback mismatch accepted"))
+  bounded = contracts[51]
+  bad_filesystem_callback = NativeContract(bounded.name, bounded.inputs, bounded.value,
+    bounded.error, false, bounded.owner_module, bounded.owner_function,
+    "host_capability_call", bounded.dispatch, bounded.lifecycle, bounded.platform)
+  results = results.append(testing.expect("bounded filesystem callback preserved",
+    validate_contracts([bad_filesystem_callback]) == "invalid ordinary native dispatch",
+    "wrong filesystem implementation accepted"))
+  bounded_async = contracts[52]
+  bad_filesystem_scheduler = replacement(bounded_async, bounded_async.name,
+    bounded_async.inputs, bounded_async.owner_module, true, "BUILTIN_CPU_RESOURCE_ASYNC")
+  results = results.append(testing.expect("bounded filesystem scheduler preserved",
+    validate_contracts([bad_filesystem_scheduler]) == "invalid async native dispatch",
+    "wrong filesystem scheduler accepted"))
   if testing.report(results) > 0 { host.exit(1) }
 }

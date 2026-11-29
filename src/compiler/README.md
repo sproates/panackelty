@@ -472,16 +472,20 @@ ordinary clock/environment calls in async functions point to these imports.
 
 ## Shared native declarations
 
-`native_contracts.panack` owns 51 fixed contracts: nine HTTP-streaming,
-21 directory-staging and 21 digest/gzip resource operations. Each records inputs,
-Result payload/error, ordinary or async host effect, canonical stdlib wrapper,
+`native_contracts.panack` owns 57 fixed contracts: nine HTTP-streaming,
+21 directory-staging, 21 digest/gzip resource and six bounded filesystem
+operations. Each records inputs, Result payload/error, ordinary or async host
+effect, canonical stdlib wrapper,
 C callback/dispatch, lifecycle and platform family. Resolver, checker, purity,
 bindings and body checking query this leaf module. Their toolchain-package checks
 still protect source ownership; applications cannot declare a native operation.
 
 `native_registry.panack` validates these trusted declarations and emits the C
 registry include. Run `make native-registry-write` after editing them; the target
-rebuilds the VM after emission. Rebuild the compiler and refresh the seed. `make native-registry-check` rejects
+rebuilds the VM after emission. When moving existing handwritten rows, generate
+the replacement include with the previously registered VM before deleting those
+rows, so the emitter retains the operations it needs. Rebuild the compiler and
+refresh the seed. `make native-registry-check` rejects
 stale output and residual duplicated declarations. The checked-in C include lets
 a clean native VM build run before the seed-built emitter is available.
 

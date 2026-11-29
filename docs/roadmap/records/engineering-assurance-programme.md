@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1 and E2 are accepted; E3 is in progress. E4–E9 have not started.
+repository settings changes. E1–E3 are accepted; E4 is in progress. E5–E9 have not started.
 
 ## What finished means
 
@@ -22,8 +22,8 @@ exhaustive correctness. Coverage percentages remain informational.
 ## Ordered work register
 
 Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
-E3 is **in progress (0 accepted points)**; E4–E9 are planned. Accepted contribution is
-**10/100 points**. Weights reflect relative implementation, verification and
+E3 is **accepted (100%, 10 points)**; E4 is **in progress (0 accepted points)**;
+E5–E9 are planned. Accepted contribution is **20/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -193,8 +193,23 @@ independent advice and branch-specific merge permission agree with the active
 workflow. No private tooling change, new approval gate or full suite was needed.
 E2 acceptance is complete.
 
-E3: the finite page/mechanism checklist and reader walkthrough are recorded in
-[GI#728](https://github.com/sproates/panackelty/issues/728). Coverage guidance,
-release completion, layout and status navigation are being reconciled. Licence
-text and separate photograph attribution are preserved. Integration and published
-verification remain pending.
+E3, 29 November 2026: next PR #741 (`428e2c5`) and main PR #742 (`1713898`)
+merged after focused CI runs 46272832542 and 46272836993. The finite page
+checklist and reader walkthrough are recorded in GI#728. Current coverage,
+release, layout and status instructions agree; historical bootstrap evidence is
+labelled. GitHub now identifies the published licence as MIT, with the grant
+text and separate photograph attribution preserved. No protection bypass or
+full compiler validation was needed. E3 acceptance is complete.
+
+E4 is in progress: expose execution, inapplicability and nightly deferral in CI
+summaries; retain stable gate names/protection; safely distinguish link-only
+corrections from product and normative/example changes. Coverage integrity
+remains distinct from coverage percentages.
+
+E4 candidate: focused routing, result-gate, workflow/layout and report-integrity
+checks pass locally. Link-only comparisons preserve prose/code, validate targets
+and reject staged semantic changes; unknown Markdown no longer receives an
+automatic exemption. The Check and nightly summaries distinguish execution
+from inapplicability and deferral. Stable gate names/settings are unchanged.
+No collection or coverage measurement changed. Hosted summary verification and
+integration remain pending.

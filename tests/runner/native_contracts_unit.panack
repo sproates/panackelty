@@ -50,7 +50,28 @@ main(): Void {
     Expected("fs_stage_write", ["Nat", "Path", "Bytes", "Nat"], "Unit", "filesystem_stage.panack", "write", false),
     Expected("fs_stage_symlink", ["Nat", "Path", "Path"], "Unit", "filesystem_stage.panack", "symlink", false),
     Expected("fs_stage_publish", ["Nat", "Path", "Bool"], "Unit", "filesystem_stage.panack", "publish", false),
-    Expected("fs_stage_close", ["Nat"], "Unit", "filesystem_stage.panack", "close", false)
+    Expected("fs_stage_close", ["Nat"], "Unit", "filesystem_stage.panack", "close", false),
+    Expected("digest_sha256_open", [], "Nat", "digest.panack", "sha256_open", false),
+    Expected("digest_update", ["Nat", "Bytes"], "Unit", "digest.panack", "update", false),
+    Expected("digest_finish", ["Nat"], "Bytes", "digest.panack", "finish", false),
+    Expected("digest_close", ["Nat"], "Unit", "digest.panack", "close", false),
+    Expected("sha256_create", [], "Sha256Context", "digest/sha256.panack", "create", false),
+    Expected("sha256_create_async", [], "Sha256Context", "digest/sha256/async.panack", "create", true),
+    Expected("sha256_update", ["Sha256Context", "Bytes"], "Unit", "digest/sha256.panack", "update", false),
+    Expected("sha256_update_async", ["Sha256Context", "Bytes"], "Unit", "digest/sha256/async.panack", "update", true),
+    Expected("sha256_finish", ["Sha256Context"], "Bytes", "digest/sha256.panack", "finish", false),
+    Expected("sha256_finish_async", ["Sha256Context"], "Bytes", "digest/sha256/async.panack", "finish", true),
+    Expected("sha256_close", ["Sha256Context"], "Unit", "digest/sha256.panack", "close", false),
+    Expected("sha256_close_async", ["Sha256Context"], "Unit", "digest/sha256/async.panack", "close", true),
+    Expected("gzip_decoder_create", ["Nat"], "GzipDecoder", "compression/gzip.panack", "create_decoder", false),
+    Expected("gzip_decoder_create_async", ["Nat"], "GzipDecoder", "compression/gzip/async.panack", "create_decoder", true),
+    Expected("gzip_decoder_decode", ["GzipDecoder", "Bytes", "Bool"], "GzipChunk", "compression/gzip.panack", "decode_chunk", false),
+    Expected("gzip_decoder_decode_async", ["GzipDecoder", "Bytes", "Bool"], "GzipChunk", "compression/gzip/async.panack", "decode_chunk", true),
+    Expected("gzip_decoder_close", ["GzipDecoder"], "Unit", "compression/gzip.panack", "close", false),
+    Expected("gzip_decoder_close_async", ["GzipDecoder"], "Unit", "compression/gzip/async.panack", "close", true),
+    Expected("gzip_open", ["Nat"], "Nat", "gzip.panack", "open", false),
+    Expected("gzip_step", ["Nat", "Bytes", "Bool"], "GzipChunk", "gzip.panack", "step", false),
+    Expected("gzip_close", ["Nat"], "Unit", "gzip.panack", "close", false)
   ]
   mut results: [testing.TestResult] = []
   for expected in cases {
@@ -68,9 +89,9 @@ main(): Void {
   }
   contracts = native_contracts()
   first = contracts[0]
-  results = results.append(testing.expect("closed inventory", contracts.len() == 30 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 51 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
-    !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("fs_read"), "unknown operation accepted"))
+    !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_hash") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_read"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
   results = results.append(testing.expect("duplicate rejected", validate_contracts([first, first]) == "duplicate native name", "duplicate accepted"))
   bad_type = replacement(first, first.name, ["Unknown"], first.owner_module, false, first.dispatch)
@@ -98,5 +119,15 @@ main(): Void {
   wrong_handle_callback = NativeContract(legacy.name, legacy.inputs, legacy.value, legacy.error, false,
     legacy.owner_module, legacy.owner_function, "filesystem_stage_resource_call", legacy.dispatch, legacy.lifecycle, legacy.platform)
   results = results.append(testing.expect("legacy staging cannot use typed callback", validate_contracts([wrong_handle_callback]) == "invalid ordinary native dispatch", "legacy callback mismatch accepted"))
+  digest = contracts[30]
+  hash_as_resource = replacement(digest, "sha256_hash", digest.inputs, digest.owner_module, false, digest.dispatch)
+  results = results.append(testing.expect("pure hash excluded from resource schema", validate_contracts([hash_as_resource]) == "invalid native name", "pure hash accepted as impure resource"))
+  digest_async = contracts[34]
+  wrong_scheduler = replacement(digest_async, digest_async.name, digest_async.inputs, digest_async.owner_module, true, "BUILTIN_FILESYSTEM_ASYNC")
+  results = results.append(testing.expect("CPU resource cannot dispatch filesystem", validate_contracts([wrong_scheduler]) == "invalid async native dispatch", "cross-family scheduler accepted"))
+  decoder = contracts[42]
+  wrong_resource = NativeContract(decoder.name, decoder.inputs, decoder.value, decoder.error, false,
+    decoder.owner_module, decoder.owner_function, "digest_resource_call", decoder.dispatch, decoder.lifecycle, decoder.platform)
+  results = results.append(testing.expect("gzip cannot use digest callback", validate_contracts([wrong_resource]) == "invalid ordinary native dispatch", "resource callback mismatch accepted"))
   if testing.report(results) > 0 { host.exit(1) }
 }

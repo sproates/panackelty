@@ -2566,3 +2566,14 @@ Existing ordinary/async staging conformance fixtures exercise source and saved
 bytecode, create-only conflicts, replacement, symlinks and alias invalidation.
 Native filesystem and worker tests retain confinement, cancellation and deferred
 cleanup checks. No existing coverage scope or assertion session is removed.
+
+### Shared digest/gzip resource declarations
+
+The native-contract suite now has 67 assertions covering 51 operations. The
+21 new resource entries preserve existing signature, effect and wrapper-owner
+expectations. Negative checks reject filesystem scheduling for a CPU resource,
+a digest callback for gzip and pure hashing in the impure-resource schema.
+Existing CPU-resource and resource-error fixtures cover ordinary/async source
+and saved bytecode, legacy gzip, digest vectors, corruption, truncation, quotas
+and handle invalidation. Native digest and worker checks retain lifecycle and
+cancellation coverage. No measured source or assertion session is removed.

@@ -2748,7 +2748,7 @@ pure body_special_core_call(target: BodyTarget): Bool {
       (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") || name == "console_input" || name == "console_input_async" || name == "console_output" || name == "console_output_async" || (name == "host_sleep" || name == "host_sleep_async") || name == "host_decode_utf8" ||
       (name == "fs_root_identity" || name == "fs_root_identity_async") || (name == "fs_metadata" || name == "fs_metadata_async") || (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_write" || name == "fs_write_async") ||
       (name == "fs_list" || name == "fs_list_async") || (name == "fs_create_directory" || name == "fs_create_directory_async") || (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-      (name == "fs_remove_directory" || name == "fs_remove_directory_async") || (name == "sha256_hash" || name == "sha256_create" || name == "sha256_create_async" || name == "sha256_update" || name == "sha256_update_async" || name == "sha256_finish" || name == "sha256_finish_async" || name == "sha256_close" || name == "sha256_close_async" || name == "gzip_decoder_create" || name == "gzip_decoder_create_async" || name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" || name == "gzip_decoder_close" || name == "gzip_decoder_close_async" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (name == "digest_sha256_open" || name == "digest_update" || name == "digest_finish" || name == "digest_close" || name == "gzip_open" || name == "gzip_step" || name == "gzip_close" || ((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
+      (name == "fs_remove_directory" || name == "fs_remove_directory_async") || (name == "sha256_hash" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
       name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" ||
       name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
       name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk" ||
@@ -3954,69 +3954,6 @@ pure body_check_unshared_host_filesystem_core_call(
   if name == "sha256_hash" {
     body_check_typed_intrinsic(context, name, children, span,
       [body_intrinsic_type(context, "Bytes")], body_intrinsic_type(context, "Bytes"))
-  } else if name == "sha256_create" || name == "sha256_create_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [],
-      body_intrinsic_result(body_intrinsic_type(context, "Sha256Context"), body_intrinsic_type(context, "HostError")))
-  } else if name == "sha256_update" || name == "sha256_update_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Sha256Context"), body_intrinsic_type(context, "Bytes")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
-  } else if name == "sha256_finish" || name == "sha256_finish_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Sha256Context")],
-      body_intrinsic_result(body_intrinsic_type(context, "Bytes"), body_intrinsic_type(context, "HostError")))
-  } else if name == "sha256_close" || name == "sha256_close_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Sha256Context")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
-  } else if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat")],
-      body_intrinsic_result(body_intrinsic_type(context, "GzipDecoder"), body_intrinsic_type(context, "HostError")))
-  } else if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "GzipDecoder"), body_intrinsic_type(context, "Bytes"), body_intrinsic_type(context, "Bool")],
-      body_intrinsic_result(body_intrinsic_type(context, "GzipChunk"), body_intrinsic_type(context, "HostError")))
-  } else if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "GzipDecoder")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "digest_sha256_open" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [],
-      body_intrinsic_result(body_intrinsic_type(context, "Nat"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "digest_update" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat"), body_intrinsic_type(context, "Bytes")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "digest_finish" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat")],
-      body_intrinsic_result(body_intrinsic_type(context, "Bytes"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "digest_close" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "gzip_open" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat")],
-      body_intrinsic_result(body_intrinsic_type(context, "Nat"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "gzip_step" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat"), body_intrinsic_type(context, "Bytes"), body_intrinsic_type(context, "Bool")],
-      body_intrinsic_result(body_intrinsic_type(context, "GzipChunk"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "gzip_close" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
   } else
   if (name == "fs_read_chunk" || name == "fs_read_chunk_async") {
     body_check_typed_intrinsic(context, name, children, span,
@@ -4119,7 +4056,7 @@ pure body_check_legacy_host_filesystem_core_call(
                         inputs = [path]
                         result = body_intrinsic_result(unit, host_error)
                       } else {
-                        if (name == "sha256_hash" || name == "sha256_create" || name == "sha256_create_async" || name == "sha256_update" || name == "sha256_update_async" || name == "sha256_finish" || name == "sha256_finish_async" || name == "sha256_close" || name == "sha256_close_async" || name == "gzip_decoder_create" || name == "gzip_decoder_create_async" || name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" || name == "gzip_decoder_close" || name == "gzip_decoder_close_async" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (name == "digest_sha256_open" || name == "digest_update" || name == "digest_finish" || name == "digest_close" || name == "gzip_open" || name == "gzip_step" || name == "gzip_close" || ((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") {
+                        if (name == "sha256_hash" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") {
                           inputs = [path]
                           result = body_intrinsic_result(path, host_error)
                         } else {
@@ -4204,7 +4141,7 @@ pure body_check_special_core_call(
     (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") || name == "console_input" || name == "console_input_async" || name == "console_output" || name == "console_output_async" || (name == "host_sleep" || name == "host_sleep_async") || name == "host_decode_utf8" ||
     (name == "fs_root_identity" || name == "fs_root_identity_async") || (name == "fs_metadata" || name == "fs_metadata_async") || (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_write" || name == "fs_write_async") ||
     (name == "fs_list" || name == "fs_list_async") || (name == "fs_create_directory" || name == "fs_create_directory_async") || (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-    (name == "fs_remove_directory" || name == "fs_remove_directory_async") || (name == "sha256_hash" || name == "sha256_create" || name == "sha256_create_async" || name == "sha256_update" || name == "sha256_update_async" || name == "sha256_finish" || name == "sha256_finish_async" || name == "sha256_close" || name == "sha256_close_async" || name == "gzip_decoder_create" || name == "gzip_decoder_create_async" || name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" || name == "gzip_decoder_close" || name == "gzip_decoder_close_async" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (name == "digest_sha256_open" || name == "digest_update" || name == "digest_finish" || name == "digest_close" || name == "gzip_open" || name == "gzip_step" || name == "gzip_close" || ((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
+    (name == "fs_remove_directory" || name == "fs_remove_directory_async") || (name == "sha256_hash" || native_known(name) || (name == "fs_read_link" || name == "fs_read_link_async") || (((name == "fs_read_chunk" || name == "fs_read_chunk_async") || (name == "fs_atomic_write" || name == "fs_atomic_write_async") || (name == "fs_temp_file" || name == "fs_temp_file_async")))) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
     name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" {
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)

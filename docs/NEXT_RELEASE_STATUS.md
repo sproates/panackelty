@@ -66,26 +66,27 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577): **HTTP and directory-staging migrations delivered; broader migration planned**.
+(GI#577): **HTTP, staging and digest/gzip resources delivered; broader migration planned**.
 The owner selected a trusted Panackelty declaration module with a C emitter on
 29 November. PR #753 integrated the design and PR #754 the HTTP proof.
 
-Thirty contracts now share compiler queries and generated C registration:
-nine HTTP-streaming operations and 21 ordinary, async and legacy directory-staging
-operations. Public interfaces, runtime confinement, publication and cleanup
-semantics remain unchanged. Registry regeneration explicitly rebuilds the VM;
-the extension proof covers that complete target with future-dated stale outputs.
-Hosted macOS acceptance exposed a timestamp-dependent relink; the follow-up
-invalidates the registry object and VM explicitly before rebuilding. Its full
-local revalidation passed in 791 seconds. Freshness and extension/mutation
-checks run locally and in the nightly compiler lane.
+Fifty-one contracts now share compiler queries and generated C registration:
+nine HTTP-streaming, 21 directory-staging and 21 digest/gzip resource operations.
+Public interfaces, resource ownership, confinement, limits, errors and cleanup
+semantics remain unchanged. Registry regeneration invalidates its object and VM
+before rebuilding, with a future-timestamp extension regression. Freshness and
+extension/mutation checks run locally and in the nightly compiler lane.
 
-Staging full local validation passed in 826 seconds, with 43 contract assertions,
-seed fixed points, unchanged ordinary/async artifacts and rejection diagnostics.
-Coverage integrity retains 107 files, 79 sessions and 122 executions without new
-exclusions. The implementation PR records exact-commit cross-platform acceptance.
-The accepted HTTP proof also retains its permission and WASI evidence. Remaining
-registry families are not migrated; GI#577 stays open. RM#163 remains planned.
+The digest/gzip batch passed full local validation in 826 seconds, with 67
+contract assertions, seed fixed points, four unchanged ordinary/async artifacts
+and five unchanged rejection diagnostics. Coverage integrity retains 107 files,
+79 sessions and 122 executions without new exclusions. The implementation PR
+records exact-commit cross-platform acceptance. The earlier HTTP and staging
+acceptance evidence remains in the migration record.
+
+Pure one-shot hashing returns Bytes directly and remains outside this impure,
+Result-returning schema. Remaining applicable registry families still need
+assessment/migration; GI#577 stays open. RM#163 remains planned.
 
 ## Completed engineering-assurance programme
 

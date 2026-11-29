@@ -6,7 +6,7 @@ Native release: **v0.1.0-alpha.16**, published and verified. The default install
 The owner closed alpha.16 scope around completed work on 28 November. The
 [release acceptance checklist](releases/ALPHA16_RELEASE_ACCEPTANCE.md) records the
 completed delivery gates. Browser v0.4.2 subsequently added the reviewed anonymous-function, closure and
-State playground examples (browser PR #20, website PR #82). The [implementation snapshot](ALPHA16_IMPLEMENTATION_STATUS.md)
+State playground examples (browser PR #20, website PR #82). The [implementation snapshot](history/alpha16/ALPHA16_IMPLEMENTATION_STATUS.md)
 preserves detailed test and integration evidence.
 
 ## Completed baseline: alpha.16
@@ -51,7 +51,11 @@ Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github
 
 Final local `make check` passed in 791 seconds, with source/bytecode, native
 lifecycle/fault and unchanged-artifact evidence recorded in the
-[completed plan](STDLIB_COVERAGE_PLAN.md) and
-[per-module comparison](STDLIB_COVERAGE_RESULTS.md). Explicit subprocess
+[completed plan](history/stdlib-coverage/STDLIB_COVERAGE_PLAN.md) and
+[per-module comparison](history/stdlib-coverage/STDLIB_COVERAGE_RESULTS.md). Explicit subprocess
 measurement exclusions remain visible; the broader coverage redesign has not
 started. RM#163 remains planned; other alpha.17 allocations are unchanged.
+
+Documentation housekeeping: current guides and reference are indexed in
+[Documentation](README.md); completed delivery records and experiments are grouped
+in the [archive](history/README.md). This changes navigation, not release scope.

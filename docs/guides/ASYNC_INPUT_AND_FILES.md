@@ -76,7 +76,7 @@ hoping readers wait for the last file.
 
 The API also offers `ReplaceExisting`, but replacement has additional generation
 and cleanup rules. This introductory example deliberately uses `CreateOnly`.
-Read the [publication contract](../STDLIB_API_CONTRACT.md#staging-operations)
+Read the [publication contract](../design/STDLIB_API_CONTRACT.md#staging-operations)
 and [filesystem specification](../reference/SPEC.md) before implementing replacement.
 An error after an unrelated operation is not proof that a previously successful
 publication was rolled back.

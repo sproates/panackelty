@@ -1853,7 +1853,7 @@ on the development branch through `stdlib/filesystem/staging/async`; they use
 before result delivery is discarded; cancellation of publication does not promise
 rollback. Embedded shutdown transfers cleanup to a worker without waiting for filesystem
 I/O. Staging admits at most 32 retained invocation tables per process and 64
-stages per invocation; capacity exhaustion returns a resource_limit error. See the [stdlib API contract](../STDLIB_API_CONTRACT.md) for failure
+stages per invocation; capacity exhaustion returns a resource_limit error. See the [stdlib API contract](../design/STDLIB_API_CONTRACT.md) for failure
 and ownership transitions.
 
 
@@ -1918,7 +1918,7 @@ Digest finish and resource close invalidate aliases. Mutation is effectful; the
 bounded one-shot SHA-256 hash is pure. Async operations yield after each bounded
 atomic step; cancellation does not undo a completed step.
 
-The [stdlib API contract](../STDLIB_API_CONTRACT.md#digestgzip-execution-and-lifetime)
+The [stdlib API contract](../design/STDLIB_API_CONTRACT.md#digestgzip-execution-and-lifetime)
 defines byte bounds, teardown, allocation failures and unsupported-target behavior.
 Legacy numeric adapters remain available during migration.
 
@@ -1929,7 +1929,7 @@ The error has a zero-based byte offset and a typed decoding category; `render()`
 provides a human-readable explanation. No replacement decoding is performed.
 `Bytes.len()` and `Bytes.slice(start,end)` preserve existing length and slice
 semantics; `Path.parent()` preserves lexical `directory()` behaviour.
-See the [API contract](../STDLIB_API_CONTRACT.md#checked-utf-8-and-value-methods-21-november-2026)
+See the [API contract](../design/STDLIB_API_CONTRACT.md#checked-utf-8-and-value-methods-21-november-2026)
 for error precedence, offsets and compatibility.
 
 ### Duration-based TCP adapters
@@ -1941,7 +1941,7 @@ Unsupported durations return an error before network admission. Finite serve_bou
 and serve_stream return per-client reports; continuous serve returns the existing
 summary. Native millisecond records remain separate nominal types.
 Duration.as_nanoseconds and is_less_than alias ticks and is_before. See the
-[canonical TCP contract](../STDLIB_API_CONTRACT.md#canonical-tcp-adapters-21-november-2026).
+[canonical TCP contract](../design/STDLIB_API_CONTRACT.md#canonical-tcp-adapters-21-november-2026).
 
 ## Bounded console input
 
@@ -1958,7 +1958,7 @@ system call may finish later, retaining the single reader reservation meanwhile.
 Embedding input permission is separate from output permission and is not inherited
 by HTTP children. Legacy read_line shares the broker while retaining line/CR/EOF
 compatibility. WASI preserves synchronous legacy line input while the new API
-returns unsupported_host. See the [complete input contract](../STDLIB_API_CONTRACT.md#bounded-console-input-21-november-2026)
+returns unsupported_host. See the [complete input contract](../design/STDLIB_API_CONTRACT.md#bounded-console-input-21-november-2026)
 for host errors and terminal behavior. Bytecode remains version 9.
 
 ## Domain-specific console, sleep and process errors

@@ -43,8 +43,8 @@ is also the name of this project's command-line tool.
 Alpha.16 adds anonymous functions and immutable retained
 closures, including HTTP/TCP callbacks. `panack explain` shows capture decisions
 and their binding origins. Ordinary and async State modules provide shared cells
-with pure, atomic updates. See the [callable contract](docs/CALLABLES_AND_STATE_PROPOSAL.md)
-for implementation acceptance. The default installer and public downloads
+with pure, atomic updates. See the [anonymous functions, closures and State guide](docs/guides/CALLABLES_AND_STATE.md)
+for examples. The default installer and public downloads
 select alpha.16.
 
 ## Get started
@@ -82,7 +82,7 @@ command-line consumers. The installed package workflow includes both tools; [fin
 In alpha.16, `panack compile --incremental main.panack -o main.bc`
 reuses successful work between separate invocations. Panack manages the local
 cache; ordinary compilation remains available without the option. See
-[one-shot incremental compilation](docs/COMPILER_PERSISTENT_REUSE.md) for current
+[one-shot incremental compilation](docs/internals/COMPILER_PERSISTENT_REUSE.md) for current
 reuse boundaries and costs.
 
 ## Explore

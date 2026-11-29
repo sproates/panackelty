@@ -2,11 +2,17 @@
 
 [Documentation index](../README.md)
 
-- [Standard library: ordinary and async APIs (alpha.16 development)](STANDARD_LIBRARY.md)
-- [Source coverage collection](SOURCE_COVERAGE.md)
-- [Executable-source inventory (SC2 / GI#131)](SOURCE_INVENTORY.md)
-- [HTTP Server reference](http-server.md)
-- [HTTP Client reference](http-client.md)
-- [Panackelty language charter (draft 0.2)](SPEC.md)
+Use these pages to check exact behaviour. For worked examples, start with the
+[guides](../guides/README.md).
 
-For a working HTTP server, start with [the playbook](../guides/HTTP_PLAYBOOK.md).
+## Language and library
+
+- [Language specification](SPEC.md).
+- [Standard library](STANDARD_LIBRARY.md): ordinary and async alpha.16 APIs.
+- [HTTP server](http-server.md).
+- [HTTP client](http-client.md).
+
+## Tooling formats
+
+- [Source coverage](SOURCE_COVERAGE.md): collection and measurement contracts.
+- [Executable-source inventory](SOURCE_INVENTORY.md): recorded compiler evidence.

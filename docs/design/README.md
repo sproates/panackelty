@@ -2,8 +2,15 @@
 
 [Documentation index](../README.md)
 
-These documents preserve dated decisions and evidence. Use the current specification
-and release notes to determine what is available today.
+These are implementation contracts and design records for contributors. For
+using released features, start with the [user guides](../guides/README.md).
+A design proposal is not a promise that every part is implemented.
+
+Completed stdlib and language-extension discussions are in the
+[alpha.16 archive](../history/alpha16/README.md). Completed performance trials are
+in the [performance archive](../history/performance/README.md).
+
+- [Compiler/stdlib boundary assessment](COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md): background for the planned native-interface work.
 
 - [Writing asynchronous programs in Panackelty](ASYNC_PROGRAMMING_DESIGN.md)
 - [Execution, concurrency and host integration — proposal](EXECUTION_CONCURRENCY_DESIGN.md)
@@ -18,3 +25,5 @@ and release notes to determine what is available today.
 - [PR#524: type-owned dispatch migration plan and implementation handoff](type-owned-dispatch/dispatch-migration-plan.md)
 
 - [GI#518 routed HTTP server staged implementation plan](routed-http-server/implementation-plan.md)
+
+- [Stdlib implementation contract](STDLIB_API_CONTRACT.md): detailed ownership and failure rules referenced by the specification.

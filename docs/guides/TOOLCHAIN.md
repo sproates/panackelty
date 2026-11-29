@@ -29,7 +29,7 @@ Use `panack compile --incremental hello.panack -o hello.bc` to reuse work across
 separate invocations. `panack check --incremental hello.panack` uses the same
 private cache. Panack chooses the storage directory and exits after each build;
 there is no watch process to manage. Missing or unusable cache data falls back
-to fresh checking. See [the reuse boundaries and measurements](../COMPILER_PERSISTENT_REUSE.md).
+to fresh checking. See [the reuse boundaries and measurements](INCREMENTAL_COMPILATION.md).
 Incremental compilation is available from alpha.16.
 
 ### Explain checked types, guarded conversions, subtraction and effects

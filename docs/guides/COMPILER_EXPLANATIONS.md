@@ -87,7 +87,7 @@ regressions live in `tests/runner/compiler_suites/module_bindings.panack`.
 An unavailable result identifies an unresolved fact or a check that could not
 run. The explorer reports partial checking and retains the decisions reached
 before failure. Acceptance and source-attribution evidence are recorded in
-[Compiler understanding acceptance](../COMPILER_UNDERSTANDING_ACCEPTANCE.md).
+[Compiler understanding acceptance](../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md).
 
 For staged multi-module projects, qualify a query with the portable module
 identity, for example `--function project/library.panack:lookup`. A bare name
@@ -417,4 +417,4 @@ Acceptance coverage lives in `tests/runner/compiler_explanations_unit.panack`,
 bootstrap and public-CLI suites. Measurements and limitations are recorded in
 [the validation profile](../../tests/VALIDATION_PROFILE.md). This historical baseline predates the current completion delivery. Current
 measurements and acceptance are recorded in
-[Compiler understanding acceptance](../COMPILER_UNDERSTANDING_ACCEPTANCE.md).
+[Compiler understanding acceptance](../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md).

@@ -6,7 +6,7 @@ Native release: **v0.1.0-alpha.16**, published and verified. The default install
 The owner closed alpha.16 scope around completed work on 28 November. The
 [release acceptance checklist](releases/ALPHA16_RELEASE_ACCEPTANCE.md) records the
 completed delivery gates. Browser v0.4.2 subsequently added the reviewed anonymous-function, closure and
-State playground examples (browser PR #20, website PR #82). The [implementation snapshot](ALPHA16_IMPLEMENTATION_STATUS.md)
+State playground examples (browser PR #20, website PR #82). The [implementation snapshot](history/alpha16/ALPHA16_IMPLEMENTATION_STATUS.md)
 preserves detailed test and integration evidence.
 
 ## Completed baseline: alpha.16

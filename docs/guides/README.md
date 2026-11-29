@@ -2,14 +2,30 @@
 
 [Documentation index](../README.md)
 
-- [Standard-library API recipes: text, collections, test reports and host failures](API_RECIPES.md)
-- [Migrating to the alpha.16 stdlib APIs](STDLIB_MIGRATION.md)
-- [Bounded async input and safe file publication](ASYNC_INPUT_AND_FILES.md)
-- [Async resource ownership and cleanup](ASYNC_RESOURCES.md)
-- [Async and HTTP](ASYNC_AND_HTTP.md)
-- [Compiler explanations: expression and argument types, guarded conversions, subtraction and effects](COMPILER_EXPLANATIONS.md)
-- [Install Panackelty](INSTALLATION.md)
-- [Language tour](LANGUAGE_TOUR.md)
-- [Validated source maps](SOURCE_MAPS.md)
-- [Using the toolchain](TOOLCHAIN.md)
-- [Following a program through the Panackelty VM](VM_GUIDE.md)
+## Getting started
+
+- [Installation](INSTALLATION.md): install the released toolchain.
+- [Language tour](LANGUAGE_TOUR.md): learn the language through examples.
+- [Toolchain](TOOLCHAIN.md): check, compile and run programs.
+- [Incremental compilation](INCREMENTAL_COMPILATION.md): reuse checked work between commands.
+- [API recipes](API_RECIPES.md): text, collections, test reports and host errors.
+
+## Language features
+
+- [Anonymous functions, closures and State](CALLABLES_AND_STATE.md).
+- [Validated domain types](VALIDATED_DOMAIN_TYPES.md).
+- [Compiler explanations](COMPILER_EXPLANATIONS.md).
+
+## Async programs
+
+- [Async and HTTP](ASYNC_AND_HTTP.md).
+- [HTTP playbook](HTTP_PLAYBOOK.md): build a working server.
+- [Input and files](ASYNC_INPUT_AND_FILES.md): bounded input and safe publication.
+- [Resource ownership and cleanup](ASYNC_RESOURCES.md).
+
+## Upgrading and investigating
+
+- [Alpha.16 standard-library migration](STDLIB_MIGRATION.md).
+- [Method syntax migration](METHOD_MIGRATION.md).
+- [Source maps](SOURCE_MAPS.md).
+- [Following a program through the VM](VM_GUIDE.md).

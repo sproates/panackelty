@@ -1,9 +1,19 @@
-# Release information
+# Release procedures and records
 
 [Documentation index](../README.md)
 
-- [End-to-end release checklist](RELEASE_CHECKLIST.md) — governing sequence; website publication is last.
-- [Alpha.15 release candidate](ALPHA15_RELEASE_ACCEPTANCE.md)
-- [Alpha.14 release acceptance](ALPHA14_RELEASE_ACCEPTANCE.md)
-- [Alpha.13 release acceptance](ALPHA13_RELEASE_ACCEPTANCE.md)
-- [Panackelty release policy](RELEASE_POLICY.md)
+To install Panackelty, use the [installation guide](../guides/INSTALLATION.md).
+These pages are for preparing releases and checking their acceptance evidence.
+
+## Preparing a release
+
+- [Release checklist](RELEASE_CHECKLIST.md): the complete sequence, with website publication last.
+- [Release policy](RELEASE_POLICY.md): support and validation requirements.
+- [Next release status](../NEXT_RELEASE_STATUS.md): current work and remaining acceptance.
+
+## Published release evidence
+
+- [Alpha.16](ALPHA16_RELEASE_ACCEPTANCE.md).
+- [Alpha.15](ALPHA15_RELEASE_ACCEPTANCE.md).
+- [Alpha.14](ALPHA14_RELEASE_ACCEPTANCE.md).
+- [Alpha.13](ALPHA13_RELEASE_ACCEPTANCE.md).

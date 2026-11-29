@@ -32,7 +32,7 @@ generator, formatter or package manager is needed.
 
 **RM#48: Compiler explanations** · [GI#134: Compiler explanations](https://github.com/sproates/panackelty/issues/134).
 
-**Done for alpha.15 on merge.** The [final integration record](../../COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration)
+**Done for alpha.15 on merge.** The [final integration record](../../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration)
 reconciles the maintained checker inventory with the domain-type decisions,
 public output and installed terminal. The staged work below records how the
 feature developed. Work record: [#134](https://github.com/sproates/panackelty/issues/134).

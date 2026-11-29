@@ -100,7 +100,7 @@ release; existing publication correctness defects retain their separate treatmen
 ### Continuous scorecard
 
 **7 November 2026, RM#28 persistent-cache candidate:**
-[one-shot incremental compilation](../../COMPILER_PERSISTENT_REUSE.md) measures
+[one-shot incremental compilation](../../internals/COMPILER_PERSISTENT_REUSE.md) measures
 fresh, cold-cache, unchanged and edited builds separately. Cache construction
 and typed-body decoding are material costs; the feature remains opt-in. The
 delivery maintainer owns the recorded measurements; full local validation passed
@@ -270,7 +270,7 @@ The initial batch and coverage-manifest correction are integrated in PRs #678
 and #679 with green integration CI. Narrower declaration invalidation passed
 24 CLI groups and full local validation in 591s. A real body edit reused 46/49
 modules: local median 13.86s versus 15.91s fresh. The separate
-[hosted trial](../../COMPILER_HOSTED_CACHE_TRIAL.md) passed: on its warm runner,
+[hosted trial](../../history/performance/COMPILER_HOSTED_CACHE_TRIAL.md) passed: on its warm runner,
 restored unchanged compilation took 4.83s versus 32.73s fresh, and an edited build
 took 21.11s versus 29.67s fresh. Outputs matched; save/restore overhead was about
 2s/1s. These are single hosted observations, not a full-pipeline speedup claim.
@@ -279,7 +279,7 @@ separate. Bootstrap stays fresh and RM#157/GI#106 are not declared complete.
 
 ### RM#154 preparation reuse disposition, 28 October 2026
 
-[Final acceptance](../../COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026)
+[Final acceptance](../../history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026)
 meets the agreed timing targets: local repeat/reporting improvements 88.70%/88.75%,
 cold/dependency regressions 0.65%/2.35%. Hosted collection is 30m22s cold and
 3m35s warm. Warm collector RSS is 1125–1140 MiB versus 931–1056 MiB in the
@@ -297,7 +297,7 @@ next action is the separately scoped review, not an automatic repair campaign.
 
 ### Checked-body decoder trial, 8 November 2026
 
-The [decoder follow-up](../../COMPILER_EDIT_PROFILE.md#decoder-trial-8-november-2026)
+The [decoder follow-up](../../history/performance/COMPILER_EDIT_PROFILE.md#decoder-trial-8-november-2026)
 reduced median isolated decoding by 12.0% and edited self-compilation by 6.3%
 over three alternating pairs. The first whole-build pair was slightly slower;
 all artifacts matched fresh compilation. Retain the bounded SourcePos decoder
@@ -307,7 +307,7 @@ This does not complete RM#157 or GI#106.
 
 ### Local compiler workflow adoption, 8 November 2026
 
-The [local workflow](../../COMPILER_EDIT_PROFILE.md#local-development-workflow-8-november-2026)
+The [local workflow](../../history/performance/COMPILER_EDIT_PROFILE.md#local-development-workflow-8-november-2026)
 adds incremental candidate builds through `make compiler` and explicit fresh
 comparisons through `make compiler-fresh`. Three paired source edits matched
 fresh bytecode; median edited time was 13.81s versus 15.86s fresh. The existing
@@ -319,7 +319,7 @@ or RM#157 and requires no website update.
 
 ### Public signature reachability, 8 November 2026
 
-The [signature trial](../../COMPILER_EDIT_PROFILE.md#signature-reachability-trial-8-november-2026)
+The [signature trial](../../history/performance/COMPILER_EDIT_PROFILE.md#signature-reachability-trial-8-november-2026)
 found continued re-export resolution after a public route was already proved.
 Two short-circuit conditions reduced median edited self-compilation by 18.4%
 and fresh compilation by 21.8% in three alternating pairs. All artifacts matched;
@@ -330,7 +330,7 @@ change or new persistent cache is included.
 
 ### Name-lookup traversal trial, 8 November 2026
 
-The [follow-up trial](../../COMPILER_EDIT_PROFILE.md#name-lookup-traversal-trial--not-adopted-8-november-2026)
+The [follow-up trial](../../history/performance/COMPILER_EDIT_PROFILE.md#name-lookup-traversal-trial--not-adopted-8-november-2026)
 reduced import-selector calls but did not improve ordinary compilation:
 13.155s original / 13.170s candidate medians across three alternating pairs.
 Artifacts matched and focused tests passed. The code was discarded; only the
@@ -340,7 +340,7 @@ implementation or website change is included, and RM#157/GI#106 remain open.
 
 ### Binding-validation reuse, 8 November 2026
 
-The [bounded follow-up](../../COMPILER_EDIT_PROFILE.md#binding-validation-reuse-trial-8-november-2026)
+The [bounded follow-up](../../history/performance/COMPILER_EDIT_PROFILE.md#binding-validation-reuse-trial-8-november-2026)
 retains binding diagnostics with their exact input snapshots within a compilation.
 Raw or changed inputs still validate normally. Three alternating pairs show median
 fresh self-build savings of 29.9% and edited-build savings of 19.5%; all paired
@@ -351,7 +351,7 @@ RM#157/GI#106 or alter the website; no new persistent cache is introduced.
 
 ### Post-optimisation reassessment, 8 November 2026
 
-The [updated profile](../../COMPILER_EDIT_PROFILE.md#post-optimisation-profile-8-november-2026)
+The [updated profile](../../history/performance/COMPILER_EDIT_PROFILE.md#post-optimisation-profile-8-november-2026)
 compares five fresh/edited pairs on the merged compiler. Medians are effectively
 level (10.713s fresh, 10.827s incremental), with substantial variation; unchanged
 reuse remains useful at 2.834s. Saved-body decoding dominates the edited profile
@@ -362,7 +362,7 @@ RM#157/GI#106, change defaults or affect the website.
 
 ### Decoder follow-up, 8 November 2026
 
-The [span/tag decoder trial](../../COMPILER_EDIT_PROFILE.md#span-and-body-node-decoder-trial-8-november-2026)
+The [span/tag decoder trial](../../history/performance/COMPILER_EDIT_PROFILE.md#span-and-body-node-decoder-trial-8-november-2026)
 reduces median edited self-build time by 3.4% across three alternating pairs,
 retaining formats and matching fresh bytecode. All 1,471 focused assertions,
 native artifacts, bootstrap checks and final `make check` (560s) passed; the batch
@@ -373,7 +373,7 @@ future hypotheses, not approved scope. RM#157/GI#106 remain open; no website cha
 
 ### Retained-data assessment, 8 November 2026
 
-The [consumer audit and payload model](../../COMPILER_EDIT_PROFILE.md#retained-data-assessment-8-november-2026)
+The [consumer audit and payload model](../../history/performance/COMPILER_EDIT_PROFILE.md#retained-data-assessment-8-november-2026)
 found substantial repeated immutable types and identities. Per-module sharing
 models 14.4% smaller payloads for types alone and 31.5% with identities/bindings;
 these are size estimates, not measured runtime gains. Straightforward unused
@@ -384,7 +384,7 @@ change or RM#157/GI#106. No website impact.
 
 ### Shared-type cache trial, 8 November 2026
 
-The [shared-type trial](../../COMPILER_EDIT_PROFILE.md#shared-type-cache-trial-8-november-2026)
+The [shared-type trial](../../history/performance/COMPILER_EDIT_PROFILE.md#shared-type-cache-trial-8-november-2026)
 stores each distinct immutable type once per module. Three alternating compiler
 self-build pairs show 10.5% lower median edited time, 9.4% lower peak memory and
 14.4% smaller module-cache files, with bytecode matching fresh compilation.
@@ -395,7 +395,7 @@ This bounded optimisation does not complete RM#157/GI#106. No website impact.
 
 ### Current-cache ceiling, 8 November 2026
 
-The [current profile and snapshot control](../../COMPILER_EDIT_PROFILE.md#current-cache-ceiling-experiment-8-november-2026)
+The [current profile and snapshot control](../../history/performance/COMPILER_EDIT_PROFILE.md#current-cache-ceiling-experiment-8-november-2026)
 justify a bounded encoded-function cache experiment: 3.444s restoring bodies,
 1.270s in lowering/output, and an idealised in-memory edit at 5.48–5.51s.
 These are investigation results, not a product speedup. All bytes match fresh
@@ -406,7 +406,7 @@ is included here; RM#157/GI#106 remain open.
 
 ### Compact effect-facts foundation, 8 November 2026
 
-The [facts API and differential tests](../../COMPILER_EDIT_PROFILE.md#compact-effect-facts-foundation-8-november-2026)
+The [facts API and differential tests](../../history/performance/COMPILER_EDIT_PROFILE.md#compact-effect-facts-foundation-8-november-2026)
 preserve complete plain-mode diagnostics and fresh global permissions without
 retaining body trees. All 1,517 focused assertions and native artifact contracts
 pass, as do bootstrap and final `make check` (555s). The checkpoint remains on
@@ -418,7 +418,7 @@ of RM#157/GI#106. No website impact.
 
 ### Encoded-function cache, 8 November 2026
 
-The [encoded-function trial](../../COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026)
+The [encoded-function trial](../../history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026)
 is implemented on the development branch, not yet merged into `next`. Three paired
 compiler edits measure 26.2% faster than the previous body cache, 30.7% below fresh,
 48.4% lower peak memory and 51.3% smaller module files, with exact fresh output.
@@ -430,7 +430,7 @@ Small-program cache overhead remains a limitation. The 1,832 focused assertions,
 passed in 548s, with documentation checks also passing. This is a bounded local checkpoint, not completion of RM#28/GI#106 or
 RM#157, and does not change the website or trigger CI.
 
-The [post-code-cache profile](../../COMPILER_EDIT_PROFILE.md#encoded-function-path-profile-8-november-2026)
+The [post-code-cache profile](../../history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-path-profile-8-november-2026)
 at `cee968e` now locates 2.351s in lex/parse, 2.262s in cache payload restoration
 and canonical record validation, and 0.791s in fresh global effects. Eight
 invocations preserve exact output; the ordinary edited sample is 6.612s versus
@@ -441,7 +441,7 @@ RM#28/GI#106 or RM#157.
 
 ### Standalone unchanged-build fast path, 8 November 2026
 
-The [source-input ledger](../../COMPILER_EDIT_PROFILE.md#standalone-source-input-fast-path-8-november-2026)
+The [source-input ledger](../../history/performance/COMPILER_EDIT_PROFILE.md#standalone-source-input-fast-path-8-november-2026)
 avoids parsing before an exact standalone whole-artifact hit. It rereads bounded
 source/toolchain bytes and checks the existing content key; edits fall back to
 discovery. Package confinement/loading stays unchanged. Three paired unchanged
@@ -461,7 +461,7 @@ or RM#157. Earlier branch-only notes record the individual checkpoints.
 
 PR #691 merged the encoded-function/source-input batch; integration run
 [42498471810](https://github.com/sproates/panackelty/actions/runs/42498471810) passed.
-The [next isolated controls](../../COMPILER_EDIT_PROFILE.md#parsed-module-reuse-controls-8-november-2026)
+The [next isolated controls](../../history/performance/COMPILER_EDIT_PROFILE.md#parsed-module-reuse-controls-8-november-2026)
 show full-tree decoding at 2.207s versus 2.681s lex/parse, but declaration summaries
 at 0.195s versus 2.649s. Twelve exact 49-module comparisons pass. No product code
 changes or end-to-end speedup are claimed. A distinct summary representation
@@ -471,7 +471,7 @@ RM#157 remain open.
 
 ### Module-summary implementation, 8 November 2026
 
-The [summary-reuse slice](../../COMPILER_EDIT_PROFILE.md#module-summary-integration-8-november-2026)
+The [summary-reuse slice](../../history/performance/COMPILER_EDIT_PROFILE.md#module-summary-integration-8-november-2026)
 is complete locally on the experiment branch. Median edited self-builds fall from
 7.91s to 5.61s (29.1%) with exact fresh bytecode; unchanged hits stay around 0.05s.
 The cold comparison is 13.20s / 15.09s and is recorded as a first-build trade-off.

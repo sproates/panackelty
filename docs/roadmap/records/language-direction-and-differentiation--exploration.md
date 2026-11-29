@@ -616,7 +616,7 @@ and release workflows, not a claim that arbitrary program equivalence is decidab
 
 **RM#153: Expand guarded types beyond numeric bounds** · [GI#435: Expand guarded types beyond numeric bounds](https://github.com/sproates/panackelty/issues/435).
 
-**Done for alpha.15 on merge.** The [installed acceptance record](../../VALIDATED_DOMAIN_TYPES_ACCEPTANCE.md)
+**Done for alpha.15 on merge.** The [installed acceptance record](../../history/alpha15/VALIDATED_DOMAIN_TYPES_ACCEPTANCE.md)
 covers the final slice, including the configuration and request example,
 plain and structured failures, saved bytecode, source attribution and measured
 validation costs. The [migration guide](../../guides/VALIDATED_DOMAIN_TYPES.md)

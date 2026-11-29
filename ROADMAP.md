@@ -27,20 +27,20 @@ issue was created for this repair. Completion evidence is recorded in the PR.
 ## Completed: alpha.15
 
 GI#409: Compiler/stdlib boundary assessment is complete on next (PR#635).
-The [assessment](docs/COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md) verifies the full
+The [assessment](docs/design/COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md) verifies the full
 42-file closure and five change cases. Retain source organisation. Narrower
 package-tool prerequisites were considered in GI#106 and remain unselected. Native coupling
 is allocated to alpha.17. No refactor is delivered.
 
 GI#106: Validation speed — alpha.15 milestone done. The owner accepted the
 implementation and replay on 27 October 2026; implementation is merged in PR#637.
-[Acceptance evidence](docs/VALIDATION_SPEED_ACCEPTANCE.md) meets the agreed targets:
+[Acceptance evidence](docs/history/performance/VALIDATION_SPEED_ACCEPTANCE.md) meets the agreed targets:
 clean full validation is 16.1% faster, compiler-edit checks 20.05% faster, and
 hosted initial compiler checks 24.9%/36.8% faster. Regression guards passed,
 including the ordinary four-worker setting. The bounded alpha.15 milestone is accepted;
 the wider GI#106 issue is not closed. No tests or validation cadence were removed.
 
-RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
+RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 
 For the current release summary, read [Next release status](docs/NEXT_RELEASE_STATUS.md).
 Keep that summary current alongside the detailed records when release work changes.
@@ -145,7 +145,7 @@ RM#158–RM#161 identify the Alpha.15 package-management packets.
 continues in alpha.17 after its accepted alpha.16 batches. The ordinary/async
 stdlib and anonymous-function, closure and State programmes are complete and
 released. See [release acceptance](docs/releases/ALPHA16_RELEASE_ACCEPTANCE.md)
-and the [historical implementation snapshot](docs/ALPHA16_IMPLEMENTATION_STATUS.md).
+and the [historical implementation snapshot](docs/history/alpha16/ALPHA16_IMPLEMENTATION_STATUS.md).
 Future real-program fixes remain an implementation allocation with unknown scope
 and effort; the delivered batches are not reopened. Installation and program-running
 usability is independently tracked as RM#163 below.
@@ -704,7 +704,7 @@ no performance measurement or repeated product validation.
 ## Callable and state contract proposal, 23 November 2026
 
 The owner selected the next design task after stdlib completion. The
-[contract proposal](docs/CALLABLES_AND_STATE_PROPOSAL.md) records syntax, effects, immutable capture,
+[contract proposal](docs/history/alpha16/CALLABLES_AND_STATE_PROPOSAL.md) records syntax, effects, immutable capture,
 explicit state, lifetime/cancellation rules, diagnostics and the complete target
 uptime/counter service. Four provisional implementation slices carry weights
 20/30/30/20; all are proposed with zero earned contribution. Owner review is

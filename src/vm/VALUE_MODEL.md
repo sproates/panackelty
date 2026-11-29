@@ -43,7 +43,7 @@ sentinel.
   or iteration, and is freed with the value. Updates create an unindexed result;
   retained snapshots keep their own index. Unsupported key domains and index
   allocation failures use the original scan. See the
-  [collection-index trial](../../docs/VM_COLLECTION_INDEX_TRIAL.md) for thresholds,
+  [collection-index trial](../../docs/history/performance/VM_COLLECTION_INDEX_TRIAL.md) for thresholds,
   supported domains, memory trade-offs and validation status.
 - Iterators are frame-owned cursors retaining the iterable they traverse. They
   never escape into bytecode constants or serialized artifacts.

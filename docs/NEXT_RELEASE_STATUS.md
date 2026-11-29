@@ -66,8 +66,8 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected next programme
 
 [RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),
-tracked by [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725), is planned for sequential
-execution during alpha.17 development. E1–E9 cover security reporting, truthful
+tracked by [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725), is being executed sequentially
+during alpha.17 development. E1–E9 cover security reporting, truthful
 workflow rules, current documentation, CI evidence, pinned action dependencies,
 runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
 E1, [GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726),

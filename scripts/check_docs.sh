@@ -28,7 +28,7 @@ while IFS= read -r -d '' document; do
     # references to it, matching the committed deletion route.
     [[ -e "$document" || -L "$document" ]] || continue
     selected=0
-    if ci_informational_doc "$document"; then
+    if ci_link_checked_doc "$document"; then
         selected=1
         if [[ ! -s "$document" || -L "$document" ]]; then
             printf 'docs: missing, empty or symlink document: %s\n' "$document" >&2
@@ -77,7 +77,7 @@ while IFS= read -r -d '' document; do
         fi
         # Also check incoming links to informational documents, so deletion or
         # rename cannot leave an unchanged README pointing at a missing file.
-        if [[ "$selected" == 1 ]] || ci_informational_doc "$resolved"; then
+        if [[ "$selected" == 1 ]] || ci_link_checked_doc "$resolved"; then
             if [[ ! -e "$resolved" ]]; then
                 printf 'docs: missing local link: %s -> %s\n' "$document" "$target" >&2
                 failed=1

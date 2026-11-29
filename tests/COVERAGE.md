@@ -10,75 +10,75 @@ Focused coverage tests and a fresh local collection passed: all 31 sessions
 executed and report integrity was valid. Hosted collection and publication remain
 to be verified after integration. No compiler or VM changes.
 
-[Persistent compilation reuse](../docs/COMPILER_PERSISTENT_REUSE.md) adds
+[Persistent compilation reuse](../docs/internals/COMPILER_PERSISTENT_REUSE.md) adds
 fresh-process edited-build tests to the CLI cache harness and codec round-trip/
 truncation tests to the module-bindings suite. All 117 focused checks and 15 CLI groups passed against the candidate;
 full local `make check` passed in 551 seconds. The help transcript is also
 verified from source and saved bytecode.
 
-The [checked-module trial](../docs/COMPILER_MODULE_REUSE_TRIAL.md) compares
+The [checked-module trial](../docs/history/performance/COMPILER_MODULE_REUSE_TRIAL.md) compares
 retained snapshots with fresh checking and emitted bytecode after leaf/entry
 edits, signature/effect failures, guards, implicit core changes, graph changes,
 cycles, missing sources, relocation and explanation-mode changes. The cases
 are registered in the compiler module-bindings suite. All 54 focused cases and
 the full local `make check` passed (563 seconds).
 
-The [unchanged-compilation trial](../docs/COMPILER_UNCHANGED_REUSE_TRIAL.md) adds
+The [unchanged-compilation trial](../docs/history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md) adds
 CLI coverage in `tests/unit/harness/compilation_cache.sh`: warm/cold byte identity,
 fresh execution, launcher/toolchain identity, source and package invalidation,
 confinement, damaged entries, bypass and concurrent/failed publication. It uses
 complete programs through the staged public launcher. All nine groups and the
 full local `make check` passed (572 seconds).
 
-The [literal reuse trial](../docs/VM_LITERAL_REUSE_TRIAL.md) covers cached versus
+The [literal reuse trial](../docs/history/performance/VM_LITERAL_REUSE_TRIAL.md) covers cached versus
 uncached values, repeated/separate executions, negative zero, Unicode/NUL/empty
 strings, cancellation, re-verification and allocation failure. Native suites and
 five functional fixtures passed, followed by full local make check after
 adoption in the normal checkout VM (593 seconds).
 
-The [shared Unit/Void trial](../docs/VM_SHARED_UNIT_VOID_TRIAL.md) checks distinct
+The [shared Unit/Void trial](../docs/history/performance/VM_SHARED_UNIT_VOID_TRIAL.md) checks distinct
 tags/equality, shared and heap ownership, container lifetime and allocation-free
 construction. Native/fault suites and five functional fixtures passed, followed
 by full local `make check` after adoption in the normal checkout VM (615 seconds).
 
-The [shared-Boolean trial](../docs/VM_SHARED_BOOLEANS_TRIAL.md) covers allocation-free
+The [shared-Boolean trial](../docs/history/performance/VM_SHARED_BOOLEANS_TRIAL.md) covers allocation-free
 construction, repeated/container ownership, ordinary heap Boolean lifetime, and
 shared inputs across async completion/cancellation. Native/fault suites and five
 functional fixtures passed, followed by full local `make check` after adoption
 in the normal checkout VM (619 seconds).
 
-The [builtin-dispatch trial](../docs/VM_BUILTIN_DISPATCH_TRIAL.md) adds pure/host
+The [builtin-dispatch trial](../docs/history/performance/VM_BUILTIN_DISPATCH_TRIAL.md) adds pure/host
 boundary checks for direct and indirect ordinary calls, with and without prepared
 metadata. Native, allocation-failure and five functional fixtures passed; full
 local `make check` passed after adoption in the normal checkout VM (662 seconds).
 
-The [temporary-call-arguments trial](../docs/VM_CALL_ARGUMENTS_TRIAL.md) covers
+The [temporary-call-arguments trial](../docs/history/performance/VM_CALL_ARGUMENTS_TRIAL.md) covers
 direct/indirect calls at 0, 1, 8, 9 and 255 arguments, partial-stack cleanup and
 allocation failures across the inline/heap boundary. Native suites and five
 compiled fixtures passed, followed by full local `make check` after adoption
 in the normal checkout VM (691 seconds).
 
-The [collection-index trial](../docs/VM_COLLECTION_INDEX_TRIAL.md) covers lazy
+The [collection-index trial](../docs/history/performance/VM_COLLECTION_INDEX_TRIAL.md) covers lazy
 indexing, collisions, ordered snapshots, replacement, equal distinct keys,
 scalar type distinction, duplicate native bindings, decimal/compound fallback
 and optional index-allocation failure. Native suites and five compiled fixtures
 passed, followed by full local `make check` after adoption in the normal
 checkout VM.
 
-The [string-metadata trial](../docs/VM_STRING_METADATA_TRIAL.md) compares cached
+The [string-metadata trial](../docs/history/performance/VM_STRING_METADATA_TRIAL.md) compares cached
 addition against scanned metadata across 49 Unicode/ASCII/empty/NUL input pairs,
 including repeated and aliased concatenation. Native and allocation-failure
 suites and five compiled functional fixtures passed, followed by full local
 `make check` after rebuilding the normal checkout VM for adoption.
 
-The [indexed-local trial](../docs/VM_LOCAL_SLOTS_TRIAL.md) adds native checks for
+The [indexed-local trial](../docs/history/performance/VM_LOCAL_SLOTS_TRIAL.md) adds native checks for
 parameter-slot ordering, replacement ownership, uninitialised branch locals,
 verification invalidation/re-preparation and locals across async suspension.
 Allocation sweeps cover preparation and indexed-frame failures. The candidate
 passed native suites and five compiled functional fixtures, then full local
 `make check` after adoption in the normal checkout VM.
 
-The [VM concatenation trial](../docs/VM_CONCAT_TRIAL.md) adds native assertions
+The [VM concatenation trial](../docs/history/performance/VM_CONCAT_TRIAL.md) adds native assertions
 for empty and Unicode results, embedded NUL bytes, overflow rejection and shared
 array-element ownership, plus constructor allocation-failure sweeps. Candidate
 native suites and two compiled functional fixtures passed, followed by the full
@@ -88,7 +88,7 @@ VM direct-call resolution has native regressions for verified builtin/function
 links, changed-target re-verification, failed-verification invalidation, and
 verified async calls across host suspension/completion. Existing ownership,
 forged-bytecode and TCP assertions remain. See the
-[lookup experiment and local adoption](../docs/VM_CALL_LOOKUP_TRIAL.md).
+[lookup experiment and local adoption](../docs/history/performance/VM_CALL_LOOKUP_TRIAL.md).
 
 Shared compiler-test preparation preserves the existing assertions and standalone
 entry points; suite bodies now live in `runner/compiler_suites/`. Each selected
@@ -961,7 +961,7 @@ explanations, plus reverse lookup of the saved comparison instruction.
 Guard context regressions cover conditional branches, nested guarded elements,
 ordinary indexing on a guarded array and single-source control classification.
 
-The [installed domain-type acceptance](../docs/VALIDATED_DOMAIN_TYPES_ACCEPTANCE.md)
+The [installed domain-type acceptance](../docs/history/alpha15/VALIDATED_DOMAIN_TYPES_ACCEPTANCE.md)
 also checks the public dispatch example and reports comparable proof and
 runtime costs.
 
@@ -975,7 +975,7 @@ checker also rejects a literal outside both alternatives.
 
 ## Compiler understanding delivery acceptance
 
-The [acceptance record](../docs/COMPILER_UNDERSTANDING_ACCEPTANCE.md) maps the
+The [acceptance record](../docs/history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md) maps the
 maintained checker and emission inventories to their regression evidence.
 Module-binding tests cover retention on/off, first and repeated generic
 constraints, callback components, host requirements and assignment mutability.
@@ -1737,7 +1737,7 @@ from missing compiler identity; coverage decoding accepts valid containers above
 32 MiB. The host-file functional fixture now exercises the 128 MiB synchronous
 I/O ceiling, lower caller read budgets, oversized requests and preservation of
 existing bytes on rejected writes. Rooted/async filesystem and process bounds
-remain unchanged. See [baseline evidence](../docs/COVERAGE_PERFORMANCE_BASELINE.md).
+remain unchanged. See [baseline evidence](../docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md).
 
 ### RM#154 local plan-cache verification
 
@@ -1781,7 +1781,7 @@ member name. This exercises duplicate regular entries on GNU tar and macOS tar
 without relying on implementation-specific options.
 The separate symbolic-link rejection remains intact.
 
-The [final compiler-understanding acceptance](../docs/COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration) records domain-proof retention, cross-module terminal navigation, source-map round trips and realistic instruction-origin audits.
+The [final compiler-understanding acceptance](../docs/history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration) records domain-proof retention, cross-module terminal navigation, source-map round trips and realistic instruction-origin audits.
 
 ### Incremental declaration invalidation
 

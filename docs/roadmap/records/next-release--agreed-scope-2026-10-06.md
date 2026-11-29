@@ -52,14 +52,14 @@ The async-stdlib and callable/closure/State programmes are accepted. The followi
 6 November description records the original remit; its continuing allocation is
 now alpha.17 under the 28 November release boundary.
 
-The initial 8 November [async-stdlib batch](../../ASYNC_DESIGN_DISCUSSION.md#implementation-batch-selected-8-november-2026)
+The initial 8 November [async-stdlib batch](../../history/alpha16/ASYNC_DESIGN_DISCUSSION.md#implementation-batch-selected-8-november-2026)
 adds clock/environment async reads and consistent paths for existing async host
 and filesystem operations. The uptime HTTP service is its integration example.
 Focused checks and the complete local `make check` passed (582s, 8 November);
 integration and hosted validation were pending at that checkpoint and subsequently
 completed before alpha.16 release. This original scope did not commit the
 separate state/closure design. The owner subsequently selected finishing the
-[relevant async stdlib capabilities and website documentation together](../../ASYNC_DESIGN_DISCUSSION.md#expanded-async-stdlib-and-documentation-programme-8-november-2026)
+[relevant async stdlib capabilities and website documentation together](../../history/alpha16/ASYNC_DESIGN_DISCUSSION.md#expanded-async-stdlib-and-documentation-programme-8-november-2026)
 before returning to that design.
 
 Reserve a real delivery workstream for issues encountered while the owner builds
@@ -638,7 +638,7 @@ that remains accurate and needs no immediate edit.
 
 
 **GI#409: Compiler/stdlib boundary assessment — complete on merge, 27 October 2026.**
-The [assessment](../../COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md) verifies all 42 loaded
+The [assessment](../../design/COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md) verifies all 42 loaded
 sources and the nine-module stdlib closure against Panack's own inventory. Five
 change cases separate actual cache compilation, Make dry-run scheduling, source
 semantics, native registry contracts and release metadata. Retain the existing
@@ -656,7 +656,7 @@ by safely reusing generated coverage plans while running every required test
 afresh. This is working optimisation scope, not merely a measurement report.
 Scope recording starts neither profiling nor implementation.
 
-**Done, 28 October 2026:** local and hosted preparation reuse (PR#644/PR#645) meet the agreed four-workload targets, with equivalent results and fresh sessions. See [final acceptance](../../COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; the fundamental approach will be reviewed separately after alpha.15.
+**Done, 28 October 2026:** local and hosted preparation reuse (PR#644/PR#645) meet the agreed four-workload targets, with equivalent results and fresh sessions. See [final acceptance](../../history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; the fundamental approach will be reviewed separately after alpha.15.
 
 **Planned for Alpha.14 by owner direction, 2026-10-15.** Improve code-coverage
 collection speed, particularly repeated release checks after changes that do not
@@ -1140,7 +1140,7 @@ interactive exploration prototype; see the updated presentation decision below.
 Exit: both inventories have no unexplained gaps, installed behavior matches the
 agreed examples, costs are disclosed, and documentation matches the feature.
 
-**Done on merge.** The [final integration results](../../COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration)
+**Done on merge.** The [final integration results](../../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md#final-alpha15-integration)
 close GI#134 Compiler explanations, GI#173 Compilation provenance and the
 agreed alpha.15 scope of GI#180 Compiler understanding. The two inventories
 include static and runtime domain decisions, their sources across module
@@ -1157,7 +1157,7 @@ mutability and generated instructions. The compiler retains statement and
 control-flow origins, multiple origins and transformation purposes. Reverse
 queries validate the artifact and source pair before selection.
 
-Slices 1–4 are complete on merge, subject to the exact-head hosted checks. The [acceptance record](../../COMPILER_UNDERSTANDING_ACCEPTANCE.md)
+Slices 1–4 are complete on merge, subject to the exact-head hosted checks. The [acceptance record](../../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md)
 maps C01–C10 and E01–E08 to implementation and regression evidence. The final
 compiler seed reproduced exactly, full local `make check` passed, and checkout
 and installed terminal navigation passed. Audits of the complete package manager
@@ -1673,7 +1673,7 @@ show the accurately labelled initializer location until F is available.
 
 The owner rejected instruction-number-led provenance examples: users cannot
 relate those numbers to their code. Those candidates are superseded by the
-[source-led realistic review](../../COMPILER_UNDERSTANDING_REALISTIC_REVIEW.md),
+[source-led realistic review](../../history/alpha15/COMPILER_UNDERSTANDING_REALISTIC_REVIEW.md),
 using the real package-tool function `hash_archive_file`, an observed failing
 edit and verified disassembly. Its complete overview, focused queries and full
 detailed transcript are proposals for review, not approved output. Existing

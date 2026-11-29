@@ -117,7 +117,7 @@ remain unscheduled/deferred in the website backlog.
   and generated instructions. Document `--text` for scripts. Preserve alpha.14
   examples until promotion; do not imply that the terminal explorer executes the
   inspected program. Ownership: core release and website maintainers. Evidence:
-  [compiler understanding acceptance](../../COMPILER_UNDERSTANDING_ACCEPTANCE.md).
+  [compiler understanding acceptance](../../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md).
 
 P04c final acceptance completes the package implementation on merge. The package
 follow-ups below still require a matching native release before promotion;
@@ -743,19 +743,19 @@ is governed by the 2026-10-12 owner direction under GI#106 below.
 **RM#28: Incremental and modular builds** · [GI#106: Incremental and modular builds](https://github.com/sproates/panackelty/issues/106).
 
 **7 November 2026:** the owner resumed compiler-reuse assessment before larger
-language changes. The [assessment and first slice](../../COMPILER_REUSE_ASSESSMENT.md)
+language changes. The [assessment and first slice](../../history/performance/COMPILER_REUSE_ASSESSMENT.md)
 identify duplicate preparation within an invocation and the later boundaries for
 unchanged-build and checked-module reuse. The first within-command reuse slice is
 complete locally, with a measured 3% self-compilation saving and passing full
 validation (518 seconds); integrated in PR #678. The subsequent
-[unchanged-compilation trial](../../COMPILER_UNCHANGED_REUSE_TRIAL.md) is implemented
+[unchanged-compilation trial](../../history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md) is implemented
 and validated locally: warm self-compilation 14.34s to 2.34s with identical
 bytecode, cold 15.04s, full `make check` passed in 572 seconds. Integrated in PR #678. It is opt-in,
-not module-level incremental checking. The next [module-reuse trial](../../COMPILER_MODULE_REUSE_TRIAL.md)
+not module-level incremental checking. The next [module-reuse trial](../../history/performance/COMPILER_MODULE_REUSE_TRIAL.md)
 has validated the in-memory invalidation boundary before persistence: 54 focused
 cases and full local checks passed (563 seconds). An entry-module edit reused
 46 of 47 modules, taking 8.27s versus 15.48s fresh with identical bytecode.
-The subsequent [persistent-reuse implementation](../../COMPILER_PERSISTENT_REUSE.md)
+The subsequent [persistent-reuse implementation](../../internals/COMPILER_PERSISTENT_REUSE.md)
 adds separate-invocation body reuse and the agreed CLI. All 117 focused checks,
 15 CLI groups and full local validation passed (551 seconds). Median fresh/cold/
 unchanged/edited times are 16.01/20.67/2.51/14.02 seconds, with byte-identical
@@ -763,13 +763,13 @@ artifacts. PR #678 integrated the batch; PR #679 corrected its coverage manifest
 and passed integration CI. The narrower declaration follow-up passes 24 CLI
 groups and full local validation (591s), with 46/49 modules reused after a real
 body edit (13.86s versus 15.91s fresh). The separate
-[hosted cache trial](../../COMPILER_HOSTED_CACHE_TRIAL.md) passed cold/warm jobs.
+[hosted cache trial](../../history/performance/COMPILER_HOSTED_CACHE_TRIAL.md) passed cold/warm jobs.
 Ordinary CI cache use remains disabled. Earlier release acceptance below remains
 historical evidence.
 
 ### Edited-build assessment, 8 November 2026
 
-The [CI adoption assessment and phase profile](../../COMPILER_EDIT_PROFILE.md)
+The [CI adoption assessment and phase profile](../../history/performance/COMPILER_EDIT_PROFILE.md)
 completed without product changes. Next-push CI has no compiler preparation to
 accelerate; full/nightly cross-run reuse needs a separate selection against the
 existing probe artifact cache. The profiling fallback found checked-body decoding
@@ -780,61 +780,61 @@ artifacts. Focused tests, bootstrap fixed points and final `make check` (617s)
 passed; the bounded decoder improvement is included in this integration. No
 automatic CI cache was enabled and no bootstrap proof was cached.
 
-The subsequent [local workflow adoption](../../COMPILER_EDIT_PROFILE.md#local-development-workflow-8-november-2026)
+The subsequent [local workflow adoption](../../history/performance/COMPILER_EDIT_PROFILE.md#local-development-workflow-8-november-2026)
 adds `make compiler` for incremental candidate builds, preserving the existing
 complete-artifact cache. `make compiler-fresh` bypasses both caches. Three paired
 edits match fresh output (13.81s versus 15.86s median). Focused checks and final
 `make check` (567s) passed; the local workflow slice is included in this
 integration. Normal CI and bootstrap entry points stay unchanged.
 
-The [signature follow-up](../../COMPILER_EDIT_PROFILE.md#signature-reachability-trial-8-november-2026)
+The [signature follow-up](../../history/performance/COMPILER_EDIT_PROFILE.md#signature-reachability-trial-8-november-2026)
 short-circuits public re-export searches after accessibility is proved. Three
 alternating pairs reduced median edited builds by 18.4%, with matching bytecode
 and diagnostics. Focused checks, bootstrap fixed points and final `make check`
 (565s) passed; the bounded optimisation is included in this integration.
 
-A subsequent [name-lookup traversal trial](../../COMPILER_EDIT_PROFILE.md#name-lookup-traversal-trial--not-adopted-8-november-2026)
+A subsequent [name-lookup traversal trial](../../history/performance/COMPILER_EDIT_PROFILE.md#name-lookup-traversal-trial--not-adopted-8-november-2026)
 showed no meaningful speedup and was discarded. Product code and seed are
 unchanged. Its profile identifies repeated binding-conflict validation as a
-stronger candidate. The [binding-validation trial](../../COMPILER_EDIT_PROFILE.md#binding-validation-reuse-trial-8-november-2026)
+stronger candidate. The [binding-validation trial](../../history/performance/COMPILER_EDIT_PROFILE.md#binding-validation-reuse-trial-8-november-2026)
 retains diagnostics only with matching declaration/import snapshots. Three pairs
 show median savings of 29.9% fresh and 19.5% after edits, with matching bytecode.
 Focused tests, diagnostic comparisons, bootstrap fixed points and final
 `make check` (611s) passed; the bounded change is included in this integration.
 This is a bounded optimisation, not completion of RM#28/GI#106.
 
-The [post-optimisation profile](../../COMPILER_EDIT_PROFILE.md#post-optimisation-profile-8-november-2026)
+The [post-optimisation profile](../../history/performance/COMPILER_EDIT_PROFILE.md#post-optimisation-profile-8-november-2026)
 now finds fresh and edited self-builds effectively level, while unchanged reuse
 still saves work. Saved-body decoding is the next measured candidate; no further
 implementation or cache-policy change is included in the reassessment.
 
-The [span/tag decoder trial](../../COMPILER_EDIT_PROFILE.md#span-and-body-node-decoder-trial-8-november-2026)
+The [span/tag decoder trial](../../history/performance/COMPILER_EDIT_PROFILE.md#span-and-body-node-decoder-trial-8-november-2026)
 shows a further modest 3.4% median edited-build saving, with matching fresh
 outputs. Focused, artifact, bootstrap and final `make check` (560s) passed;
 the bounded change is included in this integration.
 The larger retained-representation question remains an assessment candidate,
 not an approved redesign.
 
-The [retained-data assessment](../../COMPILER_EDIT_PROFILE.md#retained-data-assessment-8-november-2026)
+The [retained-data assessment](../../history/performance/COMPILER_EDIT_PROFILE.md#retained-data-assessment-8-november-2026)
 identifies repeated immutable types/identities as a stronger next experiment than
 removing a few unused fields. Per-module dictionary modelling suggests 14.4–31.5%
 smaller payloads, without claiming a runtime saving. A type-sharing codec trial
 is proposed; no representation change is implemented.
 
-The [shared-type cache trial](../../COMPILER_EDIT_PROFILE.md#shared-type-cache-trial-8-november-2026)
+The [shared-type cache trial](../../history/performance/COMPILER_EDIT_PROFILE.md#shared-type-cache-trial-8-november-2026)
 implements the first representation change: 10.5% faster median edited self-builds,
 9.4% lower peak memory and 14.4% smaller module-cache files. Fresh bytecode matches
 across all three measured pairs. Focused, artifact, bootstrap and final `make check` (565s) passed;
 the bounded change is included in this integration. Private cache versions change, not VM bytecode.
 This does not complete RM#28/GI#106 and needs no website update.
 
-The [current-cache ceiling experiment](../../COMPILER_EDIT_PROFILE.md#current-cache-ceiling-experiment-8-november-2026)
+The [current-cache ceiling experiment](../../history/performance/COMPILER_EDIT_PROFILE.md#current-cache-ceiling-experiment-8-november-2026)
 finds meaningful remaining reconstruction cost and selects a bounded encoded-
 function/effect-facts experiment. The in-memory control is not a one-shot speedup;
 small-program caching remains slower than fresh work. No product implementation
 or website change is included, and RM#28/GI#106 remain open.
 
-The [compact effect-facts foundation](../../COMPILER_EDIT_PROFILE.md#compact-effect-facts-foundation-8-november-2026)
+The [compact effect-facts foundation](../../history/performance/COMPILER_EDIT_PROFILE.md#compact-effect-facts-foundation-8-november-2026)
 establishes diagnostic/status equivalence and fresh local-resource permissions
 for a future encoded-function cache. Focused checks and native artifacts pass;
 bootstrap and final `make check` (555s) also passed. This remains a development-
@@ -844,7 +844,7 @@ no user-facing speedup or website change is claimed. RM#28/GI#106 remain open.
 
 ### Encoded-function cache, 8 November 2026
 
-The [encoded-function trial](../../COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026)
+The [encoded-function trial](../../history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026)
 is implemented on the development branch, not yet merged into `next`. Three paired
 compiler edits measure 26.2% faster than the previous body cache, 30.7% below fresh,
 48.4% lower peak memory and 51.3% smaller module files, with exact fresh output.
@@ -857,7 +857,7 @@ passed in 548s, with documentation checks also passing. This is a bounded local 
 RM#157, and does not change the website or trigger CI.
 
 
-The [post-code-cache profile](../../COMPILER_EDIT_PROFILE.md#encoded-function-path-profile-8-november-2026)
+The [post-code-cache profile](../../history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-path-profile-8-november-2026)
 at `cee968e` now locates 2.351s in lex/parse, 2.262s in cache payload restoration
 and canonical record validation, and 0.791s in fresh global effects. Eight
 invocations preserve exact output; the ordinary edited sample is 6.612s versus
@@ -869,7 +869,7 @@ RM#28/GI#106 or RM#157.
 
 ### Standalone unchanged-build fast path, 8 November 2026
 
-The [source-input ledger](../../COMPILER_EDIT_PROFILE.md#standalone-source-input-fast-path-8-november-2026)
+The [source-input ledger](../../history/performance/COMPILER_EDIT_PROFILE.md#standalone-source-input-fast-path-8-november-2026)
 avoids parsing before an exact standalone whole-artifact hit. It rereads bounded
 source/toolchain bytes and checks the existing content key; edits fall back to
 discovery. Package confinement/loading stays unchanged. Three paired unchanged
@@ -891,7 +891,7 @@ or RM#157. Earlier branch-only notes record the individual checkpoints.
 
 PR #691 merged the encoded-function/source-input batch; integration run
 [42498471810](https://github.com/sproates/panackelty/actions/runs/42498471810) passed.
-The [next isolated controls](../../COMPILER_EDIT_PROFILE.md#parsed-module-reuse-controls-8-november-2026)
+The [next isolated controls](../../history/performance/COMPILER_EDIT_PROFILE.md#parsed-module-reuse-controls-8-november-2026)
 show full-tree decoding at 2.207s versus 2.681s lex/parse, but declaration summaries
 at 0.195s versus 2.649s. Twelve exact 49-module comparisons pass. No product code
 changes or end-to-end speedup are claimed. A distinct summary representation
@@ -904,7 +904,7 @@ RM#157 remain open.
 No website change: standalone incremental builds can reuse exact-source declaration
 summaries, retaining full parsing where compiled code cannot be reused. This is an
 unreleased internal performance change; the published alpha.15 interface remains
-accurate. The [trial record](../../COMPILER_EDIT_PROFILE.md#module-summary-integration-8-november-2026)
+accurate. The [trial record](../../history/performance/COMPILER_EDIT_PROFILE.md#module-summary-integration-8-november-2026)
 contains edited-build savings and cold-build costs. No new public performance claim
 or automatic hosted cache is introduced.
 
@@ -1369,7 +1369,7 @@ On 8 November the owner expanded this follow-up into a stdlib documentation
 deliverable alongside the async programme: a discoverable stdlib index and
 time/duration, filesystem/path, process, console/environment and relevant
 streaming references with tested examples. See the
-[programme boundary](../../ASYNC_DESIGN_DISCUSSION.md#expanded-async-stdlib-and-documentation-programme-8-november-2026).
+[programme boundary](../../history/alpha16/ASYNC_DESIGN_DISCUSSION.md#expanded-async-stdlib-and-documentation-programme-8-november-2026).
 This authorises preparation and preview, not publishing development APIs as
 released or editing published articles without showing the changes.
 
@@ -1406,7 +1406,7 @@ no performance measurement or repeated product validation.
 
 ### Callable/state proposal follow-up, 23 November 2026
 
-RM#162 now has a [contract proposal](../../CALLABLES_AND_STATE_PROPOSAL.md)
+RM#162 now has a [contract proposal](../../history/alpha16/CALLABLES_AND_STATE_PROPOSAL.md)
 for anonymous functions, retained captures and ordinary/async explicit state.
 Owner review precedes implementation. After agreement and working acceptance,
 update the language/callable reference, add the state module reference and both

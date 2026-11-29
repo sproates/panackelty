@@ -96,15 +96,15 @@ The major components are:
 | Standard library | Defines portable core types and APIs over deterministic primitives and the host ABI | Panackelty sources in `src/stdlib` |
 | Project website | Presents the public language overview and routes readers to source documentation and releases | Owned and deployed by `sproates/panackelty-website` |
 
-The compiler also has an opt-in [private local compilation cache](../COMPILER_UNCHANGED_REUSE_TRIAL.md).
+The compiler also has an opt-in [private local compilation cache](../history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md).
 Source discovery and confinement remain fresh; an exact source/toolchain/descriptor
 match reuses successful bytecode for check/compile/run. Semantic checking and
 emission are separated from source loading in the Panackelty loader. Tooling
 modes retain their full evidence path; execution results are never cached.
-A separate [checked-module trial](../COMPILER_MODULE_REUSE_TRIAL.md) exposes
+A separate [checked-module trial](../history/performance/COMPILER_MODULE_REUSE_TRIAL.md) exposes
 session-local reuse through the compiler library. It invalidates changed modules
 and their transitive consumers, then recomputes global effects and emission. It
-also feeds [one-shot incremental compilation](../COMPILER_PERSISTENT_REUSE.md):
+also feeds [one-shot incremental compilation](COMPILER_PERSISTENT_REUSE.md):
 private module files preserve ordinary checked bodies across invocations.
 The cache omits explanation history; fresh effect checks and emission consume
 the restored typed bodies. No VM capability or bytecode-format change is involved.
@@ -1664,7 +1664,7 @@ records first and subsequent inference constraints, contextual applications,
 callback components, local-resource permissions, proof invalidation and
 assignment mutability. Ordinary checking does not retain these records.
 
-See [acceptance evidence](../COMPILER_UNDERSTANDING_ACCEPTANCE.md) for the finite
+See [acceptance evidence](../history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md) for the finite
 inventories, real-project audits and remaining domain-type integration.
 
 ## U3 first query: retained subtraction evidence, 2026-10-02
@@ -1889,7 +1889,7 @@ bounded reader checks source and inventory identity. The baseline runner retains
 ownership of fresh execution, assertions, sessions and report generation.
 Compiler/VM interfaces and coverage formats do not change. The cache is not a
 source of test outcomes, and the coverage publisher still receives static reports
-only. See the [cache contract](../COVERAGE_PERFORMANCE_BASELINE.md#slice-b-local-authenticated-plan-reuse).
+only. See the [cache contract](../history/performance/COVERAGE_PERFORMANCE_BASELINE.md#slice-b-local-authenticated-plan-reuse).
 
 `scripts/source_coverage_hosted.cjs` owns the hosted transport boundary: successful
 core `next` producer selection, bounded import and local reauthentication. The
@@ -1898,7 +1898,7 @@ only then does the importer treat its producer as trusted. Receipt contents
 alone never confer remote trust. Preparation artifacts contain no local key or
 execution evidence and are distinct from the static publisher's exact report
 name. Failed transport or import causes fresh preparation. See the
-[hosted contract](../COVERAGE_PERFORMANCE_BASELINE.md#slice-c-hosted-preparation-and-matched-acceptance).
+[hosted contract](../history/performance/COVERAGE_PERFORMANCE_BASELINE.md#slice-c-hosted-preparation-and-matched-acceptance).
 
 ## VM execution preparation
 
@@ -1926,7 +1926,7 @@ used literal once, retaining it until execution cleanup. Results retain their ow
 references after the cache is released. The slots reuse instruction metadata and
 are not serialized. Separate executions have separate caches; unverified native
 programs keep uncached construction. See the
-[literal reuse measurements](../VM_LITERAL_REUSE_TRIAL.md) for memory retention
+[literal reuse measurements](../history/performance/VM_LITERAL_REUSE_TRIAL.md) for memory retention
 and per-execution table costs.
 
 String addition, byte append/concatenation and array concatenation allocate final
@@ -1956,15 +1956,15 @@ sorts names and writes version-9 bytecode. Records are saved before core pruning
 newly reachable helpers therefore remain available after edits. The normal rich
 explanation/source-map path is preserved. The previous body cache remains a
 comparison/fallback during adoption. See the
-[cache contract](../COMPILER_PERSISTENT_REUSE.md) and
-[measured trial](../COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
+[cache contract](COMPILER_PERSISTENT_REUSE.md) and
+[measured trial](../history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
 
 Standalone incremental compilation has an optional source-input ledger ahead of
 loading. Exact current source/toolchain content keys permit an unchanged whole
 artifact hit without parsing. Misses use normal discovery; package and rich
 tooling paths keep their existing checks. This adds private cache metadata only,
 with no VM bytecode or native capability change. See
-[the fast-path contract](../COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
+[the fast-path contract](COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
 
 Edited standalone incremental builds can reuse parsed declaration summaries as
 well as compiled functions. Exact source/toolchain keys protect the summaries;
@@ -1973,7 +1973,7 @@ partial modules from being body-checked. Missing compiled code restores complete
 parsing, and unsuccessful preparation falls back to full discovery. Summaries retain
 loader diagnostics and implicit validation imports. This remains module-level reuse,
 with fresh signature/effect checks and conservative dependency invalidation. See the
-[summary contract](../COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
+[summary contract](COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
 
 ### Async stdlib selection
 

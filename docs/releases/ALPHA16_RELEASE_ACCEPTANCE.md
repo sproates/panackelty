@@ -20,7 +20,7 @@ Supported native targets remain Ubuntu 22.04+ x86-64 and macOS 15+ arm64.
 Bytecode remains v9. The default installer now selects alpha.16 after public archive acceptance. Browser compiler/VM/stdlib inputs move together;
 HTTP/native host features are not promised in the browser. Website publication
 is the final delivery step. Existing implementation evidence is preserved in
-[the implementation snapshot](../ALPHA16_IMPLEMENTATION_STATUS.md).
+[the implementation snapshot](../history/alpha16/ALPHA16_IMPLEMENTATION_STATUS.md).
 
 ## Gate evidence
 

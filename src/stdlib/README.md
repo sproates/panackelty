@@ -280,7 +280,7 @@ the new file or empty directory on its worker. If removal fails, Panack reports
 the path and native error on stderr; it does not recursively delete contents.
 After successful delivery, the caller owns the path and its cleanup. Process
 termination is not a cleanup guarantee. Integration acceptance remains pending.
-See the [implementation contract](../../docs/STDLIB_API_CONTRACT.md) for the
+See the [implementation contract](../../docs/design/STDLIB_API_CONTRACT.md) for the
 complete inventory and remaining migration work.
 
 Async `filesystem.read_chunk` and `filesystem.write_atomic` now share the ordinary
@@ -363,7 +363,7 @@ Only one read may be outstanding per process. Overlap returns busy. Cancellation
 before async delivery preserves any consumed bytes for the next read. Reading
 from a terminal normally waits for a line; this API does not change terminal
 modes. Legacy read_line remains ordinary and shares the same input buffer.
-See the [input contract](../../docs/STDLIB_API_CONTRACT.md#bounded-console-input-21-november-2026)
+See the [input contract](../../docs/design/STDLIB_API_CONTRACT.md#bounded-console-input-21-november-2026)
 for errors, embedding permission and cancellation limits.
 
 ### Readable, structured errors

@@ -216,7 +216,7 @@ separate private trust directory is `build/source-plan-trust` and must not be
 copied with cache payloads. Missing trust state causes regeneration. `make clean`
 removes both default directories. Cache hit/rebuild messages explain preparation
 choices; they never imply reuse of prior assertions or coverage counters.
-See the [baseline and cache contract](../COVERAGE_PERFORMANCE_BASELINE.md#slice-b-local-authenticated-plan-reuse)
+See the [baseline and cache contract](../history/performance/COVERAGE_PERFORMANCE_BASELINE.md#slice-b-local-authenticated-plan-reuse)
 for input binding, integrity checks, trust boundaries and acceptance evidence.
 
 ### Hosted preparation
@@ -236,4 +236,4 @@ that preparation artifact in GitHub Actions and dispatch Source coverage on
 `next`; the next successful run retains fresh preparation. Deleting preparation
 does not delete the separately retained report. A failed download or preparation
 upload does not suppress tests or a valid report. See the
-[hosted contract](../COVERAGE_PERFORMANCE_BASELINE.md#slice-c-hosted-preparation-and-matched-acceptance).
+[hosted contract](../history/performance/COVERAGE_PERFORMANCE_BASELINE.md#slice-c-hosted-preparation-and-matched-acceptance).

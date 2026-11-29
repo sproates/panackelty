@@ -2205,3 +2205,20 @@ The VM's `state.c` owns payload admission and reservation ownership. The executi
 scheduler invokes transforms on budgeted frames and commits at their return
 boundary, releasing reservations on every unwind. See the
 [State memory contract](../../src/vm/VALUE_MODEL.md#state-ownership-and-collection-keys).
+
+### HTTP native-contract ownership
+
+The compiler's `native_contracts.panack` is a trusted leaf declaration module
+shared by source checking and `native_registry.panack`, a build-time C emitter.
+The nine HTTP-streaming rows in `src/vm/native_registry.inc` are derived from it.
+A clean VM uses the checked-in include; regeneration then uses that VM and the
+checked-in seed. Freshness checks compare complete output before publication.
+This avoids a generator/VM bootstrap cycle and adds no installed data loader.
+
+The declaration's module/function permission does not replace the binding
+layer's canonical toolchain identity check. Its lifecycle/platform fields name
+existing runtime responsibilities. Native call verification still checks names,
+arity and effects; runtime value kinds, execution permissions, handle ownership,
+cancellation and teardown remain enforced independently. Public names and
+bytecode v9 are unchanged. The [HTTP proof record](../roadmap/records/native-contract-inventory.md)
+tracks the extension procedure and remaining broader migration.

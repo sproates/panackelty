@@ -1,0 +1,73 @@
+import stdlib/testing as testing
+import stdlib/host as host
+import project/src/compiler/native_contracts::{NativeContract, native_contracts, native_contract, native_known, native_async, native_owner, native_owner_module, native_result}
+import project/src/compiler/native_registry::{validate_contracts, render_registry}
+
+record Expected {
+  name: Str,
+  inputs: [Str],
+  value: Str,
+  owner: Str,
+  operation: Str,
+  is_async: Bool
+}
+
+pure replacement(c: NativeContract, name: Str, inputs: [Str], owner: Str,
+  is_async: Bool, dispatch: Str): NativeContract {
+  NativeContract(name, inputs, c.value, c.error, is_async, owner, c.owner_function,
+    c.callback, dispatch, c.lifecycle, c.platform)
+}
+
+main(): Void {
+  // Independent expected interfaces, not produced by the emitter or its input.
+  cases = [
+    Expected("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], "Nat", "http_stream.panack", "open", false),
+    Expected("http_stream_read", ["Nat"], "Bytes", "http_stream.panack", "read", false),
+    Expected("http_stream_close", ["Nat"], "Unit", "http_stream.panack", "close", false),
+    Expected("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "HttpStream", "network/http_stream.panack", "open", false),
+    Expected("http_stream_read_typed", ["HttpStream"], "Bytes", "network/http_stream.panack", "read", false),
+    Expected("http_stream_close_typed", ["HttpStream"], "Unit", "network/http_stream.panack", "close", false),
+    Expected("http_stream_open_async", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "HttpStream", "network/http_stream/async.panack", "open", true),
+    Expected("http_stream_read_async", ["HttpStream"], "Bytes", "network/http_stream/async.panack", "read", true),
+    Expected("http_stream_close_async", ["HttpStream"], "Unit", "network/http_stream/async.panack", "close", true)
+  ]
+  mut results: [testing.TestResult] = []
+  for expected in cases {
+    matches = match native_contract(expected.name) {
+      Some(c) => c.inputs == expected.inputs && c.value == expected.value && c.error == "Str" &&
+        native_result(c) == "Result[" + expected.value + ",Str]" &&
+        native_async(c.name) == expected.is_async &&
+        native_owner(c.name, expected.owner, expected.operation) &&
+        native_owner_module(c.name, expected.owner) &&
+        !native_owner(c.name, expected.owner, "unrelated") &&
+        !native_owner_module(c.name, "application.panack"),
+      None() => false
+    }
+    results = results.append(testing.expect(expected.name, matches, "native contract drift"))
+  }
+  contracts = native_contracts()
+  first = contracts[0]
+  results = results.append(testing.expect("closed inventory", contracts.len() == 9 &&
+    !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
+    !native_known("fs_read"), "unknown operation accepted"))
+  results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
+  results = results.append(testing.expect("duplicate rejected", validate_contracts([first, first]) == "duplicate native name", "duplicate accepted"))
+  bad_type = replacement(first, first.name, ["Unknown"], first.owner_module, false, first.dispatch)
+  results = results.append(testing.expect("unknown type rejected", validate_contracts([bad_type]) == "unknown native argument type", "unknown type accepted"))
+  bad_owner = replacement(first, first.name, first.inputs, "", false, first.dispatch)
+  results = results.append(testing.expect("missing owner rejected", validate_contracts([bad_owner]) == "invalid native owner", "owner omitted"))
+  bad_effect = replacement(first, first.name, first.inputs, first.owner_module, true, first.dispatch)
+  results = results.append(testing.expect("effect dispatch mismatch", validate_contracts([bad_effect]) == "invalid async native dispatch", "effect mismatch accepted"))
+  bad_name = replacement(first, "http_stream_\"injection", first.inputs, first.owner_module, false, first.dispatch)
+  results = results.append(testing.expect("C identifier injection rejected", validate_contracts([bad_name]) == "invalid native name", "unsafe name accepted"))
+  results = results.append(testing.expect("invalid input emits nothing", render_registry([bad_type]) == Error("unknown native argument type"), "invalid registry rendered"))
+  escaped_owner = replacement(first, first.name, first.inputs, "network/../http_stream.panack", false, first.dispatch)
+  results = results.append(testing.expect("noncanonical owner rejected", validate_contracts([escaped_owner]) == "invalid native owner", "traversal owner accepted"))
+  bad_callback = NativeContract(first.name, first.inputs, first.value, first.error, false,
+    first.owner_module, first.owner_function, "unknown_callback", first.dispatch, first.lifecycle, first.platform)
+  results = results.append(testing.expect("unknown callback rejected", validate_contracts([bad_callback]) == "invalid ordinary native dispatch", "unknown callback accepted"))
+  bad_platform = NativeContract(first.name, first.inputs, first.value, first.error, false,
+    first.owner_module, first.owner_function, first.callback, first.dispatch, first.lifecycle, "unknown")
+  results = results.append(testing.expect("unknown platform rejected", validate_contracts([bad_platform]) == "unknown native platform", "unknown platform accepted"))
+  if testing.report(results) > 0 { host.exit(1) }
+}

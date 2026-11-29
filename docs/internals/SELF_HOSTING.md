@@ -841,3 +841,20 @@ references use existing v9 instructions. The refreshed seed SHA-256 is
 `987b93428bd3bb92becfa011c376d9379ebe97dc03ba9037b822cfbecd78331e`; stages 2/3/4
 are byte-identical and stdlib artifacts/output agree. Unchanged-program artifact
 checks pass. Next integration acceptance is pending.
+
+## Shared HTTP native declarations, 29 November 2026
+
+The HTTP contract module is ordinary trusted Panackelty source. Compiler queries
+consume it directly; a separate seed-built emitter produces the checked-in C
+registry include. The VM builds from that include before regeneration, avoiding
+a bootstrap cycle. Installed compilers retain embedded declarations and need no
+new runtime contract file or source-language syntax.
+
+The HTTP proof refreshes the v9 seed to
+`5f177e93640295ffb06292fdec003b1cfab1fa1c1e0f211ae9f64142fde02210`.
+Regeneration proves compiler fixed points and preserves the stdlib conformance
+artifact (`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`).
+The [proof record](../roadmap/records/native-contract-inventory.md) owns current
+validation and migration status. Adding a native contract still requires a
+compiler/VM rebuild and seed review; ordinary library changes outside the
+compiler closure do not acquire that requirement.

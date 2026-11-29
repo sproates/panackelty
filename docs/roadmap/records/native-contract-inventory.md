@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. Planned; alpha.17 allocation.**
+**RM#174: Native-interface contracts. HTTP proof delivered; broader migration planned for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -265,7 +265,7 @@ retains build-efficiency acceptance. Measure fresh and reused compiler generatio
 VM build, artifact size and validation cost during the proof; do not invent new
 performance thresholds here.
 
-## Delivery limits
+## Design-slice delivery limits (PR #753)
 
 Self-review checked the inventory against the named source sites and PR #576's
 file list. This is informational documentation, with documentation/link checks;
@@ -273,3 +273,60 @@ no product tests are claimed as rerun. Implementation acceptance above remains
 pending. There is no runtime, build-time or artifact-size effect from this change,
 and no website impact because no public capability or release claim changes.
 Existing broader performance concerns remain under their current records.
+
+## HTTP proof delivery, 29 November 2026
+
+The selected mechanism is implemented for the nine streaming entries in
+`src/compiler/native_contracts.panack`. Existing compiler query interfaces now
+consume it, and `src/compiler/native_registry.panack` derives the C registry rows.
+The old nine-entry branches and handwritten C rows are removed. The declaration
+module grants access only through the existing canonical toolchain-owner checks.
+The first family is explicitly impure, ordinary or async, with fixed inputs and
+a Result payload/error. Other families retain their existing checks.
+
+For a comparable addition, edit one declaration, its stdlib wrapper and native
+implementation. Run `make native-registry-write`, rebuild the VM/compiler, refresh
+the seed and run applicable checks. The include is generated, not independently
+maintained. A new type or dispatch mechanism still needs its own implementation.
+The isolated extension test follows that procedure with `http_stream_probe` and
+asserts `proof` from both source and saved bytecode. Both verifiers check the
+artifact. No test operation enters the product registry.
+
+The proof has 20 independent signature/emitter assertions. Stale output and
+a swapped async read/close dispatch are rejected. Eight baseline/candidate
+check/explain cases and two HTTP bytecode artifacts are byte-identical. Native
+permission tests distinguish denied execution, allowed open/close and pending
+read. Full local and platform evidence follows below. The implementation PR records
+Linux integration acceptance; GI#577 remains open for broader applicable
+registration batches.
+
+A fresh compiler build measured 13.94 seconds before and 13.92 seconds after on
+this macOS arm64 host; a populated-cache candidate build took 0.17 seconds.
+These are single observations, not a speedup claim. The compiler seed shrinks
+from 1,516,405 to 1,514,100 bytes. Generated C rows are identical to their previous
+initializers, so this change does not alter runtime dispatch or transport work.
+The added isolated extension/mutation test contributes validation work, which is
+included in the full-check measurement rather than hidden as a separate cost.
+No website change is needed because public APIs and release claims are unchanged.
+
+The local source-coverage collection passed its integrity gate with **107 files,
+79 assertion sessions and 122 executions**. The previous 105-file scope and all
+prior sessions are retained. Five existing files add imports; the two new
+modules exclude one record, three imports and three namespace qualifiers, with
+no excluded executable failure paths. This is a dirty candidate report, not a
+published coverage update. The reviewed exclusion hash is
+`6f589e2c0d457d7c6aed815e6e002ec52d6eeb47a476b2bbd84c9133819cf2df`.
+
+A matching WASI build executed the ordinary public streaming wrapper and returned
+`HttpStreamErrorKind.Unavailable` for a valid open. Native tests separately cover
+allowed and denied embedded async operations. A source application imitating
+`network/http_stream.panack:read` was rejected as a removed global primitive;
+matching the source path/function alone does not grant toolchain identity.
+
+Final local `make check` passed in **827 seconds**, including unit, functional,
+bootstrap, installed/package and quick-start checks. Coverage collection overlapped
+the earlier phases, so this is not a controlled validation-speed comparison.
+Documentation/link and whitespace checks pass. Self-review covered the source
+queries, generated-row parity, build dependencies, canonical ownership, seed and
+new failure cases. No source-language, public API or bytecode-format change needs
+a specification or user quick-start revision.

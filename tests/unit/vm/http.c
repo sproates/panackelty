@@ -355,6 +355,69 @@ static void typed_stream_execution(void)
     close(server);
 }
 
+static void typed_stream_permissions(void)
+{
+    const char *operations[] = {"http_stream_open_async", "http_stream_read_async",
+                                "http_stream_close_async"};
+    char *parameters[] = {"host", "port", "tls", "request", "limit", "timeout"};
+    size_t port;
+    int server = listener(&port);
+    Value *arguments[6];
+    typed_arguments(arguments, port);
+    for (size_t operation = 0; operation < 3; operation++) {
+        size_t arity = operation == 0 ? 6 : 1;
+        Instruction code[8] = {0};
+        for (size_t i = 0; i < arity; i++) {
+            code[i] = (Instruction){.op = OP_LOAD, .name = parameters[i]};
+        }
+        code[arity] = (Instruction){
+            .op = OP_AWAIT_CALL, .name = (char *)operations[operation], .arity = arity};
+        code[arity + 1] = (Instruction){.op = OP_RETURN};
+        Function function = {.name = "probe",
+                             .is_async = true,
+                             .params = parameters,
+                             .param_count = arity,
+                             .ins = code,
+                             .ins_count = arity + 2};
+        Program program = {.functions = &function, .count = 1};
+        for (unsigned enabled = 0; enabled < 2; enabled++) {
+            VM vm = {.program = &program};
+            Value *opened = operation ? http_stream_open_typed(&vm, arguments) : NULL;
+            Value *handle = opened ? stream_payload(opened, "Ok") : NULL;
+            const char *error = NULL;
+            VMExecution *execution = vm_execution_create(
+                &vm, &function, operation ? &handle : arguments, NULL, NULL, &error);
+            assert(execution && !error);
+            if (enabled) {
+                assert(vm_execution_enable_tcp(execution));
+            }
+            VMExecutionStatus status = vm_execution_advance(execution, 20);
+            if (!enabled) {
+                assert(status == VM_TRAPPED);
+                assert(
+                    vm.error &&
+                    !strcmp(vm.error, "VM trap: HTTP transport is unavailable in this execution"));
+            } else if (operation == 1) {
+                assert(status == VM_WAITING);
+            } else {
+                assert(status == VM_COMPLETED);
+                Value *payload = stream_payload(vm_execution_result(execution), "Ok");
+                assert(payload->kind == (operation == 0 ? V_HTTP_STREAM : V_UNIT));
+                if (operation == 2) {
+                    Value *closed = http_stream_close_typed(&vm, handle);
+                    stream_payload(closed, "Error");
+                    release(closed);
+                }
+            }
+            assert(vm_execution_destroy(execution));
+            assert(!vm.http_streams);
+            release(opened);
+        }
+    }
+    release_arguments(arguments);
+    close(server);
+}
+
 static void typed_stream_deadline(void)
 {
     VM vm = {0};
@@ -452,6 +515,7 @@ void http_transport_contracts(void)
     http_stream_destroy(&stream_vm);
     typed_stream_lifetime();
     typed_stream_execution();
+    typed_stream_permissions();
     typed_stream_deadline();
     typed_stream_delivery(false);
     typed_stream_delivery(true);

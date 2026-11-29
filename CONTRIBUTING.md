@@ -169,13 +169,16 @@ The old 120-second clean-validation and 15-second incremental-check figures are
 historical comparisons, not active acceptance budgets. Report the actual workload
 and timing rather than using those figures as pass/fail thresholds.
 
-Follow the [review rules](docs/roadmap/ROADMAP_PROCESS.md#independent-review) for
-independent review of substantive delivery revisions. Record the reviewed commit
-or tree, findings and their resolution before merge approval.
+Review your own diff and follow the [review rules](docs/roadmap/ROADMAP_PROCESS.md#independent-review).
+Record the reviewed commit or tree, checks actually run, findings and resolutions,
+and any remaining limitations. Label this self-review. Independent review or advice
+is optional unless the owner requests it, and must be identified separately.
 
 Never push directly to `main` or `next`. Changes go through PRs and required
-checks; don't enable auto-merge. Maintainers merge agreed core work into `next`.
-Promotions to `main` require a separate PR and explicit approval.
+checks; don't enable auto-merge. Agreed core work may merge into `next` under
+standing owner authorisation once required checks pass on the exact current head.
+Promotions to `main` require a separate PR and approval for that specific PR.
+Review does not itself grant merge permission or authorise bypassing protection.
 
 ## Report a bug
 

@@ -1,5 +1,8 @@
 # RM#164: Engineering assurance
 
+This main-branch record preserves the approved programme baseline. For current
+delivery and acceptance, read the [live integration record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/engineering-assurance-programme.md).
+
 [Roadmap](../../../ROADMAP.md#rm-164) | [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725)
 
 Selected by the owner on 29 November 2026 following the repository audit.

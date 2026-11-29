@@ -168,7 +168,32 @@ preserving dependency locks and reproducibility. The clean-install HTTP status
 service walkthrough is the end-to-end acceptance case. Implementation has not
 started; the record defines the agreed outcomes and boundaries.
 
-**Next available roadmap identifier: RM#164.**
+## Selected programme: engineering assurance
+
+<a id="rm-164"></a>
+**[RM#164: Engineering assurance](docs/roadmap/records/engineering-assurance-programme.md).** Planned following the owner's 29 November audit review; [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725).
+Execute the nine items in the recorded order during alpha.17 development.
+All start at 0%; weighted progress is **0/100**. Other allocations are unchanged.
+
+<a id="rm-165"></a> [RM#165: Private security reporting](docs/roadmap/records/engineering-assurance-programme.md#rm-165) (E1, GI#726).
+
+<a id="rm-166"></a> [RM#166: Truthful contribution and review rules](docs/roadmap/records/engineering-assurance-programme.md#rm-166) (E2, GI#727).
+
+<a id="rm-167"></a> [RM#167: Current engineering documentation](docs/roadmap/records/engineering-assurance-programme.md#rm-167) (E3, GI#728).
+
+<a id="rm-168"></a> [RM#168: Honest and proportionate CI results](docs/roadmap/records/engineering-assurance-programme.md#rm-168) (E4, GI#729).
+
+<a id="rm-169"></a> [RM#169: Pinned workflow dependencies](docs/roadmap/records/engineering-assurance-programme.md#rm-169) (E5, GI#730).
+
+<a id="rm-170"></a> [RM#170: Runtime value-depth safety](docs/roadmap/records/engineering-assurance-programme.md#rm-170) (E6, GI#731).
+
+<a id="rm-171"></a> [RM#171: Bounded bytecode fuzzing](docs/roadmap/records/engineering-assurance-programme.md#rm-171) (E7, GI#732).
+
+<a id="rm-172"></a> [RM#172: Compiler intrinsic-contract boundary](docs/roadmap/records/engineering-assurance-programme.md#rm-172) (E8, GI#733).
+
+<a id="rm-173"></a> [RM#173: Programme acceptance and repository health](docs/roadmap/records/engineering-assurance-programme.md#rm-173) (E9, GI#734).
+
+**Next available roadmap identifier: RM#174.**
 
 ## Example inventory preflight — 2026-10-20
 

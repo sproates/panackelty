@@ -59,3 +59,14 @@ started. RM#163 remains planned; other alpha.17 allocations are unchanged.
 Documentation housekeeping: current guides and reference are indexed in
 [Documentation](README.md); completed delivery records and experiments are grouped
 in the [archive](history/README.md). This changes navigation, not release scope.
+
+## Selected next programme
+
+[RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),
+tracked by [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725), is planned for sequential
+execution during alpha.17 development. E1–E9 cover security reporting, truthful
+workflow rules, current documentation, CI evidence, pinned action dependencies,
+runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
+All are planned at 0%; weighted progress is **0/100**. Start with
+[GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726). Other release allocations are
+unchanged. No implementation or setting change is claimed by this plan.

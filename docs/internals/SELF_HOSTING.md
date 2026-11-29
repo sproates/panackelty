@@ -1,4 +1,14 @@
-# Self-hosting roadmap
+# Self-hosting status and milestone history
+
+The published alpha.16 toolchain is self-hosted. Its compiler, standard-library
+redesign, closures and State support are released; see
+[alpha.16 acceptance](../releases/ALPHA16_RELEASE_ACCEPTANCE.md).
+For the current bootstrap procedure, use [bootstrap/README.md](../../bootstrap/README.md).
+For ongoing work, use the [live next-release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
+
+The milestones below preserve evidence from earlier stages. Their seed hashes,
+timings and statements such as “integration pending” describe those checkpoints,
+not the current seed or outstanding release work.
 
 ## One-shot incremental compilation candidate, 7 November 2026
 
@@ -34,7 +44,7 @@ P03a acquisition uses these existing grants through the Panack HTTP package.
 Its package-tool handoff test verifies that a package-only behaviour edit changes
 neither compiler artifact nor seed and invokes no compiler build.
 
-## Current state
+## Alpha.13 checkpoint
 
 Alpha.13 is published with the self-hosted namespace-capable compiler, local
 packages and migrated standard library. The compiler bootstrap still requires

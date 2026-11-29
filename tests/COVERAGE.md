@@ -1,5 +1,10 @@
 # Specification coverage
 
+This page records test evidence and the specification-to-test map. Dated runs and
+trial results below describe their recorded revisions, not a fresh measurement
+of the current checkout. For measured reports and their exact source identity,
+use the [coverage publication guide](README.md#public-coverage-publication).
+
 ## Stdlib coverage acceptance
 
 The [stdlib inventory](../docs/history/stdlib-coverage/STDLIB_COVERAGE_INVENTORY.md) tracks the current

@@ -207,11 +207,9 @@ prevents host defaults from duplicating extensions on OpenSSL 1.1.1.
 OpenSSL checks its server purpose,
 and macOS additionally verifies the chain against Apple's SSL policy
 using the allowlisted `security` utility before starting the fixture server.
-Source coverage collection runs separately each Monday at 03:23 UTC, or through
-manual **Source coverage** dispatch on `next`. Promotion and Release do not wait
-for collection or fetch the published report. Fast coverage policy checks remain
-required in ordinary full-validation CI. The weekly report retains exact source
-identity and its collection date; an older report is not current-release evidence.
+Source coverage collection and publication are independent of release readiness.
+See [public coverage publication](#public-coverage-publication) for schedules,
+manual runs and the source revision measured.
 The harness exercises explanation fixtures in
 both source and saved-bytecode forms under the same aggregate deadline.
 `make check` creates a fresh temporary report session. The oracle corpus runs
@@ -322,26 +320,33 @@ retains them as a per-run artifact so timing regressions remain visible.
 
 ### Public coverage publication
 
-[Public native VM coverage](https://sproates.github.io/panackelty-coverage/)
-is hosted independently by
-[`sproates/panackelty-coverage`](https://github.com/sproates/panackelty-coverage).
-Core Check still generates and uploads `native-coverage-<run-id>` artifacts with
-90-day retention. Source coverage artifacts are generated for full-validation
-promotion PRs or an explicitly requested release-candidate refresh; ordinary
-`next` edits do not collect the corpus. The separate publisher uses its built-in
-GitHub token to read public artifacts; it needs no new credential. Production
-publication is on demand through **Coverage Pages → Run workflow** on the
-coverage repository's `main` branch; schedules and push-triggered publishing are
-disabled. See [release preparation](../docs/releases/RELEASE_POLICY.md#release-gate).
+[Public coverage](https://coverage.panackelty.com/) contains two independently
+identified reports: native C VM coverage from `main` and Panackelty source
+coverage from `next`. Read each report's commit, date and scope before treating
+it as evidence for a release. Neither report promises whole-language coverage.
 
-The publisher selects completed successful trusted native `main` push reports
-and source `next` push reports. It validates source ancestry, artifact identity and
-report navigation, serializes deployments, rechecks selection before publishing
-and prevents rollback behind the live report. Its landing page and
-`provenance.json` identify the core source, Check run, artifact and archive date.
-It verifies every deployed report file. Missing/expired reports, API errors and
-failed validation leave the last published report visible; investigate that
-repository's workflow before retrying. Publishing does not execute core code.
+Core **Check** uploads `native-coverage-<run-id>` on full-validation runs.
+**Source coverage** runs weekly on Monday at 03:23 UTC: the scheduled job on
+`main` dispatches collection on `next`. To collect sooner, select **Source
+coverage → Run workflow → next**. Collection uploads
+`source-coverage-<run-id>`. Both report artifacts have 90-day retention.
+Preparation may be reused, but tests execute afresh and counters are not cached.
+
+The separate [coverage publisher](https://github.com/sproates/panackelty-coverage)
+runs on Monday at 05:23 UTC, or through **Coverage Pages → Run workflow** on its
+`main` branch. It does not publish on pushes. It selects successful native
+`main` push reports and source `next` workflow-dispatch reports; older `next`
+Check push reports remain a migration fallback. Each selection must belong to
+the current branch's ancestry. The publisher validates both reports and their
+provenance, prevents rollback, and verifies every deployed file. Missing or
+expired artifacts, failed validation and failed collection leave the previous
+report visible. See the [publisher's operating instructions](https://github.com/sproates/panackelty-coverage#readme)
+for selection and recovery details. Publishing does not execute core code.
+
+Coverage collection and publication are independent of promotion and release
+readiness. Report freshness and percentages are not release gates. Required
+product validation and fast coverage-policy checks still apply. An old report
+is evidence for its recorded commit, not automatically for the current release.
 
 Website publication never selects, downloads or verifies those report bytes.
 The website retains `/coverage/` and `/coverage/html/` as links to the new report;

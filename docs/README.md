@@ -24,7 +24,7 @@ The current release is [alpha.16](https://github.com/sproates/panackelty/release
 
 ## Project records
 
-[Next release status](NEXT_RELEASE_STATUS.md) gives the current delivery position.
+[Next release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) gives the current delivery position.
 The [roadmap](../ROADMAP.md) records planned work.
 
 [Internals](internals/README.md), [design records](design/README.md) and

@@ -702,3 +702,9 @@ $(BUILD_DIR)/vm/filesystem_stage_native: tests/filesystem_stage_native.c $(VM_LI
 
 $(BUILD_DIR)/vm/digest_native: tests/digest_native.c $(VM_LIBRARY_OBJECTS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+# Focused safety regression; builds native modules only, never the compiler.
+.PHONY: native-value-depth
+native-value-depth: native-module-build native-fault-build
+	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/vm/test_modules)" value-depth
+	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/fault/test_faults)" value-depth

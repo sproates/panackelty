@@ -1,123 +1,308 @@
 {
   "schema": 1,
-  "name": "SC5 native source baseline v1",
+  "name": "Native source baseline with stdlib contract batch",
   "eligible": [
-    "src/bytecode/codec.panack", "src/bytecode/decoder.panack",
-    "src/compiler/body_cache_codec.panack", "src/compiler/compilation_cache.panack",
-    "src/compiler/module_cache.panack", "src/compiler/module_reuse.panack", "src/compiler/module_summaries.panack",
-    "src/compiler/capture_explanations.panack", "src/compiler/checker.panack", "src/compiler/coverage.panack", "src/compiler/coverage_session.panack",
-    "src/compiler/diagnostics.panack", "src/compiler/domain_guards.panack", "src/compiler/driver.panack", "src/compiler/emitter.panack",
-    "src/compiler/explanations.panack", "src/compiler/expression_contracts.panack", "src/compiler/filesystem_support.panack", "src/compiler/lexer.panack",
-    "src/compiler/loader.panack", "src/compiler/main.panack", "src/compiler/module_bindings.panack",
-    "src/compiler/module_bodies.panack", "src/compiler/module_effects.panack", "src/compiler/module_emission.panack",
-    "src/compiler/module_resolution.panack", "src/compiler/module_signatures.panack",
-    "src/compiler/parser.panack", "src/compiler/path_support.panack", "src/compiler/purity.panack", "src/compiler/project_frontend.panack",
+    "src/bytecode/codec.panack",
+    "src/bytecode/decoder.panack",
+    "src/compiler/body_cache_codec.panack",
+    "src/compiler/capture_explanations.panack",
+    "src/compiler/checker.panack",
+    "src/compiler/compilation_cache.panack",
+    "src/compiler/coverage.panack",
+    "src/compiler/coverage_session.panack",
+    "src/compiler/diagnostics.panack",
+    "src/compiler/domain_guards.panack",
+    "src/compiler/driver.panack",
+    "src/compiler/emitter.panack",
+    "src/compiler/explanations.panack",
+    "src/compiler/expression_contracts.panack",
+    "src/compiler/filesystem_support.panack",
+    "src/compiler/lexer.panack",
+    "src/compiler/loader.panack",
+    "src/compiler/main.panack",
+    "src/compiler/module_bindings.panack",
+    "src/compiler/module_bodies.panack",
+    "src/compiler/module_cache.panack",
+    "src/compiler/module_effects.panack",
+    "src/compiler/module_emission.panack",
+    "src/compiler/module_resolution.panack",
+    "src/compiler/module_reuse.panack",
+    "src/compiler/module_signatures.panack",
+    "src/compiler/module_summaries.panack",
+    "src/compiler/parser.panack",
+    "src/compiler/path_support.panack",
+    "src/compiler/project_frontend.panack",
+    "src/compiler/purity.panack",
     "src/compiler/resolver.panack",
-    "src/compiler/source_inventory.panack", "src/compiler/source_maps.panack", "src/compiler/types.panack",
-    "src/stdlib/bytes.panack", "src/stdlib/core.panack", "src/stdlib/environment.panack", "src/stdlib/filesystem.panack",
-    "src/stdlib/host.panack", "src/stdlib/compiler_files.panack",
-    "src/stdlib/compiler_paths.panack", "src/stdlib/path.panack", "src/stdlib/prelude.panack",
-    "src/stdlib/process.panack", "src/stdlib/http_transport.panack", "src/stdlib/tcp.panack", "src/stdlib/testing.panack",
-    "src/stdlib/testing_commands.panack", "src/stdlib/testing_files.panack", "src/stdlib/testing_async.panack",
-    "src/stdlib/time.panack", "src/stdlib/validation.panack"
+    "src/compiler/source_inventory.panack",
+    "src/compiler/source_maps.panack",
+    "src/compiler/types.panack",
+    "src/stdlib/async_filesystem.panack",
+    "src/stdlib/async_host.panack",
+    "src/stdlib/bounded_filesystem.panack",
+    "src/stdlib/bytes.panack",
+    "src/stdlib/compiler_files.panack",
+    "src/stdlib/compiler_paths.panack",
+    "src/stdlib/compression/gzip.panack",
+    "src/stdlib/compression/gzip/async.panack",
+    "src/stdlib/compression/gzip/errors.panack",
+    "src/stdlib/console.panack",
+    "src/stdlib/console/async.panack",
+    "src/stdlib/console/errors.panack",
+    "src/stdlib/core.panack",
+    "src/stdlib/digest.panack",
+    "src/stdlib/digest/sha256.panack",
+    "src/stdlib/digest/sha256/async.panack",
+    "src/stdlib/digest/sha256/errors.panack",
+    "src/stdlib/encoding/utf8.panack",
+    "src/stdlib/environment.panack",
+    "src/stdlib/environment/async.panack",
+    "src/stdlib/filesystem.panack",
+    "src/stdlib/filesystem/async.panack",
+    "src/stdlib/filesystem/confined.panack",
+    "src/stdlib/filesystem/confined/async.panack",
+    "src/stdlib/filesystem/errors.panack",
+    "src/stdlib/filesystem/legacy.panack",
+    "src/stdlib/filesystem/legacy/async.panack",
+    "src/stdlib/filesystem/staging.panack",
+    "src/stdlib/filesystem/staging/async.panack",
+    "src/stdlib/filesystem_stage.panack",
+    "src/stdlib/gzip.panack",
+    "src/stdlib/host.panack",
+    "src/stdlib/host/async.panack",
+    "src/stdlib/http_runtime.panack",
+    "src/stdlib/http_stream.panack",
+    "src/stdlib/http_transport.panack",
+    "src/stdlib/network/http_stream.panack",
+    "src/stdlib/network/http_stream/async.panack",
+    "src/stdlib/network/http_stream/errors.panack",
+    "src/stdlib/network/tcp/async.panack",
+    "src/stdlib/network/tcp/errors.panack",
+    "src/stdlib/package_filesystem.panack",
+    "src/stdlib/package_filesystem/async.panack",
+    "src/stdlib/path.panack",
+    "src/stdlib/prelude.panack",
+    "src/stdlib/process.panack",
+    "src/stdlib/process/async.panack",
+    "src/stdlib/process/errors.panack",
+    "src/stdlib/process/legacy.panack",
+    "src/stdlib/process/types.panack",
+    "src/stdlib/state.panack",
+    "src/stdlib/state/async.panack",
+    "src/stdlib/tcp.panack",
+    "src/stdlib/tcp_service.panack",
+    "src/stdlib/testing.panack",
+    "src/stdlib/testing/filesystem.panack",
+    "src/stdlib/testing/filesystem/async.panack",
+    "src/stdlib/testing/process.panack",
+    "src/stdlib/testing/process/async.panack",
+    "src/stdlib/testing/reporting.panack",
+    "src/stdlib/testing/reporting/async.panack",
+    "src/stdlib/testing_async.panack",
+    "src/stdlib/testing_commands.panack",
+    "src/stdlib/testing_files.panack",
+    "src/stdlib/time.panack",
+    "src/stdlib/time/async.panack",
+    "src/stdlib/time/errors.panack",
+    "src/stdlib/validation.panack"
   ],
   "unmeasured": [
-    {"path":"src/stdlib/state.panack","reason":"State cells are checked by the dedicated ordinary/async source and bytecode corpus and deterministic native scheduler tests outside this bounded corpus."},
-    {"path":"src/stdlib/state/async.panack","reason":"State cells are checked by the dedicated ordinary/async source and bytecode corpus and deterministic native scheduler tests outside this bounded corpus."},
-    {"path":"src/stdlib/digest/sha256/errors.panack","reason":"Resource domain-error mappings and rendering are checked by focused unit and source/bytecode tests outside the bounded execution corpus."},
-    {"path":"src/stdlib/compression/gzip/errors.panack","reason":"Resource domain-error mappings and rendering are checked by focused unit and source/bytecode tests outside the bounded execution corpus."},
-    {"path":"src/stdlib/filesystem/errors.panack","reason":"Filesystem domain errors and compatibility adapters are checked by focused source/bytecode tests outside the bounded execution corpus."},
-    {"path":"src/stdlib/filesystem/legacy.panack","reason":"Filesystem domain errors and compatibility adapters are checked by focused source/bytecode tests outside the bounded execution corpus."},
-    {"path":"src/stdlib/filesystem/legacy/async.panack","reason":"Filesystem domain errors and compatibility adapters are checked by focused source/bytecode tests outside the bounded execution corpus."},
-    {"path":"src/stdlib/console/errors.panack","reason":"Typed error mappings and rendered diagnostics are checked outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/time/errors.panack","reason":"Typed error mappings and rendered diagnostics are checked outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/process/errors.panack","reason":"Typed error mappings and rendered diagnostics are checked outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/network/tcp/errors.panack","reason":"TCP domain mapping, callback ambiguity and source/bytecode failures tested outside bounded coverage corpus."},
-    {"path":"src/stdlib/network/tcp/async.panack","reason":"Duration-based TCP adapters are exercised with independent loopback peers outside the bounded coverage corpus."},
-    {"path":"src/stdlib/encoding/utf8.panack","reason":"Checked UTF-8 is exercised by source/bytecode error and boundary cases outside the bounded coverage corpus."},
-    {"path":"src/stdlib/digest/sha256.panack","reason":"Typed CPU resource adapter checked by source/bytecode, scheduling and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/digest/sha256/async.panack","reason":"Typed CPU resource adapter checked by source/bytecode, scheduling and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/compression/gzip.panack","reason":"Typed CPU resource adapter checked by source/bytecode, scheduling and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/compression/gzip/async.panack","reason":"Typed CPU resource adapter checked by source/bytecode, scheduling and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/network/http_stream/errors.panack","reason":"HTTP domain errors exercised by real TLS, ordinary/async source/bytecode and pure mapping assertions; not measured by this bounded corpus."},
-    {"path":"src/stdlib/network/http_stream.panack","reason":"Typed transport wrapper checked by source/bytecode, HTTP progress and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/network/http_stream/async.panack","reason":"Typed transport wrapper checked by source/bytecode, HTTP progress and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/testing/reporting.panack","reason":"Checked test reporting is covered by ordinary/async source/bytecode and output-failure tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/testing/reporting/async.panack","reason":"Checked test reporting is covered by ordinary/async source/bytecode and output-failure tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/runtime/bytecode.panack","reason":"Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/testing/filesystem.panack","reason":"Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/testing/filesystem/async.panack","reason":"Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/testing/process.panack","reason":"Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/testing/process/async.panack","reason":"Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/process/async.panack","reason":"Async process adapter checked by source/bytecode, HTTP progress and native lifecycle tests outside the bounded coverage corpus."},
-    {"path":"src/stdlib/process/legacy.panack","reason":"Positional compatibility wrappers moved from process.panack; retained behavior is checked by existing process and package tests outside this module measurement."},
-    {"path":"src/stdlib/process/types.panack","reason":"Shared command/result representation checked by ordinary/async source and bytecode cases outside the bounded coverage corpus."},
-    {"path":"src/stdlib/console.panack","reason":"Checked console adapter covered by source/bytecode output and native failure/lifecycle tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/console/async.panack","reason":"Checked console adapter covered by source/bytecode output and native failure/lifecycle tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/filesystem/confined.panack","reason":"Canonical filesystem adapter checked by focused source/bytecode and native lifecycle tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/filesystem/confined/async.panack","reason":"Canonical filesystem adapter checked by focused source/bytecode and native lifecycle tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/filesystem/staging.panack","reason":"Canonical filesystem adapter checked by focused source/bytecode and native lifecycle tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/filesystem/staging/async.panack","reason":"Canonical filesystem adapter checked by focused source/bytecode and native lifecycle tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/package_filesystem/async.panack","reason":"Async overlap adapter checked by source/bytecode filesystem integration outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/environment/async.panack","reason":"Async adapter or re-export checked by focused native and source/bytecode service tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/filesystem/async.panack","reason":"Async adapter or re-export checked by focused native and source/bytecode service tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/host/async.panack","reason":"Async adapter or re-export checked by focused native and source/bytecode service tests outside the bounded source-coverage corpus."},
-    {"path":"src/stdlib/time/async.panack","reason":"Async adapter or re-export checked by focused native and source/bytecode service tests outside the bounded source-coverage corpus."},
-    {"path":"src/packages/command_diagnostic.panack","reason":"Package command validation is exercised by unit and public CLI tests outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/diagnostic.panack","reason":"P04a diagnostic rendering is tested by unit and public CLI acceptance outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/input_diagnostic.panack","reason":"P04a diagnostic rendering is tested by unit and public CLI acceptance outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_acquisition.panack","reason":"P03c Git integration is asserted by unit and public-command HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_cache.panack","reason":"P03c Git integration is asserted by unit and public-command HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_refs.panack","reason":"P03c Git integration is asserted by unit and public-command HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_inventory.panack","reason":"P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_links.panack","reason":"P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_process.panack","reason":"P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/packages/git_snapshot.panack","reason":"P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."},
-    {"path":"src/stdlib/http_stream.panack","reason":"Generic raw stream wrapper; functional/native contracts do not establish source execution coverage."},
-    {"path": "src/compiler/owned_intrinsics.panack", "reason": "P06 intrinsic registration and lowering are exercised by binding and CLI tests; source-execution percentages for this new module are not yet included in the bounded 45-file baseline."},
-    {"path": "src/packages/main.panack", "reason": "The independent package-tool entry point is tested through its bytecode artifact, outside the bounded native source-execution corpus."},
-    {"path": "src/packages/project_graph.panack", "reason": "Package graph support is exercised by package-tool and public CLI tests, outside the bounded native source-execution corpus."},
-    {"path": "src/project_model/package_manifest.panack", "reason": "Package manifest support is exercised by package-tool and compiler unit tests, outside the bounded native source-execution corpus."},
-    {"path": "src/project_model/package_project.panack", "reason": "Shared package project records are exercised by package-tool and compiler tests, outside the bounded native source-execution corpus."},
-    {"path": "src/project_model/resolved_project.panack", "reason": "Resolved-project descriptor validation is exercised by focused package-tool handoff tests, outside the bounded native source-execution corpus."},
-    {"path": "src/project_model/utf8.panack", "reason": "Shared UTF-8 validation is exercised by manifest and bytecode decoder unit tests, outside the bounded native source-execution corpus."},
-    {"path": "src/stdlib/async_filesystem.panack", "reason": "Asynchronous filesystem support is tested by native and source/bytecode HTTP fixtures outside the bounded source-coverage corpus."},
-    {"path": "src/stdlib/async_host.panack", "reason": "Async CLI adapters are tested by native and source/bytecode service fixtures outside the bounded source-coverage corpus."},
-    {"path": "src/stdlib/http_runtime.panack", "reason": "GI518 typed HTTP runtime adapters are exercised by native writer/handle tests and source/bytecode socket fixtures outside the bounded source-coverage corpus."},
-    {"path": "src/stdlib/tcp_service.panack", "reason": "Continuous service lifecycle is tested by native and source/bytecode HTTP fixtures outside the bounded source-coverage corpus."},
-    {"path": "src/stdlib/package_filesystem.panack", "reason": "Package filesystem support is not included in the bounded native source-execution corpus."},
-    {"path":"src/packages/manifest.panack","reason":"Active package manifest policy is verified by unit and public CLI fixtures outside the bounded source-execution corpus."},
-    {"path":"src/packages/remote_archive.panack","reason":"HTTPS acquisition is exercised through public CLI TLS fixtures outside the bounded source-execution corpus; no source coverage percentage is claimed."},
-    {"path":"src/packages/acquisition.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/archive.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/case_fold.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/local_lock.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/lock.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/selective_update.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/sha256.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/tar_header.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/tar_stream.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/packages/tree_digest.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/bounded_filesystem.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/digest.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/filesystem_stage.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."},
-    {"path":"src/stdlib/gzip.panack","reason":"P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."}
+    {
+      "path": "src/stdlib/runtime/bytecode.panack",
+      "reason": "Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/command_diagnostic.panack",
+      "reason": "Package command validation is exercised by unit and public CLI tests outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/diagnostic.panack",
+      "reason": "P04a diagnostic rendering is tested by unit and public CLI acceptance outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/input_diagnostic.panack",
+      "reason": "P04a diagnostic rendering is tested by unit and public CLI acceptance outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_acquisition.panack",
+      "reason": "P03c Git integration is asserted by unit and public-command HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_cache.panack",
+      "reason": "P03c Git integration is asserted by unit and public-command HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_refs.panack",
+      "reason": "P03c Git integration is asserted by unit and public-command HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_inventory.panack",
+      "reason": "P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_links.panack",
+      "reason": "P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_process.panack",
+      "reason": "P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/git_snapshot.panack",
+      "reason": "P03b Git policy is exercised by unit and source/bytecode HTTPS fixtures outside the bounded source-execution corpus; no coverage percentage is claimed."
+    },
+    {
+      "path": "src/compiler/owned_intrinsics.panack",
+      "reason": "P06 intrinsic registration and lowering are exercised by binding and CLI tests; source-execution percentages for this new module are not yet included in the bounded 45-file baseline."
+    },
+    {
+      "path": "src/packages/main.panack",
+      "reason": "The independent package-tool entry point is tested through its bytecode artifact, outside the bounded native source-execution corpus."
+    },
+    {
+      "path": "src/packages/project_graph.panack",
+      "reason": "Package graph support is exercised by package-tool and public CLI tests, outside the bounded native source-execution corpus."
+    },
+    {
+      "path": "src/project_model/package_manifest.panack",
+      "reason": "Package manifest support is exercised by package-tool and compiler unit tests, outside the bounded native source-execution corpus."
+    },
+    {
+      "path": "src/project_model/package_project.panack",
+      "reason": "Shared package project records are exercised by package-tool and compiler tests, outside the bounded native source-execution corpus."
+    },
+    {
+      "path": "src/project_model/resolved_project.panack",
+      "reason": "Resolved-project descriptor validation is exercised by focused package-tool handoff tests, outside the bounded native source-execution corpus."
+    },
+    {
+      "path": "src/project_model/utf8.panack",
+      "reason": "Shared UTF-8 validation is exercised by manifest and bytecode decoder unit tests, outside the bounded native source-execution corpus."
+    },
+    {
+      "path": "src/packages/manifest.panack",
+      "reason": "Active package manifest policy is verified by unit and public CLI fixtures outside the bounded source-execution corpus."
+    },
+    {
+      "path": "src/packages/remote_archive.panack",
+      "reason": "HTTPS acquisition is exercised through public CLI TLS fixtures outside the bounded source-execution corpus; no source coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/acquisition.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/archive.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/case_fold.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/local_lock.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/lock.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/selective_update.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/sha256.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/tar_header.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/tar_stream.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/tree_digest.panack",
+      "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    }
   ],
   "units": [
-    "compiler_lexer", "compiler_parser", "compiler_resolver", "compiler_purity", "compiler_contracts",
-    "compiler_module_bindings", "compiler_source_spans", "compiler_instruction_sources", "compiler_source_maps",
-    "compiler_source_inventory", "compiler_coverage", "compiler_explanations", "stdlib", "bytecode"
+    "compiler_lexer",
+    "compiler_parser",
+    "compiler_resolver",
+    "compiler_purity",
+    "compiler_contracts",
+    "compiler_module_bindings",
+    "compiler_source_spans",
+    "compiler_instruction_sources",
+    "compiler_source_maps",
+    "compiler_source_inventory",
+    "compiler_coverage",
+    "compiler_explanations",
+    "stdlib",
+    "bytecode"
   ],
   "functional": [
-    "hello_world", "async_await", "callables", "collections", "core_methods", "records_and_enums",
-    "stdlib", "rational_unit", "modules", "optional_else", "semicolonless", "local_inference", "host_types"
+    "hello_world",
+    "async_await",
+    "callables",
+    "collections",
+    "core_methods",
+    "records_and_enums",
+    "stdlib",
+    "rational_unit",
+    "modules",
+    "optional_else",
+    "semicolonless",
+    "local_inference",
+    "host_types"
   ],
-  "compiler": ["bootstrap-fixed-point", "check-hello-world", "disasm-hello-world"],
+  "compiler": [
+    "bootstrap-fixed-point",
+    "check-hello-world",
+    "disasm-hello-world"
+  ],
   "omitted": [
-    {"paths": ["tests/runner/compiler_checker_unit.panack"], "reason": "Dynamically executes more distinct generated artifacts than SC4's 16-identity registry; needs separately registered batches."},
-    {"paths": ["tests/runner/compiler_integration_unit.panack", "tests/runner/host_runtime_unit.panack", "tests/runner/package_filesystem_unit.panack", "tests/runner/vm_unit.panack", "tests/runner/bytecode_native_unit.panack", "tests/runner/report_capture_unit.panack", "tests/runner/compiler_coverage_session_cli.panack", "tests/runner/compiler_coverage_session_records_cli.panack", "tests/runner/compiler_coverage_session_integrity_cli.panack", "tests/runner/compiler_coverage_session_process_cli.panack"], "reason": "External processes, death/failure fixtures or independently created coverage sessions need dedicated measured manifests; not claimed by this baseline."},
-    {"paths": ["other tests/functional cases", "tests/native_*", "tests/tcp.sh", "package/release/install checks", "browser/WASI suites"], "reason": "Outside this explicitly bounded initial source corpus. Native C coverage remains a separate report."},
-    {"paths": ["tests/**", "generated source"], "reason": "Test code is executed and identified but is outside the production src/** denominator."}
+    {
+      "paths": [
+        "tests/runner/compiler_checker_unit.panack"
+      ],
+      "reason": "Dynamically executes more distinct generated artifacts than SC4's 16-identity registry; needs separately registered batches."
+    },
+    {
+      "paths": [
+        "tests/runner/compiler_integration_unit.panack",
+        "tests/runner/host_runtime_unit.panack",
+        "tests/runner/package_filesystem_unit.panack",
+        "tests/runner/vm_unit.panack",
+        "tests/runner/bytecode_native_unit.panack",
+        "tests/runner/report_capture_unit.panack",
+        "tests/runner/compiler_coverage_session_cli.panack",
+        "tests/runner/compiler_coverage_session_records_cli.panack",
+        "tests/runner/compiler_coverage_session_integrity_cli.panack",
+        "tests/runner/compiler_coverage_session_process_cli.panack"
+      ],
+      "reason": "External processes, death/failure fixtures or independently created coverage sessions need dedicated measured manifests; not claimed by this baseline."
+    },
+    {
+      "paths": [
+        "other tests/functional cases",
+        "tests/native_*",
+        "tests/tcp.sh",
+        "package/release/install checks",
+        "browser/WASI suites"
+      ],
+      "reason": "Outside this explicitly bounded initial source corpus. Native C coverage remains a separate report."
+    },
+    {
+      "paths": [
+        "tests/**",
+        "generated source"
+      ],
+      "reason": "Test code is executed and identified but is outside the production src/** denominator."
+    }
   ],
   "semantics": {
     "lines": "Unique expression/statement start lines, not every line spanned by an expression.",
@@ -125,5 +310,418 @@
     "branches": "Source decision outcomes (if, short circuit, loops and match arms), not VM branches.",
     "unavailable": "Not emitted or missing/ambiguous association remains unavailable; complete percentages are null until all denominator items are known.",
     "exclusions": "SC2 compile-time/import/type/record/enum declarations are listed per file, not executable denominator items."
+  },
+  "stdlibBatch": {
+    "schema": 1,
+    "purpose": "Development collection with reviewed omissions: ordinary, async, State, resource and filesystem assertions; not whole-stdlib coverage or publication acceptance.",
+    "modules": [
+      "src/stdlib/async_filesystem.panack",
+      "src/stdlib/async_host.panack",
+      "src/stdlib/bounded_filesystem.panack",
+      "src/stdlib/bytes.panack",
+      "src/stdlib/compiler_files.panack",
+      "src/stdlib/compiler_paths.panack",
+      "src/stdlib/compression/gzip.panack",
+      "src/stdlib/compression/gzip/async.panack",
+      "src/stdlib/compression/gzip/errors.panack",
+      "src/stdlib/console.panack",
+      "src/stdlib/console/async.panack",
+      "src/stdlib/console/errors.panack",
+      "src/stdlib/core.panack",
+      "src/stdlib/digest.panack",
+      "src/stdlib/digest/sha256.panack",
+      "src/stdlib/digest/sha256/async.panack",
+      "src/stdlib/digest/sha256/errors.panack",
+      "src/stdlib/encoding/utf8.panack",
+      "src/stdlib/environment.panack",
+      "src/stdlib/environment/async.panack",
+      "src/stdlib/filesystem.panack",
+      "src/stdlib/filesystem/async.panack",
+      "src/stdlib/filesystem/confined.panack",
+      "src/stdlib/filesystem/confined/async.panack",
+      "src/stdlib/filesystem/errors.panack",
+      "src/stdlib/filesystem/legacy.panack",
+      "src/stdlib/filesystem/legacy/async.panack",
+      "src/stdlib/filesystem/staging.panack",
+      "src/stdlib/filesystem/staging/async.panack",
+      "src/stdlib/filesystem_stage.panack",
+      "src/stdlib/gzip.panack",
+      "src/stdlib/host.panack",
+      "src/stdlib/host/async.panack",
+      "src/stdlib/http_runtime.panack",
+      "src/stdlib/http_stream.panack",
+      "src/stdlib/http_transport.panack",
+      "src/stdlib/network/http_stream.panack",
+      "src/stdlib/network/http_stream/async.panack",
+      "src/stdlib/network/http_stream/errors.panack",
+      "src/stdlib/network/tcp/async.panack",
+      "src/stdlib/network/tcp/errors.panack",
+      "src/stdlib/package_filesystem.panack",
+      "src/stdlib/package_filesystem/async.panack",
+      "src/stdlib/path.panack",
+      "src/stdlib/prelude.panack",
+      "src/stdlib/process.panack",
+      "src/stdlib/process/async.panack",
+      "src/stdlib/process/errors.panack",
+      "src/stdlib/process/legacy.panack",
+      "src/stdlib/process/types.panack",
+      "src/stdlib/state.panack",
+      "src/stdlib/state/async.panack",
+      "src/stdlib/tcp.panack",
+      "src/stdlib/tcp_service.panack",
+      "src/stdlib/testing.panack",
+      "src/stdlib/testing/filesystem.panack",
+      "src/stdlib/testing/filesystem/async.panack",
+      "src/stdlib/testing/process.panack",
+      "src/stdlib/testing/process/async.panack",
+      "src/stdlib/testing/reporting.panack",
+      "src/stdlib/testing/reporting/async.panack",
+      "src/stdlib/testing_async.panack",
+      "src/stdlib/testing_commands.panack",
+      "src/stdlib/testing_files.panack",
+      "src/stdlib/time.panack",
+      "src/stdlib/time/async.panack",
+      "src/stdlib/time/errors.panack",
+      "src/stdlib/validation.panack"
+    ],
+    "cases": [
+      {
+        "id": "stdlib-unit",
+        "entry": "tests/runner/stdlib_unit.panack",
+        "assertion": "unit"
+      },
+      {
+        "id": "encoding-values",
+        "entry": "tests/fixtures/stdlib/encoding_values.panack",
+        "assertion": "exact",
+        "stdout": "Cannot decode UTF-8 at byte offset 2 (counting from zero): a UTF-8 continuation byte was required.\nencoding and value methods passed\n"
+      },
+      {
+        "id": "async-stdlib",
+        "entry": "tests/fixtures/stdlib/async_stdlib.panack",
+        "assertion": "exact",
+        "stdout": "async stdlib: ok\n"
+      },
+      {
+        "id": "state-ordinary",
+        "entry": "tests/fixtures/compiler_contracts/state_cells/ordinary.panack",
+        "assertion": "exact",
+        "stdout": "0\n1\n2\n2\ntrue\nfalse\nhello!\n"
+      },
+      {
+        "id": "state-async",
+        "entry": "tests/fixtures/compiler_contracts/state_cells/async.panack",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "state-captures",
+        "entry": "tests/fixtures/compiler_contracts/state_cells/captures.panack",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "state-recursive",
+        "entry": "tests/fixtures/compiler_contracts/state_cells/recursive.panack",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "resources-ordinary",
+        "assertion": "exact",
+        "stdout": "",
+        "fixture": "cpu_resources",
+        "mode": "ordinary"
+      },
+      {
+        "id": "resources-async",
+        "assertion": "exact",
+        "stdout": "",
+        "fixture": "cpu_resources",
+        "mode": "async"
+      },
+      {
+        "id": "filesystem-errors-ordinary",
+        "fixture": "filesystem_errors",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "filesystem errors passed\n"
+      },
+      {
+        "id": "filesystem-errors-async",
+        "fixture": "filesystem_errors",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "filesystem errors passed\n"
+      },
+      {
+        "id": "resource-errors-ordinary",
+        "fixture": "resource_errors",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "resource errors passed\n"
+      },
+      {
+        "id": "resource-errors-async",
+        "fixture": "resource_errors",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "resource errors passed\n"
+      },
+      {
+        "id": "stdlib-error-contracts",
+        "entry": "tests/runner/stdlib_error_contracts_unit.panack",
+        "assertion": "unit"
+      },
+      {
+        "id": "testing-filesystem-reporting-ordinary",
+        "fixture": "testing_support",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n"
+      },
+      {
+        "id": "testing-filesystem-reporting-async",
+        "fixture": "testing_support",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n"
+      },
+      {
+        "id": "functional-domain-constraints",
+        "entry": "tests/functional/cases/domain_constraints/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/domain_constraints/expected.stdout"
+      },
+      {
+        "id": "functional-core-methods",
+        "entry": "tests/functional/cases/core_methods/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/core_methods/expected.stdout"
+      },
+      {
+        "id": "functional-host-types",
+        "entry": "tests/functional/cases/host_types/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/host_types/expected.stdout"
+      },
+      {
+        "id": "functional-stdlib-module-api",
+        "entry": "tests/functional/cases/stdlib_module_api/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/stdlib_module_api/expected.stdout"
+      },
+      {
+        "id": "functional-async-await",
+        "entry": "tests/functional/cases/async_await/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/async_await/expected.stdout"
+      },
+      {
+        "id": "functional-collections",
+        "entry": "tests/functional/cases/collections/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/collections/expected.stdout"
+      },
+      {
+        "id": "functional-stdlib",
+        "entry": "tests/functional/cases/stdlib/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/stdlib/expected.stdout"
+      },
+      {
+        "id": "tcp-duration-limits",
+        "entry": "tests/fixtures/stdlib/tcp_limits.panack",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "http-stream-ordinary",
+        "fixture": "http_stream",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "http-stream-async",
+        "fixture": "http_stream",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "stdlib-compatibility",
+        "entry": "tests/runner/stdlib_compatibility_unit.panack",
+        "assertion": "unit"
+      },
+      {
+        "id": "staging-link-confinement",
+        "entry": "tests/functional/cases/host_capabilities/link_checks.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/host_capabilities/link_checks.stdout"
+      },
+      {
+        "id": "routed-http-lifecycle",
+        "entry": "packages/http/src/routed_lifecycle_test.panack",
+        "arguments": "reserved-http-port",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "filesystem-general-ordinary",
+        "fixture": "filesystem_general",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "ordinary filesystem canonical names: ok\n"
+      },
+      {
+        "id": "filesystem-general-async",
+        "fixture": "filesystem_general",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "async filesystem general: ok\n"
+      },
+      {
+        "id": "filesystem-confined-ordinary",
+        "fixture": "filesystem_confined",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "confined: ok\n"
+      },
+      {
+        "id": "filesystem-confined-async",
+        "fixture": "filesystem_confined",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "confined: ok\n"
+      },
+      {
+        "id": "filesystem-staging-ordinary",
+        "fixture": "filesystem_staging",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "staging: ok\n"
+      },
+      {
+        "id": "filesystem-staging-async",
+        "fixture": "filesystem_staging",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "staging: ok\n"
+      },
+      {
+        "id": "console-output-ordinary",
+        "fixture": "console_output",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "héllo world\n\n",
+        "stderr": "error details\n\n"
+      },
+      {
+        "id": "console-output-async",
+        "fixture": "console_output",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "héllo world\n\n",
+        "stderr": "error details\n\n"
+      },
+      {
+        "id": "console-input-ordinary",
+        "fixture": "console_input",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": "bounded input passed\n",
+        "stdinHex": "616200ff6364"
+      },
+      {
+        "id": "console-input-async",
+        "fixture": "console_input",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": "bounded input passed\n",
+        "stdinHex": "616200ff6364"
+      },
+      {
+        "id": "tcp-server-bounded",
+        "fixture": "tcp_server",
+        "mode": "bounded",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "tcp-server-stream",
+        "fixture": "tcp_server",
+        "mode": "stream",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "tcp-server-continuous",
+        "fixture": "tcp_server",
+        "mode": "continuous",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "http-parser",
+        "entry": "packages/http/src/parser_test.panack",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "http-routing-policy",
+        "entry": "packages/http/src/routed_test.panack",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "http-routed-requests",
+        "entry": "packages/http/src/routed_socket_test.panack",
+        "arguments": "reserved-http-port",
+        "assertion": "exact",
+        "stdout": "READY\n\n",
+        "stderr": "handler diagnostic only\nVM trap: index is out of bounds\nVM trap: division by zero\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nVM trap: invalid HTTP response\nHTTP handler returned without sending a response\nfailure after send\n"
+      },
+      {
+        "id": "filesystem-legacy-ordinary",
+        "fixture": "filesystem_legacy",
+        "mode": "ordinary",
+        "assertion": "exact",
+        "stdout": ""
+      },
+      {
+        "id": "filesystem-legacy-async",
+        "fixture": "filesystem_legacy",
+        "mode": "async",
+        "assertion": "exact",
+        "stdout": ""
+      }
+    ],
+    "omitted": [
+      {
+        "id": "domain-errors-ordinary",
+        "fixture": "domain_errors",
+        "mode": "ordinary",
+        "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
+      },
+      {
+        "id": "domain-errors-async",
+        "fixture": "domain_errors",
+        "mode": "async",
+        "reason": "The assertions pass normally, but ExactEnvironment process execution deliberately marks source coverage incomplete; no instrumentation variable may be injected into that environment. Existing tests/domain_errors.sh remains mandatory."
+      },
+      {
+        "id": "testing-process-ordinary",
+        "fixture": "testing_support",
+        "mode": "ordinary",
+        "reason": "Only filesystem/reporting selection is measured. Full subprocess, capture-report and nested-runtime checks remain in tests/stdlib_support.sh; child execution registration is not integrated into this batch."
+      },
+      {
+        "id": "testing-process-async",
+        "fixture": "testing_support",
+        "mode": "async",
+        "reason": "Only filesystem/reporting selection is measured. Full subprocess, capture-report and nested-runtime checks remain in tests/stdlib_support.sh; child execution registration is not integrated into this batch."
+      }
+    ]
   }
 }

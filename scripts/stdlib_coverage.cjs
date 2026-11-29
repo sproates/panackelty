@@ -66,7 +66,7 @@ function assertComplete(manifest, sessions) {
     throw Error('Incomplete stdlib batch or unexpected child execution');
   }
 }
-async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort) {
+async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort, receiveObservations) {
   const started = Date.now();
   const options = (env={}) => ({
     cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,
@@ -169,6 +169,7 @@ async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', h
   if (JSON.stringify(modulePaths())!==JSON.stringify(modules)) throw Error('Stdlib module inventory changed during collection');
   if (run(['git','rev-parse','HEAD']).trim()!==commit) throw Error('Checkout changed during collection');
   const files=union(groups,manifest.modules);
+  if (receiveObservations) receiveObservations(groups);
   const report={schema:'panack-stdlib-development-coverage-v1',publishable:false,
     commit,generatedAt:new Date().toISOString(),
     compiler:sha(compiler),vm:sha(vm),manifestHash:sha(manifestBytes),manifest,
@@ -180,15 +181,15 @@ async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', h
   console.log(JSON.stringify({output,sessions:sessions.length,modules:files.length,unmeasured:report.unmeasured.length,elapsedMs:report.elapsedMs,metrics:report.metrics},null,2));
   return report;
 }
-async function collect(output,compilerPath) {
+async function collect(output,compilerPath,receiveObservations) {
   const manifest=JSON.parse(regular(path.join(checkout,manifestFile)));
-  if(!manifest.cases.some(c=>c.fixture==='http_stream')) return collectBatch(output,compilerPath);
+  if(!manifest.cases.some(c=>c.fixture==='http_stream')) return collectBatch(output,compilerPath,undefined,receiveObservations);
   const {withPeer}=require('./coverage_fixture.cjs');
   fs.mkdirSync(path.join(checkout,'build'),{recursive:true});
   const peer=fs.mkdtempSync(path.join(checkout,'build/stdlib-http-peer-'));
   const portFile=path.join(peer,'port');
   return withPeer(path.join(checkout,'build/vm/http_fixture'),[portFile],portFile,path.join(peer,'peer.log'),
-    port=>collectBatch(output,compilerPath,port));
+    port=>collectBatch(output,compilerPath,port,receiveObservations));
 }
 module.exports={validateBatch,assertOutput,assertStderr,assertComplete,collect};
 if(require.main===module) {

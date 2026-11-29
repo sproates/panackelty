@@ -25,7 +25,7 @@ test('checked-in manifest policy is current before expensive collection',()=>{
   assert.throws(()=>checkManifestPolicy(manifest,{...policy,manifestHash:'0'.repeat(64)}),/scope changed/);
   assert.throws(()=>checkManifestPolicy(manifest,{...policy,review:{reason:''}}),/missing reviewed policy/);
 });
-test('collector rejects stale scope before creating a workspace or compiling',t=>{
+test('collector rejects stale scope before creating a workspace or compiling',async t=>{
   const read=fs.readFileSync;
   t.mock.method(fs,'readFileSync',function(file,...args) {
     const data=read.call(this,file,...args);
@@ -37,7 +37,7 @@ test('collector rejects stale scope before creating a workspace or compiling',t=
   });
   const workspace=t.mock.method(fs,'mkdtempSync',()=>{throw Error('Unexpected collection workspace');});
   const {baseline}=require('../../scripts/source_coverage_baseline.cjs');
-  assert.throws(()=>baseline('unused',true),/scope changed/);
+  await assert.rejects(baseline('unused',true),/scope changed/);
   assert.equal(workspace.mock.callCount(),0);
 });
 function refresh(r) {
@@ -97,4 +97,15 @@ test('exclusion additions and removals require explicit policy review',()=>{
 test('inconsistent counters and unknown states cannot manufacture coverage',()=>{
   const {report,policy,context}=fixture();report.files[0].metrics.lines.covered=3;assert.throws(()=>checkPolicy(report,policy,context),/inconsistent/);
   const other=fixture();other.report.files[0].lines[1]='excluded';assert.throws(()=>checkPolicy(other.report,other.policy,other.context),/invalid item state/);
+});
+
+test('stdlib scope requires exact cases, child counts and all eligible stdlib modules',()=>{
+  const {report,policy,context}=fixture();
+  report.manifest.stdlibBatch={schema:1,modules:['src/stdlib/a.panack'],cases:[{id:'tcp',fixture:'tcp_server',mode:'bounded',assertion:'exact',stdout:''}],omitted:[]};
+  report.sessions.push({id:'stdlib:tcp',executions:3});
+  context.manifestHash=report.manifestHash=policy.manifestHash=sha(Buffer.from(JSON.stringify(report.manifest)));
+  assert.equal(checkPolicy(report,policy,context).status,'valid');
+  for(const change of [r=>r.sessions.pop(),r=>r.sessions.push(r.sessions[1]),r=>r.sessions[1].executions=2,r=>r.sessions[1].executions=4]) {
+    const copy=structuredClone(report);change(copy);assert.throws(()=>checkPolicy(copy,policy,context));
+  }
 });

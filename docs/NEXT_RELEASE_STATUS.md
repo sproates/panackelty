@@ -1,6 +1,6 @@
 # Next release status
 
-Updated: 28 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 29 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -56,8 +56,10 @@ failure sweeps. All 14 functions in each legacy filesystem adapter now have
 shared ordinary/async source/bytecode assertions.
 The [completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
 marks the final diagnostic/wrapper batch complete. Bootstrap refresh passes.
-Remaining work is hosted report integration, final full validation after those
-edits settle, and verified publication. Existing assertions replace stale pending-review entries. Subprocess
+Core report integration and final local validation pass (791 seconds for the full
+suite). The integrated development report validates 78 sessions over 103 sources;
+[per-module results](STDLIB_COVERAGE_RESULTS.md) distinguish scope and attribution changes. Coverage-publisher PR #9 is merged as 381a322 after its 18 local tests passed. Hosted verification, integration
+and publication remain outstanding. Existing assertions replace stale pending-review entries. Subprocess
 measurement limitations remain documented, without expanding this task into a
 coverage redesign. No whole slice is accepted yet. Success is
 behavioural, not a percentage target. RM#163 remains planned; other allocations

@@ -2496,3 +2496,25 @@ process.exit status/no-continuation pass from source and saved bytecode. All 47
 focused collection cases pass. These are development results; final full validation
 and hosted report integration/publication remain outstanding. The finite remaining
 work is tracked in [the inventory](../docs/STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026).
+
+### Integrated stdlib report contract
+
+The source baseline embeds the reviewed `stdlib.json` batch in its manifest and
+requires all declared stdlib sessions, including exact TCP/HTTP handler counts.
+The collector combines raw observations with the original corpus before computing
+metrics, so shared source files have one denominator. A changed batch requires
+manifest-policy review; changed exclusions still require separate review. The
+publisher accepts nested stdlib paths and enforces the same session counts.
+
+The report lists exact-environment and testing subprocess measurement exclusions.
+Their normal tests remain required; the report does not manufacture observations
+from those results. The declaration-only runtime/bytecode adapter stays outside
+the executable denominator. Publication still requires a successful exact-commit
+hosted run on next and the independent publisher's provenance checks.
+
+Run integrated collection after full validation has finished. The plan cache
+snapshots source candidates beneath `src/` and `tests/`, including temporary
+fixtures. Running functional tests concurrently can legitimately invalidate that
+snapshot and reject the report, even when every assertion passes. Reuse verified
+preparation with fresh executions once those temporary fixtures have been removed;
+do not bypass the input-identity check.

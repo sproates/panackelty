@@ -33,10 +33,16 @@ function checkPolicy(report,policy,{commit,manifestHash,allowDirty=false}={}) {
   requireThat(Array.isArray(report.files) && report.files.length>0,'missing files');
   const paths=report.files.map(f=>f.path);
   requireThat(new Set(paths).size===paths.length && JSON.stringify([...paths].sort())===JSON.stringify([...report.manifest.eligible].sort()),'incomplete eligible files');
-  const expectedSessions=['scope',...report.manifest.units.map(n=>`unit:${n}`),...report.manifest.functional.map(n=>`functional:${n}`),...report.manifest.compiler];
+  const expectedSessions=['scope',...report.manifest.units.map(n=>`unit:${n}`),...report.manifest.functional.map(n=>`functional:${n}`),...report.manifest.compiler,...(report.manifest.stdlibBatch?.cases || []).map(c=>'stdlib:'+c.id)];
   requireThat(Array.isArray(report.sessions) && report.sessions.length===expectedSessions.length &&
     new Set(report.sessions.map(s=>s.id)).size===expectedSessions.length &&
     expectedSessions.every(id=>report.sessions.some(s=>s.id===id && Number.isSafeInteger(s.executions) && s.executions>0)),'incomplete sessions');
+  if (report.manifest.stdlibBatch) {
+    const {validateBatch,assertComplete}=require('./stdlib_coverage.cjs');
+    validateBatch(report.manifest.stdlibBatch,report.manifest.eligible);
+    requireThat(JSON.stringify([...report.manifest.stdlibBatch.modules].sort())===JSON.stringify(report.manifest.eligible.filter(p=>p.startsWith("src/stdlib/")).sort()),"incomplete stdlib module scope");
+    assertComplete(report.manifest.stdlibBatch,report.sessions.filter(s=>s.id.startsWith('stdlib:')).map(s=>({...s,id:s.id.slice(7)})));
+  }
   for(const f of report.files) {
     requireThat(/^src\/(compiler|bytecode|packages|project_model|stdlib)\/.+\.panack$/.test(f.path) && /^[a-f0-9]{64}$/.test(f.hash),'invalid source identity');
     requireThat(f.lines && Array.isArray(f.functions) && Array.isArray(f.branches) && Array.isArray(f.exclusions),'missing source rows');

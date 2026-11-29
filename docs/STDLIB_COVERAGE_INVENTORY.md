@@ -28,18 +28,24 @@ functions are not 26 missing tests.
   checks for the retained numeric `filesystem_stage.publish` wrapper and a
   standalone ordinary `process.exit` status check. These are the selected final
   wrapper checks, not a request to instrument all unobserved functions.
-- [ ] **C2: Final local acceptance.** Run the affected tests after C1, refresh the
+- [x] **C2: Final local acceptance.** Run the affected tests after C1, refresh the
   bootstrap for the accumulated compiler attribution fixes, perform applicable
   unchanged-artifact compatibility checks, then run one final `make check` and
   focused collection. Fix actual failures within this scope; do not repeat the
   full run after documentation-only corrections.
-- [ ] **C3: Integrate and publish evidence.** Connect the verified stdlib batch to
+- [ ] **C3: Integrate and publish evidence.** Publisher support is merged in
+  coverage PR #9 (381a322), with 18 local tests and successful main-branch CI.
+  Core combines raw observations and enforces the 47 exact stdlib session counts;
+  39 focused integration tests pass. The integrated report validates 78 sessions
+  over 103 production sources, with no unavailable measurements. See the
+  [per-module comparison](STDLIB_COVERAGE_RESULTS.md). Full local validation passed in 791 seconds. Collection
+  must run afterwards: parallel functional fixtures invalidate the cache snapshot. The verified stdlib batch is connected to
   the existing hosted coverage/report path, retaining source hashes and complete
   session checks. Run required integration CI, publish the hosted result, verify
   provenance, and record comparable per-module before/after figures with changed
   denominators separated. The current development JSON is not a publishable
-  report. This integration still needs implementation and verification; it is
-  not merely an administrative upload.
+  report. Implementation is complete; hosted execution and publication verification
+  remain outstanding.
 
 C1 replaces the open-ended instruction to keep finding another stdlib family.
 Existing data, State, console, filesystem, process and networking tests remain
@@ -69,8 +75,13 @@ Bootstrap refresh passed with identical stage 2/3/4 compilers and stdlib artifac
 and output. The new seed includes the earlier attribution/inventory corrections.
 Unchanged-program native-oracle artifact checks pass; the refreshed seed is
 byte-identical to the candidate used for the focused tests.
-The required full suite remains pending until publication integration edits have
-settled, avoiding a second full run solely for those later shared-harness changes.
+The final full suite passed in 791 seconds, including unit, bootstrap, functional,
+release smoke and quick start. The historical timing warning remains informational;
+concurrent development collection means this is not an isolated performance trial.
+The stable integrated collection passed its policy. Its first render destination
+already existed, so complete raw sessions and assertions were revalidated and the
+report rendered to a fresh directory without rerunning tests. This remains a
+development report; hosted exact-commit collection/publication is still required.
 
 ### Existing evidence that does not need duplicate tests
 

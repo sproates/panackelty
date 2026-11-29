@@ -49,8 +49,8 @@ measurements visible. Expanding measured scope may initially lower the percentag
 
 The [reconciled completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
 is the finite remaining-work register. C1 is complete: diagnostic and direct wrapper assertions pass, including the
-358-assertion error suite. C2 has verified bootstrap refresh; its final full suite
-will follow the remaining integration edits. C3 integrates and
+358-assertion error suite. C2 is complete locally: bootstrap refresh, artifact compatibility, final full
+validation and integrated report verification pass. C3 integrates and
 publishes hosted evidence. Existing asserting tests are reused, including those
 that cannot be included in the focused collector. Exact-environment, nested and
 testing subprocess measurement limitations remain explicit at completion; fixing

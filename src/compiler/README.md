@@ -469,3 +469,22 @@ parser allows the reserved `async` token as a path segment. Closed primitive
 grants, signatures and effect checks cover `time/async.now` and
 `environment/async.get`; both require await and remain impure. Diagnostics for
 ordinary clock/environment calls in async functions point to these imports.
+
+## Shared native declarations
+
+`native_contracts.panack` owns the nine fixed HTTP-streaming contracts: inputs,
+Result payload/error, ordinary or async host effect, canonical stdlib wrapper,
+C callback/dispatch, lifecycle and platform family. Resolver, checker, purity,
+bindings and body checking query this leaf module. Their toolchain-package checks
+still protect source ownership; applications cannot declare a native operation.
+
+`native_registry.panack` validates these trusted declarations and emits the C
+registry include. Run `make native-registry-write` after editing them, then rebuild
+the VM and compiler and refresh the seed. `make native-registry-check` rejects
+stale output and residual duplicated declarations. The checked-in C include lets
+a clean native VM build run before the seed-built emitter is available.
+
+This first schema covers impure HTTP host operations returning `Result`; it does
+not add generic native declarations, a new resource kind or dynamic loading.
+Runtime value/owner checks, permissions, cancellation and platform errors stay
+in the VM. See the [migration and proof](../../docs/roadmap/records/native-contract-inventory.md).

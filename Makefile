@@ -96,6 +96,7 @@ check:
 check-phases:
 	@sh tests/fixture_inventory.sh
 	@$(MAKE) --no-print-directory policy
+	@$(MAKE) --no-print-directory native-registry-check native-contract-proof
 	@$(MAKE) --no-print-directory native package-tool native-module-build native-fault-build
 	@VALIDATION_JOBS="$(VALIDATION_JOBS)" sh tests/run_check_phases.sh "$(MAKE)"
 	@$(MAKE) --no-print-directory functional
@@ -114,6 +115,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
 		tests/runner/intrinsic_contracts_unit.panack \
+		tests/runner/native_contracts_unit.panack \
 		tests/runner/compiler_purity_unit.panack \
 		tests/runner/compiler_resolver_unit.panack \
 		tests/runner/compiler_parser_unit.panack \
@@ -204,6 +206,7 @@ unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-sha
 		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
 		tests/runner/intrinsic_contracts_unit.panack \
+		tests/runner/native_contracts_unit.panack \
 		tests/runner/compiler_purity_unit.panack \
 		tests/runner/compiler_resolver_unit.panack \
 		tests/runner/compiler_parser_unit.panack \
@@ -636,7 +639,7 @@ ci-runtime-phases: unit-runtime functional
 
 # One bounded Linux gate for next PRs; the full compiler/runtime suites and
 # cross-platform matrix run in nightly validation.
-ci-next-smoke: native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture
+ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture
 	@sh tests/ci_next_smoke.sh "$(abspath $(STAGE2_COMPILER))"
 
 ifeq ($(CI_SKIP_PACKAGE),true)
@@ -728,3 +731,15 @@ fuzz-bytecode-smoke: native-fuzz-build
 	FUZZ_CC="$(FUZZ_CC)" sh tests/fuzz/run.sh build/fuzz/vm/fuzz_bytecode 10
 fuzz-bytecode-campaign: native-fuzz-build
 	FUZZ_CC="$(FUZZ_CC)" sh tests/fuzz/run.sh build/fuzz/vm/fuzz_bytecode 600
+
+.PHONY: native-registry-check native-registry-write
+native-registry-check: native
+	sh scripts/native_registry.sh --check
+	sh tests/native_registry_contracts.sh
+
+native-registry-write: native
+	sh scripts/native_registry.sh --write
+
+.PHONY: native-contract-proof
+native-contract-proof: native
+	sh tests/native_contract_extension.sh

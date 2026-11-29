@@ -2540,3 +2540,19 @@ The E8 extraction also compares baseline/candidate emitted bytecode, diagnostics
 and explanation text for representative State, TCP and HTTP programs. This is
 behavioural parity evidence, not a new coverage percentage or a complete native
 interface decoupling.
+
+### Shared HTTP native-contract proof
+
+`native_contracts_unit.panack` independently asserts all nine signatures, effects
+and wrapper owners and rejects invalid declaration inputs. The registry freshness
+check rejects stale output and repeated migrated names in the old tables.
+`native_contract_extension.sh` builds an isolated compiler and VM with one extra
+contract, wrapper and C implementation, then asserts source execution, both
+bytecode verifiers and saved-bytecode output. It also proves that swapping valid
+async read/close dispatch identifiers fails the native behaviour tests.
+
+The native HTTP suite checks network permission denied and enabled for all three
+async stream operations. Existing stream fixtures retain typed/legacy source and
+bytecode, EOF, bounds, cancellation, alias invalidation, errors and TLS coverage.
+The shared declarations and emitter are added to the measured compiler scope,
+with their assertion session; existing sources and sessions remain accounted for.

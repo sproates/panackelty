@@ -1,0 +1,92 @@
+// Trusted toolchain declarations, shared by compiler queries and the C emitter.
+// This first family has fixed signatures returning Result. It grants no user FFI.
+pub record NativeContract {
+  name: Str,
+  inputs: [Str],
+  value: Str,
+  error: Str,
+  is_async: Bool,
+  owner_module: Str,
+  owner_function: Str,
+  callback: Str,
+  dispatch: Str,
+  lifecycle: Str,
+  platform: Str
+}
+
+pub pure native_contracts(): [NativeContract] {
+  [
+    NativeContract("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"],
+      "HttpStream", "Str", false, "network/http_stream.panack", "open",
+      "http_stream_typed_call", "BUILTIN_ORDINARY", "create", "http_transport"),
+    NativeContract("http_stream_read_typed", ["HttpStream"],
+      "Bytes", "Str", false, "network/http_stream.panack", "read",
+      "http_stream_typed_call", "BUILTIN_ORDINARY", "read", "http_transport"),
+    NativeContract("http_stream_close_typed", ["HttpStream"],
+      "Unit", "Str", false, "network/http_stream.panack", "close",
+      "http_stream_typed_call", "BUILTIN_ORDINARY", "close", "http_transport"),
+    NativeContract("http_stream_open_async", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"],
+      "HttpStream", "Str", true, "network/http_stream/async.panack", "open",
+      "async_service_only", "BUILTIN_HTTP_STREAM_OPEN", "create", "http_transport"),
+    NativeContract("http_stream_read_async", ["HttpStream"],
+      "Bytes", "Str", true, "network/http_stream/async.panack", "read",
+      "async_service_only", "BUILTIN_HTTP_STREAM_READ", "read", "http_transport"),
+    NativeContract("http_stream_close_async", ["HttpStream"],
+      "Unit", "Str", true, "network/http_stream/async.panack", "close",
+      "async_service_only", "BUILTIN_HTTP_STREAM_CLOSE", "close", "http_transport"),
+    NativeContract("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"],
+      "Nat", "Str", false, "http_stream.panack", "open",
+      "http_stream_call", "BUILTIN_ORDINARY", "create", "http_transport"),
+    NativeContract("http_stream_read", ["Nat"],
+      "Bytes", "Str", false, "http_stream.panack", "read",
+      "http_stream_call", "BUILTIN_ORDINARY", "read", "http_transport"),
+    NativeContract("http_stream_close", ["Nat"],
+      "Unit", "Str", false, "http_stream.panack", "close",
+      "http_stream_call", "BUILTIN_ORDINARY", "close", "http_transport")
+  ]
+}
+
+pub pure native_contract(name: Str): Option[NativeContract] {
+  mut found: Option[NativeContract] = None()
+  // Avoid constructing the family table for unrelated compiler queries. The
+  // emitter validates this namespace; a matching prefix alone grants nothing.
+  if name.starts_with("http_stream_") {
+    for contract in native_contracts() {
+      if contract.name == name { found = Some(contract) }
+    }
+  }
+  found
+}
+
+pub pure native_known(name: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => true,
+    None() => false
+  }
+}
+
+pub pure native_async(name: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => contract.is_async,
+    None() => false
+  }
+}
+
+pub pure native_owner(name: Str, module_path: Str, function_name: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => contract.owner_module == module_path &&
+      contract.owner_function == function_name,
+    None() => false
+  }
+}
+
+pub pure native_owner_module(name: Str, module_path: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => contract.owner_module == module_path,
+    None() => false
+  }
+}
+
+pub pure native_result(contract: NativeContract): Str {
+  "Result[" + contract.value + "," + contract.error + "]"
+}

@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Preserve measured compiler scope when E8 moves body declarations and intrinsic contracts into two modules.",
-    "basis": "The previous 103-file exclusion inventory matches the prior policy hash. The fresh compiler plan preserves all 47 unchanged measured sources it contains. Across the three extracted files, exclusions remain 22 record and 3 enum declarations; imports increase from 25 to 37. No executable failure path is excluded. Full collection verifies the complete 105-file inventory against this reviewed hash; the existing asserting corpus is unchanged.",
-    "scopeChange": "Add the extracted body_model and intrinsic_contracts paths without removing any measured or unmeasured source, changing the assertion corpus, or excluding executable failure paths. Review relocated declaration/import exclusions against the settled source."
+    "reason": "Measure the shared HTTP native declarations and their registry emitter without removing existing coverage.",
+    "basis": "Reviewed fresh compiler and native-contract unit plans against the previous 105-file exclusion inventory. Existing changed files add five imports; the two new modules exclude one record, three imports and three namespace qualifiers. Remaining exclusions are unchanged; no executable failure path is excluded. Full collection checks the complete 107-file inventory and all prior sessions plus the new assertions.",
+    "scopeChange": "Add native_contracts.panack and native_registry.panack and the native_contracts unit session. No executable exclusions or coverage thresholds are introduced."
   },
-  "manifestHash": "2715035d4ca8bda6c656e68f9a03effce5594db403d7302f3d18c71e86dec64a",
-  "exclusionHash": "cd56b6c369a97b380ea649fb05ef8796efc3210f18650daab420fff09ec15a4b"
+  "manifestHash": "d59e927d934fb86c35e93ba845e81fcd5c547d13266066e3c10c152cdc569dab",
+  "exclusionHash": "6f589e2c0d457d7c6aed815e6e002ec52d6eeb47a476b2bbd84c9133819cf2df"
 }

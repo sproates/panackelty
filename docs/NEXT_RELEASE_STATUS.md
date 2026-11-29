@@ -66,12 +66,16 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577), currently **Planned**. The inventory covers nine HTTP-streaming
+(GI#577): **HTTP proof delivered; broader migration planned**. The inventory covers nine HTTP-streaming
 operations and their rebuild boundaries. A trusted Panackelty declaration module
 with a C emitter was selected on 29 November for the bounded HTTP proof.
 The assessment also covers a separate contract file and source-visible declarations.
-Implementation and acceptance remain pending; no compiler/runtime change is
-delivered by this slice. RM#163 remains planned.
+PR #753 integrated the reviewed design. Nine HTTP contracts are shared between
+compiler queries and generated C registration. Full local validation passed in
+827 seconds, with bootstrap/parity, extension/mutation, permission and WASI checks.
+Coverage integrity passed for 107 files, 79 sessions and 122 executions. The
+implementation PR records Linux integration acceptance. The remaining registry
+families are not migrated; GI#577 stays open. RM#163 remains planned.
 
 ## Completed engineering-assurance programme
 

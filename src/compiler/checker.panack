@@ -1014,15 +1014,7 @@ pure builtin_host_return(name: Str): Str {
   else if name == "host_exit_async" { "Unit" }
   else if name == "host_stdout_async" || name == "host_stderr_async" {
     "Result[Unit,HostError]"
-  } else { builtin_filesystem_return(name) }
-}
-
-pure builtin_filesystem_return(name: Str): Str {
-  if (name == "fs_root_identity" || name == "fs_root_identity_async") {
-    "Result[FilesystemRootIdentity,HostError]"
-  } else {
-    builtin_legacy_return(name)
-  }
+  } else { builtin_legacy_return(name) }
 }
 
 pure builtin_legacy_return(name: Str): Str {
@@ -1034,16 +1026,8 @@ pure builtin_legacy_return(name: Str): Str {
       name == "tcp_server_read_chunk" {
       "Result[Bytes,Str]"
     } else {
-      if (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") || (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_read" || name == "fs_read_async") {
-        if (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-          "Result[Bool,HostError]"
-        } else {
-          if (name == "fs_read_beneath" || name == "fs_read_beneath_async") {
-            "Result[FilesystemRootRead,HostError]"
-          } else {
-            "Result[Bytes,HostError]"
-          }
-        }
+      if (name == "fs_read" || name == "fs_read_async") {
+        "Result[Bytes,HostError]"
       } else {
         if (name == "fs_write" || name == "fs_write_async") {
           "Result[Unit,HostError]"
@@ -1270,7 +1254,7 @@ pure builtin_service_arity(name: Str): Nat {
   if name == "tcp_serve_stream" || name == "$tcp_serve_stream" {
     5
   } else {
-    if (name == "fs_root_identity" || name == "fs_root_identity_async") || name == "tcp_server_read_chunk" || name == "$tcp_server_read_chunk" {
+    if name == "tcp_server_read_chunk" || name == "$tcp_server_read_chunk" {
       1
     } else {
       builtin_legacy_arity(name)
@@ -1293,8 +1277,8 @@ pure builtin_legacy_arity(name: Str): Nat {
         1
       }
     } else {
-      if (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-        if (name == "fs_read_beneath" || name == "fs_read_beneath_async") { 3 } else { 2 }
+      if (name == "fs_read" || name == "fs_read_async") {
+        2
       } else {
         if (name == "fs_write" || name == "fs_write_async") {
           2
@@ -1459,15 +1443,7 @@ pure builtin_host_parameter(name: Str, index: Nat): Str {
   if name == "console_output" || name == "console_output_async" { if index == 0 { "Str" } else { "Bool" } } else
   if name == "host_exit_async" { "Nat" }
   else if name == "host_stdout_async" || name == "host_stderr_async" { "Str" }
-  else { builtin_filesystem_parameter(name, index) }
-}
-
-pure builtin_filesystem_parameter(name: Str, index: Nat): Str {
-  if (name == "fs_root_identity" || name == "fs_root_identity_async") {
-    "Path"
-  } else {
-    builtin_network_parameter(name, index)
-  }
+  else { builtin_network_parameter(name, index) }
 }
 
 pure builtin_network_parameter(name: Str, index: Nat): Str {
@@ -1534,20 +1510,8 @@ pure builtin_legacy_parameter(name: Str, index: Nat): Str {
         }
       }
     } else {
-      if (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-        if (name == "fs_read_beneath" || name == "fs_read_beneath_async") {
-          if index == 2 { "Nat" } else { "Path" }
-        } else {
-          if (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-            "Path"
-          } else {
-            if index == 0 {
-              "Path"
-            } else {
-              if index == 1 { "Nat" } else { "Any" }
-            }
-          }
-        }
+      if (name == "fs_read" || name == "fs_read_async") {
+        if index == 0 { "Path" } else if index == 1 { "Nat" } else { "Any" }
       } else {
         if (name == "fs_write" || name == "fs_write_async") {
           if index == 0 {

@@ -186,7 +186,25 @@ pub pure native_contracts(): [NativeContract] {
       "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "bounded_filesystem"),
     NativeContract("fs_read_link_async", ["Path", "Path"],
       "Bytes", "HostError", true, "filesystem/confined/async.panack", "read_link",
-      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "bounded_filesystem")
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "bounded_filesystem"),
+    NativeContract("fs_root_identity", ["Path"],
+      "FilesystemRootIdentity", "HostError", false, "filesystem/confined.panack", "root_identity",
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "confined_filesystem"),
+    NativeContract("fs_root_identity_async", ["Path"],
+      "FilesystemRootIdentity", "HostError", true, "async_filesystem.panack", "root_identity",
+      "async_service_only", "BUILTIN_FS_ROOT_IDENTITY_ASYNC", "read", "confined_filesystem"),
+    NativeContract("fs_read_beneath", ["Path", "Path", "Nat"],
+      "FilesystemRootRead", "HostError", false, "package_filesystem.panack", "read_beneath",
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "confined_filesystem"),
+    NativeContract("fs_read_beneath_async", ["Path", "Path", "Nat"],
+      "FilesystemRootRead", "HostError", true, "async_filesystem.panack", "read_beneath",
+      "async_service_only", "BUILTIN_FS_READ_BENEATH_ASYNC", "read", "confined_filesystem"),
+    NativeContract("fs_directories_overlap", ["Path", "Path"],
+      "Bool", "HostError", false, "package_filesystem.panack", "directories_overlap",
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "confined_filesystem"),
+    NativeContract("fs_directories_overlap_async", ["Path", "Path"],
+      "Bool", "HostError", true, "package_filesystem/async.panack", "directories_overlap",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "confined_filesystem")
   ]
 }
 

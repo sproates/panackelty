@@ -435,7 +435,6 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "filesystem/async.panack" && owner.name == "create_directory" && name == "fs_create_directory_async") ||
     (owner.module.path == "filesystem/async.panack" && owner.name == "temp_directory" && name == "fs_temp_directory_async") ||
     (owner.module.path == "filesystem/async.panack" && owner.name == "temp_file" && name == "fs_temp_file_async") ||
-    (owner.module.path == "package_filesystem/async.panack" && owner.name == "directories_overlap" && name == "fs_directories_overlap_async") ||
     (owner.module.path == "bytes.panack" && owner.name == "slice" && name == "http_bytes_slice") ||
     (owner.module.path == "http_runtime.panack" && ((owner.name == "bytes_slice" && name == "http_bytes_slice") || (owner.name == "body" && name == "http_body") || (owner.name == "body_size" && name == "http_body_size") || (owner.name == "body_append" && name == "http_body_append") || (owner.name == "connection_continue" && name == "http_connection_continue"))) ||
     (owner.module.path == "http_runtime.panack" && ((owner.name == "listen_ordinary" && name == "http_listen_ordinary") || (owner.name == "listen_contextual" && name == "http_listen_contextual") || (owner.name == "close" && name == "http_close") || (owner.name == "destroy" && name == "http_destroy"))) ||
@@ -466,11 +465,8 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "time.panack" && owner.name == "milliseconds" && (name == "duration_nanoseconds")) ||
     (owner.module.path == "process/async.panack" && owner.name == "run" && (name == "process_run_async" || name == "process_run_isolated_async")) ||
     (owner.module.path == "process/legacy.panack" && owner.name == "run_isolated" && name == "process_run_isolated") ||
-    (owner.module.path == "filesystem/confined.panack" && owner.name == "root_identity" && name == "fs_root_identity") ||
     (owner.module.path == "process/legacy.panack" && owner.name == "run" && (name == "process_run")) ||
     (owner.module.path == "http_transport.panack" && owner.name == "exchange" && (name == "http_transport_exchange")) ||
-    (owner.module.path == "async_filesystem.panack" && owner.name == "read_beneath" && (name == "fs_read_beneath_async")) ||
-    (owner.module.path == "async_filesystem.panack" && owner.name == "root_identity" && (name == "fs_root_identity_async")) ||
     (owner.module.path == "environment.panack" && owner.name == "get" && (name == "environment_get" || name == "environment_has")) ||
     (owner.module.path == "testing_files.panack" && owner.name == "workspace_create" && (name == "fs_temp_directory")) ||
     (owner.module.path == "testing_files.panack" && owner.name == "$owned$TestWorkspace$remove_empty" && (name == "fs_remove_directory")) ||
@@ -519,8 +515,6 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
     (owner.module.path == "compiler_paths.panack" && owner.name == "is_absolute" && (name == "path_is_absolute")) ||
     (owner.module.path == "compiler_paths.panack" && owner.name == "with_suffix" && (name == "path_with_suffix")) ||
     (owner.module.path == "compiler_paths.panack" && owner.name == "resolve" && (name == "path_resolve")) ||
-    (owner.module.path == "package_filesystem.panack" && owner.name == "directories_overlap" && (name == "fs_directories_overlap")) ||
-    (owner.module.path == "package_filesystem.panack" && owner.name == "read_beneath" && (name == "fs_read_beneath")) ||
     (owner.module.path == "tcp_service.panack" && owner.name == "serve" && (name == "tcp_service")) ||
     (owner.module.path == "compiler_files.panack" && owner.name == "read_text" && (name == "read_file")) ||
     (owner.module.path == "compiler_files.panack" && owner.name == "exists" && (name == "file_exists")) ||
@@ -543,7 +537,6 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     (identity.path == "filesystem/async.panack" && name == "fs_create_directory_async") ||
     (identity.path == "filesystem/async.panack" && name == "fs_temp_directory_async") ||
     (identity.path == "filesystem/async.panack" && name == "fs_temp_file_async") ||
-    (identity.path == "package_filesystem/async.panack" && name == "fs_directories_overlap_async") ||
     (identity.path == "bytes.panack" && name == "http_bytes_slice") ||
     (identity.path == "http_runtime.panack" && (name == "http_bytes_slice" || name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue")) ||
     (identity.path == "http_runtime.panack" && (name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy")) ||
@@ -560,7 +553,6 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     (identity.path == "process/async.panack" && (name == "process_run_async" || name == "process_run_isolated_async")) ||
     (identity.path == "process/legacy.panack" && (name == "process_run" || name == "process_run_isolated")) ||
     (identity.path == "http_transport.panack" && (name == "http_transport_exchange")) ||
-    (identity.path == "async_filesystem.panack" && (name == "fs_read_beneath_async" || name == "fs_root_identity_async")) ||
     (identity.path == "environment.panack" && (name == "environment_get" || name == "environment_has")) ||
     (identity.path == "testing_files.panack" && (name == "fs_list" || name == "fs_metadata" || name == "fs_remove_directory" || name == "fs_temp_directory")) ||
     (identity.path == "encoding/utf8.panack" && name == "host_decode_utf8") ||
@@ -569,11 +561,9 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     (identity.path == "path.panack" && (name == "path_current" || name == "path_from_native" || name == "path_from_text")) ||
     (identity.path == "testing_async.panack" && (name == "async_fake_read")) ||
     (identity.path == "digest/sha256.panack" && name == "sha256_hash") ||
-    (identity.path == "filesystem/confined.panack" && name == "fs_root_identity") ||
     (identity.path == "filesystem.panack" && (name == "fs_create_directory" || name == "fs_list" || name == "fs_metadata" || name == "fs_read" || name == "fs_remove_directory" || name == "fs_remove_file" || name == "fs_temp_directory" || name == "fs_temp_file" || name == "fs_write")) ||
     (identity.path == "core.panack" && (name == "http_bytes_slice" || name == "duration_from_seconds" || name == "duration_nanoseconds" || name == "path_absolute" || name == "path_append" || name == "path_directory" || name == "path_display" || name == "path_filename" || name == "path_native_bytes" || name == "path_to_text")) ||
     (identity.path == "compiler_paths.panack" && (name == "path_is_absolute" || name == "path_join" || name == "path_parent" || name == "path_resolve" || name == "path_suffix" || name == "path_with_suffix")) ||
-    (identity.path == "package_filesystem.panack" && (name == "fs_directories_overlap" || name == "fs_read_beneath")) ||
     (identity.path == "tcp_service.panack" && (name == "tcp_service")) ||
     (identity.path == "compiler_files.panack" && (name == "file_exists" || name == "read_bytes" || name == "read_file" || name == "write_bytes"))
   )

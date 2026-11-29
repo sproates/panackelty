@@ -22,7 +22,7 @@ jobs:
     steps:
       # Schedules execute from main; dispatch next so run and artifact identity
       # both describe the exact measured next commit.
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
             await github.rest.actions.createWorkflowDispatch({
@@ -38,11 +38,11 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
       - name: Install native HTTP client dependency
@@ -66,7 +66,7 @@ jobs:
         if: steps.preparation.outputs.name != ''
         timeout-minutes: 2
         continue-on-error: true
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           PREPARATION_NAME: ${{ steps.preparation.outputs.name }}
         with:
@@ -83,7 +83,7 @@ jobs:
         timeout-minutes: 5
         if: steps.producer.outputs.artifact != ''
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ steps.producer.outputs.artifact }}
           run-id: ${{ steps.producer.outputs.run }}
@@ -99,7 +99,7 @@ jobs:
       - name: Collect exact source baseline
         run: node scripts/source_coverage_baseline.cjs
       - name: Archive separately identified source report
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: source-coverage-${{ github.run_id }}
           path: build/source-coverage
@@ -111,7 +111,7 @@ jobs:
         if: success() && steps.preparation.outputs.name != ''
         timeout-minutes: 5
         continue-on-error: true
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.preparation.outputs.name }}
           path: build/source-plan-cache

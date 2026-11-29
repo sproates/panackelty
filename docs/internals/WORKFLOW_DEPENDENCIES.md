@@ -20,7 +20,9 @@ belongs to the named upstream repository/release. Include composite action
 references in the same review. The offline checker verifies the pin format and
 maintenance coverage; it cannot establish upstream identity by itself.
 
-The focused Check workflow validates configuration and contracts.
+The focused Check workflow validates configuration and contracts. TLS and native
+filesystem workflows use the same fail-closed selector: pin-only/configuration
+changes do not rebuild the compiler, while product changes retain their fixtures.
 **Pinned action contracts** exercises checkout, Node setup, github-script,
 artifact upload/download and cache save/restore using tiny temporary fixtures.
 It has read-only repository permissions and publishes no release or website.
@@ -57,6 +59,6 @@ not a second live pin configuration. Future reviewed pins live in the YAML.
 | actions/download-artifact | v8 | [9000827ccba6bdab643e8b6fd33ac0654aef8333](https://github.com/actions/download-artifact/commit/9000827ccba6bdab643e8b6fd33ac0654aef8333) |
 | actions/cache | v4 | [0057852bfaa89a56745cba8c7296529d2fc39830](https://github.com/actions/cache/commit/0057852bfaa89a56745cba8c7296529d2fc39830) |
 
-The initial inventory contains 65 external references in ten workflows and two
+The initial inventory contains 67 external references in ten workflows and two
 local action definitions. The three composite upload references already used the
 verified v6 commit and were preserved.

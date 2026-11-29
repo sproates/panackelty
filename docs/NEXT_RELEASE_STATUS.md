@@ -1,5 +1,8 @@
 # Next release status
 
+The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
+Copies on other branches or release tags are snapshots, not current progress.
+
 Updated: 29 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
@@ -69,7 +72,8 @@ workflow rules, current documentation, CI evidence, pinned action dependencies,
 runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
 E1, [GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726),
 is accepted after PRs #737/#738, green focused checks and public policy/settings
-verification. Accepted progress is **5/100**. E2,
+verification. Accepted progress is **10/100**. E2,
 [GI#727: Truthful contribution and review rules](https://github.com/sproates/panackelty/issues/727),
-is in progress; E3–E9 remain planned. Other release allocations are
-unchanged. E2 policy alignment is prepared; integration remains pending.
+is accepted after PRs #739/#740 and published-policy verification. E3,
+GI#728: Current engineering documentation, is in progress; E4–E9 remain planned.
+Other release allocations are unchanged.

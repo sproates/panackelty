@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1–E5 are accepted; E6 is in progress. E7–E9 have not started.
+repository settings changes. E1–E6 are accepted; E7 is in progress. E8–E9 have not started.
 
 ## What finished means
 
@@ -23,7 +23,7 @@ exhaustive correctness. Coverage percentages remain informational.
 
 Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
 E3 is **accepted (100%, 10 points)**; E4 is **accepted (100%, 10 points)**;
-E5 is **accepted (10/10 points)**; E6 is in progress with no accepted points; E7–E9 are planned. Accepted contribution is **40/100 points**. Weights reflect relative implementation, verification and
+E5 is **accepted (10/10 points)**; E6 is **accepted (20/20 points)**; E7 is in progress with no accepted points; E8–E9 are planned. Accepted contribution is **60/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -245,3 +245,34 @@ These short observations show no obvious regression, not a speedup claim.
 Value storage size is unchanged; cleanup adds no allocation; deep rendering
 uses O(depth) heap memory after 32 inline frames. No website change is needed:
 this repairs runtime safety without changing the released language/API claims.
+
+E6 accepted, 29 November: PR #748 merged at `9cb498b`; integrated runtime,
+tests and workflow match validated head `88c1ee4`. Full local make check passed
+in 795s for the settled product changes, followed only by a separately checked
+CI target/workflow addition. Hosted depth sanitizers passed on Linux and Apple
+silicon in run 46277635532; Check 46277635527, TLS 46277635461, filesystem
+46277635464 and action smoke 46277635463 passed. All 29 browser tests passed
+against the candidate WASI build. Restoring either old traversal makes the new
+regression fail. No reproduced defect in the scoped rendering/cleanup paths
+remains. E6 earns 20 points; the broader invariant-testing issues remain open.
+E7 is starting with decoder/verifier-only fuzzing; no arbitrary program execution.
+
+E7 candidate, 29 November: the decoder/verifier-only harness replays 148
+independent fixtures and empty input. The Apple silicon LLVM 23 ASan/UBSan
+campaign completed 3,131,607 inputs in 601 seconds with exit 0, no finding,
+and peak RSS 483 MiB. Seed 164, 2 MiB input, five-second input timeout,
+256 MiB allocation and 1 GiB RSS bounds are documented in
+[the operator guide](../../../tests/fuzz/README.md). Harness SHA-256:
+`1c8ba462da902d53d0fc037abbb07d1519a79aa7c8aadbd70143bf7c00358826`;
+binary SHA-256:
+`826ed4500bdd26e846dc19379d9b7be977bc2a1b458727e1d9ff10bc9bb684cb`.
+The recorded parent is `9cb498b`; source hashes identify the uncommitted
+candidate. Corpus, metadata and logs are preserved outside the build tree.
+Boundary tests prove verification follows successful decoding, cleanup follows
+both outcomes, oversize input is ignored and runner failures propagate.
+Full local make check passed in 779 seconds, including unit, functional and
+bootstrap checks. Linux integration sanitizer acceptance remains pending.
+No product code or ordinary runtime path changes; only opt-in fuzz targets incur
+sanitizer/campaign cost. Existing language, architecture and website claims remain
+accurate. Ten minutes of fuzzing is not a security proof. E7 has no accepted
+points until integration and its remaining checks pass.

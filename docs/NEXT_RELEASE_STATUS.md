@@ -72,7 +72,7 @@ workflow rules, current documentation, CI evidence, pinned action dependencies,
 runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
 E1, [GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726),
 is accepted after PRs #737/#738, green focused checks and public policy/settings
-verification. Accepted progress is **40/100**. E2,
+verification. Accepted progress is **60/100**. E2,
 [GI#727: Truthful contribution and review rules](https://github.com/sproates/panackelty/issues/727),
 is accepted after PRs #739/#740 and published-policy verification. E3,
 GI#728: Current engineering documentation, is accepted after PRs #741/#742, focused
@@ -80,5 +80,6 @@ CI and public MIT detection. E4, GI#729: Honest and proportionate CI results, is
 accepted after PRs #743/#744 and inspection of their hosted summaries. E5,
 GI#730: Pinned workflow dependencies, is accepted after PRs #745/#746 and successful
 non-publishing action smoke on both branches. E6, GI#731: Runtime value-depth
-safety, is in progress; E7–E9 remain planned.
+safety, is accepted after PR #748, full local validation and Linux/macOS sanitizer
+checks. E7, GI#732: Bounded bytecode fuzzing, is in progress; E8–E9 remain planned.
 Other release allocations are unchanged.

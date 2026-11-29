@@ -576,7 +576,8 @@ This publication does not add language or native branch coverage.
 The initial local baseline is approximately 85%
 lines and 79% branches; this measures the native corpus, not every full-suite
 execution. Host error paths, rendering and nested execution retain gaps.
-Coverage-guided fuzzing, exhaustive syscall/errno combinations and unbounded
+An opt-in [coverage-guided decoder/verifier harness](fuzz/README.md) now supplies
+bounded sanitizer campaigns. Exhaustive syscall/errno combinations and unbounded
 ownership sequences remain follow-up work. Passing sanitizers is evidence for
 exercised paths, not proof of all memory safety.
 

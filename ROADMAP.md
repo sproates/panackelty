@@ -141,14 +141,15 @@ The original modules/packages/HTTP programme baseline remains **90/100 earned**;
 P7 retains its deferred 10-point allocation. Alpha.13 release acceptance is complete.
 RM#156 records the GI#518 selection and RM#157 records the performance outcome.
 RM#158–RM#161 identify the Alpha.15 package-management packets.
-**Next selected work, 28 November 2026:** improve stdlib test coverage for
-alpha.17. The [authorised delivery plan](docs/STDLIB_COVERAGE_PLAN.md) is in progress.
-The 69-module inventory is reconciled and the final diagnostic/wrapper test batch
-passes, including 358 diagnostic assertions and 47 focused collection cases.
-Bootstrap refresh and unchanged-artifact checks pass. Core report integration and
-final local validation pass; publisher PR #9 is merged with green checks.
-Integration and verified publication remain acceptance work. This does not start
-the broader coverage architecture redesign.
+**Completed, 29 November 2026: Stdlib test coverage improvement (alpha.17).**
+The [four-slice plan](docs/STDLIB_COVERAGE_PLAN.md) is accepted, 100/100 earned.
+All 69 modules are accounted for, with 68 measured executable modules.
+The final batch includes 358 diagnostic assertions and 47 focused cases;
+bootstrap, unchanged-artifact and full local checks passed. Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github.com/sproates/panackelty/actions/runs/46209316883) passed with 78 sessions over 103 production sources. [Publication 46210239490](https://github.com/sproates/panackelty-coverage/actions/runs/46210239490) passed, including live-file verification. The public source provenance identifies that exact core commit.
+The stdlib report has 85.7% line, 91.8% function and 86.2% branch coverage,
+with no unavailable measurements. Denominator/attribution changes and explicit
+measurement exclusions are recorded separately from added tests. This does not
+start the broader coverage architecture redesign.
 
 <a id="rm-162"></a> **[RM#162: Real-program fixes](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#rm-162)**
 continues in alpha.17 after its accepted alpha.16 batches. The ordinary/async

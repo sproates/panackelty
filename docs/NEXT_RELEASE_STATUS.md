@@ -38,29 +38,20 @@ candidates, not extra commitments.
 
 Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
-The owner selected **stdlib test coverage improvement** as the first alpha.17
-task. The [four-slice plan](STDLIB_COVERAGE_PLAN.md) is authorised and in progress.
-The focused development collector runs **47 sessions over 68 modules** in about
-38 seconds locally, including TCP servers and routed HTTP requests.
-The remaining module is a declaration-only re-export;
-module inclusion does not mean every operation has executed. Candidate compiler
-fixes correct core-method attribution and namespace inventory. State and canonical console
-operation reviews are complete. The error suite has 358 assertions; console size
-boundaries and native process I/O/fault checks pass. New descendant cleanup checks
-pass for cancellation, timeout and output-limit termination. Native networking
-contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
-A VM fix seals coverage records on explicit exit and graceful HTTP shutdown;
-focused regressions and final full validation pass.
-Legacy gzip and assertion-helper checks pass, as do native digest/gzip allocation
-failure sweeps. All 14 functions in each legacy filesystem adapter now have
-shared ordinary/async source/bytecode assertions.
-The [completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-reconciled-29-november-2026)
-marks the final diagnostic/wrapper batch complete. Bootstrap refresh passes.
-Core report integration and final local validation pass (791 seconds for the full
-suite). The integrated development report validates 78 sessions over 103 sources;
-[per-module results](STDLIB_COVERAGE_RESULTS.md) distinguish scope and attribution changes. Coverage-publisher PR #9 is merged as 381a322 after its 18 local tests passed. Core PR #721 is running authorised integration CI. Hosted collection, merge
-and publication remain outstanding. Existing assertions replace stale pending-review entries. Subprocess
-measurement limitations remain documented, without expanding this task into a
-coverage redesign. No whole slice is accepted yet. Success is
-behavioural, not a percentage target. RM#163 remains planned; other allocations
-retain their existing acceptance boundaries.
+**Stdlib test coverage improvement is complete**, the first accepted alpha.17 task.
+All four slices are accepted: SCV1 baseline 15/15, SCV2 measurement 30/30,
+SCV3 assertions 40/40 and SCV4 publication 15/15: **100/100 earned**.
+All 69 stdlib modules are accounted for; 68 contain executable source.
+The integrated report measures 907/1058 lines (85.7%), 290/316 functions (91.8%)
+and 780/905 branch outcomes (86.2%), with no unavailable measurements.
+These figures include measurement/attribution improvements as well as new tests;
+success was behavioural, not a percentage target.
+
+Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github.com/sproates/panackelty/actions/runs/46209316883) passed with 78 sessions over 103 production sources. [Publication 46210239490](https://github.com/sproates/panackelty-coverage/actions/runs/46210239490) passed, including live-file verification. The public source provenance identifies that exact core commit.
+
+Final local `make check` passed in 791 seconds, with source/bytecode, native
+lifecycle/fault and unchanged-artifact evidence recorded in the
+[completed plan](STDLIB_COVERAGE_PLAN.md) and
+[per-module comparison](STDLIB_COVERAGE_RESULTS.md). Explicit subprocess
+measurement exclusions remain visible; the broader coverage redesign has not
+started. RM#163 remains planned; other alpha.17 allocations are unchanged.

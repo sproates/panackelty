@@ -10,7 +10,7 @@ references and source instrumentation. This is not a claim of exhaustive coverag
 
 ## Completion checklist, reconciled 29 November 2026
 
-This is the current remaining-work list. The chronological notes below explain
+This is the completed acceptance checklist. The chronological notes below explain
 how the evidence was obtained; their older counts and “remaining review” wording
 are not additional tasks. The final test batch passes 47 sessions over 68 modules in 41.7 seconds while
 bootstrap refresh was also running. The earlier idle-machine result was 37.8
@@ -33,19 +33,12 @@ functions are not 26 missing tests.
   unchanged-artifact compatibility checks, then run one final `make check` and
   focused collection. Fix actual failures within this scope; do not repeat the
   full run after documentation-only corrections.
-- [ ] **C3: Integrate and publish evidence.** Publisher support is merged in
-  coverage PR #9 (381a322), with 18 local tests and successful main-branch CI.
-  Core combines raw observations and enforces the 47 exact stdlib session counts;
-  39 focused integration tests pass. The integrated report validates 78 sessions
-  over 103 production sources, with no unavailable measurements. See the
-  [per-module comparison](STDLIB_COVERAGE_RESULTS.md). Full local validation passed in 791 seconds. Collection
-  must run afterwards: parallel functional fixtures invalidate the cache snapshot. The verified stdlib batch is connected to
-  the existing hosted coverage/report path, retaining source hashes and complete
-  session checks. Run required integration CI, publish the hosted result, verify
-  provenance, and record comparable per-module before/after figures with changed
-  denominators separated. The current development JSON is not a publishable
-  report. Implementation is complete; hosted execution and publication verification
-  remain outstanding.
+- [x] **C3: Integrate and publish evidence.** Core PR #721 merged as `c85039c`; [hosted collection 46209316883](https://github.com/sproates/panackelty/actions/runs/46209316883) passed with 78 sessions over 103 production sources. [Publication 46210239490](https://github.com/sproates/panackelty-coverage/actions/runs/46210239490) passed, including live-file verification. The public source provenance identifies that exact core commit.
+  Publisher PR #9 is merged as `381a322`, with 18 local tests and green CI.
+  Core full local validation passed in 791 seconds. The hosted stdlib figures
+  match the local result, with no unavailable measurements. See the
+  [per-module comparison](STDLIB_COVERAGE_RESULTS.md). Collection runs after
+  full validation to avoid temporary functional fixtures invalidating its snapshot.
 
 C1 replaces the open-ended instruction to keep finding another stdlib family.
 Existing data, State, console, filesystem, process and networking tests remain

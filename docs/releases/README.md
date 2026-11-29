@@ -9,7 +9,7 @@ These pages are for preparing releases and checking their acceptance evidence.
 
 - [Release checklist](RELEASE_CHECKLIST.md): the complete sequence, with website publication last.
 - [Release policy](RELEASE_POLICY.md): support and validation requirements.
-- [Next release status](../NEXT_RELEASE_STATUS.md): current work and remaining acceptance.
+- [Next release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md): current work and remaining acceptance.
 
 ## Published release evidence
 

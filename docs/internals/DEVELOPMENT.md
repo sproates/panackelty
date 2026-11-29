@@ -66,17 +66,12 @@ It runs in a disposable checkout and retains exact candidate inputs and repeated
 clean, warm and dependency-edit observations outside the source tree.
 <!-- validation:coverage-publication-copy-begin -->
 
-Browse the [public native VM coverage report](https://sproates.github.io/panackelty-coverage/)
-for LLVM line/branch results and source navigation without downloading an
-artifact. The landing page identifies the coverage commit, archive date and
-successful validation run. This measures the native C VM corpus, not the
-self-hosted compiler or whole-language coverage. The separate
-[`panackelty-coverage`](https://github.com/sproates/panackelty-coverage) publisher
-publishes only when manually dispatched during release preparation. It does not
-poll on a schedule or publish on pushes. Documentation-only updates leave the
-previous report in place; failed validation or publication leaves the last
-published report visible. See [publication details](../../tests/README.md#public-coverage-publication)
-and the [release gate](../releases/RELEASE_POLICY.md#release-gate).
+Browse the [public coverage reports](https://coverage.panackelty.com/) for native
+VM coverage from `main` and Panackelty source coverage from `next`. Each report
+identifies its measured commit and date. See the
+[coverage publication guide](../../tests/README.md#public-coverage-publication)
+for weekly schedules, manual collection, publication and recovery. Coverage
+publication is independent of release readiness.
 
 <!-- validation:coverage-publication-copy-end -->
 Direct bytecode/verification coverage runs in
@@ -133,8 +128,9 @@ the download-friendly archive layout.
 
 The full validation suite includes focused compiler and VM tests, black-box
 program tests through `panack`, and a fixed-point bootstrap proof. The three
-component checks retain representative public-command evidence while targeting
-the 15-second incremental budget. The former stage-0 implementation and
+component checks retain representative public-command evidence for quicker local
+feedback. The former 15-second target is historical,
+not a current acceptance budget. The former stage-0 implementation and
 compatibility facade are removed. `make regenerate-seed` now verifies the recorded seed
 digest, builds fresh self-hosted stages, and checks compiler/library identity
 before replacing the seed. See [the refresh procedure](../../bootstrap/README.md).
@@ -148,8 +144,9 @@ to the explicit informational-document allowlist receive quick document/local-li
 checks, without compiler builds, packaging, sanitizers or coverage. The existing
 check names remain present and reject routing failures. See
 [change-aware CI](../../tests/README.md#change-aware-ci). Run
-`bash scripts/validate_change.sh --plan origin/main` to inspect the shared
-selection, or replace `--plan` with `--run` to execute its local route. Reviewed
+`bash scripts/validate_change.sh --plan origin/next` to inspect the shared
+selection for a PR into `next`; use `origin/main` for a main-targeting PR.
+Replace `--plan` with `--run` to execute its local route. Reviewed
 process documents also use the informational route. Shared, mixed and unknown
 changes retain full validation. Website changes validate independently in their
 own repository. CI additionally executes platform and instrumentation gates.
@@ -166,11 +163,10 @@ The bytecode conformance job retains the exact archive,
 its SHA-256 checksum, and a provenance record naming the source commit and
 runner image. These routine CI jobs never publish a release.
 
-Pushing an existing tag whose name exactly matches `v` plus `VERSION` starts the
-separate release workflow. It reruns `make check`, rebuilds and smoke-tests both
-platform archives, verifies the collected checksums and provenance, and only
-then publishes a GitHub prerelease. Validation and package jobs are read-only;
-repository write permission is scoped to the final publication job.
+Release publication is separate from routine CI. Follow the
+[release policy](../releases/RELEASE_POLICY.md#release-gate) for tag and manual
+entry points, and the [complete checklist](../releases/RELEASE_CHECKLIST.md) for
+installer, browser and website delivery.
 
 Project-wide contribution and validation expectations are documented in
 [CONTRIBUTING.md](../../CONTRIBUTING.md).
@@ -182,7 +178,7 @@ The remaining direct compiler contracts now run in
 rendering and source snapshots, loader/imports and driver commands, generics,
 inference, types and host boundaries. The probes use fixed expectations;
 their provenance is recorded in
-`tests/ORACLE_REPLACEMENT.md`. Seed regeneration uses verified self-hosted stages.
+[the oracle replacement record](../../tests/ORACLE_REPLACEMENT.md). Seed regeneration uses verified self-hosted stages.
 
 
 Direct VM execution and loader contracts run in `tests/runner/vm_unit.panack`

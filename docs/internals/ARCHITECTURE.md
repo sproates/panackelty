@@ -134,10 +134,12 @@ panackelty/
 │   ├── runner/             Panackelty component and functional probes
 │   └── functional/         complete Panackelty program and CLI tests
 ├── .github/workflows/       continuous validation and releases
-├── ARCHITECTURE.md          this implementation description
 ├── ROADMAP.md               language and engineering initiatives
-├── SPEC.md                  language semantics
-└── SELF_HOSTING.md          bootstrap roadmap
+└── docs/
+    ├── README.md            documentation entry point
+    ├── reference/SPEC.md    language semantics
+    ├── internals/ARCHITECTURE.md  this implementation description
+    └── internals/SELF_HOSTING.md  bootstrap roadmap
 ```
 
 The [website repository](https://github.com/sproates/panackelty-website) assembles static pages with a checksummed browser

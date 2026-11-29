@@ -1,5 +1,11 @@
 # Specification coverage
 
+This page records test evidence and the specification-to-test map. Dated runs and
+trial results below describe their recorded revisions, not a fresh measurement
+of the current checkout. For measured reports and their exact source identity,
+use the [coverage publication guide](README.md#public-coverage-publication).
+
+
 ## Source report scope repair — 28 November 2026
 
 The source-coverage scope fixture explicitly imports the canonical `stdlib/process`

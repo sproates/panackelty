@@ -79,7 +79,10 @@ typedef struct {
 } Iterator;
 
 struct Value {
-    size_t refs; /* SIZE_MAX denotes an immutable immortal value. */
+    union {
+        size_t refs; /* SIZE_MAX denotes an immutable immortal value. */
+        Value *release_next; /* Worklist link only after the last reference dies. */
+    };
     ValueKind kind;
     bool key_forbidden; /* Logical contents include State or a callable. */
 

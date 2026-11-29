@@ -24,6 +24,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+void value_depth_contracts(void);
 void http_transport_contracts(void);
 void http_state_contracts(void);
 void http_writer_artifact(const char *path);
@@ -1678,6 +1679,10 @@ void state_cell_contracts(void);
 
 int main(int argc, char **argv)
 {
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "value-depth"))) {
+        value_depth_contracts();
+        if (argc == 2) { puts("native value-depth contracts: ok"); return 0; }
+    }
     state_cell_contracts();
     if (argc == 2 && !strcmp(argv[1], "state-cells")) {
         puts("native State cell contracts: ok");

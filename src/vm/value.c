@@ -41,11 +41,35 @@ Value *retain(Value *v)
     return v;
 }
 
+/* Dead values provide their own worklist storage: cleanup must work even when
+ * allocation has failed. Host-owner cleanup can call release again; it joins
+ * this thread's drain rather than nesting another C traversal. No live value
+ * uses release_next, and independent VM threads do not share a drain. */
+static _Thread_local Value *release_pending;
+static _Thread_local bool release_draining;
+
+static void release_contents(Value *v);
+
 void release(Value *v)
 {
     if (!v || v->refs == SIZE_MAX || --v->refs) {
         return;
     }
+    v->release_next = release_pending;
+    release_pending = v;
+    if (release_draining) return;
+    release_draining = true;
+    while (release_pending) {
+        Value *dead = release_pending;
+        release_pending = dead->release_next;
+        release_contents(dead);
+        free(dead);
+    }
+    release_draining = false;
+}
+
+static void release_contents(Value *v)
+{
     switch (v->kind) {
     case V_STATE:
         release(v->as.state.payload);
@@ -135,7 +159,6 @@ void release(Value *v)
     default:
         break;
     }
-    free(v);
 }
 
 /* Immortal immutable values: retain/release never write their reference counts. */

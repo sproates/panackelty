@@ -512,6 +512,14 @@ suspension remain outside this focused coverage.
 
 ## Native VM module and memory contracts
 
+`unit/vm/value_depth.c` runs verified-bytecode array/record/variant construction
+at depth 30,000 on 512 KiB native thread stacks, with per-child deadlines. It
+checks complete rendered bytes, normal/trap/cancel cleanup and verified closure
+retention of deep graphs. The fault harness checks rendering stack growth failures
+and allocation-free destruction. Existing alias/backing-store and host-owner
+contracts remain in the full native suite. These cases do not establish safety
+of every recursive VM operation.
+
 `tests/native_headers.sh` compiles every native header independently
 and twice to check self-containment and guards. Fixed independent signatures compare every builtin's
 arity and purity with the native registry while requiring a non-null handler.

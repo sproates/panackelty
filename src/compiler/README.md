@@ -108,6 +108,15 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   body/effect/emission/tooling migration. The loader
   prepares contracts across the graph before binding function bodies;
   all project programs use both passes. Graph scans are not yet indexed.
+- `body_model.panack` owns checked-body records, identities and evidence types.
+  `module_bodies.panack` re-exports the established names for existing consumers.
+- `intrinsic_contracts.panack` owns shared intrinsic argument/evidence construction
+  and State call checking. HTTP/TCP/State use neutral helper names. It receives
+  value-compatibility checking explicitly as a pure callable and depends on
+  `body_model.panack`, never on the main body checker. Callers validate arity
+  before the shared argument checker indexes matching child/input lists.
+  Nominal/resource traversal
+  and general inference remain in `module_bodies.panack`.
 - `module_bodies.panack` retains structural bodies with original declaration/core
   targets, lexical binder paths, source spans and tagged local/callable types. The
   explicit explanation load can also retain proof-bearing guarded conversions;

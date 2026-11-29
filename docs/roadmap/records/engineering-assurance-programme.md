@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1–E7 are accepted. E8–E9 have not started.
+repository settings changes. E1–E7 are accepted. E8 is in progress; E9 has not started.
 
 ## What finished means
 
@@ -23,7 +23,7 @@ exhaustive correctness. Coverage percentages remain informational.
 
 Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
 E3 is **accepted (100%, 10 points)**; E4 is **accepted (100%, 10 points)**;
-E5 is **accepted (10/10 points)**; E6 is **accepted (20/20 points)**; E7 is **accepted (15/15 points)**; E8–E9 are planned. Accepted contribution is **75/100 points**. Weights reflect relative implementation, verification and
+E5 is **accepted (10/10 points)**; E6 is **accepted (20/20 points)**; E7 is **accepted (15/15 points)**; E8 is in progress with no accepted points; E9 is planned. Accepted contribution is **75/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -285,3 +285,85 @@ inputs; its evidence artifact was uploaded successfully. The recorded ten-minute
 Apple silicon campaign and full local make check complete the remaining criteria.
 No defect was found that requires a regression fixture. E7 earns 15 points.
 E8 and E9 remain planned; umbrella invariant-testing issues remain open.
+
+## E8 extraction inventory, recorded before editing
+
+E8 is in progress. The compiler baseline is `9cb498b`; E7 changes no compiler source.
+
+Required direction:
+module_bodies -> intrinsic_contracts -> body_model -> existing signature/binding/parser types.
+module_bodies -> body_model. No reverse imports.
+Existing module_bodies type imports remain supported by explicit public re-exports.
+
+Move/rename:
+body_http_shape -> body_intrinsic_shape (caller supplies unchanged HTTP evidence label)
+body_http_failure -> body_intrinsic_failure
+body_checked_http_call -> body_checked_intrinsic_call
+body_tcp_stream_context_type -> body_intrinsic_value_type
+body_check_state_core_call -> same name, intrinsic_contracts owner
+body_result, body_failure, body_call_arity_evidence, body_nat_text -> shared contract helpers
+
+The generic checker receives body_require_value as an explicit PureFn callback;
+it never imports the main body checker. State passes that callback through.
+HTTP buffer, lifecycle, connection, writer and state-core callers use the generic
+functions; TCP core callers use the generic value-type and arity helpers.
+The main core dispatcher supplies the callback to State. All other uses of the
+moved shared construction/arity helpers import their single implementation.
+
+Body model declarations required to avoid a cycle:
+BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence,
+BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence,
+CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence,
+TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence,
+BodyTypeCheckEvidence, BoundFunctionBody, BodySolution.
+Move declarations unchanged, exposing BodyResult between compiler modules.
+State payload restrictions remain in module_bodies because they depend on
+nominal traversal and anonymous-resource analysis, outside the call-contract slice.
+
+Acceptance preparation:
+Keep baseline compiler outside build. Compare bytecode and explanation/check
+outputs for State valid/invalid fixtures, HTTP server callbacks and TCP wrappers.
+Compare complete independent artifact corpus. Preserve effect/diagnostic labels.
+Run focused existing contracts, fresh/cached build timings without competing
+validation, refresh settled bootstrap, then final make check. Update compiler map.
+
+E8 candidate: `body_model.panack` owns the shared records and
+`intrinsic_contracts.panack` owns the nine inventoried helpers/State path.
+Existing exported body names are re-exported; the value checker is passed as a
+pure callable and invoked through `.call`. HTTP evidence labels remain unchanged.
+The 14 direct contract assertions pass. Eight valid source programs produce
+byte-identical artifacts and matching check/explanation text; eleven invalid
+State programs retain their diagnostics. Explicit invalid HTTP port and TCP
+Duration cases also retain identical diagnostic/explanation text. The independent
+native artifact corpus passes with the candidate compiler.
+
+The refreshed compiler reaches byte-identical stage 2/3 artifacts at SHA-256
+`bcda33ca62420619bea4620013e4c48e33eadbc5ad52867bf0a7c09cd2d6f4dd`;
+standard-library artifact SHA-256 remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Comparable Mac fresh builds were 13.97s before and 14.21s after; populated-cache
+builds were 0.19s and 0.16s. These single observations show no material regression,
+not a speedup claim or replacement performance budget. Final make check and
+integration remain pending. No public language/API or website claim changes.
+
+The relocation fixture's explicit source-copy list now includes both extracted
+modules; its existing source and saved-bytecode assertions pass unchanged.
+The coverage manifest keeps the moved code measured by adding the two paths,
+without changing its assertion corpus or removing an existing path. The previous
+103-file exclusion inventory was verified against its policy hash. A fresh
+compiler plan preserves the exclusions of all 47 unchanged measured sources it
+contains. Across the three changed files, 22 record and three enum declarations
+remain excluded; imports increase from 25 to 37. No executable path was newly
+excluded. The reviewed 105-file exclusion hash is
+`cd56b6c369a97b380ea649fb05ef8796efc3210f18650daab420fff09ec15a4b`.
+Full local collection passed report integrity across 78 sessions and 121
+executions, including the existing 47-case stdlib batch. All 102 unchanged files
+retain identical exclusions. This is dirty-tree local acceptance evidence, not a
+published coverage report. Percentages remain informational and no coverage
+redesign is included.
+
+Final E8 local verification: canonical make check passed in 771 seconds.
+The only later build-file change registers the already-passing new unit in both
+compiler targets; the affected complete unit-compiler target passed, including
+all 14 assertions. Product sources and seed are unchanged from the full run.
+The complete coverage collection and documentation checks also pass.

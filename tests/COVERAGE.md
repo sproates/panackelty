@@ -2529,3 +2529,14 @@ fixtures. Running functional tests concurrently can legitimately invalidate that
 snapshot and reject the report, even when every assertion passes. Reuse verified
 preparation with fresh executions once those temporary fixtures have been removed;
 do not bypass the input-identity check.
+
+## Intrinsic contract boundary
+
+`runner/intrinsic_contracts_unit.panack` supplies 14 direct assertions for State
+creation/read/update, asynchronous call identity, argument arity, child source
+locations, invalid cells/callbacks, deferred compatibility, evidence retention
+and unresolved owner-specific holes. It runs in `make unit` and `make check`.
+The E8 extraction also compares baseline/candidate emitted bytecode, diagnostics
+and explanation text for representative State, TCP and HTTP programs. This is
+behavioural parity evidence, not a new coverage percentage or a complete native
+interface decoupling.

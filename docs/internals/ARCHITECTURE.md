@@ -307,6 +307,13 @@ function bodies, so recursion and declaration/import order cannot hide a callee.
 All project programs traverse these passes. Nominal declaration lookup and export reachability still
 scan the small loaded graph; this is not a scaling or indexing claim.
 
+`body_model.panack` owns the checked-body data shared by consumers and the
+intrinsic checker. `intrinsic_contracts.panack` owns common intrinsic call
+evidence and State call contracts; value compatibility is supplied as a pure
+callable. This keeps dependencies one-way from `module_bodies` through intrinsic
+contracts to the model, with no reverse import. Existing body-type exports remain
+available through `module_bodies.panack`.
+
 `module_bodies.panack` retains a structural body tree with original declaration
 call targets, tagged core operations, function-scoped lexical binder paths,
 statement/branch order, tail-value distinction and source spans. Namespace calls

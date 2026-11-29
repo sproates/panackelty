@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Include the verified stdlib contract batch and retain complete session/source identity checks.",
-    "basis": "All 47 asserting cases and their omissions are embedded in the reviewed manifest. Raw observations are combined before calculating file metrics; shared imports do not create duplicate source denominators. Exclusions independently match the current compiler plan and verified stdlib inventory, including compile-time namespace qualifiers; no executable failure paths are excluded.",
-    "scopeChange": "Measure 68 stdlib modules. The declaration-only runtime/bytecode re-export remains outside the executable denominator. Exact-environment and testing subprocess fixtures retain separate normal test evidence."
+    "reason": "Preserve measured compiler scope when E8 moves body declarations and intrinsic contracts into two modules.",
+    "basis": "The previous 103-file exclusion inventory matches the prior policy hash. The fresh compiler plan preserves all 47 unchanged measured sources it contains. Across the three extracted files, exclusions remain 22 record and 3 enum declarations; imports increase from 25 to 37. No executable failure path is excluded. Full collection verifies the complete 105-file inventory against this reviewed hash; the existing asserting corpus is unchanged.",
+    "scopeChange": "Add the extracted body_model and intrinsic_contracts paths without removing any measured or unmeasured source, changing the assertion corpus, or excluding executable failure paths. Review relocated declaration/import exclusions against the settled source."
   },
-  "manifestHash": "fe6343c0c5627d63773895eb1e77f50f4f72d1359e8413228ba6f767d166fea4",
-  "exclusionHash": "71f09658c52c25059a3a18407baa4391fd31e2b104d3c6454ce6548960d708eb"
+  "manifestHash": "2715035d4ca8bda6c656e68f9a03effce5594db403d7302f3d18c71e86dec64a",
+  "exclusionHash": "cd56b6c369a97b380ea649fb05ef8796efc3210f18650daab420fff09ec15a4b"
 }

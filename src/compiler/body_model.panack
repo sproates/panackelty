@@ -1,0 +1,185 @@
+pub import project/src/compiler/domain_guards::{DomainFacts}
+pub import project/src/compiler/module_bindings::{DeclarationIdentity, ModuleDeclarationBinding, LoadedModule}
+pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
+pub import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature}
+pub import project/src/compiler/parser::{Expr}
+pub import project/src/compiler/types::{SourceSpan, Diagnostic}
+pub import project/src/compiler/checker::{Bounds, SubtractionEvidence}
+
+// Shared checked-body data. This module has no dependency on body checking.
+// Structural lexical paths are identities, never names lowered into Program.
+pub record BodyLocalIdentity {
+  owner: DeclarationIdentity,
+  path: [Nat],
+  name: Str
+}
+
+pub record BodyLocal {
+  identity: BodyLocalIdentity,
+  type: Option[SignatureType],
+  mutable: Bool
+}
+
+pub enum BodyTarget {
+  BodyDeclaration(ModuleDeclarationBinding),
+  BodyCore(Str)
+}
+
+pub enum BodyNode {
+  BodyLiteral(Expr),
+  BodyInterpolation([Str]),
+  BodyLocalUse(BodyLocalIdentity, Option[DomainFacts]),
+  BodyFunction(ModuleDeclarationBinding),
+  BodyAnonymousFunction(BoundFunctionBody),
+  BodyCall(BodyTarget, [SignatureType], [CallArgumentEvidence]),
+  BodyArray,
+  BodyUnary(Str),
+  BodyBinary(Str),
+  BodyField(Str),
+  BodyIndex,
+  BodyIf(Bool),
+  BodyBlock(Bool, Option[SourceSpan], [SourceSpan]),
+  BodyMatch([BodyTarget], [[BodyLocalIdentity]], [SourceSpan]),
+  // The optional flag is populated only for explicit explanation checks. It
+  // records whether this local's type came from its initializer or annotation.
+  BodyBinding(BodyLocalIdentity, Option[SignatureType], Bool, Option[Bool], Option[BindingTypeEvidence]),
+  BodyAssignment(BodyLocalIdentity, Option[AssignmentTypeEvidence]),
+  BodyWhile,
+  BodyFor(BodyLocalIdentity),
+  BodyEmpty
+}
+
+pub record GuardConversionEvidence {
+  span: SourceSpan,
+  source_type: Str,
+  target_type: Str,
+  source_guard: Option[Str],
+  target_guard: Str,
+  bounds: Option[Bounds],
+  proven: Option[Bool]
+}
+
+pub record BoundBody {
+  node: BodyNode,
+  span: SourceSpan,
+  children: [BoundBody],
+  type: Option[SignatureType],
+  constraints: [BodySolution],
+  guard_conversions: [GuardConversionEvidence],
+  type_joins: [TypeJoinEvidence],
+  callback_contracts: [CollectionCallbackEvidence],
+  operator_checks: [OperatorTypeEvidence],
+  type_checks: [BodyTypeCheckEvidence]
+}
+
+pub record BodyContext {
+  graph: ModuleBindingGraph,
+  modules: [LoadedModule],
+  signatures: [ModuleSignature],
+  owner: DeclarationIdentity,
+  parameters: [Str],
+  facts: Map[Str, Bounds],
+  retain_guard_conversions: Bool
+}
+
+pub record BodyResult {
+  body: BoundBody,
+  diagnostics: [Diagnostic],
+  deferred: [SourceSpan]
+}
+
+// Status certifies this identity-type subset only, never effects or execution.
+pub enum BodyCheckStatus {
+  BodyIdentityChecked,
+  BodyDeferred,
+  BodyInvalid
+}
+
+pub record ReturnTypeEvidence {
+  span: SourceSpan,
+  actual: Option[SignatureType],
+  expected: SignatureType,
+  accepted: Option[Bool]
+}
+
+pub record CallArgumentEvidence {
+  label: Str,
+  span: SourceSpan,
+  actual: Option[SignatureType],
+  expected: SignatureType,
+  accepted: Option[Bool],
+  proofs: [GuardConversionEvidence]
+}
+
+pub record BindingTypeEvidence {
+  label: Str,
+  span: SourceSpan,
+  actual: Option[SignatureType],
+  expected: SignatureType,
+  accepted: Option[Bool]
+}
+
+pub record AssignmentTypeEvidence {
+  label: Str,
+  span: SourceSpan,
+  actual: Option[SignatureType],
+  expected: Option[SignatureType],
+  accepted: Option[Bool]
+}
+
+pub record TypeJoinEvidence {
+  context: Str,
+  span: SourceSpan,
+  left: Option[SignatureType],
+  right: Option[SignatureType],
+  result: Option[SignatureType],
+  accepted: Option[Bool],
+  binder_index: Option[Nat],
+  dependency: Option[SourceSpan]
+}
+
+pub record CollectionCallbackEvidence {
+  operation: Str,
+  span: SourceSpan,
+  callback: Option[SignatureType],
+  expected_parameters: [SignatureType],
+  result: Option[SignatureType],
+  expected_result: Option[SignatureType],
+  accepted: Option[Bool]
+}
+
+pub record OperatorTypeEvidence {
+  operator: Str,
+  unary: Bool,
+  span: SourceSpan,
+  left: Option[SignatureType],
+  right: Option[SignatureType],
+  result: Option[SignatureType],
+  accepted: Option[Bool],
+  subtraction: Option[SubtractionEvidence]
+}
+
+pub record BodyTypeCheckEvidence {
+  context: Str,
+  span: SourceSpan,
+  actual: Option[SignatureType],
+  expected: Str,
+  result: Option[SignatureType],
+  accepted: Option[Bool],
+  reason: Str,
+  dependency: Option[SourceSpan]
+}
+
+pub record BoundFunctionBody {
+  signature: ModuleSignature,
+  parameters: [BodyLocal],
+  body: BoundBody,
+  deferred: [SourceSpan],
+  status: BodyCheckStatus,
+  return_type_evidence: Option[ReturnTypeEvidence]
+}
+
+pub record BodySolution {
+  hole: SignatureTypeIdentity,
+  type: SignatureType
+}

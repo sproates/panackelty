@@ -1,0 +1,126 @@
+pub import project/src/compiler/body_model::{BodyContext, BoundBody, BodyResult, BodyNode, BodyNode.BodyEmpty, BodyNode.BodyCall, BodyTarget.BodyCore, BodyTypeCheckEvidence, CallArgumentEvidence}
+pub import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity.SignatureHole, SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureCallable, SignatureEffect.SignaturePure}
+pub import project/src/compiler/types::{SourceSpan, Diagnostic}
+
+// Shared intrinsic argument checks and retained evidence. The caller supplies
+// value compatibility checking, keeping the dependency on body_model acyclic.
+pub pure body_result(
+  node: BodyNode,
+  span: SourceSpan,
+  children: [BoundBody],
+  type: Option[SignatureType]
+): BodyResult {
+  BodyResult(BoundBody(node, span, children, type, [], [], [], [], [], []), [], [])
+}
+
+pub pure body_failure(message: Str, span: SourceSpan): BodyResult {
+  BodyResult(BoundBody(BodyEmpty(), span, [], None(), [], [], [], [], [], []), [Diagnostic(message, span.start)], [])
+}
+
+pub pure body_nat_text(value: Nat): Str {
+  "${value}"
+}
+
+pub pure body_call_arity_evidence(
+  context: BodyContext,
+  kind: Str,
+  span: SourceSpan,
+  expected_count: Option[Nat],
+  actual_count: Nat
+): [BodyTypeCheckEvidence] {
+  if !context.retain_guard_conversions {
+    []
+  } else {
+    [BodyTypeCheckEvidence(
+      kind + " call arity",
+      span,
+      None(),
+      match expected_count {
+        Some(expected) => "expected ${expected}; found ${actual_count}",
+        None() => "expected count unavailable because the callable type is unresolved; found ${actual_count}"
+      },
+      None(),
+      match expected_count {
+        Some(expected) => Some(expected == actual_count),
+        None() => None()
+      }, "", None()
+    )]
+  }
+}
+
+pub pure body_intrinsic_value_type(context: BodyContext, value: BoundBody): SignatureType {
+  match value.type {
+    None() => SignatureType(SignatureHole(context.owner, [], 0), []),
+    Some(type) => type
+  }
+}
+
+pub pure body_intrinsic_shape(context: BodyContext, label: Str, child: BoundBody, expected: Str, valid: Bool): [BodyTypeCheckEvidence] {
+  if !context.retain_guard_conversions { [] }
+  else { [BodyTypeCheckEvidence(label, child.span, child.type, expected, None(), Some(valid), "", None())] }
+}
+
+pub pure body_intrinsic_failure(context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
+  count: Nat, message: Str, shapes: [BodyTypeCheckEvidence]): BodyResult {
+  if !context.retain_guard_conversions { body_failure(message, span) }
+  else {
+    checks = body_call_arity_evidence(context, "core", span, Some(count), children.len()).concat(shapes)
+    BodyResult(BoundBody(BodyCall(BodyCore(name), [], []), span, children, None(), [], [], [], [], [], checks),
+      [Diagnostic(message, span.start)], [])
+  }
+}
+
+pub pure body_checked_intrinsic_call(context: BodyContext,
+  require_value: PureFn[BodyContext,BoundBody,SignatureType,Str,BodyResult], name: Str, children: [BoundBody], span: SourceSpan,
+  inputs: [SignatureType], output: SignatureType, count: Nat, initial_diagnostics: [Diagnostic],
+  initial_deferred: [SourceSpan], shapes: [BodyTypeCheckEvidence]): BodyResult {
+  mut diagnostics = initial_diagnostics
+  mut deferred = initial_deferred
+  mut arguments: [CallArgumentEvidence] = []
+  for index in 0..inputs.len() {
+    child = children[index]
+    expected = inputs[index]
+    checked = require_value.call(context, child, expected, "argument to " + name)
+    diagnostics = diagnostics.concat(checked.diagnostics)
+    deferred = deferred.concat(checked.deferred)
+    if context.retain_guard_conversions {
+      accepted: Option[Bool] = if checked.diagnostics.len() > 0 { Some(false) }
+        else if checked.deferred.len() > 0 { None() } else { Some(true) }
+      arguments = arguments.append(CallArgumentEvidence("call argument " + body_nat_text(index + 1) + " to " + name,
+        child.span, child.type, expected, accepted, checked.body.guard_conversions))
+    }
+  }
+  checks = body_call_arity_evidence(context, "core", span, Some(count), children.len()).concat(shapes)
+  BodyResult(BoundBody(BodyCall(BodyCore(name), [], arguments), span, children,
+    if diagnostics.len() == 0 && deferred.len() == 0 { Some(output) } else { None() },
+    [], [], [], [], [], checks), diagnostics, deferred)
+}
+
+pub pure body_check_state_core_call(context: BodyContext,
+  require_value: PureFn[BodyContext,BoundBody,SignatureType,Str,BodyResult], name: Str, children: [BoundBody],
+  span: SourceSpan, initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]): BodyResult {
+  updating = name == "state_update" || name == "state_update_async"
+  creating = name == "state_create" || name == "state_create_async"
+  count: Nat = if updating { 2 } else { 1 }
+  if children.len() != count {
+    body_intrinsic_failure(context, name, children, span, count, "invalid State argument count", [])
+  } else {
+    first = body_intrinsic_value_type(context, children[0])
+    mut payload = first
+    mut diagnostics = initial_diagnostics
+    if !creating {
+      if first.identity == SignatureCore("State") && first.arguments.len() == 1 {
+        payload = first.arguments[0]
+      } else {
+        diagnostics = diagnostics.append(Diagnostic("State operation requires a State[T] cell", children[0].span.start))
+      }
+    }
+    cell = SignatureType(SignatureCore("State"), [payload])
+    mut inputs = [if creating { payload } else { cell }]
+    if updating {
+      inputs = inputs.append(SignatureType(SignatureCallable(SignaturePure()), [payload, payload]))
+    }
+    body_checked_intrinsic_call(context, require_value, name, children, span, inputs,
+      if creating { cell } else { payload }, count, diagnostics, initial_deferred, [])
+  }
+}

@@ -113,6 +113,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROBES) $(COMPILER_INTEGRATION_GROUPS) \
 		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
+		tests/runner/intrinsic_contracts_unit.panack \
 		tests/runner/compiler_purity_unit.panack \
 		tests/runner/compiler_resolver_unit.panack \
 		tests/runner/compiler_parser_unit.panack \
@@ -202,6 +203,7 @@ unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-sha
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROBES) $(COMPILER_INTEGRATION_GROUPS) \
 		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
+		tests/runner/intrinsic_contracts_unit.panack \
 		tests/runner/compiler_purity_unit.panack \
 		tests/runner/compiler_resolver_unit.panack \
 		tests/runner/compiler_parser_unit.panack \

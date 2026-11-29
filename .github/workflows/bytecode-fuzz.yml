@@ -1,0 +1,57 @@
+name: Bounded bytecode fuzzing
+on:
+  push:
+    branches: [next]
+    paths:
+      - 'src/vm/**'
+      - 'tests/fuzz/**'
+      - 'tests/fixtures/vm_contracts/**'
+      - 'Makefile'
+      - '.github/workflows/bytecode-fuzz.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/bytecode-fuzz.yml'
+      - 'src/vm/**'
+      - 'tests/fuzz/**'
+      - 'tests/fixtures/vm_contracts/**'
+      - 'Makefile'
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Run a bounded ten-minute campaign instead of the short smoke
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang-18 libclang-rt-18-dev libcurl4-openssl-dev zlib1g-dev libssl-dev xxd
+      - name: Verify LLVM toolchain
+        run: /usr/bin/clang-18 --version
+      - name: Check the harness and replay the independent corpus
+        run: |
+          sh tests/fuzz/contracts.sh
+          make CC=/usr/bin/clang-18 native-fuzz-replay
+      - name: Run bounded sanitizer fuzzing
+        env:
+          CAMPAIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.campaign }}
+        run: |
+          target=fuzz-bytecode-smoke
+          if [ "$CAMPAIGN" = true ]; then target=fuzz-bytecode-campaign; fi
+          make FUZZ_CC=/usr/bin/clang-18 "$target"
+      - name: Preserve logs, metadata and reproducers
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: bytecode-fuzz-${{ github.run_id }}
+          path: build/fuzz-runs/
+          if-no-files-found: warn

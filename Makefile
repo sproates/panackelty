@@ -708,3 +708,21 @@ $(BUILD_DIR)/vm/digest_native: tests/digest_native.c $(VM_LIBRARY_OBJECTS)
 native-value-depth: native-module-build native-fault-build
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/vm/test_modules)" value-depth
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/fault/test_faults)" value-depth
+
+# Optional decoder/verifier fuzzing. No compiler rebuild or bytecode execution.
+FUZZ_CC ?= clang
+FUZZ_FLAGS := -O1 -g -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined
+.PHONY: native-fuzz-build native-fuzz-build-impl native-fuzz-replay fuzz-bytecode-smoke fuzz-bytecode-campaign
+native-fuzz-build:
+	$(MAKE) BUILD_DIR=build/fuzz CC="$(FUZZ_CC)" CFLAGS="$(FUZZ_FLAGS)" LDFLAGS="-fsanitize=fuzzer,address,undefined" native-fuzz-build-impl
+native-fuzz-build-impl: $(BUILD_DIR)/vm/fuzz_bytecode
+$(BUILD_DIR)/vm/fuzz_bytecode: tests/fuzz/bytecode.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+$(BUILD_DIR)/vm/fuzz_replay: tests/fuzz/bytecode.c tests/fuzz/replay.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) tests/fuzz/bytecode.c tests/fuzz/replay.c $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+native-fuzz-replay: $(BUILD_DIR)/vm/fuzz_replay
+	@work=$$(mktemp -d "$(BUILD_DIR)/fuzz-replay.XXXXXX"); trap 'rm -rf "$$work"' 0; sh tests/fuzz/corpus.sh "$$work" && "$(abspath $(BUILD_DIR)/vm/fuzz_replay)" "$$work"/*
+fuzz-bytecode-smoke: native-fuzz-build
+	FUZZ_CC="$(FUZZ_CC)" sh tests/fuzz/run.sh build/fuzz/vm/fuzz_bytecode 10
+fuzz-bytecode-campaign: native-fuzz-build
+	FUZZ_CC="$(FUZZ_CC)" sh tests/fuzz/run.sh build/fuzz/vm/fuzz_bytecode 600

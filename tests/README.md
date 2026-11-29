@@ -1,5 +1,8 @@
 # Tests
 
+Optional [bounded bytecode fuzzing](fuzz/README.md) exercises native decoding and
+verification without executing input programs.
+
 ## Fixture inventory preflight
 
 `sh tests/fixture_inventory.sh` checks example bookkeeping without building or

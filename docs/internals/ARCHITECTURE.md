@@ -131,6 +131,7 @@ panackelty/
 │   ├── unit/
 │   │   ├── harness/        shell development contracts
 │   │   └── vm/             native C module and fault tests
+│   ├── fuzz/               opt-in bounded decoder/verifier sanitizer campaigns
 │   ├── runner/             Panackelty component and functional probes
 │   └── functional/         complete Panackelty program and CLI tests
 ├── .github/workflows/       continuous validation and releases
@@ -892,6 +893,10 @@ and `make unit`, `make check-vm`, sanitizer and coverage gates include it.
 The VM corpus checks 61 fixed execution contracts, including 21
 per-artifact C return-kind assertions. Fixed independent arithmetic expectations
 and builtin signatures run in `make native-oracle-contracts`.
+The opt-in [fuzzer](../../tests/fuzz/README.md) reuses these independent seeds
+for decoding and verification only, with unconditional cleanup and no execution
+of input programs. Its smoke and manual campaign remain separate from normal
+compiler builds.
 
 Direct host, runtime and standard-library assertions run in
 `tests/runner/host_runtime_unit.panack` with reviewed source and malformed

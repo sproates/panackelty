@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1–E3 are accepted; E4 is in progress. E5–E9 have not started.
+repository settings changes. E1–E4 are accepted; E5 is in progress. E6–E9 have not started.
 
 ## What finished means
 
@@ -22,8 +22,8 @@ exhaustive correctness. Coverage percentages remain informational.
 ## Ordered work register
 
 Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
-E3 is **accepted (100%, 10 points)**; E4 is **in progress (0 accepted points)**;
-E5–E9 are planned. Accepted contribution is **20/100 points**. Weights reflect relative implementation, verification and
+E3 is **accepted (100%, 10 points)**; E4 is **accepted (100%, 10 points)**;
+E5 is **in progress (0 accepted points)**; E6–E9 are planned. Accepted contribution is **30/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -201,15 +201,22 @@ labelled. GitHub now identifies the published licence as MIT, with the grant
 text and separate photograph attribution preserved. No protection bypass or
 full compiler validation was needed. E3 acceptance is complete.
 
-E4 is in progress: expose execution, inapplicability and nightly deferral in CI
-summaries; retain stable gate names/protection; safely distinguish link-only
-corrections from product and normative/example changes. Coverage integrity
-remains distinct from coverage percentages.
+E4, 29 November 2026: main PR #744 (`7fd36b9`) and next PR #743 (`e04a4a2`)
+merged after Check runs 46274113753/46274111294 and Linux/macOS upload contracts
+46274113853/46274111253 passed. Hosted summaries were inspected: focused
+validation executed, product/package work was correctly inapplicable, and
+stable checks were labelled as policy gates. Local mutations cover genuine
+product/specification/code edits, staged changes and failed/cancelled/missing
+results. Real documentation PR #740 selects docs; product PR #721 selects full.
+Required names/protection and coverage measurements are unchanged. E4 is accepted.
 
-E4 candidate: focused routing, result-gate, workflow/layout and report-integrity
-checks pass locally. Link-only comparisons preserve prose/code, validate targets
-and reject staged semantic changes; unknown Markdown no longer receives an
-automatic exemption. The Check and nightly summaries distinguish execution
-from inapplicability and deferral. Stable gate names/settings are unchanged.
-No collection or coverage measurement changed. Hosted summary verification and
-integration remain pending.
+E5 is in progress: inventory and verify upstream action commits, pin direct
+workflow/composite references, configure weekly reviewed updates, and verify
+non-publishing action smoke plus publication-path contracts.
+
+E5 candidate: 67 external references across ten workflows and two local action
+definitions are SHA-pinned. Nine upstream release-series commits were verified
+through their Git reference and commit APIs. Weekly grouped main-targeting
+updates cover workflow and composite directories. Local focused workflow tests
+pass; the dedicated hosted smoke and integration remain pending. Release/Pages
+publication paths are explicitly contract-checked, not executed for this stage.

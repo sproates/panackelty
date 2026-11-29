@@ -50,7 +50,7 @@ boundaries and native process I/O/fault checks pass. New descendant cleanup chec
 pass for cancellation, timeout and output-limit termination. Native networking
 contracts pass, including strengthened HTTP lifetime and TCP failure assertions.
 A VM fix seals coverage records on explicit exit and graceful HTTP shutdown;
-focused regressions pass, with final full validation still outstanding.
+focused regressions and final full validation pass.
 Legacy gzip and assertion-helper checks pass, as do native digest/gzip allocation
 failure sweeps. All 14 functions in each legacy filesystem adapter now have
 shared ordinary/async source/bytecode assertions.
@@ -58,7 +58,7 @@ The [completion checklist](STDLIB_COVERAGE_INVENTORY.md#completion-checklist-rec
 marks the final diagnostic/wrapper batch complete. Bootstrap refresh passes.
 Core report integration and final local validation pass (791 seconds for the full
 suite). The integrated development report validates 78 sessions over 103 sources;
-[per-module results](STDLIB_COVERAGE_RESULTS.md) distinguish scope and attribution changes. Coverage-publisher PR #9 is merged as 381a322 after its 18 local tests passed. Hosted verification, integration
+[per-module results](STDLIB_COVERAGE_RESULTS.md) distinguish scope and attribution changes. Coverage-publisher PR #9 is merged as 381a322 after its 18 local tests passed. Core PR #721 is running authorised integration CI. Hosted collection, merge
 and publication remain outstanding. Existing assertions replace stale pending-review entries. Subprocess
 measurement limitations remain documented, without expanding this task into a
 coverage redesign. No whole slice is accepted yet. Success is

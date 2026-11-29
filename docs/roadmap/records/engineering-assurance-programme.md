@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1 is accepted; E2 is in progress. Later stages have not started.
+repository settings changes. E1 and E2 are accepted; E3 is in progress. E4–E9 have not started.
 
 ## What finished means
 
@@ -21,9 +21,9 @@ exhaustive correctness. Coverage percentages remain informational.
 
 ## Ordered work register
 
-Execute E1 through E9 in order. E1 is **accepted (100%, 5 points)**; E2 is
-**in progress (0 accepted points)**; E3–E9 are planned. Accepted contribution is
-**5/100 points**. Weights reflect relative implementation, verification and
+Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
+E3 is **in progress (0 accepted points)**; E4–E9 are planned. Accepted contribution is
+**10/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -186,8 +186,15 @@ without silently publishing it. Performance evidence belongs to E6–E8 where
 behaviour/build cost can change; documentation and reporting-only edits have no
 compiler/runtime performance impact.
 
-E2: contribution guide, review/process rules and PR template are reconciled
-locally. Self-review, optional independent advice, exact-head validation and
-branch-specific merge permission are explicit. The active private workflow was
-checked for consistency; no private tooling changes are needed. Integration
-and published-policy verification remain pending.
+E2, 29 November 2026: main PR #740 (`cdc1bad`) and next PR #739 (`14cfec4`)
+merged after documentation checks in runs 46271846778 and 46271848175.
+The three published policy files match across both branches. Self-review, optional
+independent advice and branch-specific merge permission agree with the active
+workflow. No private tooling change, new approval gate or full suite was needed.
+E2 acceptance is complete.
+
+E3: the finite page/mechanism checklist and reader walkthrough are recorded in
+[GI#728](https://github.com/sproates/panackelty/issues/728). Coverage guidance,
+release completion, layout and status navigation are being reconciled. Licence
+text and separate photograph attribution are preserved. Integration and published
+verification remain pending.

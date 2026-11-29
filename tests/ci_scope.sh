@@ -177,6 +177,24 @@ for path in CONTRIBUTING.md SECURITY.md docs/ROADMAP_PROCESS.md RELEASE_POLICY.m
     plan=$(bash "$root/scripts/ci_scope.sh" --plan "$base" "$head")
     [[ "$plan" == $'route=docs\ncomponents=process\nchecks=documents,links,whitespace' ]] || fail 'process plan'
 done
+# Licence text is informational even though it is copied into archives. A mixed
+# package/product change, executable mode or symlink still needs full validation.
+fixture
+printf 'MIT License\n' > LICENSE
+commit; route docs
+printf '\nint changed;\n' >> src/main.c
+commit; route full
+fixture
+printf 'MIT License\n' > LICENSE
+chmod +x LICENSE
+commit; route full
+fixture
+ln -s README.md LICENSE
+commit; route full
+fixture
+printf 'MIT License\n' > LICENSE
+printf '#!/bin/sh\n' > scripts-package-fixture.sh
+commit; route full
 # Security-reporting prose is informational; executable/mixed inputs are not.
 fixture
 printf '# Security reporting\n' > SECURITY.md

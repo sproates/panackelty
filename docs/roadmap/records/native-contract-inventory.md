@@ -297,7 +297,9 @@ a swapped async read/close dispatch are rejected. Eight baseline/candidate
 check/explain cases and two HTTP bytecode artifacts are byte-identical. Native
 permission tests distinguish denied execution, allowed open/close and pending
 read. Full local and platform evidence follows below. The implementation PR records
-Linux integration acceptance; GI#577 remains open for broader applicable
+Linux integration acceptance. Registry freshness and the isolated extension/mutation
+proof also run in the nightly compiler lane, because the next merge policy gate
+defers execution to nightly validation. GI#577 remains open for broader applicable
 registration batches.
 
 A fresh compiler build measured 13.94 seconds before and 13.92 seconds after on

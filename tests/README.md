@@ -644,36 +644,41 @@ missing CI history and empty diffs conservatively select full validation.
 classify changes. `make ci-check` exercises selection and execution regressions
 without building the compiler, and remains part of `make check` through policy.
 
-| Changes | Check workflow |
+| Changes | Selected route |
 | --- | --- |
-| `README.md` changes confined to the marked positioning-copy region before `## Exact fractions and Unit` | Document, local-link and whitespace checks; quick-start, examples, installation and packaged README content remain full-validation inputs |
-| Only `ROADMAP.md`, `docs/internals/ARCHITECTURE.md`, `docs/internals/SELF_HOSTING.md`, `tests/README.md`, `tests/COVERAGE.md`, `tests/VALIDATION_PROFILE.md` | Document, local-link and whitespace checks |
-| Only `CONTRIBUTING.md`, `docs/roadmap/ROADMAP_PROCESS.md`, `.github/pull_request_template.md`, optionally mixed with the preceding row | Same document route; these instructions are reviewed prose, not consumed by build recipes, package installation or executable fixture extraction |
-| Only GitHub Actions workflow files and the explicit CI routing, gate and contract files listed by `scripts/ci_scope.sh` | Workflow YAML syntax/structure, CI routing, result-gate and repository layout contracts; product compiler, package and platform suites are not applicable to this configuration-only route |
-| Any other `README.md` change, or a mixture of positioning copy with any full-validation input | Full native validation and both platform packages |
-| Any component, shared contract, unlisted path or mixture with product code | Full native validation and both platform packages |
-| Missing revisions/history or empty/unknown diff | Full validation |
-| Classification or document checking fails/cancels | Existing named checks fail; no false successful skip |
+| Informational files explicitly listed in `scripts/ci_docs.sh`, including status, historical records, licence text and reviewed process pages | Documentation and local links |
+| README positioning/public-coverage copy within its bounded markers | Documentation; the remaining file must be unchanged |
+| Existing guide/reference/design/selected component docs with only supported local Markdown link destinations changed | Documentation; prose, inline/fenced code and examples must be unchanged, and destinations must exist |
+| The two VM benchmark files with only the document path in their recognised first-line comment changed | Documentation; the complete remaining C source must match |
+| Workflow files and explicit routing, result-gate and CI-contract files | Focused workflow validation |
+| Specification prose, executable examples, product code, mixed changes or unknown files | Product validation |
+| Missing history, malformed inputs, executable/symlink files or unsafe staged changes | Product validation; failed routing cannot pass a gate |
 
-All document inputs must be regular non-executable files on both sides. CI-only
-inputs must also be regular non-executable files and must belong to the explicit
-allowlist in `scripts/ci_scope.sh`; edits to any other shared input select full
-validation. The workflow route still runs the classifier, documentation checks,
-workflow YAML parser, required-result guards and the repository's workflow/layout
-contract tests. Changes to `check.yml` are covered by that route's own contracts.
-README.md stays package-owned except when comparing the complete file outside
-the bounded positioning-copy markers leaves it identical. Before those markers
-exist on a historical base, the classifier uses the preamble through the fixed
-`## Exact fractions and Unit` boundary; malformed or moved boundaries fall back
-to full validation. The local selector checks both index and working-tree
-versions so an unsafe staged edit cannot be hidden by an unstaged reversal. All
-other non-document, non-CI inputs retain full validation. The classifier
-compares the complete PR diff from its merge base. Renames expand into old-path deletion/new-path
-addition; symlinks, executable Markdown and unmerged local indexes cannot use
-the fast path. `scripts/ci_docs.sh` owns the explicit document allowlist and
-positioning boundary. Other README content remains a packaged input, `docs/reference/SPEC.md`
-defines executable behavior, and workflow files control execution; those retain
-full checks.
+An arbitrary Markdown extension is not sufficient for the documentation route.
+Guide/reference/design content remains a product input unless it meets the narrow
+link-only comparison. Unsupported link syntax falls back to product validation.
+The comparison checks base, index and working-tree content; a staged semantic
+change cannot be hidden by an unstaged reversal. New files cannot use link-only
+comparison. Renames are checked as a deletion and an addition.
+
+On product routes, main PRs and main pushes run full Linux validation and both
+platform package matrices. A next PR runs bounded Linux smoke and report-integrity
+checks; the next merge push does not repeat that smoke. Full next suites and
+packages run in **Nightly packages**. This is deferral, not evidence that those
+suites passed on the PR. The canonical local `make check` is unchanged.
+
+Every Check run has a **Validation evidence summary** listing the selected route
+and observed results. Skipped work is identified as inapplicable, deferred to
+Nightly packages, or unexpectedly not run. Failed, cancelled and missing results
+are never labelled as passed. The nightly summary reports its full matrices.
+Matrix results are aggregate; individual jobs provide lane-level details.
+
+The stable `test`, `Package (linux-x86_64)` and `Package (macos-arm64)` names are
+branch-protection policy gates. Green means the selected route satisfied its
+requirements, not that a package was necessarily built. Their names and protection
+settings are unchanged. Source coverage checks validate report integrity and
+collection policy; there is no minimum coverage percentage. Source report
+collection/publication remains independent of these checks.
 
 ### Component dependencies and retained coupling
 

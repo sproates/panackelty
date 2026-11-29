@@ -171,11 +171,12 @@ started; the record defines the agreed outcomes and boundaries.
 ## Selected programme: engineering assurance
 
 <a id="rm-164"></a>
-**[RM#164: Engineering assurance](docs/roadmap/records/engineering-assurance-programme.md).** Planned following the owner's 29 November audit review; [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725).
+**[RM#164: Engineering assurance](docs/roadmap/records/engineering-assurance-programme.md).** In progress following the owner's 29 November audit review; [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725).
 Execute the nine items in the recorded order during alpha.17 development.
 E1 is accepted: private reporting and public policy are verified after PRs #737/#738.
 E2 review-rule alignment is accepted after PRs #739/#740.
-E3 current-documentation review is in progress. Accepted progress is **10/100**.
+E3 current-documentation review is accepted after PRs #741/#742.
+E4 CI evidence and routing is in progress. Accepted progress is **20/100**.
 Other allocations are unchanged.
 
 <a id="rm-165"></a> [RM#165: Private security reporting](docs/roadmap/records/engineering-assurance-programme.md#rm-165) (E1, GI#726).

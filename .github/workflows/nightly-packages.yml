@@ -239,3 +239,18 @@ jobs:
             validation-timings.tsv
           if-no-files-found: warn
           retention-days: 14
+
+  validation_report:
+    name: Nightly evidence summary
+    needs: [package_build, linux_validation]
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+      - name: Summarise nightly validation
+        env:
+          CI_REPORT_KIND: nightly
+          CI_VALIDATION_RESULT: ${{ needs.linux_validation.result }}
+          CI_PACKAGE_BUILD_RESULT: ${{ needs.package_build.result }}
+        run: sh scripts/ci_report.sh

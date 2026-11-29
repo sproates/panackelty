@@ -1,5 +1,8 @@
 # Next release status
 
+The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
+This main-branch copy is a snapshot. Read the linked next copy for current progress.
+
 Updated: 28 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 

@@ -6,7 +6,7 @@ the [release notes](CHANGELOG.md) and [acceptance evidence](docs/releases/ALPHA1
 
 ## Released baseline: alpha.16 — faster tools and more expressive programs
 
-The active integration branch is `next`. See [the current status and allocations](docs/NEXT_RELEASE_STATUS.md).
+The active integration branch is `next`. See [the current status and allocations](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
 Alpha.15 is complete. Alpha.16 scope is closed around the delivered VM/compiler
 optimisations, async stdlib, anonymous functions, closures, State and their
 examples/documentation. Release packages, installer and playground verification
@@ -42,7 +42,7 @@ the wider GI#106 issue is not closed. No tests or validation cadence were remove
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 
-For the current release summary, read [Next release status](docs/NEXT_RELEASE_STATUS.md).
+For the current release summary, read [Next release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
 Keep that summary current alongside the detailed records when release work changes.
 
 Alpha.14 delivers type-owned methods and dot notation (GI#525), the routed HTTP
@@ -533,7 +533,7 @@ Existing RM links remain valid below and lead to their detailed record.
 <a id="reusable-modules-and-package-structure--idea"></a> [reusable-modules-and-package-structure--idea](docs/roadmap/records/reusable-modules-and-package-structure--idea.md#reusable-modules-and-package-structure--idea)
 <a id="rm-43"></a> [rm-43](docs/roadmap/records/reusable-modules-and-package-structure--idea.md#rm-43)
 <a id="dependency-management--idea"></a> [dependency-management--idea](docs/roadmap/records/dependency-management--idea.md#dependency-management--idea)
-<a id="rm-44"></a> [rm-44](docs/roadmap/records/dependency-management--idea.md#rm-44)
+[RM#44: Dependency management](docs/roadmap/records/dependency-management--idea.md#rm-44)
 <a id="review-github-repository-settings-and-tooling--idea"></a> [review-github-repository-settings-and-tooling--idea](docs/roadmap/records/review-github-repository-settings-and-tooling--idea.md#review-github-repository-settings-and-tooling--idea)
 <a id="rm-45"></a> [rm-45](docs/roadmap/records/review-github-repository-settings-and-tooling--idea.md#rm-45)
 <a id="measure-panackelty-source-coverage--candidate-pending-assessment"></a> [measure-panackelty-source-coverage--candidate-pending-assessment](docs/roadmap/records/review-github-repository-settings-and-tooling--idea.md#measure-panackelty-source-coverage--candidate-pending-assessment)

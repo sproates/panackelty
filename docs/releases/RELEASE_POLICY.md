@@ -6,7 +6,7 @@ final delivery step, after the packages, installer and updated playground are
 verified. The gates below describe individual parts, not overall completion.
 
 Panackelty `0.1.0-alpha.16` is the latest published native developer preview.
-The overall rollout remains in progress; see its [acceptance record](ALPHA16_RELEASE_ACCEPTANCE.md). It is intended for learning,
+The rollout is complete; see its [acceptance record](ALPHA16_RELEASE_ACCEPTANCE.md). It is intended for learning,
 experimentation, feedback, and non-critical terminal programs. It is not yet
 recommended for production systems or irreplaceable data.
 
@@ -37,14 +37,11 @@ release. Prepare version and changelog updates in a release PR. Keep verified do
 links and installer defaults on the published version until the new archives
 pass public-artifact verification, then promote them in a follow-up.
 
-Source coverage reporting is independent of release readiness. **Source coverage**
-runs weekly (Monday 03:23 UTC), dispatching collection on `next`; it can also be
-started manually on `next`. The coverage repository publishes successful reports
-weekly afterward or by manual dispatch. Report timestamps, exact commits and
-artifact provenance remain visible; failed collection preserves the last
-successful report. Report freshness and coverage amounts do not block promotion
-or publication. Fast coverage reader/policy checks remain in ordinary CI, and
-full product, sanitizer and native package validation remain required.
+Coverage reporting is independent of release readiness. See the
+[coverage publication guide](../../tests/README.md#public-coverage-publication)
+for collection schedules, manual runs and report selection. Report freshness and
+coverage amounts do not block promotion or publication. Fast coverage-policy
+checks and full product, sanitizer and native package validation remain required.
 
 After its required checks pass and it is merged, use either release entry point:
 

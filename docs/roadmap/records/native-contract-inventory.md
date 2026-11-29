@@ -15,18 +15,19 @@ GI#577 stays open. The completed engineering-assurance programme keeps its own
 
 ## Finding
 
-A native operation's contract is maintained independently in five compiler files
-and the VM registry. HTTP streaming has nine entries: three legacy operations,
+HTTP streaming contracts are maintained independently in five compiler files
+and the VM registry. There are nine entries: three legacy operations,
 three typed ordinary operations and three typed async operations. Adding the
 original three operations in [PR #576](https://github.com/sproates/panackelty/pull/576)
 changed all five compiler files, the VM registry, runtime implementation and
 lifecycle integration, a source wrapper, and the compiler seed and digest.
 
-Recommend one restricted, checked-in contract description, with deterministic
-Panackelty and C generation. Start with all nine streaming entries so ordinary,
-async and compatibility contracts cannot drift apart. Keep public source wrappers
-and explicit runtime resource checks. Generation can remove repeated declarations;
-it cannot establish that a C implementation obeys them.
+Use one checked-in declaration per operation. A trusted Panackelty module of
+records is the recommended starting point for discussion. The compiler could
+read the records directly and a build tool could emit C registry rows from them.
+A restricted file generating both outputs remains an option if specialised
+compiler lookups justify the extra parser. The proof would cover all nine
+entries and retain the public wrappers and runtime resource checks.
 
 ## Declaration inventory
 
@@ -37,13 +38,14 @@ all native operations fit one schema without further assessment.
 
 | Maintained site | Repeated information and consumers | Proposed treatment |
 | --- | --- | --- |
-| [resolver.panack](../../../src/compiler/resolver.panack), `source_builtin`, `is_builtin`, `is_async_builtin` | Recognised names, source visibility and closed async classification | Generate lookup data; retain source-only and bytecode-only naming distinctions. |
+| [resolver.panack](../../../src/compiler/resolver.panack), `source_builtin`, `is_builtin`, `is_async_builtin` | Recognised names, source visibility and closed async classification | Derive lookups from the declarations. Retain source-only and bytecode-only naming distinctions. |
 | [checker.panack](../../../src/compiler/checker.panack), builtin result, arity and argument branches | Argument/result type spellings and argument counts | Derive from one signature. Preserve existing query interfaces during migration. |
 | [purity.panack](../../../src/compiler/purity.panack), `is_impure_builtin` | Effect classification | Derive explicit effect values, including ordinary, async and local-resource distinctions where applicable. |
 | [module_bindings.panack](../../../src/compiler/module_bindings.panack) | Authorised stdlib module/function owners and module-level intrinsic visibility; built-in type identity | Derive operation permissions. Keep canonical module identity checks and existing type rules. |
-| [module_bodies.panack](../../../src/compiler/module_bodies.panack) | Intrinsic recognition, argument/result `SignatureType` construction and resource restrictions | Feed generated signatures to the existing checks. Leave structural inference and resource rules explicit. |
+| [module_bodies.panack](../../../src/compiler/module_bodies.panack) | Intrinsic recognition, argument/result `SignatureType` construction and resource restrictions | Feed the shared signatures to the existing checks. Leave structural inference and resource rules explicit. |
+| [owned_intrinsics.panack](../../../src/compiler/owned_intrinsics.panack), `owned_intrinsic_declarations`, `owned_intrinsic_lowering` | Receiver, method, type parameters, inputs and result in records consumed by bindings and [module signatures](../../../src/compiler/module_signatures.panack). A separate mapping lowers each checked method identity. | This is an existing model for declarations in Panackelty. It has no HTTP stream entries. Preserve method identities during later assessments. For example, `Duration.ticks` lowers to `duration_ticks`, while four distinct receiver methods lower to `len`. |
 | [builtins.c](../../../src/vm/builtins.c) and [builtins.h](../../../src/vm/builtins.h) | Names, arities, purity, execution dispatch and C callbacks | Generate registry rows. Preserve internal dispatch semantics and unknown-operation rejection. |
-| Source wrappers | Public API signatures and error conversion | Keep readable source APIs. Their calls are checked against the generated native signatures; public and native errors need not be identical. |
+| Source wrappers | Public API signatures and error conversion | Keep readable source APIs. Check their calls against the native signatures and retain their public error conversions. |
 
 The C registry has **209 entries** at this baseline, counted from its initializer
 rows. They include host capabilities and language machinery, so 209 is neither
@@ -115,46 +117,54 @@ compile-time linear ownership guarantee.
 isolation. [value.c](../../../src/vm/value.c) releases typed-handle owners.
 These are implementation responsibilities, not redundant signature tables.
 
-Native transport uses libcurl, including its async-DNS requirement. The `__wasi__`
-path retains registration and reports transport unavailability. The proposed
-platform field must describe this behaviour, not delete names from one registry
-and turn a supported error into an unknown-operation failure.
+In an embedded execution, the VM checks network permission before dispatching
+any of the three async stream operations. It traps if the embedder has not
+enabled networking. With permission, open and close return directly and a
+pending read can yield to the scheduler. This permission belongs to the
+execution and applies independently of transport support.
+
+Native transport uses libcurl with asynchronous DNS. On WASI the operations
+remain registered. A valid open that reaches the transport returns an `Error`
+reporting that HTTP transport is unavailable on the host. Read and close still
+validate their handles. The platform field should describe these outcomes.
 
 ## Mechanism comparison
 
 | Option | Benefit | Cost and risk | Assessment |
 | --- | --- | --- | --- |
 | Source-visible native declarations | Contracts appear beside source APIs; could eventually reuse language types directly. | Requires a trusted declaration form, parsing/binding rules, extraction for C registration and bootstrap support. Ordinary packages must not be able to declare a pure alias for an impure primitive. Wrappers alone cannot replace VM metadata. | Viable future design, but larger than the first proof. Current wrappers already provide public discoverability. |
-| Restricted contract file generating Panackelty and C | One maintained native signature; explicit owner/effect/dispatch fields; generated files are reviewable and available to the current seed. | Generator, schema and freshness checks become trusted build inputs. Compiler-embedded contract changes still require compiler/seed updates. | Recommended first mechanism. |
+| Trusted ordinary Panackelty declaration module | The compiler and a C emitter import the same leaf module of records. The existing language supplies records, enums and type checking. Only C needs generating. | The compiler embeds the records, which affects seed size. Reconstructing or scanning a table on every query could slow checking. The module is executable toolchain source and requires review as such. | Preferred for discussion because the compiler already consumes declarations this way for owned methods. Measure lookup and bootstrap cost in the HTTP proof. |
+| Restricted contract file generating Panackelty and C | One maintained signature can produce specialised compiler lookups and C registry rows. A closed grammar restricts the input to data. | A parser, schema and two generated outputs need maintenance and freshness checks. The compiler still embeds its declarations and requires a seed refresh when they change. | Consider this if the owner wants a data-only input or direct record lookups prove too costly. |
 | Compiler loads contract data at runtime | Could avoid recompiling the compiler for compatible data changes. | Adds installed-data discovery, integrity, compiler/VM compatibility, cache invalidation and source/bytecode agreement requirements. | Defer unless measured rebuild costs justify this additional boundary. |
 
-The recommendation is deliberately compile-time generation. Do not advertise
-compiler-independent native extension as its outcome. No general FFI, dynamic
-loading, user-defined native declarations or new public API spelling is proposed.
+Both leading options embed contracts at build time and preserve the existing
+public syntax. Mechanism agreement comes before implementation.
 
-The first schema should contain: unique native name; ordered argument types;
-result type; explicit effect; canonical stdlib owner path and function; runtime
-callback/dispatch identifiers; resource lifecycle category; and platform behaviour.
-Use a small type grammar for known nominal types and `Result` in the proof, with
-unsupported forms rejected. Distinguish lifecycle categories such as create,
-read and close from source-module permissions. References to lifecycle handlers
-are reviewed implementation hooks, not executable snippets in a data file.
+Each declaration needs a unique native name, ordered argument types, result
+type, effect, canonical stdlib owner path and function, runtime callback and
+dispatch identifiers, resource lifecycle category and platform behaviour. Limit
+the proof's type vocabulary to the known types above and `Result`. The lifecycle
+category identifies operations such as create, read and close. Source permission
+identifies which wrapper may invoke each one. Map dispatch identifiers to
+reviewed implementation hooks.
 
-Use a Panackelty generator compiled by the existing seed, with checked-in outputs
-for bootstrap and native/browser builds. Reject duplicate names, unknown types,
-invalid effects, missing owners and unsupported dispatch combinations before
-writing outputs. Generate to temporary files and publish only after successful
-validation. A check mode must regenerate and compare bytes, failing on stale or
-manually edited outputs. Keep input ordering and output deterministic. A small,
-versioned line-oriented format is the proposed starting point; exact grammar and
-file names belong to the HTTP proof, after mechanism agreement.
+On a clean checkout, build the native VM from the checked-in C registry
+include. Use that VM and the checked-in seed to compile and run the emitter.
+For a separate contract file the emitter would also produce the Panackelty
+lookup module. Regenerate to temporary files in deterministic order and compare
+each output byte for byte with its checked-in copy. Freshness checks must fail
+on a difference. The initial VM build must work before the emitter is available.
+When changing a declaration, validate all inputs before replacing the outputs,
+then rebuild the VM and candidate compiler from the updated inputs and verify
+the seed fixed point. Reject duplicate names, unknown types, invalid effects,
+missing owners and unsupported dispatch combinations before publishing outputs.
 
-Wire the generated source module into the compiler's actual import closure,
+Wire the chosen declaration or lookup module into the compiler's actual import closure,
 namespace-seed fixture and coverage inventory. Wire the C include into native
 header dependencies and the explicit browser source bundle. Include generator
 sources and input in regeneration/freshness dependencies. Installed compilers
 consume embedded tables; they do not read a mutable external contract file.
-Only the maintained contract file is edited to change these declarations, while
+Only the maintained declaration source is edited to change these contracts, while
 normal public wrappers and native implementations remain authored code.
 
 ## Rebuild requirements and extension procedure
@@ -165,7 +175,7 @@ and cache invalidation. It is based on [Makefile](../../../Makefile),
 [compiler/stdlib boundary assessment](../../design/COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md).
 No timings or changed build behaviour are measured by this documentation slice.
 
-| Change | Current requirement | With the proposed generated tables |
+| Change | Current requirement | With shared declarations |
 | --- | --- | --- |
 | Library/package policy using existing operations, outside compiler closure | Recompile affected program/package artifacts; no inherent compiler, VM or seed change. | Same. |
 | Source in the compiler's loaded closure, including implicit core | Rebuild affected compiler artifact; assess resulting seed/conformance changes. | Same. |
@@ -190,14 +200,19 @@ acceptance measure, not fewer generated files or a promised speed improvement.
 This document is the bounded inventory/design deliverable. The following stages
 are proposed sequencing, not an agreed weighted implementation programme.
 
-1. Agree the mechanism. Build the restricted generator and migrate all nine HTTP
-   stream entries through the existing compiler query interfaces and C registry.
+1. Agree the mechanism. Implement the chosen declaration source and emitter,
+   then migrate all nine HTTP stream entries through the existing compiler
+   query interfaces and C registry.
    Remove their superseded branches in the same implementation PR. Reject a
-   migrated name appearing in both generated and legacy declaration sources.
+   migrated name appearing in both shared and legacy declaration sources.
 2. Prove equivalence and the extension procedure. Preserve existing emitted names
-   and bytecode v9. Add a test-only comparable operation/contract fixture to show
-   that one maintained declaration reaches both consumers without editing their
-   tables; do not add an unnecessary public host capability merely for the test.
+   and bytecode v9. In an isolated compiler and VM build, add a comparable
+   operation, its authorised test wrapper and a test implementation with an
+   independently specified result. Compile a program using the wrapper. Run it
+   from source, check its saved bytecode with both verifiers, then run the saved
+   artifact and assert the same result. Record the hand-edited files, generated
+   files and build steps alongside the PR #576 baseline. The operation stays in
+   the fixture toolchain.
 3. Review remaining registry families individually. Start with compatible fixed
    host signatures, leaving generic/callback/lowered operations explicit until
    their contracts fit. Remove each migrated duplicate rather than retaining a
@@ -208,6 +223,9 @@ Required proof evidence:
 - Independent expected signatures/effects for the nine operations, rather than
   tests generated solely from the same input. Mutation cases must reject stale
   output, duplicate names, bad types, missing owners and incorrect async dispatch.
+  Swap the valid dispatch identifiers for async read and close, which have the
+  same arity. The independent behaviour test must catch the swap by reading a
+  known chunk and checking that close invalidates the handle.
 - Existing public source and saved-bytecode cases in
   [http_stream_async.sh](../../../tests/http_stream_async.sh),
   [http_stream_errors.sh](../../../tests/http_stream_errors.sh) and
@@ -222,10 +240,13 @@ Required proof evidence:
   source typing. Preserve cancellation, teardown and allocation-failure tests in
   [VM HTTP tests](../../../tests/unit/vm/http.c) and
   [native fault tests](../../../tests/unit/vm/native_faults.c).
-- Unchanged-program artifact comparison, candidate/seed fixed points, canonical
-  `make check`, native Linux/macOS checks and browser unavailability checks through
-  the existing bundle boundary. Record file/build-step differences for the
-  representative addition, including generated files and seed changes.
+- Run each async operation in an embedded VM with networking disabled and
+  assert the HTTP transport permission trap. With networking enabled, exercise
+  open, a pending read and close against the native fixture. Build the browser
+  runtime from the matching bundle and execute a valid open on WASI. The typed
+  public wrapper must return the `Unavailable` error category.
+- Compare unchanged-program artifacts, verify candidate and seed fixed points,
+  run canonical `make check` and validate native Linux and macOS.
 
 Estimate: one documentation PR now; roughly two to three implementation PRs for
 HTTP generation, integration and acceptance, depending on whether they can stay

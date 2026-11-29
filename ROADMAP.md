@@ -202,10 +202,11 @@ unchanged; this is not an alpha.17 release or website promotion.
 The owner selected this engineering follow-up on 29 November after E1–E9.
 The [inventory and proposed migration](docs/roadmap/records/native-contract-inventory.md)
 trace HTTP streaming across compiler declarations, the VM registry and lifecycle
-code. A restricted contract file generating Panackelty and C is recommended;
-source-visible declarations are compared explicitly. Mechanism agreement and the
-HTTP implementation proof remain pending. GI#577 stays open; RM#163 install/run
-usability remains planned. This does not extend the completed E1–E9 programme.
+code. A shared Panackelty declaration module with a C emitter is recommended
+for discussion alongside a restricted contract file and source-visible declarations.
+Mechanism agreement and the HTTP implementation proof remain pending.
+GI#577 stays open. RM#163 install/run usability remains planned. The completed
+E1–E9 programme retains its original scope.
 
 **Next available roadmap identifier: RM#175.**
 

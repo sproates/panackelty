@@ -198,13 +198,13 @@ unchanged; this is not an alpha.17 release or website promotion.
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts (GI#577). Assessing, alpha.17.**
+**RM#174: Native-interface contracts (GI#577). Planned, alpha.17.**
 The owner selected this engineering follow-up on 29 November after E1–E9.
 The [inventory and proposed migration](docs/roadmap/records/native-contract-inventory.md)
 trace HTTP streaming across compiler declarations, the VM registry and lifecycle
-code. A shared Panackelty declaration module with a C emitter is recommended
-for discussion alongside a restricted contract file and source-visible declarations.
-Mechanism agreement and the HTTP implementation proof remain pending.
+code. On 29 November the owner selected a shared Panackelty declaration module
+with a C emitter for the bounded HTTP proof. The alternatives remain documented.
+Implementation and proof acceptance remain pending.
 GI#577 stays open. RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.
 

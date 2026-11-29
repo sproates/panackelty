@@ -2,14 +2,16 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. Assessing; alpha.17 allocation.**
+**RM#174: Native-interface contracts. Planned; alpha.17 allocation.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
 The owner selected this engineering work after E1–E9 completed. This first slice
 provides an inventory, compares mechanisms and proposes a bounded HTTP-streaming
-migration. The mechanism remains a recommendation for discussion; no generator,
-new declaration syntax or runtime change is delivered by this document.
+migration. On 29 November the owner continued with the revised recommendation:
+a trusted Panackelty declaration module consumed by the compiler and a C emitter.
+The bounded HTTP-streaming proof is selected. No generator, new declaration
+syntax or runtime change is delivered by this document.
 GI#577 stays open. The completed engineering-assurance programme keeps its own
 100/100 baseline; this work does not extend its denominator.
 
@@ -138,7 +140,9 @@ validate their handles. The platform field should describe these outcomes.
 | Compiler loads contract data at runtime | Could avoid recompiling the compiler for compatible data changes. | Adds installed-data discovery, integrity, compiler/VM compatibility, cache invalidation and source/bytecode agreement requirements. | Defer unless measured rebuild costs justify this additional boundary. |
 
 Both leading options embed contracts at build time and preserve the existing
-public syntax. Mechanism agreement comes before implementation.
+public syntax. The trusted Panackelty module is selected for the HTTP proof.
+The comparison above preserves the rationale and fallback if measurements expose
+a material lookup or bootstrap cost.
 
 Each declaration needs a unique native name, ordered argument types, result
 type, effect, canonical stdlib owner path and function, runtime callback and

@@ -173,7 +173,8 @@ started; the record defines the agreed outcomes and boundaries.
 <a id="rm-164"></a>
 **[RM#164: Engineering assurance](docs/roadmap/records/engineering-assurance-programme.md).** Planned following the owner's 29 November audit review; [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725).
 Execute the nine items in the recorded order during alpha.17 development.
-All start at 0%; weighted progress is **0/100**. Other allocations are unchanged.
+E1 is in progress: private reporting is enabled; policy integration is pending.
+Accepted progress remains **0/100**. Other allocations are unchanged.
 
 <a id="rm-165"></a> [RM#165: Private security reporting](docs/roadmap/records/engineering-assurance-programme.md#rm-165) (E1, GI#726).
 

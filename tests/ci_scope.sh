@@ -168,7 +168,7 @@ mkdir -p docs/nested
 printf '# Nested documentation\n' > docs/nested/new.md
 commit; route docs
 # Reviewed process prose is not consumed by builds, packages or fixtures.
-for path in CONTRIBUTING.md docs/ROADMAP_PROCESS.md RELEASE_POLICY.md \
+for path in CONTRIBUTING.md SECURITY.md docs/ROADMAP_PROCESS.md RELEASE_POLICY.md \
     docs/SOURCE_COVERAGE_BASELINE.md .github/pull_request_template.md; do
     fixture
     mkdir -p "$(dirname "$path")"
@@ -177,6 +177,16 @@ for path in CONTRIBUTING.md docs/ROADMAP_PROCESS.md RELEASE_POLICY.md \
     plan=$(bash "$root/scripts/ci_scope.sh" --plan "$base" "$head")
     [[ "$plan" == $'route=docs\ncomponents=process\nchecks=documents,links,whitespace' ]] || fail 'process plan'
 done
+# Security-reporting prose is informational; executable/mixed inputs are not.
+fixture
+printf '# Security reporting\n' > SECURITY.md
+commit; route docs
+printf '\nint changed;\n' >> src/main.c
+commit; route full
+fixture
+printf '# Security reporting\n' > SECURITY.md
+chmod +x SECURITY.md
+commit; route full
 fixture
 mkdir -p .github/workflows
 printf 'name: Nightly\non: {}\njobs: {}\n' > .github/workflows/nightly-packages.yml

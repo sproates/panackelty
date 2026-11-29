@@ -6,7 +6,9 @@ latest published developer preview is supported with security fixes.
 ## Reporting a vulnerability
 
 Do not open a public issue for a suspected vulnerability. Use the repository's
-private **Report a vulnerability** form under its Security tab. Include:
+private [Report a vulnerability](https://github.com/sproates/panackelty/security/advisories/new)
+form, also available from the repository’s Security tab. You must be signed in
+to GitHub to submit a report. Include:
 
 - the output of `panack --version`;
 - the operating system and processor architecture;
@@ -17,9 +19,6 @@ private **Report a vulnerability** form under its Security tab. Include:
 
 The maintainers will acknowledge the report, assess whether it affects the
 latest preview, and coordinate disclosure and a fixed release when appropriate.
-Until a public repository with private vulnerability reporting is available,
-security reports should be kept private rather than filed in another project's
-tracker.
 
 ## Scope
 

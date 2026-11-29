@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. Planning is recorded here; implementation has not started.
+repository settings changes. E1 is in progress; later stages have not started.
 
 ## What finished means
 
@@ -21,8 +21,8 @@ exhaustive correctness. Coverage percentages remain informational.
 
 ## Ordered work register
 
-Execute E1 through E9 in order. All items are **planned, 0% complete**, earning
-**0/100 points**. Weights reflect relative implementation, verification and
+Execute E1 through E9 in order. E1 is **in progress**; E2–E9 are planned.
+Accepted contribution remains **0/100 points** until E1 integration is verified. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -170,7 +170,11 @@ confirmed. These observations guide the acceptance checks, not a blanket quality
 
 At each delivery append a compact record: stage, exact commit/PR, checks actually
 run, post-merge evidence, remaining criteria and earned weight. Keep historical
-evidence linked rather than duplicating logs. No stages have delivery evidence yet.
+evidence linked rather than duplicating logs. E1, 29 November 2026: GitHub reporting changed from disabled to enabled.
+The unauthenticated public Security page exposes the reporting link. Main and next
+protection JSON is byte-identical before and after. Policy correction and scoped
+CI routing are prepared; main/next merges remain pending. No fabricated report
+was submitted. Only the private-reporting setting was written.
 
 Website impact: no website or published-article edits are part of this programme.
 If implementation changes a public contract, record the affected website follow-up

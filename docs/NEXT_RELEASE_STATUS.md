@@ -67,6 +67,8 @@ tracked by [GI#725: Programme tracker](https://github.com/sproates/panackelty/is
 execution during alpha.17 development. E1–E9 cover security reporting, truthful
 workflow rules, current documentation, CI evidence, pinned action dependencies,
 runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
-All are planned at 0%; weighted progress is **0/100**. Start with
+E1 is in progress: private reporting is enabled and publicly discoverable;
+policy integration remains pending. E2–E9 are planned; accepted progress remains
+**0/100**. Current item:
 [GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726). Other release allocations are
-unchanged. No implementation or setting change is claimed by this plan.
+unchanged. No later stage has started.

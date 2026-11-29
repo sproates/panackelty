@@ -1291,8 +1291,43 @@ static void state_commit_allocations(void)
     assert(state_fixture->refs == 1 && state_cell_fixture->refs == 1);
 }
 
+static Value *depth_fixture;
+
+static void deep_render_allocations(void)
+{
+    Buffer text = {0};
+    bool ok = render(&text, depth_fixture, false);
+    assert(ok == !fault_triggered());
+    if (ok) assert(text.length == 2 * 256 + 4);
+    free(text.data);
+    assert(depth_fixture->refs == 1);
+}
+
+static void depth_allocation_contracts(void)
+{
+    fault_reset(0);
+    depth_fixture = value_bool(true);
+    for (size_t i = 0; i < 256; i++) {
+        Value *next = value_sequence(V_ARRAY, &depth_fixture, 1);
+        assert(next);
+        release(depth_fixture);
+        depth_fixture = next;
+    }
+    sweep("deep rendering worklist growth", deep_render_allocations);
+    /* The last-owner drain must not allocate, even with failure armed. */
+    fault_reset(1);
+    release(depth_fixture);
+    assert(!fault_triggered() && fault_attempts() == 0 && fault_live() == 0);
+    fault_reset(0);
+}
+
 int main(int argc, char **argv)
 {
+    depth_allocation_contracts();
+    if (argc == 2 && !strcmp(argv[1], "value-depth")) {
+        puts("value-depth allocation failures: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "cpu-resources")) {
         cpu_resource_faults();
         assert(fault_live() == 0);

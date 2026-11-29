@@ -1904,6 +1904,11 @@ name. Failed transport or import causes fresh preparation. See the
 
 ## VM execution preparation
 
+Value cleanup drains dead values iteratively without allocating. Rendering uses
+an explicit ancestor stack, preserving output and propagating allocation failure.
+Neither traverses container depth on the native C stack. The VM ownership guide
+documents the bounded deep-value regressions and remaining limits.
+
 After successful bytecode verification, direct CALL and AWAIT_CALL instructions
 carry borrowed links to builtin registry entries or functions in their owning
 Program. Execution uses these links without repeated name lookup; call arity and

@@ -15,9 +15,19 @@ pure value_or(value: Maybe[Nat], fallback: Nat): Nat {
   }
 }
 
+enum Chain { End, Link(Chain) }
+
+pure deep_chain(): Bool {
+  mut chain: Chain = End()
+  for i in 0..30000 { chain = Link(chain) }
+  match chain { Link(previous) => true, End() => false }
+}
+
 main(): Void {
   pair: Pair[Str,Nat] = Pair("answer", 42)
   print(pair.first)
   print(value_or(Present(pair.second), 0))
   print(value_or(Absent(), 7))
+  print(deep_chain())
+  print(Link(Link(End())))
 }

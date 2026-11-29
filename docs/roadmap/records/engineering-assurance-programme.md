@@ -5,7 +5,7 @@
 Selected by the owner on 29 November 2026 following the repository audit.
 This is the next engineering programme during alpha.17 development. It does not
 reallocate other release work or authorise a release, website changes or unrelated
-repository settings changes. E1–E4 are accepted; E5 is in progress. E6–E9 have not started.
+repository settings changes. E1–E5 are accepted; E6 is in progress. E7–E9 have not started.
 
 ## What finished means
 
@@ -23,7 +23,7 @@ exhaustive correctness. Coverage percentages remain informational.
 
 Execute E1 through E9 in order. E1 and E2 are **accepted (100%, 5 points each)**;
 E3 is **accepted (100%, 10 points)**; E4 is **accepted (100%, 10 points)**;
-E5 is **in progress (0 accepted points)**; E6–E9 are planned. Accepted contribution is **30/100 points**. Weights reflect relative implementation, verification and
+E5 is **accepted (10/10 points)**; E6 is in progress with no accepted points; E7–E9 are planned. Accepted contribution is **40/100 points**. Weights reflect relative implementation, verification and
 integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
 Each linked issue contains the detailed checklist and validation requirements.
 
@@ -220,3 +220,28 @@ through their Git reference and commit APIs. Weekly grouped main-targeting
 updates cover workflow and composite directories. Local focused workflow tests
 pass; the dedicated hosted smoke and integration remain pending. Release/Pages
 publication paths are explicitly contract-checked, not executed for this stage.
+
+E5 accepted, 29 November: PR #745 merged into next at `332f798`; PR #746
+merged into main at `3effbee`. Focused Check runs 46275706714/46275710785,
+action smoke 46275706728/46275710801 and Linux/macOS upload contracts
+46275706738/46275710950 passed on the approved heads. TLS and filesystem
+classification correctly skipped compiler builds. Publication actions were not
+executed. E6 investigation has started; native construction reproduces a crash
+with one million nested arrays, but verified-bytecode reachability is not yet
+established. This is not an accepted E6 result.
+
+E6 candidate evidence: verified bytecode reproduces native-stack exhaustion in
+rendering and last-owner cleanup at depth 30,000 on a 512 KiB pthread stack.
+The iterative candidate passes nine shape/lifecycle cases, retained closure
+checks, the existing native suite and 2,414 allocation-failure cases. The depth
+and rendering-allocation tests also pass under ASan/UBSan on Apple silicon.
+WASI compilation succeeds. Local full validation, browser runtime tests and
+Linux/hosted acceptance remain pending. There is no new bytecode version or
+language depth limit, and no compiler rebuild is needed to change this VM code.
+
+Performance: ten alternating warm stdlib-check observations per VM, using the
+same compiler seed and sources, were 0.212–0.246s before and 0.216–0.237s after.
+These short observations show no obvious regression, not a speedup claim.
+Value storage size is unchanged; cleanup adds no allocation; deep rendering
+uses O(depth) heap memory after 32 inline frames. No website change is needed:
+this repairs runtime safety without changing the released language/API claims.

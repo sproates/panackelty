@@ -473,3 +473,27 @@ checks dynamic value kinds and capabilities rather than reconstructing source
 record/refinement or generic type proofs from bytecode. Tagged function references
 prevent new callable values from masquerading as text; legacy v9 string-target
 calls remain executable.
+
+### Deep value cleanup and rendering
+
+Last-owner cleanup uses an allocation-free worklist. A dead value's reference
+count storage becomes its worklist link; live values and the Value allocation
+size are unchanged. Calls from native resource destructors join the current
+thread's drain. Each child's reference is still released once, including shared
+array backing stores, retained captures and State payloads. This does not add
+cycle collection or permit sharing mutable VM values between threads.
+
+Rendering keeps ancestors in an explicit stack, with 32 frames inline and checked
+heap growth for deeper values. Allocation failure returns false, retaining the
+existing partial-output contract. Scalar output, container punctuation and opaque
+closure/State output are unchanged. Neither operation imposes a new language
+nesting limit; available memory and output size still constrain execution.
+
+`build/vm/test_modules value-depth` tests verified bytecode constructing 30,000
+nested arrays, records and variants on a 512 KiB native thread stack. It checks
+complete output and cleanup on completion, traps and cancellation, including a
+verified closure retaining the deep result. Each case has a subprocess deadline.
+`build/fault/test_faults value-depth` checks allocation failure at every rendering
+growth site and allocation-free cleanup. These are bounded regression workloads,
+not a claim that every value operation is stack-safe or that memory safety has
+been proved exhaustively.

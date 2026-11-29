@@ -1,0 +1,32 @@
+name: Runtime value-depth contracts
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/value-depth.yml'
+      - 'src/vm/**'
+      - 'tests/unit/vm/**'
+      - 'Makefile'
+permissions:
+  contents: read
+jobs:
+  depth:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Check deep values with address and undefined-behaviour sanitizers
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+        run: >-
+          make CC=clang BUILD_DIR=build/depth-sanitize
+          CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined'
+          LDFLAGS='-fsanitize=address,undefined' native-value-depth

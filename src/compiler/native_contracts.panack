@@ -168,7 +168,25 @@ pub pure native_contracts(): [NativeContract] {
       "gzip_stream_call", "BUILTIN_ORDINARY", "decode", "cpu_resource"),
     NativeContract("gzip_close", ["Nat"],
       "Unit", "HostError", false, "gzip.panack", "close",
-      "gzip_stream_call", "BUILTIN_ORDINARY", "close", "cpu_resource")
+      "gzip_stream_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("fs_read_chunk", ["Path", "Nat", "Nat"],
+      "Bytes", "HostError", false, "bounded_filesystem.panack", "read_chunk",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "bounded_filesystem"),
+    NativeContract("fs_read_chunk_async", ["Path", "Nat", "Nat"],
+      "Bytes", "HostError", true, "filesystem/async.panack", "read_chunk",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "bounded_filesystem"),
+    NativeContract("fs_atomic_write", ["Path", "Bytes"],
+      "Unit", "HostError", false, "bounded_filesystem.panack", "atomic_write",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "bounded_filesystem"),
+    NativeContract("fs_atomic_write_async", ["Path", "Bytes"],
+      "Unit", "HostError", true, "filesystem/async.panack", "write_atomic",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "bounded_filesystem"),
+    NativeContract("fs_read_link", ["Path", "Path"],
+      "Bytes", "HostError", false, "bounded_filesystem.panack", "read_link",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "bounded_filesystem"),
+    NativeContract("fs_read_link_async", ["Path", "Path"],
+      "Bytes", "HostError", true, "filesystem/confined/async.panack", "read_link",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "bounded_filesystem")
   ]
 }
 
@@ -177,7 +195,7 @@ pub pure native_contract(name: Str): Option[NativeContract] {
   // Avoid constructing the family table for unrelated compiler queries. The
   // emitter validates this namespace; a matching prefix alone grants nothing.
   if name.starts_with("http_stream_") || name.starts_with("stage_") ||
-    name.starts_with("fs_stage_") || name.starts_with("sha256_") ||
+    name.starts_with("fs_") || name.starts_with("sha256_") ||
     name.starts_with("digest_") || name.starts_with("gzip_") {
     for contract in native_contracts() {
       if contract.name == name { found = Some(contract) }

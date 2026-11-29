@@ -2577,3 +2577,17 @@ Existing CPU-resource and resource-error fixtures cover ordinary/async source
 and saved bytecode, legacy gzip, digest vectors, corruption, truncation, quotas
 and handle invalidation. Native digest and worker checks retain lifecycle and
 cancellation coverage. No measured source or assertion session is removed.
+
+### Shared bounded filesystem declarations
+
+The native-contract suite has 75 assertions covering 57 shared operations. Six
+new ordinary/async chunk-read, atomic-write and confined-link-read expectations
+preserve the previous handwritten interfaces; callback and scheduler mutations
+are rejected. Existing general, confined and error fixtures produce six identical
+artifacts, pass both verifiers and execute their assertions. Five invalid-use
+cases retain their diagnostics. All 209 VM registry rows preserve their fields.
+Coverage integrity retains 107 measured files, 79 assertion sessions and 122
+executions. Only exclusion line numbers move in module_bodies.panack and
+native_registry.panack; identities and reasons are unchanged. Full local
+validation passed in 834 seconds; the [migration record](../docs/roadmap/records/native-contract-inventory.md) owns the
+current delivery evidence.

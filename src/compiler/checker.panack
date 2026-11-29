@@ -1026,10 +1026,7 @@ pure builtin_filesystem_return(name: Str): Str {
 }
 
 pure builtin_legacy_return(name: Str): Str {
-  if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { "Result[Bytes,HostError]" } else
-  if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { "Result[Unit,HostError]" } else
   if name == "sha256_hash" { "Bytes" } else
-  if (name == "fs_read_link" || name == "fs_read_link_async") { "Result[Bytes,HostError]" } else
   if name == "tcp_serve" || name == "tcp_serve_stream" {
     "Result[[Result[Unit,Str]],Str]"
   } else {
@@ -1282,10 +1279,7 @@ pure builtin_service_arity(name: Str): Nat {
 }
 
 pure builtin_legacy_arity(name: Str): Nat {
-  if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { 3 } else
-  if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { 2 } else
   if name == "sha256_hash" { 1 } else
-  if (name == "fs_read_link" || name == "fs_read_link_async") { 2 } else
   if name == "http_transport_exchange" || name == "$http_transport_exchange" {
     6
   } else {
@@ -1504,10 +1498,7 @@ pure builtin_network_parameter(name: Str, index: Nat): Str {
 }
 
 pure builtin_legacy_parameter(name: Str, index: Nat): Str {
-  if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { if index == 0 { "Path" } else if index == 1 { "Nat" } else if index == 2 { "Nat" } else { "Any" } } else
-  if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { if index == 0 { "Path" } else if index == 1 { "Bytes" } else { "Any" } } else
   if name == "sha256_hash" { "Bytes" } else
-  if (name == "fs_read_link" || name == "fs_read_link_async") { if index < 2 { "Path" } else { "Any" } } else
   if name == "tcp_serve" {
     if index == 0 {
       "Str"

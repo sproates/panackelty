@@ -887,3 +887,14 @@ When migrating an operation used by the compiler itself, generate the replacemen
 include using the previously registered VM before removing handwritten C rows.
 An intermediate VM missing digest operations cannot run the compiler/emitter.
 The final freshness check rejects retained duplicate registrations.
+
+## Shared bounded filesystem declarations, 29 November 2026
+
+Six ordinary/async chunk-read, atomic-write and confined-link-read contracts now
+share compiler queries and generated C registration. The v9 seed is refreshed to
+`83e28ccc873aba05cdfbc05497cce1ffc98127124b563206cdf13faf38352596`.
+Compiler fixed points pass and the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,490,108 to 1,486,799 bytes. Six ordinary/async filesystem
+artifacts remain byte-identical to the previous compiler's output.
+The migration record owns validation and integration acceptance.

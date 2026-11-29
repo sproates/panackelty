@@ -66,12 +66,17 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577): **HTTP, staging and digest/gzip resources delivered; broader migration planned**.
+(GI#577): **HTTP, staging, digest/gzip and bounded filesystem declarations delivered; broader migration planned**.
 The owner selected a trusted Panackelty declaration module with a C emitter on
 29 November. PR #753 integrated the design and PR #754 the HTTP proof.
 
-Fifty-one contracts now share compiler queries and generated C registration:
-nine HTTP-streaming, 21 directory-staging and 21 digest/gzip resource operations.
+Fifty-seven contracts share compiler queries and generated C registration:
+nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource and six bounded
+filesystem operations. The filesystem batch covers ordinary/async chunk reads,
+atomic writes and confined link reads. It passed full local validation in 834
+seconds, 75 contract assertions, six unchanged artifacts and five unchanged
+rejection diagnostics. The implementation PR records exact-commit integration
+acceptance.
 Public interfaces, resource ownership, confinement, limits, errors and cleanup
 semantics remain unchanged. Registry regeneration invalidates its object and VM
 before rebuilding, with a future-timestamp extension regression. Freshness and

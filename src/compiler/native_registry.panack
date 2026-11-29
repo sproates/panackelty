@@ -48,10 +48,12 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     if names.has(contract.name) { message = "duplicate native name" }
     names = names.add(contract.name)
     staging = contract.name.starts_with("stage_") || contract.name.starts_with("fs_stage_")
+    bounded = contract.name.starts_with("fs_read_chunk") ||
+      contract.name.starts_with("fs_atomic_write") || contract.name.starts_with("fs_read_link")
     cpu_resource = contract.name.starts_with("sha256_") ||
       contract.name.starts_with("digest_") || contract.name.starts_with("gzip_")
     if !identifier(contract.name) || contract.name == "sha256_hash" ||
-      !(contract.name.starts_with("http_stream_") || staging || cpu_resource) {
+      !(contract.name.starts_with("http_stream_") || staging || cpu_resource || bounded) {
       message = "invalid native name"
     }
     if !known_type(contract.value) || !known_type(contract.error) {
@@ -64,13 +66,13 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     if !identifier(contract.owner_function) || !owner_path(contract.owner_module) {
       message = "invalid native owner"
     }
-    if contract.platform != (if staging { "filesystem_staging" } else if cpu_resource {
+    if contract.platform != (if bounded { "bounded_filesystem" } else if staging { "filesystem_staging" } else if cpu_resource {
       "cpu_resource"
     } else { "http_transport" }) {
       message = "unknown native platform"
     }
     if !(contract.lifecycle == "create" || contract.lifecycle == "read" ||
-      contract.lifecycle == "close" || (staging &&
+      contract.lifecycle == "close" || ((staging || bounded) &&
         (contract.lifecycle == "write" || contract.lifecycle == "publish")) ||
       (cpu_resource && (contract.lifecycle == "update" || contract.lifecycle == "finish" ||
         contract.lifecycle == "decode"))) {
@@ -90,6 +92,16 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
         if contract.dispatch != "BUILTIN_ORDINARY" || contract.callback != callback {
           message = "invalid ordinary native dispatch"
         }
+      }
+    } else if bounded {
+      if contract.is_async {
+        if contract.callback != "async_service_only" ||
+          contract.dispatch != "BUILTIN_FILESYSTEM_ASYNC" {
+          message = "invalid async native dispatch"
+        }
+      } else if contract.dispatch != "BUILTIN_ORDINARY" ||
+        contract.callback != "filesystem_stage_call" {
+        message = "invalid ordinary native dispatch"
       }
     } else if staging {
       if contract.is_async {

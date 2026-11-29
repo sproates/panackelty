@@ -38,6 +38,16 @@ candidates, not extra commitments.
 
 Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
-Alpha.17 implementation has not been selected or started. RM#163 is explicitly
-planned; the carried allocations retain their existing acceptance boundaries.
-The next priority discussion follows the repository-health review.
+RM#163 and the carried allocations retain their existing acceptance boundaries.
+The selected engineering programme is recorded below; its implementation has not started.
+
+## Selected next programme
+
+[RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),
+tracked by [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725), is planned for sequential
+execution during alpha.17 development. E1–E9 cover security reporting, truthful
+workflow rules, current documentation, CI evidence, pinned action dependencies,
+runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
+All are planned at 0%; weighted progress is **0/100**. Start with
+[GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726). Other release allocations are
+unchanged. No implementation or setting change is claimed by this plan.

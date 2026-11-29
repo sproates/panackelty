@@ -1,0 +1,179 @@
+# RM#164: Engineering assurance
+
+[Roadmap](../../../ROADMAP.md#rm-164) | [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725)
+
+Selected by the owner on 29 November 2026 following the repository audit.
+This is the next engineering programme during alpha.17 development. It does not
+reallocate other release work or authorise a release, website changes or unrelated
+repository settings changes. Planning is recorded here; implementation has not started.
+
+## What finished means
+
+The repository's reporting channel, contribution rules and CI results describe
+what actually works. Current instructions agree. Workflow dependencies are pinned
+and maintained. Runtime depth behaviour has evidence and scoped defects are fixed.
+A bounded bytecode fuzzer works, and one coherent intrinsic-contract responsibility
+is extracted from the compiler body checker. Final verification reconciles the
+implementation, GitHub settings and delivery records.
+
+This is a finite improvement programme, not a compiler rewrite or a claim of
+exhaustive correctness. Coverage percentages remain informational.
+
+## Ordered work register
+
+Execute E1 through E9 in order. All items are **planned, 0% complete**, earning
+**0/100 points**. Weights reflect relative implementation, verification and
+integration scope, not elapsed time. Runtime repair has the greatest uncertainty.
+Each linked issue contains the detailed checklist and validation requirements.
+
+| Order | Work item | Issue | Weight | Size | Acceptance outcome |
+| --- | --- | --- | ---: | --- | --- |
+| E1 | [RM#165: Private security reporting](#rm-165) | [GI#726](https://github.com/sproates/panackelty/issues/726) | 5 | Small | Private reporting is enabled, discoverable and accurately documented. |
+| E2 | [RM#166: Truthful contribution and review rules](#rm-166) | [GI#727](https://github.com/sproates/panackelty/issues/727) | 5 | Small | Public and active review/merge rules agree; self-review is labelled honestly. |
+| E3 | [RM#167: Current engineering documentation](#rm-167) | [GI#728](https://github.com/sproates/panackelty/issues/728) | 10 | Medium | The finite current-page checklist has no contradictory operational claims or broken links. |
+| E4 | [RM#168: Honest and proportionate CI results](#rm-168) | [GI#729](https://github.com/sproates/panackelty/issues/729) | 10 | Medium | Run summaries distinguish executed, inapplicable and deferred checks; safe documentation routing is proven. |
+| E5 | [RM#169: Pinned workflow dependencies](#rm-169) | [GI#730](https://github.com/sproates/panackelty/issues/730) | 10 | Medium | External actions use verified immutable revisions with grouped, reviewed updates. |
+| E6 | [RM#170: Runtime value-depth safety](#rm-170) | [GI#731](https://github.com/sproates/panackelty/issues/731) | 20 | Medium; repair size uncertain | Reachable depth boundaries are tested; scoped failures are fixed or an existing bound is demonstrated. |
+| E7 | [RM#171: Bounded bytecode fuzzing](#rm-171) | [GI#732](https://github.com/sproates/panackelty/issues/732) | 15 | Medium | Decoder/verifier harness, sanitizer smoke, bounded campaign and replayable failures work. |
+| E8 | [RM#172: Compiler intrinsic-contract boundary](#rm-172) | [GI#733](https://github.com/sproates/panackelty/issues/733) | 20 | Medium to large | Shared intrinsic evidence and State checking have coherent ownership, with output/artifact parity. |
+| E9 | [RM#173: Programme acceptance and repository health](#rm-173) | [GI#734](https://github.com/sproates/panackelty/issues/734) | 5 | Small | All acceptance evidence is verified after integration; issues, status and settings agree. |
+
+The parent is not counted again. Every item begins at 0%; issue creation and this
+plan earn no implementation credit. Record partial credit only against verified
+acceptance outcomes. Keep weights stable unless the owner agrees a scope change.
+
+## Why this order
+
+E1 fixes the broken reporting route first. E2 and E3 establish truthful rules and
+current guidance before E4 changes how CI communicates and selects work. E5
+hardens the workflow dependencies used for the remaining changes. E6 establishes
+runtime depth behaviour before E7 adds adversarial input testing. E8 then makes
+the bounded compiler extraction behind established regression evidence. E9 checks
+the result rather than starting another open-ended audit.
+
+The delivery order is intentional even where tasks are technically independent.
+Technical dependencies: E4 uses E2's review rules; E7 incorporates E6's cleanup
+findings; E9 requires every earlier item. If a safety defect is discovered, fix
+that blocker before moving on. Do not silently reorder or enlarge the programme.
+
+## Work boundaries and existing ownership
+
+<a id="rm-165"></a>
+### E1: Private security reporting
+
+Enable the intended private reporting channel and correct the security policy, including supported versions and a usable reporting route.
+
+Security policy; no existing issue specifically delivers this repair. Expected delivery: 1 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/726).
+
+<a id="rm-166"></a>
+### E2: Truthful contribution and review rules
+
+Describe the actual review model: implementers review their own changes and record evidence; independent review/advice is optional unless the owner explicitly requests it. Never present self-review as independent. Reconcile public contribution/process/PR-template wording with the active private workflow without publishing private instructions.
+
+GI#133: Development workflow assessment; this is a bounded correction, not closure of that wider issue. Expected delivery: 1 public; private alignment only if needed PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/727).
+
+<a id="rm-167"></a>
+### E3: Current engineering documentation
+
+Reconcile active contributor/architecture/testing/release guidance with the current mechanisms. Keep one authoritative explanation of each operational workflow and link to it. Review current pages, not every historical paragraph.
+
+GI#281: Public Markdown documentation; GI#552: API reference. This does not promise a full prose/API rewrite. Expected delivery: 1 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/728).
+
+<a id="rm-168"></a>
+### E4: Honest and proportionate CI results
+
+Expose exactly what ran and why. Preserve safe change selection while supporting demonstrably non-executable documentation/link corrections without full product validation.
+
+GI#106: Efficient development and GI#287: Integration workflow. No general reduction in product assurance. Expected delivery: 1–2 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/729).
+
+<a id="rm-169"></a>
+### E5: Pinned workflow dependencies
+
+Pin external actions in core workflows and composite actions to verified full commit hashes and configure grouped, reviewable updates. Keep readable version comments.
+
+Repository settings/tooling maintenance. This does not promise signed releases, an SBOM programme or bit-reproducible native archives. Expected delivery: 1 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/730).
+
+<a id="rm-170"></a>
+### E6: Runtime value-depth safety
+
+Establish the actual depth/resource behaviour for supported values and verified bytecode, then fix any demonstrated stack-exhaustion or cleanup defect within those paths.
+
+GI#135: Systematic language-invariant testing and GI#304: Source readability/test coverage. The initial concern remains a hypothesis until reproduced. Expected delivery: 1–2 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/731).
+
+<a id="rm-171"></a>
+### E7: Bounded bytecode fuzzing
+
+Add an opt-in, reproducible fuzz harness for native bytecode decoding and verification, using the existing independent corpus. Do not execute arbitrary host-capable programs.
+
+GI#135: Systematic invariant testing; complements E6 and existing fixed oracles rather than replacing them. Expected delivery: 1–2 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/732).
+
+<a id="rm-172"></a>
+### E8: Compiler intrinsic-contract boundary
+
+Extract the shared intrinsic-call contract/evidence helpers and the State call-checking path into a coherent compiler module boundary. Rename generic helpers to describe their actual contract; update HTTP/TCP/State callers. This is the first bounded extraction, not dismantling the whole checker.
+
+GI#577: Native-interface coupling; GI#106: Modularity; GI#132: Component-sized refactoring; GI#313: API ownership. Do not close those umbrella issues for this subset. Expected delivery: 1–2 PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/733).
+
+<a id="rm-173"></a>
+### E9: Programme acceptance and repository health
+
+Verify E1–E8 together, reconcile records and run a finite repository-health audit. Do not turn closeout into another search for unrelated improvements.
+
+All preceding programme items; broader audit findings require a separate decision, not automatic scope growth. Expected delivery: 1 documentation closeout PR(s).
+[Acceptance checklist and verification](https://github.com/sproates/panackelty/issues/734).
+
+## How to continue
+
+1. Read this register and the first unfinished issue. Resume that item; do not
+   ask the owner to choose the next item again. Update its state before editing.
+2. Use a descriptive branch from current next. Batch related work into a reviewable
+   outcome; use focused checks while editing. Do not trigger development CI before
+   owner authorisation or the agreed integration point.
+3. Use documentation checks for informational edits; routing/workflow tests for
+   CI-only changes. Compiler, runtime or shared harness changes retain one final
+   canonical validation after the edits settle. Reuse exact-source evidence when
+   later edits are only records. Keep the reasons for selection explicit.
+4. Review the diff, record results and limitations, and integrate through the
+   existing branch-specific approval rules. Main-targeting merges and protected
+   settings changes still require their specific permissions. No administrator
+   exception from an earlier PR carries over. Independent advice is used when
+   explicitly requested, not a mandatory gate for every slice.
+5. Perform specified post-merge checks. Update the issue, this register, roadmap
+   and next-release summary together. Close an issue only when its entire checklist
+   is evidenced; use refs while acceptance remains outstanding.
+6. Continue directly to the next item within an authorised execution turn. Wait
+   for running checks and prepare independent work meanwhile. Stop for a genuine
+   blocker, a required permission or a material scope/semantic decision, not merely
+   because a small batch finished.
+
+A newly discovered unrelated issue is recorded separately, with no automatic
+addition to these nine items. An unresolved scoped defect blocks acceptance.
+Do not move it to a backlog and call its stage complete without an owner decision.
+The full native-interface decoupling, general inference extraction, API-reference
+expansion and broader coverage redesign remain under their existing owners/issues.
+
+## Evidence and closure
+
+The starting audit inspected next at 23f91df and main at eada048, plus live GitHub
+settings. It found no demonstrated compiler/VM correctness defect; runtime depth
+was explicitly a hypothesis. The documented private reporting route was verified
+disabled. CI naming, mutable action tags and contradictory current docs were
+confirmed. These observations guide the acceptance checks, not a blanket quality score.
+
+At each delivery append a compact record: stage, exact commit/PR, checks actually
+run, post-merge evidence, remaining criteria and earned weight. Keep historical
+evidence linked rather than duplicating logs. No stages have delivery evidence yet.
+
+Website impact: no website or published-article edits are part of this programme.
+If implementation changes a public contract, record the affected website follow-up
+without silently publishing it. Performance evidence belongs to E6–E8 where
+behaviour/build cost can change; documentation and reporting-only edits have no
+compiler/runtime performance impact.

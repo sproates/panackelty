@@ -214,7 +214,7 @@ E5 is in progress: inventory and verify upstream action commits, pin direct
 workflow/composite references, configure weekly reviewed updates, and verify
 non-publishing action smoke plus publication-path contracts.
 
-E5 candidate: 65 external references across ten workflows and two local action
+E5 candidate: 67 external references across ten workflows and two local action
 definitions are SHA-pinned. Nine upstream release-series commits were verified
 through their Git reference and commit APIs. Weekly grouped main-targeting
 updates cover workflow and composite directories. Local focused workflow tests

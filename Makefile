@@ -739,6 +739,7 @@ native-registry-check: native
 
 native-registry-write: native
 	sh scripts/native_registry.sh --write
+	@$(MAKE) --no-print-directory -W src/vm/native_registry.inc native
 
 .PHONY: native-contract-proof
 native-contract-proof: native

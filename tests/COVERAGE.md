@@ -2556,3 +2556,13 @@ async stream operations. Existing stream fixtures retain typed/legacy source and
 bytecode, EOF, bounds, cancellation, alias invalidation, errors and TLS coverage.
 The shared declarations and emitter are added to the measured compiler scope,
 with their assertion session; existing sources and sessions remain accounted for.
+
+### Shared directory-staging declarations
+
+The native-contract unit suite now asserts 30 operations, including all 21
+typed ordinary, typed async and legacy staging signatures and owners. It rejects
+cross-family async dispatch and use of a typed callback for a legacy handle.
+Existing ordinary/async staging conformance fixtures exercise source and saved
+bytecode, create-only conflicts, replacement, symlinks and alias invalidation.
+Native filesystem and worker tests retain confinement, cancellation and deferred
+cleanup checks. No existing coverage scope or assertion session is removed.

@@ -498,9 +498,9 @@ growth site and allocation-free cleanup. These are bounded regression workloads,
 not a claim that every value operation is stack-safe or that memory safety has
 been proved exhaustively.
 
-### Generated HTTP registrations
+### Generated native registrations
 
-The HTTP-streaming entries in `builtins.c` come from `native_registry.inc`, emitted
+The HTTP-streaming and directory-staging entries in `builtins.c` come from `native_registry.inc`, emitted
 from the compiler's shared native declarations by `make native-registry-write`.
 Keep the include checked in so the initial VM can build without first running a
 Panackelty tool. `make native-registry-check` compares fresh output and rejects
@@ -509,4 +509,6 @@ hand-maintained copies in the migrated compiler/VM tables.
 Generation changes registration ownership only. Dispatch handlers, typed/numeric
 handle checks, embedded networking permissions, cancellation and teardown remain
 explicit runtime code. The extension proof builds a separate fixture toolchain;
-its extra operation never enters the production registry.
+its extra operation never enters the production registry. Directory staging keeps
+its existing confinement, publication, alias invalidation and deferred cleanup
+checks. Typed and legacy staging callbacks remain distinct.

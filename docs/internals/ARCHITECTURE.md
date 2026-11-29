@@ -2206,11 +2206,13 @@ scheduler invokes transforms on budgeted frames and commits at their return
 boundary, releasing reservations on every unwind. See the
 [State memory contract](../../src/vm/VALUE_MODEL.md#state-ownership-and-collection-keys).
 
-### HTTP native-contract ownership
+### Shared native-contract ownership
 
 The compiler's `native_contracts.panack` is a trusted leaf declaration module
 shared by source checking and `native_registry.panack`, a build-time C emitter.
-The nine HTTP-streaming rows in `src/vm/native_registry.inc` are derived from it.
+The nine HTTP-streaming and 21 directory-staging rows in
+`src/vm/native_registry.inc` are derived from it. Staging adds the existing `Path`,
+`DirectoryStage` and `HostError` types, and retains filesystem async dispatch.
 A clean VM uses the checked-in include; regeneration then uses that VM and the
 checked-in seed. Freshness checks compare complete output before publication.
 This avoids a generator/VM bootstrap cycle and adds no installed data loader.

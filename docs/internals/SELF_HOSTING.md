@@ -858,3 +858,17 @@ The [proof record](../roadmap/records/native-contract-inventory.md) owns current
 validation and migration status. Adding a native contract still requires a
 compiler/VM rebuild and seed review; ordinary library changes outside the
 compiler closure do not acquire that requirement.
+
+## Shared directory-staging declarations, 29 November 2026
+
+The shared module now includes 21 typed ordinary, typed async and legacy staging
+contracts alongside the nine HTTP contracts. The v9 seed is refreshed to
+`1782f10b15815aca747b50a5c52545c5b87e7dd921ea8f6eb37ebaf11861ed9d`.
+Compiler fixed points and the unchanged stdlib artifact are verified. The seed
+shrinks from 1,514,100 to 1,501,493 bytes. Ordinary and async staging fixture
+artifacts are byte-identical to the preceding seed's output.
+
+Registry regeneration explicitly rebuilds the VM after writing the include. This
+prevents a same-timestamp incremental build from retaining the pre-generation
+registry. The isolated extension proof exercises that complete build target.
+The migration record and implementation PR own final acceptance evidence.

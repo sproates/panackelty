@@ -44,11 +44,11 @@ awk '
 ' src/vm/http_transport.c > "$work/transport"
 mv "$work/transport" src/vm/http_transport.c
 export PANACKELTY_BOOTSTRAP_ROOT="$PWD" PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
-# The existing VM can run the emitter and compile the new compiler. It does
-# not know the new operation and is never used to execute the fixture program.
-"$root/panack-vm" run bootstrap/compiler-v9.bc run src/compiler/native_registry.panack > src/vm/native_registry.inc
+# Build from the old include, emit the new registry and rebuild through the
+# public target. Its initial VM does not know the probe; execution below proves
+# regeneration also rebuilt the VM. The root VM only compiles the new compiler.
+make native-registry-write > "$work/native.log" 2>&1 || { cat "$work/native.log"; exit 1; }
 "$root/panack-vm" run bootstrap/compiler-v9.bc compile src/compiler/main.panack -o "$work/compiler.bc" > "$work/compiler.log"
-make native > "$work/native.log" 2>&1 || { cat "$work/native.log"; exit 1; }
 cat > proof.panack <<'SOURCE'
 import stdlib/network/native_contract_probe as fixture
 main(): Void {

@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. HTTP proof delivered; broader migration planned for alpha.17.**
+**RM#174: Native-interface contracts. HTTP and directory-staging migrations delivered; broader migration planned for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -332,3 +332,60 @@ Documentation/link and whitespace checks pass. Self-review covered the source
 queries, generated-row parity, build dependencies, canonical ownership, seed and
 new failure cases. No source-language, public API or bytecode-format change needs
 a specification or user quick-start revision.
+
+## Directory-staging migration, 29 November 2026
+
+The next bounded batch moves 21 existing declarations: seven typed ordinary,
+seven typed async and seven legacy numeric-handle operations. Create, path,
+directory, write, symlink, publish and discard/close now use the shared compiler
+contracts and generated C registry. This brings the maintained inventory to 30.
+The result error is the existing nominal HostError; the existing Path and
+DirectoryStage types are admitted by the emitter. No new resource type is added.
+
+The emitter restricts staging to the filesystem platform family and dispatch.
+Typed and legacy ordinary callbacks remain distinct. Directory staging still
+enforces confinement, atomic publication, alias invalidation, execution ownership
+and cleanup in runtime code. Platform errors and public APIs do not change.
+All 209 registry rows retain identical fields; moving staging rows into the
+generated include changes only their position in the name-based lookup table.
+
+Independent contract assertions are taken from the preceding compiler/VM
+interfaces, including wrapper permissions and ordinary/async classification.
+Cross-family dispatch and legacy/typed callback substitutions must be rejected.
+Existing staging ordinary/async source and saved-bytecode fixtures, native
+publication/confinement tests and cancellation/cleanup tests provide behaviour
+evidence. Full local validation passed in 826 seconds. The implementation PR records
+exact-commit cross-platform acceptance.
+
+This is an intermediate GI#577 slice. No website change is required because
+public interfaces and published release claims are unchanged.
+
+The regeneration target now forces a dependent VM rebuild after emission.
+Validation exposed an old executable when object emission and linking shared a
+timestamp tick; the native verifier correctly rejected the missing operations.
+The extension proof now builds the initial VM from the old include and uses
+`make native-registry-write` before executing the new operation, covering the
+complete incremental path.
+
+A fresh candidate compiler build took 13.62 seconds, compared with the earlier
+HTTP observations of 13.94/13.92 seconds. These are single observations, not a
+speedup claim. The seed shrinks by 12,607 bytes. All 209 registration rows retain
+identical field values; runtime implementations are unchanged. Ordinary and
+async staging artifacts match the baseline and pass both verifiers and lifecycle
+execution. Wrong-type, wrong-arity, purity, await misuse and unauthorised-source
+cases retain identical rejection diagnostics.
+
+Source coverage retains 107 measured files, 79 assertion sessions and 122
+executions. Review against the accepted HTTP report found only exclusion line
+movement in module_bodies.panack and native_registry.panack; exclusion identities
+and reasons are unchanged. The completed candidate report passes the integrity
+gate with reviewed hash
+`32c6e66a71d7a90217e86fdb0bf8817f18183e65083df4665d81be88b68dd83d`.
+Coverage policy regression tests pass. This is local candidate evidence, not a
+published coverage report.
+
+Final local `make check` passed in **826 seconds**, including unit, functional,
+bootstrap, installed/package and quick-start checks. Coverage collection ran
+concurrently, so this is not a controlled speed comparison. Documentation and
+whitespace checks pass. The specification and public quick-start were reviewed;
+no language, bytecode, public API or installation syntax changes need revisions.

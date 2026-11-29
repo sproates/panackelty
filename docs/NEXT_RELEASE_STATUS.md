@@ -66,19 +66,23 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577): **HTTP proof delivered; broader migration planned**. The inventory covers nine HTTP-streaming
-operations and their rebuild boundaries. A trusted Panackelty declaration module
-with a C emitter was selected on 29 November for the bounded HTTP proof.
-The assessment also covers a separate contract file and source-visible declarations.
-PR #753 integrated the reviewed design; PR #754 integrated the HTTP proof.
-Nine HTTP contracts are shared between
-compiler queries and generated C registration. Full local validation passed in
-827 seconds, with bootstrap/parity, extension/mutation, permission and WASI checks.
-Coverage integrity passed for 107 files, 79 sessions and 122 executions. The
-implementation PR records Linux integration acceptance. Registry freshness and
-the extension/mutation proof run in the nightly compiler lane as well as local
-validation and PR smoke. The remaining registry
-families are not migrated; GI#577 stays open. RM#163 remains planned.
+(GI#577): **HTTP and directory-staging migrations delivered; broader migration planned**.
+The owner selected a trusted Panackelty declaration module with a C emitter on
+29 November. PR #753 integrated the design and PR #754 the HTTP proof.
+
+Thirty contracts now share compiler queries and generated C registration:
+nine HTTP-streaming operations and 21 ordinary, async and legacy directory-staging
+operations. Public interfaces, runtime confinement, publication and cleanup
+semantics remain unchanged. Registry regeneration explicitly rebuilds the VM;
+the extension proof covers that complete target. Freshness and extension/mutation
+checks run locally and in the nightly compiler lane.
+
+Staging full local validation passed in 826 seconds, with 43 contract assertions,
+seed fixed points, unchanged ordinary/async artifacts and rejection diagnostics.
+Coverage integrity retains 107 files, 79 sessions and 122 executions without new
+exclusions. The implementation PR records exact-commit cross-platform acceptance.
+The accepted HTTP proof also retains its permission and WASI evidence. Remaining
+registry families are not migrated; GI#577 stays open. RM#163 remains planned.
 
 ## Completed engineering-assurance programme
 

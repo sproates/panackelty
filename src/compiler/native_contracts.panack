@@ -1,5 +1,5 @@
 // Trusted toolchain declarations, shared by compiler queries and the C emitter.
-// This first family has fixed signatures returning Result. It grants no user FFI.
+// These families have fixed signatures returning Result. It grants no user FFI.
 pub record NativeContract {
   name: Str,
   inputs: [Str],
@@ -42,7 +42,70 @@ pub pure native_contracts(): [NativeContract] {
       "http_stream_call", "BUILTIN_ORDINARY", "read", "http_transport"),
     NativeContract("http_stream_close", ["Nat"],
       "Unit", "Str", false, "http_stream.panack", "close",
-      "http_stream_call", "BUILTIN_ORDINARY", "close", "http_transport")
+      "http_stream_call", "BUILTIN_ORDINARY", "close", "http_transport"),
+    NativeContract("stage_create_async", ["Path"],
+      "DirectoryStage", "HostError", true, "filesystem/staging/async.panack", "create",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "create", "filesystem_staging"),
+    NativeContract("stage_path_async", ["DirectoryStage"],
+      "Path", "HostError", true, "filesystem/staging/async.panack", "path",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "filesystem_staging"),
+    NativeContract("stage_directory_async", ["DirectoryStage", "Path"],
+      "Unit", "HostError", true, "filesystem/staging/async.panack", "create_directory",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem_staging"),
+    NativeContract("stage_write_async", ["DirectoryStage", "Path", "Bytes", "Nat"],
+      "Unit", "HostError", true, "filesystem/staging/async.panack", "write_chunk",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem_staging"),
+    NativeContract("stage_symlink_async", ["DirectoryStage", "Path", "Path"],
+      "Unit", "HostError", true, "filesystem/staging/async.panack", "create_symlink",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem_staging"),
+    NativeContract("stage_publish_async", ["DirectoryStage", "Path", "Bool"],
+      "Unit", "HostError", true, "filesystem/staging/async.panack", "publish",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "publish", "filesystem_staging"),
+    NativeContract("stage_discard_async", ["DirectoryStage"],
+      "Unit", "HostError", true, "filesystem/staging/async.panack", "discard",
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "close", "filesystem_staging"),
+    NativeContract("stage_create", ["Path"],
+      "DirectoryStage", "HostError", false, "filesystem/staging.panack", "create",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "create", "filesystem_staging"),
+    NativeContract("stage_path", ["DirectoryStage"],
+      "Path", "HostError", false, "filesystem/staging.panack", "path",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "read", "filesystem_staging"),
+    NativeContract("stage_directory", ["DirectoryStage", "Path"],
+      "Unit", "HostError", false, "filesystem/staging.panack", "create_directory",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("stage_write", ["DirectoryStage", "Path", "Bytes", "Nat"],
+      "Unit", "HostError", false, "filesystem/staging.panack", "write_chunk",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("stage_symlink", ["DirectoryStage", "Path", "Path"],
+      "Unit", "HostError", false, "filesystem/staging.panack", "create_symlink",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("stage_publish", ["DirectoryStage", "Path", "Bool"],
+      "Unit", "HostError", false, "filesystem/staging.panack", "publish",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "publish", "filesystem_staging"),
+    NativeContract("stage_discard", ["DirectoryStage"],
+      "Unit", "HostError", false, "filesystem/staging.panack", "discard",
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "close", "filesystem_staging"),
+    NativeContract("fs_stage_begin", ["Path"],
+      "Nat", "HostError", false, "filesystem_stage.panack", "begin",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "create", "filesystem_staging"),
+    NativeContract("fs_stage_path", ["Nat"],
+      "Path", "HostError", false, "filesystem_stage.panack", "path",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "filesystem_staging"),
+    NativeContract("fs_stage_directory", ["Nat", "Path"],
+      "Unit", "HostError", false, "filesystem_stage.panack", "directory",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("fs_stage_write", ["Nat", "Path", "Bytes", "Nat"],
+      "Unit", "HostError", false, "filesystem_stage.panack", "write",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("fs_stage_symlink", ["Nat", "Path", "Path"],
+      "Unit", "HostError", false, "filesystem_stage.panack", "symlink",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("fs_stage_publish", ["Nat", "Path", "Bool"],
+      "Unit", "HostError", false, "filesystem_stage.panack", "publish",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "publish", "filesystem_staging"),
+    NativeContract("fs_stage_close", ["Nat"],
+      "Unit", "HostError", false, "filesystem_stage.panack", "close",
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "close", "filesystem_staging")
   ]
 }
 
@@ -50,7 +113,8 @@ pub pure native_contract(name: Str): Option[NativeContract] {
   mut found: Option[NativeContract] = None()
   // Avoid constructing the family table for unrelated compiler queries. The
   // emitter validates this namespace; a matching prefix alone grants nothing.
-  if name.starts_with("http_stream_") {
+  if name.starts_with("http_stream_") || name.starts_with("stage_") ||
+    name.starts_with("fs_stage_") {
     for contract in native_contracts() {
       if contract.name == name { found = Some(contract) }
     }

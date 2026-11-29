@@ -29,13 +29,34 @@ main(): Void {
     Expected("http_stream_close_typed", ["HttpStream"], "Unit", "network/http_stream.panack", "close", false),
     Expected("http_stream_open_async", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "HttpStream", "network/http_stream/async.panack", "open", true),
     Expected("http_stream_read_async", ["HttpStream"], "Bytes", "network/http_stream/async.panack", "read", true),
-    Expected("http_stream_close_async", ["HttpStream"], "Unit", "network/http_stream/async.panack", "close", true)
+    Expected("http_stream_close_async", ["HttpStream"], "Unit", "network/http_stream/async.panack", "close", true),
+    Expected("stage_create_async", ["Path"], "DirectoryStage", "filesystem/staging/async.panack", "create", true),
+    Expected("stage_path_async", ["DirectoryStage"], "Path", "filesystem/staging/async.panack", "path", true),
+    Expected("stage_directory_async", ["DirectoryStage", "Path"], "Unit", "filesystem/staging/async.panack", "create_directory", true),
+    Expected("stage_write_async", ["DirectoryStage", "Path", "Bytes", "Nat"], "Unit", "filesystem/staging/async.panack", "write_chunk", true),
+    Expected("stage_symlink_async", ["DirectoryStage", "Path", "Path"], "Unit", "filesystem/staging/async.panack", "create_symlink", true),
+    Expected("stage_publish_async", ["DirectoryStage", "Path", "Bool"], "Unit", "filesystem/staging/async.panack", "publish", true),
+    Expected("stage_discard_async", ["DirectoryStage"], "Unit", "filesystem/staging/async.panack", "discard", true),
+    Expected("stage_create", ["Path"], "DirectoryStage", "filesystem/staging.panack", "create", false),
+    Expected("stage_path", ["DirectoryStage"], "Path", "filesystem/staging.panack", "path", false),
+    Expected("stage_directory", ["DirectoryStage", "Path"], "Unit", "filesystem/staging.panack", "create_directory", false),
+    Expected("stage_write", ["DirectoryStage", "Path", "Bytes", "Nat"], "Unit", "filesystem/staging.panack", "write_chunk", false),
+    Expected("stage_symlink", ["DirectoryStage", "Path", "Path"], "Unit", "filesystem/staging.panack", "create_symlink", false),
+    Expected("stage_publish", ["DirectoryStage", "Path", "Bool"], "Unit", "filesystem/staging.panack", "publish", false),
+    Expected("stage_discard", ["DirectoryStage"], "Unit", "filesystem/staging.panack", "discard", false),
+    Expected("fs_stage_begin", ["Path"], "Nat", "filesystem_stage.panack", "begin", false),
+    Expected("fs_stage_path", ["Nat"], "Path", "filesystem_stage.panack", "path", false),
+    Expected("fs_stage_directory", ["Nat", "Path"], "Unit", "filesystem_stage.panack", "directory", false),
+    Expected("fs_stage_write", ["Nat", "Path", "Bytes", "Nat"], "Unit", "filesystem_stage.panack", "write", false),
+    Expected("fs_stage_symlink", ["Nat", "Path", "Path"], "Unit", "filesystem_stage.panack", "symlink", false),
+    Expected("fs_stage_publish", ["Nat", "Path", "Bool"], "Unit", "filesystem_stage.panack", "publish", false),
+    Expected("fs_stage_close", ["Nat"], "Unit", "filesystem_stage.panack", "close", false)
   ]
   mut results: [testing.TestResult] = []
   for expected in cases {
     matches = match native_contract(expected.name) {
-      Some(c) => c.inputs == expected.inputs && c.value == expected.value && c.error == "Str" &&
-        native_result(c) == "Result[" + expected.value + ",Str]" &&
+      Some(c) => c.inputs == expected.inputs && c.value == expected.value && c.error == (if expected.name.starts_with("http_stream_") { "Str" } else { "HostError" }) &&
+        native_result(c) == "Result[" + expected.value + "," + c.error + "]" &&
         native_async(c.name) == expected.is_async &&
         native_owner(c.name, expected.owner, expected.operation) &&
         native_owner_module(c.name, expected.owner) &&
@@ -47,9 +68,9 @@ main(): Void {
   }
   contracts = native_contracts()
   first = contracts[0]
-  results = results.append(testing.expect("closed inventory", contracts.len() == 9 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 30 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
-    !native_known("fs_read"), "unknown operation accepted"))
+    !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("fs_read"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
   results = results.append(testing.expect("duplicate rejected", validate_contracts([first, first]) == "duplicate native name", "duplicate accepted"))
   bad_type = replacement(first, first.name, ["Unknown"], first.owner_module, false, first.dispatch)
@@ -69,5 +90,13 @@ main(): Void {
   bad_platform = NativeContract(first.name, first.inputs, first.value, first.error, false,
     first.owner_module, first.owner_function, first.callback, first.dispatch, first.lifecycle, "unknown")
   results = results.append(testing.expect("unknown platform rejected", validate_contracts([bad_platform]) == "unknown native platform", "unknown platform accepted"))
+  stage = contracts[9]
+  wrong_family = NativeContract(stage.name, stage.inputs, stage.value, stage.error, true,
+    stage.owner_module, stage.owner_function, stage.callback, "BUILTIN_HTTP_STREAM_OPEN", stage.lifecycle, stage.platform)
+  results = results.append(testing.expect("staging cannot dispatch HTTP", validate_contracts([wrong_family]) == "invalid async native dispatch", "cross-family dispatch accepted"))
+  legacy = contracts[23]
+  wrong_handle_callback = NativeContract(legacy.name, legacy.inputs, legacy.value, legacy.error, false,
+    legacy.owner_module, legacy.owner_function, "filesystem_stage_resource_call", legacy.dispatch, legacy.lifecycle, legacy.platform)
+  results = results.append(testing.expect("legacy staging cannot use typed callback", validate_contracts([wrong_handle_callback]) == "invalid ordinary native dispatch", "legacy callback mismatch accepted"))
   if testing.report(results) > 0 { host.exit(1) }
 }

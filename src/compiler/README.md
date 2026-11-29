@@ -472,19 +472,21 @@ ordinary clock/environment calls in async functions point to these imports.
 
 ## Shared native declarations
 
-`native_contracts.panack` owns the nine fixed HTTP-streaming contracts: inputs,
+`native_contracts.panack` owns 30 fixed contracts: nine HTTP-streaming and
+21 directory-staging operations. Each records inputs,
 Result payload/error, ordinary or async host effect, canonical stdlib wrapper,
 C callback/dispatch, lifecycle and platform family. Resolver, checker, purity,
 bindings and body checking query this leaf module. Their toolchain-package checks
 still protect source ownership; applications cannot declare a native operation.
 
 `native_registry.panack` validates these trusted declarations and emits the C
-registry include. Run `make native-registry-write` after editing them, then rebuild
-the VM and compiler and refresh the seed. `make native-registry-check` rejects
+registry include. Run `make native-registry-write` after editing them; the target
+rebuilds the VM after emission. Rebuild the compiler and refresh the seed. `make native-registry-check` rejects
 stale output and residual duplicated declarations. The checked-in C include lets
 a clean native VM build run before the seed-built emitter is available.
 
-This first schema covers impure HTTP host operations returning `Result`; it does
+This schema covers impure HTTP and directory-staging host operations returning
+`Result`; it does
 not add generic native declarations, a new resource kind or dynamic loading.
 Runtime value/owner checks, permissions, cancellation and platform errors stay
 in the VM. See the [migration and proof](../../docs/roadmap/records/native-contract-inventory.md).

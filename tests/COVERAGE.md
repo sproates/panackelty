@@ -2591,3 +2591,18 @@ executions. Only exclusion line numbers move in module_bodies.panack and
 native_registry.panack; identities and reasons are unchanged. Full local
 validation passed in 834 seconds; the [migration record](../docs/roadmap/records/native-contract-inventory.md) owns the
 current delivery evidence.
+
+### Shared confined filesystem declarations
+
+The contract suite passes 84 assertions covering 63 shared operations. Six
+ordinary/async root-identity, confined-read and directory-overlap contracts retain
+their types, wrapper grants and dispatch. Negative tests reject substitutions
+between root-identity, confined-read and general filesystem dispatch handlers,
+and the wrong ordinary callback. Six general/confined/error artifacts remain
+identical, pass both verifiers and execute their assertions. Six invalid-use
+cases retain their diagnostics, including nominal lookalike rejection.
+Coverage integrity retains 107 files, 79 assertion sessions and 122 executions.
+Only exclusion line numbers move in module_bodies.panack and native_registry.panack;
+identities and reasons are unchanged. Full local validation passed in 827 seconds; the
+[migration record](../docs/roadmap/records/native-contract-inventory.md) owns
+current acceptance evidence.

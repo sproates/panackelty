@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Measure bounded filesystem declaration migration without removing existing coverage.",
-    "basis": "Compared all 107 files with the accepted digest/gzip report. Only exclusion line numbers move in module_bodies.panack and native_registry.panack; every exclusion identity and reason is unchanged.",
-    "scopeChange": "No measured files, sessions, executable exclusions or thresholds change. The native-contract unit session adds bounded filesystem interface and callback/scheduler assertions."
+    "reason": "Measure confined filesystem declaration migration without removing existing coverage.",
+    "basis": "Compared all 107 files with the accepted bounded filesystem report. Only exclusion line numbers move in module_bodies.panack and native_registry.panack; every exclusion identity and reason is unchanged. The completed collection retains 79 assertion sessions and 122 executions.",
+    "scopeChange": "No measured files, sessions, executable exclusions or thresholds change. The native-contract unit session adds confined filesystem interfaces and dispatch/callback rejection assertions."
   },
   "manifestHash": "d59e927d934fb86c35e93ba845e81fcd5c547d13266066e3c10c152cdc569dab",
-  "exclusionHash": "6feb48837093980ee825271eb4969c5f7efca3c36293e534b9b2a7900c0e03b7"
+  "exclusionHash": "1465c792a004ec36a791b91196dd0c5a17fe26ec1ab541e4d61d2e1d14382112"
 }

@@ -77,7 +77,13 @@ main(): Void {
     Expected("fs_atomic_write", ["Path", "Bytes"], "Unit", "bounded_filesystem.panack", "atomic_write", false),
     Expected("fs_atomic_write_async", ["Path", "Bytes"], "Unit", "filesystem/async.panack", "write_atomic", true),
     Expected("fs_read_link", ["Path", "Path"], "Bytes", "bounded_filesystem.panack", "read_link", false),
-    Expected("fs_read_link_async", ["Path", "Path"], "Bytes", "filesystem/confined/async.panack", "read_link", true)
+    Expected("fs_read_link_async", ["Path", "Path"], "Bytes", "filesystem/confined/async.panack", "read_link", true),
+    Expected("fs_root_identity", ["Path"], "FilesystemRootIdentity", "filesystem/confined.panack", "root_identity", false),
+    Expected("fs_root_identity_async", ["Path"], "FilesystemRootIdentity", "async_filesystem.panack", "root_identity", true),
+    Expected("fs_read_beneath", ["Path", "Path", "Nat"], "FilesystemRootRead", "package_filesystem.panack", "read_beneath", false),
+    Expected("fs_read_beneath_async", ["Path", "Path", "Nat"], "FilesystemRootRead", "async_filesystem.panack", "read_beneath", true),
+    Expected("fs_directories_overlap", ["Path", "Path"], "Bool", "package_filesystem.panack", "directories_overlap", false),
+    Expected("fs_directories_overlap_async", ["Path", "Path"], "Bool", "package_filesystem/async.panack", "directories_overlap", true)
   ]
   mut results: [testing.TestResult] = []
   for expected in cases {
@@ -95,7 +101,7 @@ main(): Void {
   }
   contracts = native_contracts()
   first = contracts[0]
-  results = results.append(testing.expect("closed inventory", contracts.len() == 57 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 63 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
     !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_hash") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_read"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
@@ -148,5 +154,24 @@ main(): Void {
   results = results.append(testing.expect("bounded filesystem scheduler preserved",
     validate_contracts([bad_filesystem_scheduler]) == "invalid async native dispatch",
     "wrong filesystem scheduler accepted"))
+  root_async = contracts[58]
+  wrong_root_dispatch = replacement(root_async, root_async.name, root_async.inputs,
+    root_async.owner_module, true, "BUILTIN_FS_READ_BENEATH_ASYNC")
+  results = results.append(testing.expect("root identity cannot dispatch confined read",
+    validate_contracts([wrong_root_dispatch]) == "invalid async native dispatch",
+    "confined scheduler substitution accepted"))
+  read_async = contracts[60]
+  wrong_read_dispatch = replacement(read_async, read_async.name, read_async.inputs,
+    read_async.owner_module, true, "BUILTIN_FILESYSTEM_ASYNC")
+  results = results.append(testing.expect("confined read cannot dispatch general filesystem",
+    validate_contracts([wrong_read_dispatch]) == "invalid async native dispatch",
+    "general filesystem dispatch accepted"))
+  root = contracts[57]
+  wrong_root_callback = NativeContract(root.name, root.inputs, root.value, root.error,
+    false, root.owner_module, root.owner_function, "filesystem_stage_call",
+    root.dispatch, root.lifecycle, root.platform)
+  results = results.append(testing.expect("confined ordinary callback preserved",
+    validate_contracts([wrong_root_callback]) == "invalid ordinary native dispatch",
+    "bounded filesystem callback accepted"))
   if testing.report(results) > 0 { host.exit(1) }
 }

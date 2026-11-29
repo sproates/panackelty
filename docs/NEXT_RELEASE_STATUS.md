@@ -3,7 +3,7 @@
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 Copies on other branches or release tags are snapshots, not current progress.
 
-Updated: 29 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 30 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -66,17 +66,23 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577): **HTTP, staging, digest/gzip and bounded filesystem declarations delivered; broader migration planned**.
+(GI#577): **HTTP, staging, digest/gzip, bounded and confined filesystem declarations delivered; broader migration planned**.
 The owner selected a trusted Panackelty declaration module with a C emitter on
 29 November. PR #753 integrated the design and PR #754 the HTTP proof.
 
-Fifty-seven contracts share compiler queries and generated C registration:
-nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource and six bounded
-filesystem operations. The filesystem batch covers ordinary/async chunk reads,
+Sixty-three contracts share compiler queries and generated C registration:
+nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource, six bounded
+filesystem and six confined filesystem operations. The filesystem batch covers ordinary/async chunk reads,
 atomic writes and confined link reads. It passed full local validation in 834
 seconds, 75 contract assertions, six unchanged artifacts and five unchanged
 rejection diagnostics. The implementation PR records exact-commit integration
 acceptance.
+The confined filesystem batch covers ordinary/async root identity, confined reads
+and directory-overlap checks. It passed full local validation in 827 seconds,
+84 contract assertions, six unchanged artifacts and six unchanged rejection
+diagnostics, including nominal lookalike rejection. Coverage integrity retains
+107 files, 79 sessions and 122 executions without new exclusions. The implementation
+PR records exact-commit integration acceptance.
 Public interfaces, resource ownership, confinement, limits, errors and cleanup
 semantics remain unchanged. Registry regeneration invalidates its object and VM
 before rebuilding, with a future-timestamp extension regression. Freshness and

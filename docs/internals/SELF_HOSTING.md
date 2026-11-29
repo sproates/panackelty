@@ -898,3 +898,14 @@ Compiler fixed points pass and the stdlib artifact remains
 Seed size falls from 1,490,108 to 1,486,799 bytes. Six ordinary/async filesystem
 artifacts remain byte-identical to the previous compiler's output.
 The migration record owns validation and integration acceptance.
+
+## Shared confined filesystem declarations, 30 November 2026
+
+Six root-identity, confined-read and directory-overlap contracts now share compiler
+queries and generated C registration. The v9 seed is refreshed to
+`62a1509e9d2386df4dcaa0d70c448ab6bf49bf48cf0236147944143460ccb6fc`.
+Compiler fixed points pass; the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,486,799 to 1,483,299 bytes. Six ordinary/async filesystem
+artifacts remain identical to baseline. The migration record and implementation
+PR own full validation and integration acceptance.

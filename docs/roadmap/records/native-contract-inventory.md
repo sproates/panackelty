@@ -496,3 +496,53 @@ bootstrap, installation/package and quick-start checks. Coverage ran concurrentl
 so this is not a controlled speed comparison. Policy regression and documentation
 checks pass. The specification and public quick-start remain accurate because
 this migration changes declaration ownership, not language or public API behaviour.
+
+## Confined filesystem migration, 30 November 2026
+
+Six ordinary/async root-identity, confined-read and directory-overlap contracts
+now share declarations, taking the maintained inventory to 63. The existing
+FilesystemRootIdentity and FilesystemRootRead nominal types fit the schema
+without adding a generic type parser or changing their canonical declarations.
+All six operations have one authorised wrapper each.
+
+Root identity and confined reads retain distinct async dispatch handlers;
+directory-overlap checks retain general filesystem dispatch. Ordinary calls
+retain host_capability_call. All 209 runtime registry rows preserve their field
+values. Runtime confinement, identity checks, limits, errors and cancellation
+implementations are unchanged.
+
+The contract suite passes 84 assertions, including rejection of root/read/general
+filesystem dispatch substitution and the wrong ordinary callback. Six existing
+general, confined and error-fixture artifacts remain byte-identical to baseline,
+pass both verifiers and execute their assertions. Six invalid-use cases retain
+their diagnostics, including rejection of an application-defined lookalike
+FilesystemRootIdentity record. Native artifact oracles pass.
+
+Remaining general filesystem operations need separate treatment of multiple
+authorised wrappers (including testing_files) and the array result of directory
+listing. These are different concerns from the nominal records migrated here.
+Pure operations and other host/network/specialised families remain; GI#577 stays
+open for alpha.17. Full local validation passed in 827 seconds; the implementation
+PR records exact-commit integration acceptance.
+
+No website change is needed: public API, installation, language and bytecode-v9
+claims remain accurate. The specification and quick-start were reviewed.
+
+A fresh compiler build took 13.69 seconds. The seed shrinks by 3,500 bytes to
+1,483,299 bytes; fixed points pass and the stdlib artifact is unchanged. These
+observations do not establish a compiler speedup. Runtime implementations and
+application artifacts are unchanged, so no runtime performance impact is expected.
+
+Coverage integrity retains 107 measured files, 79 assertion sessions and 122
+executions. Only exclusion line numbers move in module_bodies.panack and
+native_registry.panack; identities and reasons are unchanged. The reviewed hash
+is `1465c792a004ec36a791b91196dd0c5a17fe26ec1ab541e4d61d2e1d14382112`.
+The completed candidate passed the unchanged integrity gate against the reviewed
+policy; source and toolchain hashes still match. This is local candidate evidence,
+not a published coverage update. Policy regression tests pass.
+
+Final local `make check` passed in **827 seconds**, including unit, functional,
+bootstrap, installation/package and quick-start checks. Coverage ran concurrently,
+so the timing is not a controlled performance comparison. Self-review covered
+canonical nominal types, wrapper grants, dedicated dispatch, removed duplicate
+declarations and obsolete checker helpers. Documentation and whitespace checks pass.

@@ -11,3 +11,5 @@
 - [Self-hosting roadmap](SELF_HOSTING.md)
 
 - [Incremental compiler internals](COMPILER_PERSISTENT_REUSE.md): cache formats, invalidation and implementation evidence.
+
+- [Workflow dependencies](WORKFLOW_DEPENDENCIES.md): pinned actions, reviewed updates and non-publishing verification.

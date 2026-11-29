@@ -63,23 +63,17 @@ Documentation housekeeping: current guides and reference are indexed in
 [Documentation](README.md); completed delivery records and experiments are grouped
 in the [archive](history/README.md). This changes navigation, not release scope.
 
-## Selected next programme
+## Completed engineering-assurance programme
 
 [RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),
-tracked by [GI#725: Programme tracker](https://github.com/sproates/panackelty/issues/725), is being executed sequentially
-during alpha.17 development. E1–E9 cover security reporting, truthful
-workflow rules, current documentation, CI evidence, pinned action dependencies,
-runtime depth, bounded fuzzing, one compiler-contract extraction and final acceptance.
-E1, [GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726),
-is accepted after PRs #737/#738, green focused checks and public policy/settings
-verification. Accepted progress is **75/100**. E2,
-[GI#727: Truthful contribution and review rules](https://github.com/sproates/panackelty/issues/727),
-is accepted after PRs #739/#740 and published-policy verification. E3,
-GI#728: Current engineering documentation, is accepted after PRs #741/#742, focused
-CI and public MIT detection. E4, GI#729: Honest and proportionate CI results, is
-accepted after PRs #743/#744 and inspection of their hosted summaries. E5,
-GI#730: Pinned workflow dependencies, is accepted after PRs #745/#746 and successful
-non-publishing action smoke on both branches. E6, GI#731: Runtime value-depth
-safety, is accepted after PR #748, full local validation and Linux/macOS sanitizer
-checks. E7, GI#732: Bounded bytecode fuzzing, is accepted after PR #749 and Linux sanitizer verification; E8 compiler intrinsic-contract extraction is in progress; E9 remains planned.
-Other release allocations are unchanged.
+tracked by [GI#725](https://github.com/sproates/panackelty/issues/725), is accepted
+at **100/100** across E1–E9. The original weights and scope are unchanged.
+E7 delivered bounded fuzzing in PRs #749/#750; E8 delivered the intrinsic-contract
+extraction in PR #751. Full local validation, bootstrap/parity evidence, Linux
+sanitizers and integration checks passed. E9 reconciles issue states, repository
+health and the archived acceptance record.
+
+These engineering changes are integrated into next for alpha.17 development.
+They do not publish a release or change website scope. Other release allocations
+are unchanged; broader performance, inference and native-interface work remains
+under its existing issues.

@@ -10,6 +10,7 @@ true only at the time. Use the current guides and reference for today's APIs.
 | --- | --- |
 | [Alpha.15](alpha15/README.md) | Release snapshot, compiler explorer review and domain-type acceptance |
 | [Alpha.16](alpha16/README.md) | Async stdlib, closures and State discussions, contracts and delivery snapshot |
+| [Engineering assurance](engineering-assurance/ACCEPTANCE.md) | Completed E1–E9 plan, validation and repository-health evidence |
 | [Performance](performance/README.md) | VM trials, incremental compiler experiments and validation/coverage timings |
 | [Stdlib coverage](stdlib-coverage/README.md) | Completed plan, detailed assertion inventory and published results |
 

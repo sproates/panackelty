@@ -81,5 +81,5 @@ accepted after PRs #743/#744 and inspection of their hosted summaries. E5,
 GI#730: Pinned workflow dependencies, is accepted after PRs #745/#746 and successful
 non-publishing action smoke on both branches. E6, GI#731: Runtime value-depth
 safety, is accepted after PR #748, full local validation and Linux/macOS sanitizer
-checks. E7, GI#732: Bounded bytecode fuzzing, is accepted after PR #749 and Linux sanitizer verification; E8–E9 remain planned.
+checks. E7, GI#732: Bounded bytecode fuzzing, is accepted after PR #749 and Linux sanitizer verification; E8 compiler intrinsic-contract extraction is in progress; E9 remains planned.
 Other release allocations are unchanged.

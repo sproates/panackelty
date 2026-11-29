@@ -1,3 +1,5 @@
+import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text, body_call_arity_evidence, body_intrinsic_value_type, body_intrinsic_shape, body_intrinsic_failure, body_checked_intrinsic_call, body_check_state_core_call}
+pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody, BodySolution, BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty, BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid}
 import project/src/compiler/parser::{expression_type_argument_spans}
 import project/src/compiler/purity::{is_impure_builtin}
 import project/src/compiler/resolver::{is_async_builtin}
@@ -26,178 +28,6 @@ pub import project/src/compiler/expression_contracts::{InterpolatedString}
 
 // Bind namespace-aware bodies and solve local type constraints by semantic identity.
 // A checked identity/type subset does not certify effects or enable execution.
-
-// Structural lexical paths are identities, never names lowered into Program.
-pub record BodyLocalIdentity {
-  owner: DeclarationIdentity,
-  path: [Nat],
-  name: Str
-}
-
-pub record BodyLocal {
-  identity: BodyLocalIdentity,
-  type: Option[SignatureType],
-  mutable: Bool
-}
-
-pub enum BodyTarget {
-  BodyDeclaration(ModuleDeclarationBinding),
-  BodyCore(Str)
-}
-
-pub enum BodyNode {
-  BodyLiteral(Expr),
-  BodyInterpolation([Str]),
-  BodyLocalUse(BodyLocalIdentity, Option[DomainFacts]),
-  BodyFunction(ModuleDeclarationBinding),
-  BodyAnonymousFunction(BoundFunctionBody),
-  BodyCall(BodyTarget, [SignatureType], [CallArgumentEvidence]),
-  BodyArray,
-  BodyUnary(Str),
-  BodyBinary(Str),
-  BodyField(Str),
-  BodyIndex,
-  BodyIf(Bool),
-  BodyBlock(Bool, Option[SourceSpan], [SourceSpan]),
-  BodyMatch([BodyTarget], [[BodyLocalIdentity]], [SourceSpan]),
-  // The optional flag is populated only for explicit explanation checks. It
-  // records whether this local's type came from its initializer or annotation.
-  BodyBinding(BodyLocalIdentity, Option[SignatureType], Bool, Option[Bool], Option[BindingTypeEvidence]),
-  BodyAssignment(BodyLocalIdentity, Option[AssignmentTypeEvidence]),
-  BodyWhile,
-  BodyFor(BodyLocalIdentity),
-  BodyEmpty
-}
-
-pub record GuardConversionEvidence {
-  span: SourceSpan,
-  source_type: Str,
-  target_type: Str,
-  source_guard: Option[Str],
-  target_guard: Str,
-  bounds: Option[Bounds],
-  proven: Option[Bool]
-}
-
-pub record BoundBody {
-  node: BodyNode,
-  span: SourceSpan,
-  children: [BoundBody],
-  type: Option[SignatureType],
-  constraints: [BodySolution],
-  guard_conversions: [GuardConversionEvidence],
-  type_joins: [TypeJoinEvidence],
-  callback_contracts: [CollectionCallbackEvidence],
-  operator_checks: [OperatorTypeEvidence],
-  type_checks: [BodyTypeCheckEvidence]
-}
-
-pub record BodyContext {
-  graph: ModuleBindingGraph,
-  modules: [LoadedModule],
-  signatures: [ModuleSignature],
-  owner: DeclarationIdentity,
-  parameters: [Str],
-  facts: Map[Str, Bounds],
-  retain_guard_conversions: Bool
-}
-
-record BodyResult {
-  body: BoundBody,
-  diagnostics: [Diagnostic],
-  deferred: [SourceSpan]
-}
-
-// Status certifies this identity-type subset only, never effects or execution.
-pub enum BodyCheckStatus {
-  BodyIdentityChecked,
-  BodyDeferred,
-  BodyInvalid
-}
-
-pub record ReturnTypeEvidence {
-  span: SourceSpan,
-  actual: Option[SignatureType],
-  expected: SignatureType,
-  accepted: Option[Bool]
-}
-
-pub record CallArgumentEvidence {
-  label: Str,
-  span: SourceSpan,
-  actual: Option[SignatureType],
-  expected: SignatureType,
-  accepted: Option[Bool],
-  proofs: [GuardConversionEvidence]
-}
-
-pub record BindingTypeEvidence {
-  label: Str,
-  span: SourceSpan,
-  actual: Option[SignatureType],
-  expected: SignatureType,
-  accepted: Option[Bool]
-}
-
-pub record AssignmentTypeEvidence {
-  label: Str,
-  span: SourceSpan,
-  actual: Option[SignatureType],
-  expected: Option[SignatureType],
-  accepted: Option[Bool]
-}
-
-pub record TypeJoinEvidence {
-  context: Str,
-  span: SourceSpan,
-  left: Option[SignatureType],
-  right: Option[SignatureType],
-  result: Option[SignatureType],
-  accepted: Option[Bool],
-  binder_index: Option[Nat],
-  dependency: Option[SourceSpan]
-}
-
-pub record CollectionCallbackEvidence {
-  operation: Str,
-  span: SourceSpan,
-  callback: Option[SignatureType],
-  expected_parameters: [SignatureType],
-  result: Option[SignatureType],
-  expected_result: Option[SignatureType],
-  accepted: Option[Bool]
-}
-
-pub record OperatorTypeEvidence {
-  operator: Str,
-  unary: Bool,
-  span: SourceSpan,
-  left: Option[SignatureType],
-  right: Option[SignatureType],
-  result: Option[SignatureType],
-  accepted: Option[Bool],
-  subtraction: Option[SubtractionEvidence]
-}
-
-pub record BodyTypeCheckEvidence {
-  context: Str,
-  span: SourceSpan,
-  actual: Option[SignatureType],
-  expected: Str,
-  result: Option[SignatureType],
-  accepted: Option[Bool],
-  reason: Str,
-  dependency: Option[SourceSpan]
-}
-
-pub record BoundFunctionBody {
-  signature: ModuleSignature,
-  parameters: [BodyLocal],
-  body: BoundBody,
-  deferred: [SourceSpan],
-  status: BodyCheckStatus,
-  return_type_evidence: Option[ReturnTypeEvidence]
-}
 
 // Evidence visitors enter nested bodies; execution/data-flow visitors do not.
 pub pure body_evidence_children(body: BoundBody): [BoundBody] {
@@ -384,18 +214,7 @@ pure body_core_type(name: Str): Option[SignatureType] {
   Some(SignatureType(SignatureCore(name), []))
 }
 
-pure body_result(
-  node: BodyNode,
-  span: SourceSpan,
-  children: [BoundBody],
-  type: Option[SignatureType]
-): BodyResult {
-  BodyResult(BoundBody(node, span, children, type, [], [], [], [], [], []), [], [])
-}
 
-pure body_failure(message: Str, span: SourceSpan): BodyResult {
-  BodyResult(BoundBody(BodyEmpty(), span, [], None(), [], [], [], [], [], []), [Diagnostic(message, span.start)], [])
-}
 
 pure body_keep_checked_children(context: BodyContext, result: BodyResult, children: [BoundBody]): BodyResult {
   body = result.body
@@ -2948,36 +2767,7 @@ pure body_path_core_call(target: BodyTarget): Bool {
   }
 }
 
-pure body_nat_text(value: Nat): Str {
-  "${value}"
-}
 
-pure body_call_arity_evidence(
-  context: BodyContext,
-  kind: Str,
-  span: SourceSpan,
-  expected_count: Option[Nat],
-  actual_count: Nat
-): [BodyTypeCheckEvidence] {
-  if !context.retain_guard_conversions {
-    []
-  } else {
-    [BodyTypeCheckEvidence(
-      kind + " call arity",
-      span,
-      None(),
-      match expected_count {
-        Some(expected) => "expected ${expected}; found ${actual_count}",
-        None() => "expected count unavailable because the callable type is unresolved; found ${actual_count}"
-      },
-      None(),
-      match expected_count {
-        Some(expected) => Some(expected == actual_count),
-        None() => None()
-      }, "", None()
-    )]
-  }
-}
 
 pure body_explicit_type_argument_arity_evidence(
   context: BodyContext,
@@ -3066,12 +2856,6 @@ pure body_tcp_stream_worker_type(context_type: SignatureType): SignatureType {
   ])
 }
 
-pure body_tcp_stream_context_type(context: BodyContext, value: BoundBody): SignatureType {
-  match value.type {
-    None() => SignatureType(SignatureHole(context.owner, [], 0), []),
-    Some(type) => type
-  }
-}
 
 pure body_tcp_service_type(name: Str): SignatureType {
   SignatureType(SignatureNominal(DeclarationIdentity(
@@ -3158,45 +2942,8 @@ pure body_tcp_legacy_expected_argument(
   }}
 }
 
-pure body_http_shape(context: BodyContext, child: BoundBody, expected: Str, valid: Bool): [BodyTypeCheckEvidence] {
-  if !context.retain_guard_conversions { [] }
-  else { [BodyTypeCheckEvidence("HTTP state shape", child.span, child.type, expected, None(), Some(valid), "", None())] }
-}
 
-pure body_http_failure(context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
-  count: Nat, message: Str, shapes: [BodyTypeCheckEvidence]): BodyResult {
-  if !context.retain_guard_conversions { body_failure(message, span) }
-  else {
-    checks = body_call_arity_evidence(context, "core", span, Some(count), children.len()).concat(shapes)
-    BodyResult(BoundBody(BodyCall(BodyCore(name), [], []), span, children, None(), [], [], [], [], [], checks),
-      [Diagnostic(message, span.start)], [])
-  }
-}
 
-pure body_checked_http_call(context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
-  inputs: [SignatureType], output: SignatureType, count: Nat, initial_diagnostics: [Diagnostic],
-  initial_deferred: [SourceSpan], shapes: [BodyTypeCheckEvidence]): BodyResult {
-  mut diagnostics = initial_diagnostics
-  mut deferred = initial_deferred
-  mut arguments: [CallArgumentEvidence] = []
-  for index in 0..inputs.len() {
-    child = children[index]
-    expected = inputs[index]
-    checked = body_require_value(context, child, expected, "argument to " + name)
-    diagnostics = diagnostics.concat(checked.diagnostics)
-    deferred = deferred.concat(checked.deferred)
-    if context.retain_guard_conversions {
-      accepted: Option[Bool] = if checked.diagnostics.len() > 0 { Some(false) }
-        else if checked.deferred.len() > 0 { None() } else { Some(true) }
-      arguments = arguments.append(CallArgumentEvidence("call argument " + body_nat_text(index + 1) + " to " + name,
-        child.span, child.type, expected, accepted, checked.body.guard_conversions))
-    }
-  }
-  checks = body_call_arity_evidence(context, "core", span, Some(count), children.len()).concat(shapes)
-  BodyResult(BoundBody(BodyCall(BodyCore(name), [], arguments), span, children,
-    if diagnostics.len() == 0 && deferred.len() == 0 { Some(output) } else { None() },
-    [], [], [], [], [], checks), diagnostics, deferred)
-}
 
 pure body_check_http_buffer_core_call(
   context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
@@ -3204,7 +2951,7 @@ pure body_check_http_buffer_core_call(
 ): BodyResult {
   count: Nat = if name == "http_bytes_slice" { 3 } else { if name == "http_body_append" { 4 } else { 1 } }
   mut shape_checks: [BodyTypeCheckEvidence] = []
-  if children.len() != count { body_http_failure(context, name, children, span, count, "invalid HTTP buffer argument count", shape_checks) }
+  if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP buffer argument count", shape_checks) }
   else {
     bytes = SignatureType(SignatureCore("Bytes"), [])
     nat = SignatureType(SignatureCore("Nat"), [])
@@ -3214,9 +2961,9 @@ pure body_check_http_buffer_core_call(
     mut deferred = initial_deferred
     if name == "http_bytes_slice" { inputs = [bytes, nat, nat] }
     else {
-      state = body_tcp_stream_context_type(context, children[0])
+      state = body_intrinsic_value_type(context, children[0])
       valid_state = state.identity == SignatureCore("HttpConnectionState") && state.arguments.len() == 2
-      shape_checks = body_http_shape(context, children[0], "HttpConnectionState with two type arguments", valid_state)
+      shape_checks = body_intrinsic_shape(context, "HTTP state shape", children[0], "HttpConnectionState with two type arguments", valid_state)
       if !valid_state {
         diagnostics = diagnostics.append(Diagnostic("expected a typed HTTP connection state", span.start))
       }
@@ -3226,7 +2973,7 @@ pure body_check_http_buffer_core_call(
         output = SignatureType(SignatureCore("Bool"), [])
       } else if name == "http_body_size" { output = nat }
     }
-    body_checked_http_call(context, name, children, span, inputs, output,
+    body_checked_intrinsic_call(context, @body_require_value, name, children, span, inputs, output,
       count, diagnostics, deferred, shape_checks)
   }
 }
@@ -3239,13 +2986,13 @@ pure body_check_http_lifecycle_core_call(
   count: Nat = if listening { 2 } else { 1 }
   output = body_intrinsic_result(SignatureType(SignatureCore("Unit"), []), SignatureType(SignatureCore("Str"), []))
   mut shape_checks: [BodyTypeCheckEvidence] = []
-  if children.len() != count { body_http_failure(context, name, children, span, count, "invalid HTTP lifecycle argument count", shape_checks) }
+  if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP lifecycle argument count", shape_checks) }
   else {
-    state = body_tcp_stream_context_type(context, children[0])
+    state = body_intrinsic_value_type(context, children[0])
     valid_state = state.identity == SignatureCore("HttpServerState") && state.arguments.len() == 2
-    shape_checks = body_http_shape(context, children[0], "HttpServerState with two type arguments", valid_state)
+    shape_checks = body_intrinsic_shape(context, "HTTP state shape", children[0], "HttpServerState with two type arguments", valid_state)
     if !valid_state {
-      body_http_failure(context, name, children, span, count, "expected a typed HTTP server state", shape_checks)
+      body_intrinsic_failure(context, name, children, span, count, "expected a typed HTTP server state", shape_checks)
     } else {
       mut inputs = [state]
       mut diagnostics = initial_diagnostics
@@ -3272,7 +3019,7 @@ pure body_check_http_lifecycle_core_call(
           inputs = [expected_state, worker]
         }
       }
-      body_checked_http_call(context, name, children, span, inputs, output,
+      body_checked_intrinsic_call(context, @body_require_value, name, children, span, inputs, output,
         count, diagnostics, deferred, shape_checks)
     }
   }
@@ -3284,13 +3031,13 @@ pure body_check_http_connection_core_call(
 ): BodyResult {
   count: Nat = if name == "http_connection_invoke" { 4 } else { 1 }
   mut shape_checks: [BodyTypeCheckEvidence] = []
-  if children.len() != count { body_http_failure(context, name, children, span, count, "invalid HTTP connection argument count", shape_checks) }
+  if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP connection argument count", shape_checks) }
   else {
-    state = body_tcp_stream_context_type(context, children[0])
+    state = body_intrinsic_value_type(context, children[0])
     valid_state = state.identity == SignatureCore("HttpConnectionState") && state.arguments.len() == 2
-    shape_checks = body_http_shape(context, children[0], "HttpConnectionState with two type arguments", valid_state)
+    shape_checks = body_intrinsic_shape(context, "HTTP state shape", children[0], "HttpConnectionState with two type arguments", valid_state)
     if !valid_state {
-      body_http_failure(context, name, children, span, count, "expected a typed HTTP connection state", shape_checks)
+      body_intrinsic_failure(context, name, children, span, count, "expected a typed HTTP connection state", shape_checks)
     } else {
       mut inputs = [state]
       mut output = SignatureType(SignatureCore("Bool"), [])
@@ -3306,7 +3053,7 @@ pure body_check_http_connection_core_call(
       }
       mut diagnostics = initial_diagnostics
       mut deferred = initial_deferred
-      body_checked_http_call(context, name, children, span, inputs, output,
+      body_checked_intrinsic_call(context, @body_require_value, name, children, span, inputs, output,
         count, diagnostics, deferred, shape_checks)
     }
   }
@@ -3326,11 +3073,11 @@ pure body_check_http_writer_core_call(
   else if name == "http_writer_get_headers" { output = headers }
   count = inputs.len()
   mut shape_checks: [BodyTypeCheckEvidence] = []
-  if children.len() != count { body_http_failure(context, name, children, span, count, "invalid HTTP writer argument count", shape_checks) }
+  if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP writer argument count", shape_checks) }
   else {
     mut diagnostics = initial_diagnostics
     mut deferred = initial_deferred
-    body_checked_http_call(context, name, children, span, inputs, output,
+    body_checked_intrinsic_call(context, @body_require_value, name, children, span, inputs, output,
       count, diagnostics, deferred, shape_checks)
   }
 }
@@ -3346,22 +3093,22 @@ pure body_check_http_state_core_call(
   count: Nat = if name == "http_state_create" { 3 } else { if name == "http_state_register" { 4 } else { 1 } }
   mut shape_checks: [BodyTypeCheckEvidence] = []
   if children.len() != count {
-    body_http_failure(context, name, children, span, count, name + " expects ${count} arguments", shape_checks)
+    body_intrinsic_failure(context, name, children, span, count, name + " expects ${count} arguments", shape_checks)
   } else {
     mut inputs: [SignatureType] = []
     mut output = SignatureType(SignatureCore("Unit"), [])
     mut diagnostics = initial_diagnostics
     mut deferred = initial_deferred
     if name == "http_state_create" {
-      context_type = body_tcp_stream_context_type(context, children[2])
+      context_type = body_intrinsic_value_type(context, children[2])
       // The primitive is granted only to http_runtime.create[T,H].
       handler_type = SignatureType(SignatureParameter(context.owner, 1), [])
       inputs = [SignatureType(SignatureCore("Str"), []), SignatureType(SignatureCore("Nat"), []), context_type]
       output = SignatureType(SignatureCore("HttpServerState"), [context_type, handler_type])
     } else {
-      state = body_tcp_stream_context_type(context, children[0])
+      state = body_intrinsic_value_type(context, children[0])
       valid_state = state.identity == SignatureCore("HttpServerState") && state.arguments.len() == 2
-      shape_checks = body_http_shape(context, children[0], "HttpServerState with two type arguments", valid_state)
+      shape_checks = body_intrinsic_shape(context, "HTTP state shape", children[0], "HttpServerState with two type arguments", valid_state)
       if !valid_state {
         diagnostics = diagnostics.append(Diagnostic("expected a typed HTTP server state", span.start))
       } else {
@@ -3375,7 +3122,7 @@ pure body_check_http_state_core_call(
         }
       }
     }
-    body_checked_http_call(context, name, children, span, inputs, output,
+    body_checked_intrinsic_call(context, @body_require_value, name, children, span, inputs, output,
       count, diagnostics, deferred, shape_checks)
   }
 }
@@ -3409,7 +3156,7 @@ pure body_check_tcp_core_call(
     mut index: Nat = 0
     while index < expected_count {
       context_type: SignatureType = if name == "tcp_serve_stream" || name == "tcp_service" {
-        body_tcp_stream_context_type(context, children[3])
+        body_intrinsic_value_type(context, children[3])
       } else {
         SignatureType(SignatureCore("Void"), [])
       }
@@ -4495,7 +4242,7 @@ pure body_check_special_core_call(
   }
   if name == "state_create" || name == "state_read" || name == "state_update" ||
       name == "state_create_async" || name == "state_read_async" || name == "state_update_async" {
-    body_check_state_core_call(context, name, children, span, initial_diagnostics, initial_deferred)
+    body_check_state_core_call(context, @body_require_value, name, children, span, initial_diagnostics, initial_deferred)
   } else if name == "read_line" || name == "write_file" {
     checked: BodyResult = if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
@@ -7650,10 +7397,6 @@ pure body_incomplete_local(name: Str, checked: BodyResult): [Diagnostic] {
   diagnostics
 }
 
-pub record BodySolution {
-  hole: SignatureTypeIdentity,
-  type: SignatureType
-}
 
 pure body_solutions(actual: SignatureType, expected: SignatureType): [BodySolution] {
   mut solutions: [BodySolution] = []
@@ -9068,33 +8811,6 @@ pure bind_body_match(
   body_apply_solutions(context, BodyResult(body, diagnostics, deferred), solutions)
 }
 
-pure body_check_state_core_call(context: BodyContext, name: Str, children: [BoundBody],
-  span: SourceSpan, initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]): BodyResult {
-  updating = name == "state_update" || name == "state_update_async"
-  creating = name == "state_create" || name == "state_create_async"
-  count: Nat = if updating { 2 } else { 1 }
-  if children.len() != count {
-    body_http_failure(context, name, children, span, count, "invalid State argument count", [])
-  } else {
-    first = body_tcp_stream_context_type(context, children[0])
-    mut payload = first
-    mut diagnostics = initial_diagnostics
-    if !creating {
-      if first.identity == SignatureCore("State") && first.arguments.len() == 1 {
-        payload = first.arguments[0]
-      } else {
-        diagnostics = diagnostics.append(Diagnostic("State operation requires a State[T] cell", children[0].span.start))
-      }
-    }
-    cell = SignatureType(SignatureCore("State"), [payload])
-    mut inputs = [if creating { payload } else { cell }]
-    if updating {
-      inputs = inputs.append(SignatureType(SignatureCallable(SignaturePure()), [payload, payload]))
-    }
-    body_checked_http_call(context, name, children, span, inputs,
-      if creating { cell } else { payload }, count, diagnostics, initial_deferred, [])
-  }
-}
 
 pub pure body_state_payload_restricted(context: BodyContext, type: SignatureType,
   visited: [DeclarationIdentity]): Bool {

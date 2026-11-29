@@ -1,0 +1,57 @@
+import stdlib/testing as testing
+import stdlib/host as host
+import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_check_state_core_call, body_intrinsic_shape, body_intrinsic_value_type, body_checked_intrinsic_call}
+import project/src/compiler/body_model::{BodyContext, BoundBody, BodyResult, BodyNode.BodyEmpty, BodyNode.BodyCall, BodyTarget.BodyCore, CallArgumentEvidence}
+import project/src/compiler/module_bindings::{ModuleIdentity, ModulePackageIdentity.StandaloneModulePackage, DeclarationIdentity}
+import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureHole, SignatureTypeIdentity.SignatureCallable, SignatureEffect.SignaturePure}
+import project/src/compiler/types::{SourcePos, SourceSpan, Diagnostic}
+
+pure require_type(context: BodyContext, child: BoundBody, expected: SignatureType, label: Str): BodyResult {
+  if child.type == Some(expected) { BodyResult(child, [], []) }
+  else { body_failure(label, child.span) }
+}
+
+pure defer_type(context: BodyContext, child: BoundBody, expected: SignatureType, label: Str): BodyResult {
+  BodyResult(child, [], [child.span])
+}
+
+main(): Void {
+  owner = DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), "intrinsics.panack"), "main")
+  context = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), true)
+  quiet = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), false)
+  start = SourcePos("intrinsics.panack", 10, 2, 3)
+  span = SourceSpan(start, SourcePos("intrinsics.panack", 14, 2, 7))
+  nat = SignatureType(SignatureCore("Nat"), [])
+  cell = SignatureType(SignatureCore("State"), [nat])
+  value = body_result(BodyEmpty(), span, [], Some(nat)).body
+  state = body_result(BodyEmpty(), span, [], Some(cell)).body
+  callback = body_result(BodyEmpty(), span, [], Some(SignatureType(SignatureCallable(SignaturePure()), [nat, nat]))).body
+  mut results: [testing.TestResult] = []
+  created = body_check_state_core_call(context, @require_type, "state_create", [value], span, [], [])
+  results = results.append(testing.expect("State create result", created.body.type == Some(cell) && created.diagnostics.len() == 0, "wrong create contract"))
+  results = results.append(testing.expect("State create retained source", created.body.span == span && created.body.children == [value], "lost source or children"))
+  results = results.append(testing.expect("State create arity evidence", created.body.type_checks.len() == 1 && created.body.type_checks[0].accepted == Some(true), "lost arity decision"))
+  read = body_check_state_core_call(context, @require_type, "state_read", [state], span, [], [])
+  results = results.append(testing.expect("State read payload", read.body.type == Some(nat), "wrong payload"))
+  updated = body_check_state_core_call(context, @require_type, "state_update", [state, callback], span, [], [])
+  results = results.append(testing.expect("State update callback", updated.body.type == Some(nat) && updated.diagnostics.len() == 0, "wrong callback contract"))
+  async_created = body_check_state_core_call(context, @require_type, "state_create_async", [value], span, [], [])
+  results = results.append(testing.expect("async create uses same contract", async_created.body.type == created.body.type && async_created.diagnostics.len() == 0 && async_created.body.node == BodyCall(BodyCore("state_create_async"), [], [CallArgumentEvidence("call argument 1 to state_create_async", span, Some(nat), nat, Some(true), [])]), "async contract drift"))
+  bad_arity = body_check_state_core_call(context, @require_type, "state_update", [state], span, [], [])
+  results = results.append(testing.expect("bad arity diagnostic", bad_arity.diagnostics == [Diagnostic("invalid State argument count", start)], "wrong arity diagnostic"))
+  results = results.append(testing.expect("bad arity evidence", bad_arity.body.type == None() && bad_arity.body.type_checks[0].accepted == Some(false), "wrong arity evidence"))
+  bad_cell = body_check_state_core_call(context, @require_type, "state_read", [value], span, [], [])
+  results = results.append(testing.expect("non-cell rejected at child location", bad_cell.body.type == None() && bad_cell.diagnostics[0] == Diagnostic("State operation requires a State[T] cell", start), "non-cell accepted"))
+  bad_callback = body_check_state_core_call(context, @require_type, "state_update", [state, value], span, [], [])
+  results = results.append(testing.expect("bad callback rejected", bad_callback.body.type == None() && bad_callback.diagnostics.len() == 1, "callback accepted"))
+  deferred = body_checked_intrinsic_call(context, @defer_type, "probe", [value], span, [nat], nat, 1, [], [], [])
+  results = results.append(testing.expect("deferred compatibility stays deferred", deferred.body.type == None() && deferred.deferred == [span] && deferred.diagnostics.len() == 0, "deferral became acceptance"))
+  quiet_created = body_check_state_core_call(quiet, @require_type, "state_create", [value], span, [], [])
+  results = results.append(testing.expect("ordinary checking omits evidence", quiet_created.body.type_checks.len() == 0 && quiet_created.body.type == Some(cell), "quiet evidence drift"))
+  shape = body_intrinsic_shape(context, "HTTP state shape", state, "State shape", true)
+  results = results.append(testing.expect("shape label and location retained", shape[0].context == "HTTP state shape" && shape[0].span == span && shape[0].accepted == Some(true), "shape evidence drift"))
+  unknown = body_result(BodyEmpty(), span, [], None()).body
+  results = results.append(testing.expect("unresolved value retains owner hole", body_intrinsic_value_type(context, unknown) == SignatureType(SignatureHole(owner, [], 0), []), "wrong hole identity"))
+  if testing.report(results) > 0 { host.exit(1) }
+}

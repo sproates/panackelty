@@ -58,24 +58,19 @@ pub pure source_builtin(name: Str): Bool {
 pub pure is_builtin(name: Str): Bool {
   name == "state_create" || name == "state_read" || name == "state_update" ||
   name == "state_create_async" || name == "state_read_async" || name == "state_update_async" ||
-  name == "http_bytes_slice" || name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue" ||
+  name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue" ||
   name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" ||
   name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke" ||
   name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit" ||
   name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" ||
   name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
     name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk" ||
-    (name == "sha256_hash" || native_known(name)) ||
-    name == "host_decode_utf8" ||
-    name == "path_from_text" || name == "path_from_native" || name == "path_to_text" ||
-    name == "path_native_bytes" || name == "path_display" || name == "path_absolute" ||
-    name == "path_append" || name == "path_directory" || name == "path_filename" ||
-    name == "path_current" || name == "duration_nanoseconds" || name == "duration_ticks" ||
-    name == "duration_from_seconds" || name == "instant_add" ||
+    (native_known(name)) ||
+    name == "duration_ticks" ||
+    name == "instant_add" ||
     name == "instant_difference" || name == "instant_before" ||
     name == "$unit" || name == "nat" || name == "dec" || name == "quotient" ||
-    name == "print" || name == "read_line" || name == "read_file" ||
-    name == "write_file" || name == "len" || name == "append" ||
+    name == "print" || name == "eprint" || name == "read_line" || name == "write_file" || name == "len" || name == "append" ||
     name == "concat" || name == "slice" || name == "starts_with" ||
     name == "starts_with_at" || name == "reverse" || name == "is_digit" || name == "is_letter" ||
     name == "is_whitespace" || name == "map" || name == "map_put" ||
@@ -88,11 +83,8 @@ pub pure is_builtin(name: Str): Bool {
     name == "bytes" ||
     name == "byte_append" || name == "bytes_concat" || name == "byte_len" ||
     name == "byte_get" || name == "utf8_encode" || name == "utf8_decode" ||
-    name == "read_bytes" || name == "write_bytes" || name == "nat_from_str" ||
-    name == "command_args" || name == "eprint" || name == "process_exit" ||
-    name == "path_resolve" || name == "path_parent" || name == "path_join" ||
-    name == "path_suffix" || name == "path_with_suffix" ||
-    name == "path_is_absolute" || name == "file_exists" || name == "run_bytecode" ||
+    name == "nat_from_str" ||
+    name == "run_bytecode" ||
     name == "run_bytecode_args"
 }
 

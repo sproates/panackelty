@@ -223,6 +223,10 @@ PR #761 adds 37 general filesystem and compatible host operations, with explicit
 owner pairs and direct/composite result types. Full local validation passed in
 790 seconds; hosted integration acceptance passed in run
 [46329457907](https://github.com/sproates/panackelty/actions/runs/46329457907), including all 17 jobs and the aggregate check.
+A further 27-operation batch is in validation: pure hashing, decoding, byte
+slicing and path/time values, compiler path helpers and legacy host I/O. The
+branch inventory is 127. Full local validation passed in 874 seconds; hosted
+integration acceptance remains pending.
 GI#577 stays open. RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.
 

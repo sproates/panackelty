@@ -596,3 +596,38 @@ installation and quick-start checks. Coverage-policy regression tests pass
 17 validation jobs and the aggregate check. Check and bounded bytecode fuzzing
 also passed for that commit. No acceptance remains for this batch; GI#577 stays
 open for the remaining families.
+
+## Pure values and legacy host migration, 30 November 2026
+
+This batch adds 27 fixed-signature operations, bringing the inventory to 127:
+20 pure operations and seven impure legacy host operations. It covers one-shot
+hashing, UTF-8 decoding, byte slicing, native path values, duration factories,
+compiler string-path helpers, arguments, exit and compiler file I/O.
+
+Explicit purity feeds the compiler effect query and generated VM flags. Direct
+Void and Option[Path] results preserve existing signatures. Canonical PathError
+and DurationError identities and exact wrapper/owned-method grants are retained.
+All 209 VM registry rows preserve their fields. Obsolete path-checking helpers
+and duplicated declarations are removed; nested execution remains separate.
+
+The contract suite passes 342 assertions, including pure/impure substitutions,
+async misuse, callback substitutions and rejection of Void arguments. The
+extension proof now adds both ordinary and pure operations without changing
+compiler query tables, exercising source, both verifiers and saved bytecode.
+Full local validation passed in 874 seconds. The unchanged policy checker accepts
+coverage across 107 files, 79 assertion sessions and 122 executions, with no new
+exclusions. All 79 integrity regressions and documentation checks pass. Hosted
+integration acceptance remains pending.
+
+Compiler-owned generic methods, State, closure and specialised networking
+contracts remain for assessment. This is an intermediate GI#577 batch. The
+209-entry registry is not a commitment to force every operation through one
+schema. Public API, language and bytecode-v9 behaviour are unchanged; no website
+update is needed. Unchanged runtime implementations and application artifacts
+support no expected runtime performance impact; no compiler speedup is claimed.
+
+The native eprint operation remains with specialised non-Void value checking.
+Its public wrapper accepts Str, but its native ABI accepts any non-Void value.
+Two explanation-evidence regressions exposed that distinction during coverage
+collection. The fixed-signature migration excludes it and retains its existing
+checking and permissions; no regression assertion was weakened.

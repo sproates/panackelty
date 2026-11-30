@@ -921,3 +921,15 @@ Seed size falls from 1,483,299 to 1,474,713 bytes. Twelve filesystem and host
 artifacts retain their baseline bytes; 25 rejected calls retain their diagnostics.
 The migration record
 owns final full validation and integration acceptance.
+
+## Shared pure values and legacy host declarations, 30 November 2026
+
+The 27-operation batch brings the shared inventory to 127, with explicit purity
+and direct Void and optional Path results. The refreshed v9 seed is
+`a51021e30a9bc85649b8c73c32aeea9a85a92e128d73ee4d664ef5e6b6119d9b`.
+Three compiler stages reach the same fixed point. The stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,474,713 to 1,467,165 bytes. Twelve filesystem and host
+artifacts and 25 rejection diagnostics remain identical to baseline. The native
+eprint operation retains its specialised non-Void value checking. The migration
+record owns full local and hosted acceptance.

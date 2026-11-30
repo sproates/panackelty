@@ -1,5 +1,5 @@
 #!/bin/sh
-# A real fixture toolchain: one declaration, one wrapper and one implementation.
+# A fixture toolchain with ordinary and pure declarations, wrappers and implementations.
 # No compiler query table is patched and no test operation enters the product.
 set -eu
 root=$(pwd)
@@ -15,9 +15,12 @@ awk '
   /pub pure native_contracts\(\)/ { declarations=1 }
   declarations && /^  \[$/ {
     print
-    print "    NativeContract(\"http_stream_probe\", [\"Nat\"], NativeFallible(\"Bytes\", \"Str\"), false,"
+    print "    NativeContract(\"http_stream_probe\", [\"Nat\"], NativeFallible(\"Bytes\", \"Str\"), false, false,"
     print "      [NativeOwner(\"network/native_contract_probe.panack\", \"probe\")],"
     print "      \"http_stream_call\", \"BUILTIN_ORDINARY\", \"read\", \"http_transport\"),"
+    print "    NativeContract(\"path_probe\", [\"Str\"], NativeValue(\"Str\"), false, true,"
+    print "      [NativeOwner(\"network/native_contract_probe.panack\", \"pure_probe\")],"
+    print "      \"host_type_call\", \"BUILTIN_ORDINARY\", \"value\", \"host_value\"),"
     declarations=0; next
   }
   { print }
@@ -25,6 +28,7 @@ awk '
 mv "$work/declarations" src/compiler/native_contracts.panack
 cat > src/stdlib/network/native_contract_probe.panack <<'SOURCE'
 pub probe(value: Nat): Result[Bytes, Str] { http_stream_probe(value) }
+pub pure pure_probe(value: Str): Str { path_probe(value) }
 SOURCE
 # The callback exists already; add only its implementation, not registration.
 awk '
@@ -43,6 +47,19 @@ awk '
   { print }
 ' src/vm/http_transport.c > "$work/transport"
 mv "$work/transport" src/vm/http_transport.c
+awk '
+  /^Value \*host_type_call\(/ { implementation=1 }
+  implementation && /^\{$/ {
+    print
+    print "    if (!strcmp(name, \"path_probe\")) {"
+    print "        REQUIRE(a[0]->kind == V_STR, \"invalid pure probe argument\");"
+    print "        return value_data(V_STR, a[0]->as.bytes.data, a[0]->as.bytes.length);"
+    print "    }"
+    implementation=0; next
+  }
+  { print }
+' src/vm/host_types.c > "$work/host-types"
+mv "$work/host-types" src/vm/host_types.c
 export PANACKELTY_BOOTSTRAP_ROOT="$PWD" PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
 # Build from the old include, emit the new registry and rebuild through the
 # public target. Its initial VM does not know the probe; execution below proves
@@ -60,6 +77,7 @@ main(): Void {
     Ok(value) => { print(value.decode_utf8()) },
     Error(message) => { print(message) }
   }
+  print(fixture.pure_probe("pure proof"))
 }
 SOURCE
 ./panack-vm run "$work/compiler.bc" run proof.panack > "$work/source.out"
@@ -67,10 +85,10 @@ SOURCE
 ./panack-vm run "$work/compiler.bc" check "$work/proof.bc" > "$work/panack-check.log"
 ./panack-vm check "$work/proof.bc" > "$work/native-check.log"
 ./panack-vm run "$work/proof.bc" > "$work/bytecode.out"
-printf 'proof\n' > "$work/expected"
+printf 'proof\npure proof\n' > "$work/expected"
 cmp "$work/expected" "$work/source.out"
 cmp "$work/expected" "$work/bytecode.out"
-echo 'Native extension proof passed: one declaration, wrapper and implementation; source, both verifiers and saved bytecode.'
+echo 'Native extension proof passed: ordinary/pure declarations, wrappers and implementations; source, both verifiers and saved bytecode.'
 
 make native-module-build > "$work/normal-build.log" 2>&1 || { cat "$work/normal-build.log"; exit 1; }
 build/vm/test_modules network-io > "$work/normal-network.log" 2>&1 || { cat "$work/normal-network.log"; exit 1; }

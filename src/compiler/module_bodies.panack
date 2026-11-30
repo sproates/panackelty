@@ -2729,36 +2729,20 @@ pure body_special_core_call(target: BodyTarget): Bool {
   match target {
     BodyDeclaration(binding) => binding.intrinsic != None(),
     BodyCore(name) => name == "state_create" || name == "state_read" || name == "state_update" ||
-      name == "state_create_async" || name == "state_read_async" || name == "state_update_async" || name == "http_bytes_slice" || name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue" || name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" || name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke" || name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit" || name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" || name == "read_line" || name == "write_file" || name == "$unit" || name == "$intrinsic_call" || name == "len" || name == "$intrinsic_map" ||
+      name == "state_create_async" || name == "state_read_async" || name == "state_update_async" || name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue" || name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" || name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke" || name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit" || name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" || name == "read_line" || name == "write_file" || name == "$unit" || name == "$intrinsic_call" || name == "len" || name == "$intrinsic_map" ||
       name == "$intrinsic_reduce" ||
         name == "map_put" ||
       name == "map_get" || name == "map_has" || name == "set_add" ||
-      name == "set_has" || name == "append" || name == "concat" || name == "print" ||
-      name == "eprint" || name == "nat_from_str" || name == "nat" || name == "dec" || name == "quotient" || name == "is_digit" || name == "is_letter" ||
+      name == "set_has" || name == "append" || name == "concat" || name == "print" || name == "eprint" ||
+      name == "nat_from_str" || name == "nat" || name == "dec" || name == "quotient" || name == "is_digit" || name == "is_letter" ||
       name == "is_whitespace" || name == "starts_with" || name == "starts_with_at" ||
       name == "reverse" || name == "slice" ||
       name == "bytes" || name == "byte_append" || name == "bytes_concat" ||
       name == "byte_len" || name == "byte_get" || name == "utf8_encode" || name == "utf8_decode" ||
-      name == "duration_nanoseconds" || name == "duration_ticks" ||
-      name == "duration_from_seconds" || name == "instant_add" || name == "instant_difference" || name == "instant_before" ||
-      name == "run_bytecode_args" || name == "command_args" || name == "process_exit" ||
-      name == "host_decode_utf8" ||
-      native_known(name) || name == "sha256_hash" || name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" ||
-      name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
-      name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk" ||
-      body_path_core_call(target)
-  }
-}
-
-pure body_path_core_call(target: BodyTarget): Bool {
-  match target {
-    BodyDeclaration(binding) => false,
-    BodyCore(name) => name == "path_from_text" || name == "path_from_native" ||
-      name == "path_append" || name == "path_to_text" || name == "path_native_bytes" ||
-      name == "path_display" || name == "path_absolute" || name == "path_directory" ||
-      name == "path_filename" || name == "path_current" || name == "path_join" ||
-      name == "path_suffix" || name == "path_parent" || name == "path_is_absolute" ||
-      name == "path_with_suffix" || name == "path_resolve"
+      name == "duration_ticks" ||
+      name == "instant_add" || name == "instant_difference" || name == "instant_before" ||
+      name == "run_bytecode_args" || native_known(name) || name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
+      name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk"
   }
 }
 
@@ -2944,7 +2928,7 @@ pure body_check_http_buffer_core_call(
   context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
   initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]
 ): BodyResult {
-  count: Nat = if name == "http_bytes_slice" { 3 } else { if name == "http_body_append" { 4 } else { 1 } }
+  count: Nat = if name == "http_body_append" { 4 } else { 1 }
   mut shape_checks: [BodyTypeCheckEvidence] = []
   if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP buffer argument count", shape_checks) }
   else {
@@ -2954,20 +2938,17 @@ pure body_check_http_buffer_core_call(
     mut output = bytes
     mut diagnostics = initial_diagnostics
     mut deferred = initial_deferred
-    if name == "http_bytes_slice" { inputs = [bytes, nat, nat] }
-    else {
-      state = body_intrinsic_value_type(context, children[0])
-      valid_state = state.identity == SignatureCore("HttpConnectionState") && state.arguments.len() == 2
-      shape_checks = body_intrinsic_shape(context, "HTTP state shape", children[0], "HttpConnectionState with two type arguments", valid_state)
-      if !valid_state {
-        diagnostics = diagnostics.append(Diagnostic("expected a typed HTTP connection state", span.start))
-      }
-      inputs = [state]
-      if name == "http_body_append" {
-        inputs = [state, bytes, nat, nat]
-        output = SignatureType(SignatureCore("Bool"), [])
-      } else if name == "http_body_size" { output = nat }
+    state = body_intrinsic_value_type(context, children[0])
+    valid_state = state.identity == SignatureCore("HttpConnectionState") && state.arguments.len() == 2
+    shape_checks = body_intrinsic_shape(context, "HTTP state shape", children[0], "HttpConnectionState with two type arguments", valid_state)
+    if !valid_state {
+      diagnostics = diagnostics.append(Diagnostic("expected a typed HTTP connection state", span.start))
     }
+    inputs = [state]
+    if name == "http_body_append" {
+      inputs = [state, bytes, nat, nat]
+      output = SignatureType(SignatureCore("Bool"), [])
+    } else if name == "http_body_size" { output = nat }
     body_checked_intrinsic_call(context, @body_require_value, name, children, span, inputs, output,
       count, diagnostics, deferred, shape_checks)
   }
@@ -3233,14 +3214,6 @@ pure body_check_existing_special_core_call(
       Diagnostic("explicit type arguments require a generic function", type_argument_span.start)
     )
   }
-  if body_path_core_call(target) {
-    checked: BodyResult = body_check_path_core_call(context, name, children, span)
-    diagnostics = diagnostics.concat(checked.diagnostics)
-    deferred = deferred.concat(checked.deferred)
-    output = checked.body.type;
-    call_arguments = body_direct_call_argument_metadata(checked.body)
-    type_checks = checked.body.type_checks
-  } else {
   if name == "$unit" {
     if children.len() != 0 {
       diagnostics = diagnostics.append(Diagnostic("Unit expects 0 arguments, got " + body_nat_text(children.len()), span.start))
@@ -3533,7 +3506,6 @@ pure body_check_existing_special_core_call(
   }
   }
   }
-  }
   if name == "$intrinsic_call" {
     if children.len() > 0 {
       match children[0].type {
@@ -3674,38 +3646,19 @@ pure body_check_time_core_call(
   mut call_arguments: [CallArgumentEvidence] = []
   duration: SignatureType = SignatureType(SignatureCore("Duration"), [])
   instant: SignatureType = SignatureType(SignatureCore("Instant"), [])
-  if name == "duration_nanoseconds" {
-    inputs = [SignatureType(SignatureCore("Int"), [])]
+  if name == "duration_ticks" {
+    inputs = [duration]
+    output = body_core_type("Int")
+  } else if name == "instant_add" {
+    inputs = [instant, duration]
+    output = Some(instant)
+  } else if name == "instant_difference" {
+    inputs = [instant, instant]
     output = Some(duration)
-  } else {
-    if name == "duration_ticks" {
-      inputs = [duration]
-      output = body_core_type("Int")
-    } else {
-      if name == "duration_from_seconds" {
-        inputs = [SignatureType(SignatureCore("Rat"), [])]
-        output = Some(SignatureType(SignatureCore("Result"), [
-          duration,
-          body_intrinsic_type(context, "DurationError")
-        ]))
-      } else {
-        if name == "instant_add" {
-            inputs = [instant, duration]
-            output = Some(instant)
-          } else {
-            if name == "instant_difference" {
-              inputs = [instant, instant]
-              output = Some(duration)
-            } else {
-              if name == "instant_before" {
-                inputs = [instant, instant]
-                output = body_core_type("Bool")
-              } else {}
-            }
-          }
-      }
-    }
-  }
+  } else if name == "instant_before" {
+    inputs = [instant, instant]
+    output = body_core_type("Bool")
+  } else {}
   if children.len() != inputs.len() {
     diagnostics = diagnostics.append(
       Diagnostic(name + " expects " + body_nat_text(inputs.len()) + " arguments, got " + body_nat_text(children.len()), span.start)
@@ -3866,13 +3819,13 @@ pure body_native_type(context: BodyContext, name: Str): SignatureType {
   if name == "[Path]" || name == "[Str]" {
     body_intrinsic_array(body_intrinsic_type(context,
       if name == "[Path]" { "Path" } else { "Str" }))
-  } else if name == "Option[Bytes]" || name == "Option[Str]" {
+  } else if name == "Option[Bytes]" || name == "Option[Str]" || name == "Option[Path]" {
     SignatureType(SignatureCore("Option"), [body_intrinsic_type(context,
-      if name == "Option[Bytes]" { "Bytes" } else { "Str" })])
+      if name == "Option[Bytes]" { "Bytes" } else if name == "Option[Path]" { "Path" } else { "Str" })])
   } else { body_intrinsic_type(context, name) }
 }
 
-pure body_check_host_filesystem_core_call(
+pure body_check_native_core_call(
   context: BodyContext,
   name: Str,
   children: [BoundBody],
@@ -3889,45 +3842,8 @@ pure body_check_host_filesystem_core_call(
       }
       body_check_typed_intrinsic(context, name, children, span, inputs, result)
     },
-    None() => body_check_unshared_host_filesystem_core_call(context, name, children, span)
+    None() => body_failure("unknown native contract", span)
   }
-}
-
-pure body_check_unshared_host_filesystem_core_call(
-  context: BodyContext,
-  name: Str,
-  children: [BoundBody],
-  span: SourceSpan
-): BodyResult {
-  bytes = body_intrinsic_type(context, "Bytes")
-  text = body_intrinsic_type(context, "Str")
-  mut inputs: [SignatureType] = []
-  mut result = body_intrinsic_type(context, "Void")
-  if name == "sha256_hash" {
-    inputs = [bytes]
-    result = bytes
-  } else if name == "run_bytecode_args" {
-    inputs = [bytes, body_intrinsic_array(text)]
-  } else if name == "command_args" {
-    result = body_intrinsic_array(text)
-  } else if name == "process_exit" {
-    inputs = [body_intrinsic_type(context, "Nat")]
-  } else if name == "host_decode_utf8" {
-    inputs = [bytes]
-    result = body_intrinsic_result(text, body_intrinsic_type(context, "HostError"))
-  } else if name == "read_file" {
-    inputs = [text]
-    result = text
-  } else if name == "file_exists" {
-    inputs = [text]
-    result = body_intrinsic_type(context, "Bool")
-  } else if name == "read_bytes" {
-    inputs = [text]
-    result = bytes
-  } else if name == "write_bytes" {
-    inputs = [text, bytes]
-  } else {}
-  body_check_typed_intrinsic(context, name, children, span, inputs, result)
 }
 
 pure body_check_special_core_call(
@@ -3948,7 +3864,7 @@ pure body_check_special_core_call(
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
     } else {
-      body_check_host_filesystem_core_call(context, name, children, span)
+      body_check_native_core_call(context, name, children, span)
     }
   } else if name == "state_create" || name == "state_read" || name == "state_update" ||
       name == "state_create_async" || name == "state_read_async" || name == "state_update_async" {
@@ -3965,17 +3881,18 @@ pure body_check_special_core_call(
     BodyResult(checked.body, initial_diagnostics.concat(checked.diagnostics),
       initial_deferred.concat(checked.deferred))
   } else {
-  if name == "run_bytecode_args" || name == "command_args" || name == "process_exit" ||
-    name == "host_decode_utf8" ||
-    (name == "sha256_hash" || native_known(name)) || name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" {
+  if name == "run_bytecode_args" {
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
     } else {
-      body_check_host_filesystem_core_call(context, name, children, span)
+      body_check_typed_intrinsic(context, name, children, span,
+        [body_intrinsic_type(context, "Bytes"),
+          body_intrinsic_array(body_intrinsic_type(context, "Str"))],
+        body_intrinsic_type(context, "Void"))
     }
   } else {
-  if name == "duration_nanoseconds" || name == "duration_ticks" ||
-    name == "duration_from_seconds" || name == "instant_add" || name == "instant_difference" || name == "instant_before" {
+  if name == "duration_ticks" ||
+    name == "instant_add" || name == "instant_difference" || name == "instant_before" {
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
     } else {
@@ -4003,7 +3920,7 @@ pure body_check_special_core_call(
       )
     }
   } else {
-  if name == "http_bytes_slice" || name == "http_body" || name == "http_body_size" || name == "http_body_append" {
+  if name == "http_body" || name == "http_body_size" || name == "http_body_append" {
     body_check_http_buffer_core_call(context, name, children, span, initial_diagnostics, initial_deferred)
   } else if name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" {
     body_check_http_lifecycle_core_call(context, name, children, span, initial_diagnostics, initial_deferred)
@@ -4166,117 +4083,6 @@ pure body_check_bytes_core_call(
           body_core_type("Str")
         } else {
           body_core_type("Bytes")
-        }
-      }
-    }
-  }
-  BodyResult(BoundBody(
-    BodyCall(BodyCore(name), [], call_arguments), span, children, output, [], [], [], [], [],
-    body_call_arity_evidence(context, "core", span, Some(expected_count), children.len())
-  ), diagnostics, deferred)
-}
-
-pure body_path_result_type(context: BodyContext, value: SignatureType): Option[SignatureType] {
-  Some(body_intrinsic_result(value, body_intrinsic_type(context, "PathError")))
-}
-
-pure body_check_path_core_call(
-  context: BodyContext,
-  name: Str,
-  children: [BoundBody],
-  span: SourceSpan
-): BodyResult {
-  expected_count: Nat = if name == "path_current" { 0 } else {
-    if name == "path_append" || name == "path_join" || name == "path_with_suffix" { 2 } else { 1 }
-  }
-  mut diagnostics: [Diagnostic] = []
-  mut deferred: [SourceSpan] = []
-  mut output: Option[SignatureType] = None()
-  mut call_arguments: [CallArgumentEvidence] = []
-  if children.len() != expected_count {
-    diagnostics = diagnostics.append(
-      Diagnostic(name + " expects ${expected_count} arguments, got " + body_nat_text(children.len()), span.start)
-    )
-  } else {
-    mut index: Nat = 0
-    while index < expected_count {
-      number: Nat = index + 1
-      expected: SignatureType = if name == "path_from_text" {
-        SignatureType(SignatureCore("Str"), [])
-      } else {
-        if name == "path_from_native" {
-          SignatureType(SignatureCore("Bytes"), [])
-        } else {
-          if name == "path_join" || name == "path_suffix" || name == "path_parent" ||
-            name == "path_is_absolute" || name == "path_with_suffix" || name == "path_resolve" {
-            SignatureType(SignatureCore("Str"), [])
-          } else {
-            SignatureType(SignatureCore("Path"), [])
-          }
-        }
-      }
-      required: BodyResult = body_require_value(
-        context,
-        children[index],
-        expected,
-        "argument ${number} to " + name
-      )
-      diagnostics = diagnostics.concat(required.diagnostics)
-      deferred = deferred.concat(required.deferred)
-      if context.retain_guard_conversions {
-        accepted: Option[Bool] = if required.diagnostics.len() > 0 {
-          Some(false)
-        } else {
-          if required.deferred.len() > 0 { None() } else { Some(true) }
-        }
-        call_arguments = call_arguments.append(CallArgumentEvidence(
-          "call argument ${number} to " + name,
-          children[index].span,
-          children[index].type,
-          expected,
-          accepted, required.body.guard_conversions
-        ))
-      }
-      index = index + 1
-    }
-    if diagnostics.len() == 0 && deferred.len() == 0 {
-      path: SignatureType = SignatureType(SignatureCore("Path"), [])
-      output = if name == "path_from_text" || name == "path_from_native" || name == "path_append" {
-        body_path_result_type(context, path)
-      } else {
-        if name == "path_join" || name == "path_suffix" || name == "path_parent" ||
-          name == "path_with_suffix" || name == "path_resolve" {
-          body_core_type("Str")
-        } else {
-        if name == "path_is_absolute" {
-          body_core_type("Bool")
-        } else {
-        if name == "path_to_text" {
-          body_path_result_type(context, SignatureType(SignatureCore("Str"), []))
-        } else {
-          if name == "path_native_bytes" {
-            body_core_type("Bytes")
-          } else {
-            if name == "path_display" {
-              body_core_type("Str")
-            } else {
-              if name == "path_absolute" {
-                body_core_type("Bool")
-              } else {
-                if name == "path_directory" || name == "path_current" {
-                  Some(path)
-                } else {
-                  if name == "path_filename" {
-                    Some(SignatureType(SignatureCore("Option"), [path]))
-                  } else {
-                    None()
-                  }
-                }
-              }
-            }
-          }
-        }
-        }
         }
       }
     }

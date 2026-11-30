@@ -472,10 +472,11 @@ ordinary clock/environment calls in async functions point to these imports.
 
 ## Shared native declarations
 
-`native_contracts.panack` owns 63 fixed contracts: nine HTTP-streaming,
-21 directory-staging, 21 digest/gzip resource, six bounded filesystem and six
-confined filesystem operations. Each records inputs, Result payload/error, ordinary or async host
-effect, canonical stdlib wrapper,
+`native_contracts.panack` owns 100 fixed contracts: nine HTTP-streaming,
+21 directory-staging, 21 digest/gzip resource, 30 filesystem and 19 console,
+process, clock, environment and async host operations. Each records inputs,
+a direct or fallible result, ordinary or async host effect, explicit canonical
+stdlib module/function owner pairs,
 C callback/dispatch, lifecycle and platform family. Resolver, checker, purity,
 bindings and body checking query this leaf module. Their toolchain-package checks
 still protect source ownership; applications cannot declare a native operation.
@@ -489,8 +490,11 @@ refresh the seed. `make native-registry-check` rejects
 stale output and residual duplicated declarations. The checked-in C include lets
 a clean native VM build run before the seed-built emitter is available.
 
-This schema covers impure host operations returning `Result`. Pure one-shot
-hashing remains outside it. CPU-resource callbacks and scheduling remain distinct
+This schema covers impure host operations with direct or `Result` outputs. Its
+closed type vocabulary includes `[Path]`, `[Str]`, `Option[Bytes]` and
+`Option[Str]`; it is not a general type parser. Multiple wrappers, including
+testing helpers and owned methods, retain exact module/function grants.
+Pure one-shot hashing remains outside it. CPU-resource callbacks and scheduling remain distinct
 from filesystem and HTTP dispatch. Confined reads and root-identity queries
 retain their dedicated async dispatch; directory-overlap checks use the general
 filesystem scheduler. Existing nominal root-identity/read types retain their

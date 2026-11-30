@@ -2606,3 +2606,30 @@ Only exclusion line numbers move in module_bodies.panack and native_registry.pan
 identities and reasons are unchanged. Full local validation passed in 827 seconds; the
 [migration record](../docs/roadmap/records/native-contract-inventory.md) owns
 current acceptance evidence.
+
+### General filesystem and host native contracts
+
+The combined GI#577 batch adds 37 operations, with 206 contract assertions over
+100 declarations. Tests cover exact owner pairs, multiple wrappers, malformed
+owned methods and composite types, and dispatch/callback substitutions.
+Existing filesystem, console and process fixtures exercise ordinary and async
+source and saved-bytecode behaviour. Full local validation passed in 790 seconds; coverage-integrity acceptance is
+recorded below. Hosted integration acceptance remains pending.
+
+The first full run stopped at an existing TCP test which assumed a connected
+peer was ready after one nonblocking poll. The isolated test passed; the test now
+uses its existing bounded drain helper before asserting the same server error.
+Runtime code and the rejection assertion are unchanged. Full validation is rerun
+after this test-only correction.
+
+Coverage integrity passes for all 107 measured files, 79 assertion sessions and
+122 executions. The only added exclusions are the non-executable NativeOwner
+record and NativeResult enum declarations. Existing semantic exclusion sites and
+reasons are retained; imports, line numbers and declaration IDs move with the
+refactor. The reviewed hash is `c8853603681f679c458e2737e214cd7eafe727f7857f06f7f12f076a7216aecb`. Source and toolchain hashes match
+the completed candidate. This is local evidence, not a coverage publication.
+
+The corrected TCP callback test passed ten focused runs. The final `make check`
+passed in **790 seconds**, including unit, functional, bootstrap, packaging,
+installation and quick-start checks. Coverage-policy regression tests pass
+(79 tests). Hosted integration acceptance remains pending.

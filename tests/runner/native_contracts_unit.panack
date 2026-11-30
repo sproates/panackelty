@@ -1,177 +1,297 @@
 import stdlib/testing as testing
 import stdlib/host as host
-import project/src/compiler/native_contracts::{NativeContract, native_contracts, native_contract, native_known, native_async, native_owner, native_owner_module, native_result}
+import project/src/compiler/native_contracts::{NativeContract, NativeOwner, NativeResult.NativeValue, NativeResult.NativeFallible, native_contracts, native_contract, native_known, native_async, native_owner, native_owner_module, native_result}
 import project/src/compiler/native_registry::{validate_contracts, render_registry}
 
 record Expected {
   name: Str,
   inputs: [Str],
-  value: Str,
-  owner: Str,
-  operation: Str,
+  result: Str,
+  owners: [NativeOwner],
   is_async: Bool
 }
 
 pure replacement(c: NativeContract, name: Str, inputs: [Str], owner: Str,
   is_async: Bool, dispatch: Str): NativeContract {
-  NativeContract(name, inputs, c.value, c.error, is_async, owner, c.owner_function,
-    c.callback, dispatch, c.lifecycle, c.platform)
+  NativeContract(name, inputs, c.result, is_async,
+      [NativeOwner(owner, c.owners[0].function_name)],
+      c.callback, dispatch, c.lifecycle, c.platform)
 }
 
 main(): Void {
   // Independent expected interfaces, not produced by the emitter or its input.
   cases = [
-    Expected("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], "Nat", "http_stream.panack", "open", false),
-    Expected("http_stream_read", ["Nat"], "Bytes", "http_stream.panack", "read", false),
-    Expected("http_stream_close", ["Nat"], "Unit", "http_stream.panack", "close", false),
-    Expected("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "HttpStream", "network/http_stream.panack", "open", false),
-    Expected("http_stream_read_typed", ["HttpStream"], "Bytes", "network/http_stream.panack", "read", false),
-    Expected("http_stream_close_typed", ["HttpStream"], "Unit", "network/http_stream.panack", "close", false),
-    Expected("http_stream_open_async", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "HttpStream", "network/http_stream/async.panack", "open", true),
-    Expected("http_stream_read_async", ["HttpStream"], "Bytes", "network/http_stream/async.panack", "read", true),
-    Expected("http_stream_close_async", ["HttpStream"], "Unit", "network/http_stream/async.panack", "close", true),
-    Expected("stage_create_async", ["Path"], "DirectoryStage", "filesystem/staging/async.panack", "create", true),
-    Expected("stage_path_async", ["DirectoryStage"], "Path", "filesystem/staging/async.panack", "path", true),
-    Expected("stage_directory_async", ["DirectoryStage", "Path"], "Unit", "filesystem/staging/async.panack", "create_directory", true),
-    Expected("stage_write_async", ["DirectoryStage", "Path", "Bytes", "Nat"], "Unit", "filesystem/staging/async.panack", "write_chunk", true),
-    Expected("stage_symlink_async", ["DirectoryStage", "Path", "Path"], "Unit", "filesystem/staging/async.panack", "create_symlink", true),
-    Expected("stage_publish_async", ["DirectoryStage", "Path", "Bool"], "Unit", "filesystem/staging/async.panack", "publish", true),
-    Expected("stage_discard_async", ["DirectoryStage"], "Unit", "filesystem/staging/async.panack", "discard", true),
-    Expected("stage_create", ["Path"], "DirectoryStage", "filesystem/staging.panack", "create", false),
-    Expected("stage_path", ["DirectoryStage"], "Path", "filesystem/staging.panack", "path", false),
-    Expected("stage_directory", ["DirectoryStage", "Path"], "Unit", "filesystem/staging.panack", "create_directory", false),
-    Expected("stage_write", ["DirectoryStage", "Path", "Bytes", "Nat"], "Unit", "filesystem/staging.panack", "write_chunk", false),
-    Expected("stage_symlink", ["DirectoryStage", "Path", "Path"], "Unit", "filesystem/staging.panack", "create_symlink", false),
-    Expected("stage_publish", ["DirectoryStage", "Path", "Bool"], "Unit", "filesystem/staging.panack", "publish", false),
-    Expected("stage_discard", ["DirectoryStage"], "Unit", "filesystem/staging.panack", "discard", false),
-    Expected("fs_stage_begin", ["Path"], "Nat", "filesystem_stage.panack", "begin", false),
-    Expected("fs_stage_path", ["Nat"], "Path", "filesystem_stage.panack", "path", false),
-    Expected("fs_stage_directory", ["Nat", "Path"], "Unit", "filesystem_stage.panack", "directory", false),
-    Expected("fs_stage_write", ["Nat", "Path", "Bytes", "Nat"], "Unit", "filesystem_stage.panack", "write", false),
-    Expected("fs_stage_symlink", ["Nat", "Path", "Path"], "Unit", "filesystem_stage.panack", "symlink", false),
-    Expected("fs_stage_publish", ["Nat", "Path", "Bool"], "Unit", "filesystem_stage.panack", "publish", false),
-    Expected("fs_stage_close", ["Nat"], "Unit", "filesystem_stage.panack", "close", false),
-    Expected("digest_sha256_open", [], "Nat", "digest.panack", "sha256_open", false),
-    Expected("digest_update", ["Nat", "Bytes"], "Unit", "digest.panack", "update", false),
-    Expected("digest_finish", ["Nat"], "Bytes", "digest.panack", "finish", false),
-    Expected("digest_close", ["Nat"], "Unit", "digest.panack", "close", false),
-    Expected("sha256_create", [], "Sha256Context", "digest/sha256.panack", "create", false),
-    Expected("sha256_create_async", [], "Sha256Context", "digest/sha256/async.panack", "create", true),
-    Expected("sha256_update", ["Sha256Context", "Bytes"], "Unit", "digest/sha256.panack", "update", false),
-    Expected("sha256_update_async", ["Sha256Context", "Bytes"], "Unit", "digest/sha256/async.panack", "update", true),
-    Expected("sha256_finish", ["Sha256Context"], "Bytes", "digest/sha256.panack", "finish", false),
-    Expected("sha256_finish_async", ["Sha256Context"], "Bytes", "digest/sha256/async.panack", "finish", true),
-    Expected("sha256_close", ["Sha256Context"], "Unit", "digest/sha256.panack", "close", false),
-    Expected("sha256_close_async", ["Sha256Context"], "Unit", "digest/sha256/async.panack", "close", true),
-    Expected("gzip_decoder_create", ["Nat"], "GzipDecoder", "compression/gzip.panack", "create_decoder", false),
-    Expected("gzip_decoder_create_async", ["Nat"], "GzipDecoder", "compression/gzip/async.panack", "create_decoder", true),
-    Expected("gzip_decoder_decode", ["GzipDecoder", "Bytes", "Bool"], "GzipChunk", "compression/gzip.panack", "decode_chunk", false),
-    Expected("gzip_decoder_decode_async", ["GzipDecoder", "Bytes", "Bool"], "GzipChunk", "compression/gzip/async.panack", "decode_chunk", true),
-    Expected("gzip_decoder_close", ["GzipDecoder"], "Unit", "compression/gzip.panack", "close", false),
-    Expected("gzip_decoder_close_async", ["GzipDecoder"], "Unit", "compression/gzip/async.panack", "close", true),
-    Expected("gzip_open", ["Nat"], "Nat", "gzip.panack", "open", false),
-    Expected("gzip_step", ["Nat", "Bytes", "Bool"], "GzipChunk", "gzip.panack", "step", false),
-    Expected("gzip_close", ["Nat"], "Unit", "gzip.panack", "close", false),
-    Expected("fs_read_chunk", ["Path", "Nat", "Nat"], "Bytes", "bounded_filesystem.panack", "read_chunk", false),
-    Expected("fs_read_chunk_async", ["Path", "Nat", "Nat"], "Bytes", "filesystem/async.panack", "read_chunk", true),
-    Expected("fs_atomic_write", ["Path", "Bytes"], "Unit", "bounded_filesystem.panack", "atomic_write", false),
-    Expected("fs_atomic_write_async", ["Path", "Bytes"], "Unit", "filesystem/async.panack", "write_atomic", true),
-    Expected("fs_read_link", ["Path", "Path"], "Bytes", "bounded_filesystem.panack", "read_link", false),
-    Expected("fs_read_link_async", ["Path", "Path"], "Bytes", "filesystem/confined/async.panack", "read_link", true),
-    Expected("fs_root_identity", ["Path"], "FilesystemRootIdentity", "filesystem/confined.panack", "root_identity", false),
-    Expected("fs_root_identity_async", ["Path"], "FilesystemRootIdentity", "async_filesystem.panack", "root_identity", true),
-    Expected("fs_read_beneath", ["Path", "Path", "Nat"], "FilesystemRootRead", "package_filesystem.panack", "read_beneath", false),
-    Expected("fs_read_beneath_async", ["Path", "Path", "Nat"], "FilesystemRootRead", "async_filesystem.panack", "read_beneath", true),
-    Expected("fs_directories_overlap", ["Path", "Path"], "Bool", "package_filesystem.panack", "directories_overlap", false),
-    Expected("fs_directories_overlap_async", ["Path", "Path"], "Bool", "package_filesystem/async.panack", "directories_overlap", true)
+    Expected("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], "Result[Nat,Str]", [NativeOwner("http_stream.panack", "open")], false),
+    Expected("http_stream_read", ["Nat"], "Result[Bytes,Str]", [NativeOwner("http_stream.panack", "read")], false),
+    Expected("http_stream_close", ["Nat"], "Result[Unit,Str]", [NativeOwner("http_stream.panack", "close")], false),
+    Expected("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "Result[HttpStream,Str]", [NativeOwner("network/http_stream.panack", "open")], false),
+    Expected("http_stream_read_typed", ["HttpStream"], "Result[Bytes,Str]", [NativeOwner("network/http_stream.panack", "read")], false),
+    Expected("http_stream_close_typed", ["HttpStream"], "Result[Unit,Str]", [NativeOwner("network/http_stream.panack", "close")], false),
+    Expected("http_stream_open_async", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], "Result[HttpStream,Str]", [NativeOwner("network/http_stream/async.panack", "open")], true),
+    Expected("http_stream_read_async", ["HttpStream"], "Result[Bytes,Str]", [NativeOwner("network/http_stream/async.panack", "read")], true),
+    Expected("http_stream_close_async", ["HttpStream"], "Result[Unit,Str]", [NativeOwner("network/http_stream/async.panack", "close")], true),
+    Expected("stage_create_async", ["Path"], "Result[DirectoryStage,HostError]", [NativeOwner("filesystem/staging/async.panack", "create")], true),
+    Expected("stage_path_async", ["DirectoryStage"], "Result[Path,HostError]", [NativeOwner("filesystem/staging/async.panack", "path")], true),
+    Expected("stage_directory_async", ["DirectoryStage", "Path"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging/async.panack", "create_directory")], true),
+    Expected("stage_write_async", ["DirectoryStage", "Path", "Bytes", "Nat"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging/async.panack", "write_chunk")], true),
+    Expected("stage_symlink_async", ["DirectoryStage", "Path", "Path"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging/async.panack", "create_symlink")], true),
+    Expected("stage_publish_async", ["DirectoryStage", "Path", "Bool"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging/async.panack", "publish")], true),
+    Expected("stage_discard_async", ["DirectoryStage"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging/async.panack", "discard")], true),
+    Expected("stage_create", ["Path"], "Result[DirectoryStage,HostError]", [NativeOwner("filesystem/staging.panack", "create")], false),
+    Expected("stage_path", ["DirectoryStage"], "Result[Path,HostError]", [NativeOwner("filesystem/staging.panack", "path")], false),
+    Expected("stage_directory", ["DirectoryStage", "Path"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging.panack", "create_directory")], false),
+    Expected("stage_write", ["DirectoryStage", "Path", "Bytes", "Nat"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging.panack", "write_chunk")], false),
+    Expected("stage_symlink", ["DirectoryStage", "Path", "Path"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging.panack", "create_symlink")], false),
+    Expected("stage_publish", ["DirectoryStage", "Path", "Bool"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging.panack", "publish")], false),
+    Expected("stage_discard", ["DirectoryStage"], "Result[Unit,HostError]", [NativeOwner("filesystem/staging.panack", "discard")], false),
+    Expected("fs_stage_begin", ["Path"], "Result[Nat,HostError]", [NativeOwner("filesystem_stage.panack", "begin")], false),
+    Expected("fs_stage_path", ["Nat"], "Result[Path,HostError]", [NativeOwner("filesystem_stage.panack", "path")], false),
+    Expected("fs_stage_directory", ["Nat", "Path"], "Result[Unit,HostError]", [NativeOwner("filesystem_stage.panack", "directory")], false),
+    Expected("fs_stage_write", ["Nat", "Path", "Bytes", "Nat"], "Result[Unit,HostError]", [NativeOwner("filesystem_stage.panack", "write")], false),
+    Expected("fs_stage_symlink", ["Nat", "Path", "Path"], "Result[Unit,HostError]", [NativeOwner("filesystem_stage.panack", "symlink")], false),
+    Expected("fs_stage_publish", ["Nat", "Path", "Bool"], "Result[Unit,HostError]", [NativeOwner("filesystem_stage.panack", "publish")], false),
+    Expected("fs_stage_close", ["Nat"], "Result[Unit,HostError]", [NativeOwner("filesystem_stage.panack", "close")], false),
+    Expected("digest_sha256_open", [], "Result[Nat,HostError]", [NativeOwner("digest.panack", "sha256_open")], false),
+    Expected("digest_update", ["Nat", "Bytes"], "Result[Unit,HostError]", [NativeOwner("digest.panack", "update")], false),
+    Expected("digest_finish", ["Nat"], "Result[Bytes,HostError]", [NativeOwner("digest.panack", "finish")], false),
+    Expected("digest_close", ["Nat"], "Result[Unit,HostError]", [NativeOwner("digest.panack", "close")], false),
+    Expected("sha256_create", [], "Result[Sha256Context,HostError]", [NativeOwner("digest/sha256.panack", "create")], false),
+    Expected("sha256_create_async", [], "Result[Sha256Context,HostError]", [NativeOwner("digest/sha256/async.panack", "create")], true),
+    Expected("sha256_update", ["Sha256Context", "Bytes"], "Result[Unit,HostError]", [NativeOwner("digest/sha256.panack", "update")], false),
+    Expected("sha256_update_async", ["Sha256Context", "Bytes"], "Result[Unit,HostError]", [NativeOwner("digest/sha256/async.panack", "update")], true),
+    Expected("sha256_finish", ["Sha256Context"], "Result[Bytes,HostError]", [NativeOwner("digest/sha256.panack", "finish")], false),
+    Expected("sha256_finish_async", ["Sha256Context"], "Result[Bytes,HostError]", [NativeOwner("digest/sha256/async.panack", "finish")], true),
+    Expected("sha256_close", ["Sha256Context"], "Result[Unit,HostError]", [NativeOwner("digest/sha256.panack", "close")], false),
+    Expected("sha256_close_async", ["Sha256Context"], "Result[Unit,HostError]", [NativeOwner("digest/sha256/async.panack", "close")], true),
+    Expected("gzip_decoder_create", ["Nat"], "Result[GzipDecoder,HostError]", [NativeOwner("compression/gzip.panack", "create_decoder")], false),
+    Expected("gzip_decoder_create_async", ["Nat"], "Result[GzipDecoder,HostError]", [NativeOwner("compression/gzip/async.panack", "create_decoder")], true),
+    Expected("gzip_decoder_decode", ["GzipDecoder", "Bytes", "Bool"], "Result[GzipChunk,HostError]", [NativeOwner("compression/gzip.panack", "decode_chunk")], false),
+    Expected("gzip_decoder_decode_async", ["GzipDecoder", "Bytes", "Bool"], "Result[GzipChunk,HostError]", [NativeOwner("compression/gzip/async.panack", "decode_chunk")], true),
+    Expected("gzip_decoder_close", ["GzipDecoder"], "Result[Unit,HostError]", [NativeOwner("compression/gzip.panack", "close")], false),
+    Expected("gzip_decoder_close_async", ["GzipDecoder"], "Result[Unit,HostError]", [NativeOwner("compression/gzip/async.panack", "close")], true),
+    Expected("gzip_open", ["Nat"], "Result[Nat,HostError]", [NativeOwner("gzip.panack", "open")], false),
+    Expected("gzip_step", ["Nat", "Bytes", "Bool"], "Result[GzipChunk,HostError]", [NativeOwner("gzip.panack", "step")], false),
+    Expected("gzip_close", ["Nat"], "Result[Unit,HostError]", [NativeOwner("gzip.panack", "close")], false),
+    Expected("fs_read_chunk", ["Path", "Nat", "Nat"], "Result[Bytes,HostError]", [NativeOwner("bounded_filesystem.panack", "read_chunk")], false),
+    Expected("fs_read_chunk_async", ["Path", "Nat", "Nat"], "Result[Bytes,HostError]", [NativeOwner("filesystem/async.panack", "read_chunk")], true),
+    Expected("fs_atomic_write", ["Path", "Bytes"], "Result[Unit,HostError]", [NativeOwner("bounded_filesystem.panack", "atomic_write")], false),
+    Expected("fs_atomic_write_async", ["Path", "Bytes"], "Result[Unit,HostError]", [NativeOwner("filesystem/async.panack", "write_atomic")], true),
+    Expected("fs_read_link", ["Path", "Path"], "Result[Bytes,HostError]", [NativeOwner("bounded_filesystem.panack", "read_link")], false),
+    Expected("fs_read_link_async", ["Path", "Path"], "Result[Bytes,HostError]", [NativeOwner("filesystem/confined/async.panack", "read_link")], true),
+    Expected("fs_root_identity", ["Path"], "Result[FilesystemRootIdentity,HostError]", [NativeOwner("filesystem/confined.panack", "root_identity")], false),
+    Expected("fs_root_identity_async", ["Path"], "Result[FilesystemRootIdentity,HostError]", [NativeOwner("async_filesystem.panack", "root_identity")], true),
+    Expected("fs_read_beneath", ["Path", "Path", "Nat"], "Result[FilesystemRootRead,HostError]", [NativeOwner("package_filesystem.panack", "read_beneath")], false),
+    Expected("fs_read_beneath_async", ["Path", "Path", "Nat"], "Result[FilesystemRootRead,HostError]", [NativeOwner("async_filesystem.panack", "read_beneath")], true),
+    Expected("fs_directories_overlap", ["Path", "Path"], "Result[Bool,HostError]", [NativeOwner("package_filesystem.panack", "directories_overlap")], false),
+    Expected("fs_directories_overlap_async", ["Path", "Path"], "Result[Bool,HostError]", [NativeOwner("package_filesystem/async.panack", "directories_overlap")], true),
+    Expected("fs_metadata", ["Path"], "Result[FileMetadata,HostError]",
+      [NativeOwner("filesystem.panack", "metadata"), NativeOwner("testing_files.panack", "discover_fixtures")], false),
+    Expected("fs_metadata_async", ["Path"], "Result[FileMetadata,HostError]",
+      [NativeOwner("filesystem/async.panack", "metadata")], true),
+    Expected("fs_read", ["Path", "Nat"], "Result[Bytes,HostError]",
+      [NativeOwner("filesystem.panack", "read")], false),
+    Expected("fs_read_async", ["Path", "Nat"], "Result[Bytes,HostError]",
+      [NativeOwner("filesystem/async.panack", "read")], true),
+    Expected("fs_write", ["Path", "Bytes"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem.panack", "write")], false),
+    Expected("fs_write_async", ["Path", "Bytes"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem/async.panack", "write")], true),
+    Expected("fs_list", ["Path"], "Result[[Path],HostError]",
+      [NativeOwner("filesystem.panack", "list_directory"), NativeOwner("testing_files.panack", "discover_fixtures")], false),
+    Expected("fs_list_async", ["Path"], "Result[[Path],HostError]",
+      [NativeOwner("filesystem/async.panack", "list_directory")], true),
+    Expected("fs_remove_file", ["Path"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem.panack", "remove_file")], false),
+    Expected("fs_remove_file_async", ["Path"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem/async.panack", "remove_file")], true),
+    Expected("fs_remove_directory", ["Path"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem.panack", "remove_directory"), NativeOwner("testing_files.panack", "$owned$TestWorkspace$remove_empty")], false),
+    Expected("fs_remove_directory_async", ["Path"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem/async.panack", "remove_directory")], true),
+    Expected("fs_create_directory", ["Path"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem.panack", "create_directory")], false),
+    Expected("fs_create_directory_async", ["Path"], "Result[Unit,HostError]",
+      [NativeOwner("filesystem/async.panack", "create_directory")], true),
+    Expected("fs_temp_directory", ["Path"], "Result[Path,HostError]",
+      [NativeOwner("filesystem.panack", "temp_directory"), NativeOwner("testing_files.panack", "workspace_create")], false),
+    Expected("fs_temp_directory_async", ["Path"], "Result[Path,HostError]",
+      [NativeOwner("filesystem/async.panack", "temp_directory")], true),
+    Expected("fs_temp_file", ["Path"], "Result[Path,HostError]",
+      [NativeOwner("filesystem.panack", "temp_file")], false),
+    Expected("fs_temp_file_async", ["Path"], "Result[Path,HostError]",
+      [NativeOwner("filesystem/async.panack", "temp_file")], true),
+    Expected("console_input", ["Nat"], "Result[Option[Bytes],HostError]",
+      [NativeOwner("console.panack", "read")], false),
+    Expected("console_output", ["Str", "Bool", "Bool"], "Result[Unit,HostError]",
+      [NativeOwner("console.panack", "write"), NativeOwner("console.panack", "write_line"), NativeOwner("console.panack", "write_error"), NativeOwner("console.panack", "write_error_line")], false),
+    Expected("console_input_async", ["Nat"], "Result[Option[Bytes],HostError]",
+      [NativeOwner("console/async.panack", "read")], true),
+    Expected("console_output_async", ["Str", "Bool", "Bool"], "Result[Unit,HostError]",
+      [NativeOwner("console/async.panack", "write"), NativeOwner("console/async.panack", "write_line"), NativeOwner("console/async.panack", "write_error"), NativeOwner("console/async.panack", "write_error_line")], true),
+    Expected("process_run", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], "Result[ProcessOutput,HostError]",
+      [NativeOwner("process/legacy.panack", "run")], false),
+    Expected("process_run_isolated", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], "Result[ProcessOutput,HostError]",
+      [NativeOwner("process/legacy.panack", "run_isolated")], false),
+    Expected("process_run_async", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], "Result[ProcessOutput,HostError]",
+      [NativeOwner("process/async.panack", "run")], true),
+    Expected("process_run_isolated_async", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], "Result[ProcessOutput,HostError]",
+      [NativeOwner("process/async.panack", "run")], true),
+    Expected("host_sleep", ["Duration"], "Result[Unit,HostError]",
+      [NativeOwner("time.panack", "sleep"), NativeOwner("host.panack", "sleep")], false),
+    Expected("instant_now", [], "Result[Instant,ClockError]",
+      [NativeOwner("time.panack", "now")], false),
+    Expected("host_sleep_async", ["Duration"], "Result[Unit,HostError]",
+      [NativeOwner("time/async.panack", "sleep")], true),
+    Expected("instant_now_async", [], "Result[Instant,ClockError]",
+      [NativeOwner("time/async.panack", "now")], true),
+    Expected("environment_get", ["Str"], "Str",
+      [NativeOwner("environment.panack", "get")], false),
+    Expected("environment_has", ["Str"], "Bool",
+      [NativeOwner("environment.panack", "get")], false),
+    Expected("environment_lookup_async", ["Str"], "Option[Str]",
+      [NativeOwner("environment/async.panack", "get")], true),
+    Expected("host_arguments_async", [], "[Str]",
+      [NativeOwner("async_host.panack", "arguments")], true),
+    Expected("host_stdout_async", ["Str"], "Result[Unit,HostError]",
+      [NativeOwner("async_host.panack", "stdout")], true),
+    Expected("host_stderr_async", ["Str"], "Result[Unit,HostError]",
+      [NativeOwner("async_host.panack", "stderr")], true),
+    Expected("host_exit_async", ["Nat"], "Unit",
+      [NativeOwner("async_host.panack", "exit")], true)
   ]
   mut results: [testing.TestResult] = []
   for expected in cases {
     matches = match native_contract(expected.name) {
-      Some(c) => c.inputs == expected.inputs && c.value == expected.value && c.error == (if expected.name.starts_with("http_stream_") { "Str" } else { "HostError" }) &&
-        native_result(c) == "Result[" + expected.value + "," + c.error + "]" &&
-        native_async(c.name) == expected.is_async &&
-        native_owner(c.name, expected.owner, expected.operation) &&
-        native_owner_module(c.name, expected.owner) &&
-        !native_owner(c.name, expected.owner, "unrelated") &&
-        !native_owner_module(c.name, "application.panack"),
+      Some(c) => {
+        mut permissions = c.owners == expected.owners
+        for owner in expected.owners {
+          if !native_owner(c.name, owner.module_path, owner.function_name) ||
+            !native_owner_module(c.name, owner.module_path) ||
+            native_owner(c.name, owner.module_path, "unrelated") { permissions = false }
+        }
+        c.inputs == expected.inputs && native_result(c) == expected.result &&
+          native_async(c.name) == expected.is_async && permissions &&
+          !native_owner_module(c.name, "application.panack")
+      },
       None() => false
     }
     results = results.append(testing.expect(expected.name, matches, "native contract drift"))
   }
   contracts = native_contracts()
   first = contracts[0]
-  results = results.append(testing.expect("closed inventory", contracts.len() == 63 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 100 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
-    !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_hash") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_read"), "unknown operation accepted"))
+    !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_hash") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
   results = results.append(testing.expect("duplicate rejected", validate_contracts([first, first]) == "duplicate native name", "duplicate accepted"))
-  bad_type = replacement(first, first.name, ["Unknown"], first.owner_module, false, first.dispatch)
+  bad_type = replacement(first, first.name, ["Unknown"], first.owners[0].module_path, false, first.dispatch)
   results = results.append(testing.expect("unknown type rejected", validate_contracts([bad_type]) == "unknown native argument type", "unknown type accepted"))
   bad_owner = replacement(first, first.name, first.inputs, "", false, first.dispatch)
   results = results.append(testing.expect("missing owner rejected", validate_contracts([bad_owner]) == "invalid native owner", "owner omitted"))
-  bad_effect = replacement(first, first.name, first.inputs, first.owner_module, true, first.dispatch)
+  bad_effect = replacement(first, first.name, first.inputs, first.owners[0].module_path, true, first.dispatch)
   results = results.append(testing.expect("effect dispatch mismatch", validate_contracts([bad_effect]) == "invalid async native dispatch", "effect mismatch accepted"))
-  bad_name = replacement(first, "http_stream_\"injection", first.inputs, first.owner_module, false, first.dispatch)
+  bad_name = replacement(first, "http_stream_\"injection", first.inputs, first.owners[0].module_path, false, first.dispatch)
   results = results.append(testing.expect("C identifier injection rejected", validate_contracts([bad_name]) == "invalid native name", "unsafe name accepted"))
   results = results.append(testing.expect("invalid input emits nothing", render_registry([bad_type]) == Error("unknown native argument type"), "invalid registry rendered"))
   escaped_owner = replacement(first, first.name, first.inputs, "network/../http_stream.panack", false, first.dispatch)
   results = results.append(testing.expect("noncanonical owner rejected", validate_contracts([escaped_owner]) == "invalid native owner", "traversal owner accepted"))
-  bad_callback = NativeContract(first.name, first.inputs, first.value, first.error, false,
-    first.owner_module, first.owner_function, "unknown_callback", first.dispatch, first.lifecycle, first.platform)
+  bad_callback = NativeContract(first.name, first.inputs, first.result, false,
+      [NativeOwner(first.owners[0].module_path, first.owners[0].function_name)],
+      "unknown_callback", first.dispatch, first.lifecycle, first.platform)
   results = results.append(testing.expect("unknown callback rejected", validate_contracts([bad_callback]) == "invalid ordinary native dispatch", "unknown callback accepted"))
-  bad_platform = NativeContract(first.name, first.inputs, first.value, first.error, false,
-    first.owner_module, first.owner_function, first.callback, first.dispatch, first.lifecycle, "unknown")
+  bad_platform = NativeContract(first.name, first.inputs, first.result, false,
+      [NativeOwner(first.owners[0].module_path, first.owners[0].function_name)],
+      first.callback, first.dispatch, first.lifecycle, "unknown")
   results = results.append(testing.expect("unknown platform rejected", validate_contracts([bad_platform]) == "unknown native platform", "unknown platform accepted"))
   stage = contracts[9]
-  wrong_family = NativeContract(stage.name, stage.inputs, stage.value, stage.error, true,
-    stage.owner_module, stage.owner_function, stage.callback, "BUILTIN_HTTP_STREAM_OPEN", stage.lifecycle, stage.platform)
+  wrong_family = NativeContract(stage.name, stage.inputs, stage.result, true,
+      [NativeOwner(stage.owners[0].module_path, stage.owners[0].function_name)],
+      stage.callback, "BUILTIN_HTTP_STREAM_OPEN", stage.lifecycle, stage.platform)
   results = results.append(testing.expect("staging cannot dispatch HTTP", validate_contracts([wrong_family]) == "invalid async native dispatch", "cross-family dispatch accepted"))
   legacy = contracts[23]
-  wrong_handle_callback = NativeContract(legacy.name, legacy.inputs, legacy.value, legacy.error, false,
-    legacy.owner_module, legacy.owner_function, "filesystem_stage_resource_call", legacy.dispatch, legacy.lifecycle, legacy.platform)
+  wrong_handle_callback = NativeContract(legacy.name, legacy.inputs, legacy.result, false,
+      [NativeOwner(legacy.owners[0].module_path, legacy.owners[0].function_name)],
+      "filesystem_stage_resource_call", legacy.dispatch, legacy.lifecycle, legacy.platform)
   results = results.append(testing.expect("legacy staging cannot use typed callback", validate_contracts([wrong_handle_callback]) == "invalid ordinary native dispatch", "legacy callback mismatch accepted"))
   digest = contracts[30]
-  hash_as_resource = replacement(digest, "sha256_hash", digest.inputs, digest.owner_module, false, digest.dispatch)
+  hash_as_resource = replacement(digest, "sha256_hash", digest.inputs, digest.owners[0].module_path, false, digest.dispatch)
   results = results.append(testing.expect("pure hash excluded from resource schema", validate_contracts([hash_as_resource]) == "invalid native name", "pure hash accepted as impure resource"))
   digest_async = contracts[34]
-  wrong_scheduler = replacement(digest_async, digest_async.name, digest_async.inputs, digest_async.owner_module, true, "BUILTIN_FILESYSTEM_ASYNC")
+  wrong_scheduler = replacement(digest_async, digest_async.name, digest_async.inputs, digest_async.owners[0].module_path, true, "BUILTIN_FILESYSTEM_ASYNC")
   results = results.append(testing.expect("CPU resource cannot dispatch filesystem", validate_contracts([wrong_scheduler]) == "invalid async native dispatch", "cross-family scheduler accepted"))
   decoder = contracts[42]
-  wrong_resource = NativeContract(decoder.name, decoder.inputs, decoder.value, decoder.error, false,
-    decoder.owner_module, decoder.owner_function, "digest_resource_call", decoder.dispatch, decoder.lifecycle, decoder.platform)
+  wrong_resource = NativeContract(decoder.name, decoder.inputs, decoder.result, false,
+      [NativeOwner(decoder.owners[0].module_path, decoder.owners[0].function_name)],
+      "digest_resource_call", decoder.dispatch, decoder.lifecycle, decoder.platform)
   results = results.append(testing.expect("gzip cannot use digest callback", validate_contracts([wrong_resource]) == "invalid ordinary native dispatch", "resource callback mismatch accepted"))
   bounded = contracts[51]
-  bad_filesystem_callback = NativeContract(bounded.name, bounded.inputs, bounded.value,
-    bounded.error, false, bounded.owner_module, bounded.owner_function,
-    "host_capability_call", bounded.dispatch, bounded.lifecycle, bounded.platform)
+  bad_filesystem_callback = NativeContract(bounded.name, bounded.inputs, bounded.result, false,
+      [NativeOwner(bounded.owners[0].module_path, bounded.owners[0].function_name)],
+      "host_capability_call", bounded.dispatch, bounded.lifecycle, bounded.platform)
   results = results.append(testing.expect("bounded filesystem callback preserved",
     validate_contracts([bad_filesystem_callback]) == "invalid ordinary native dispatch",
     "wrong filesystem implementation accepted"))
   bounded_async = contracts[52]
   bad_filesystem_scheduler = replacement(bounded_async, bounded_async.name,
-    bounded_async.inputs, bounded_async.owner_module, true, "BUILTIN_CPU_RESOURCE_ASYNC")
+    bounded_async.inputs, bounded_async.owners[0].module_path, true, "BUILTIN_CPU_RESOURCE_ASYNC")
   results = results.append(testing.expect("bounded filesystem scheduler preserved",
     validate_contracts([bad_filesystem_scheduler]) == "invalid async native dispatch",
     "wrong filesystem scheduler accepted"))
   root_async = contracts[58]
   wrong_root_dispatch = replacement(root_async, root_async.name, root_async.inputs,
-    root_async.owner_module, true, "BUILTIN_FS_READ_BENEATH_ASYNC")
+    root_async.owners[0].module_path, true, "BUILTIN_FS_READ_BENEATH_ASYNC")
   results = results.append(testing.expect("root identity cannot dispatch confined read",
     validate_contracts([wrong_root_dispatch]) == "invalid async native dispatch",
     "confined scheduler substitution accepted"))
   read_async = contracts[60]
   wrong_read_dispatch = replacement(read_async, read_async.name, read_async.inputs,
-    read_async.owner_module, true, "BUILTIN_FILESYSTEM_ASYNC")
+    read_async.owners[0].module_path, true, "BUILTIN_FILESYSTEM_ASYNC")
   results = results.append(testing.expect("confined read cannot dispatch general filesystem",
     validate_contracts([wrong_read_dispatch]) == "invalid async native dispatch",
     "general filesystem dispatch accepted"))
   root = contracts[57]
-  wrong_root_callback = NativeContract(root.name, root.inputs, root.value, root.error,
-    false, root.owner_module, root.owner_function, "filesystem_stage_call",
-    root.dispatch, root.lifecycle, root.platform)
+  wrong_root_callback = NativeContract(root.name, root.inputs, root.result, false,
+      [NativeOwner(root.owners[0].module_path, root.owners[0].function_name)],
+      "filesystem_stage_call", root.dispatch, root.lifecycle, root.platform)
   results = results.append(testing.expect("confined ordinary callback preserved",
     validate_contracts([wrong_root_callback]) == "invalid ordinary native dispatch",
     "bounded filesystem callback accepted"))
+  for owners in [[], [first.owners[0], first.owners[0]],
+    [NativeOwner("testing_files.panack", "$owned$TestWorkspace$")],
+    [NativeOwner("testing_files.panack", "$owned$remove_empty")],
+    [NativeOwner("testing_files.panack", "$owned$A$B$remove_empty")]] {
+    invalid = NativeContract(first.name, first.inputs, first.result, first.is_async,
+      owners, first.callback, first.dispatch, first.lifecycle, first.platform)
+    results = results.append(testing.expect("invalid owner list rejected",
+      validate_contracts([invalid]) != "", "invalid owners accepted"))
+  }
+  for shape in ["[Unknown]", "Option[Unknown]", "[Str", "Option[Str", "Result[Str,HostError]"] {
+    invalid = NativeContract(first.name, first.inputs, NativeValue(shape), false,
+      first.owners, first.callback, first.dispatch, first.lifecycle, first.platform)
+    results = results.append(testing.expect("unknown composite result rejected",
+      validate_contracts([invalid]) == "unknown native result type", "invalid result accepted"))
+  }
+  results = results.append(testing.expect("owners are exact module/function pairs",
+    !native_owner("fs_metadata", "filesystem.panack", "discover_fixtures") &&
+    !native_owner("fs_metadata", "testing_files.panack", "metadata") &&
+    !native_owner("fs_remove_directory", "testing_files.panack", "remove_empty") &&
+    !native_owner("host_sleep", "time/async.panack", "sleep"),
+    "owner cross-product or unqualified method accepted"))
+  for contract in contracts {
+    if contract.platform == "filesystem" || contract.platform == "console" ||
+      contract.platform == "process" || contract.platform == "time" ||
+      contract.platform == "environment" || contract.platform == "host" {
+      invalid = NativeContract(contract.name, contract.inputs, contract.result,
+        contract.is_async, contract.owners, contract.callback,
+        "BUILTIN_HTTP_STREAM_OPEN", contract.lifecycle, contract.platform)
+      results = results.append(testing.expect(contract.name + " rejects wrong dispatch",
+        validate_contracts([invalid]) != "", "scheduler substitution accepted"))
+      callback = NativeContract(contract.name, contract.inputs, contract.result,
+        contract.is_async, contract.owners, "unknown_callback",
+        contract.dispatch, contract.lifecycle, contract.platform)
+      results = results.append(testing.expect(contract.name + " rejects wrong callback",
+        validate_contracts([callback]) != "", "callback substitution accepted"))
+    }
+  }
   if testing.report(results) > 0 { host.exit(1) }
 }

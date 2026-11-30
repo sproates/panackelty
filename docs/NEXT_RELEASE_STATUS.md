@@ -66,7 +66,7 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577): **HTTP, staging, digest/gzip, bounded and confined filesystem declarations delivered; broader migration planned**.
+(GI#577): **HTTP, staging, digest/gzip, bounded and confined filesystem declarations delivered; general filesystem and host batch in validation**.
 The owner selected a trusted Panackelty declaration module with a C emitter on
 29 November. PR #753 integrated the design and PR #754 the HTTP proof.
 
@@ -95,8 +95,12 @@ and five unchanged rejection diagnostics. Coverage integrity retains 107 files,
 records exact-commit cross-platform acceptance. The earlier HTTP and staging
 acceptance evidence remains in the migration record.
 
-Pure one-shot hashing returns Bytes directly and remains outside this impure,
-Result-returning schema. Remaining applicable registry families still need
+The current batch adds 37 general filesystem and host operations, bringing the
+branch inventory to 100. Owner lists and direct, array and optional result types
+are implemented. Full local validation passed in 790 seconds, with 206 contract
+assertions and reviewed coverage integrity. Hosted integration acceptance remains
+pending. Pure one-shot hashing remains outside this impure schema.
+Remaining applicable registry families still need
 assessment/migration; GI#577 stays open. RM#163 remains planned.
 
 ## Completed engineering-assurance programme

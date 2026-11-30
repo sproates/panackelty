@@ -909,3 +909,15 @@ Compiler fixed points pass; the stdlib artifact remains
 Seed size falls from 1,486,799 to 1,483,299 bytes. Six ordinary/async filesystem
 artifacts remain identical to baseline. The migration record and implementation
 PR own full validation and integration acceptance.
+
+## Shared general filesystem and host declarations, 30 November 2026
+
+The combined 37-operation batch brings the shared inventory to 100 and extends
+its schema with explicit owner lists and direct/composite results. The refreshed
+v9 seed is `4a869ab8b8251107330ac129117b05b2610720aac5b74a2dca449bfc596fa440`.
+Compiler fixed points pass. The stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,483,299 to 1,474,713 bytes. Twelve filesystem and host
+artifacts retain their baseline bytes; 25 rejected calls retain their diagnostics.
+The migration record
+owns final full validation and integration acceptance.

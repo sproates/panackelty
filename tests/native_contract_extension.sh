@@ -15,8 +15,8 @@ awk '
   /pub pure native_contracts\(\)/ { declarations=1 }
   declarations && /^  \[$/ {
     print
-    print "    NativeContract(\"http_stream_probe\", [\"Nat\"], \"Bytes\", \"Str\", false,"
-    print "      \"network/native_contract_probe.panack\", \"probe\","
+    print "    NativeContract(\"http_stream_probe\", [\"Nat\"], NativeFallible(\"Bytes\", \"Str\"), false,"
+    print "      [NativeOwner(\"network/native_contract_probe.panack\", \"probe\")],"
     print "      \"http_stream_call\", \"BUILTIN_ORDINARY\", \"read\", \"http_transport\"),"
     declarations=0; next
   }

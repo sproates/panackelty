@@ -546,3 +546,47 @@ bootstrap, installation/package and quick-start checks. Coverage ran concurrentl
 so the timing is not a controlled performance comparison. Self-review covered
 canonical nominal types, wrapper grants, dedicated dispatch, removed duplicate
 declarations and obsolete checker helpers. Documentation and whitespace checks pass.
+
+## General filesystem and host migration, 30 November 2026
+
+This batch adds 37 operations: 18 general filesystem, four console, four process,
+four clock/sleep, three environment and four async host operations. The shared
+inventory reaches 100. Generic networking, State, closures and pure operations
+retain their separate checking and remain outside this batch. GI#577 stays open.
+
+The schema now distinguishes direct values from fallible results and supports
+the closed array/optional shapes used by these operations. Explicit owner pairs
+preserve every wrapper grant, including testing_files helpers, its owned
+remove_empty method and console output helpers. No cross-product permission is
+granted. Source module identity checks remain mandatory.
+
+All 209 VM registration rows retain their baseline field values. Public APIs,
+runtime implementations, scheduling, resource bounds and platform errors are
+unchanged. Contract tests cover 206 assertions, including invalid owner lists,
+malformed composite types and wrong dispatch/callback substitutions. Console,
+process and filesystem source/bytecode checks and extension mutations pass.
+Compiler and stdlib fixed points pass. Full local validation passed in 790
+seconds; hosted integration acceptance remains pending.
+
+No website change is needed because public API, language, installation and
+bytecode-v9 claims remain accurate. The specification and quick-start were
+reviewed. Unchanged runtime implementations and application bytecode support no
+expected runtime performance impact; no compiler speedup is claimed.
+
+The first full run stopped at an existing TCP test which assumed a connected
+peer was ready after one nonblocking poll. The isolated test passed; the test now
+uses its existing bounded drain helper before asserting the same server error.
+Runtime code and the rejection assertion are unchanged. Full validation is rerun
+after this test-only correction.
+
+Coverage integrity passes for all 107 measured files, 79 assertion sessions and
+122 executions. The only added exclusions are the non-executable NativeOwner
+record and NativeResult enum declarations. Existing semantic exclusion sites and
+reasons are retained; imports, line numbers and declaration IDs move with the
+refactor. The reviewed hash is `c8853603681f679c458e2737e214cd7eafe727f7857f06f7f12f076a7216aecb`. Source and toolchain hashes match
+the completed candidate. This is local evidence, not a coverage publication.
+
+The corrected TCP callback test passed ten focused runs. The final `make check`
+passed in **790 seconds**, including unit, functional, bootstrap, packaging,
+installation and quick-start checks. Coverage-policy regression tests pass
+(79 tests). Hosted integration acceptance remains pending.

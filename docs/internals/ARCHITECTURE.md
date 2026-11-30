@@ -2211,12 +2211,16 @@ boundary, releasing reservations on every unwind. See the
 The compiler's `native_contracts.panack` is a trusted leaf declaration module
 shared by source checking and `native_registry.panack`, a build-time C emitter.
 The nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource, six
-bounded filesystem and six confined filesystem rows in `src/vm/native_registry.inc` are derived from it.
+bounded filesystem, six confined filesystem, 18 general filesystem and 19 host
+rows in `src/vm/native_registry.inc` are derived from it.
 The emitter recognises their
 existing nominal types and distinguishes HTTP, filesystem and CPU-resource
 dispatch, including dedicated confined-read and root-identity async handlers.
 The existing nominal root-identity and confined-read result types are resolved
-through their canonical stdlib declarations. Pure one-shot hashing remains outside this Result-returning schema.
+through their canonical stdlib declarations. Direct and fallible results support
+a closed set of array and optional types. Explicit owner pairs preserve multiple
+wrappers without granting the cross-product of module and function names.
+Pure operations, including one-shot hashing, remain outside this schema.
 A clean VM uses the checked-in include; regeneration then uses that VM and the
 checked-in seed. Freshness checks compare complete output before publication.
 This avoids a generator/VM bootstrap cycle and adds no installed data loader.

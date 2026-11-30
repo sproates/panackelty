@@ -255,8 +255,8 @@ scaling, nightly source consistency, body-checker modularity and macOS launch
 reliability. The [programme](docs/roadmap/records/engineering-quality-follow-up.md)
 records evidence, acceptance and the provisional 20/20/10/30/20 weights.
 EQ1/EQ2 are accepted after PR #771, and EQ4 after PR #772, with their integration
-checks passed: 70/100 earned. EQ3 merged to main in PR #770 and awaits
-nightly acceptance after correcting a CI-test isolation defect. EQ5 retains
+checks passed: 70/100 earned. EQ3 passed all nightly lanes at 143a427 after correcting a CI-test isolation
+defect in PR #775; matching main correction PR #776 awaits approval. EQ5 retains
 an unconfirmed cause despite integrated diagnostic improvements.
 
 <a id="rm-176"></a> [RM#176: Deep-value equality](docs/roadmap/records/engineering-quality-follow-up.md#rm-176).

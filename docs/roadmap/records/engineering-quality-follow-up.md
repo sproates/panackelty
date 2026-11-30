@@ -11,7 +11,7 @@ No new GitHub issue has been created for this programme.
 | --- | --- | --- | ---: | ---: | ---: |
 | EQ1 | [RM#176: Deep-value equality](#rm-176) | Accepted | 20 | 100% | 20 |
 | EQ2 | [RM#177: Verifier scaling](#rm-177) | Accepted | 20 | 100% | 20 |
-| EQ3 | [RM#178: Consistent nightly source](#rm-178) | Integrated; nightly acceptance pending | 10 | 0% | 0 |
+| EQ3 | [RM#178: Consistent nightly source](#rm-178) | Nightly passed; main test correction pending | 10 | 0% | 0 |
 | EQ4 | [RM#179: Body-checker modularity](#rm-179) | Accepted | 30 | 100% | 30 |
 | EQ5 | [RM#180: macOS launch failure](#rm-180) | In progress | 20 | 0% | 0 |
 | **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **70** |
@@ -119,20 +119,33 @@ EQ5: 3,000 `/usr/bin/env` launches under concurrent local validation passed.
 The explanation proof fixture now preserves native error numbers and tests both
 zero and nonzero codes. The original nightly cause remains unconfirmed; retain
 the next hosted failure evidence before selecting a further runtime repair.
+Both manual runs 46512708378 and 46513696703 passed the macOS runtime lane,
+including explanation proofs in source, compile and bytecode modes. This did
+not reproduce the original launch failure and does not establish its cause;
+EQ5 remains open.
 
 EQ3: [PR #770](https://github.com/sproates/panackelty/pull/770) merged to
 `main` as `6dd8693` with owner approval. Focused hosted
 [Check](https://github.com/sproates/panackelty/actions/runs/46509734807), pinned-action
 and Linux/macOS artifact contracts passed at `930a1ea`; local workflow and
 documentation checks also passed. The same workflow change is integrated into
-`next` with this record. A successful scheduled nightly run demonstrating source
-agreement remains required for acceptance. Manual acceptance run [46512708378](https://github.com/sproates/panackelty/actions/runs/46512708378)
+`next` through PR #774. Hosted acceptance requires all nightly lanes and their
+source-agreement gate to pass. Manual acceptance run [46512708378](https://github.com/sproates/panackelty/actions/runs/46512708378)
 then exposed a CI-test isolation defect: the compiler partitions cannot invoke
-Ruby. Move the unchanged YAML assertions into the dedicated workflow-validation
-suite, retaining shell-only source-agreement regressions in the isolated suite.
+Ruby. PR #775 moved the unchanged YAML assertions into the dedicated
+workflow-validation suite, retaining shell-only source-agreement regressions
+in the isolated suite.
 The corrected shell checks pass with no Ruby on PATH; focused workflow checks
-pass. A successful hosted acceptance run remains required; EQ3 retains zero
-earned credit.
+pass. Corrected acceptance run
+[46513696703](https://github.com/sproates/panackelty/actions/runs/46513696703)
+passed all 17 lanes and the aggregate gate at source
+`143a427ce9908e6d50a3a95bd491e38b6dd32ed7`. Every lane recorded and verified
+that same revision. PR #775 integrated the isolation correction into `next`;
+its integration Check 46513651374 passed. The matching two-file correction for
+`main` is [PR #776](https://github.com/sproates/panackelty/pull/776), awaiting
+owner approval and focused hosted checks. EQ3 retains zero earned credit until
+that remaining integration is complete. No further full nightly repetition is
+needed solely for that identical test relocation.
 
 EQ4 has an integrated implementation with type, evidence, domain and checked-call
 owners. All 186 original declarations are preserved apart from visibility and

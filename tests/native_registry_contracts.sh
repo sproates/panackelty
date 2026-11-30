@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-# Every VM row is generated. Specialised type/ownership rules remain explicit;
+# Every VM row is generated. Specialised type rules remain explicit;
 # fixed-signature names must still disappear from all former declaration sites.
 all_names=$(sed -n 's/^    {"\([^"]*\)".*/\1/p' src/vm/native_registry.inc)
 fixed_names=$(awk '
@@ -28,8 +28,9 @@ done
 special_names=$(sed -n 's/^[[:space:]]*NativeSpecialisation("\([^"]*\)".*/\1/p' src/compiler/native_contracts.panack)
 [ -n "$special_names" ]
 for name in $all_names $special_names; do
-    if grep -F "\"$name\"" src/compiler/resolver.panack src/compiler/purity.panack; then
-        echo "duplicate maintained native recognition/effect: $name" >&2
+    if grep -F "\"$name\"" src/compiler/resolver.panack src/compiler/purity.panack \
+        src/compiler/module_bindings.panack; then
+        echo "duplicate maintained native recognition/effect/owner: $name" >&2
         exit 1
     fi
 done

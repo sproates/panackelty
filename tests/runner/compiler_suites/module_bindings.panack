@@ -5236,7 +5236,7 @@ pure effect_fact_permission_tests(): [TestResult] {
 
 
 pure encoding_primitive_tests(): [TestResult] {
-  mut results: [TestResult] = []
+  mut results = specialised_owner_tests()
   for path in ["encoding/utf8.panack", "core.panack"] {
     name = if path == "core.panack" { "$owned$Bytes$slice" } else { "decode" }
     primitive = if path == "core.panack" { "http_bytes_slice" } else { "host_decode_utf8" }
@@ -5446,5 +5446,75 @@ pure anonymous_body_tests(): [TestResult] {
   results = results.append(std_testing.equal_str("compound callback preserves argument fact invalidation",
     body_test_error("pure apply(f: PureFn[Nat,Nat], x: Nat): Nat { f.call(x) }; pure f(): Nat { mut count: Nat = 2; if count >= 1 { apply(if true { count = 0; (x) => x } else { (x) => x }, count - 1) } else { 0 } }"),
     "Nat subtraction may underflow; prove the left side is large enough or use Int"))
+  results
+}
+
+// Captured from the former compiler grants, independently of metadata queries.
+pure specialised_owner_tests(): [TestResult] {
+  cases = [
+    ["state_create", "state.panack", "create"],
+    ["state_create_async", "state/async.panack", "create"],
+    ["state_read", "state.panack", "read"],
+    ["state_read_async", "state/async.panack", "read"],
+    ["state_update", "state.panack", "update"],
+    ["state_update_async", "state/async.panack", "update"],
+    ["http_body", "http_runtime.panack", "body"],
+    ["http_body_size", "http_runtime.panack", "body_size"],
+    ["http_body_append", "http_runtime.panack", "body_append"],
+    ["http_connection_continue", "http_runtime.panack", "connection_continue"],
+    ["http_listen_ordinary", "http_runtime.panack", "listen_ordinary"],
+    ["http_listen_contextual", "http_runtime.panack", "listen_contextual"],
+    ["http_close", "http_runtime.panack", "close"],
+    ["http_destroy", "http_runtime.panack", "destroy"],
+    ["http_connection_writer", "http_runtime.panack", "connection_writer"],
+    ["http_connection_routes", "http_runtime.panack", "connection_routes"],
+    ["http_connection_fallback", "http_runtime.panack", "connection_fallback"],
+    ["http_connection_admit", "http_runtime.panack", "connection_admit"],
+    ["http_connection_invoke", "http_runtime.panack", "connection_invoke"],
+    ["http_writer_get_status", "http_runtime.panack", "writer_get_status"],
+    ["http_writer_get_headers", "http_runtime.panack", "writer_get_headers"],
+    ["http_writer_reject", "http_runtime.panack", "writer_reject"],
+    ["http_writer_status", "http_runtime.panack", "writer_status"],
+    ["http_writer_headers", "http_runtime.panack", "writer_headers"],
+    ["http_writer_commit", "http_runtime.panack", "writer_commit"],
+    ["http_state_create", "http_runtime.panack", "create"],
+    ["http_state_context", "http_runtime.panack", "context"],
+    ["http_state_setup_error", "http_runtime.panack", "setup_error"],
+    ["http_state_fail_setup", "http_runtime.panack", "invalid_route"],
+    ["http_state_register", "http_runtime.panack", "register"],
+    ["http_transport_exchange", "http_transport.panack", "exchange"],
+    ["eprint", "host.panack", "stderr"],
+    ["run_bytecode_args", "host.panack", "run"],
+    ["tcp_exchange", "tcp.panack", "exchange"],
+    ["tcp_serve", "tcp.panack", "serve"],
+    ["tcp_serve_stream", "tcp.panack", "serve_stream"],
+    ["tcp_server_read_chunk", "tcp.panack", "read_chunk"],
+    ["async_fake_read", "testing_async.panack", "read"],
+    ["tcp_service", "tcp_service.panack", "serve"]
+  ]
+  mut results: [TestResult] = []
+  for entry in cases {
+    primitive = entry[0]
+    for candidate in cases {
+      identity = ModuleIdentity(ToolchainModulePackage(), candidate[1])
+      expected = entry[1] == candidate[1] && entry[2] == candidate[2]
+      results = results.append(std_testing.expect("specialised exact owner/" + primitive + "/" + candidate[0],
+        module_internal_primitive(DeclarationIdentity(identity, candidate[2]), primitive) == expected &&
+        module_internal_primitive_name(identity, primitive) == (entry[1] == candidate[1]),
+        "owner pair or module grant differs"))
+    }
+    for package in [StandaloneModulePackage(), ManifestModulePackage("toolchain", "1")] {
+      identity = ModuleIdentity(package, entry[1])
+      results = results.append(std_testing.expect("specialised spoof/" + primitive,
+        !module_internal_primitive(DeclarationIdentity(identity, entry[2]), primitive) &&
+        !module_internal_primitive_name(identity, primitive), "untrusted package granted access"))
+    }
+    identity = ModuleIdentity(ToolchainModulePackage(), entry[1])
+    for unknown in [primitive + "_unknown", "$" + primitive] {
+      results = results.append(std_testing.expect("specialised unknown/" + unknown,
+        !module_internal_primitive(DeclarationIdentity(identity, entry[2]), unknown) &&
+        !module_internal_primitive_name(identity, unknown), "prefix or runtime alias granted access"))
+    }
+  }
   results
 }

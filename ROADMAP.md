@@ -198,7 +198,7 @@ unchanged; this is not an alpha.17 release or website promotion.
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts (GI#577). HTTP, staging, digest/gzip, bounded and confined filesystem declarations delivered; broader migration planned for alpha.17.**
+**RM#174: Native-interface contracts (GI#577). All 209 registry rows accepted; final ownership cleanup locally validated for alpha.17.**
 The owner selected this engineering follow-up on 29 November after E1–E9.
 The [inventory and proposed migration](docs/roadmap/records/native-contract-inventory.md)
 trace HTTP streaming across compiler declarations, the VM registry and lifecycle
@@ -232,6 +232,10 @@ PR #765 shares metadata for the remaining 82 specialised VM operations. All
 shared fixed signatures. Specialised type and ownership checks remain explicit.
 Full local validation passed in 884 seconds; all 17 hosted jobs and the aggregate
 check passed in [46472271430](https://github.com/sproates/panackelty/actions/runs/46472271430).
+
+The final cleanup shares all 39 specialised wrapper grants and eight argument-count
+tables. The inventory records the retained semantic boundary. Full local validation
+passed in 930 seconds; hosted acceptance remains pending before GI#577 closes.
 
 GI#577 stays open. RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.

@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Measure the specialised native metadata migration.",
-    "basis": "Reviewed all 107 files against the accepted 127-fixed-contract report. NativeSpecialisation adds one non-executable record-declaration exclusion. Other differences are imports and declaration positions; executable exclusion sites and reasons are unchanged. Source, compiler and VM hashes match the collected working tree. All 79 assertion sessions and 122 executions remain.",
-    "scopeChange": "No measured files, sessions, executable exclusions or thresholds change. The native-contract session now covers 127 fixed signatures and 82 specialised metadata records with 661 assertions."
+    "reason": "Measure the final specialised owner and arity consolidation.",
+    "basis": "Reviewed all 107 files against the accepted 209-operation metadata report. Exclusion differences are an added import, an updated import and shifted declaration positions. No executable exclusion site or reason changes. Source, compiler and VM hashes match the collected working tree. All 79 assertion sessions and 122 executions remain.",
+    "scopeChange": "No measured files, sessions, executable exclusions or thresholds change. Native-contract assertions cover all 82 specialised owner lists, malformed/duplicate grants and runtime-only ownership; binding assertions cover exact wrapper pairs and spoofed-package rejection."
   },
   "manifestHash": "d59e927d934fb86c35e93ba845e81fcd5c547d13266066e3c10c152cdc569dab",
-  "exclusionHash": "1f1450c2eb98b532f2443010814849a9b1ca84d81cda1f8aa634ea754ac56fd6"
+  "exclusionHash": "af137030da406cd095b852780954dfbb2b5a72d131845f7fcb01ddf5b74fe135"
 }

@@ -617,7 +617,7 @@ compiler query tables, exercising source, both verifiers and saved bytecode.
 Full local validation passed in 874 seconds. The unchanged policy checker accepts
 coverage across 107 files, 79 assertion sessions and 122 executions, with no new
 exclusions. All 79 integrity regressions and documentation checks pass. Hosted
-integration acceptance remains pending.
+integration acceptance passed; details follow below.
 
 Compiler-owned generic methods, State, closure and specialised networking
 contracts remain for assessment. This is an intermediate GI#577 batch. The
@@ -631,3 +631,12 @@ Its public wrapper accepts Str, but its native ABI accepts any non-Void value.
 Two explanation-evidence regressions exposed that distinction during coverage
 collection. The fixed-signature migration excludes it and retains its existing
 checking and permissions; no regression assertion was weakened.
+
+[PR #763](https://github.com/sproates/panackelty/pull/763) merged as
+`1ff8bb27a17076c18d810f97c8fa6c46b4121198`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46337196251)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46337193738) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46337193737)
+also passed for that revision. No acceptance remains for this batch; GI#577 stays
+open for compiler-owned, generic, State, closure and specialised networking work.

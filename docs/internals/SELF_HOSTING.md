@@ -933,3 +933,12 @@ Seed size falls from 1,474,713 to 1,467,165 bytes. Twelve filesystem and host
 artifacts and 25 rejection diagnostics remain identical to baseline. The native
 eprint operation retains its specialised non-Void value checking. The migration
 record owns full local and hosted acceptance.
+
+[PR #763](https://github.com/sproates/panackelty/pull/763) merged as
+`1ff8bb27a17076c18d810f97c8fa6c46b4121198`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46337196251)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46337193738) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46337193737)
+also passed for that revision. No acceptance remains for this batch; GI#577 stays
+open for compiler-owned, generic, State, closure and specialised networking work.

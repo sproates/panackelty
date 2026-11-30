@@ -2659,4 +2659,7 @@ policy checker accepts the saved report and all 79 integrity regressions pass.
 Full local validation passed in 874 seconds, including all 2,314 module-binding
 assertions, ordinary/pure extension proofs, mutation rejection, native artifact
 oracles, bootstrap fixed points and source/saved-bytecode functional suites.
-Hosted acceptance remains pending integration.
+Hosted acceptance passed for merged revision
+`1ff8bb27a17076c18d810f97c8fa6c46b4121198`: all 17 Linux/macOS jobs and
+the aggregate check in [run 46337196251](https://github.com/sproates/panackelty/actions/runs/46337196251),
+plus Check and bounded bytecode fuzzing.

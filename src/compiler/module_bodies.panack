@@ -1,4 +1,4 @@
-import project/src/compiler/native_contracts::{native_contract, native_known}
+import project/src/compiler/native_contracts::{native_contract, native_known, NativeResult.NativeValue, NativeResult.NativeFallible}
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text, body_call_arity_evidence, body_intrinsic_value_type, body_intrinsic_shape, body_intrinsic_failure, body_checked_intrinsic_call, body_check_state_core_call}
 pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody, BodySolution, BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty, BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid}
 import project/src/compiler/parser::{expression_type_argument_spans}
@@ -2739,17 +2739,11 @@ pure body_special_core_call(target: BodyTarget): Bool {
       name == "reverse" || name == "slice" ||
       name == "bytes" || name == "byte_append" || name == "bytes_concat" ||
       name == "byte_len" || name == "byte_get" || name == "utf8_encode" || name == "utf8_decode" ||
-      name == "environment_has" || name == "environment_get" || name == "environment_lookup_async" ||
       name == "duration_nanoseconds" || name == "duration_ticks" ||
-      name == "duration_from_seconds" || name == "instant_now" || name == "instant_now_async" ||
-      name == "instant_add" || name == "instant_difference" || name == "instant_before" ||
-      name == "host_arguments_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" || name == "host_exit_async" || name == "run_bytecode_args" || name == "command_args" || name == "process_exit" ||
-      (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") || name == "console_input" || name == "console_input_async" || name == "console_output" || name == "console_output_async" || (name == "host_sleep" || name == "host_sleep_async") || name == "host_decode_utf8" ||
-      (name == "fs_metadata" || name == "fs_metadata_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_write" || name == "fs_write_async") ||
-      (name == "fs_list" || name == "fs_list_async") || (name == "fs_create_directory" || name == "fs_create_directory_async") || (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-      (name == "fs_remove_directory" || name == "fs_remove_directory_async") || (name == "sha256_hash" || native_known(name) || (name == "fs_temp_file" || name == "fs_temp_file_async")) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
-      name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" ||
+      name == "duration_from_seconds" || name == "instant_add" || name == "instant_difference" || name == "instant_before" ||
+      name == "run_bytecode_args" || name == "command_args" || name == "process_exit" ||
+      name == "host_decode_utf8" ||
+      native_known(name) || name == "sha256_hash" || name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" ||
       name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
       name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk" ||
       body_path_core_call(target)
@@ -3665,59 +3659,6 @@ pure body_check_rational_conversion(
   ), diagnostics, deferred)
 }
 
-pure body_check_environment_core_call(
-  context: BodyContext,
-  name: Str,
-  children: [BoundBody],
-  span: SourceSpan,
-  initial_diagnostics: [Diagnostic],
-  initial_deferred: [SourceSpan]
-): BodyResult {
-  mut diagnostics: [Diagnostic] = initial_diagnostics
-  mut deferred: [SourceSpan] = initial_deferred
-  mut output: Option[SignatureType] = None()
-  mut call_arguments: [CallArgumentEvidence] = []
-  if children.len() != 1 {
-    diagnostics = diagnostics.append(
-      Diagnostic(name + " expects 1 arguments, got " + body_nat_text(children.len()), span.start)
-    )
-  } else {
-    required: BodyResult = body_require_value(
-      context,
-      children[0],
-      SignatureType(SignatureCore("Str"), []),
-      "argument 1 to " + name
-    )
-    diagnostics = diagnostics.concat(required.diagnostics)
-    deferred = deferred.concat(required.deferred)
-    if context.retain_guard_conversions {
-      accepted: Option[Bool] = if required.diagnostics.len() > 0 {
-        Some(false)
-      } else {
-        if required.deferred.len() > 0 { None() } else { Some(true) }
-      }
-      call_arguments = call_arguments.append(CallArgumentEvidence(
-        "call argument 1 to " + name,
-        children[0].span,
-        children[0].type,
-        SignatureType(SignatureCore("Str"), []),
-        accepted, required.body.guard_conversions
-      ))
-    }
-    if diagnostics.len() == 0 && deferred.len() == 0 {
-      output = if name == "environment_lookup_async" {
-        Some(SignatureType(SignatureCore("Option"), [SignatureType(SignatureCore("Str"), [])]))
-      } else {
-        body_core_type(if name == "environment_has" { "Bool" } else { "Str" })
-      }
-    }
-  }
-  BodyResult(BoundBody(
-    BodyCall(BodyCore(name), [], call_arguments), span, children, output, [], [], [], [], [],
-    body_call_arity_evidence(context, "core", span, Some(1), children.len())
-  ), diagnostics, deferred)
-}
-
 pure body_check_time_core_call(
   context: BodyContext,
   name: Str,
@@ -3748,13 +3689,7 @@ pure body_check_time_core_call(
           body_intrinsic_type(context, "DurationError")
         ]))
       } else {
-        if name == "instant_now" || name == "instant_now_async" {
-          output = Some(SignatureType(SignatureCore("Result"), [
-            instant,
-            body_intrinsic_type(context, "ClockError")
-          ]))
-        } else {
-          if name == "instant_add" {
+        if name == "instant_add" {
             inputs = [instant, duration]
             output = Some(instant)
           } else {
@@ -3768,7 +3703,6 @@ pure body_check_time_core_call(
               } else {}
             }
           }
-        }
       }
     }
   }
@@ -3927,6 +3861,17 @@ pure body_check_typed_intrinsic(
   ), diagnostics, deferred)
 }
 
+// Only the emitter's closed type vocabulary reaches this conversion.
+pure body_native_type(context: BodyContext, name: Str): SignatureType {
+  if name == "[Path]" || name == "[Str]" {
+    body_intrinsic_array(body_intrinsic_type(context,
+      if name == "[Path]" { "Path" } else { "Str" }))
+  } else if name == "Option[Bytes]" || name == "Option[Str]" {
+    SignatureType(SignatureCore("Option"), [body_intrinsic_type(context,
+      if name == "Option[Bytes]" { "Bytes" } else { "Str" })])
+  } else { body_intrinsic_type(context, name) }
+}
+
 pure body_check_host_filesystem_core_call(
   context: BodyContext,
   name: Str,
@@ -3936,10 +3881,13 @@ pure body_check_host_filesystem_core_call(
   match native_contract(name) {
     Some(contract) => {
       mut inputs: [SignatureType] = []
-      for input in contract.inputs { inputs = inputs.append(body_intrinsic_type(context, input)) }
-      body_check_typed_intrinsic(context, name, children, span, inputs,
-        body_intrinsic_result(body_intrinsic_type(context, contract.value),
-          body_intrinsic_type(context, contract.error)))
+      for input in contract.inputs { inputs = inputs.append(body_native_type(context, input)) }
+      result = match contract.result {
+        NativeValue(value) => body_native_type(context, value),
+        NativeFallible(value, error) => body_intrinsic_result(
+          body_native_type(context, value), body_native_type(context, error))
+      }
+      body_check_typed_intrinsic(context, name, children, span, inputs, result)
     },
     None() => body_check_unshared_host_filesystem_core_call(context, name, children, span)
   }
@@ -3951,119 +3899,34 @@ pure body_check_unshared_host_filesystem_core_call(
   children: [BoundBody],
   span: SourceSpan
 ): BodyResult {
-  if name == "sha256_hash" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Bytes")], body_intrinsic_type(context, "Bytes"))
-  } else
-  if name == "console_input" || name == "console_input_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Nat")],
-      body_intrinsic_result(SignatureType(SignatureCore("Option"), [body_intrinsic_type(context, "Bytes")]), body_intrinsic_type(context, "HostError")))
-  } else if name == "console_output" || name == "console_output_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Str"), body_intrinsic_type(context, "Bool"), body_intrinsic_type(context, "Bool")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"), body_intrinsic_type(context, "HostError")))
-  } else
-  if name == "host_stdout_async" || name == "host_stderr_async" {
-    body_check_typed_intrinsic(context, name, children, span,
-      [body_intrinsic_type(context, "Str")],
-      body_intrinsic_result(body_intrinsic_type(context, "Unit"),
-        body_intrinsic_type(context, "HostError")))
-  } else { body_check_legacy_host_filesystem_core_call(context, name, children, span) }
-}
-
-pure body_check_legacy_host_filesystem_core_call(
-  context: BodyContext,
-  name: Str,
-  children: [BoundBody],
-  span: SourceSpan
-): BodyResult {
-  path: SignatureType = body_intrinsic_type(context, "Path")
-  duration: SignatureType = body_intrinsic_type(context, "Duration")
-  bytes: SignatureType = body_intrinsic_type(context, "Bytes")
-  strings: SignatureType = body_intrinsic_array(body_intrinsic_type(context, "Str"))
-  natural: SignatureType = body_intrinsic_type(context, "Nat")
-  unit: SignatureType = body_intrinsic_type(context, "Unit")
-  host_error: SignatureType = body_intrinsic_type(context, "HostError")
+  bytes = body_intrinsic_type(context, "Bytes")
+  text = body_intrinsic_type(context, "Str")
   mut inputs: [SignatureType] = []
-  mut result: SignatureType = body_intrinsic_type(context, "Void")
-  if name == "run_bytecode_args" {
-    inputs = [bytes, strings]
-  } else {
-    if name == "command_args" || name == "host_arguments_async" {
-      result = strings
-    } else {
-      if name == "process_exit" || name == "host_exit_async" {
-        inputs = [natural]
-        if name == "host_exit_async" { result = unit }
-      } else {
-        if (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") {
-          inputs = [path, strings, bytes, path, strings, duration, natural]
-          result = body_intrinsic_result(body_intrinsic_type(context, "ProcessOutput"), host_error)
-        } else {
-          if (name == "host_sleep" || name == "host_sleep_async") {
-            inputs = [duration]
-            result = body_intrinsic_result(unit, host_error)
-          } else {
-            if name == "host_decode_utf8" {
-              inputs = [bytes]
-              result = body_intrinsic_result(body_intrinsic_type(context, "Str"), host_error)
-            } else {
-              if (name == "fs_metadata" || name == "fs_metadata_async") {
-                inputs = [path]
-                result = body_intrinsic_result(body_intrinsic_type(context, "FileMetadata"), host_error)
-              } else {
-                if (name == "fs_read" || name == "fs_read_async") {
-                  inputs = [path, natural]
-                  result = body_intrinsic_result(bytes, host_error)
-                } else {
-                  if (name == "fs_write" || name == "fs_write_async") {
-                    inputs = [path, bytes]
-                    result = body_intrinsic_result(unit, host_error)
-                  } else {
-                    if (name == "fs_list" || name == "fs_list_async") {
-                      inputs = [path]
-                      result = body_intrinsic_result(body_intrinsic_array(path), host_error)
-                    } else {
-                      if (name == "fs_create_directory" || name == "fs_create_directory_async") || (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-                        (name == "fs_remove_directory" || name == "fs_remove_directory_async") {
-                        inputs = [path]
-                        result = body_intrinsic_result(unit, host_error)
-                      } else {
-                        if (name == "sha256_hash" || native_known(name) || (name == "fs_temp_file" || name == "fs_temp_file_async")) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") {
-                          inputs = [path]
-                          result = body_intrinsic_result(path, host_error)
-                        } else {
-                          if name == "read_file" {
-                            inputs = [body_intrinsic_type(context, "Str")]
-                            result = body_intrinsic_type(context, "Str")
-                          } else {
-                            if name == "file_exists" {
-                              inputs = [body_intrinsic_type(context, "Str")]
-                              result = body_intrinsic_type(context, "Bool")
-                            } else {
-                              if name == "read_bytes" {
-                                inputs = [body_intrinsic_type(context, "Str")]
-                                result = bytes
-                              } else {
-                                if name == "write_bytes" {
-                                  inputs = [body_intrinsic_type(context, "Str"), bytes]
-                                } else {}
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  mut result = body_intrinsic_type(context, "Void")
+  if name == "sha256_hash" {
+    inputs = [bytes]
+    result = bytes
+  } else if name == "run_bytecode_args" {
+    inputs = [bytes, body_intrinsic_array(text)]
+  } else if name == "command_args" {
+    result = body_intrinsic_array(text)
+  } else if name == "process_exit" {
+    inputs = [body_intrinsic_type(context, "Nat")]
+  } else if name == "host_decode_utf8" {
+    inputs = [bytes]
+    result = body_intrinsic_result(text, body_intrinsic_type(context, "HostError"))
+  } else if name == "read_file" {
+    inputs = [text]
+    result = text
+  } else if name == "file_exists" {
+    inputs = [text]
+    result = body_intrinsic_type(context, "Bool")
+  } else if name == "read_bytes" {
+    inputs = [text]
+    result = bytes
+  } else if name == "write_bytes" {
+    inputs = [text, bytes]
+  } else {}
   body_check_typed_intrinsic(context, name, children, span, inputs, result)
 }
 
@@ -4081,7 +3944,13 @@ pure body_check_special_core_call(
     BodyCore(value) => value,
     BodyDeclaration(binding) => ""
   }
-  if name == "state_create" || name == "state_read" || name == "state_update" ||
+  if native_known(name) {
+    if types.len() > 0 {
+      body_failure("explicit type arguments require a generic function", type_argument_span)
+    } else {
+      body_check_host_filesystem_core_call(context, name, children, span)
+    }
+  } else if name == "state_create" || name == "state_read" || name == "state_update" ||
       name == "state_create_async" || name == "state_read_async" || name == "state_update_async" {
     body_check_state_core_call(context, @body_require_value, name, children, span, initial_diagnostics, initial_deferred)
   } else if name == "read_line" || name == "write_file" {
@@ -4096,27 +3965,9 @@ pure body_check_special_core_call(
     BodyResult(checked.body, initial_diagnostics.concat(checked.diagnostics),
       initial_deferred.concat(checked.deferred))
   } else {
-  if name == "environment_has" || name == "environment_get" || name == "environment_lookup_async" {
-    if types.len() > 0 {
-      body_failure("explicit type arguments require a generic function", type_argument_span)
-    } else {
-      body_check_environment_core_call(
-        context,
-        name,
-        children,
-        span,
-        initial_diagnostics,
-        initial_deferred
-      )
-    }
-  } else {
-  if name == "host_arguments_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" || name == "host_exit_async" || name == "run_bytecode_args" || name == "command_args" || name == "process_exit" ||
-    (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") || name == "console_input" || name == "console_input_async" || name == "console_output" || name == "console_output_async" || (name == "host_sleep" || name == "host_sleep_async") || name == "host_decode_utf8" ||
-    (name == "fs_metadata" || name == "fs_metadata_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_write" || name == "fs_write_async") ||
-    (name == "fs_list" || name == "fs_list_async") || (name == "fs_create_directory" || name == "fs_create_directory_async") || (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-    (name == "fs_remove_directory" || name == "fs_remove_directory_async") || (name == "sha256_hash" || native_known(name) || (name == "fs_temp_file" || name == "fs_temp_file_async")) || (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
-    name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" {
+  if name == "run_bytecode_args" || name == "command_args" || name == "process_exit" ||
+    name == "host_decode_utf8" ||
+    (name == "sha256_hash" || native_known(name)) || name == "read_file" || name == "file_exists" || name == "read_bytes" || name == "write_bytes" {
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
     } else {
@@ -4124,8 +3975,7 @@ pure body_check_special_core_call(
     }
   } else {
   if name == "duration_nanoseconds" || name == "duration_ticks" ||
-    name == "duration_from_seconds" || name == "instant_now" || name == "instant_now_async" ||
-    name == "instant_add" || name == "instant_difference" || name == "instant_before" {
+    name == "duration_from_seconds" || name == "instant_add" || name == "instant_difference" || name == "instant_before" {
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
     } else {
@@ -4181,7 +4031,6 @@ pure body_check_special_core_call(
       initial_diagnostics,
       initial_deferred
     )
-  }
   }
   }
   }

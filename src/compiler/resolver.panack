@@ -65,25 +65,13 @@ pub pure is_builtin(name: Str): Bool {
   name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" ||
   name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
     name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk" ||
-    (name == "process_run_async" || name == "process_run_isolated_async" || name == "console_input_async" || name == "console_output_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
-    name == "host_arguments_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" || name == "host_exit_async") || (name == "fs_read" || name == "fs_read_async") ||
-    (name == "fs_write" || name == "fs_write_async") ||
-    (name == "fs_metadata" || name == "fs_metadata_async") ||
-    (name == "fs_list" || name == "fs_list_async") ||
-    (name == "fs_create_directory" || name == "fs_create_directory_async") ||
-    (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-    (name == "fs_remove_directory" || name == "fs_remove_directory_async") ||
-    (name == "sha256_hash" || native_known(name) || (name == "fs_temp_file" || name == "fs_temp_file_async")) ||
-    (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
+    (name == "sha256_hash" || native_known(name)) ||
     name == "host_decode_utf8" ||
-    name == "console_input" || name == "console_output" || name == "host_sleep" ||
-    (name == "process_run" || name == "process_run_isolated") ||
     name == "path_from_text" || name == "path_from_native" || name == "path_to_text" ||
     name == "path_native_bytes" || name == "path_display" || name == "path_absolute" ||
     name == "path_append" || name == "path_directory" || name == "path_filename" ||
     name == "path_current" || name == "duration_nanoseconds" || name == "duration_ticks" ||
-    name == "duration_from_seconds" || name == "instant_now" || name == "instant_add" ||
+    name == "duration_from_seconds" || name == "instant_add" ||
     name == "instant_difference" || name == "instant_before" ||
     name == "$unit" || name == "nat" || name == "dec" || name == "quotient" ||
     name == "print" || name == "read_line" || name == "read_file" ||
@@ -101,8 +89,7 @@ pub pure is_builtin(name: Str): Bool {
     name == "byte_append" || name == "bytes_concat" || name == "byte_len" ||
     name == "byte_get" || name == "utf8_encode" || name == "utf8_decode" ||
     name == "read_bytes" || name == "write_bytes" || name == "nat_from_str" ||
-    name == "command_args" || name == "environment_has" ||
-    name == "environment_get" || name == "eprint" || name == "process_exit" ||
+    name == "command_args" || name == "eprint" || name == "process_exit" ||
     name == "path_resolve" || name == "path_parent" || name == "path_join" ||
     name == "path_suffix" || name == "path_with_suffix" ||
     name == "path_is_absolute" || name == "file_exists" || name == "run_bytecode" ||
@@ -599,20 +586,9 @@ pub pure resolve_source(source: Str): Str {
 // Shared closed async-service classification for source and bytecode validation.
 pub pure is_async_builtin(name: Str): Bool {
   name == "state_create_async" || name == "state_read_async" || name == "state_update_async" ||
-  native_async(name) || name == "fs_metadata_async" ||
-    name == "fs_read_async" ||
-    name == "fs_write_async" ||
-    name == "fs_list_async" ||
-    name == "fs_remove_file_async" ||
-    name == "fs_remove_directory_async" ||
-    name == "fs_create_directory_async" ||
-    name == "fs_temp_directory_async" ||
-    name == "fs_temp_file_async" ||
-  name == "http_connection_continue" ||
+  native_async(name) || name == "http_connection_continue" ||
   name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" ||
   name == "http_connection_invoke" ||
-  name == "process_run_async" || name == "process_run_isolated_async" || name == "console_input_async" || name == "console_output_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
-    name == "host_arguments_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" || name == "host_exit_async" || name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
+  name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
     name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk"
 }

@@ -20,23 +20,10 @@ pub pure is_impure_builtin(name: Str): Bool {
     name == "tcp_serve" ||
     name == "tcp_service" || name == "tcp_serve_stream" ||
     name == "tcp_server_read_chunk") ||
-    (name == "process_run_async" || name == "process_run_isolated_async" || name == "console_input_async" || name == "console_output_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
-    name == "host_arguments_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" || name == "host_exit_async") || (name == "fs_read" || name == "fs_read_async") ||
-    (name == "fs_write" || name == "fs_write_async") ||
-    (name == "fs_metadata" || name == "fs_metadata_async") ||
-    (name == "fs_list" || name == "fs_list_async") ||
-    (name == "fs_create_directory" || name == "fs_create_directory_async") ||
-    (name == "fs_remove_file" || name == "fs_remove_file_async") ||
-    (name == "fs_remove_directory" || name == "fs_remove_directory_async") ||
-    (native_known(name) || (name == "fs_temp_file" || name == "fs_temp_file_async")) ||
-    (name == "fs_temp_directory" || name == "fs_temp_directory_async") ||
-    name == "console_input" || name == "console_output" || name == "host_sleep" ||
-    (name == "process_run" || name == "process_run_isolated") ||
-    name == "instant_now" || name == "print" || name == "read_line" || name == "read_file" ||
+    (native_known(name)) ||
+    name == "print" || name == "read_line" || name == "read_file" ||
     name == "write_file" || name == "read_bytes" || name == "write_bytes" ||
-    name == "command_args" || name == "environment_has" ||
-    name == "environment_get" || name == "eprint" || name == "process_exit" ||
+    name == "command_args" || name == "eprint" || name == "process_exit" ||
     name == "path_resolve" || name == "file_exists" || name == "run_bytecode" ||
     name == "run_bytecode_args"
 }
@@ -189,18 +176,7 @@ pub pure check_effect_expression(
     CallExpr(name, arguments, type_arguments) => {
       await_call = true
       function: FunctionLookup = function_type(program, name)
-      mut async_call: Bool = (native_async(name) || name == "fs_metadata_async" ||
-    name == "fs_read_async" ||
-    name == "fs_write_async" ||
-    name == "fs_list_async" ||
-    name == "fs_remove_file_async" ||
-    name == "fs_remove_directory_async" ||
-    name == "fs_create_directory_async" ||
-    name == "fs_temp_directory_async" ||
-    name == "fs_temp_file_async" ||
-        name == "process_run_async" || name == "process_run_isolated_async" || name == "console_input_async" || name == "console_output_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
-    name == "host_arguments_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" || name == "host_exit_async" || name == "async_fake_read" ||
+      mut async_call: Bool = (native_async(name) || name == "async_fake_read" ||
         name == "tcp_exchange" || name == "http_transport_exchange" ||
         name == "tcp_serve" ||
         name == "tcp_service" || name == "tcp_serve_stream" ||

@@ -395,7 +395,8 @@ static void streaming_contracts(void)
         server = start_stream(port, options, context);
         release(context);
         fd = connect_client(port);
-        pump(server);
+        /* A connected peer need not be ready at the first nonblocking poll. */
+        drain(server);
         assert(tcp_server_error(server));
         tcp_server_destroy(server);
         close(fd);

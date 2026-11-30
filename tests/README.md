@@ -236,8 +236,12 @@ product smoke; the nightly run checks the complete branch. Documentation and
 workflow routes retain their short checks, and `main` validation is unchanged.
 Superseded PR runs are cancelled.
 
-The nightly workflow checks out the latest `next` branch and runs all five
-clean suite partitions on Linux and macOS plus all seven Linux validation
+The nightly workflow resolves the selected branch once, then checks out that
+immutable commit in every matrix lane. Each lane verifies its checkout against
+the resolver output before running tests. The aggregate fails if resolution or
+any lane fails, is skipped or is cancelled, and reports the pinned source SHA.
+Branch movement during a run cannot mix source revisions. The workflow runs all
+five clean suite partitions on Linux and macOS plus all seven Linux validation
 lanes. It builds and uploads one distribution per platform in the
 `conformance-bytecode` partition; the bootstrap lane retains fixed-point and
 seed-refresh checks without repeating package creation. Manual runs can select

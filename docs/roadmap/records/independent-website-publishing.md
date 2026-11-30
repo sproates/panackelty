@@ -83,6 +83,16 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **API reference consistency, 30 November 2026.** The owner approved removing
+  duplicated standard-library index contracts and correcting the child-page
+  format gaps. Core HTTP references now give the diagnostic and compatibility
+  client signatures together and document Request and ResponseWriter methods.
+  The website maintainer must mirror those references alongside the value-method
+  entries and TCP/HTTP-stream error corrections. These are corrections for the
+  released alpha.16 APIs; no release-pin or runtime change is needed. Website
+  preview review, merge and live verification remain pending. No separate issue
+  was opened for this documentation cleanup. Runtime performance is unaffected.
+
 - **Incremental compilation, alpha.16 candidate.** No live-site change is needed
   for the current alpha.15 claims. After integration and release acceptance,
   the release maintainer can add the opt-in command and its measured limitations

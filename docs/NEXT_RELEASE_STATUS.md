@@ -197,3 +197,13 @@ at 728788f. **80/100 earned**. EQ3 is accepted after all nightly lanes passed at
 main correction merged in PR #776 with focused hosted checks passed. EQ5 has
 improved diagnostics but no reproduced cause. This is separate from completed E1–E9 and GI#577. Existing
 release allocations are unchanged; no release or website publication is included.
+
+## API reference consistency
+
+PR #769 completes the core HTTP client/server reference cleanup. The diagnostic
+and compatibility client contracts are documented together, with complete Request
+and ResponseWriter method entries. These describe the released alpha.16 APIs;
+no executable examples, public contracts or release pins change. Focused source,
+documentation and link checks passed. Website PR #89 already published the
+matching corrections at `86ed3b7`, with deployed-byte and provenance checks passed.
+No further website follow-up or separate issue remains for this cleanup.

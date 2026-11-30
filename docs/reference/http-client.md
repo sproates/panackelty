@@ -4,7 +4,7 @@
 advance notice. This reference follows the latest release; earlier alpha versions
 aren't maintained. Versioned documentation starts with the first non-alpha release.
 
-Use `http/client` to make HTTP or HTTPS GET requests from a native Panackelty
+Use `http/client/async` to make HTTP or HTTPS GET requests from a native Panackelty
 program. The client checks TLS certificates and hostnames, limits response sizes
 and returns errors as values. It isn't available in the browser playground.
 
@@ -13,30 +13,44 @@ For incoming requests, see the [Server Reference](http-server.md) and
 
 ## Diagnostic async client
 
-The package also exports `http/client/async`. Its `get` and
-`get_with_limits` return `Result[Response,HttpClientError]`, retaining the
-existing HTTP category plus optional transport details and scheme/host/port
-context. This includes detailed TLS failures. The released `http/client`
-contract documented below remains available. See the
-[stdlib reference](STANDARD_LIBRARY.md#streams-and-owned-resources)
-and [migration guide](../guides/STDLIB_MIGRATION.md), or run the complete
-[diagnostic client example](../../examples/network/http_diagnostic_client/README.md).
+Use `http/client/async` when you need diagnostic errors, including available
+transport and TLS details. Both imports are async clients and share the
+request, response and limit contracts below. They differ in their error type;
+see [HttpClientError](#alpha16-detailed-errors).
 
 ## Import and dependency
 
 ```panack
-import http/client as client
+import http/client/async as client
 ```
+
+The compatibility import is `import http/client as client`. It returns
+`HttpError` directly instead of `HttpClientError`.
 
 Add an `http` dependency pointing to the release package's `packages/http`
 directory. Dependency paths are relative to your application's `panack.json`.
-The client re-exports `Header`, `Response` and `HttpError` from `http/types`.
+Both imports re-export `Header`, `Response` and `HttpError` from `http/types`.
+The diagnostic import also exports `HttpClientError`.
 
 ## get
 
 ```panack
+async get(url: Str): Result[Response,HttpClientError]
+```
+
+With the compatibility `http/client` import:
+
+```panack
 async get(url: Str): Result[Response,HttpError]
 ```
+
+**Parameters**
+
+- `url: Str`: a supported absolute HTTP or HTTPS URL.
+
+**Returns:** `Result[Response,HttpClientError]` with the diagnostic import, or
+`Result[Response,HttpError]` with the compatibility import. `Ok` contains the
+complete bounded response.
 
 Send one GET request and wait for the response. Call it with `await` from an
 async function. `url` must be a supported absolute HTTP or HTTPS URL.
@@ -44,17 +58,35 @@ async function. `url` must be a supported absolute HTTP or HTTPS URL.
 The default timeout is 10 seconds, with up to 64 KiB of response headers and
 1 MiB of response body. A valid response returns `Ok(Response)`, including HTTP
 errors such as 404 or 500. Check `response.status` to decide what those mean for
-your application. Network, URL and protocol failures return `Error(HttpError)`.
+your application.
+
+**Errors:** Network, URL and protocol failures return `Error`. The diagnostic
+client wraps the [HttpError](#httperror) category in `HttpClientError`; the
+compatibility client returns that category directly.
 
 ## get_with_limits
+
+```panack
+async get_with_limits(url: Str, limits: ClientLimits): Result[Response,HttpClientError]
+```
+
+With the compatibility `http/client` import:
 
 ```panack
 async get_with_limits(url: Str, limits: ClientLimits): Result[Response,HttpError]
 ```
 
+**Parameters**
+
+- `url: Str`: a supported absolute HTTP or HTTPS URL.
+- `limits: ClientLimits`: timeout, response-header and response-body bounds.
+
+**Returns:** The same result and error types as [get](#get), using the supplied
+limits. `Ok` contains the complete bounded response.
+
 Make the same GET request with your own timeout and response limits. All three
 limits must be positive and within the maximum values below; otherwise the call
-returns `Error(InvalidLimits())` before making a request.
+returns the `InvalidLimits` category before making a request.
 
 ```panack
 client.ClientLimits(5000, 16384, 65536)
@@ -62,7 +94,9 @@ client.ClientLimits(5000, 16384, 65536)
 
 This allows five seconds, 16 KiB of headers and 64 KiB of body data. The timeout
 covers the transport operation, including DNS, connection, TLS and data transfer.
-A limit or timeout failure returns an error rather than a partial response.
+
+**Errors:** The same categories as [get](#get), including `InvalidLimits`,
+`Timeout` and `LimitExceeded`. A failure returns no partial response.
 
 ## ClientLimits
 
@@ -172,6 +206,9 @@ shared enum doesn't promise that cancelling a task returns a normal result.
 
 ## Try a complete client
 
+This example uses the compatibility import. The diagnostic import accepts the
+same calls; its richer error value can be rendered with `problem.render()`.
+
 Start the server from the [playbook](../guides/HTTP_PLAYBOOK.md#your-first-server).
 Create a directory called `http-client-example` beside your extracted `panackelty`
 directory, then save this as `http-client-example/src/main.panack`:
@@ -228,9 +265,36 @@ custom limits, replace `client.get(...)` with
 
 ## Alpha.16: detailed errors
 
-`import http/client/async as http` selects the diagnostic client. `get` and
-`get_with_limits` retain ClientLimits and Response but return HttpClientError.
-Inspect `kind` for the existing HttpError category, `transport` for optional
-HttpStreamError and `endpoint` for optional scheme/host/port. `render()` explains
-the failure including available TLS details. This import was added in alpha.16.
-The original `http/client` and blocking `http/stream` remain compatible.
+### HttpClientError
+
+```panack
+record HttpClientError {
+  kind: HttpError,
+  transport: Option[HttpStreamError],
+  endpoint: Option[Str]
+}
+```
+
+- `kind`: the [HttpError](#httperror) category for control flow.
+- `transport`: the underlying transport failure when one is available, including
+  TLS details. URL, limit and protocol errors may have no transport error.
+- `endpoint`: the scheme, host and port as text when the URL was parsed and a
+  request attempted. It excludes the request path and query.
+
+### HttpClientError.render()
+
+```panack
+pure render(): Str
+```
+
+**Parameters**
+
+None.
+
+**Returns:** `Str`, a human-readable explanation with available endpoint and transport details.
+
+Pure. Match `kind` for control flow; do not parse the rendered wording.
+
+The diagnostic import was added in alpha.16. The original `http/client` and
+blocking `http/stream` remain compatible. Try the complete
+[diagnostic client example](../../examples/network/http_diagnostic_client/README.md).

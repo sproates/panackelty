@@ -17,6 +17,7 @@ report() {
     printf 'The stable `test` and `Package (…)` checks are policy gates. A green gate does not mean every suite or package build ran.\n\n'
     case "${CI_REPORT_KIND-check}" in
         nightly)
+            printf 'Pinned source revision: `%s`\n\n' "${NIGHTLY_SOURCE_SHA-unavailable}"
             printf 'Selected route: **nightly full validation**. Results below aggregate all matrix lanes; inspect individual jobs for failures.\n\n'
             printf '| Work | Evidence |\n| --- | --- |\n'
             row 'Linux compiler/runtime/bootstrap, sanitizers and native coverage' "${CI_VALIDATION_RESULT-}" 'Not run: expected nightly validation'

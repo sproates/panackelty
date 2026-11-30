@@ -193,6 +193,7 @@ failure (20). EQ1/EQ2 are accepted after PR #771, full local validation (826s),
 native sanitizer/allocation-failure checks and integration runs 46505446614 and
 46505446798 at f317133. EQ4 is accepted after PR #772, full local validation
 (842s), artifact/diagnostic parity, coverage audit and integration run 46508477394
-at 728788f. **70/100 earned**. EQ3 is PR #770 awaiting main approval; EQ5 has
+at 728788f. **70/100 earned**. EQ3 merged to main in PR #770 and awaits
+nightly acceptance. EQ5 has
 improved diagnostics but no reproduced cause. This is separate from completed E1–E9 and GI#577. Existing
 release allocations are unchanged; no release or website publication is included.

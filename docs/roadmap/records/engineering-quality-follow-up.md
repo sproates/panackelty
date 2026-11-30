@@ -11,7 +11,7 @@ No new GitHub issue has been created for this programme.
 | --- | --- | --- | ---: | ---: | ---: |
 | EQ1 | [RM#176: Deep-value equality](#rm-176) | Accepted | 20 | 100% | 20 |
 | EQ2 | [RM#177: Verifier scaling](#rm-177) | Accepted | 20 | 100% | 20 |
-| EQ3 | [RM#178: Consistent nightly source](#rm-178) | PR #770; approval pending | 10 | 0% | 0 |
+| EQ3 | [RM#178: Consistent nightly source](#rm-178) | Integrated; nightly acceptance pending | 10 | 0% | 0 |
 | EQ4 | [RM#179: Body-checker modularity](#rm-179) | Accepted | 30 | 100% | 30 |
 | EQ5 | [RM#180: macOS launch failure](#rm-180) | In progress | 20 | 0% | 0 |
 | **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **70** |
@@ -120,10 +120,14 @@ The explanation proof fixture now preserves native error numbers and tests both
 zero and nonzero codes. The original nightly cause remains unconfirmed; retain
 the next hosted failure evidence before selecting a further runtime repair.
 
-EQ3 is [PR #770](https://github.com/sproates/panackelty/pull/770), targeting
-`main` because scheduled workflow definitions run there. Local workflow checks
-passed; hosted validation, owner approval, integration and nightly acceptance
-remain. Development publication deliberately started no CI.
+EQ3: [PR #770](https://github.com/sproates/panackelty/pull/770) merged to
+`main` as `6dd8693` with owner approval. Focused hosted
+[Check](https://github.com/sproates/panackelty/actions/runs/46509734807), pinned-action
+and Linux/macOS artifact contracts passed at `930a1ea`; local workflow and
+documentation checks also passed. The same workflow change is integrated into
+`next` with this record. A successful scheduled nightly run demonstrating source
+agreement remains required for acceptance. No full nightly was manually started
+as part of the approved focused checks; EQ3 retains zero earned credit.
 
 EQ4 has an integrated implementation with type, evidence, domain and checked-call
 owners. All 186 original declarations are preserved apart from visibility and

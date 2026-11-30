@@ -95,7 +95,7 @@ remain unscheduled/deferred in the website backlog.
   [46495115549](https://github.com/sproates/panackelty-website/actions/runs/46495115549)
   reused successful PR validation and passed deployed-byte/provenance checks;
   the live index was also verified in a browser. The website follow-up is complete.
-  Core documentation integration remains in PR #769. No separate issue was
+  Core documentation integration completes with PR #769. No separate issue was
   opened for this cleanup. Runtime performance is unaffected.
 
 - **Incremental compilation, alpha.16 candidate.** No live-site change is needed

@@ -957,3 +957,13 @@ The seed grows by 12,799 bytes, from 1,467,165 to 1,479,964 bytes. Baseline and
 candidate compilers produce identical artifacts from the same compiler source.
 All 661 contract assertions, 2,314 binding assertions and native artifact oracles
 pass. The migration record owns final local and hosted acceptance.
+
+[PR #765](https://github.com/sproates/panackelty/pull/765) merged as
+`f2279875996b9299c4dd6506515a6fc9816e60db`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46472271430)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46472266588) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46472266242)
+also passed for that revision. No acceptance remains for this batch. GI#577 stays
+open for assessment of specialised type/ownership duplication and semantic
+compiler rules.

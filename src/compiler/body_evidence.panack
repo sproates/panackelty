@@ -1,0 +1,219 @@
+pub import project/src/compiler/body_model::{BoundBody, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody}
+import project/src/compiler/body_model::{BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty}
+pub import project/src/compiler/checker::{SubtractionEvidence}
+
+// Read-only diagnostic evidence visitors. Enter nested bodies without changing checking decisions.
+
+pub pure body_evidence_children(body: BoundBody): [BoundBody] {
+  match body.node {
+    BodyLiteral(value0) => body.children,
+    BodyInterpolation(value0) => body.children,
+    BodyLocalUse(value0, value1) => body.children,
+    BodyFunction(value0) => body.children,
+    BodyCall(value0, value1, value2) => body.children,
+    BodyArray() => body.children,
+    BodyUnary(value0) => body.children,
+    BodyBinary(value0) => body.children,
+    BodyField(value0) => body.children,
+    BodyIndex() => body.children,
+    BodyIf(value0) => body.children,
+    BodyBlock(value0, value1, value2) => body.children,
+    BodyMatch(value0, value1, value2) => body.children,
+    BodyBinding(value0, value1, value2, value3, value4) => body.children,
+    BodyAssignment(value0, value1) => body.children,
+    BodyWhile() => body.children,
+    BodyFor(value0) => body.children,
+    BodyEmpty() => body.children,
+    BodyAnonymousFunction(anonymous) => body.children.append(anonymous.body)
+  }
+}
+
+pub pure body_call_argument_evidence(body: BoundBody): [CallArgumentEvidence] {
+  mut entries: [CallArgumentEvidence] = []
+  match body.node {
+    BodyCall(target, types, call_arguments) => {
+      entries = entries.concat(call_arguments)
+    },
+    BodyBinding(local, type, mutable, inferred, type_evidence) => {},
+    BodyLiteral(value) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(local, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(name) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyAssignment(local, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+  }
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_call_argument_evidence(child))
+  }
+  entries
+}
+
+pub pure body_direct_call_argument_metadata(body: BoundBody): [CallArgumentEvidence] {
+  match body.node {
+    BodyCall(target, types, call_arguments) => call_arguments,
+    BodyBinding(local, type, mutable, inferred, type_evidence) => [],
+    BodyLiteral(value) => [],
+    BodyInterpolation(parts) => [],
+    BodyLocalUse(local, captured_domain) => [],
+    BodyFunction(binding) => [],
+    BodyAnonymousFunction(anonymous) => [],
+    BodyArray() => [],
+    BodyUnary(operator) => [],
+    BodyBinary(operator) => [],
+    BodyField(name) => [],
+    BodyIndex() => [],
+    BodyIf(has_else) => [],
+    BodyBlock(has_tail, original_span, statement_spans) => [],
+    BodyMatch(targets, bindings, spans) => [],
+    BodyAssignment(local, assignment_evidence) => [],
+    BodyWhile() => [],
+    BodyFor(local) => [],
+    BodyEmpty() => []
+  }
+}
+
+pub pure body_binding_type_evidence(body: BoundBody): [BindingTypeEvidence] {
+  mut entries: [BindingTypeEvidence] = []
+  match body.node {
+    BodyBinding(local, type, mutable, inferred, type_evidence) => match type_evidence {
+      None() => {},
+      Some(evidence) => { entries = entries.append(evidence) }
+    },
+    BodyCall(target, types, call_arguments) => {},
+    BodyLiteral(value) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(local, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(name) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyAssignment(local, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+  }
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_binding_type_evidence(child))
+  }
+  entries
+}
+
+pub pure body_assignment_type_evidence(body: BoundBody): [AssignmentTypeEvidence] {
+  mut entries: [AssignmentTypeEvidence] = []
+  match body.node {
+    BodyAssignment(local, assignment_evidence) => match assignment_evidence {
+      None() => {},
+      Some(evidence) => { entries = entries.append(evidence) }
+    },
+    BodyBinding(local, type, mutable, inferred, type_evidence) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyLiteral(value) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(local, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(name) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+  }
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_assignment_type_evidence(child))
+  }
+  entries
+}
+
+pub pure body_type_join_evidence(body: BoundBody): [TypeJoinEvidence] {
+  mut entries: [TypeJoinEvidence] = body.type_joins
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_type_join_evidence(child))
+  }
+  entries
+}
+
+pub pure body_collection_callback_evidence(body: BoundBody): [CollectionCallbackEvidence] {
+  mut entries: [CollectionCallbackEvidence] = body.callback_contracts
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_collection_callback_evidence(child))
+  }
+  entries
+}
+
+pub pure body_operator_type_evidence(body: BoundBody): [OperatorTypeEvidence] {
+  mut entries: [OperatorTypeEvidence] = body.operator_checks
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_operator_type_evidence(child))
+  }
+  entries
+}
+
+pub pure body_type_check_evidence(body: BoundBody): [BodyTypeCheckEvidence] {
+  mut entries: [BodyTypeCheckEvidence] = body.type_checks
+  for child in body_evidence_children(body) {
+    entries = entries.concat(body_type_check_evidence(child))
+  }
+  entries
+}
+
+pub pure body_subtraction_evidence_entries(body: BoundBody): [SubtractionEvidence] {
+  mut result: [SubtractionEvidence] = []
+  for child in body_evidence_children(body) { result = result.concat(body_subtraction_evidence_entries(child)) }
+  for check in body.operator_checks {
+    match check.subtraction { None() => {}, Some(entry) => { result = result.append(entry) } }
+  }
+  result
+}
+
+pub pure body_anonymous_functions(body: BoundBody): [BoundFunctionBody] {
+  mut functions: [BoundFunctionBody] = []
+  match body.node {
+    BodyAnonymousFunction(anonymous) => {
+      functions = functions.append(anonymous)
+      functions = functions.concat(body_anonymous_functions(anonymous.body))
+    },
+    BodyLiteral(value) => {}, BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, domain) => {}, BodyFunction(binding) => {},
+    BodyCall(target, types, evidence) => {}, BodyArray() => {},
+    BodyUnary(operator) => {}, BodyBinary(operator) => {}, BodyField(name) => {},
+    BodyIndex() => {}, BodyIf(has_else) => {}, BodyBlock(tail, span, spans) => {},
+    BodyMatch(targets, locals, spans) => {}, BodyBinding(identity, type, mutable, inferred, evidence) => {},
+    BodyAssignment(identity, evidence) => {}, BodyWhile() => {}, BodyFor(identity) => {}, BodyEmpty() => {}
+  }
+  for child in body.children {
+    functions = functions.concat(body_anonymous_functions(child))
+  }
+  functions
+}
+
+pub pure body_functions_with_anonymous(functions: [BoundFunctionBody]): [BoundFunctionBody] {
+  mut result: [BoundFunctionBody] = []
+  for function in functions {
+    result = result.append(function)
+    result = result.concat(body_anonymous_functions(function.body))
+  }
+  result
+}

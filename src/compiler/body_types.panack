@@ -1,0 +1,412 @@
+import project/src/compiler/intrinsic_contracts::{body_result, body_failure}
+pub import project/src/compiler/body_model::{BodyContext, BodyResult, BodySolution}
+import project/src/compiler/body_model::{BodyNode.BodyEmpty}
+import project/src/compiler/module_signatures::{signature_declaration, substitute_signature_type}
+import project/src/compiler/module_bindings::{ModulePackageIdentity.ToolchainModulePackage}
+import project/src/compiler/parser::{TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration}
+import project/src/compiler/checker::{render_type}
+pub import project/src/compiler/module_signatures::{SignatureType, ModuleSignature}
+import project/src/compiler/module_signatures::{SignatureEffect.SignaturePure, SignatureEffect.SignatureOrdinary, SignatureEffect.SignatureAsync, SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal, SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable, SignatureTypeIdentity.SignatureHole}
+pub import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity}
+pub import project/src/compiler/types::{SourceSpan}
+
+// Shared signature, compatibility and resource-type rules. No body binding or flow analysis.
+
+pub pure body_core_type(name: Str): Option[SignatureType] {
+  Some(SignatureType(SignatureCore(name), []))
+}
+
+pub pure body_signature(
+  signatures: [ModuleSignature],
+  identity: DeclarationIdentity
+): Option[ModuleSignature] {
+  mut found: Option[ModuleSignature] = None()
+
+  for signature in signatures {
+    if signature.binding.identity == identity {
+      found = Some(signature)
+    }
+  }
+
+  found
+}
+
+pub pure body_type_text(type: SignatureType): Str {
+  head: Str = match type.identity {
+    SignatureCore(name) => name,
+    SignatureNominal(identity) => identity.module.path + ":" + identity.name,
+    SignatureHole(owner, path, index) => "unresolved type",
+    SignatureParameter(owner, index) => owner.module.path + ":" + owner.name + " parameter ${index}",
+    SignatureCallable(effect) => match effect {
+      SignaturePure() => "PureFn",
+      SignatureOrdinary() => "Fn",
+      SignatureAsync() => "AsyncFn"
+    }
+  }
+  mut arguments: [Str] = []
+
+  for argument in type.arguments {
+    arguments = arguments.append(body_type_text(argument))
+  }
+  if arguments.len() == 0 {
+    head
+  } else {
+    render_type(head, arguments)
+  }
+}
+
+// Guarded nominal conversions need proof evidence from the shared checker.
+// Resolving a declaration here only identifies that boundary; it cannot prove it.
+pub pure body_is_guarded(context: BodyContext, type: SignatureType): Bool {
+  mut guarded: Bool = false
+
+  match type.identity {
+    SignatureNominal(identity) => match signature_declaration(context.modules, identity) {
+      Error(message) => {},
+      Ok(declaration) => match declaration {
+        TypeDeclaration(name, base, guard_name, guard) => {
+          guarded = true
+        },
+        ImportDeclaration(path) => {},
+        RecordDeclaration(name, types, fields) => {},
+        EnumDeclaration(name, types, variants) => {},
+        FunctionDeclaration(name, values, result, pure_flag, async_flag, body, types) => {}
+      }
+    },
+    SignatureCore(name) => {},
+    SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {},
+    SignatureHole(owner, path, index) => {}
+  }
+  guarded
+}
+
+// Fact keys are derived from the structural binder path, never the spelling.
+// The context is scoped to one function, so the path uniquely identifies a local.
+pure body_is_callable(type: SignatureType): Bool {
+  match type.identity {
+    SignatureCallable(effect) => true,
+    SignatureCore(name) => false,
+    SignatureNominal(identity) => false,
+    SignatureParameter(owner, index) => false,
+    SignatureHole(owner, path, index) => false
+  }
+}
+
+// An incompatible argument dominates a deferred one. Keep examining all slots
+// so that missing evidence cannot conceal a known contradiction.
+pure body_argument_compatibility(
+  context: BodyContext,
+  actual: [SignatureType],
+  expected: [SignatureType]
+): Option[Bool] {
+  mut compatible: Bool = true
+  mut deferred: Bool = false
+  mut index: Nat = 0
+
+  for argument in actual {
+    match body_compatibility(context, argument, expected[index]) {
+      None() => {
+        deferred = true
+      },
+      Some(valid) => {
+        compatible = compatible && valid
+      }
+    }
+    index = index + 1
+  }
+  if !compatible {
+    Some(false)
+  } else {
+    if deferred {
+      None()
+    } else {
+      Some(true)
+    }
+  }
+}
+
+pure body_concrete_compatibility(
+  context: BodyContext,
+  actual: SignatureType,
+  expected: SignatureType
+): Option[Bool] {
+  if body_is_guarded(context, actual) || body_is_guarded(context, expected) {
+    None()
+  } else {
+    if body_is_callable(actual) || body_is_callable(expected) {
+      // Only pure-to-ordinary coercion is supported, with identical slots.
+      Some(actual.identity == SignatureCallable(SignaturePure()) &&
+        expected.identity == SignatureCallable(SignatureOrdinary()) &&
+        actual.arguments == expected.arguments)
+    } else {
+      if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() {
+        Some(false)
+      } else {
+        body_argument_compatibility(context, actual.arguments, expected.arguments)
+      }
+    }
+  }
+}
+
+// Missing expression evidence has a distinct hole tag. It admits constraints
+// for later solving, but never turns Void into a storable value.
+pub pure body_compatibility(
+  context: BodyContext,
+  actual: SignatureType,
+  expected: SignatureType
+): Option[Bool] {
+  if body_is_hole(actual) || body_is_hole(expected) {
+    void_type: SignatureType = SignatureType(SignatureCore("Void"), [])
+    Some(actual != void_type && expected != void_type)
+  } else {
+    if actual == expected ||
+      (actual == SignatureType(SignatureCore("Nat"), []) &&
+      expected == SignatureType(SignatureCore("Int"), [])) {
+      Some(true)
+    } else {
+      body_concrete_compatibility(context, actual, expected)
+    }
+  }
+}
+
+pub pure body_require(
+  context: BodyContext,
+  actual: Option[SignatureType],
+  expected: SignatureType,
+  label: Str,
+  span: SourceSpan
+): BodyResult {
+  mut result: BodyResult = body_result(BodyEmpty(), span, [], None())
+
+  match actual {
+    None() => {
+      result = BodyResult(result.body, [], [span])
+    },
+    Some(type) => match body_compatibility(context, type, expected) {
+      None() => {
+        result = BodyResult(result.body, [], [span])
+      },
+      Some(valid) => {
+        if !valid {
+          result = body_failure(
+            label + " is " + body_type_text(type) + ", expected " + body_type_text(expected),
+            span
+          )
+        }
+      }
+    }
+  }
+
+  result
+}
+
+pub pure anonymous_resource_type(context: BodyContext, type: SignatureType,
+  visited: [DeclarationIdentity]): Bool {
+  mut restricted: Bool = false
+  match type.identity {
+    SignatureCore(name) => {
+      restricted = name == "HttpServerState" || name == "HttpResponseState" ||
+        name == "HttpConnectionState" || name == "DirectoryStage" || name == "HttpStream" ||
+        name == "Sha256Context" || name == "GzipDecoder" || name == "Task" || name == "Void"
+      for argument in type.arguments {
+        restricted = restricted || anonymous_resource_type(context, argument, visited)
+      }
+    },
+    SignatureNominal(identity) => {
+      mut seen: Bool = false
+      for previous in visited { seen = seen || previous == identity }
+      if !seen {
+        match body_signature(context.signatures, identity) {
+          None() => {},
+          Some(signature) => {
+            for slot in signature.slots {
+              match substitute_signature_type(slot.type, identity, type.arguments) {
+                Error(message) => {},
+                Ok(field) => {
+                  restricted = restricted || anonymous_resource_type(context, field, visited.append(identity))
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    // A callable may accept a resource without retaining it. Its actual
+    // environment is checked when the callable is constructed by the VM.
+    SignatureCallable(effect) => {}, SignatureParameter(owner, index) => {},
+    SignatureHole(owner, path, index) => {}
+  }
+  restricted
+}
+
+pub pure body_scalar(value: SignatureType): Str {
+  match value.identity {
+    SignatureCore(name) => if value.arguments.len() == 0 {
+      name
+    } else {
+      ""
+    },
+    SignatureNominal(identity) => "",
+    SignatureParameter(owner, index) => "",
+    SignatureCallable(effect) => "",
+    SignatureHole(owner, path, index) => ""
+  }
+}
+
+pub pure body_join(
+  context: BodyContext,
+  left: SignatureType,
+  right: SignatureType
+): Result[Option[SignatureType], Str] {
+  if left == right {
+    Ok(Some(left))
+  } else {
+    if body_is_hole(left) {
+      Ok(Some(right))
+    } else {
+      if body_is_hole(right) {
+        Ok(Some(left))
+      } else {
+        if left.identity == right.identity &&
+          left.arguments.len() > 0 &&
+          left.arguments.len() == right.arguments.len() &&
+          !body_callable(left) {
+          mut joined: [SignatureType] = []
+          mut failure: Option[Str] = None()
+          mut deferred: Bool = false
+          mut index: Nat = 0
+          for argument in left.arguments {
+            match body_join(context, argument, right.arguments[index]) {
+              Error(message) => {
+                failure = Some(message)
+              },
+              Ok(optional) => match optional {
+                None() => {
+                  deferred = true
+                },
+                Some(type) => {
+                  joined = joined.append(type)
+                }
+              }
+            }
+            index = index + 1
+          }
+          match failure {
+            Some(message) => Error(message),
+            None() => if deferred {
+              Ok(None())
+            } else {
+              Ok(Some(SignatureType(left.identity, joined)))
+            }
+          }
+        } else {
+          match body_compatibility(context, left, right) {
+            None() => Ok(None()),
+            Some(forward) => if forward {
+              Ok(Some(right))
+            } else {
+              match body_compatibility(context, right, left) {
+                None() => Ok(None()),
+                Some(backward) => if backward {
+                  Ok(Some(left))
+                } else {
+                  a: Str = body_scalar(left)
+                  b: Str = body_scalar(right)
+                  // Do not inherit the legacy Rat/integer join's loss of rational identity.
+                  rational_join: Bool = (a == "Rat" &&
+                    (b == "Nat" ||
+                    b == "Int")) ||
+                    (b == "Rat" &&
+                    (a == "Nat" ||
+                    a == "Int"))
+                  if rational_join {
+                    Ok(None())
+                  } else {
+                    Error("incompatible types " + body_type_text(left) + " and " + body_type_text(right))
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub pure body_is_hole(type: SignatureType): Bool {
+  match type.identity {
+    SignatureHole(owner, path, index) => true,
+    SignatureCore(name) => false,
+    SignatureNominal(identity) => false,
+    SignatureParameter(owner, index) => false,
+    SignatureCallable(effect) => false
+  }
+}
+
+pub pure body_callable(type: SignatureType): Bool {
+  match type.identity {
+    SignatureCallable(effect) => true,
+    SignatureHole(owner, path, index) => false,
+    SignatureCore(name) => false,
+    SignatureNominal(identity) => false,
+    SignatureParameter(owner, index) => false
+  }
+}
+
+pub pure body_solutions(actual: SignatureType, expected: SignatureType): [BodySolution] {
+  mut solutions: [BodySolution] = []
+
+  if body_is_hole(actual) {
+    if actual != expected {
+      solutions = [BodySolution(actual.identity, expected)]
+    }
+  } else {
+    if actual.identity == expected.identity && actual.arguments.len() == expected.arguments.len() {
+      mut index: Nat = 0
+      for argument in actual.arguments {
+        solutions = solutions.concat(body_solutions(argument, expected.arguments[index]))
+        index = index + 1
+      }
+    }
+  }
+  solutions
+}
+
+pub pure body_core_owner(name: Str): DeclarationIdentity {
+  DeclarationIdentity(ModuleIdentity(ToolchainModulePackage(), "core.panack"), name)
+}
+
+pub pure body_state_restricted(context: BodyContext, type: SignatureType,
+  visited: [DeclarationIdentity], resources: Bool): Bool {
+  mut restricted = resources && anonymous_resource_type(context, type, [])
+  match type.identity {
+    SignatureCallable(effect) => { restricted = true },
+    SignatureCore(name) => { restricted = restricted || name == "State" },
+    SignatureNominal(identity) => {
+      mut seen = false
+      for prior in visited { seen = seen || prior == identity }
+      if !seen {
+        match body_signature(context.signatures, identity) {
+          None() => {},
+          Some(signature) => {
+            for slot in signature.slots {
+              match substitute_signature_type(slot.type, identity, type.arguments) {
+                Error(message) => {},
+                Ok(field) => {
+                  restricted = restricted || body_state_restricted(context, field, visited.append(identity), resources)
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    SignatureParameter(owner, index) => {}, SignatureHole(owner, path, index) => {}
+  }
+  for argument in type.arguments {
+    restricted = restricted || body_state_restricted(context, argument, visited, resources)
+  }
+  restricted
+}

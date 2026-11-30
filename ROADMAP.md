@@ -198,7 +198,7 @@ unchanged; this is not an alpha.17 release or website promotion.
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts (GI#577). All 209 registry rows accepted; final ownership cleanup locally validated for alpha.17.**
+**RM#174: Native-interface contracts (GI#577). Done for alpha.17: all 209 registry rows and specialised wrapper grants accepted.**
 The owner selected this engineering follow-up on 29 November after E1–E9.
 The [inventory and proposed migration](docs/roadmap/records/native-contract-inventory.md)
 trace HTTP streaming across compiler declarations, the VM registry and lifecycle
@@ -235,9 +235,14 @@ check passed in [46472271430](https://github.com/sproates/panackelty/actions/run
 
 The final cleanup shares all 39 specialised wrapper grants and eight argument-count
 tables. The inventory records the retained semantic boundary. Full local validation
-passed in 930 seconds; hosted acceptance remains pending before GI#577 closes.
+passed in 930 seconds. All 17 hosted Linux/macOS jobs and the aggregate gate passed
+in [46482879455](https://github.com/sproates/panackelty/actions/runs/46482879455),
+alongside Check and bounded bytecode fuzzing for PR #767.
 
-GI#577 stays open. RM#163 install/run usability remains planned. The completed
+**Done:** GI#577 is complete, with no acceptance remaining. Comparable fixed host
+operations now extend one shared declaration and their runtime implementation.
+Specialised type, callback/capture and runtime resource semantics remain explicit.
+RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.
 
 **Next available roadmap identifier: RM#175.**

@@ -968,7 +968,7 @@ also passed for that revision. No acceptance remains for this batch. GI#577 stay
 open for assessment of specialised type/ownership duplication and semantic
 compiler rules.
 
-## Final native-contract cleanup locally validated, 30 November 2026
+## Final native-contract cleanup accepted, 30 November 2026
 
 The GI#577 closure assessment identifies 39 remaining specialised wrapper grants
 and eight argument-count tables. These now use shared metadata, with toolchain
@@ -976,4 +976,25 @@ identity preserved and no changes to specialised type/callback/resource checks.
 The [assessment](../roadmap/records/native-contract-inventory.md) records the retained semantic boundary. Full local validation passed in 930 seconds, with 749 contract assertions and
 3,991 module-binding assertions. Coverage retains 107 files, 79 sessions and 122
 executions, with no new executable exclusions; all 88 integrity regressions pass.
-Hosted integration acceptance remains pending; GI#577 is still open.
+Final hosted integration acceptance passed; GI#577 is complete.
+
+[PR #767](https://github.com/sproates/panackelty/pull/767) merged as
+`a27d9b4d9448a21a4394707b9902684aedc55af2`.
+[Final integration acceptance](https://github.com/sproates/panackelty/actions/runs/46482879455)
+passed all 17 Linux/macOS execution jobs and the aggregate gate.
+[Check](https://github.com/sproates/panackelty/actions/runs/46482874238) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46482886913)
+also passed for that revision. The compiler logs confirm the exact merged source,
+749 contract assertions, extension execution and stale/dispatch mutation rejection.
+
+The first matrix attempt timed out in the macOS source-mode CLI proof fixture
+(120-second aggregate limit); compilation and saved-bytecode cases passed.
+The focused local repeat and the unchanged-code hosted rerun passed. The precise
+reason for the initial timeout remains unconfirmed; no timeout was relaxed.
+
+GI#577 is complete for the assessed native-contract scope. All 209 VM registry
+rows, 127 fixed signatures and specialised wrapper grants consume shared
+declarations. Generic inference, callback/capture safety and runtime resource
+checks remain deliberate semantic implementations, as documented in the closure
+assessment. No acceptance remains. This does not publish alpha.17 or extend the
+completed E1–E9 programme, which remains 100/100.

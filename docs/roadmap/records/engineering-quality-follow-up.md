@@ -9,12 +9,12 @@ No new GitHub issue has been created for this programme.
 
 | Stage | Roadmap outcome | State | Weight | Completion | Earned |
 | --- | --- | --- | ---: | ---: | ---: |
-| EQ1 | [RM#176: Deep-value equality](#rm-176) | Validated; integration pending | 20 | 0% | 0 |
-| EQ2 | [RM#177: Verifier scaling](#rm-177) | Validated; integration pending | 20 | 0% | 0 |
+| EQ1 | [RM#176: Deep-value equality](#rm-176) | Accepted | 20 | 100% | 20 |
+| EQ2 | [RM#177: Verifier scaling](#rm-177) | Accepted | 20 | 100% | 20 |
 | EQ3 | [RM#178: Consistent nightly source](#rm-178) | PR #770; approval pending | 10 | 0% | 0 |
-| EQ4 | [RM#179: Body-checker modularity](#rm-179) | Implementation; preflight passed | 30 | 0% | 0 |
+| EQ4 | [RM#179: Body-checker modularity](#rm-179) | Validated; integration pending | 30 | 0% | 0 |
 | EQ5 | [RM#180: macOS launch failure](#rm-180) | In progress | 20 | 0% | 0 |
-| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **0** |
+| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **40** |
 
 Weights reflect implementation, regression, integration and acceptance effort;
 modularity and the unexplained launch failure have the greatest uncertainty.
@@ -28,9 +28,10 @@ No retries, timeout relaxation or test removal may substitute for a repair.
 
 <a id="rm-176"></a>
 
-Verified bytecode constructing 30,000 nested arrays and comparing the value with
-itself crashes on a 512 KiB pthread stack. Depth 100 passes. Rendering and cleanup
-are iterative; equality still recursively traverses collections and named values.
+At baseline f104083, verified bytecode constructing 30,000 nested arrays and
+comparing the value with itself crashed on a 512 KiB pthread stack. Depth 100
+passed. Rendering and cleanup were iterative; equality still recursed through
+collections and named values. PR #771 removes that recursion.
 
 Replace recursive equality with a stack-safe implementation preserving existing
 semantics. Cover shared and separately constructed values, equality and inequality,
@@ -94,11 +95,11 @@ improvement or an unchanged-code rerun alone leaves this item open.
 
 ## First product batch evidence
 
-EQ1/EQ2 and the EQ5 diagnostic improvement are locally validated. `make check`
+[PR #771](https://github.com/sproates/panackelty/pull/771) merged EQ1/EQ2 and the EQ5 diagnostic improvement. `make check`
 passed in 826 seconds, including unit, functional, bootstrap, package and release
 smoke checks. Native AddressSanitizer/UndefinedBehaviorSanitizer module and fault
 suites passed; 2,465 allocation failures were checked. Focused source, compilation
-and saved-bytecode regressions passed. Integration acceptance is still pending.
+and saved-bytecode regressions passed. Integration acceptance passed at `f317133`: [Check](https://github.com/sproates/panackelty/actions/runs/46505446614) and [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46505446798). These are next integration gates, not full hosted Linux/macOS matrices. EQ1/RM#176 and EQ2/RM#177 are complete; 40/100 is accepted.
 
 Equality uses an explicit borrowed-value traversal and propagates allocation
 failure through comparisons and map/set operations. The 30,000-level regression
@@ -124,7 +125,23 @@ remain. Development publication deliberately started no CI.
 EQ4 has an isolated implementation with type, evidence, domain and checked-call
 owners. All 186 original declarations are preserved apart from visibility and
 location. The candidate passes 266 explanation assertions and artifact oracles;
-seed refresh reached a fixed point. Full validation and coverage review remain.
+seed refresh reached a fixed point. Coverage review passed for all 111 measured
+files, 79 assertion sessions and 122 executions. Executable totals remain
+22,524 lines, 1,519 functions and 17,386 branches. The same six record declarations
+remain excluded; other differences are imports and relocated positions. Two
+body-cache decoder short-circuit edges were not observed in this collection;
+coverage percentages remain informational. Full `make check` passed in 842
+seconds, including unit, functional, bootstrap, package and release smoke.
+Final removal of trailing blank lines in four extracted files preserved every
+measured site and produced a byte-identical compiler on rebuild. The local
+coverage candidate retains its original source hashes and is not a published
+report. Integration acceptance remains.
+
+Three alternating compilation pairs used the same explanation-test source and
+host under concurrent validation. Baseline wall times were 3.08/2.93/2.98 seconds;
+the candidate took 2.89/3.00/3.02 seconds. Each pair emitted identical bytecode.
+Both compiler artifacts are 1,477,994 bytes. These observations show no material
+regression in the measured workload, not a universal performance guarantee.
 
 ## Performance and website impact
 

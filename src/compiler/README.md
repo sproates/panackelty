@@ -115,8 +115,18 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   value-compatibility checking explicitly as a pure callable and depends on
   `body_model.panack`, never on the main body checker. Callers validate arity
   before the shared argument checker indexes matching child/input lists.
-  Nominal/resource traversal
-  and general inference remain in `module_bodies.panack`.
+  Nominal/resource traversal lives in `body_types.panack`; general inference
+  remains in `module_bodies.panack`.
+- Body checking has four supporting owners. `body_types.panack` handles signature
+  lookup, compatibility, joins and resource-type traversal. `body_evidence.panack`
+  contains read-only evidence visitors, including traversal into anonymous bodies.
+  `body_domains.panack` owns guard conversion and flow-fact reasoning over checked
+  values. `body_calls.panack` checks already-bound core calls and constructs their
+  argument and callback evidence.
+  Dependencies flow from calls to domains/types/evidence, and from domains to
+  types. None imports the orchestrator. The expression/statement binding recursion
+  stays together in `module_bodies.panack`, which re-exports established public
+  names so consumers retain their imports. Source-body decisions are unchanged.
 - `module_bodies.panack` retains structural bodies with original declaration/core
   targets, lexical binder paths, source spans and tagged local/callable types. The
   explicit explanation load can also retain proof-bearing guarded conversions;

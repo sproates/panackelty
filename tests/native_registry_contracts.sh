@@ -17,7 +17,7 @@ done
 for name in $fixed_names; do
     if grep -F "\"$name\"" src/compiler/resolver.panack src/compiler/checker.panack \
         src/compiler/purity.panack src/compiler/module_bindings.panack \
-        src/compiler/module_bodies.panack; then
+        src/compiler/body_types.panack src/compiler/body_evidence.panack src/compiler/body_domains.panack src/compiler/body_calls.panack src/compiler/module_bodies.panack; then
         echo "duplicate maintained fixed native declaration: $name" >&2
         exit 1
     fi

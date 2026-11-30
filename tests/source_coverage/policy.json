@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Measure the final specialised owner and arity consolidation.",
-    "basis": "Reviewed all 107 files against the accepted 209-operation metadata report. Exclusion differences are an added import, an updated import and shifted declaration positions. No executable exclusion site or reason changes. Source, compiler and VM hashes match the collected working tree. All 79 assertion sessions and 122 executions remain.",
-    "scopeChange": "No measured files, sessions, executable exclusions or thresholds change. Native-contract assertions cover all 82 specialised owner lists, malformed/duplicate grants and runtime-only ownership; binding assertions cover exact wrapper pairs and spoofed-package rejection."
+    "reason": "Keep extracted body-checker modules within measured source coverage.",
+    "basis": "Audited all 111 measured files against the accepted 107-file baseline. The four new owners and module_bodies retain the same six record declarations; other changes are import declarations and relocated positions. Every unrelated file and exclusion is unchanged. Compiler and VM hashes match the candidate. Four final EOF-only formatting changes were separately verified to preserve every measured site and the exact compiler artifact; the retained local candidate keeps its original source hashes. All 79 assertion sessions and 122 executions passed.",
+    "scopeChange": "Expand measured paths from 107 to 111 to follow moved code; preserve all 79 sessions and 122 executions. No coverage threshold or executable exclusion is introduced."
   },
-  "manifestHash": "d59e927d934fb86c35e93ba845e81fcd5c547d13266066e3c10c152cdc569dab",
-  "exclusionHash": "af137030da406cd095b852780954dfbb2b5a72d131845f7fcb01ddf5b74fe135"
+  "manifestHash": "06ac9e5f515868752c55a93c8ff98d91843527c52a46cc6c889bcbb0b652646d",
+  "exclusionHash": "57bcef4605011c647b7f44107ac66c96296f033f7b4d320f0cc6d4cff3f63217"
 }

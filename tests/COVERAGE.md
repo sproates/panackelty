@@ -2739,3 +2739,22 @@ completed E1–E9 programme, which remains 100/100.
   fixture checks formatting with and without a native code. This closes a
   diagnostic gap; it does not establish the cause of the 30 November macOS
   nightly failure or complete RM#180.
+
+### Body-checker ownership (EQ4)
+
+Guard/domain reasoning, checked core-call validation, type rules and evidence
+visitors have separate acyclic owners. Expression and statement binding retain
+their existing recursive group. The compiler explanation suite and native oracle
+artifacts check diagnostic decisions and emitted bytecode after extraction;
+namespace seed staging includes all four modules. Native-registry regressions
+search the new owners as well as the orchestrator, so moving code cannot hide
+an independently maintained declaration table. Source coverage follows the moved
+functions into four additional measured files; its test sessions remain unchanged.
+
+The local EQ4 collection passed all 79 assertion sessions and 122 executions
+across 111 measured files. Audited totals remain 22,524 executable lines, 1,519
+functions and 17,386 branches. The same six record declarations remain excluded;
+only import declarations and positions change. All unrelated source/exclusion
+hashes match the prior accepted collection. Two body-cache decoder short-circuit
+edges were unobserved in this run; no percentage threshold was changed. The
+reviewed exclusion digest is recorded in `source_coverage/policy.json`.

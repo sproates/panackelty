@@ -126,8 +126,13 @@ EQ3: [PR #770](https://github.com/sproates/panackelty/pull/770) merged to
 and Linux/macOS artifact contracts passed at `930a1ea`; local workflow and
 documentation checks also passed. The same workflow change is integrated into
 `next` with this record. A successful scheduled nightly run demonstrating source
-agreement remains required for acceptance. No full nightly was manually started
-as part of the approved focused checks; EQ3 retains zero earned credit.
+agreement remains required for acceptance. Manual acceptance run [46512708378](https://github.com/sproates/panackelty/actions/runs/46512708378)
+then exposed a CI-test isolation defect: the compiler partitions cannot invoke
+Ruby. Move the unchanged YAML assertions into the dedicated workflow-validation
+suite, retaining shell-only source-agreement regressions in the isolated suite.
+The corrected shell checks pass with no Ruby on PATH; focused workflow checks
+pass. A successful hosted acceptance run remains required; EQ3 retains zero
+earned credit.
 
 EQ4 has an integrated implementation with type, evidence, domain and checked-call
 owners. All 186 original declarations are preserved apart from visibility and

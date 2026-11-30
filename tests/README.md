@@ -243,7 +243,9 @@ The nightly workflow resolves the selected branch once, then checks out that
 immutable commit in every matrix lane. Each lane verifies its checkout against
 the resolver output before running tests. The aggregate fails if resolution or
 any lane fails, is skipped or is cancelled, and reports the pinned source SHA.
-Branch movement during a run cannot mix source revisions. The workflow runs all
+Branch movement during a run cannot mix source revisions. Shell-only source
+agreement regressions run in the isolated compiler suite; Ruby YAML wiring
+assertions run in the dedicated workflow validation suite. The workflow runs all
 five clean suite partitions on Linux and macOS plus all seven Linux validation
 lanes. It builds and uploads one distribution per platform in the
 `conformance-bytecode` partition; the bootstrap lane retains fixed-point and

@@ -1,4 +1,4 @@
-import project/src/compiler/native_contracts::{native_impure, native_async}
+import project/src/compiler/native_contracts::{native_impure, native_async, specialised_native_impure, specialised_native_legacy_async}
 pub import project/src/compiler/parser::{Expr, Program, Block, SourceSpan, Diagnostic, expression_span, parse_program_complete, Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr, Expr.NameExpr, Expr.FunctionExpr, Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr, Expr.CallExpr, Expr.DotCallExpr, Expr.OwnedCallExpr, Expr.FieldExpr, Expr.IndexExpr, Expr.IfExpr, Expr.BlockExpr, Expr.MatchExpr, Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, BlockValue.NoBlockValue, BlockValue.TailBlockValue}
 pub import project/src/compiler/checker::{TypeInfo, CheckedExpression, CheckedProgram, EnumLookup, FunctionLookup, TypeShape, check_expression, check_program_evidence, checker_diagnostic, checker_diagnostics_at, enum_type, function_type, local_binding_info, plain_type, substitute_type, type_shape}
 pub import project/src/compiler/resolver::{SourceUnit, LoadedSource, ModuleGraphState, append_program_declarations, duplicate_module_diagnostics, render_resolver_diagnostics, visit_module}
@@ -8,21 +8,7 @@ import project/src/compiler/lexer::{lex, lex_file}
 // Ordinary validation and opt-in explanations share the same decisions.
 
 pub pure is_impure_builtin(name: Str): Bool {
-  name == "state_create" || name == "state_read" || name == "state_update" ||
-  name == "state_create_async" || name == "state_read_async" || name == "state_update_async" ||
-  name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue" ||
-  name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" ||
-  name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke" ||
-  name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit" ||
-  name == "http_state_create" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" ||
-  (name == "async_fake_read" ||
-    name == "tcp_exchange" || name == "http_transport_exchange" ||
-    name == "tcp_serve" ||
-    name == "tcp_service" || name == "tcp_serve_stream" ||
-    name == "tcp_server_read_chunk") ||
-    (native_impure(name)) ||
-    name == "print" || name == "eprint" || name == "read_line" || name == "write_file" || name == "run_bytecode" ||
-    name == "run_bytecode_args"
+  native_impure(name) || specialised_native_impure(name)
 }
 
 pub record EffectDependency { target: Str, span: SourceSpan }
@@ -173,13 +159,8 @@ pub pure check_effect_expression(
     CallExpr(name, arguments, type_arguments) => {
       await_call = true
       function: FunctionLookup = function_type(program, name)
-      mut async_call: Bool = (native_async(name) || name == "async_fake_read" ||
-        name == "tcp_exchange" || name == "http_transport_exchange" ||
-        name == "tcp_serve" ||
-        name == "tcp_service" || name == "tcp_serve_stream" ||
-        name == "tcp_server_read_chunk") ||
-        (function.found &&
-        function.is_async)
+      mut async_call: Bool = native_async(name) || specialised_native_legacy_async(name) ||
+        (function.found && function.is_async)
       mut impure: Bool = is_impure_builtin(name) || (function.found && !function.is_pure)
       if name == "$intrinsic_call" && arguments.len() > 0 {
         target: CheckedExpression = check_expression(arguments[0], environment, map(), program)

@@ -227,6 +227,11 @@ PR #763 adds 27 pure-value and legacy host operations, bringing the accepted
 inventory to 127. Full local validation passed in 874 seconds; all 17 hosted
 Linux/macOS jobs and the aggregate check passed in
 [46337196251](https://github.com/sproates/panackelty/actions/runs/46337196251).
+The next batch shares metadata for the remaining 82 specialised VM operations.
+All 209 registry rows are generated; 127 operations have shared fixed signatures.
+Specialised type and ownership checks remain explicit. Full local validation
+passed in 884 seconds; hosted integration acceptance remains pending.
+
 GI#577 stays open. RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.
 

@@ -482,8 +482,17 @@ C callback/dispatch, lifecycle and platform family. Resolver, checker, purity,
 bindings and body checking query this leaf module. Their toolchain-package checks
 still protect source ownership; applications cannot declare a native operation.
 
+`NativeSpecialisation` records metadata for the other 82 VM operations: canonical
+compiler and runtime names, arity, purity, async classification, source visibility,
+callback and dispatch. These operations retain compiler-owned type and ownership
+rules, including generic collections, State, closures, HTTP/TCP callbacks and
+nested execution. They never enter the fixed-signature body checker. The three
+virtual call/map/reduce operations have no VM registry row and remain compiler
+instructions. Lowered method and transport aliases keep their existing visibility.
+
 `native_registry.panack` validates these trusted declarations and emits the C
-registry include. Run `make native-registry-write` after editing them; the target
+registry include for all 209 operations. The original row order is preserved
+because VM lookup is linear. Run `make native-registry-write` after editing them; the target
 rebuilds the VM after emission. When moving existing handwritten rows, generate
 the replacement include with the previously registered VM before deleting those
 rows, so the emitter retains the operations it needs. Rebuild the compiler and

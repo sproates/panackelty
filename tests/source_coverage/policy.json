@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Measure the pure-value and legacy-host native-contract migration.",
-    "basis": "Reviewed all 107 files against the accepted general filesystem and host report. Exclusion differences are declaration positions and the native_impure import; no semantic exclusion sites or reasons change. Source, compiler and VM hashes match the validated working tree. All 79 assertion sessions and 122 executions remain.",
-    "scopeChange": "No measured files, sessions, exclusions or thresholds change. The native-contract session now covers 127 declarations and 342 assertions."
+    "reason": "Measure the specialised native metadata migration.",
+    "basis": "Reviewed all 107 files against the accepted 127-fixed-contract report. NativeSpecialisation adds one non-executable record-declaration exclusion. Other differences are imports and declaration positions; executable exclusion sites and reasons are unchanged. Source, compiler and VM hashes match the collected working tree. All 79 assertion sessions and 122 executions remain.",
+    "scopeChange": "No measured files, sessions, executable exclusions or thresholds change. The native-contract session now covers 127 fixed signatures and 82 specialised metadata records with 661 assertions."
   },
   "manifestHash": "d59e927d934fb86c35e93ba845e81fcd5c547d13266066e3c10c152cdc569dab",
-  "exclusionHash": "f6adf464876b68ff668008ebafa808d1e5e64ccb56b8b9b3b79c9a4a4e2db36a"
+  "exclusionHash": "1f1450c2eb98b532f2443010814849a9b1ca84d81cda1f8aa634ea754ac56fd6"
 }

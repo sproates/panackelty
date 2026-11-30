@@ -2225,6 +2225,13 @@ Purity is explicit and feeds both source-effect checking and generated C flags.
 The added pure hashing, decoding, slicing and path/time operations stay pure;
 legacy I/O and process exit remain impure. Compiler-owned generic methods and
 nested execution retain their specialised checking.
+The remaining 82 VM operations now use `NativeSpecialisation` metadata for
+compiler/runtime names, arity, effects, source visibility, callback and dispatch.
+All 209 VM rows are generated. The original row order is preserved
+because VM lookup is linear. Source and lowered names stay distinct; registry
+presence alone grants no source access. Legacy transport-await classification
+remains narrower than namespace async classification. Generic type inference,
+callback checking, owned-method lowering and resource rules remain explicit.
 A clean VM uses the checked-in include; regeneration then uses that VM and the
 checked-in seed. Freshness checks compare complete output before publication.
 This avoids a generator/VM bootstrap cycle and adds no installed data loader.

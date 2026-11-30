@@ -2639,3 +2639,24 @@ installation and quick-start checks. Coverage-policy regression tests pass
 17 validation jobs and the aggregate check. Check and bounded bytecode fuzzing
 also passed for that commit. No acceptance remains for this batch; GI#577 stays
 open for the remaining families.
+
+### Pure-value and legacy host contracts
+
+The 27-operation GI#577 batch adds explicit purity and direct Void/optional Path
+results. All 342 contract assertions pass, covering 127 declarations, effect and
+callback substitution, wrapper ownership and invalid type shapes. The extension
+proof exercises a new pure operation as well as the ordinary HTTP fixture.
+Final full validation and coverage-integrity acceptance remain pending.
+
+Coverage integrity retains 107 measured files, 79 assertion sessions and 122
+executions. Review against the accepted 100-contract report found no new
+exclusions: only declaration positions and the native_impure import changed.
+The reviewed exclusion hash is
+`f6adf464876b68ff668008ebafa808d1e5e64ccb56b8b9b3b79c9a4a4e2db36a`.
+Source and toolchain hashes match the collected working tree; the unchanged
+policy checker accepts the saved report and all 79 integrity regressions pass.
+
+Full local validation passed in 874 seconds, including all 2,314 module-binding
+assertions, ordinary/pure extension proofs, mutation rejection, native artifact
+oracles, bootstrap fixed points and source/saved-bytecode functional suites.
+Hosted acceptance remains pending integration.

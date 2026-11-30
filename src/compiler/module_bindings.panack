@@ -426,8 +426,7 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
       (owner.name == "create" || owner.name == "read" || owner.name == "update")) ||
     (owner.module.path == "state/async.panack" && name == "state_" + owner.name + "_async" &&
       (owner.name == "create" || owner.name == "read" || owner.name == "update")) ||
-    (owner.module.path == "bytes.panack" && owner.name == "slice" && name == "http_bytes_slice") ||
-    (owner.module.path == "http_runtime.panack" && ((owner.name == "bytes_slice" && name == "http_bytes_slice") || (owner.name == "body" && name == "http_body") || (owner.name == "body_size" && name == "http_body_size") || (owner.name == "body_append" && name == "http_body_append") || (owner.name == "connection_continue" && name == "http_connection_continue"))) ||
+    (owner.module.path == "http_runtime.panack" && ((owner.name == "body" && name == "http_body") || (owner.name == "body_size" && name == "http_body_size") || (owner.name == "body_append" && name == "http_body_append") || (owner.name == "connection_continue" && name == "http_connection_continue"))) ||
     (owner.module.path == "http_runtime.panack" && ((owner.name == "listen_ordinary" && name == "http_listen_ordinary") || (owner.name == "listen_contextual" && name == "http_listen_contextual") || (owner.name == "close" && name == "http_close") || (owner.name == "destroy" && name == "http_destroy"))) ||
     (owner.module.path == "http_runtime.panack" && ((owner.name == "connection_writer" && name == "http_connection_writer") || (owner.name == "connection_routes" && name == "http_connection_routes") || (owner.name == "connection_fallback" && name == "http_connection_fallback") || (owner.name == "connection_admit" && name == "http_connection_admit") || (owner.name == "connection_invoke" && name == "http_connection_invoke"))) ||
     (owner.module.path == "http_runtime.panack" && ((owner.name == "writer_get_status" && name == "http_writer_get_status") || (owner.name == "writer_get_headers" && name == "http_writer_get_headers") || (owner.name == "writer_reject" && name == "http_writer_reject") || (owner.name == "writer_status" && name == "http_writer_status") || (owner.name == "writer_headers" && name == "http_writer_headers") || (owner.name == "writer_commit" && name == "http_writer_commit"))) ||
@@ -437,50 +436,15 @@ pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool 
       (owner.name == "setup_error" && name == "http_state_setup_error") ||
       (owner.name == "invalid_route" && name == "http_state_fail_setup") ||
       (owner.name == "register" && name == "http_state_register"))) ||
-    (owner.module.path == "time.panack" && owner.name == "from_nanoseconds" && (name == "duration_nanoseconds")) ||
-    (owner.module.path == "time.panack" && owner.name == "from_seconds" && (name == "duration_from_seconds")) ||
-    (owner.module.path == "time.panack" && owner.name == "seconds" && (name == "duration_nanoseconds")) ||
-    (owner.module.path == "time.panack" && owner.name == "milliseconds" && (name == "duration_nanoseconds")) ||
     (owner.module.path == "http_transport.panack" && owner.name == "exchange" && (name == "http_transport_exchange")) ||
+    (owner.module.path == "host.panack" && owner.name == "stderr" && name == "eprint") ||
     (owner.module.path == "host.panack" && owner.name == "run" && (name == "run_bytecode_args")) ||
-    (owner.module.path == "host.panack" && owner.name == "arguments" && (name == "command_args")) ||
-    (owner.module.path == "host.panack" && owner.name == "exit" && (name == "process_exit")) ||
-    (owner.module.path == "host.panack" && owner.name == "stderr" && (name == "eprint")) ||
-    (owner.module.path == "encoding/utf8.panack" && owner.name == "decode" && name == "host_decode_utf8") ||
-    (owner.module.path == "host.panack" && owner.name == "decode_utf8" && (name == "host_decode_utf8")) ||
     (owner.module.path == "tcp.panack" && owner.name == "exchange" && (name == "tcp_exchange")) ||
     (owner.module.path == "tcp.panack" && owner.name == "serve" && (name == "tcp_serve")) ||
     (owner.module.path == "tcp.panack" && owner.name == "serve_stream" && (name == "tcp_serve_stream")) ||
     (owner.module.path == "tcp.panack" && owner.name == "read_chunk" && (name == "tcp_server_read_chunk")) ||
-    (owner.module.path == "path.panack" && owner.name == "from_text" && (name == "path_from_text")) ||
-    (owner.module.path == "path.panack" && owner.name == "from_native" && (name == "path_from_native")) ||
-    (owner.module.path == "path.panack" && owner.name == "current" && (name == "path_current")) ||
     (owner.module.path == "testing_async.panack" && owner.name == "read" && (name == "async_fake_read")) ||
-    (owner.module.path == "digest/sha256.panack" && owner.name == "hash" && name == "sha256_hash") ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$join" && (name == "path_append")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$to_text" && (name == "path_to_text")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$native_bytes" && (name == "path_native_bytes")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$display" && (name == "path_display")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$is_absolute" && (name == "path_absolute")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Bytes$slice" && name == "http_bytes_slice") ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$directory" && (name == "path_directory")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Path$filename" && (name == "path_filename")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Duration$add" && (name == "duration_nanoseconds")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Duration$subtract" && (name == "duration_nanoseconds")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Duration$scale" && (name == "duration_nanoseconds")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Duration$divide" && (name == "duration_from_seconds" || name == "duration_nanoseconds")) ||
-    (owner.module.path == "core.panack" && owner.name == "$owned$Duration$ratio" && (name == "duration_nanoseconds")) ||
-    (owner.module.path == "compiler_paths.panack" && owner.name == "join" && (name == "path_join")) ||
-    (owner.module.path == "compiler_paths.panack" && owner.name == "suffix" && (name == "path_suffix")) ||
-    (owner.module.path == "compiler_paths.panack" && owner.name == "parent" && (name == "path_parent")) ||
-    (owner.module.path == "compiler_paths.panack" && owner.name == "is_absolute" && (name == "path_is_absolute")) ||
-    (owner.module.path == "compiler_paths.panack" && owner.name == "with_suffix" && (name == "path_with_suffix")) ||
-    (owner.module.path == "compiler_paths.panack" && owner.name == "resolve" && (name == "path_resolve")) ||
-    (owner.module.path == "tcp_service.panack" && owner.name == "serve" && (name == "tcp_service")) ||
-    (owner.module.path == "compiler_files.panack" && owner.name == "read_text" && (name == "read_file")) ||
-    (owner.module.path == "compiler_files.panack" && owner.name == "exists" && (name == "file_exists")) ||
-    (owner.module.path == "compiler_files.panack" && owner.name == "read_file_bytes" && (name == "read_bytes")) ||
-    (owner.module.path == "compiler_files.panack" && owner.name == "write_file_bytes" && (name == "write_bytes"))
+    (owner.module.path == "tcp_service.panack" && owner.name == "serve" && (name == "tcp_service"))
   )
 }
 
@@ -489,23 +453,15 @@ pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bo
     native_owner_module(name, identity.path) ||
     (identity.path == "state.panack" && (name == "state_create" || name == "state_read" || name == "state_update")) ||
     (identity.path == "state/async.panack" && (name == "state_create_async" || name == "state_read_async" || name == "state_update_async")) ||
-    (identity.path == "bytes.panack" && name == "http_bytes_slice") ||
-    (identity.path == "http_runtime.panack" && (name == "http_bytes_slice" || name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue")) ||
+    (identity.path == "http_runtime.panack" && (name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue")) ||
     (identity.path == "http_runtime.panack" && (name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy")) ||
     (identity.path == "http_runtime.panack" && (name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke")) ||
     (identity.path == "http_runtime.panack" && (name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit")) ||
     (identity.path == "http_runtime.panack" && (name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register")) ||
-    (identity.path == "time.panack" && (name == "duration_from_seconds" || name == "duration_nanoseconds")) ||
     (identity.path == "http_transport.panack" && (name == "http_transport_exchange")) ||
-    (identity.path == "encoding/utf8.panack" && name == "host_decode_utf8") ||
-    (identity.path == "host.panack" && (name == "command_args" || name == "eprint" || name == "host_decode_utf8" || name == "process_exit" || name == "run_bytecode_args")) ||
+    (identity.path == "host.panack" && (name == "run_bytecode_args" || name == "eprint")) ||
     (identity.path == "tcp.panack" && (name == "tcp_exchange" || name == "tcp_serve" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk")) ||
-    (identity.path == "path.panack" && (name == "path_current" || name == "path_from_native" || name == "path_from_text")) ||
     (identity.path == "testing_async.panack" && (name == "async_fake_read")) ||
-    (identity.path == "digest/sha256.panack" && name == "sha256_hash") ||
-    (identity.path == "core.panack" && (name == "http_bytes_slice" || name == "duration_from_seconds" || name == "duration_nanoseconds" || name == "path_absolute" || name == "path_append" || name == "path_directory" || name == "path_display" || name == "path_filename" || name == "path_native_bytes" || name == "path_to_text")) ||
-    (identity.path == "compiler_paths.panack" && (name == "path_is_absolute" || name == "path_join" || name == "path_parent" || name == "path_resolve" || name == "path_suffix" || name == "path_with_suffix")) ||
-    (identity.path == "tcp_service.panack" && (name == "tcp_service")) ||
-    (identity.path == "compiler_files.panack" && (name == "file_exists" || name == "read_bytes" || name == "read_file" || name == "write_bytes"))
+    (identity.path == "tcp_service.panack" && (name == "tcp_service"))
   )
 }

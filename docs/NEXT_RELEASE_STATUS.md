@@ -105,6 +105,12 @@ also passed for that commit. No acceptance remains for this batch; GI#577 stays
 open for pure operations and the remaining specialised families. RM#163 remains
 planned.
 
+The next batch is in validation: 27 pure-value and legacy host operations bring
+the branch inventory to 127. Explicit purity metadata, direct Void and optional
+Path results are implemented. Full local validation passed in 874 seconds;
+hosted integration acceptance remains pending.
+The previously accepted 100-operation baseline remains unchanged.
+
 ## Completed engineering-assurance programme
 
 [RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),

@@ -1,4 +1,4 @@
-import project/src/compiler/native_contracts::{native_known, native_async}
+import project/src/compiler/native_contracts::{native_impure, native_async}
 pub import project/src/compiler/parser::{Expr, Program, Block, SourceSpan, Diagnostic, expression_span, parse_program_complete, Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr, Expr.NameExpr, Expr.FunctionExpr, Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr, Expr.CallExpr, Expr.DotCallExpr, Expr.OwnedCallExpr, Expr.FieldExpr, Expr.IndexExpr, Expr.IfExpr, Expr.BlockExpr, Expr.MatchExpr, Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, BlockValue.NoBlockValue, BlockValue.TailBlockValue}
 pub import project/src/compiler/checker::{TypeInfo, CheckedExpression, CheckedProgram, EnumLookup, FunctionLookup, TypeShape, check_expression, check_program_evidence, checker_diagnostic, checker_diagnostics_at, enum_type, function_type, local_binding_info, plain_type, substitute_type, type_shape}
 pub import project/src/compiler/resolver::{SourceUnit, LoadedSource, ModuleGraphState, append_program_declarations, duplicate_module_diagnostics, render_resolver_diagnostics, visit_module}
@@ -20,11 +20,8 @@ pub pure is_impure_builtin(name: Str): Bool {
     name == "tcp_serve" ||
     name == "tcp_service" || name == "tcp_serve_stream" ||
     name == "tcp_server_read_chunk") ||
-    (native_known(name)) ||
-    name == "print" || name == "read_line" || name == "read_file" ||
-    name == "write_file" || name == "read_bytes" || name == "write_bytes" ||
-    name == "command_args" || name == "eprint" || name == "process_exit" ||
-    name == "path_resolve" || name == "file_exists" || name == "run_bytecode" ||
+    (native_impure(name)) ||
+    name == "print" || name == "eprint" || name == "read_line" || name == "write_file" || name == "run_bytecode" ||
     name == "run_bytecode_args"
 }
 

@@ -53,7 +53,8 @@ pure owner_function(text: Str): Bool {
 }
 
 pure known_type(name: Str): Bool {
-  name == "Str" || name == "Nat" || name == "Bool" || name == "Bytes" ||
+  name == "Int" || name == "Rat" || name == "PathError" || name == "DurationError" ||
+    name == "Option[Path]" || name == "Str" || name == "Nat" || name == "Bool" || name == "Bytes" ||
     name == "Duration" || name == "HttpStream" || name == "Unit" ||
     name == "Path" || name == "DirectoryStage" || name == "HostError" ||
     name == "FilesystemRootIdentity" || name == "FilesystemRootRead" ||
@@ -83,15 +84,25 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     host = contract.name.starts_with("host_arguments_") ||
       contract.name.starts_with("host_stdout_") || contract.name.starts_with("host_stderr_") ||
       contract.name.starts_with("host_exit_")
-    cpu_resource = contract.name.starts_with("sha256_") ||
+    fixed_value = contract.name.starts_with("path_") ||
+      contract.name.starts_with("duration_") || contract.name == "sha256_hash" ||
+      contract.name == "host_decode_utf8" || contract.name == "http_bytes_slice" ||
+      contract.name == "command_args" ||
+      contract.name == "process_exit" || contract.name == "read_file" ||
+      contract.name == "read_bytes" || contract.name == "write_bytes" ||
+      contract.name == "file_exists"
+    pure_value = contract.name == "sha256_hash" || contract.name == "host_decode_utf8" ||
+      contract.name == "http_bytes_slice" || contract.name.starts_with("duration_") ||
+      (contract.name.starts_with("path_") && contract.name != "path_resolve")
+    cpu_resource = (contract.name.starts_with("sha256_") && !fixed_value) ||
       contract.name.starts_with("digest_") || contract.name.starts_with("gzip_")
-    if !identifier(contract.name) || contract.name == "sha256_hash" ||
+    if !identifier(contract.name) ||
       !(contract.name.starts_with("http_stream_") || staging || cpu_resource || bounded || confined ||
-        filesystem || console || process || clock || environment || host) {
+        filesystem || console || process || clock || environment || host || fixed_value) {
       message = "invalid native name"
     }
     valid_result = match contract.result {
-      NativeValue(value) => known_type(value),
+      NativeValue(value) => known_type(value) || value == "Void",
       NativeFallible(value, error) => known_type(value) && known_type(error)
     }
     if !valid_result { message = "unknown native result type" }
@@ -109,7 +120,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
       if owners.has(key) { message = "duplicate native owner" }
       owners = owners.add(key)
     }
-    platform = if filesystem { "filesystem" } else if console { "console" }
+    platform = if fixed_value { if pure_value { "host_value" } else { "legacy_host" } } else if filesystem { "filesystem" } else if console { "console" }
       else if process { "process" } else if clock { "time" }
       else if environment { "environment" } else if host { "host" } else if confined { "confined_filesystem" }
       else if bounded { "bounded_filesystem" }
@@ -119,7 +130,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     if contract.platform != platform {
       message = "unknown native platform"
     }
-    if !(contract.lifecycle == "create" || contract.lifecycle == "read" ||
+    if !((fixed_value && (contract.lifecycle == "value" || contract.lifecycle == "write" || contract.lifecycle == "exit")) || contract.lifecycle == "create" || contract.lifecycle == "read" ||
       contract.lifecycle == "close" ||
       (process && contract.lifecycle == "execute") || (clock && contract.lifecycle == "wait") ||
       (host && contract.lifecycle == "exit") || ((staging || bounded || filesystem || console || host) &&
@@ -128,7 +139,26 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
         contract.lifecycle == "decode"))) {
       message = "unknown native lifecycle"
     }
-    if filesystem || console || process || clock || environment || host {
+    if fixed_value {
+      compiler_path = contract.name == "path_join" || contract.name == "path_parent" ||
+        contract.name == "path_suffix" || contract.name == "path_with_suffix" ||
+        contract.name == "path_is_absolute" || contract.name == "path_resolve"
+      callback = if contract.name == "sha256_hash" { "digest_hash_call" }
+        else if contract.name == "host_decode_utf8" { "host_capability_call" }
+        else if contract.name == "http_bytes_slice" { "builtins_http_connection_call" }
+        else if (contract.name.starts_with("path_") && !compiler_path) ||
+          contract.name.starts_with("duration_") { "host_type_call" }
+        else { "host_call" }
+      dispatch = if contract.name == "process_exit" { "BUILTIN_PROCESS_EXIT" }
+        else { "BUILTIN_ORDINARY" }
+      if contract.is_async || contract.is_pure != pure_value {
+        message = "invalid fixed native effect"
+      } else if contract.callback != callback || contract.dispatch != dispatch {
+        message = "invalid ordinary native dispatch"
+      }
+    } else if contract.is_pure {
+      message = "invalid host native effect"
+    } else if filesystem || console || process || clock || environment || host {
       mut callback = "host_capability_call"
       mut dispatch = "BUILTIN_ORDINARY"
       if contract.is_async {
@@ -235,7 +265,8 @@ pub pure render_registry(contracts: [NativeContract]): Result[Str, Str] {
     mut output = "/* Generated by src/compiler/native_registry.panack. Do not edit. */"
     for contract in contracts {
       arity = contract.inputs.len()
-      output = output + "\n    {\"" + contract.name + "\", ${arity}, false, " +
+      purity = if contract.is_pure { "true" } else { "false" }
+      output = output + "\n    {\"" + contract.name + "\", ${arity}, " + purity + ", " +
         contract.dispatch + ", " + contract.callback + "},"
     }
     Ok(output)

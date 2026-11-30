@@ -12,9 +12,9 @@ No new GitHub issue has been created for this programme.
 | EQ1 | [RM#176: Deep-value equality](#rm-176) | Accepted | 20 | 100% | 20 |
 | EQ2 | [RM#177: Verifier scaling](#rm-177) | Accepted | 20 | 100% | 20 |
 | EQ3 | [RM#178: Consistent nightly source](#rm-178) | PR #770; approval pending | 10 | 0% | 0 |
-| EQ4 | [RM#179: Body-checker modularity](#rm-179) | Validated; integration pending | 30 | 0% | 0 |
+| EQ4 | [RM#179: Body-checker modularity](#rm-179) | Accepted | 30 | 100% | 30 |
 | EQ5 | [RM#180: macOS launch failure](#rm-180) | In progress | 20 | 0% | 0 |
-| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **40** |
+| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **70** |
 
 Weights reflect implementation, regression, integration and acceptance effort;
 modularity and the unexplained launch failure have the greatest uncertainty.
@@ -65,15 +65,17 @@ use it in every validation job, and make source identity part of aggregate
 acceptance. Test branch movement and missing/mismatched evidence. Preserve checks,
 permissions and publication boundaries.
 
-## EQ4: Body-checker modularity
+## EQ4: Body-checker modularity — accepted
 
 <a id="rm-179"></a>
 
-Map dependencies before extraction. Give guard/domain reasoning, call checking
-and diagnostic evidence construction cohesive owners; retain central body
-orchestration. Remove duplicate helpers and obsolete paths. Acceptance requires
-clear acyclic boundaries, diagnostics/artifact parity, compiler/bootstrap checks
-and performance observations. Line-count reduction alone is not acceptance.
+Done: [PR #772](https://github.com/sproates/panackelty/pull/772) separates type,
+evidence, guard/domain and checked-call owners with acyclic dependencies, while
+retaining central expression/statement binding. All original declarations and
+public import routes are preserved. Diagnostic/artifact parity, full local
+validation, bootstrap and coverage audit passed.
+[Integration Check](https://github.com/sproates/panackelty/actions/runs/46508477394)
+passed at `728788f`. No EQ4 acceptance remains; no separate issue exists.
 
 ## EQ5: macOS launch failure
 
@@ -99,7 +101,8 @@ improvement or an unchanged-code rerun alone leaves this item open.
 passed in 826 seconds, including unit, functional, bootstrap, package and release
 smoke checks. Native AddressSanitizer/UndefinedBehaviorSanitizer module and fault
 suites passed; 2,465 allocation failures were checked. Focused source, compilation
-and saved-bytecode regressions passed. Integration acceptance passed at `f317133`: [Check](https://github.com/sproates/panackelty/actions/runs/46505446614) and [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46505446798). These are next integration gates, not full hosted Linux/macOS matrices. EQ1/RM#176 and EQ2/RM#177 are complete; 40/100 is accepted.
+and saved-bytecode regressions passed. Integration acceptance passed at `f317133`: [Check](https://github.com/sproates/panackelty/actions/runs/46505446614) and [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46505446798). These are next integration gates, not full hosted Linux/macOS matrices. EQ1/RM#176 and EQ2/RM#177 are complete; 40/100 was accepted at that stage. EQ4 acceptance now brings the programme to
+70/100. EQ3 and EQ5 remain open; their unaccepted work earns no completion credit.
 
 Equality uses an explicit borrowed-value traversal and propagates allocation
 failure through comparisons and map/set operations. The 30,000-level regression
@@ -122,7 +125,7 @@ EQ3 is [PR #770](https://github.com/sproates/panackelty/pull/770), targeting
 passed; hosted validation, owner approval, integration and nightly acceptance
 remain. Development publication deliberately started no CI.
 
-EQ4 has an isolated implementation with type, evidence, domain and checked-call
+EQ4 has an integrated implementation with type, evidence, domain and checked-call
 owners. All 186 original declarations are preserved apart from visibility and
 location. The candidate passes 266 explanation assertions and artifact oracles;
 seed refresh reached a fixed point. Coverage review passed for all 111 measured
@@ -135,7 +138,7 @@ seconds, including unit, functional, bootstrap, package and release smoke.
 Final removal of trailing blank lines in four extracted files preserved every
 measured site and produced a byte-identical compiler on rebuild. The local
 coverage candidate retains its original source hashes and is not a published
-report. Integration acceptance remains.
+report. Integration acceptance passed at `728788f`.
 
 Three alternating compilation pairs used the same explanation-test source and
 host under concurrent validation. Baseline wall times were 3.08/2.93/2.98 seconds;

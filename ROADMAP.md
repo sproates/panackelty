@@ -256,7 +256,7 @@ reliability. The [programme](docs/roadmap/records/engineering-quality-follow-up.
 records evidence, acceptance and the provisional 20/20/10/30/20 weights.
 EQ1/EQ2 are accepted after PR #771, and EQ4 after PR #772, with their integration
 checks passed: 70/100 earned. EQ3 merged to main in PR #770 and awaits
-nightly acceptance. EQ5 retains
+nightly acceptance after correcting a CI-test isolation defect. EQ5 retains
 an unconfirmed cause despite integrated diagnostic improvements.
 
 <a id="rm-176"></a> [RM#176: Deep-value equality](docs/roadmap/records/engineering-quality-follow-up.md#rm-176).

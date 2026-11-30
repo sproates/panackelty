@@ -105,11 +105,18 @@ also passed for that commit. No acceptance remains for this batch; GI#577 stays
 open for pure operations and the remaining specialised families. RM#163 remains
 planned.
 
-The next batch is in validation: 27 pure-value and legacy host operations bring
-the branch inventory to 127. Explicit purity metadata, direct Void and optional
-Path results are implemented. Full local validation passed in 874 seconds;
-hosted integration acceptance remains pending.
-The previously accepted 100-operation baseline remains unchanged.
+The accepted inventory is now 127 after 27 pure-value and legacy host operations.
+Explicit purity metadata, direct Void and optional Path results preserve existing
+behaviour. Full local validation passed in 874 seconds.
+
+[PR #763](https://github.com/sproates/panackelty/pull/763) merged as
+`1ff8bb27a17076c18d810f97c8fa6c46b4121198`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46337196251)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46337193738) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46337193737)
+also passed for that revision. No acceptance remains for this batch; GI#577 stays
+open for compiler-owned, generic, State, closure and specialised networking work.
 
 ## Completed engineering-assurance programme
 

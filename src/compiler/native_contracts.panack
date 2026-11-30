@@ -482,3 +482,293 @@ pub pure native_impure(name: Str): Bool {
     None() => false
   }
 }
+
+// Registry metadata for operations whose type rules remain compiler-owned.
+// Empty or generic type signatures would lose constraints, so these operations
+// never enter native_contract() or the fixed-signature body checker.
+pub record NativeSpecialisation {
+  name: Str,
+  runtime_name: Str,
+  arity: Nat,
+  is_pure: Bool,
+  is_async: Bool,
+  source_visible: Bool,
+  source_known: Bool,
+  callback: Str,
+  dispatch: Str
+}
+
+pure state_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("state_create", "state_create", 1, false, false, false, true,
+      "state_execution_only", "BUILTIN_STATE_CREATE"),
+    NativeSpecialisation("state_read", "state_read", 1, false, false, false, true,
+      "state_execution_only", "BUILTIN_STATE_READ"),
+    NativeSpecialisation("state_update", "state_update", 2, false, false, false, true,
+      "state_execution_only", "BUILTIN_STATE_UPDATE"),
+    NativeSpecialisation("state_create_async", "state_create_async", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_STATE_CREATE"),
+    NativeSpecialisation("state_read_async", "state_read_async", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_STATE_READ"),
+    NativeSpecialisation("state_update_async", "state_update_async", 2, false, true, false, true,
+      "async_service_only", "BUILTIN_STATE_UPDATE")
+  ]
+}
+
+pure closure_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("$intrinsic_function", "$intrinsic_function", 1, true, false, false, true,
+      "function_reference", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$intrinsic_closure", "$intrinsic_closure", 3, true, false, false, true,
+      "closure_create", "BUILTIN_ORDINARY")
+  ]
+}
+
+pure http_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("http_body", "http_body", 1, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_body_size", "http_body_size", 1, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_body_append", "http_body_append", 4, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_continue", "http_connection_continue", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_CONNECTION_CONTINUE"),
+    NativeSpecialisation("http_listen_ordinary", "http_listen_ordinary", 2, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_LISTEN_ORDINARY"),
+    NativeSpecialisation("http_listen_contextual", "http_listen_contextual", 2, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_LISTEN_CONTEXTUAL"),
+    NativeSpecialisation("http_close", "http_close", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_CLOSE"),
+    NativeSpecialisation("http_destroy", "http_destroy", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_DESTROY"),
+    NativeSpecialisation("http_connection_invoke", "http_connection_invoke", 4, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_CONNECTION_INVOKE"),
+    NativeSpecialisation("http_connection_writer", "http_connection_writer", 1, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_routes", "http_connection_routes", 1, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_fallback", "http_connection_fallback", 1, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_admit", "http_connection_admit", 1, false, false, false, true,
+      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_get_status", "http_writer_get_status", 1, false, false, false, true,
+      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_get_headers", "http_writer_get_headers", 1, false, false, false, true,
+      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_reject", "http_writer_reject", 1, false, false, false, true,
+      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_status", "http_writer_status", 2, false, false, false, true,
+      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_headers", "http_writer_headers", 2, false, false, false, true,
+      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_commit", "http_writer_commit", 2, false, false, false, true,
+      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_create", "http_state_create", 3, false, false, false, true,
+      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_context", "http_state_context", 1, true, false, false, true,
+      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_setup_error", "http_state_setup_error", 1, false, false, false, true,
+      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_fail_setup", "http_state_fail_setup", 1, false, false, false, true,
+      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_register", "http_state_register", 4, false, false, false, true,
+      "builtins_http_state_call", "BUILTIN_ORDINARY")
+  ]
+}
+
+pure transport_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("tcp_service", "tcp_service", 6, false, true, false, true,
+      "async_service_only", "BUILTIN_TCP_SERVICE"),
+    NativeSpecialisation("async_fake_read", "async_fake_read", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_ASYNC_FAKE_READ"),
+    NativeSpecialisation("tcp_exchange", "$tcp_exchange", 5, false, true, false, true,
+      "async_service_only", "BUILTIN_TCP_EXCHANGE"),
+    NativeSpecialisation("http_transport_exchange", "$http_transport_exchange", 6, false, true, false, true,
+      "async_service_only", "BUILTIN_HTTP_TRANSPORT_EXCHANGE"),
+    NativeSpecialisation("tcp_serve", "$tcp_serve", 4, false, true, false, true,
+      "async_service_only", "BUILTIN_TCP_SERVE"),
+    NativeSpecialisation("tcp_serve_stream", "$tcp_serve_stream", 5, false, true, false, true,
+      "async_service_only", "BUILTIN_TCP_SERVE_STREAM"),
+    NativeSpecialisation("tcp_server_read_chunk", "$tcp_server_read_chunk", 1, false, true, false, true,
+      "async_service_only", "BUILTIN_TCP_SERVER_READ_CHUNK")
+  ]
+}
+
+pure value_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("duration_ticks", "duration_ticks", 1, true, false, false, true,
+      "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("instant_add", "instant_add", 2, true, false, false, true,
+      "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("instant_difference", "instant_difference", 2, true, false, false, true,
+      "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("instant_before", "instant_before", 2, true, false, false, true,
+      "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$unit", "$unit", 0, true, false, true, true,
+      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("nat", "nat", 1, true, false, false, true,
+      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("dec", "dec", 1, true, false, false, true,
+      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("quotient", "quotient", 2, true, false, false, true,
+      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("print", "print", 1, false, false, true, true,
+      "host_call", "BUILTIN_PRINT"),
+    NativeSpecialisation("read_line", "read_line", 0, false, false, true, true,
+      "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("write_file", "write_file", 2, false, false, true, true,
+      "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("len", "len", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("append", "append", 2, true, false, false, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("concat", "concat", 2, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("slice", "slice", 3, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("starts_with", "starts_with", 2, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("starts_with_at", "starts_with_at", 3, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("reverse", "reverse", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("is_digit", "is_digit", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("is_letter", "is_letter", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("is_whitespace", "is_whitespace", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map", "map", 0, true, false, true, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_put", "map_put", 3, true, false, false, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_has", "map_has", 2, true, false, false, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_get", "map_get", 2, true, false, false, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_put", "$method_put", 3, true, false, false, false,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_has", "$method_has", 2, true, false, false, false,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_get", "$method_get", 2, true, false, false, false,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("set", "set", 0, true, false, true, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("set_add", "set_add", 2, true, false, false, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("set_has", "set_has", 2, true, false, false, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_add", "$method_add", 2, true, false, false, false,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("bytes", "bytes", 0, true, false, true, true,
+      "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("byte_append", "byte_append", 2, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("bytes_concat", "bytes_concat", 2, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("byte_len", "byte_len", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("byte_get", "byte_get", 2, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("utf8_encode", "utf8_encode", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("utf8_decode", "utf8_decode", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("nat_from_str", "nat_from_str", 1, true, false, false, true,
+      "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("eprint", "eprint", 1, false, false, false, true,
+      "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("run_bytecode", "run_bytecode", 1, false, false, false, true,
+      "builtins_vm_call", "BUILTIN_RUN_BYTECODE"),
+    NativeSpecialisation("run_bytecode_args", "run_bytecode_args", 2, false, false, false, true,
+      "builtins_vm_call", "BUILTIN_RUN_BYTECODE_ARGS")
+  ]
+}
+
+// Preserve the VM's existing linear lookup order around the fixed contracts.
+pub pure native_specialisations_prefix(): [NativeSpecialisation] {
+  state_native_specialisations().concat(closure_native_specialisations())
+    .concat(http_native_specialisations()).concat(transport_native_specialisations())
+}
+
+pub pure native_specialisations_suffix(): [NativeSpecialisation] {
+  value_native_specialisations()
+}
+
+pub pure native_specialisations(): [NativeSpecialisation] {
+  native_specialisations_prefix().concat(native_specialisations_suffix())
+}
+
+pub pure native_specialisation(name: Str): Option[NativeSpecialisation] {
+  // Namespace routing avoids constructing unrelated records on every query.
+  // A prefix only selects candidates; exact declaration names grant access.
+  candidates = if name.starts_with("state_") { state_native_specialisations() }
+    else if name.starts_with("$intrinsic_") { closure_native_specialisations() }
+    else if name.starts_with("tcp_") || name.starts_with("async_") ||
+      name.starts_with("http_transport_") { transport_native_specialisations() }
+    else if name.starts_with("http_") { http_native_specialisations() }
+    else { value_native_specialisations() }
+  mut found: Option[NativeSpecialisation] = None()
+  for contract in candidates {
+    if contract.name == name { found = Some(contract) }
+  }
+  found
+}
+
+pub pure specialised_native_known(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.source_known,
+    None() => false
+  }
+}
+
+pub pure specialised_native_visible(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.source_visible,
+    None() => false
+  }
+}
+
+pub pure specialised_native_async(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.is_async,
+    None() => false
+  }
+}
+
+pub pure specialised_native_impure(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => !contract.is_pure,
+    None() => false
+  }
+}
+
+pub pure specialised_native_arity(name: Str): Option[Nat] {
+  mut selected = native_specialisation(name)
+  if selected == None() && name.starts_with("$") {
+    selected = native_specialisation(name.slice(1, name.len()))
+  }
+  match selected {
+    Some(contract) => {
+      // Lowered collection methods retain the decoder's dedicated handling.
+      if contract.source_known && (contract.name == name || contract.runtime_name == name) {
+        Some(contract.arity)
+      } else { None() }
+    },
+    None() => None()
+  }
+}
+
+// The legacy expression checker recognises the transport await family here.
+// Namespace binding owns the other specialised async operations.
+pub pure specialised_native_legacy_async(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.is_async &&
+      (contract.dispatch.starts_with("BUILTIN_TCP_") ||
+       contract.dispatch == "BUILTIN_HTTP_TRANSPORT_EXCHANGE" ||
+       contract.dispatch == "BUILTIN_ASYNC_FAKE_READ"),
+    None() => false
+  }
+}

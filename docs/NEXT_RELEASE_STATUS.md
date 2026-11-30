@@ -118,6 +118,11 @@ passed all 17 Linux/macOS jobs and the aggregate check.
 also passed for that revision. No acceptance remains for this batch; GI#577 stays
 open for compiler-owned, generic, State, closure and specialised networking work.
 
+The next batch shares metadata for the remaining 82 specialised VM operations.
+All 209 registry rows are generated; 127 operations have shared fixed signatures.
+Specialised type and ownership checks remain explicit. Full local validation
+passed in 884 seconds; hosted integration acceptance remains pending.
+
 ## Completed engineering-assurance programme
 
 [RM#164: Engineering assurance](roadmap/records/engineering-assurance-programme.md),

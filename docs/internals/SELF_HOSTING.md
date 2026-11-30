@@ -942,3 +942,18 @@ passed all 17 Linux/macOS jobs and the aggregate check.
 [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46337193737)
 also passed for that revision. No acceptance remains for this batch; GI#577 stays
 open for compiler-owned, generic, State, closure and specialised networking work.
+
+## Shared specialised native metadata, 30 November 2026
+
+All 209 VM registry rows are now generated from trusted compiler declarations:
+127 fixed signatures and 82 specialised metadata records. The latter preserve
+compiler/runtime names, arity, purity, async classification, source visibility,
+callback and dispatch while leaving specialised type and ownership checks intact.
+The v9 seed is
+`fa7e4b669a0b517cfbb9fde00e3ce36a4026015fcf1678b9b8f6df1d19af8a43`.
+Three compiler stages reach the same fixed point; the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+The seed grows by 12,799 bytes, from 1,467,165 to 1,479,964 bytes. Baseline and
+candidate compilers produce identical artifacts from the same compiler source.
+All 661 contract assertions, 2,314 binding assertions and native artifact oracles
+pass. The migration record owns final local and hosted acceptance.

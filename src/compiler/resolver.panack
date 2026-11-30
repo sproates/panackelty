@@ -1,4 +1,4 @@
-import project/src/compiler/native_contracts::{native_known, native_async}
+import project/src/compiler/native_contracts::{native_known, native_async, specialised_native_known, specialised_native_visible, specialised_native_async}
 pub import project/src/compiler/parser::{indexed_program, parse_program_complete, lex, Expr, TopLevel, FunctionParameter, Program, Block, SourcePos, Diagnostic, Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr, Expr.NameExpr, Expr.FunctionExpr, Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr, Expr.CallExpr, Expr.DotCallExpr, Expr.OwnedCallExpr, Expr.FieldExpr, Expr.IndexExpr, Expr.IfExpr, Expr.BlockExpr, Expr.MatchExpr, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, BlockValue.NoBlockValue, BlockValue.TailBlockValue}
 import project/src/compiler/lexer::{lex_file}
 import project/src/compiler/types::{diagnostic_text}
@@ -51,41 +51,13 @@ pure resolver_diagnostics_at(diagnostics: [Diagnostic], position: SourcePos): [D
 
 // Source-visible constructors and explicit core services. Receiver operations are owned.
 pub pure source_builtin(name: Str): Bool {
-  name == "$unit" || name == "bytes" || name == "map" || name == "print" || name == "read_line" || name == "set" || name == "write_file"
+  specialised_native_visible(name)
 }
 
 // Internal operations accepted only after checked declaration lowering.
 pub pure is_builtin(name: Str): Bool {
-  name == "state_create" || name == "state_read" || name == "state_update" ||
-  name == "state_create_async" || name == "state_read_async" || name == "state_update_async" ||
-  name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue" ||
-  name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" ||
-  name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke" ||
-  name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit" ||
-  name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" ||
-  name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
-    name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk" ||
-    (native_known(name)) ||
-    name == "duration_ticks" ||
-    name == "instant_add" ||
-    name == "instant_difference" || name == "instant_before" ||
-    name == "$unit" || name == "nat" || name == "dec" || name == "quotient" ||
-    name == "print" || name == "eprint" || name == "read_line" || name == "write_file" || name == "len" || name == "append" ||
-    name == "concat" || name == "slice" || name == "starts_with" ||
-    name == "starts_with_at" || name == "reverse" || name == "is_digit" || name == "is_letter" ||
-    name == "is_whitespace" || name == "map" || name == "map_put" ||
-    name == "map_has" || name == "map_get" ||
-      name == "set" ||
-    name == "set_add" || name == "set_has" ||
-    name == "$intrinsic_call" || name == "$intrinsic_closure" || name == "$intrinsic_function" ||
-    name == "$intrinsic_map" ||
-    name == "$intrinsic_reduce" ||
-    name == "bytes" ||
-    name == "byte_append" || name == "bytes_concat" || name == "byte_len" ||
-    name == "byte_get" || name == "utf8_encode" || name == "utf8_decode" ||
-    name == "nat_from_str" ||
-    name == "run_bytecode" ||
-    name == "run_bytecode_args"
+  native_known(name) || specialised_native_known(name) ||
+    name == "$intrinsic_call" || name == "$intrinsic_map" || name == "$intrinsic_reduce"
 }
 
 pure add_variant_symbol(symbols: ResolverSymbols, name: Str, position: SourcePos): ResolverSymbols {
@@ -577,10 +549,5 @@ pub pure resolve_source(source: Str): Str {
 
 // Shared closed async-service classification for source and bytecode validation.
 pub pure is_async_builtin(name: Str): Bool {
-  name == "state_create_async" || name == "state_read_async" || name == "state_update_async" ||
-  native_async(name) || name == "http_connection_continue" ||
-  name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy" ||
-  name == "http_connection_invoke" ||
-  name == "async_fake_read" || name == "tcp_exchange" || name == "http_transport_exchange" || name == "tcp_serve" ||
-    name == "tcp_service" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk"
+  native_async(name) || specialised_native_async(name)
 }

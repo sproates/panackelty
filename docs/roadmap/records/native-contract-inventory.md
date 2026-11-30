@@ -1,8 +1,8 @@
-# Native-interface contracts: inventory and proposed migration
+# Native-interface contracts: inventory and migration
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. 100 shared declarations accepted; broader migration remains open for alpha.17.**
+**RM#174: Native-interface contracts. 127 fixed declarations accepted; specialised metadata migration in validation for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -10,8 +10,9 @@ The owner selected this engineering work after E1–E9 completed. This first sli
 provides an inventory, compares mechanisms and proposes a bounded HTTP-streaming
 migration. On 29 November the owner continued with the revised recommendation:
 a trusted Panackelty declaration module consumed by the compiler and a C emitter.
-The bounded HTTP-streaming proof is selected. No generator, new declaration
-syntax or runtime change is delivered by this document.
+The initial HTTP-streaming proof and subsequent accepted batches are recorded
+below. The inventory and mechanism comparison retain their original baseline;
+current progress is reported in the dated migration and acceptance sections.
 GI#577 stays open. The completed engineering-assurance programme keeps its own
 100/100 baseline; this work does not extend its denominator.
 
@@ -640,3 +641,35 @@ passed all 17 Linux/macOS jobs and the aggregate check.
 [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46337193737)
 also passed for that revision. No acceptance remains for this batch; GI#577 stays
 open for compiler-owned, generic, State, closure and specialised networking work.
+
+## Specialised registry metadata, 30 November 2026
+
+The remaining 82 VM entries use a separate metadata record for compiler/runtime
+names, arity, purity, async classification, source visibility, callback and
+dispatch. Together with the 127 fixed contracts, all 209 registry rows are
+generated. This does not claim 209 fixed signatures: specialised type, owner,
+callback, generic inference and resource rules remain in their existing checkers.
+The three virtual call/map/reduce instructions have no VM registry rows.
+
+Baseline queries cover every registry name, lowered aliases and unknown names.
+All query results and all 209 registry rows retain their prior values and order.
+Preserving order avoids moving State/HTTP later in the VM linear lookup. The
+661 contract assertions cover query parity, exact generated metadata, duplicate
+and malformed names, invalid aliases, visibility, callbacks, effects and dispatch.
+All 2,314 module-binding assertions and native artifact oracles pass. Full local
+validation passed in 884 seconds. Coverage retains 107 files, 79 assertion
+sessions and 122 executions; only one non-executable record declaration is newly
+excluded. All 79 integrity regressions and documentation checks pass. Hosted
+integration acceptance remains pending.
+
+Public language and bytecode-v9 behaviour remain unchanged. No website update is
+needed. Runtime implementations are unchanged; compiler lookup cost is assessed
+with baseline/candidate self-compilation before final validation. Remaining work
+is assessment of specialised type/ownership duplication and the boundary between
+shared declarations and semantic compiler rules. GI#577 stays open.
+
+Self-compilation of the same source produced identical compiler artifacts. After
+partitioning metadata lookup by namespace, candidate runs took 14.07 and 14.25
+seconds against baseline runs of 13.73 and 13.70 seconds. This small sample shows
+about 0.45 seconds of lookup cost, not a speed improvement. Runtime callbacks,
+registry fields and application behaviour remain unchanged.

@@ -569,7 +569,7 @@ now belong to the website repository. The independent production publisher
 passed initial live verification in run `36933404078`. PR #203 website cutover
 passed live byte/MIME/provenance verification in Pages `36935939432`; both old
 entry points match the merged landing, which was visually inspected. Manual
-coverage refresh `36938575919` advanced the independent report to core `5381bc5`
+coverage refresh `36938661919` advanced the independent report to core `5381bc5`
 and verified every file without another website publication. Scheduled-event
 delivery and core-only production no-op evidence remain open under #187.
 This publication does not add language or native branch coverage.
@@ -2663,3 +2663,26 @@ Hosted acceptance passed for merged revision
 `1ff8bb27a17076c18d810f97c8fa6c46b4121198`: all 17 Linux/macOS jobs and
 the aggregate check in [run 46337196251](https://github.com/sproates/panackelty/actions/runs/46337196251),
 plus Check and bounded bytecode fuzzing.
+
+## Specialised native metadata, 30 November 2026
+
+All 661 native-contract assertions pass. Baseline query parity covers all 209
+registry names, lowered aliases, three virtual compiler calls and unknown names.
+The generated registry retains every prior arity, purity, dispatch and callback.
+Malformed names, duplicate names, alias errors, invalid visibility, async/pure
+combinations and unsupported callbacks/dispatch reject. Fixed-signature duplicate
+checks remain; VM rows and specialised recognition/effect queries must now also
+come from shared metadata. All 2,314 binding assertions and native artifact
+oracles pass. Full local validation passed in 884 seconds, including ordinary/pure
+extension proofs, mutation rejection, source/bytecode functional suites and
+bootstrap checks. Hosted validation remains pending integration.
+
+Coverage retains 107 measured files, 79 assertion sessions and 122 executions.
+Review against the accepted 127-contract report adds one non-executable record
+declaration exclusion for NativeSpecialisation. Other changes are imports and
+declaration positions; no executable code is newly excluded. The reviewed hash
+is `1f1450c2eb98b532f2443010814849a9b1ca84d81cda1f8aa634ea754ac56fd6`.
+Source and toolchain hashes match the report, which passes the unchanged policy
+checker.
+
+All 79 coverage-integrity regressions and documentation checks pass.

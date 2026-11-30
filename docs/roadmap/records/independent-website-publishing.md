@@ -90,8 +90,13 @@ remain unscheduled/deferred in the website backlog.
   The website maintainer must mirror those references alongside the value-method
   entries and TCP/HTTP-stream error corrections. These are corrections for the
   released alpha.16 APIs; no release-pin or runtime change is needed. Website
-  preview review, merge and live verification remain pending. No separate issue
-  was opened for this documentation cleanup. Runtime performance is unaffected.
+  PR [#89](https://github.com/sproates/panackelty-website/pull/89) is approved,
+  merged and published at `86ed3b7`. Publication run
+  [46495115549](https://github.com/sproates/panackelty-website/actions/runs/46495115549)
+  reused successful PR validation and passed deployed-byte/provenance checks;
+  the live index was also verified in a browser. The website follow-up is complete.
+  Core documentation integration remains in PR #769. No separate issue was
+  opened for this cleanup. Runtime performance is unaffected.
 
 - **Incremental compilation, alpha.16 candidate.** No live-site change is needed
   for the current alpha.15 claims. After integration and release acceptance,

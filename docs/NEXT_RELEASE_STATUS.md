@@ -118,10 +118,20 @@ passed all 17 Linux/macOS jobs and the aggregate check.
 also passed for that revision. No acceptance remains for this batch; GI#577 stays
 open for compiler-owned, generic, State, closure and specialised networking work.
 
-The next batch shares metadata for the remaining 82 specialised VM operations.
-All 209 registry rows are generated; 127 operations have shared fixed signatures.
+The accepted metadata baseline covers all 209 VM registry rows: 127 fixed
+signatures and 82 specialised records, with original fields and order retained.
 Specialised type and ownership checks remain explicit. Full local validation
-passed in 884 seconds; hosted integration acceptance remains pending.
+passed in 884 seconds.
+
+[PR #765](https://github.com/sproates/panackelty/pull/765) merged as
+`f2279875996b9299c4dd6506515a6fc9816e60db`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46472271430)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46472266588) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46472266242)
+also passed for that revision. No acceptance remains for this batch. GI#577 stays
+open for assessment of specialised type/ownership duplication and semantic
+compiler rules.
 
 ## Completed engineering-assurance programme
 

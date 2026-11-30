@@ -2675,7 +2675,10 @@ checks remain; VM rows and specialised recognition/effect queries must now also
 come from shared metadata. All 2,314 binding assertions and native artifact
 oracles pass. Full local validation passed in 884 seconds, including ordinary/pure
 extension proofs, mutation rejection, source/bytecode functional suites and
-bootstrap checks. Hosted validation remains pending integration.
+bootstrap checks. Hosted validation passed for merged revision
+`f2279875996b9299c4dd6506515a6fc9816e60db`: all 17 Linux/macOS jobs and
+the aggregate check in [run 46472271430](https://github.com/sproates/panackelty/actions/runs/46472271430),
+plus Check and bounded bytecode fuzzing.
 
 Coverage retains 107 measured files, 79 assertion sessions and 122 executions.
 Review against the accepted 127-contract report adds one non-executable record

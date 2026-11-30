@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. 127 fixed declarations accepted; specialised metadata migration in validation for alpha.17.**
+**RM#174: Native-interface contracts. 127 fixed signatures and metadata for all 209 VM operations accepted; specialised type/ownership assessment remains open for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -660,7 +660,7 @@ All 2,314 module-binding assertions and native artifact oracles pass. Full local
 validation passed in 884 seconds. Coverage retains 107 files, 79 assertion
 sessions and 122 executions; only one non-executable record declaration is newly
 excluded. All 79 integrity regressions and documentation checks pass. Hosted
-integration acceptance remains pending.
+integration acceptance passed; details follow below.
 
 Public language and bytecode-v9 behaviour remain unchanged. No website update is
 needed. Runtime implementations are unchanged; compiler lookup cost is assessed
@@ -673,3 +673,13 @@ partitioning metadata lookup by namespace, candidate runs took 14.07 and 14.25
 seconds against baseline runs of 13.73 and 13.70 seconds. This small sample shows
 about 0.45 seconds of lookup cost, not a speed improvement. Runtime callbacks,
 registry fields and application behaviour remain unchanged.
+
+[PR #765](https://github.com/sproates/panackelty/pull/765) merged as
+`f2279875996b9299c4dd6506515a6fc9816e60db`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46472271430)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46472266588) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46472266242)
+also passed for that revision. No acceptance remains for this batch. GI#577 stays
+open for assessment of specialised type/ownership duplication and semantic
+compiler rules.

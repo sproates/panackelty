@@ -1,0 +1,135 @@
+# Engineering quality follow-up
+
+<a id="rm-175"></a>
+
+**RM#175: Engineering quality follow-up. In progress, 30 November 2026.**
+[Roadmap](../../../ROADMAP.md#rm-175). Selected after the completed E1–E9 programme
+and GI#577. This is a separate finite programme; its parent is not counted again.
+No new GitHub issue has been created for this programme.
+
+| Stage | Roadmap outcome | State | Weight | Completion | Earned |
+| --- | --- | --- | ---: | ---: | ---: |
+| EQ1 | [RM#176: Deep-value equality](#rm-176) | Validated; integration pending | 20 | 0% | 0 |
+| EQ2 | [RM#177: Verifier scaling](#rm-177) | Validated; integration pending | 20 | 0% | 0 |
+| EQ3 | [RM#178: Consistent nightly source](#rm-178) | PR #770; approval pending | 10 | 0% | 0 |
+| EQ4 | [RM#179: Body-checker modularity](#rm-179) | Implementation; preflight passed | 30 | 0% | 0 |
+| EQ5 | [RM#180: macOS launch failure](#rm-180) | In progress | 20 | 0% | 0 |
+| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **0** |
+
+Weights reflect implementation, regression, integration and acceptance effort;
+modularity and the unexplained launch failure have the greatest uncertainty.
+Start by preserving EQ5 evidence, deliver EQ1/EQ2 as a substantial product batch,
+complete CI reliability, then decompose the checker against the stronger baseline.
+Use focused development checks and one final full local validation per settled
+product batch. Workflow-only changes use affected workflow/routing checks.
+No retries, timeout relaxation or test removal may substitute for a repair.
+
+## EQ1: Deep-value equality
+
+<a id="rm-176"></a>
+
+Verified bytecode constructing 30,000 nested arrays and comparing the value with
+itself crashes on a 512 KiB pthread stack. Depth 100 passes. Rendering and cleanup
+are iterative; equality still recursively traverses collections and named values.
+
+Replace recursive equality with a stack-safe implementation preserving existing
+semantics. Cover shared and separately constructed values, equality and inequality,
+collections, records and variants, and allocation-failure behaviour. Acceptance:
+regression, native/sanitizer coverage and required product validation pass.
+
+## EQ2: Verifier scaling
+
+<a id="rm-177"></a>
+
+A direct native verifier probe at baseline `f104083` accepted a dependency chain
+of 4,001 functions and 8,003 instructions but took 20.70 CPU seconds on the review
+Mac. At 601/1,201/2,401 functions it took 0.12/0.73/4.83 seconds. These are direct
+Program-object measurements, not end-to-end decoding timings. Counts fit decoder
+limits. Local-effect inference repeatedly scans functions with linear lookup.
+
+Use indexed dependency processing. Preserve acceptance/rejection of valid calls,
+cycles and effect boundaries. Add adversarial scaling coverage, repeat paired
+measurements and check supported-size input. Do not invent a universal timing
+budget from one machine. Acceptance includes bounded algorithmic work and
+unchanged verifier semantics, not just a faster successful sample.
+
+## EQ3: Consistent nightly source
+
+<a id="rm-178"></a>
+
+Matrix jobs independently resolve the selected branch. A concurrent advance can
+mix source revisions under one successful aggregate; no historical mixed-source
+run was demonstrated in the review. Resolve one immutable commit before fan-out,
+use it in every validation job, and make source identity part of aggregate
+acceptance. Test branch movement and missing/mismatched evidence. Preserve checks,
+permissions and publication boundaries.
+
+## EQ4: Body-checker modularity
+
+<a id="rm-179"></a>
+
+Map dependencies before extraction. Give guard/domain reasoning, call checking
+and diagnostic evidence construction cohesive owners; retain central body
+orchestration. Remove duplicate helpers and obsolete paths. Acceptance requires
+clear acyclic boundaries, diagnostics/artifact parity, compiler/bootstrap checks
+and performance observations. Line-count reduction alone is not acceptance.
+
+## EQ5: macOS launch failure
+
+<a id="rm-180"></a>
+
+Scheduled run [46430984979](https://github.com/sproates/panackelty/actions/runs/46430984979)
+failed its macOS runtime lane at source `4eb4735de28c5a445883a4fbe7bf53b801f1dda8`.
+The source-mode `cli_explanations_proofs` fixture reported `launch_failed` for
+"append retains the guarded item proof"; compilation and saved-bytecode modes
+passed. Later integration passed, which does not establish the cause.
+
+PR #694 already repaired one Darwin process-group race with deterministic fault
+injection. This new log cannot prove recurrence: the dedicated explanation-test
+helper discarded native error numbers even though the general command-testing
+helper preserves them. Retain that distinction. Preserve evidence, fix diagnostic
+loss, reproduce relevant launch conditions, and repair only a demonstrated cause.
+Acceptance requires a cause, a regression and relevant macOS validation; diagnostic
+improvement or an unchanged-code rerun alone leaves this item open.
+
+## First product batch evidence
+
+EQ1/EQ2 and the EQ5 diagnostic improvement are locally validated. `make check`
+passed in 826 seconds, including unit, functional, bootstrap, package and release
+smoke checks. Native AddressSanitizer/UndefinedBehaviorSanitizer module and fault
+suites passed; 2,465 allocation failures were checked. Focused source, compilation
+and saved-bytecode regressions passed. Integration acceptance is still pending.
+
+Equality uses an explicit borrowed-value traversal and propagates allocation
+failure through comparisons and map/set operations. The 30,000-level regression
+covers independent equal and unequal arrays, records and variants on a 512 KiB
+thread stack. No new nesting limit or equality semantics are introduced.
+
+The same verifier chain probe now takes 0.0020/0.0040/0.0062/0.0062 CPU seconds
+for 601/1,201/2,401/4,001 functions, compared with 0.12/0.73/4.83/20.70 at
+`f104083`. These single-run macOS observations demonstrate the removed repeated
+scans, not a universal latency budget. Tests preserve duplicate-edge, blocking
+call and cycle behaviour. Graph storage is linear in functions and direct calls.
+
+EQ5: 3,000 `/usr/bin/env` launches under concurrent local validation passed.
+The explanation proof fixture now preserves native error numbers and tests both
+zero and nonzero codes. The original nightly cause remains unconfirmed; retain
+the next hosted failure evidence before selecting a further runtime repair.
+
+EQ3 is [PR #770](https://github.com/sproates/panackelty/pull/770), targeting
+`main` because scheduled workflow definitions run there. Local workflow checks
+passed; hosted validation, owner approval, integration and nightly acceptance
+remain. Development publication deliberately started no CI.
+
+EQ4 has an isolated implementation with type, evidence, domain and checked-call
+owners. All 186 original declarations are preserved apart from visibility and
+location. The candidate passes 266 explanation assertions and artifact oracles;
+seed refresh reached a fixed point. Full validation and coverage review remain.
+
+## Performance and website impact
+
+EQ1/EQ2 affect runtime/verification cost and allocation; EQ4 affects compilation
+and bootstrap. Measure those dimensions with fixed inputs/revisions. EQ3/EQ5 may
+affect validation time and reliability. The programme changes no website API or
+release pins; no website promotion is required unless implementation changes a
+user-facing contract, in which case record it before delivery.

@@ -482,7 +482,7 @@ static CollectionIndex *collection_index_build(const Value *collection, size_t s
         size_t bucket = (size_t)hash & (capacity - 1);
         while (index->positions[bucket]) {
             size_t prior = index->positions[bucket] - 1;
-            if (value_equal(collection->as.sequence.items[prior], key)) break;
+            if (value_equal(collection->as.sequence.items[prior], key) == VALUE_EQUAL) break;
             bucket = (bucket + 1) & (capacity - 1);
         }
         /* Preserve last map binding and first set occurrence, even in native fixtures. */
@@ -508,79 +508,102 @@ size_t value_collection_find(Value *collection, const Value *key)
         size_t bucket = (size_t)hash & (index->capacity - 1);
         while (index->positions[bucket]) {
             size_t position = index->positions[bucket] - 1;
-            if (value_equal(sequence->items[position], key)) return position;
+            if (value_equal(sequence->items[position], key) == VALUE_EQUAL) return position;
             bucket = (bucket + 1) & (index->capacity - 1);
         }
         return SIZE_MAX;
     }
     if (stride == 2) {
         for (size_t i = sequence->count; i >= 2; i -= 2) {
-            if (value_equal(sequence->items[i - 2], key)) return i - 2;
+            ValueEquality equal = value_equal(sequence->items[i - 2], key);
+            if (equal == VALUE_EQUALITY_ERROR) return VALUE_COLLECTION_ERROR;
+            if (equal == VALUE_EQUAL) return i - 2;
         }
     } else {
         for (size_t i = 0; i < sequence->count; i++) {
-            if (value_equal(sequence->items[i], key)) return i;
+            ValueEquality equal = value_equal(sequence->items[i], key);
+            if (equal == VALUE_EQUALITY_ERROR) return VALUE_COLLECTION_ERROR;
+            if (equal == VALUE_EQUAL) return i;
         }
     }
     return SIZE_MAX;
 }
 
-bool value_equal(const Value *a, const Value *b)
+typedef struct {
+    Value *const *left;
+    Value *const *right;
+    size_t count, next;
+} EqualityFrame;
+
+/* Values are borrowed throughout. State/resources retain identity semantics;
+ * no traversal mutates a value or recursively consumes the native stack. */
+ValueEquality value_equal(const Value *a, const Value *b)
 {
-    if (a->kind != b->kind) {
-        return false;
-    }
-    switch (a->kind) {
-    case V_STATE:
-        return a == b; /* Identity never reads or waits on the payload. */
-    case V_NAT:
-    case V_INT:
-    case V_DURATION:
-    case V_INSTANT:
-        return pn_big_compare(&a->as.integer, &b->as.integer) == 0;
-    case V_RAT:
-        return pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
-               pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
-    case V_DEC:
-        return decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
-    case V_STR:
-    case V_BYTES:
-    case V_PATH:
-        return a->as.bytes.length == b->as.bytes.length &&
-               !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
-    case V_BOOL:
-        return a->as.boolean == b->as.boolean;
-    case V_UNIT:
-    case V_VOID:
-        return true;
-    case V_ARRAY:
-    case V_SET:
-    case V_MAP:
-        if (a->as.sequence.count != b->as.sequence.count) {
-            return false;
+    EqualityFrame inline_frames[32], *frames = inline_frames;
+    size_t used = 0, capacity = 32;
+    ValueEquality result = VALUE_EQUAL;
+    for (;;) {
+        Value *const *left = NULL, *const *right = NULL;
+        size_t count = 0;
+        if (a == b) goto advance;
+        if (a->kind != b->kind) { result = VALUE_UNEQUAL; break; }
+        switch (a->kind) {
+        case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
+            result = pn_big_compare(&a->as.integer, &b->as.integer) == 0;
+            break;
+        case V_RAT:
+            result = pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
+                     pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
+            break;
+        case V_DEC:
+            result = decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
+            break;
+        case V_STR: case V_BYTES: case V_PATH:
+            result = a->as.bytes.length == b->as.bytes.length &&
+                     !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
+            break;
+        case V_BOOL:
+            result = a->as.boolean == b->as.boolean;
+            break;
+        case V_UNIT: case V_VOID:
+            break;
+        case V_ARRAY: case V_SET: case V_MAP:
+            result = a->as.sequence.count == b->as.sequence.count;
+            count = a->as.sequence.count;
+            left = a->as.sequence.items; right = b->as.sequence.items;
+            break;
+        case V_RECORD: case V_VARIANT: case V_CLOSURE:
+            result = !strcmp(a->as.named.name, b->as.named.name) && a->as.named.count == b->as.named.count;
+            count = a->as.named.count;
+            left = a->as.named.values; right = b->as.named.values;
+            break;
+        default:
+            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */
+            break;
         }
-        for (size_t i = 0; i < a->as.sequence.count; i++) {
-            if (!value_equal(a->as.sequence.items[i], b->as.sequence.items[i])) {
-                return false;
+        if (result == VALUE_UNEQUAL) break;
+        if (count) {
+            if (used == capacity) {
+                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { result = VALUE_EQUALITY_ERROR; break; }
+                size_t next_capacity = capacity * 2;
+                EqualityFrame *next = malloc(next_capacity * sizeof(*next));
+                if (!next) { result = VALUE_EQUALITY_ERROR; break; }
+                memcpy(next, frames, used * sizeof(*next));
+                if (frames != inline_frames) free(frames);
+                frames = next; capacity = next_capacity;
             }
+            frames[used++] = (EqualityFrame){left, right, count, 1};
+            a = left[0]; b = right[0];
+            continue;
         }
-        return true;
-    case V_RECORD:
-    case V_VARIANT:
-    case V_CLOSURE:
-        if (strcmp(a->as.named.name, b->as.named.name) || a->as.named.count != b->as.named.count) {
-            return false;
-        }
-        for (size_t i = 0; i < a->as.named.count; i++) {
-            if (a->kind == V_CLOSURE && a->as.named.values[i] == b->as.named.values[i]) continue;
-            if (!value_equal(a->as.named.values[i], b->as.named.values[i])) {
-                return false;
-            }
-        }
-        return true;
-    default:
-        return a == b;
+advance:
+        while (used && frames[used - 1].next == frames[used - 1].count) used--;
+        if (!used) break;
+        EqualityFrame *frame = &frames[used - 1];
+        a = frame->left[frame->next]; b = frame->right[frame->next++];
     }
+    if (frames != inline_frames) free(frames);
+    return result;
 }
 
 char *copy_text(const char *text_value)

@@ -502,3 +502,16 @@ recorded async-module preferences. Implementation has not started. Anonymous
 functions, closures and state retain their recorded design questions. Development
 CI remains disabled until requested or integration; no CI is triggered by this
 local handover. The previous optimisation branch is retained.
+
+### EQ1/EQ2 observations — 30 November 2026
+
+The engineering-quality batch passed full local validation in 826 seconds under
+concurrent native sanitizer checks and later isolated checker preflights. The
+printed 120-second warning remains a historical comparison under GI#106, not a
+new acceptance failure. The delivery owner retains GI#106's validation-cost
+review; next action is paired isolated measurement when selecting that work,
+with no test removal or numerical target reset here. The verifier's 4,001-function
+reverse chain fell from 20.70 to 0.0062 CPU seconds on this Mac. Equality now uses
+heap-backed traversal at depth, with explicit allocation-failure propagation.
+The programme record separates these bounded observations from broader latency
+or memory guarantees. No material performance regression was established.

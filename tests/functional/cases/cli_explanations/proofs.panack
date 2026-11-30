@@ -9,7 +9,7 @@ import stdlib/bytes as byte_buffer
 import stdlib/environment as std_environment
 import stdlib/host as std_host
 
-import "support.panack"::{explain_path, explain_write, explain_run, explain_contains}
+import "support.panack"::{explain_path, explain_write, explain_run, explain_contains, explain_launch_error}
 
 main(): Void {
   match std_testing_files.workspace_create(explain_path("/tmp")) {
@@ -21,7 +21,10 @@ main(): Void {
       other: Str = root + "/right.panack"
       artifact: Str = root + "/main.bc"
       interpolation: Str = "$" + "{name}"
-      mut results: [TestResult] = []
+      mut results: [TestResult] = [
+        std_testing.equal_str("launch failure retains native error", explain_launch_error("launch_failed", 1), "command failed: launch_failed (system error 1)"),
+        std_testing.equal_str("launch failure without native error", explain_launch_error("timeout", 0), "command failed: timeout")
+      ]
       original: Str = "import project/library as library\nmain(): Void { print(library.remaining[Str](\"x\", 5)); print(library.remaining[Nat](7, 4)); }\n"
       explain_write(source, "probe(flag: Bool): Int { if flag { 1 } else { -2 } }\nmain(): Void {}\n")
       results = results.append(explain_run("conditional result explains the combined type", ["explain", source, "--function", "probe"], 0,

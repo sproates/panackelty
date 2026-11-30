@@ -47,7 +47,29 @@ main(): Void {
   print(names.has("Panackelty"))
   print(encoded().decode_utf8())
   print(persistent_append())
+  print(deep_equality())
   print([3, 1, 2, 1].sort_by(@number_before))
   print("café.panack".ends_with(".panack"))
   print("café.panack".ends_with(".PANACK"))
+}
+
+// Independent deep values must compare without consuming the native call stack.
+enum Chain { End(Bool), Link(Chain) }
+pure chain(flag: Bool): Chain {
+  mut value: Chain = End(flag)
+  for i in 0..30000 { value = Link(value) }
+  value
+}
+pure deep_equality(): Bool {
+  left = chain(true)
+  right = chain(true)
+  different = chain(false)
+  mut mapping: Map[Chain,Nat] = map()
+  mapping = mapping.put(left, 1)
+  mapping = mapping.put(right, 2)
+  mut members: Set[Chain] = set()
+  members = members.add(left)
+  members = members.add(right)
+  left == right && left != different && mapping.get(right) == 2 &&
+    members.has(right) && !members.has(different) && [left, different] != [right, right]
 }

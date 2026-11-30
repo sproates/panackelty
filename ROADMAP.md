@@ -245,7 +245,26 @@ Specialised type, callback/capture and runtime resource semantics remain explici
 RM#163 install/run usability remains planned. The completed
 E1–E9 programme retains its original scope.
 
-**Next available roadmap identifier: RM#175.**
+## Engineering quality follow-up
+
+<a id="rm-175"></a>
+
+**RM#175: Engineering quality follow-up. In progress.** The owner selected five
+outcomes on 30 November after the engineering review: deep equality, verifier
+scaling, nightly source consistency, body-checker modularity and macOS launch
+reliability. The [programme](docs/roadmap/records/engineering-quality-follow-up.md)
+records evidence, acceptance and the provisional 20/20/10/30/20 weights.
+EQ1/EQ2 passed full local validation; integration is pending. EQ3 is PR #770,
+EQ4 is in implementation and EQ5 retains an unconfirmed cause. All stages remain
+unaccepted, 0/100 earned.
+
+<a id="rm-176"></a> [RM#176: Deep-value equality](docs/roadmap/records/engineering-quality-follow-up.md#rm-176).
+<a id="rm-177"></a> [RM#177: Verifier scaling](docs/roadmap/records/engineering-quality-follow-up.md#rm-177).
+<a id="rm-178"></a> [RM#178: Consistent nightly source](docs/roadmap/records/engineering-quality-follow-up.md#rm-178).
+<a id="rm-179"></a> [RM#179: Body-checker modularity](docs/roadmap/records/engineering-quality-follow-up.md#rm-179).
+<a id="rm-180"></a> [RM#180: macOS launch failure](docs/roadmap/records/engineering-quality-follow-up.md#rm-180).
+
+**Next available roadmap identifier: RM#181.**
 
 ## Example inventory preflight — 2026-10-20
 

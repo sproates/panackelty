@@ -1291,7 +1291,51 @@ static void state_commit_allocations(void)
     assert(state_fixture->refs == 1 && state_cell_fixture->refs == 1);
 }
 
-static Value *depth_fixture;
+static void effect_inference_allocations(void)
+{
+    Instruction caller[] = {{.op = OP_CALL, .name = "worker"}, {.op = OP_RETURN}};
+    Instruction worker[] = {{.op = OP_CALL, .name = "http_writer_get_status", .arity = 1}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .is_async = true, .ins = caller, .ins_count = 2},
+        {.name = "worker", .ins = worker, .ins_count = 2}};
+    Program program = {.functions = functions, .count = 2};
+    const char *error = NULL;
+    bool ok = verify(&program, &error);
+    assert(ok == !fault_triggered());
+    if (ok) assert(functions[1].local_effect && program.resolved_calls);
+    else assert(error && !strcmp(error, "native VM out of memory") &&
+                !program.verified_function_order && !program.resolved_calls);
+}
+
+static Value *depth_fixture, *depth_peer, *depth_map, *depth_set;
+static unsigned equality_mode;
+
+static void deep_equality_allocations(void)
+{
+    if (equality_mode == 0) {
+        ValueEquality result = value_equal(depth_fixture, depth_peer);
+        assert(result == (fault_triggered() ? VALUE_EQUALITY_ERROR : VALUE_EQUAL));
+    } else {
+        const char *error = NULL;
+        Value *result;
+        if (equality_mode <= 2) {
+            result = binary_value(equality_mode == 1 ? 5 : 6, depth_fixture, depth_peer, &error);
+            if (result) assert(result->kind == V_BOOL && result->as.boolean == (equality_mode == 1));
+        } else {
+            const char *names[] = {"map_get", "map_has", "map_put", "set_has", "set_add"};
+            Value *arguments[] = {equality_mode < 6 ? depth_map : depth_set, depth_peer, value_bool(true)};
+            VM vm = {0};
+            result = builtin_call(&vm, names[equality_mode - 3], arguments);
+            error = vm.error;
+            if (result && (equality_mode == 3 || equality_mode == 4 || equality_mode == 6))
+                assert(result->kind == V_BOOL && result->as.boolean);
+        }
+        assert((result != NULL) == !fault_triggered());
+        assert(!error);
+        release(result);
+    }
+    assert(depth_fixture->refs == 3 && depth_peer->refs == 1);
+}
+
 
 static void deep_render_allocations(void)
 {
@@ -1314,6 +1358,22 @@ static void depth_allocation_contracts(void)
         depth_fixture = next;
     }
     sweep("deep rendering worklist growth", deep_render_allocations);
+    depth_peer = value_bool(true);
+    for (size_t i = 0; i < 256; i++) {
+        Value *next = value_sequence(V_ARRAY, &depth_peer, 1);
+        assert(next);
+        release(depth_peer);
+        depth_peer = next;
+    }
+    Value *binding[] = {depth_fixture, value_bool(true)};
+    depth_map = value_sequence(V_MAP, binding, 2);
+    depth_set = value_sequence(V_SET, &depth_fixture, 1);
+    assert(depth_map && depth_set);
+    for (equality_mode = 0; equality_mode < 8; equality_mode++)
+        sweep("deep equality and collection allocation failures", deep_equality_allocations);
+    release(depth_map);
+    release(depth_set);
+    release(depth_peer);
     /* The last-owner drain must not allocate, even with failure armed. */
     fault_reset(1);
     release(depth_fixture);
@@ -1323,6 +1383,7 @@ static void depth_allocation_contracts(void)
 
 int main(int argc, char **argv)
 {
+    sweep("local-effect inference", effect_inference_allocations);
     depth_allocation_contracts();
     if (argc == 2 && !strcmp(argv[1], "value-depth")) {
         puts("value-depth allocation failures: ok");

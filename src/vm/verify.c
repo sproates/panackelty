@@ -21,36 +21,84 @@ bool verify_call_edge(const Function *caller, const Function *callee,
     return !async && (!(caller->is_async || caller->local_effect) || pure || local);
 }
 
-static void infer_local_effects(Program *program)
+typedef struct {
+    size_t pending, first;
+    bool blocked, local;
+} EffectNode;
+
+typedef struct { size_t caller, next; } EffectEdge;
+
+/* Each direct call contributes one reverse edge. A node becomes local only
+ * after every impure dependency has become local and some local effect exists.
+ * Cycles remain unresolved, preserving the conservative fixed-point rule. */
+static bool infer_local_effects(Program *program)
 {
-    for (size_t i = 0; i < program->count; i++) program->functions[i].local_effect = false;
-    bool changed;
-    do {
-        changed = false;
-        for (size_t i = 0; i < program->count; i++) {
-            Function *function = &program->functions[i];
-            if (function->pure || function->is_async || function->local_effect) continue;
-            bool safe = true, local = false;
-            for (size_t j = 0; j < function->ins_count && safe; j++) {
-                Instruction *instruction = &function->ins[j];
-                if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
-                    instruction->op == OP_AWAIT_CALL) {
-                    safe = false;
-                } else if (instruction->op == OP_CALL) {
-                    const Builtin *entry = builtin(instruction->name);
-                    Function *callee = entry ? NULL : program_function(program, instruction->name);
-                    bool pure = entry ? entry->pure : callee && callee->pure;
-                    bool resource = entry ? builtin_is_local_state(entry) : callee && callee->local_effect;
-                    safe = pure || resource;
-                    local = local || resource;
-                }
-            }
-            if (safe && local) {
-                function->local_effect = true;
-                changed = true;
+    size_t calls = 0;
+    for (size_t i = 0; i < program->count; i++) {
+        Function *function = &program->functions[i];
+        if (function->pure || function->is_async) continue;
+        for (size_t j = 0; j < function->ins_count; j++) {
+            if (function->ins[j].op == OP_CALL) {
+                if (calls == SIZE_MAX / sizeof(EffectEdge)) return false;
+                calls++;
             }
         }
-    } while (changed);
+    }
+    if (!calls) return true;
+    if (program->count > SIZE_MAX / sizeof(EffectNode) ||
+        program->count > SIZE_MAX / sizeof(size_t)) return false;
+    EffectNode *nodes = calloc(program->count, sizeof(*nodes));
+    EffectEdge *edges = malloc(calls * sizeof(*edges));
+    size_t *queue = malloc(program->count * sizeof(*queue));
+    if (!nodes || !edges || !queue) {
+        free(nodes); free(edges); free(queue);
+        return false;
+    }
+    for (size_t i = 0; i < program->count; i++) nodes[i].first = SIZE_MAX;
+    size_t used = 0, queued = 0;
+    for (size_t i = 0; i < program->count; i++) {
+        Function *function = &program->functions[i];
+        EffectNode *node = &nodes[i];
+        if (function->pure || function->is_async) { node->blocked = true; continue; }
+        for (size_t j = 0; j < function->ins_count; j++) {
+            Instruction *instruction = &function->ins[j];
+            if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
+                instruction->op == OP_AWAIT_CALL) {
+                node->blocked = true;
+            } else if (instruction->op == OP_CALL) {
+                const Builtin *entry = builtin(instruction->name);
+                if (entry) {
+                    bool local = builtin_is_local_state(entry);
+                    node->blocked |= !entry->pure && !local;
+                    node->local |= local;
+                } else {
+                    Function *callee = program_function(program, instruction->name);
+                    if (!callee || callee->is_async) node->blocked = true;
+                    else if (!callee->pure) {
+                        size_t target = (size_t)(callee - program->functions);
+                        edges[used] = (EffectEdge){i, nodes[target].first};
+                        nodes[target].first = used++;
+                        node->pending++;
+                    }
+                }
+            }
+        }
+    }
+    for (size_t i = 0; i < program->count; i++) {
+        if (!nodes[i].blocked && !nodes[i].pending && nodes[i].local) queue[queued++] = i;
+    }
+    for (size_t cursor = 0; cursor < queued; cursor++) {
+        size_t target = queue[cursor];
+        program->functions[target].local_effect = true;
+        for (size_t edge = nodes[target].first; edge != SIZE_MAX; edge = edges[edge].next) {
+            EffectNode *caller = &nodes[edges[edge].caller];
+            caller->local = true;
+            caller->pending--;
+            if (!caller->blocked && !caller->pending) queue[queued++] = edges[edge].caller;
+        }
+    }
+    free(nodes); free(edges); free(queue);
+    return true;
 }
 
 typedef struct {
@@ -133,7 +181,7 @@ bool verify(Program *p, const char **error)
     p->resolved_locals = false;
     p->resolved_constants = false;
     p->constant_count = 0;
-    infer_local_effects(p);
+    for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
     Function *main = program_function(p, "main");
     if (!main) {
         *error = "bytecode has no main function";
@@ -153,6 +201,17 @@ bool verify(Program *p, const char **error)
             *error = "functions are not in canonical order";
             return false;
         }
+    }
+    /* A private view enables indexed lookup after checking canonical order,
+     * without publishing verified flags on an object that may still fail. */
+    Program ordered = *p;
+    ordered.verified_function_order = true;
+    if (!infer_local_effects(&ordered)) {
+        *error = "native VM out of memory";
+        return false;
+    }
+    for (size_t i = 0; i < p->count; i++) {
+        Function *function = &p->functions[i];
         for (size_t a = 0; a < function->param_count; a++) {
             for (size_t b = a + 1; b < function->param_count; b++) {
                 if (!strcmp(function->params[a], function->params[b])) {
@@ -188,7 +247,7 @@ bool verify(Program *p, const char **error)
             }
             if (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL) {
                 const Builtin *b = builtin(instruction->name);
-                Function *called = program_function(p, instruction->name);
+                Function *called = b ? NULL : program_function(&ordered, instruction->name);
                 if (!b && !called) {
                     *error = "call to unknown function";
                     return false;

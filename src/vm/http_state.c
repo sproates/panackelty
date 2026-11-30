@@ -50,8 +50,9 @@ bool http_state_register(VMHttpState *state, Value *method, Value *path, Value *
         return true;
     }
     for (size_t i = 0; i < state->route_count; i++) {
-        if (value_equal(method, state->routes[i].method) &&
-            value_equal(path, state->routes[i].path)) {
+        /* Validated string operands cannot require equality traversal storage. */
+        if (value_equal(method, state->routes[i].method) == VALUE_EQUAL &&
+            value_equal(path, state->routes[i].path) == VALUE_EQUAL) {
             http_state_set_error(state, "duplicate method and path");
             return true;
         }

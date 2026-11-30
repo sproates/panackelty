@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. HTTP, staging and digest/gzip resources delivered; broader migration planned for alpha.17.**
+**RM#174: Native-interface contracts. 100 shared declarations accepted; broader migration remains open for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -566,7 +566,7 @@ unchanged. Contract tests cover 206 assertions, including invalid owner lists,
 malformed composite types and wrong dispatch/callback substitutions. Console,
 process and filesystem source/bytecode checks and extension mutations pass.
 Compiler and stdlib fixed points pass. Full local validation passed in 790
-seconds; hosted integration acceptance remains pending.
+seconds; hosted integration acceptance passed; see the evidence below.
 
 No website change is needed because public API, language, installation and
 bytecode-v9 claims remain accurate. The specification and quick-start were
@@ -576,7 +576,7 @@ expected runtime performance impact; no compiler speedup is claimed.
 The first full run stopped at an existing TCP test which assumed a connected
 peer was ready after one nonblocking poll. The isolated test passed; the test now
 uses its existing bounded drain helper before asserting the same server error.
-Runtime code and the rejection assertion are unchanged. Full validation is rerun
+Runtime code and the rejection assertion are unchanged. The final full validation passed
 after this test-only correction.
 
 Coverage integrity passes for all 107 measured files, 79 assertion sessions and
@@ -589,4 +589,10 @@ the completed candidate. This is local evidence, not a coverage publication.
 The corrected TCP callback test passed ten focused runs. The final `make check`
 passed in **790 seconds**, including unit, functional, bootstrap, packaging,
 installation and quick-start checks. Coverage-policy regression tests pass
-(79 tests). Hosted integration acceptance remains pending.
+(79 tests). Hosted integration acceptance passed; see the evidence below.
+
+[PR #761](https://github.com/sproates/panackelty/pull/761) merged as `3f46b830ef7bc943750041508fd79f9b8669d8b0`.
+[Hosted acceptance](https://github.com/sproates/panackelty/actions/runs/46329457907) passed all
+17 validation jobs and the aggregate check. Check and bounded bytecode fuzzing
+also passed for that commit. No acceptance remains for this batch; GI#577 stays
+open for the remaining families.

@@ -2614,12 +2614,12 @@ The combined GI#577 batch adds 37 operations, with 206 contract assertions over
 owned methods and composite types, and dispatch/callback substitutions.
 Existing filesystem, console and process fixtures exercise ordinary and async
 source and saved-bytecode behaviour. Full local validation passed in 790 seconds; coverage-integrity acceptance is
-recorded below. Hosted integration acceptance remains pending.
+recorded below. Hosted integration acceptance passed; see the evidence below.
 
 The first full run stopped at an existing TCP test which assumed a connected
 peer was ready after one nonblocking poll. The isolated test passed; the test now
 uses its existing bounded drain helper before asserting the same server error.
-Runtime code and the rejection assertion are unchanged. Full validation is rerun
+Runtime code and the rejection assertion are unchanged. The final full validation passed
 after this test-only correction.
 
 Coverage integrity passes for all 107 measured files, 79 assertion sessions and
@@ -2632,4 +2632,10 @@ the completed candidate. This is local evidence, not a coverage publication.
 The corrected TCP callback test passed ten focused runs. The final `make check`
 passed in **790 seconds**, including unit, functional, bootstrap, packaging,
 installation and quick-start checks. Coverage-policy regression tests pass
-(79 tests). Hosted integration acceptance remains pending.
+(79 tests). Hosted integration acceptance passed; see the evidence below.
+
+[PR #761](https://github.com/sproates/panackelty/pull/761) merged as `3f46b830ef7bc943750041508fd79f9b8669d8b0`.
+[Hosted acceptance](https://github.com/sproates/panackelty/actions/runs/46329457907) passed all
+17 validation jobs and the aggregate check. Check and bounded bytecode fuzzing
+also passed for that commit. No acceptance remains for this batch; GI#577 stays
+open for the remaining families.

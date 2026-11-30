@@ -66,13 +66,13 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 ## Selected engineering follow-up
 
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
-(GI#577): **HTTP, staging, digest/gzip, bounded and confined filesystem declarations delivered; general filesystem and host batch in validation**.
+(GI#577): **HTTP, staging, digest/gzip, general/bounded/confined filesystem and compatible host declarations accepted**.
 The owner selected a trusted Panackelty declaration module with a C emitter on
 29 November. PR #753 integrated the design and PR #754 the HTTP proof.
 
-Sixty-three contracts share compiler queries and generated C registration:
-nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource, six bounded
-filesystem and six confined filesystem operations. The filesystem batch covers ordinary/async chunk reads,
+One hundred contracts share compiler queries and generated C registration:
+nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource, 30 filesystem
+and 19 compatible host operations. The earlier bounded filesystem batch covers ordinary/async chunk reads,
 atomic writes and confined link reads. It passed full local validation in 834
 seconds, 75 contract assertions, six unchanged artifacts and five unchanged
 rejection diagnostics. The implementation PR records exact-commit integration
@@ -95,13 +95,15 @@ and five unchanged rejection diagnostics. Coverage integrity retains 107 files,
 records exact-commit cross-platform acceptance. The earlier HTTP and staging
 acceptance evidence remains in the migration record.
 
-The current batch adds 37 general filesystem and host operations, bringing the
-branch inventory to 100. Owner lists and direct, array and optional result types
+The accepted batch adds 37 general filesystem and host operations, bringing the
+inventory to 100. Owner lists and direct, array and optional result types
 are implemented. Full local validation passed in 790 seconds, with 206 contract
-assertions and reviewed coverage integrity. Hosted integration acceptance remains
-pending. Pure one-shot hashing remains outside this impure schema.
-Remaining applicable registry families still need
-assessment/migration; GI#577 stays open. RM#163 remains planned.
+assertions and reviewed coverage integrity. [PR #761](https://github.com/sproates/panackelty/pull/761) merged as `3f46b830ef7bc943750041508fd79f9b8669d8b0`.
+[Hosted acceptance](https://github.com/sproates/panackelty/actions/runs/46329457907) passed all
+17 validation jobs and the aggregate check. Check and bounded bytecode fuzzing
+also passed for that commit. No acceptance remains for this batch; GI#577 stays
+open for pure operations and the remaining specialised families. RM#163 remains
+planned.
 
 ## Completed engineering-assurance programme
 

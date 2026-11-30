@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. 127 fixed signatures and metadata for all 209 VM operations accepted; final ownership cleanup and closure assessment locally validated for alpha.17.**
+**RM#174: Native-interface contracts. Done for alpha.17: 127 fixed signatures, metadata for all 209 VM operations and specialised wrapper grants accepted.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -13,7 +13,7 @@ a trusted Panackelty declaration module consumed by the compiler and a C emitter
 The initial HTTP-streaming proof and subsequent accepted batches are recorded
 below. The inventory and mechanism comparison retain their original baseline;
 current progress is reported in the dated migration and acceptance sections.
-GI#577 stays open. The completed engineering-assurance programme keeps its own
+GI#577 is complete. The completed engineering-assurance programme keeps its own
 100/100 baseline; this work does not extend its denominator.
 
 ## Finding
@@ -716,10 +716,10 @@ or dispatch mechanism still needs its semantic implementation and applicable see
 refresh. Ordinary library policy stays in Panackelty.
 
 No further registration or wrapper-permission migration is identified by this
-assessment. Full local validation passed in 930 seconds. Hosted integration acceptance remains pending before
-GI#577 can close. Language, public API and bytecode-v9 behaviour are unchanged;
+assessment. Full local validation passed in 930 seconds and hosted integration
+acceptance passed. GI#577 is complete. Language, public API and bytecode-v9 behaviour are unchanged;
 there is no website impact. Performance evidence and final acceptance results
-will be recorded below.
+are recorded below.
 
 Focused validation preserves all 209 registry fields and their order. Six State,
 TCP-limit and async-library artifacts match the baseline and pass both verifiers;
@@ -745,4 +745,26 @@ thresholds change. Source and toolchain hashes match the report. The reviewed
 exclusion hash is
 `af137030da406cd095b852780954dfbb2b5a72d131845f7fcb01ddf5b74fe135`.
 The unchanged policy checker accepts the report and all 88 integrity regressions
-pass. Full local validation passed in 930 seconds; hosted integration acceptance remains pending.
+pass. Full local validation passed in 930 seconds; hosted integration acceptance
+also passed, as recorded below.
+
+[PR #767](https://github.com/sproates/panackelty/pull/767) merged as
+`a27d9b4d9448a21a4394707b9902684aedc55af2`.
+[Final integration acceptance](https://github.com/sproates/panackelty/actions/runs/46482879455)
+passed all 17 Linux/macOS execution jobs and the aggregate gate.
+[Check](https://github.com/sproates/panackelty/actions/runs/46482874238) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46482886913)
+also passed for that revision. The compiler logs confirm the exact merged source,
+749 contract assertions, extension execution and stale/dispatch mutation rejection.
+
+The first matrix attempt timed out in the macOS source-mode CLI proof fixture
+(120-second aggregate limit); compilation and saved-bytecode cases passed.
+The focused local repeat and the unchanged-code hosted rerun passed. The precise
+reason for the initial timeout remains unconfirmed; no timeout was relaxed.
+
+GI#577 is complete for the assessed native-contract scope. All 209 VM registry
+rows, 127 fixed signatures and specialised wrapper grants consume shared
+declarations. Generic inference, callback/capture safety and runtime resource
+checks remain deliberate semantic implementations, as documented in the closure
+assessment. No acceptance remains. This does not publish alpha.17 or extend the
+completed E1–E9 programme, which remains 100/100.

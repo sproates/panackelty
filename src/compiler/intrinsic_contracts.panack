@@ -1,3 +1,4 @@
+import project/src/compiler/native_contracts::{specialised_native_arity}
 pub import project/src/compiler/body_model::{BodyContext, BoundBody, BodyResult, BodyNode, BodyNode.BodyEmpty, BodyNode.BodyCall, BodyTarget.BodyCore, BodyTypeCheckEvidence, CallArgumentEvidence}
 pub import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity.SignatureHole, SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureCallable, SignatureEffect.SignaturePure}
 pub import project/src/compiler/types::{SourceSpan, Diagnostic}
@@ -101,7 +102,7 @@ pub pure body_check_state_core_call(context: BodyContext,
   span: SourceSpan, initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]): BodyResult {
   updating = name == "state_update" || name == "state_update_async"
   creating = name == "state_create" || name == "state_create_async"
-  count: Nat = if updating { 2 } else { 1 }
+  count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   if children.len() != count {
     body_intrinsic_failure(context, name, children, span, count, "invalid State argument count", [])
   } else {

@@ -1,4 +1,4 @@
-import project/src/compiler/native_contracts::{native_contract, native_known, NativeResult.NativeValue, NativeResult.NativeFallible}
+import project/src/compiler/native_contracts::{native_contract, native_known, specialised_native_arity, NativeResult.NativeValue, NativeResult.NativeFallible}
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text, body_call_arity_evidence, body_intrinsic_value_type, body_intrinsic_shape, body_intrinsic_failure, body_checked_intrinsic_call, body_check_state_core_call}
 pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody, BodySolution, BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty, BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid}
 import project/src/compiler/parser::{expression_type_argument_spans}
@@ -2928,7 +2928,7 @@ pure body_check_http_buffer_core_call(
   context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
   initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]
 ): BodyResult {
-  count: Nat = if name == "http_body_append" { 4 } else { 1 }
+  count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   mut shape_checks: [BodyTypeCheckEvidence] = []
   if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP buffer argument count", shape_checks) }
   else {
@@ -2959,7 +2959,7 @@ pure body_check_http_lifecycle_core_call(
   initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]
 ): BodyResult {
   listening = name == "http_listen_ordinary" || name == "http_listen_contextual"
-  count: Nat = if listening { 2 } else { 1 }
+  count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   output = body_intrinsic_result(SignatureType(SignatureCore("Unit"), []), SignatureType(SignatureCore("Str"), []))
   mut shape_checks: [BodyTypeCheckEvidence] = []
   if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP lifecycle argument count", shape_checks) }
@@ -3005,7 +3005,7 @@ pure body_check_http_connection_core_call(
   context: BodyContext, name: Str, children: [BoundBody], span: SourceSpan,
   initial_diagnostics: [Diagnostic], initial_deferred: [SourceSpan]
 ): BodyResult {
-  count: Nat = if name == "http_connection_invoke" { 4 } else { 1 }
+  count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   mut shape_checks: [BodyTypeCheckEvidence] = []
   if children.len() != count { body_intrinsic_failure(context, name, children, span, count, "invalid HTTP connection argument count", shape_checks) }
   else {
@@ -3066,7 +3066,7 @@ pure body_check_http_state_core_call(
   initial_diagnostics: [Diagnostic],
   initial_deferred: [SourceSpan]
 ): BodyResult {
-  count: Nat = if name == "http_state_create" { 3 } else { if name == "http_state_register" { 4 } else { 1 } }
+  count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   mut shape_checks: [BodyTypeCheckEvidence] = []
   if children.len() != count {
     body_intrinsic_failure(context, name, children, span, count, name + " expects ${count} arguments", shape_checks)
@@ -3111,14 +3111,7 @@ pure body_check_tcp_core_call(
   initial_diagnostics: [Diagnostic],
   initial_deferred: [SourceSpan]
 ): BodyResult {
-  expected_count: Nat = if name == "tcp_service" { 6 } else { if name == "tcp_serve" { 4 } else {
-    if name == "tcp_serve_stream" { 5 } else {
-      if name == "http_transport_exchange" { 6 } else {
-        if name == "tcp_exchange" { 5 } else { 1 }
-      }
-    }
-  }
-  }
+  expected_count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   mut diagnostics: [Diagnostic] = initial_diagnostics
   mut deferred: [SourceSpan] = initial_deferred
   mut output: Option[SignatureType] = None()
@@ -3963,7 +3956,7 @@ pure body_check_text_core_call(
   initial_diagnostics: [Diagnostic],
   initial_deferred: [SourceSpan]
 ): BodyResult {
-  expected_count: Nat = if name == "starts_with_at" || name == "slice" { 3 } else { if name == "starts_with" { 2 } else { 1 } }
+  expected_count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   mut diagnostics: [Diagnostic] = initial_diagnostics
   mut deferred: [SourceSpan] = initial_deferred
   mut output: Option[SignatureType] = None()
@@ -4026,9 +4019,7 @@ pure body_check_bytes_core_call(
   children: [BoundBody],
   span: SourceSpan
 ): BodyResult {
-  expected_count: Nat = if name == "bytes" { 0 } else {
-    if name == "byte_append" || name == "bytes_concat" || name == "byte_get" { 2 } else { 1 }
-  }
+  expected_count: Nat = match specialised_native_arity(name) { Some(arity) => arity, None() => 1 }
   mut diagnostics: [Diagnostic] = []
   mut deferred: [SourceSpan] = []
   mut output: Option[SignatureType] = None()

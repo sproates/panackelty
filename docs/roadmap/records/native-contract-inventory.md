@@ -2,7 +2,7 @@
 
 <a id="rm-174"></a>
 
-**RM#174: Native-interface contracts. 127 fixed signatures and metadata for all 209 VM operations accepted; specialised type/ownership assessment remains open for alpha.17.**
+**RM#174: Native-interface contracts. 127 fixed signatures and metadata for all 209 VM operations accepted; final ownership cleanup and closure assessment locally validated for alpha.17.**
 [GI#577: Reduce compiler coupling in native-interface declarations](https://github.com/sproates/panackelty/issues/577).
 Inventory baseline: `a170faa7312b36d861fbc83c52f0c1b3ec8f42ed`, 29 November 2026.
 
@@ -683,3 +683,66 @@ passed all 17 Linux/macOS jobs and the aggregate check.
 also passed for that revision. No acceptance remains for this batch. GI#577 stays
 open for assessment of specialised type/ownership duplication and semantic
 compiler rules.
+
+## Final ownership and semantic-boundary assessment, 30 November 2026
+
+The final cleanup moves all 39 specialised wrapper grants into
+`NativeSpecialisation.owners`: six State, 24 HTTP runtime, seven transport/test
+and two host operations. The other 43 specialised records deliberately grant no
+wrapper permission. Both compiler ownership queries now derive from exact
+module/function pairs. The toolchain-package identity check remains mandatory;
+a matching path in an application or package cannot acquire native privileges.
+The validator rejects malformed and duplicate owner pairs and source-owner grants
+on runtime-only operations. Eight specialised argument-count tables now consume
+the existing arity metadata, preserving their previous fallback and diagnostics.
+
+### Retained semantic rules
+
+| Family | Retained compiler responsibility | Why it remains |
+| --- | --- | --- |
+| State | Infer the payload type; require a pure update callback; reject unsafe payload/capture shapes. | The signature depends on the caller's type argument and callback. These are semantic checks, not another native registration. |
+| HTTP and TCP | Check canonical nominal types, context-dependent handler shapes, callback effects and server limits. | Runtime records carry generic context types and callable relationships that a fixed list of type names cannot express. |
+| Closures and virtual call/map/reduce | Check callable arguments/results, inference and capture safety; lower compiler-only instructions. | Three virtual instructions have no VM registry row, and their arity/types depend on the callable. |
+| Collections and guarded scalar values | Resolve owned methods, infer element/key/value types and preserve guarded/canonical identities. | Owned-method declarations already have their own maintained source in `owned_intrinsics.panack`; inference and lowering implement those language operations. |
+| Legacy output and nested execution | Preserve non-Void output acceptance and nested-program argument/result checks. | Broadening these to fixed strings or weakening nested execution would change language behaviour. |
+| Runtime resources | Enforce ownership, lifetime, cancellation, cleanup, bounds and platform availability. | These are runtime implementations and checks on untrusted bytecode, which shared declarations cannot replace. |
+
+The closure boundary for GI#577 is the duplicated native contract, not removal of
+all operation-specific compiler code. Comparable fixed host additions now change
+one maintained contract and their runtime implementation; generated registration,
+compiler recognition, types, effects and wrapper grants follow from it. Existing
+extension and mutation tests prove that path. A new type, callback form, resource
+or dispatch mechanism still needs its semantic implementation and applicable seed
+refresh. Ordinary library policy stays in Panackelty.
+
+No further registration or wrapper-permission migration is identified by this
+assessment. Full local validation passed in 930 seconds. Hosted integration acceptance remains pending before
+GI#577 can close. Language, public API and bytecode-v9 behaviour are unchanged;
+there is no website impact. Performance evidence and final acceptance results
+will be recorded below.
+
+Focused validation preserves all 209 registry fields and their order. Six State,
+TCP-limit and async-library artifacts match the baseline and pass both verifiers;
+eleven invalid State uses retain identical diagnostics. All 3,991 module-binding
+assertions pass, including the full 39-by-39 wrapper-pair matrix and rejection of
+untrusted packages, unknown names and runtime aliases. The ordinary/pure native
+extension proof passes, and stale-registry/swapped-dispatch mutations reject.
+
+The refreshed seed is 1,477,994 bytes, 1,970 bytes smaller than the accepted
+metadata baseline. Its SHA-256 is
+`9f449361bc12748bf508ed00014030eb543471a82741c958ce0615b8a2f1cf8d`.
+Three-stage fixed points pass and the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Baseline self-compilation took 15.41/15.36 seconds; candidate runs took 15.30/15.14
+seconds, producing identical artifacts. This small sample shows no regression;
+it does not establish a general speed improvement. Runtime implementations and
+the generated registry are unchanged.
+
+Coverage integrity retains 107 files, 79 assertion sessions and 122 executions.
+The review against the accepted metadata report found one added import, one
+updated import and shifted declaration positions; no executable exclusions or
+thresholds change. Source and toolchain hashes match the report. The reviewed
+exclusion hash is
+`af137030da406cd095b852780954dfbb2b5a72d131845f7fcb01ddf5b74fe135`.
+The unchanged policy checker accepts the report and all 88 integrity regressions
+pass. Full local validation passed in 930 seconds; hosted integration acceptance remains pending.

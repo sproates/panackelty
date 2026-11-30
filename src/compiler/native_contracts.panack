@@ -441,32 +441,32 @@ pub pure native_async(name: Str): Bool {
   }
 }
 
-pub pure native_owner(name: Str, module_path: Str, function_name: Str): Bool {
+pure native_owners(name: Str): [NativeOwner] {
   match native_contract(name) {
-    Some(contract) => {
-      mut allowed = false
-      for owner in contract.owners {
-        if owner.module_path == module_path && owner.function_name == function_name {
-          allowed = true
-        }
-      }
-      allowed
-    },
-    None() => false
+    Some(contract) => contract.owners,
+    None() => match native_specialisation(name) {
+      Some(contract) => contract.owners,
+      None() => []
+    }
   }
 }
 
-pub pure native_owner_module(name: Str, module_path: Str): Bool {
-  match native_contract(name) {
-    Some(contract) => {
-      mut allowed = false
-      for owner in contract.owners {
-        if owner.module_path == module_path { allowed = true }
-      }
-      allowed
-    },
-    None() => false
+pub pure native_owner(name: Str, module_path: Str, function_name: Str): Bool {
+  mut allowed = false
+  for owner in native_owners(name) {
+    if owner.module_path == module_path && owner.function_name == function_name {
+      allowed = true
+    }
   }
+  allowed
+}
+
+pub pure native_owner_module(name: Str, module_path: Str): Bool {
+  mut allowed = false
+  for owner in native_owners(name) {
+    if owner.module_path == module_path { allowed = true }
+  }
+  allowed
 }
 
 pub pure native_result(contract: NativeContract): Str {
@@ -494,6 +494,7 @@ pub record NativeSpecialisation {
   is_async: Bool,
   source_visible: Bool,
   source_known: Bool,
+  owners: [NativeOwner],
   callback: Str,
   dispatch: Str
 }
@@ -501,189 +502,189 @@ pub record NativeSpecialisation {
 pure state_native_specialisations(): [NativeSpecialisation] {
   [
     NativeSpecialisation("state_create", "state_create", 1, false, false, false, true,
-      "state_execution_only", "BUILTIN_STATE_CREATE"),
+      [NativeOwner("state.panack", "create")], "state_execution_only", "BUILTIN_STATE_CREATE"),
     NativeSpecialisation("state_read", "state_read", 1, false, false, false, true,
-      "state_execution_only", "BUILTIN_STATE_READ"),
+      [NativeOwner("state.panack", "read")], "state_execution_only", "BUILTIN_STATE_READ"),
     NativeSpecialisation("state_update", "state_update", 2, false, false, false, true,
-      "state_execution_only", "BUILTIN_STATE_UPDATE"),
+      [NativeOwner("state.panack", "update")], "state_execution_only", "BUILTIN_STATE_UPDATE"),
     NativeSpecialisation("state_create_async", "state_create_async", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_STATE_CREATE"),
+      [NativeOwner("state/async.panack", "create")], "async_service_only", "BUILTIN_STATE_CREATE"),
     NativeSpecialisation("state_read_async", "state_read_async", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_STATE_READ"),
+      [NativeOwner("state/async.panack", "read")], "async_service_only", "BUILTIN_STATE_READ"),
     NativeSpecialisation("state_update_async", "state_update_async", 2, false, true, false, true,
-      "async_service_only", "BUILTIN_STATE_UPDATE")
+      [NativeOwner("state/async.panack", "update")], "async_service_only", "BUILTIN_STATE_UPDATE")
   ]
 }
 
 pure closure_native_specialisations(): [NativeSpecialisation] {
   [
     NativeSpecialisation("$intrinsic_function", "$intrinsic_function", 1, true, false, false, true,
-      "function_reference", "BUILTIN_ORDINARY"),
+      [], "function_reference", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$intrinsic_closure", "$intrinsic_closure", 3, true, false, false, true,
-      "closure_create", "BUILTIN_ORDINARY")
+      [], "closure_create", "BUILTIN_ORDINARY")
   ]
 }
 
 pure http_native_specialisations(): [NativeSpecialisation] {
   [
     NativeSpecialisation("http_body", "http_body", 1, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "body")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_body_size", "http_body_size", 1, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "body_size")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_body_append", "http_body_append", 4, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "body_append")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_connection_continue", "http_connection_continue", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_CONNECTION_CONTINUE"),
+      [NativeOwner("http_runtime.panack", "connection_continue")], "async_service_only", "BUILTIN_HTTP_CONNECTION_CONTINUE"),
     NativeSpecialisation("http_listen_ordinary", "http_listen_ordinary", 2, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_LISTEN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "listen_ordinary")], "async_service_only", "BUILTIN_HTTP_LISTEN_ORDINARY"),
     NativeSpecialisation("http_listen_contextual", "http_listen_contextual", 2, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_LISTEN_CONTEXTUAL"),
+      [NativeOwner("http_runtime.panack", "listen_contextual")], "async_service_only", "BUILTIN_HTTP_LISTEN_CONTEXTUAL"),
     NativeSpecialisation("http_close", "http_close", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_CLOSE"),
+      [NativeOwner("http_runtime.panack", "close")], "async_service_only", "BUILTIN_HTTP_CLOSE"),
     NativeSpecialisation("http_destroy", "http_destroy", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_DESTROY"),
+      [NativeOwner("http_runtime.panack", "destroy")], "async_service_only", "BUILTIN_HTTP_DESTROY"),
     NativeSpecialisation("http_connection_invoke", "http_connection_invoke", 4, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_CONNECTION_INVOKE"),
+      [NativeOwner("http_runtime.panack", "connection_invoke")], "async_service_only", "BUILTIN_HTTP_CONNECTION_INVOKE"),
     NativeSpecialisation("http_connection_writer", "http_connection_writer", 1, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "connection_writer")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_connection_routes", "http_connection_routes", 1, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "connection_routes")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_connection_fallback", "http_connection_fallback", 1, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "connection_fallback")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_connection_admit", "http_connection_admit", 1, false, false, false, true,
-      "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "connection_admit")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_writer_get_status", "http_writer_get_status", 1, false, false, false, true,
-      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "writer_get_status")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_writer_get_headers", "http_writer_get_headers", 1, false, false, false, true,
-      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "writer_get_headers")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_writer_reject", "http_writer_reject", 1, false, false, false, true,
-      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "writer_reject")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_writer_status", "http_writer_status", 2, false, false, false, true,
-      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "writer_status")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_writer_headers", "http_writer_headers", 2, false, false, false, true,
-      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "writer_headers")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_writer_commit", "http_writer_commit", 2, false, false, false, true,
-      "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "writer_commit")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_state_create", "http_state_create", 3, false, false, false, true,
-      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "create")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_state_context", "http_state_context", 1, true, false, false, true,
-      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "context")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_state_setup_error", "http_state_setup_error", 1, false, false, false, true,
-      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "setup_error")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_state_fail_setup", "http_state_fail_setup", 1, false, false, false, true,
-      "builtins_http_state_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("http_runtime.panack", "invalid_route")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("http_state_register", "http_state_register", 4, false, false, false, true,
-      "builtins_http_state_call", "BUILTIN_ORDINARY")
+      [NativeOwner("http_runtime.panack", "register")], "builtins_http_state_call", "BUILTIN_ORDINARY")
   ]
 }
 
 pure transport_native_specialisations(): [NativeSpecialisation] {
   [
     NativeSpecialisation("tcp_service", "tcp_service", 6, false, true, false, true,
-      "async_service_only", "BUILTIN_TCP_SERVICE"),
+      [NativeOwner("tcp_service.panack", "serve")], "async_service_only", "BUILTIN_TCP_SERVICE"),
     NativeSpecialisation("async_fake_read", "async_fake_read", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_ASYNC_FAKE_READ"),
+      [NativeOwner("testing_async.panack", "read")], "async_service_only", "BUILTIN_ASYNC_FAKE_READ"),
     NativeSpecialisation("tcp_exchange", "$tcp_exchange", 5, false, true, false, true,
-      "async_service_only", "BUILTIN_TCP_EXCHANGE"),
+      [NativeOwner("tcp.panack", "exchange")], "async_service_only", "BUILTIN_TCP_EXCHANGE"),
     NativeSpecialisation("http_transport_exchange", "$http_transport_exchange", 6, false, true, false, true,
-      "async_service_only", "BUILTIN_HTTP_TRANSPORT_EXCHANGE"),
+      [NativeOwner("http_transport.panack", "exchange")], "async_service_only", "BUILTIN_HTTP_TRANSPORT_EXCHANGE"),
     NativeSpecialisation("tcp_serve", "$tcp_serve", 4, false, true, false, true,
-      "async_service_only", "BUILTIN_TCP_SERVE"),
+      [NativeOwner("tcp.panack", "serve")], "async_service_only", "BUILTIN_TCP_SERVE"),
     NativeSpecialisation("tcp_serve_stream", "$tcp_serve_stream", 5, false, true, false, true,
-      "async_service_only", "BUILTIN_TCP_SERVE_STREAM"),
+      [NativeOwner("tcp.panack", "serve_stream")], "async_service_only", "BUILTIN_TCP_SERVE_STREAM"),
     NativeSpecialisation("tcp_server_read_chunk", "$tcp_server_read_chunk", 1, false, true, false, true,
-      "async_service_only", "BUILTIN_TCP_SERVER_READ_CHUNK")
+      [NativeOwner("tcp.panack", "read_chunk")], "async_service_only", "BUILTIN_TCP_SERVER_READ_CHUNK")
   ]
 }
 
 pure value_native_specialisations(): [NativeSpecialisation] {
   [
     NativeSpecialisation("duration_ticks", "duration_ticks", 1, true, false, false, true,
-      "host_type_call", "BUILTIN_ORDINARY"),
+      [], "host_type_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("instant_add", "instant_add", 2, true, false, false, true,
-      "host_type_call", "BUILTIN_ORDINARY"),
+      [], "host_type_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("instant_difference", "instant_difference", 2, true, false, false, true,
-      "host_type_call", "BUILTIN_ORDINARY"),
+      [], "host_type_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("instant_before", "instant_before", 2, true, false, false, true,
-      "host_type_call", "BUILTIN_ORDINARY"),
+      [], "host_type_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$unit", "$unit", 0, true, false, true, true,
-      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("nat", "nat", 1, true, false, false, true,
-      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("dec", "dec", 1, true, false, false, true,
-      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("quotient", "quotient", 2, true, false, false, true,
-      "builtins_numeric_call", "BUILTIN_ORDINARY"),
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("print", "print", 1, false, false, true, true,
-      "host_call", "BUILTIN_PRINT"),
+      [], "host_call", "BUILTIN_PRINT"),
     NativeSpecialisation("read_line", "read_line", 0, false, false, true, true,
-      "host_call", "BUILTIN_ORDINARY"),
+      [], "host_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("write_file", "write_file", 2, false, false, true, true,
-      "host_call", "BUILTIN_ORDINARY"),
+      [], "host_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("len", "len", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("append", "append", 2, true, false, false, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("concat", "concat", 2, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("slice", "slice", 3, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("starts_with", "starts_with", 2, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("starts_with_at", "starts_with_at", 3, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("reverse", "reverse", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("is_digit", "is_digit", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("is_letter", "is_letter", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("is_whitespace", "is_whitespace", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("map", "map", 0, true, false, true, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("map_put", "map_put", 3, true, false, false, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("map_has", "map_has", 2, true, false, false, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("map_get", "map_get", 2, true, false, false, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$method_put", "$method_put", 3, true, false, false, false,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$method_has", "$method_has", 2, true, false, false, false,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$method_get", "$method_get", 2, true, false, false, false,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("set", "set", 0, true, false, true, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("set_add", "set_add", 2, true, false, false, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("set_has", "set_has", 2, true, false, false, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$method_add", "$method_add", 2, true, false, false, false,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("bytes", "bytes", 0, true, false, true, true,
-      "builtins_collections_call", "BUILTIN_ORDINARY"),
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("byte_append", "byte_append", 2, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("bytes_concat", "bytes_concat", 2, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("byte_len", "byte_len", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("byte_get", "byte_get", 2, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("utf8_encode", "utf8_encode", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("utf8_decode", "utf8_decode", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("nat_from_str", "nat_from_str", 1, true, false, false, true,
-      "builtins_text_call", "BUILTIN_ORDINARY"),
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("eprint", "eprint", 1, false, false, false, true,
-      "host_call", "BUILTIN_ORDINARY"),
+      [NativeOwner("host.panack", "stderr")], "host_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("run_bytecode", "run_bytecode", 1, false, false, false, true,
-      "builtins_vm_call", "BUILTIN_RUN_BYTECODE"),
+      [], "builtins_vm_call", "BUILTIN_RUN_BYTECODE"),
     NativeSpecialisation("run_bytecode_args", "run_bytecode_args", 2, false, false, false, true,
-      "builtins_vm_call", "BUILTIN_RUN_BYTECODE_ARGS")
+      [NativeOwner("host.panack", "run")], "builtins_vm_call", "BUILTIN_RUN_BYTECODE_ARGS")
   ]
 }
 

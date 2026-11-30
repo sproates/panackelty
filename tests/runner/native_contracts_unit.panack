@@ -324,6 +324,7 @@ main(): Void {
   results = results.append(testing.expect("Void cannot be a native argument",
     validate_contracts([void_argument]) == "unknown native argument type", "Void argument accepted"))
   results = results.concat(specialised_tests())
+  results = results.concat(specialised_owner_validation_tests())
   if testing.report(results) > 0 { host.exit(1) }
 }
 
@@ -686,14 +687,14 @@ pure specialised_tests(): [testing.TestResult] {
   results = results.append(testing.expect("duplicate specialised declaration rejected",
     validate_specialisations(fixed, specialised.append(specialised[0])) != "", "accepted duplicate"))
   invalid = [
-    NativeSpecialisation("fs_read", "fs_read", 1, false, false, false, true, "host_call", "BUILTIN_ORDINARY"),
-    NativeSpecialisation("bad-name", "bad-name", 1, false, false, false, true, "host_call", "BUILTIN_ORDINARY"),
-    NativeSpecialisation("probe", "$other", 1, false, false, false, true, "host_call", "BUILTIN_ORDINARY"),
-    NativeSpecialisation("probe", "probe", 1, false, false, true, false, "host_call", "BUILTIN_ORDINARY"),
-    NativeSpecialisation("probe", "probe", 1, true, true, false, true, "async_service_only", "BUILTIN_TCP_EXCHANGE"),
-    NativeSpecialisation("probe", "probe", 1, false, true, false, true, "host_call", "BUILTIN_ORDINARY"),
-    NativeSpecialisation("probe", "probe", 1, false, false, false, true, "unknown_callback", "BUILTIN_ORDINARY"),
-    NativeSpecialisation("probe", "probe", 1, false, false, false, true, "host_call", "BUILTIN_UNKNOWN")
+    NativeSpecialisation("fs_read", "fs_read", 1, false, false, false, true, [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("bad-name", "bad-name", 1, false, false, false, true, [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("probe", "$other", 1, false, false, false, true, [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("probe", "probe", 1, false, false, true, false, [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("probe", "probe", 1, true, true, false, true, [], "async_service_only", "BUILTIN_TCP_EXCHANGE"),
+    NativeSpecialisation("probe", "probe", 1, false, true, false, true, [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("probe", "probe", 1, false, false, false, true, [], "unknown_callback", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("probe", "probe", 1, false, false, false, true, [], "host_call", "BUILTIN_UNKNOWN")
   ]
   mut index = 0
   for contract in invalid {
@@ -701,5 +702,79 @@ pure specialised_tests(): [testing.TestResult] {
       validate_specialisations(fixed, [contract]) != "", "accepted invalid metadata"))
     index = index + 1
   }
+  results
+}
+
+pure specialised_owner_validation_tests(): [testing.TestResult] {
+  mut results: [testing.TestResult] = []
+  expected = [
+    ["state_create", "state.panack", "create"],
+    ["state_create_async", "state/async.panack", "create"],
+    ["state_read", "state.panack", "read"],
+    ["state_read_async", "state/async.panack", "read"],
+    ["state_update", "state.panack", "update"],
+    ["state_update_async", "state/async.panack", "update"],
+    ["http_body", "http_runtime.panack", "body"],
+    ["http_body_size", "http_runtime.panack", "body_size"],
+    ["http_body_append", "http_runtime.panack", "body_append"],
+    ["http_connection_continue", "http_runtime.panack", "connection_continue"],
+    ["http_listen_ordinary", "http_runtime.panack", "listen_ordinary"],
+    ["http_listen_contextual", "http_runtime.panack", "listen_contextual"],
+    ["http_close", "http_runtime.panack", "close"],
+    ["http_destroy", "http_runtime.panack", "destroy"],
+    ["http_connection_writer", "http_runtime.panack", "connection_writer"],
+    ["http_connection_routes", "http_runtime.panack", "connection_routes"],
+    ["http_connection_fallback", "http_runtime.panack", "connection_fallback"],
+    ["http_connection_admit", "http_runtime.panack", "connection_admit"],
+    ["http_connection_invoke", "http_runtime.panack", "connection_invoke"],
+    ["http_writer_get_status", "http_runtime.panack", "writer_get_status"],
+    ["http_writer_get_headers", "http_runtime.panack", "writer_get_headers"],
+    ["http_writer_reject", "http_runtime.panack", "writer_reject"],
+    ["http_writer_status", "http_runtime.panack", "writer_status"],
+    ["http_writer_headers", "http_runtime.panack", "writer_headers"],
+    ["http_writer_commit", "http_runtime.panack", "writer_commit"],
+    ["http_state_create", "http_runtime.panack", "create"],
+    ["http_state_context", "http_runtime.panack", "context"],
+    ["http_state_setup_error", "http_runtime.panack", "setup_error"],
+    ["http_state_fail_setup", "http_runtime.panack", "invalid_route"],
+    ["http_state_register", "http_runtime.panack", "register"],
+    ["http_transport_exchange", "http_transport.panack", "exchange"],
+    ["eprint", "host.panack", "stderr"],
+    ["run_bytecode_args", "host.panack", "run"],
+    ["tcp_exchange", "tcp.panack", "exchange"],
+    ["tcp_serve", "tcp.panack", "serve"],
+    ["tcp_serve_stream", "tcp.panack", "serve_stream"],
+    ["tcp_server_read_chunk", "tcp.panack", "read_chunk"],
+    ["async_fake_read", "testing_async.panack", "read"],
+    ["tcp_service", "tcp_service.panack", "serve"]
+  ]
+  for contract in native_specialisations() {
+    mut owners: [NativeOwner] = []
+    for row in expected {
+      if row[0] == contract.name { owners = owners.append(NativeOwner(row[1], row[2])) }
+    }
+    results = results.append(testing.expect("specialised declared owners/" + contract.name,
+      contract.owners == owners, "owner list differs from prior grants"))
+  }
+
+  for owners in [
+    [NativeOwner("../host.panack", "run")],
+    [NativeOwner("/host.panack", "run")],
+    [NativeOwner("host.panack", "bad-name")],
+    [NativeOwner("host.panack", "run"), NativeOwner("host.panack", "run")]
+  ] {
+    contract = NativeSpecialisation("probe", "probe", 1, false, false, false, true,
+      owners, "host_call", "BUILTIN_ORDINARY")
+    results = results.append(testing.expect("invalid specialised owner rejected",
+      validate_specialisations([], [contract]).len() > 0, "invalid owner accepted"))
+  }
+  hidden = NativeSpecialisation("probe", "probe", 1, false, false, false, false,
+    [NativeOwner("host.panack", "run")], "host_call", "BUILTIN_ORDINARY")
+  results = results.append(testing.expect("runtime-only operation cannot grant a source owner",
+    validate_specialisations([], [hidden]) == "invalid specialised native owner", "runtime owner accepted"))
+  unowned = NativeSpecialisation("probe", "probe", 1, false, false, false, false,
+    [], "host_call", "BUILTIN_ORDINARY")
+  results = results.append(testing.expect("runtime-only operation can remain unowned",
+    validate_specialisations([], [unowned]) == "", "unowned runtime operation rejected"))
   results
 }

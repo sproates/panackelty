@@ -65,6 +65,11 @@ in the [archive](history/README.md). This changes navigation, not release scope.
 
 ## Selected engineering follow-up
 
+Current transition: the final GI#577 ownership cleanup and closure assessment are
+locally validated. All 209 registry rows were already accepted; this batch
+consolidates 39 wrapper grants and eight argument-count tables. Hosted acceptance
+is still required before closure.
+
 The selected follow-up is [RM#174: Native-interface contracts](roadmap/records/native-contract-inventory.md)
 (GI#577): **HTTP, staging, digest/gzip, general/bounded/confined filesystem and compatible host declarations accepted**.
 The owner selected a trusted Panackelty declaration module with a C emitter on
@@ -147,3 +152,13 @@ These engineering changes are integrated into next for alpha.17 development.
 They do not publish a release or change website scope. Other release allocations
 are unchanged; broader performance, inference and native-interface work remains
 under its existing issues.
+
+## Final native-contract cleanup locally validated, 30 November 2026
+
+The GI#577 closure assessment identifies 39 remaining specialised wrapper grants
+and eight argument-count tables. These now use shared metadata, with toolchain
+identity preserved and no changes to specialised type/callback/resource checks.
+The [assessment](roadmap/records/native-contract-inventory.md) records the retained semantic boundary. Full local validation passed in 930 seconds, with 749 contract assertions and
+3,991 module-binding assertions. Coverage retains 107 files, 79 sessions and 122
+executions, with no new executable exclusions; all 88 integrity regressions pass.
+Hosted integration acceptance remains pending; GI#577 is still open.

@@ -420,48 +420,10 @@ pub pure module_declaration_display(binding: ModuleDeclarationBinding): Str {
 // Closed grants for implementation calls inside designated toolchain declarations.
 // A matching source filename in an application never grants primitive access.
 pub pure module_internal_primitive(owner: DeclarationIdentity, name: Str): Bool {
-  owner.module.package == ToolchainModulePackage() && (
-    native_owner(name, owner.module.path, owner.name) ||
-    (owner.module.path == "state.panack" && name == "state_" + owner.name &&
-      (owner.name == "create" || owner.name == "read" || owner.name == "update")) ||
-    (owner.module.path == "state/async.panack" && name == "state_" + owner.name + "_async" &&
-      (owner.name == "create" || owner.name == "read" || owner.name == "update")) ||
-    (owner.module.path == "http_runtime.panack" && ((owner.name == "body" && name == "http_body") || (owner.name == "body_size" && name == "http_body_size") || (owner.name == "body_append" && name == "http_body_append") || (owner.name == "connection_continue" && name == "http_connection_continue"))) ||
-    (owner.module.path == "http_runtime.panack" && ((owner.name == "listen_ordinary" && name == "http_listen_ordinary") || (owner.name == "listen_contextual" && name == "http_listen_contextual") || (owner.name == "close" && name == "http_close") || (owner.name == "destroy" && name == "http_destroy"))) ||
-    (owner.module.path == "http_runtime.panack" && ((owner.name == "connection_writer" && name == "http_connection_writer") || (owner.name == "connection_routes" && name == "http_connection_routes") || (owner.name == "connection_fallback" && name == "http_connection_fallback") || (owner.name == "connection_admit" && name == "http_connection_admit") || (owner.name == "connection_invoke" && name == "http_connection_invoke"))) ||
-    (owner.module.path == "http_runtime.panack" && ((owner.name == "writer_get_status" && name == "http_writer_get_status") || (owner.name == "writer_get_headers" && name == "http_writer_get_headers") || (owner.name == "writer_reject" && name == "http_writer_reject") || (owner.name == "writer_status" && name == "http_writer_status") || (owner.name == "writer_headers" && name == "http_writer_headers") || (owner.name == "writer_commit" && name == "http_writer_commit"))) ||
-    (owner.module.path == "http_runtime.panack" && (
-      (owner.name == "create" && name == "http_state_create") ||
-      (owner.name == "context" && name == "http_state_context") ||
-      (owner.name == "setup_error" && name == "http_state_setup_error") ||
-      (owner.name == "invalid_route" && name == "http_state_fail_setup") ||
-      (owner.name == "register" && name == "http_state_register"))) ||
-    (owner.module.path == "http_transport.panack" && owner.name == "exchange" && (name == "http_transport_exchange")) ||
-    (owner.module.path == "host.panack" && owner.name == "stderr" && name == "eprint") ||
-    (owner.module.path == "host.panack" && owner.name == "run" && (name == "run_bytecode_args")) ||
-    (owner.module.path == "tcp.panack" && owner.name == "exchange" && (name == "tcp_exchange")) ||
-    (owner.module.path == "tcp.panack" && owner.name == "serve" && (name == "tcp_serve")) ||
-    (owner.module.path == "tcp.panack" && owner.name == "serve_stream" && (name == "tcp_serve_stream")) ||
-    (owner.module.path == "tcp.panack" && owner.name == "read_chunk" && (name == "tcp_server_read_chunk")) ||
-    (owner.module.path == "testing_async.panack" && owner.name == "read" && (name == "async_fake_read")) ||
-    (owner.module.path == "tcp_service.panack" && owner.name == "serve" && (name == "tcp_service"))
-  )
+  owner.module.package == ToolchainModulePackage() &&
+    native_owner(name, owner.module.path, owner.name)
 }
 
 pub pure module_internal_primitive_name(identity: ModuleIdentity, name: Str): Bool {
-  identity.package == ToolchainModulePackage() && (
-    native_owner_module(name, identity.path) ||
-    (identity.path == "state.panack" && (name == "state_create" || name == "state_read" || name == "state_update")) ||
-    (identity.path == "state/async.panack" && (name == "state_create_async" || name == "state_read_async" || name == "state_update_async")) ||
-    (identity.path == "http_runtime.panack" && (name == "http_body" || name == "http_body_size" || name == "http_body_append" || name == "http_connection_continue")) ||
-    (identity.path == "http_runtime.panack" && (name == "http_listen_ordinary" || name == "http_listen_contextual" || name == "http_close" || name == "http_destroy")) ||
-    (identity.path == "http_runtime.panack" && (name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" || name == "http_connection_admit" || name == "http_connection_invoke")) ||
-    (identity.path == "http_runtime.panack" && (name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" || name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit")) ||
-    (identity.path == "http_runtime.panack" && (name == "http_state_create" || name == "http_state_context" || name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register")) ||
-    (identity.path == "http_transport.panack" && (name == "http_transport_exchange")) ||
-    (identity.path == "host.panack" && (name == "run_bytecode_args" || name == "eprint")) ||
-    (identity.path == "tcp.panack" && (name == "tcp_exchange" || name == "tcp_serve" || name == "tcp_serve_stream" || name == "tcp_server_read_chunk")) ||
-    (identity.path == "testing_async.panack" && (name == "async_fake_read")) ||
-    (identity.path == "tcp_service.panack" && (name == "tcp_service"))
-  )
+  identity.package == ToolchainModulePackage() && native_owner_module(name, identity.path)
 }

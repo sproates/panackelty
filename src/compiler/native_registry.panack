@@ -301,6 +301,15 @@ pub pure validate_specialisations(fixed: [NativeContract], contracts: [NativeSpe
     if contract.runtime_name != contract.name && contract.runtime_name != "$" + contract.name {
       message = "invalid specialised native alias"
     }
+    mut owners: Set[Str] = set()
+    for owner in contract.owners {
+      if !contract.source_known || !owner_function(owner.function_name) || !owner_path(owner.module_path) {
+        message = "invalid specialised native owner"
+      }
+      key = owner.module_path + ":" + owner.function_name
+      if owners.has(key) { message = "duplicate specialised native owner" }
+      owners = owners.add(key)
+    }
     if contract.source_visible && !contract.source_known {
       message = "visible native must be source-known"
     }

@@ -21,7 +21,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  resolve_source:
+    name: Resolve nightly source once
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.branch || 'next' }}
+          persist-credentials: false
+      - name: Resolve immutable commit
+        id: source
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   package_build:
+    needs: resolve_source
     name: Nightly (${{ matrix.target }}, ${{ matrix.suite }})
     strategy:
       fail-fast: false
@@ -42,15 +60,28 @@ jobs:
       CI_SKIP_PACKAGE: ${{ matrix.suite == 'bootstrap' }}
       NIGHTLY_SOURCE_REF: ${{ inputs.branch || 'next' }}
     steps:
-      - name: Check out selected branch
+      - name: Check out pinned source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.branch || 'next' }}
+          ref: ${{ needs.resolve_source.outputs.sha }}
 
-      - name: Record the exact source revision
+      # Use tooling from the workflow revision, independently of the tested branch.
+      - name: Check out nightly CI tooling
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .nightly-ci
+          sparse-checkout: |
+            .github/actions
+            scripts
+          persist-credentials: false
+
+      - name: Verify the exact source revision
         id: source
-        shell: bash
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          EXPECTED_SOURCE: ${{ needs.resolve_source.outputs.sha }}
+        run: sh .nightly-ci/scripts/nightly_source.sh verify "$EXPECTED_SOURCE" >> "$GITHUB_OUTPUT"
 
       - name: Install native HTTP client dependency
         if: runner.os == 'Linux'
@@ -85,15 +116,6 @@ jobs:
             echo "runner_image_version=${ImageVersion:-unknown}"
           } >"${archive}.provenance"
 
-      # Use tooling from the workflow revision, independently of the tested branch.
-      - name: Check out nightly CI tooling
-        if: ${{ !cancelled() }}
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: .nightly-ci
-          sparse-checkout: .github/actions
-          persist-credentials: false
 
       - name: Upload nightly package
         if: matrix.suite == 'conformance-bytecode' && success()
@@ -141,6 +163,7 @@ jobs:
           retention-days: 14
 
   linux_validation:
+    needs: resolve_source
     name: Full Linux validation (${{ matrix.suite }})
     strategy:
       fail-fast: false
@@ -156,10 +179,28 @@ jobs:
       CI_SKIP_PACKAGE: ${{ matrix.suite == 'bootstrap' }}
       NIGHTLY_SOURCE_REF: ${{ inputs.branch || 'next' }}
     steps:
-      - name: Check out selected branch
+      - name: Check out pinned source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.branch || 'next' }}
+          ref: ${{ needs.resolve_source.outputs.sha }}
+
+      # Use tooling from the workflow revision, independently of the tested branch.
+      - name: Check out nightly CI tooling
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .nightly-ci
+          sparse-checkout: |
+            .github/actions
+            scripts
+          persist-credentials: false
+
+      - name: Verify the exact source revision
+        id: source
+        env:
+          EXPECTED_SOURCE: ${{ needs.resolve_source.outputs.sha }}
+        run: sh .nightly-ci/scripts/nightly_source.sh verify "$EXPECTED_SOURCE" >> "$GITHUB_OUTPUT"
 
       - name: Install native HTTP client dependency
         if: runner.os == 'Linux'
@@ -188,15 +229,6 @@ jobs:
         if: matrix.suite == 'coverage'
         run: make native-coverage LLVM_CC=/usr/bin/clang-18 LLVM_COV=/usr/bin/llvm-cov-18 LLVM_PROFDATA=/usr/bin/llvm-profdata-18
 
-      # Use tooling from the workflow revision, independently of the tested branch.
-      - name: Check out nightly CI tooling
-        if: ${{ !cancelled() }}
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: .nightly-ci
-          sparse-checkout: .github/actions
-          persist-credentials: false
 
       - name: Archive native coverage
         if: matrix.suite == 'coverage'
@@ -242,15 +274,26 @@ jobs:
 
   validation_report:
     name: Nightly evidence summary
-    needs: [package_build, linux_validation]
+    needs: [resolve_source, package_build, linux_validation]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
       - name: Summarise nightly validation
         env:
           CI_REPORT_KIND: nightly
+          NIGHTLY_SOURCE_SHA: ${{ needs.resolve_source.outputs.sha }}
           CI_VALIDATION_RESULT: ${{ needs.linux_validation.result }}
           CI_PACKAGE_BUILD_RESULT: ${{ needs.package_build.result }}
         run: sh scripts/ci_report.sh
+      - name: Require source agreement and successful workloads
+        if: always()
+        env:
+          EXPECTED_SOURCE: ${{ needs.resolve_source.outputs.sha }}
+          RESOLUTION_RESULT: ${{ needs.resolve_source.result }}
+          VALIDATION_RESULT: ${{ needs.linux_validation.result }}
+          PACKAGE_RESULT: ${{ needs.package_build.result }}
+        run: sh scripts/nightly_source.sh aggregate "$EXPECTED_SOURCE" "$RESOLUTION_RESULT" "$VALIDATION_RESULT" "$PACKAGE_RESULT"

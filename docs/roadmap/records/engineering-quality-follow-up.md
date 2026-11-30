@@ -11,10 +11,10 @@ No new GitHub issue has been created for this programme.
 | --- | --- | --- | ---: | ---: | ---: |
 | EQ1 | [RM#176: Deep-value equality](#rm-176) | Accepted | 20 | 100% | 20 |
 | EQ2 | [RM#177: Verifier scaling](#rm-177) | Accepted | 20 | 100% | 20 |
-| EQ3 | [RM#178: Consistent nightly source](#rm-178) | Nightly passed; main test correction pending | 10 | 0% | 0 |
+| EQ3 | [RM#178: Consistent nightly source](#rm-178) | Accepted | 10 | 100% | 10 |
 | EQ4 | [RM#179: Body-checker modularity](#rm-179) | Accepted | 30 | 100% | 30 |
 | EQ5 | [RM#180: macOS launch failure](#rm-180) | In progress | 20 | 0% | 0 |
-| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **70** |
+| **Total** | **Provisional scope-based baseline** | **In progress** | **100** | | **80** |
 
 Weights reflect implementation, regression, integration and acceptance effort;
 modularity and the unexplained launch failure have the greatest uncertainty.
@@ -54,7 +54,7 @@ measurements and check supported-size input. Do not invent a universal timing
 budget from one machine. Acceptance includes bounded algorithmic work and
 unchanged verifier semantics, not just a faster successful sample.
 
-## EQ3: Consistent nightly source
+## EQ3: Consistent nightly source: accepted
 
 <a id="rm-178"></a>
 
@@ -101,8 +101,8 @@ improvement or an unchanged-code rerun alone leaves this item open.
 passed in 826 seconds, including unit, functional, bootstrap, package and release
 smoke checks. Native AddressSanitizer/UndefinedBehaviorSanitizer module and fault
 suites passed; 2,465 allocation failures were checked. Focused source, compilation
-and saved-bytecode regressions passed. Integration acceptance passed at `f317133`: [Check](https://github.com/sproates/panackelty/actions/runs/46505446614) and [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46505446798). These are next integration gates, not full hosted Linux/macOS matrices. EQ1/RM#176 and EQ2/RM#177 are complete; 40/100 was accepted at that stage. EQ4 acceptance now brings the programme to
-70/100. EQ3 and EQ5 remain open; their unaccepted work earns no completion credit.
+and saved-bytecode regressions passed. Integration acceptance passed at `f317133`: [Check](https://github.com/sproates/panackelty/actions/runs/46505446614) and [bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46505446798). These are next integration gates, not full hosted Linux/macOS matrices. EQ1/RM#176 and EQ2/RM#177 are complete; 40/100 was accepted at that stage. EQ4 brought the programme to 70/100; EQ3 acceptance now brings it to 80/100.
+EQ5 remains open and earns no completion credit.
 
 Equality uses an explicit borrowed-value traversal and propagates allocation
 failure through comparisons and map/set operations. The 30,000-level regression
@@ -142,10 +142,14 @@ passed all 17 lanes and the aggregate gate at source
 `143a427ce9908e6d50a3a95bd491e38b6dd32ed7`. Every lane recorded and verified
 that same revision. PR #775 integrated the isolation correction into `next`;
 its integration Check 46513651374 passed. The matching two-file correction for
-`main` is [PR #776](https://github.com/sproates/panackelty/pull/776), awaiting
-owner approval and focused hosted checks. EQ3 retains zero earned credit until
-that remaining integration is complete. No further full nightly repetition is
-needed solely for that identical test relocation.
+`main` merged with owner approval in
+[PR #776](https://github.com/sproates/panackelty/pull/776) at `7cba9e9`, after
+[focused hosted checks](https://github.com/sproates/panackelty/actions/runs/46518986820)
+passed at `62ec77c`. The merged tests exactly match the nightly-validated `next`
+versions. EQ3/RM#178 is accepted: immutable resolution, per-lane verification,
+failure rejection and the successful full nightly are demonstrated. No separate
+issue exists. No further full nightly repetition is required for the identical
+test relocation; programme progress is 80/100.
 
 EQ4 has an integrated implementation with type, evidence, domain and checked-call
 owners. All 186 original declarations are preserved apart from visibility and

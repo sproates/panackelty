@@ -428,7 +428,9 @@ Value *binary_value_classified(uint8_t op, Value *a, Value *b, const char **erro
     if (op >= 5) {
         bool result;
         if (op == 5 || op == 6) {
-            result = value_equal(a, b) ^ (op == 6);
+            ValueEquality equal = value_equal(a, b);
+            if (equal == VALUE_EQUALITY_ERROR) return NULL;
+            result = (equal == VALUE_EQUAL) ^ (op == 6);
         } else {
             if (!comparable(a, b)) {
                 *error = "VM trap: incompatible comparison operands";

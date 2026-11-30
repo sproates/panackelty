@@ -515,3 +515,13 @@ its existing confinement, publication, alias invalidation and deferred cleanup
 checks. Typed and legacy staging callbacks remain distinct. Digest/gzip preserves
 CPU-resource scheduling, typed versus numeric handles, update/output limits,
 finish/close invalidation and error codes. Pure `sha256_hash` remains handwritten.
+
+Local-effect inference checks canonical function order before using indexed
+lookup through a private program view. It builds reverse call dependencies and
+queues each eligible function once, replacing repeated whole-program scans.
+Duplicate calls contribute separate dependencies; cycles remain unresolved,
+as under the previous conservative fixed-point rule. Unknown, blocking,
+indirect and asynchronous dependencies do not become local effects. Temporary
+storage is proportional to functions and direct calls and is freed on success
+or allocation failure. Public verification flags remain disabled until all
+checks succeed.

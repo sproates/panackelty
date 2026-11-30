@@ -1,0 +1,1506 @@
+import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text}
+pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyTypeCheckEvidence}
+import project/src/compiler/body_model::{BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty}
+pub import project/src/compiler/domain_guards::{DomainFacts}
+pub import project/src/compiler/domain_guards::{FieldOrder, FieldNumber}
+import project/src/compiler/domain_guards::{with_fact_source, record_rules, size_facts, record_facts, common_facts, combine_facts, domain_base, domain_rules, rule_outcome, fact_text, rule_text, declared_facts, unknown_facts}
+import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering}
+import project/src/compiler/module_bindings::{method_owner_name}
+import project/src/compiler/module_signatures::{signature_declaration}
+import project/src/compiler/module_bindings::{ModulePackageIdentity.ToolchainModulePackage}
+pub import project/src/compiler/parser::{Statement, Block}
+import project/src/compiler/parser::{Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, BlockValue.NoBlockValue, BlockValue.TailBlockValue, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, expression_span, unlocated_expression, render_expr}
+import project/src/compiler/lexer::{prior_index}
+pub import project/src/compiler/checker::{TypeInfo, SubtractionDecision, GuardOrigin, GuardedTypeLookup}
+import project/src/compiler/checker::{is_scalar_base, condition_facts, prove_guard_bounds}
+import project/src/compiler/expression_contracts::{decode_string_literal}
+pub import project/src/compiler/module_signatures::{SignatureType, ModuleSignature}
+import project/src/compiler/module_signatures::{SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal, SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable, SignatureTypeIdentity.SignatureHole}
+pub import project/src/compiler/module_bindings::{ModuleIdentity}
+import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleGuardedType, ModuleDeclarationKind.ModuleRecord}
+pub import project/src/compiler/parser::{Expr}
+import project/src/compiler/parser::{Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr, Expr.NameExpr, Expr.FunctionExpr, Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr, Expr.CallExpr, Expr.DotCallExpr, Expr.OwnedCallExpr, Expr.FieldExpr, Expr.IndexExpr, Expr.IfExpr, Expr.BlockExpr, Expr.MatchExpr}
+pub import project/src/compiler/types::{SourceSpan, Diagnostic}
+pub import project/src/compiler/checker::{Bounds, SubtractionEvidence}
+import project/src/compiler/body_types::{body_signature, body_type_text, body_compatibility, body_scalar}
+
+// Guard conversions and flow facts over checked bodies. Does not bind source expressions.
+
+pub pure body_fact_key(identity: BodyLocalIdentity): Str {
+  mut result: Str = ""
+  for part in identity.path {
+    result = result + "/${part}"
+  }
+  result
+}
+
+pub pure captured_domain_facts(context: BodyContext, local: BodyLocalIdentity): Option[DomainFacts] {
+  if context.facts.has("$domain") {
+    key = body_fact_key(local)
+    if context.facts.has(key) { context.facts.get(key).domain } else { None() }
+  } else { None() }
+}
+
+pub pure with_domain_facts(facts: Map[Str,Bounds], key: Str, domain: DomainFacts): Map[Str,Bounds] {
+  prior = if facts.has(key) { facts.get(key) }
+    else { Bounds(false, 0, false, 0, None(), None(), None(), None()) }
+  facts.put(key, Bounds(prior.has_lower, prior.lower, prior.has_upper, prior.upper,
+    prior.lower_origin, prior.upper_origin, prior.invalidated_at, Some(domain)))
+}
+
+pub pure record_guard(base: Str): Bool { !domain_base(base) && !is_scalar_base(base) }
+
+pub pure domain_initial_flow(signatures: [ModuleSignature]): Map[Str,Bounds] {
+  mut result: Map[Str,Bounds] = map()
+  for signature in signatures {
+    if signature.binding.kind == ModuleGuardedType() && signature.slots.len() == 1 {
+      family = signature.slots[0].type.identity
+      match family {
+        SignatureNominal(owner) => { result = result.put("$record",Bounds(false,0,false,0,None(),None(),None(),None()))
+          result = result.put("$domain",result.get("$record")) },
+        SignatureCore(n) => {}, SignatureParameter(owner,i) => {}, SignatureCallable(e) => {}, SignatureHole(owner,p,i) => {}
+      }
+      if family == SignatureCore("Str") || family == SignatureCore("Array") ||
+        family == SignatureCore("Map") || family == SignatureCore("Set") {
+        result = result.put("$domain", Bounds(false, 0, false, 0, None(), None(), None(), None()))
+      }
+    }
+  }
+  result
+}
+
+pure body_guard_bounds(context: BodyContext, value: BoundBody): Option[Bounds] {
+  body_lookup_bounds(context, value, false)
+}
+
+pure body_lookup_bounds(context: BodyContext, value: BoundBody, include_invalidated: Bool): Option[Bounds] {
+  mut result: Option[Bounds] = None()
+  match value.node {
+    BodyLocalUse(identity, captured_domain) => {
+      key: Str = body_fact_key(identity)
+      if context.facts.has(key) {
+        bounds: Bounds = context.facts.get(key)
+        if bounds.has_lower || bounds.has_upper || (include_invalidated && bounds.invalidated_at != None()) {
+          result = Some(bounds)
+        }
+      }
+    },
+    BodyBlock(has_tail, original_span, statement_spans) => {
+      if has_tail && value.children.len() > 0 {
+        mut last: Option[BoundBody] = None()
+        for child in value.children {
+          last = Some(child)
+        }
+        match last {
+          None() => {},
+          Some(child) => {
+            result = body_lookup_bounds(context, child, include_invalidated)
+          }
+        }
+      }
+    },
+    BodyLiteral(literal) => match unlocated_expression(literal) {
+      NatExpr(number) => {
+        result = Some(Bounds(true, number, true, number, None(), None(), None(), None()))
+      },
+      LocatedExpr(position, inner, located_type_argument_spans) => {},
+      DecimalExpr(text) => {},
+      StringExpr(text) => {},
+      BoolExpr(flag) => {},
+      NameExpr(name) => {},
+      FunctionExpr(name) => {},
+      AnonymousExpr(effect, parameters, result_type, body) => {},
+      ArrayExpr(items) => {},
+      UnaryExpr(operator, operand) => {},
+      BinaryExpr(operator, left, right) => {},
+      CallExpr(name, arguments, types) => {},
+      OwnedCallExpr(target, name, arguments, types) => {},
+      DotCallExpr(target, name, arguments, types) => {},
+      FieldExpr(target, field) => {},
+      IndexExpr(target, index) => {},
+      IfExpr(condition, yes, no, has_else) => {},
+      BlockExpr(block) => {},
+      MatchExpr(subject, arms) => {}
+    },
+    BodyInterpolation(parts) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+    BodyAssignment(identity, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  result
+}
+
+pub pure body_guard_spec(context: BodyContext, type: SignatureType): Option[GuardedTypeLookup] {
+  mut result: Option[GuardedTypeLookup] = None()
+  match type.identity {
+    SignatureNominal(identity) => match signature_declaration(context.modules, identity) {
+      Error(message) => {},
+      Ok(declaration) => match declaration {
+        TypeDeclaration(name, base, guard_name, guard) => {
+          result = Some(GuardedTypeLookup(true, base, guard_name, guard))
+        },
+        ImportDeclaration(path) => {},
+        RecordDeclaration(name, types, fields) => {},
+        EnumDeclaration(name, types, variants) => {},
+        FunctionDeclaration(name, values, output, pure_flag, async_flag, body, types) => {}
+      }
+    },
+    SignatureCore(name) => {},
+    SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {},
+    SignatureHole(owner, path, index) => {}
+  }
+  result
+}
+
+// Only the original declaration identity supplies a nominal's base and guard.
+pub pure domain_base_type(context: BodyContext, type: SignatureType): Option[SignatureType] {
+  mut base: Option[SignatureType] = None()
+  match type.identity {
+    SignatureNominal(owner) => match body_signature(context.signatures, owner) {
+      Some(signature) => if signature.slots.len() == 1 { base = Some(signature.slots[0].type) },
+      None() => {}
+    },
+    SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {}, SignatureHole(owner, path, index) => {}
+  }
+  base
+}
+
+pure domain_operation(target: BodyTarget): Str {
+  match target {
+    BodyCore(name) => name,
+    BodyDeclaration(binding) => match binding.intrinsic {
+      None() => "", Some(id) => owned_intrinsic_lowering(id)
+    }
+  }
+}
+
+pure domain_literal_key(value: BoundBody): Option[Str] {
+  mut key: Option[Str] = None()
+  match value.node {
+    BodyLiteral(literal) => match unlocated_expression(literal) {
+      StringExpr(raw) => { key = Some("text:" + decode_string_literal(raw)) },
+      NatExpr(n) => { key = Some("nat:${n}") },
+      BoolExpr(flag) => { key = Some(if flag { "true" } else { "false" }) },
+      LocatedExpr(site, inner, types) => {},
+    DecimalExpr(raw) => {}, NameExpr(name) => {},
+    FunctionExpr(name) => {}, AnonymousExpr(effect, parameters, result_type, body) => {}, ArrayExpr(items) => {},
+    UnaryExpr(op, operand) => {}, BinaryExpr(op, lhs, rhs) => {},
+    CallExpr(name, arguments, types) => {}, DotCallExpr(target, name, arguments, types) => {},
+    OwnedCallExpr(target, name, arguments, types) => {}, FieldExpr(target, name) => {},
+    IndexExpr(target, index) => {}, IfExpr(test, yes, no, has_else) => {},
+    BlockExpr(block) => {}, MatchExpr(subject, arms) => {}
+    },
+    BodyInterpolation(parts) => {}, BodyLocalUse(identity, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {}, BodyCall(target, types, evidence) => {},
+    BodyArray() => {}, BodyUnary(op) => {},
+    BodyBinary(op) => {}, BodyField(name) => {},
+    BodyIndex() => {}, BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {}, BodyMatch(targets, locals, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, evidence) => {}, BodyAssignment(identity, evidence) => {},
+    BodyWhile() => {}, BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  key
+}
+
+pure record_constant(value: BoundBody): Option[Rat] {
+  mut result: Option[Rat] = None()
+  match value.node {
+    BodyLiteral(literal) => match unlocated_expression(literal) {
+      NatExpr(number) => {
+        result = Some(number / 1)
+      },
+      LocatedExpr(position, inner, located_type_argument_spans) => {},
+      DecimalExpr(text) => {
+        mut digits = ""
+        mut divisor: Nat = 1
+        mut fraction = false
+        for i in 0..text.len() {
+          if text[i] == "." { fraction = true } else {
+            digits = digits + text[i]
+            if fraction { divisor = divisor * 10 }
+          }
+        }
+        result = Some(digits.parse_nat() / divisor)
+      },
+      StringExpr(text) => {},
+      BoolExpr(flag) => {},
+      NameExpr(name) => {},
+      FunctionExpr(name) => {},
+      AnonymousExpr(effect, parameters, result_type, body) => {},
+      ArrayExpr(items) => {},
+      UnaryExpr(operator, operand) => {},
+      BinaryExpr(operator, left, right) => {},
+      CallExpr(name, arguments, types) => {},
+      OwnedCallExpr(target, name, arguments, types) => {},
+      DotCallExpr(target, name, arguments, types) => {},
+      FieldExpr(target, field) => {},
+      IndexExpr(target, index) => {},
+      IfExpr(condition, yes, no, has_else) => {},
+      BlockExpr(block) => {},
+      MatchExpr(subject, arms) => {}
+    },
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => if operator == "-" && value.children.len() == 1 {
+      match record_constant(value.children[0]) { Some(n) => { result = Some(-n) }, None() => {} }
+    },
+    BodyBinary(operator) => if operator == "/" && value.children.len() == 2 {
+      match record_constant(value.children[0]) {
+        Some(n) => match record_constant(value.children[1]) {
+          Some(d) => if d != 0 { result = Some(n / d) }, None() => {}
+        }, None() => {}
+      }
+    },
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+    BodyAssignment(identity, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  result
+}
+
+// Rebuilding a base record can retain an ordering between two copied fields.
+// Require the same source local for both reads, and discard the relationship
+// if any constructor argument writes that local between evaluations.
+pure constructed_record_facts(context: BodyContext, value: BoundBody, signature: ModuleSignature): DomainFacts {
+  mut numbers: [FieldNumber] = []
+  mut copied: Map[Str,BodyLocalIdentity] = map()
+  mut candidates: [FieldOrder] = []
+  mut i: Nat = 0
+  for slot in signature.slots {
+    if i < value.children.len() {
+      child = value.children[i]
+      match record_constant(child) {
+        Some(n) => { numbers = numbers.append(FieldNumber(slot.name,n)) }, None() => {}
+      }
+      if child.node == BodyField(slot.name) && child.children.len() == 1 {
+        receiver = child.children[0]
+        match domain_observation(receiver) {
+          Some(prior) => if prior.property == "value" {
+            copied = copied.put(slot.name,prior.local)
+            source = value_domain_facts(context,receiver)
+            for order in source.orders { if order.left == slot.name { candidates = candidates.append(order) } }
+            for field in source.numbers { if field.field == slot.name { numbers = numbers.append(field) } }
+          }, None() => {}
+        }
+      }
+    }
+    i = i + 1
+  }
+  mut retained: [FieldOrder] = []
+  if candidates.len() > 0 {
+    writes = body_invalidate_assigned_locals(map(),value)
+    for order in candidates {
+      owner = copied.get(order.left)
+      if copied.has(order.right) && copied.get(order.right) == owner && !writes.has(body_fact_key(owner)) {
+        retained = retained.append(order)
+      }
+    }
+  }
+  record_facts(retained,numbers)
+}
+
+pub pure value_domain_facts(context: BodyContext, value: BoundBody): DomainFacts {
+  mut facts = unknown_facts()
+  match value.type {
+    None() => {},
+    Some(type) => match body_guard_spec(context, type) {
+      Some(guard) => if domain_base(guard.base) {
+        rules = domain_rules(guard.guard, guard.guard_name, guard.base, value.span)
+        facts = declared_facts(rules)
+        if context.retain_guard_conversions {
+          for rule in rules {
+            facts = with_fact_source(facts,declared_facts([rule]),rule.source,
+              "The source type guarantees this requirement.")
+          }
+        }
+      } else if record_guard(guard.base) {
+        mut orders: [FieldOrder] = []
+        for rule in record_rules(guard.guard,guard.guard_name,value.span) { orders = orders.append(rule.order) }
+        facts = record_facts(orders,[])
+        if context.retain_guard_conversions {
+          for rule in record_rules(guard.guard,guard.guard_name,value.span) {
+            facts = with_fact_source(facts,record_facts([rule.order],[]),rule.source,
+              "The source type guarantees this relationship.")
+          }
+        }
+      },
+      None() => {}
+    }
+  }
+  match value.node {
+    BodyLiteral(literal) => match unlocated_expression(literal) {
+      StringExpr(raw) => {
+        text = decode_string_literal(raw)
+        facts = size_facts(text.len(), Some(text.len()), Some(text.is_non_blank()),
+          Some(text.has_no_control_characters()), None())
+      },
+      LocatedExpr(site, inner, types) => {},
+    NatExpr(n) => {}, DecimalExpr(raw) => {},
+    BoolExpr(flag) => {}, NameExpr(name) => {},
+    FunctionExpr(name) => {}, AnonymousExpr(effect, parameters, result_type, body) => {}, ArrayExpr(items) => {},
+    UnaryExpr(op, operand) => {}, BinaryExpr(op, lhs, rhs) => {},
+    CallExpr(name, arguments, types) => {}, DotCallExpr(target, name, arguments, types) => {},
+    OwnedCallExpr(target, name, arguments, types) => {}, FieldExpr(target, name) => {},
+    IndexExpr(target, index) => {}, IfExpr(test, yes, no, has_else) => {},
+    BlockExpr(block) => {}, MatchExpr(subject, arms) => {}
+    },
+    BodyArray() => {
+      count = value.children.len()
+      facts = size_facts(count, Some(count), None(), None(), None())
+    },
+    BodyCall(target, types, evidence) => {
+      if context.facts.has("$record") {
+        match target {
+          BodyDeclaration(binding) => if binding.kind == ModuleRecord() {
+            match body_signature(context.signatures,binding.identity) {
+              Some(signature) => { facts = constructed_record_facts(context,value,signature) },
+              None() => {}
+            }
+          }, BodyCore(name) => {}
+        }
+      }
+      operation = domain_operation(target)
+      if operation == "map" || operation == "set" {
+        keys: Set[Str] = set()
+        facts = size_facts(0, Some(0), None(), None(), Some(keys))
+      } else if (operation == "map_put" || operation == "set_add") && value.children.len() >= 2 {
+        prior = value_domain_facts(context, value.children[0])
+        mut minimum = if prior.minimum == 0 { 1 } else { prior.minimum }
+        mut maximum: Option[Nat] = match prior.maximum { Some(n) => Some(n + 1), None() => None() }
+        mut keys: Option[Set[Str]] = None()
+        match prior.keys {
+          Some(known) => match domain_literal_key(value.children[1]) {
+            Some(key) => {
+              minimum = prior.minimum + (if known.has(key) { 0 } else { 1 })
+              maximum = Some(minimum)
+              keys = Some(known.add(key))
+            }, None() => {}
+          }, None() => {}
+        }
+        facts = size_facts(minimum, maximum, None(), None(), keys)
+      }
+    },
+    BodyBlock(has_tail, original_span, statement_spans) => if has_tail && value.children.len() > 0 {
+      facts = value_domain_facts(context, value.children[prior_index(value.children.len())])
+    },
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured_domain) => match captured_domain {
+      Some(local_facts) => { facts = combine_facts(facts, local_facts) }, None() => {}
+    },
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {}, BodyUnary(op) => {},
+    BodyBinary(op) => {}, BodyField(name) => {},
+    BodyIndex() => {}, BodyIf(has_else) => if has_else && value.children.len() == 3 {
+      facts = common_facts(value_domain_facts(context, value.children[1]),
+        value_domain_facts(context, value.children[2]))
+    },
+    BodyMatch(targets, locals, spans) => if value.children.len() > 1 {
+      facts = value_domain_facts(context, value.children[1])
+      for index in 2..value.children.len() {
+        facts = common_facts(facts, value_domain_facts(context, value.children[index]))
+      }
+    }, BodyBinding(identity, type, mutable, inferred, evidence) => {},
+    BodyAssignment(identity, evidence) => {}, BodyWhile() => {},
+    BodyFor(identity) => {}, BodyEmpty() => {}
+  }
+  facts
+}
+
+pure record_outcome(order: FieldOrder, facts: DomainFacts): Option[Bool] {
+  mut answer: Option[Bool] = None()
+  mut left: Option[Rat] = None()
+  mut right: Option[Rat] = None()
+  for field in facts.numbers {
+    if field.field == order.left { left = Some(field.value) }
+    if field.field == order.right { right = Some(field.value) }
+  }
+  match left {
+    Some(a) => match right {
+      Some(b) => { answer = Some(if order.op == "<" { a < b } else { a <= b }) }, None() => {}
+    }, None() => {}
+  }
+  if order.left == order.right { answer = Some(order.op == "<=") }
+  for known in facts.orders {
+    if known.left == order.left && known.right == order.right &&
+       (known.op == order.op || known.op == "<") { answer = Some(true) }
+    if known.left == order.right && known.right == order.left &&
+       (known.op == "<" || order.op == "<") { answer = Some(false) }
+  }
+  answer
+}
+
+pure domain_conversion(context: BodyContext, value: BoundBody, actual: SignatureType,
+  expected: SignatureType, target: GuardedTypeLookup): BodyGuardConversionDecision {
+  base = domain_base_type(context, expected)
+  actual_base = match body_guard_spec(context, actual) {
+    Some(guard) => domain_base_type(context, actual).value_or(actual),
+    None() => actual
+  }
+  mut checks: [BodyTypeCheckEvidence] = []
+  mut accepted = true
+  base_type = base.value_or(expected)
+  mut base_proved = base != None() && body_compatibility(context,actual_base,base_type) == Some(true)
+  if !base_proved && actual_base.identity == SignatureCore("Array") &&
+      base_type.identity == SignatureCore("Array") && has_domain_target(context,base_type) {
+    match contextual_domain_proof(context,value,base_type) {
+      Some(elements) => { base_proved = elements.proven == Some(true); checks = elements.checks },
+      None() => {}
+    }
+  }
+  if actual == expected {
+    // A value already carrying this type established the invariant at construction.
+    accepted = true
+  } else if !base_proved {
+    accepted = false
+  } else {
+    facts = value_domain_facts(context, value)
+    if record_guard(target.base) {
+      rules = record_rules(target.guard,target.guard_name,value.span)
+      accepted = rules.len() > 0
+      for rule in rules {
+        order = rule.order
+        requirement = "field '" + order.left + "' " + (if order.op == "<" { "less than" } else { "less than or equal to" }) + " field '" + order.right + "'"
+        outcome = record_outcome(order,facts)
+        condition = order.left + " " + order.op + " " + order.right
+        mut reason = match outcome {
+          Some(pass) => if pass { "Panack proved " + condition + "." } else { "The record violates the requirement " + condition + "." },
+          None() => "Panack cannot prove " + condition + " for this record."
+        }
+        for field in facts.numbers {
+          if field.field == order.left || field.field == order.right {
+            name = field.field
+            number = field.value
+            reason = reason + " Field '" + name + "' is ${number}."
+          }
+        }
+        accepted = accepted && outcome == Some(true)
+        if context.retain_guard_conversions || outcome != Some(true) {
+          checks = checks.append(BodyTypeCheckEvidence("domain constraint",body_guard_source_span(value),Some(actual),
+            requirement,Some(expected),outcome,reason,Some(rule.source)))
+          if context.retain_guard_conversions {
+            mut seen: Set[SourceSpan] = set()
+            for origin in facts.origins {
+              if !seen.has(origin.source) && ((outcome != None() && record_outcome(order,origin.facts) == outcome) ||
+                (outcome == None() && origin.facts == unknown_facts())) {
+                checks = checks.append(BodyTypeCheckEvidence("supporting guard fact",body_guard_source_span(value),
+                  Some(actual),requirement,Some(expected),outcome,origin.reason,Some(origin.source)))
+                seen = seen.add(origin.source)
+              }
+            }
+          }
+        }
+      }
+    } else {
+      rules = domain_rules(target.guard, target.guard_name, target.base, value.span)
+      accepted = rules.len() > 0
+      for rule in rules {
+        outcome = rule_outcome(rule.requirement, facts)
+        requirement = rule_text(rule.requirement, target.base)
+        conclusion = match outcome {
+          Some(pass) => if pass { "The value satisfies the requirement: " + requirement + "." }
+            else { "The value violates the requirement: " + requirement + "." },
+          None() => "Panack cannot prove this value meets the requirement: " + requirement + "."
+        }
+        detail = fact_text(rule.requirement, facts, target.base)
+        reason = conclusion + (if detail == "" { "" } else { " " + detail })
+        accepted = accepted && outcome == Some(true)
+        if context.retain_guard_conversions || outcome != Some(true) {
+          checks = checks.append(BodyTypeCheckEvidence("domain constraint", body_guard_source_span(value), Some(actual),
+            requirement, Some(expected), outcome, reason, Some(rule.source)))
+          if context.retain_guard_conversions {
+            mut seen: Set[SourceSpan] = set()
+            for origin in facts.origins {
+              if !seen.has(origin.source) && ((outcome != None() && rule_outcome(rule.requirement,origin.facts) == outcome) ||
+                (outcome == None() && origin.facts == unknown_facts())) {
+                checks = checks.append(BodyTypeCheckEvidence("supporting guard fact",body_guard_source_span(value),
+                  Some(actual),requirement,Some(expected),outcome,origin.reason,Some(origin.source)))
+                seen = seen.add(origin.source)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  BodyGuardConversionDecision(Some(accepted), None(), checks)
+}
+
+pub record BodyGuardConversionDecision {
+  proven: Option[Bool],
+  evidence: Option[GuardConversionEvidence],
+  checks: [BodyTypeCheckEvidence]
+}
+
+pure body_guard_source_span(value: BoundBody): SourceSpan {
+  mut span: SourceSpan = value.span
+  match value.node {
+    BodyBlock(has_tail, original_span, statement_spans) => if has_tail {
+      for child in value.children {
+        span = body_guard_source_span(child)
+      }
+    },
+    BodyLiteral(literal) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+    BodyAssignment(identity, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  span
+}
+
+// Only the selected value participates in the proof. Unwrap a true block
+// tail while retaining the value's original use span and captured flow facts.
+pure domain_tail(value: BoundBody): BoundBody {
+  if value.children.len() > 0 {
+    match value.node {
+      BodyBlock(tail,span,origins) => {
+        last = value.children[prior_index(value.children.len())]
+        if tail && last.type == value.type { domain_tail(last) } else { value }
+      },
+      BodyLiteral(v) => value, BodyInterpolation(parts) => value, BodyLocalUse(id,facts) => value,
+      BodyFunction(binding) => value,
+      BodyAnonymousFunction(anonymous) => value, BodyCall(target,types,args) => value, BodyArray() => value,
+      BodyUnary(op) => value, BodyBinary(op) => value, BodyField(name) => value, BodyIndex() => value,
+      BodyIf(has_else) => value, BodyMatch(targets,bindings,sites) => value, BodyBinding(id,t,m,i,e) => value,
+      BodyAssignment(id,e) => value, BodyWhile() => value, BodyFor(id) => value, BodyEmpty() => value
+    }
+  } else { value }
+}
+
+pure has_domain_target(context: BodyContext, type: SignatureType): Bool {
+  if type.identity == SignatureCore("Array") && type.arguments.len() == 1 {
+    has_domain_target(context,type.arguments[0])
+  } else {
+    match body_guard_spec(context,type) {
+      Some(spec) => domain_base(spec.base) || record_guard(spec.base), None() => false
+    }
+  }
+}
+
+pure contextual_domain_proof(context: BodyContext, value: BoundBody, expected: SignatureType): Option[BodyGuardConversionDecision] {
+  tail = domain_tail(value)
+  array = tail.node == BodyArray() && expected.identity == SignatureCore("Array") && expected.arguments.len() == 1
+  conditional = tail.node == BodyIf(true) && tail.children.len() == 3
+  if !array && !conditional {
+    if expected.identity == SignatureCore("Array") && tail.type.value_or(expected).identity == SignatureCore("Array") && tail.type != None() && tail.type != Some(expected) &&
+        body_compatibility(context,tail.type.value_or(expected),expected) == None() {
+      Some(BodyGuardConversionDecision(Some(false),None(),[BodyTypeCheckEvidence(
+        "array element requirement",tail.span,tail.type,body_type_text(expected),Some(expected),Some(false),
+        "Panack needs a proof for each array element. Construct or validate the elements before passing the array.",None())]))
+    } else { None() }
+  } else {
+    target = if array { expected.arguments[0] } else { expected }
+    mut checks: [BodyTypeCheckEvidence] = []
+    mut valid = true
+    mut i: Nat = if array { 0 } else { 1 }
+    while i < tail.children.len() {
+      child = domain_tail(tail.children[i])
+      proof = body_guard_conversion(context,child,target)
+      accepted = body_compatibility_value(context,child,target,proof)
+      valid = valid && accepted == Some(true)
+      details = match proof { Some(decision) => decision.checks, None() => [] }
+      checks = checks.concat(details)
+      if accepted != Some(true) && details.len() == 0 {
+        checks = checks.append(BodyTypeCheckEvidence("value requirement",child.span,child.type,body_type_text(target),Some(target),
+          Some(false),"This value requires " + body_type_text(target) + ".",None()))
+      }
+      i = i + 1
+    }
+    Some(BodyGuardConversionDecision(Some(valid),None(),checks))
+  }
+}
+
+pub pure body_guard_conversion(
+  context: BodyContext,
+  value: BoundBody,
+  expected: SignatureType
+): Option[BodyGuardConversionDecision] {
+  nested = if value.type != Some(expected) && context.facts.has("$domain") && has_domain_target(context,expected) {
+    contextual_domain_proof(context,value,expected)
+  } else { None() }
+  match nested {
+    Some(decision) => Some(decision),
+    None() => body_direct_guard_conversion(context,value,expected)
+  }
+}
+
+pure body_direct_guard_conversion(
+  context: BodyContext, value: BoundBody, expected: SignatureType
+): Option[BodyGuardConversionDecision] {
+  mut result: Option[BodyGuardConversionDecision] = None()
+  match value.type {
+    None() => {},
+    Some(actual) => match body_guard_spec(context, expected) {
+      Some(target) => if domain_base(target.base) || record_guard(target.base) {
+        result = Some(domain_conversion(context, value, actual, expected, target))
+      } else { match actual.identity {
+        SignatureCore(actual_base) => {
+          compatible: Bool = actual_base == target.base ||
+            (actual_base == "Nat" && target.base == "Int")
+          if compatible {
+            bounds: Option[Bounds] = body_guard_bounds(context, value)
+            proven: Option[Bool] = match bounds {
+              None() => None(),
+              Some(facts) => Some(prove_guard_bounds(target.guard, target.guard_name, facts))
+            }
+            evidence: GuardConversionEvidence = GuardConversionEvidence(
+              body_guard_source_span(value),
+              body_type_text(actual),
+              body_type_text(expected),
+              None(),
+              render_expr(target.guard),
+              if context.retain_guard_conversions { body_lookup_bounds(context, value, true) } else { bounds },
+              proven
+            )
+            result = Some(BodyGuardConversionDecision(proven, Some(evidence), []))
+          } else {}
+        },
+        SignatureNominal(identity) => match body_guard_spec(context, actual) {
+          None() => {},
+          Some(source) => {
+            compatible: Bool = source.base == target.base ||
+              (source.base == "Nat" && target.base == "Int")
+            if compatible {
+              source_facts: Map[Str, Bounds] = condition_facts(source.guard, map(), true)
+              mut bounds: Option[Bounds] = None()
+              if source_facts.has(source.guard_name) {
+                bounds = Some(source_facts.get(source.guard_name))
+              }
+              proven: Option[Bool] = match bounds {
+                None() => None(),
+                Some(facts) => Some(prove_guard_bounds(target.guard, target.guard_name, facts))
+              }
+              evidence: GuardConversionEvidence = GuardConversionEvidence(
+                body_guard_source_span(value),
+                body_type_text(actual),
+                body_type_text(expected),
+                Some(render_expr(source.guard)),
+                render_expr(target.guard),
+                bounds,
+                proven
+              )
+              result = Some(BodyGuardConversionDecision(proven, Some(evidence), []))
+            } else {}
+          }
+        },
+        SignatureParameter(owner, index) => {},
+        SignatureCallable(effect) => {},
+        SignatureHole(owner, path, index) => {}
+      } },
+      None() => match body_guard_spec(context, actual) {
+        Some(source) => {
+          target_base: Str = match expected.identity {
+            SignatureCore(name) => name,
+            SignatureNominal(identity) => "",
+            SignatureParameter(owner, index) => "",
+            SignatureCallable(effect) => "",
+            SignatureHole(owner, path, index) => ""
+          }
+          if ((domain_base(source.base) || record_guard(source.base)) && domain_base_type(context, actual) == Some(expected)) ||
+            target_base == source.base ||
+            (source.base == "Nat" && target_base == "Int") {
+            result = Some(BodyGuardConversionDecision(Some(true), None(), []))
+          } else {}
+        },
+        None() => {}
+      }
+    }
+  }
+  result
+}
+
+pure body_compatibility_value(
+  context: BodyContext,
+  value: BoundBody,
+  expected: SignatureType,
+  conversion: Option[BodyGuardConversionDecision]
+): Option[Bool] {
+  match conversion {
+    Some(decision) => match decision.proven {
+      Some(valid) => Some(valid),
+      None() => match value.type {
+        None() => None(),
+        Some(actual) => body_compatibility(context, actual, expected)
+      }
+    },
+    None() => match value.type {
+      None() => None(),
+      Some(actual) => body_compatibility(context, actual, expected)
+    }
+  }
+}
+
+pub pure body_require_value(
+  context: BodyContext,
+  value: BoundBody,
+  expected: SignatureType,
+  label: Str
+): BodyResult {
+  conversion = body_guard_conversion(context, value, expected)
+  result = match body_compatibility_value(context, value, expected, conversion) {
+    None() => BodyResult(body_result(BodyEmpty(), value.span, [], None()).body, [], [value.span]),
+    Some(valid) => if valid {
+      body_result(BodyEmpty(), value.span, [], None())
+    } else {
+      mut failures: [Diagnostic] = []
+      match conversion {
+        Some(decision) => { for check in decision.checks {
+          if check.accepted != Some(true) && check.context != "supporting guard fact" {
+            declaration = match check.dependency {
+              Some(site) => " Guard declared in " + site.start.file + ", line " +
+                body_nat_text(site.start.line) + ", column " + body_nat_text(site.start.column) + ".",
+              None() => ""
+            }
+            failures = failures.append(Diagnostic(label + " requires " + body_type_text(expected) +
+              ". " + check.reason + declaration +
+              (if check.accepted == None() { " For runtime input, use validate[Type](input) with the declared guard type and handle the result." } else { "" }), check.span.start))
+          }
+        } }, None() => {}
+      }
+      if failures.len() > 0 { BodyResult(value, failures, []) } else { body_failure(
+        label + " is " + body_type_text(match value.type {
+          Some(actual) => actual,
+          None() => expected
+        }) + ", expected " + body_type_text(expected),
+        value.span
+      ) }
+    }
+  }
+  if !context.retain_guard_conversions { result }
+  else {
+    match conversion {
+      None() => result,
+      Some(decision) => BodyResult(BoundBody(BodyEmpty(), value.span, [], None(), [],
+        match decision.evidence { None() => [], Some(proof) => [proof] }, [], [], [], decision.checks),
+        result.diagnostics, result.deferred)
+    }
+  }
+}
+
+pub pure body_return_value_span(body: BoundBody): SourceSpan {
+  mut span: SourceSpan = body.span
+  match body.node {
+    BodyBlock(has_tail, original_span, statement_spans) => if has_tail {
+      for child in body.children {
+        span = child.span
+      }
+    },
+    BodyBinding(local, type, mutable, inferred, type_evidence) => {},
+    BodyLiteral(value) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(local, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(name) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyAssignment(local, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+  }
+  span
+}
+
+pub pure body_operation_scalar(context: BodyContext, value: BoundBody): Str {
+  mut result: Str = ""
+  match value.type {
+    None() => {},
+    Some(type) => {
+      result = body_scalar(type)
+      if result == "" {
+        match body_guard_spec(context, type) {
+          None() => {},
+          Some(guarded) => {
+            result = guarded.base
+          }
+        }
+      }
+    }
+  }
+  result
+}
+
+pure body_operand_lower_bound(context: BodyContext, value: BoundBody): Option[Nat] {
+  mut result: Option[Nat] = None()
+  match body_guard_bounds(context, value) {
+    None() => {},
+    Some(bounds) => if bounds.has_lower {
+      result = Some(bounds.lower)
+    }
+  }
+  match value.type {
+    None() => {},
+    Some(type) => match body_guard_spec(context, type) {
+      None() => {},
+      Some(guarded) => {
+        intrinsic: Map[Str, Bounds] = condition_facts(guarded.guard, map(), true)
+        if intrinsic.has(guarded.guard_name) {
+          intrinsic_bounds: Bounds = intrinsic.get(guarded.guard_name)
+          if intrinsic_bounds.has_lower {
+            match result {
+              None() => {
+                result = Some(intrinsic_bounds.lower)
+              },
+              Some(existing) => if intrinsic_bounds.lower > existing {
+                result = Some(intrinsic_bounds.lower)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  result
+}
+
+// Retained at the same identity-bound decision point as source acceptance.
+pub pure body_subtraction_evidence(context: BodyContext, node: BoundBody, valid: Option[Bool]): SubtractionEvidence {
+  left: BoundBody = node.children[0]
+  right: BoundBody = node.children[1]
+  left_literal: Option[Nat] = body_condition_literal(left)
+  right_literal: Option[Nat] = body_condition_literal(right)
+  left_name: Str = body_operation_scalar(context, left)
+  right_name: Str = body_operation_scalar(context, right)
+  lower: Option[Nat] = body_operand_lower_bound(context, left)
+  bounds = body_lookup_bounds(context, left, true)
+  invalidated = match bounds { None() => None(), Some(value) => value.invalidated_at }
+  guard: Option[GuardOrigin] = match bounds {
+    None() => None(), Some(value) => if value.has_lower && lower == Some(value.lower) { value.lower_origin } else { None() }
+  }
+  proven: Bool = body_proves_nat_subtraction(context, left, right)
+  rule: Str = if valid != Some(true) { "invalid-operands" }
+    else if left_name != "Nat" || right_name != "Nat" { "unsupported" }
+    else if proven && left_literal != None() && right_literal != None() { "constants" }
+    else if proven { "lower-bound" } else { "insufficient" }
+  SubtractionEvidence(context.owner.name, Some(node.span),
+    TypeInfo(left_name, left_literal != None(), left_literal.value_or(0), false),
+    TypeInfo(right_name, right_literal != None(), right_literal.value_or(0), false),
+    SubtractionDecision(proven, rule, lower != None(), lower.value_or(0), guard, invalidated))
+}
+
+pub pure body_proves_nat_subtraction(
+  context: BodyContext,
+  left: BoundBody,
+  right: BoundBody
+): Bool {
+  match body_condition_literal(right) {
+    None() => false,
+    Some(amount) => match left.node {
+      BodyLocalUse(identity, captured_domain) => match body_operand_lower_bound(context, left) {
+        None() => false,
+        Some(lower) => lower >= amount
+      },
+      BodyLiteral(literal) => match body_condition_literal(left) {
+        None() => false,
+        Some(value) => value >= amount
+      },
+      BodyInterpolation(parts) => false,
+      BodyFunction(binding) => false,
+      BodyAnonymousFunction(anonymous) => false,
+      BodyCall(target, types, call_arguments) => false,
+      BodyArray() => false,
+      BodyUnary(operator) => false,
+      BodyBinary(operator) => false,
+      BodyField(field) => false,
+      BodyIndex() => false,
+      BodyIf(has_else) => false,
+      BodyBlock(has_tail, original_span, statement_spans) => false,
+      BodyMatch(targets, bindings, spans) => false,
+      BodyBinding(identity, type, mutable, inferred, type_evidence) => false,
+      BodyAssignment(identity, assignment_evidence) => false,
+      BodyWhile() => false,
+      BodyFor(identity) => false,
+      BodyEmpty() => false
+    }
+  }
+}
+
+pub pure body_context_with_facts(context: BodyContext, facts: Map[Str, Bounds]): BodyContext {
+  BodyContext(
+    context.graph,
+    context.modules,
+    context.signatures,
+    context.owner,
+    context.parameters,
+    facts,
+    context.retain_guard_conversions
+  )
+}
+
+pure body_condition_literal(value: BoundBody): Option[Nat] {
+  mut result: Option[Nat] = None()
+  match value.node {
+    BodyLiteral(literal) => match unlocated_expression(literal) {
+      NatExpr(number) => {
+        result = Some(number)
+      },
+      LocatedExpr(position, inner, located_type_argument_spans) => {},
+      DecimalExpr(text) => {},
+      StringExpr(text) => {},
+      BoolExpr(flag) => {},
+      NameExpr(name) => {},
+      FunctionExpr(name) => {},
+      AnonymousExpr(effect, parameters, result_type, body) => {},
+      ArrayExpr(items) => {},
+      UnaryExpr(operator, operand) => {},
+      BinaryExpr(operator, left, right) => {},
+      CallExpr(name, arguments, types) => {},
+      OwnedCallExpr(target, name, arguments, types) => {},
+      DotCallExpr(target, name, arguments, types) => {},
+      FieldExpr(target, field) => {},
+      IndexExpr(target, index) => {},
+      IfExpr(condition, yes, no, has_else) => {},
+      BlockExpr(block) => {},
+      MatchExpr(subject, arms) => {}
+    },
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+    BodyAssignment(identity, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  result
+}
+
+pure body_add_local_bound(
+  facts: Map[Str, Bounds],
+  identity: BodyLocalIdentity,
+  operator: Str,
+  value: Nat,
+  truth: Bool,
+  span: SourceSpan
+): Map[Str, Bounds] {
+  key: Str = body_fact_key(identity)
+  prior: Bounds = if facts.has(key) {
+    facts.get(key)
+  } else {
+    Bounds(false, 0, false, 0, None(), None(), None(), None())
+  }
+  mut next: Bounds = prior
+  if (operator == ">" && truth) || (operator == "<=" && !truth) {
+    next = Bounds(true, value + 1, prior.has_upper, prior.upper, Some(GuardOrigin(Some(span), truth)), prior.upper_origin, None(), None())
+  }
+  if (operator == ">=" && truth) || (operator == "<" && !truth) {
+    next = Bounds(true, value, prior.has_upper, prior.upper, Some(GuardOrigin(Some(span), truth)), prior.upper_origin, None(), None())
+  }
+  if (operator == "<=" && truth) || (operator == ">" && !truth) {
+    next = Bounds(prior.has_lower, prior.lower, true, value, prior.lower_origin, Some(GuardOrigin(Some(span), truth)), None(), None())
+  }
+  if (operator == "<" && truth) || (operator == ">=" && !truth) {
+    if value > 0 {
+      next = Bounds(prior.has_lower, prior.lower, true, value - 1, prior.lower_origin, Some(GuardOrigin(Some(span), truth)), None(), None())
+    }
+  }
+  if operator == "==" && truth {
+    next = Bounds(true, value, true, value, Some(GuardOrigin(Some(span), truth)), Some(GuardOrigin(Some(span), truth)), None(), None())
+  }
+  if operator == "!=" && truth && value == 0 {
+    next = Bounds(true, 1, prior.has_upper, prior.upper, Some(GuardOrigin(Some(span), truth)), prior.upper_origin, None(), None())
+  }
+  if operator == "==" && !truth && value == 0 {
+    next = Bounds(true, 1, prior.has_upper, prior.upper, Some(GuardOrigin(Some(span), truth)), prior.upper_origin, None(), None())
+  }
+  facts.put(key, next)
+}
+
+// Facts flow only when a boolean composition guarantees them on this path.
+// Both conjunction-true and disjunction-false establish each operand in order.
+record DomainObservation { local: BodyLocalIdentity, property: Str }
+
+pure domain_observation(node: BoundBody): Option[DomainObservation] {
+  mut observation: Option[DomainObservation] = None()
+  match node.node {
+    BodyLocalUse(id, captured) => { observation = Some(DomainObservation(id, "value")) },
+    BodyCall(target, types, evidence) => if node.children.len() == 1 {
+      mut property = domain_operation(target)
+      match target {
+        BodyCore(name) => {},
+        BodyDeclaration(binding) => if binding.identity.module == ModuleIdentity(ToolchainModulePackage(), "core.panack") {
+          match binding.method {
+            Some(method) => if method_owner_name(method.owner) == "Str" &&
+              (method.name == "is_non_blank" || method.name == "has_no_control_characters") { property = method.name },
+            None() => {}
+          }
+        }
+      }
+      match node.children[0].node {
+        BodyLocalUse(id, captured) => { observation = Some(DomainObservation(id, property)) },
+        BodyLiteral(literal) => {},
+    BodyInterpolation(parts) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(inner_target, inner_types, inner_evidence) => {},
+    BodyArray() => {},
+    BodyUnary(op) => {},
+    BodyBinary(op) => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(tail, site, spans) => {},
+    BodyMatch(targets, locals, sites) => {},
+    BodyBinding(local, type, mutable, inferred, unused) => {},
+    BodyAssignment(local, unused) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+      }
+    },
+    BodyLiteral(literal) => {},
+    BodyInterpolation(parts) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyArray() => {},
+    BodyUnary(op) => {},
+    BodyBinary(op) => {},
+    BodyField(field) => if node.children.len() == 1 {
+      match domain_observation(node.children[0]) {
+        Some(parent) => if parent.property == "value" { observation = Some(DomainObservation(parent.local,"field:" + field)) },
+        None() => {}
+      }
+    },
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(tail, site, spans) => {},
+    BodyMatch(targets, locals, sites) => {},
+    BodyBinding(local, type, mutable, inferred, evidence) => {},
+    BodyAssignment(local, evidence) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+  }
+  observation
+}
+
+pure domain_count_test(op: Str, n: Nat, truth: Bool): DomainFacts {
+  mut minimum: Nat = 0
+  mut maximum: Option[Nat] = None()
+  if (op == ">=" && truth) || (op == "<" && !truth) { minimum = n }
+  if (op == ">" && truth) || (op == "<=" && !truth) { minimum = n + 1 }
+  if (op == "<=" && truth) || (op == ">" && !truth) { maximum = Some(n) }
+  if n > 0 && ((op == "<" && truth) || (op == ">=" && !truth)) { maximum = Some(n - 1) }
+  if (op == "==" && truth) || (op == "!=" && !truth) { minimum = n; maximum = Some(n) }
+  if n == 0 && ((op == "!=" && truth) || (op == "==" && !truth)) { minimum = 1 }
+  size_facts(minimum, maximum, None(), None(), None())
+}
+
+pure domain_branch_fact(facts: Map[Str,Bounds], writes: Map[Str,Bounds],
+  local: BodyLocalIdentity, extra: DomainFacts, site: SourceSpan, truth: Bool): Map[Str,Bounds] {
+  key = body_fact_key(local)
+  if writes.has(key) || extra == unknown_facts() { facts }
+  else {
+    prior = if facts.has(key) { facts.get(key).domain.value_or(unknown_facts()) } else { unknown_facts() }
+    observed = if facts.has("$domain-explain") {
+      with_fact_source(extra,extra,site,if truth { "This condition is true here." } else { "This condition is false here." })
+    } else { extra }
+    with_domain_facts(facts, key, combine_facts(prior, observed))
+  }
+}
+
+pure domain_condition(condition: BoundBody, facts: Map[Str,Bounds],
+  writes: Map[Str,Bounds], truth: Bool): Map[Str,Bounds] {
+  mut result = facts
+  match condition.node {
+    BodyUnary(op) => if op == "!" && condition.children.len() == 1 {
+      result = domain_condition(condition.children[0], facts, writes, !truth)
+    },
+    BodyBinary(op) => if condition.children.len() == 2 {
+      left = condition.children[0]
+      right = condition.children[1]
+      if (op == "&&" && truth) || (op == "||" && !truth) {
+        first = domain_condition(left, facts, writes, truth)
+        result = domain_condition(right, first, writes, truth)
+      } else {
+        match domain_observation(left) {
+          None() => {},
+          Some(observation) => if observation.property == "len" {
+            match body_condition_literal(right) {
+              Some(n) => { result = domain_branch_fact(facts, writes, observation.local, domain_count_test(op,n,truth),condition.span,truth) },
+              None() => {}
+            }
+          } else if observation.property.starts_with("field:") && (op == "<" || op == "<=" || op == ">" || op == ">=") {
+            match domain_observation(right) {
+              Some(other) => if other.local == observation.local && other.property.starts_with("field:") {
+                a = observation.property.slice(6,observation.property.len())
+                b = other.property.slice(6,other.property.len())
+                forward = (op == "<" || op == "<=") == truth
+                strict = (op == "<" || op == ">") == truth
+                relation = FieldOrder(if forward { a } else { b },if strict { "<" } else { "<=" },if forward { b } else { a })
+                result = domain_branch_fact(facts,writes,other.local,record_facts([relation],[]),condition.span,truth)
+              }, None() => {}
+            }
+          } else if (op == "==" || op == "!=") && observation.property == "value" && domain_literal_key(right) == Some("text:") {
+            result = domain_branch_fact(facts, writes, observation.local, domain_count_test(op,0,truth),condition.span,truth)
+          }
+        }
+      }
+    },
+    BodyCall(target, types, evidence) => match domain_observation(condition) {
+      Some(observation) => if observation.property == "is_non_blank" {
+        extra = size_facts(if truth { 1 } else { 0 }, None(), Some(truth), None(), None())
+        result = domain_branch_fact(facts, writes, observation.local, extra,condition.span,truth)
+      } else if observation.property == "has_no_control_characters" {
+        extra = size_facts(if truth { 0 } else { 1 }, None(), None(), Some(truth), None())
+        result = domain_branch_fact(facts, writes, observation.local, extra,condition.span,truth)
+      },
+      None() => {}
+    },
+    BodyLiteral(literal) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyArray() => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(tail, site, spans) => {},
+    BodyMatch(targets, locals, sites) => {},
+    BodyBinding(local, type, mutable, inferred, evidence) => {},
+    BodyAssignment(local, evidence) => {},
+    BodyWhile() => {},
+    BodyFor(local) => {},
+    BodyEmpty() => {}
+  }
+  result
+}
+
+pub pure body_condition_facts(condition: BoundBody, facts: Map[Str,Bounds], truth: Bool): Map[Str,Bounds] {
+  numeric = numeric_condition_facts(condition, facts, truth)
+  if facts.has("$domain") {
+    // A later operand can assign after an earlier operand observed the local.
+    writes = body_invalidate_assigned_locals(map(), condition)
+    domain_condition(condition, numeric, writes, truth)
+  } else { numeric }
+}
+
+pure numeric_condition_facts(
+  condition: BoundBody,
+  facts: Map[Str, Bounds],
+  truth: Bool
+): Map[Str, Bounds] {
+  mut result: Map[Str, Bounds] = facts
+  match condition.node {
+    BodyUnary(operator) => {
+      if operator == "!" && condition.children.len() == 1 {
+        result = numeric_condition_facts(condition.children[0], facts, !truth)
+      }
+    },
+    BodyBinary(operator) => {
+      if (operator == "&&" && truth) || (operator == "||" && !truth) {
+        result = numeric_condition_facts(condition.children[0], facts, truth)
+        result = numeric_condition_facts(condition.children[1], result, truth)
+      } else {
+        if operator != "&&" && operator != "||" && condition.children.len() == 2 {
+          match condition.children[0].node {
+            BodyLocalUse(identity, captured_domain) => match body_condition_literal(condition.children[1]) {
+              None() => {},
+              Some(value) => {
+                result = body_add_local_bound(facts, identity, operator, value, truth, condition.span)
+              }
+            },
+            BodyLiteral(literal) => match condition.children[1].node {
+              BodyLocalUse(identity, captured_domain) => match body_condition_literal(condition.children[0]) {
+                None() => {},
+                Some(value) => {
+                  reversed: Str = if operator == ">" {
+                    "<"
+                  } else {
+                    if operator == ">=" {
+                      "<="
+                    } else {
+                      if operator == "<" {
+                        ">"
+                      } else {
+                        if operator == "<=" { ">=" } else { operator }
+                      }
+                    }
+                  }
+                  result = body_add_local_bound(facts, identity, reversed, value, truth, condition.span)
+                }
+              },
+              BodyLiteral(other_literal) => {},
+              BodyInterpolation(parts) => {},
+              BodyFunction(binding) => {},
+              BodyAnonymousFunction(anonymous) => {},
+              BodyCall(target, types, call_arguments) => {},
+              BodyArray() => {},
+              BodyUnary(other_operator) => {},
+              BodyBinary(other_operator) => {},
+              BodyField(field) => {},
+              BodyIndex() => {},
+              BodyIf(has_else) => {},
+              BodyBlock(has_tail, original_span, statement_spans) => {},
+              BodyMatch(targets, bindings, spans) => {},
+              BodyBinding(other_identity, type, mutable, inferred, type_evidence) => {},
+              BodyAssignment(other_identity, assignment_evidence) => {},
+              BodyWhile() => {},
+              BodyFor(other_identity) => {},
+              BodyEmpty() => {}
+            },
+            BodyInterpolation(parts) => {},
+            BodyFunction(binding) => {},
+            BodyAnonymousFunction(anonymous) => {},
+            BodyCall(target, types, call_arguments) => {},
+            BodyArray() => {},
+            BodyField(field) => {},
+            BodyIndex() => {},
+            BodyIf(has_else) => {},
+            BodyBlock(has_tail, original_span, statement_spans) => {},
+            BodyMatch(targets, bindings, spans) => {},
+            BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+            BodyAssignment(identity, assignment_evidence) => {},
+            BodyFor(identity) => {},
+            BodyWhile() => {},
+            BodyUnary(other_operator) => {},
+            BodyBinary(other_operator) => {},
+            BodyEmpty() => {}
+          }
+        }
+      }
+    },
+    BodyLiteral(value) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+    BodyAssignment(identity, assignment_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  result
+}
+
+// Source evaluation may assign through nested expressions. Invalidate incoming
+// bounds before checking sibling operands or loop-carried uses, using lexical IDs.
+pure body_clear_bounds(facts: Map[Str,Bounds], key: Str, origin: Option[SourceSpan]): Map[Str,Bounds] {
+  // An assignment can only invalidate evidence if a prior bound existed.
+  previous = if facts.has(key) { Some(facts.get(key)) } else { None() }
+  invalidated: Option[SourceSpan] = match previous {
+    None() => None(), Some(bound) => if bound.has_lower || bound.has_upper { origin } else { bound.invalidated_at }
+  }
+  mut cleared: Option[DomainFacts] = None()
+  if facts.has("$domain-explain") {
+    match previous {
+      Some(bound) => match bound.domain {
+        Some(domain) => match origin {
+          Some(site) => if domain != unknown_facts() {
+            cleared = Some(with_fact_source(unknown_facts(),unknown_facts(),site,"A write invalidated the earlier facts about this local."))
+          }, None() => {}
+        }, None() => {}
+      }, None() => {}
+    }
+  }
+  facts.put(key, Bounds(false, 0, false, 0, None(), None(), invalidated, cleared))
+}
+
+pure body_forget_written_fact(facts: Map[Str, Bounds], name: Str, locals: Map[Str, BodyLocal], origin: Option[SourceSpan]): Map[Str, Bounds] {
+  if locals.has(name) {
+    body_clear_bounds(facts, body_fact_key(locals.get(name).identity), origin)
+  } else { facts }
+}
+
+pub pure body_facts_after_expression(expression: Expr, facts: Map[Str, Bounds], locals: Map[Str, BodyLocal]): Map[Str, Bounds] {
+  empty: Map[Str, Bounds] = map()
+  mut result: Map[Str, Bounds] = facts
+
+  if facts != empty {
+    match expression {
+      LocatedExpr(position, value, located_type_argument_spans) => {
+        result = body_facts_after_expression(value, result, locals)
+      },
+      ArrayExpr(items) => {
+        for item in items {
+          result = body_facts_after_expression(item, result, locals)
+        }
+      },
+      UnaryExpr(operator, value) => {
+        result = body_facts_after_expression(value, result, locals)
+      },
+      BinaryExpr(operator, left, right) => {
+        result = body_facts_after_expression(right, body_facts_after_expression(left, result, locals), locals)
+      },
+      OwnedCallExpr(target, name, arguments, types) => {
+        result = body_facts_after_expression(target, result, locals)
+        for argument in arguments {
+          result = body_facts_after_expression(argument, result, locals)
+        }
+      },
+      DotCallExpr(target, name, arguments, types) => {
+        result = body_facts_after_expression(target, result, locals)
+        for argument in arguments {
+          result = body_facts_after_expression(argument, result, locals)
+        }
+      },
+      CallExpr(name, arguments, type_arguments) => {
+        for argument in arguments {
+          result = body_facts_after_expression(argument, result, locals)
+        }
+      },
+      FieldExpr(target, field) => {
+        result = body_facts_after_expression(target, result, locals)
+      },
+      IndexExpr(target, index) => {
+        result = body_facts_after_expression(index, body_facts_after_expression(target, result, locals), locals)
+      },
+      IfExpr(condition, yes, no, has_else) => {
+        result = body_facts_after_expression(condition, result, locals)
+        result = body_facts_after_block(yes, result, locals)
+        if has_else {
+          result = body_facts_after_block(no, result, locals)
+        }
+      },
+      BlockExpr(block) => {
+        result = body_facts_after_block(block, result, locals)
+      },
+      MatchExpr(subject, arms) => {
+        result = body_facts_after_expression(subject, result, locals)
+        for arm in arms {
+          result = body_facts_after_expression(arm.body, result, locals)
+        }
+      },
+      NatExpr(value) => {},
+      DecimalExpr(text) => {},
+      StringExpr(text) => {},
+      BoolExpr(value) => {},
+      NameExpr(name) => {},
+      FunctionExpr(name) => {},
+      AnonymousExpr(effect, parameters, result_type, body) => {}
+    }
+  }
+
+  result
+}
+
+pub pure body_facts_after_statement(statement: Statement, facts: Map[Str, Bounds], locals: Map[Str, BodyLocal]): Map[Str, Bounds] {
+  match statement {
+    BindingStatement(name, type_name, annotation_span, mutable, value) => body_facts_after_expression(value, facts, locals),
+    AssignmentStatement(name, value) => body_forget_written_fact(body_facts_after_expression(value, facts, locals), name, locals, expression_span(value)),
+    ExpressionStatement(value) => body_facts_after_expression(value, facts, locals),
+    WhileStatement(condition, body) => body_facts_after_block(
+      body,
+      body_facts_after_expression(condition, facts, locals)
+    , locals),
+    ForStatement(name, iterable, body) => body_facts_after_block(
+      body,
+      body_facts_after_expression(iterable, facts, locals)
+    , locals)
+  }
+}
+
+pure body_facts_after_block(block: Block, facts: Map[Str, Bounds], locals: Map[Str, BodyLocal]): Map[Str, Bounds] {
+  mut result: Map[Str, Bounds] = facts
+
+  for statement in block.statements {
+    result = body_facts_after_statement(statement, result, locals)
+  }
+  match block.value {
+    NoBlockValue() => {},
+    TailBlockValue(value) => {
+      result = body_facts_after_expression(value, result, locals)
+    }
+  }
+
+  result
+}
+
+pub pure body_invalidate_assigned_locals(
+  facts: Map[Str, Bounds],
+  body: BoundBody
+): Map[Str, Bounds] {
+  mut result: Map[Str, Bounds] = facts
+  match body.node {
+    BodyAssignment(identity, assignment_evidence) => {
+      result = body_clear_bounds(result, body_fact_key(identity), Some(body.span))
+    },
+    BodyLiteral(value) => {},
+    BodyInterpolation(parts) => {},
+    BodyLocalUse(identity, captured_domain) => {},
+    BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {},
+    BodyCall(target, types, call_arguments) => {},
+    BodyArray() => {},
+    BodyUnary(operator) => {},
+    BodyBinary(operator) => {},
+    BodyField(field) => {},
+    BodyIndex() => {},
+    BodyIf(has_else) => {},
+    BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, spans) => {},
+    BodyBinding(identity, type, mutable, inferred, type_evidence) => {},
+    BodyWhile() => {},
+    BodyFor(identity) => {},
+    BodyEmpty() => {}
+  }
+  for child in body.children {
+    result = body_invalidate_assigned_locals(result, child)
+  }
+  result
+}

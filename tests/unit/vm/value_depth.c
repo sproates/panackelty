@@ -39,6 +39,9 @@ static void *verified_depth(void *argument)
         {.op = OP_LOAD, .name = "root"},
         {.op = test->finish == 1 ? OP_MATCH_FAIL : OP_RETURN},
         {.op = OP_RETURN}};
+    char *compare_params[] = {"left", "right"};
+    Instruction compare[] = {{.op = OP_LOAD, .name = "left"},
+        {.op = OP_LOAD, .name = "right"}, {.op = OP_BINARY, .code = 5}, {.op = OP_RETURN}};
     char *capture[] = {"capture"};
     Instruction body[] = {{.op = OP_LOAD, .name = "capture"}, {.op = OP_RETURN}};
     Instruction wrap[] = {
@@ -49,14 +52,16 @@ static void *verified_depth(void *argument)
     Function functions[] = {
         {.name = "body", .pure = true, .params = capture, .param_count = 1,
          .ins = body, .ins_count = 2},
+        {.name = "compare", .pure = true, .params = compare_params, .param_count = 2,
+         .ins = compare, .ins_count = 4},
         {.name = "main", .ins = code, .ins_count = 14},
         {.name = "wrap", .pure = true, .params = capture, .param_count = 1,
          .ins = wrap, .ins_count = 6}};
-    Program program = {.functions = functions, .count = 3};
+    Program program = {.functions = functions, .count = 4};
     const char *error = NULL;
     assert(verify(&program, &error) && !error);
     VM vm = {.program = &program};
-    VMExecution *run = vm_execution_create(&vm, &functions[1], NULL, NULL, NULL, &error);
+    VMExecution *run = vm_execution_create(&vm, &functions[2], NULL, NULL, NULL, &error);
     assert(run && !error);
     /* Stop with root owned by the frame, or complete/trap with that same graph. */
     size_t budget = test->finish == 2 ? 6 + 5 * VALUE_DEPTH : 7 + 5 * VALUE_DEPTH + 2;
@@ -65,6 +70,20 @@ static void *verified_depth(void *argument)
                       test->finish == 1 ? VM_TRAPPED : VM_COMPLETED));
     if (test->finish == 0) {
         Value *value = vm_execution_result(run);
+        /* Equality must walk independent graphs, not only an aliased root.
+         * A different deepest leaf exercises the whole unequal traversal. */
+        VM comparisons = {.program = &program};
+        for (unsigned mode = 0; mode < 3; mode++) {
+            code[0].constant.boolean = mode != 2;
+            Value *other = mode == 0 ? retain(value) : execute(&comparisons, &functions[2], NULL);
+            assert(other && !comparisons.error);
+            Value *arguments[] = {value, other};
+            Value *equal = execute(&comparisons, &functions[1], arguments);
+            assert(equal && equal->kind == V_BOOL && equal->as.boolean == (mode != 2));
+            release(equal);
+            release(other);
+        }
+        code[0].constant.boolean = true;
         Buffer text = {0};
         assert(value && render(&text, value, false));
         const char *prefix = test->shape == OP_MAKE_ARRAY ? "[" :
@@ -80,7 +99,7 @@ static void *verified_depth(void *argument)
         /* Capture admission also walks this graph; the closure retains it after
          * the execution is destroyed. Rendering a closure remains opaque. */
         VM wrapper = {.program = &program};
-        Value *closure = execute(&wrapper, &functions[2], &value);
+        Value *closure = execute(&wrapper, &functions[3], &value);
         assert(closure && closure->kind == V_CLOSURE && !wrapper.error);
         assert(vm_execution_destroy(run));
         text = (Buffer){0};

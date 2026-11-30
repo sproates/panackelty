@@ -55,4 +55,5 @@ for workflow in check nightly-packages; do
     grep -F 'if: always()' "$work/job" >/dev/null || fail 'summary skips failures'
     grep -F 'run: sh scripts/ci_report.sh' "$work/job" >/dev/null || fail 'missing summary execution'
 done
+sh "$root/tests/nightly_source.sh"
 echo 'CI evidence summaries passed.'

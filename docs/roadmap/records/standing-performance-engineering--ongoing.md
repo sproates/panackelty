@@ -502,3 +502,29 @@ recorded async-module preferences. Implementation has not started. Anonymous
 functions, closures and state retain their recorded design questions. Development
 CI remains disabled until requested or integration; no CI is triggered by this
 local handover. The previous optimisation branch is retained.
+
+### EQ1/EQ2 observations — 30 November 2026
+
+The engineering-quality batch passed full local validation in 826 seconds under
+concurrent native sanitizer checks and later isolated checker preflights. The
+printed 120-second warning remains a historical comparison under GI#106, not a
+new acceptance failure. The delivery owner retains GI#106's validation-cost
+review; next action is paired isolated measurement when selecting that work,
+with no test removal or numerical target reset here. The verifier's 4,001-function
+reverse chain fell from 20.70 to 0.0062 CPU seconds on this Mac. Equality now uses
+heap-backed traversal at depth, with explicit allocation-failure propagation.
+The programme record separates these bounded observations from broader latency
+or memory guarantees. No material performance regression was established.
+
+### EQ4 checker extraction observations — 30 November 2026
+
+Three alternating compilations of the same explanation-test source took
+3.08/2.93/2.98 seconds with the baseline compiler and 2.89/3.00/3.02 seconds with
+the candidate, on the same Mac under concurrent validation. Each pair emitted
+identical bytecode. Compiler size remains 1,477,994 bytes. The measured ranges
+overlap; no material regression was established. Broader validation timing
+remains subject to the existing GI#106 review and concurrent-load limitation.
+Full EQ4 validation passed in 842 seconds while source-coverage collection ran
+concurrently. That observation is not an isolated before/after timing claim.
+The delivery owner retains GI#106's existing validation-cost review and its
+next paired measurement; no timing target or required coverage was changed.

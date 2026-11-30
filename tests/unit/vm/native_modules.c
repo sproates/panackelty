@@ -771,6 +771,46 @@ static void direct_call_links_follow_verified_program(void)
     assert(verify(&program, &error) && program.resolved_calls);
 }
 
+/* Reverse-ordered dependencies used to require a full scan per function. */
+static void verifier_effect_graphs(void)
+{
+    enum { COUNT = 4001 };
+    Function *functions = calloc(COUNT, sizeof(*functions));
+    Instruction *code = calloc(COUNT * 3, sizeof(*code));
+    char (*names)[16] = calloc(COUNT, sizeof(*names));
+    assert(functions && code && names);
+    for (size_t i = 0; i < COUNT - 1; i++) snprintf(names[i], 16, "f%04zu", i);
+    strcpy(names[COUNT - 1], "main");
+    for (size_t i = 0; i < COUNT; i++) {
+        functions[i] = (Function){.name = names[i], .ins = code + i * 3, .ins_count = 3};
+        code[i * 3] = (Instruction){.op = OP_CALL, .name = names[i == COUNT - 1 ? 0 : i + 1]};
+        /* Duplicate edges must both be discharged. */
+        code[i * 3 + 1] = code[i * 3];
+        code[i * 3 + 2] = (Instruction){.op = OP_RETURN};
+    }
+    Instruction *leaf = code + (COUNT - 2) * 3;
+    *leaf = (Instruction){.op = OP_CALL, .name = "http_writer_get_status", .arity = 1};
+    leaf[1] = (Instruction){.op = OP_RETURN};
+    Program program = {.functions = functions, .count = COUNT};
+    const char *error = NULL;
+    assert(verify(&program, &error));
+    for (size_t i = 0; i < COUNT; i++) assert(functions[i].local_effect);
+    /* A cycle with a local seed must not certify itself as safe. */
+    leaf[1] = (Instruction){.op = OP_CALL, .name = names[0]};
+    assert(verify(&program, &error));
+    for (size_t i = 0; i < COUNT; i++) assert(!functions[i].local_effect);
+    functions[COUNT - 1].is_async = true;
+    assert(!verify(&program, &error) && !program.verified_function_order && !program.resolved_calls);
+    /* A blocking leaf also prevents all callers from becoming local. */
+    leaf[1] = (Instruction){.op = OP_RETURN};
+    *leaf = (Instruction){.op = OP_CALL, .name = "print", .arity = 1};
+    assert(!verify(&program, &error));
+    for (size_t i = 0; i < COUNT; i++) assert(!functions[i].local_effect);
+    functions[COUNT - 1].is_async = false;
+    assert(verify(&program, &error));
+    free(names); free(code); free(functions);
+}
+
 static void verifier_rejects_forged_structures(void)
 {
     Instruction instructions[] = {{.op = OP_CONST, .constant = {.tag = 5}},
@@ -1725,7 +1765,8 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "call-links")) {
         direct_call_links_follow_verified_program();
-        verifier_rejects_forged_structures();
+        verifier_effect_graphs();
+    verifier_rejects_forged_structures();
         frames_release_arguments_on_return_and_trap();
         nested_calls_preserve_caller_ownership();
         builtin_domains_preserve_errors_and_results();

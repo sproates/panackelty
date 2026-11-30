@@ -2720,3 +2720,41 @@ declarations. Generic inference, callback/capture safety and runtime resource
 checks remain deliberate semantic implementations, as documented in the closure
 assessment. No acceptance remains. This does not publish alpha.17 or extend the
 completed E1–E9 programme, which remains 100/100.
+
+### Engineering-quality follow-up regressions (RM#175)
+
+- `unit/vm/value_depth.c` compares independently constructed equal and unequal
+  graphs at 30,000 levels through verified bytecode on a 512 KiB thread stack.
+  Arrays, records and variants retain rendering and cleanup coverage.
+- `unit/vm/native_faults.c` sweeps equality traversal growth and propagation
+  through both comparison operators, map lookup/update and set lookup/update.
+  Failed allocation must not become inequality or a successful collection result.
+- `functional/cases/collections` compares recursive enum values at 30,000 levels,
+  checks a later unequal sibling, and uses separate equal values as map/set keys
+  through source execution, compilation and saved bytecode.
+- `unit/vm/native_modules.c` checks 4,001-function dependency chains, duplicate
+  edges, seeded cycles and blocking leaves. Allocation sweeps cover effect-graph
+  preparation and keep verification flags disabled on failure.
+- The explanation-test helper preserves native launch error numbers. Its proof
+  fixture checks formatting with and without a native code. This closes a
+  diagnostic gap; it does not establish the cause of the 30 November macOS
+  nightly failure or complete RM#180.
+
+### Body-checker ownership (EQ4)
+
+Guard/domain reasoning, checked core-call validation, type rules and evidence
+visitors have separate acyclic owners. Expression and statement binding retain
+their existing recursive group. The compiler explanation suite and native oracle
+artifacts check diagnostic decisions and emitted bytecode after extraction;
+namespace seed staging includes all four modules. Native-registry regressions
+search the new owners as well as the orchestrator, so moving code cannot hide
+an independently maintained declaration table. Source coverage follows the moved
+functions into four additional measured files; its test sessions remain unchanged.
+
+The local EQ4 collection passed all 79 assertion sessions and 122 executions
+across 111 measured files. Audited totals remain 22,524 executable lines, 1,519
+functions and 17,386 branches. The same six record declarations remain excluded;
+only import declarations and positions change. All unrelated source/exclusion
+hashes match the prior accepted collection. Two body-cache decoder short-circuit
+edges were unobserved in this run; no percentage threshold was changed. The
+reviewed exclusion digest is recorded in `source_coverage/policy.json`.

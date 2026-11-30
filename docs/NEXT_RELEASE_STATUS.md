@@ -183,3 +183,17 @@ declarations. Generic inference, callback/capture safety and runtime resource
 checks remain deliberate semantic implementations, as documented in the closure
 assessment. No acceptance remains. This does not publish alpha.17 or extend the
 completed E1–E9 programme, which remains 100/100.
+
+## Selected engineering quality follow-up
+
+The owner selected [RM#175: Engineering quality follow-up](roadmap/records/engineering-quality-follow-up.md)
+on 30 November: EQ1 deep equality (20), EQ2 verifier scaling (20), EQ3 nightly
+source consistency (10), EQ4 body-checker modularity (30), EQ5 macOS launch
+failure (20). EQ1/EQ2 are accepted after PR #771, full local validation (826s),
+native sanitizer/allocation-failure checks and integration runs 46505446614 and
+46505446798 at f317133. EQ4 is accepted after PR #772, full local validation
+(842s), artifact/diagnostic parity, coverage audit and integration run 46508477394
+at 728788f. **80/100 earned**. EQ3 is accepted after all nightly lanes passed at 143a427 and the matching
+main correction merged in PR #776 with focused hosted checks passed. EQ5 has
+improved diagnostics but no reproduced cause. This is separate from completed E1–E9 and GI#577. Existing
+release allocations are unchanged; no release or website publication is included.

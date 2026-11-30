@@ -1,3 +1,5 @@
+PASS launch failure retains native error
+PASS launch failure without native error
 PASS conditional result explains the combined type
 PASS match arms explain the combined type
 PASS generic calls explain repeated type parameter joins
@@ -162,4 +164,4 @@ PASS write invalidates a domain branch fact
 PASS imported validation keeps the caller's effects and subtraction
 PASS same-named sibling excludes the caller's generated checks
 PASS rejected validation target explains the skipped requirements
-tests: 164, failures: 0
+tests: 166, failures: 0

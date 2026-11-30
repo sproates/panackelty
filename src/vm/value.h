@@ -140,7 +140,8 @@ Value *value_data_join(ValueKind kind, const uint8_t *left, size_t left_length,
                       const uint8_t *right, size_t right_length);
 /* Both inputs must be valid V_STR values with constructor-maintained metadata. */
 Value *value_string_concat(const Value *left, const Value *right);
-/* Valid Map/Set input: key/item position or SIZE_MAX. May memoize a lookup index. */
+/* Position, SIZE_MAX (absent), or VALUE_COLLECTION_ERROR (comparison OOM). */
+#define VALUE_COLLECTION_ERROR (SIZE_MAX - 1)
 size_t value_collection_find(Value *collection, const Value *key);
 /* Both inputs must be arrays; the result retains their elements independently. */
 Value *value_array_concat(const Value *left, const Value *right);
@@ -165,7 +166,9 @@ CaptureCheck value_state_payload_check(Value *value);
 Value *value_closure(const char *target, Value *const *captures, size_t count,
                      CaptureCheck *status);
 
-bool value_equal(const Value *left, const Value *right);
+typedef enum { VALUE_UNEQUAL = 0, VALUE_EQUAL = 1, VALUE_EQUALITY_ERROR = 2 } ValueEquality;
+/* ERROR means traversal allocation failed, never a false equality result. */
+ValueEquality value_equal(const Value *left, const Value *right);
 bool value_index(const Value *value, size_t *index);
 char *copy_text(const char *text);
 

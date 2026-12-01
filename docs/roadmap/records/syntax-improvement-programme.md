@@ -22,8 +22,8 @@ conversion or silently widened return types are included.
 
 `<-` is the working checked-binding direction, replacing the earlier `<=`
 sketch. `or` handlers may recover with a compatible value or explicitly exit.
-Both `_ <- operation()` and `operation() or return` are included as equivalent
-unused-success propagation forms. `?.`, `??`, direct callable invocation and other spellings below are
+Use `operation() or return` for unused-success propagation. The earlier
+underscore checked-binding alternative is withdrawn by the owner. `?.`, `??`, direct callable invocation and other spellings below are
 proposals to assess together, not individually approved grammar changes.
 
 The programme extends the assessment in RM#129/GI#274. Reuse that issue for error
@@ -73,9 +73,10 @@ Resolve these points explicitly:
   exits. Error conversion uses explicit `return Error(...)`. The earlier arrow
   form for implicit conversion/propagation is withdrawn; any arrow shorthand
   must mean the same thing as the block form.
-- Both `_ <- operation()` and `operation() or return` evaluate once, discard
-  success and propagate an unchanged error from the nearest function. They
-  require identical type checks. Bare Result statements do not auto-propagate.
+- `operation() or return` evaluates once, discards success and propagates an
+  unchanged error from the nearest function. Named `<-` bindings retain the
+  successful payload and use the same error compatibility rules. Bare Result
+  statements do not auto-propagate; no underscore binding form is introduced.
 - An explicit return leaves the nearest function or callback, not its caller.
   Specify how non-returning operations such as host.exit satisfy control-flow
   checking without treating arbitrary Unit-returning calls as terminating.

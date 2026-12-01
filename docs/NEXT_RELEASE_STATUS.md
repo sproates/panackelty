@@ -58,7 +58,7 @@ unchanged. No implementation or setting change is claimed by this plan.
 ## Syntax improvements planning, 1 December 2026
 
 The owner selected [RM#181](roadmap/records/syntax-improvement-programme.md)
-for programme design: nine workstreams, provisional weights totalling 100,
-0/100 complete. Final syntax, implementation and release allocation remain
+for programme design. The earlier nine-workstream and 100-point outline remains
+an unagreed proposal, with no implementation complete. Final syntax and release allocation remain
 unagreed; this planning addition does not silently expand alpha.17 scope.
 The integration-branch release summary remains authoritative for delivered work.

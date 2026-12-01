@@ -5,7 +5,11 @@
 **RM#181: Syntax improvements. Planned, 1 December 2026.**
 The owner requested one programme covering the error-handling, optional-value
 and other ergonomic examples discussed after the engineering-quality work.
-This record defines delivery scope; proposed spellings are not language syntax.
+This record is an earlier proposed delivery outline, not agreed scope. The
+[latest discussion](https://github.com/sproates/panackelty/blob/docs/language-ergonomics-discussion/docs/design/LANGUAGE_ERGONOMICS_DISCUSSION.md)
+supersedes its initial syntax assumptions. Detailed scope, weights, delivery
+slices and implementation estimates remain unagreed; proposed spellings are not
+implemented language syntax.
 Release allocation is not yet agreed. Implementation has not started.
 
 ## Outcome and boundaries
@@ -16,9 +20,10 @@ explicit typed failures, purity, async boundaries, resource rules and predictabl
 execution. No exceptions, finally blocks, automatic cleanup, implicit error-to-text
 conversion or silently widened return types are included.
 
-`<=` is the owner's preferred candidate for checked binding; its existing meaning
-as comparison must remain unambiguous. `or` is a candidate for explicit failure
-handling. `?.`, `??`, direct callable invocation and other spellings below are
+`<-` is the working checked-binding direction, replacing the earlier `<=`
+sketch. `or` handlers may recover with a compatible value or explicitly exit.
+Both `_ <- operation()` and `operation() or return` are included as equivalent
+unused-success propagation forms. `?.`, `??`, direct callable invocation and other spellings below are
 proposals to assess together, not individually approved grammar changes.
 
 The programme extends the assessment in RM#129/GI#274. Reuse that issue for error
@@ -26,9 +31,11 @@ propagation; do not create a duplicate. No new programme issue has been created.
 GI#274's original assessment can finish independently of the whole programme;
 its closure must follow its own scope. EQ5 remains open in its separate programme.
 
-## Stable provisional baseline
+## Earlier proposed baseline (not agreed)
 
-Weights cover design, implementation, tests, documentation and integration.
+The table preserves the earlier assistant proposal for review, not an accepted
+programme baseline. Weights cover design, implementation, tests, documentation
+and integration.
 Control flow carries the largest share because of compiler, effect and resource
 interactions. End-to-end adoption includes bootstrap and supported execution
 paths. Estimates are provisional until the design identifies actual dependencies;
@@ -58,21 +65,26 @@ precedence, evaluation order, scope, typing and diagnostics before compiler work
 
 Resolve these points explicitly:
 
-- Distinguish ordinary `=` binding of a Result from checked `<=` extraction.
-  Disambiguate binding from comparison, including standalone comparison statements.
+- Distinguish ordinary `=` binding of a Result from checked `<-` extraction.
+  Specify grammar and precedence without changing existing comparison operators.
 - Missing `or` propagates a compatible error unchanged. Incompatible errors need
   explicit conversion; a Unit/Void function cannot return an Error implicitly.
-- Assess `or problem => replacement` for error conversion and propagation, and
-  `or problem { ... }` for a terminating local handler. Establish a visible
-  distinction between converting an error and recovering with a successful value.
-  Spellings may change if the two forms are confusing.
+- `or problem { ... }` recovers with a compatible successful value or explicitly
+  exits. Error conversion uses explicit `return Error(...)`. The earlier arrow
+  form for implicit conversion/propagation is withdrawn; any arrow shorthand
+  must mean the same thing as the block form.
+- Both `_ <- operation()` and `operation() or return` evaluate once, discard
+  success and propagate an unchanged error from the nearest function. They
+  require identical type checks. Bare Result statements do not auto-propagate.
 - An explicit return leaves the nearest function or callback, not its caller.
   Specify how non-returning operations such as host.exit satisfy control-flow
   checking without treating arbitrary Unit-returning calls as terminating.
 - No early exit schedules cleanup. Resource validity and existing ownership rules
   must hold on every path. Cleanup remains ordinary code after a saved Result.
 - Optional absence, malformed input, recoverable Result errors and runtime traps
-  remain distinct. No fallback should silently swallow an invalid port argument.
+  remain distinct until explicitly handled. Support separate, shared, missing-only,
+  invalid-only and no-local handling. A chosen fallback may handle invalid input;
+  the language must not silently make that choice for the programmer.
 
 Acceptance: owner-reviewed complete examples and a testable semantic contract,
 including rejected programs and compatible lowering to existing mechanisms.
@@ -106,8 +118,9 @@ approved parse/error contract. Define optional member/call chaining and lazy
 fallbacks, including nested Option values, resulting types and precedence with
 await, checked binding and ordinary calls. Preserve single evaluation.
 
-Acceptance: missing argument selects 8082, a valid argument selects its value,
-and malformed or out-of-range input follows an explicitly chosen error path.
+Acceptance covers separate, shared, missing-only, invalid-only and no-local
+handling. A valid argument selects its value; missing or malformed/out-of-range
+input follows the programmer's chosen recovery or propagation policy.
 Chained calls and fallback effects run only on their relevant paths. Preserve
 existing parse semantics unless a separately documented API change is selected.
 
@@ -217,7 +230,7 @@ any remaining release/publication dependency is visible rather than called done.
 5. SX8 and SX9: adopt proven features, remove redundant annotations and finish
    documentation/acceptance. Example reduction can proceed earlier independently.
 
-Initial estimate: a large programme, roughly 6–9 implementation/documentation PRs
+Earlier unagreed estimate: a large programme, roughly 6–9 implementation/documentation PRs
 including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.

@@ -191,8 +191,9 @@ All start at 0%; weighted progress is **0/100**. Other allocations are unchanged
 a programme covering flat error handling, optional values, loop control, named
 construction, callable invocation, concise updates, multi-subject matching and
 existing callback inference. The [programme](docs/roadmap/records/syntax-improvement-programme.md)
-records nine workstreams, a provisional 100-point baseline and acceptance cases.
-Progress is 0/100. Final syntax and release allocation remain undecided. No
+records an earlier nine-workstream proposal and acceptance cases. Its weights
+and estimates remain unagreed; no implementation is complete. The linked latest
+discussion governs current syntax direction. Release allocation remains undecided. No
 exceptions or automatic cleanup are included. Start with whole-program design.
 RM#129/GI#274 supplies the error-propagation assessment; no duplicate issue is added.
 

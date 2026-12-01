@@ -1,12 +1,13 @@
 # Language ergonomics discussion
 
-Discussion checkpoint, 1 December 2026.
+Discussion checkpoint, updated 2 December 2026.
 
 ## Purpose and decision state
 
 Preserve the language ergonomics discussion so a future session can resume from
-its latest requirements. The programme is exploratory. Syntax, detailed semantics,
-implementation scope, scheduling and acceptance criteria remain under discussion.
+its latest requirements. On 2 December the owner settled error propagation and
+recovery at design level. The broader programme, implementation scope, scheduling
+and optional-value composition remain under discussion.
 All code fences below contain illustrative proposed syntax. The latest owner
 decision keeps `operation() or return` for unused-success propagation and excludes
 finally blocks and automatic cleanup. This remains a design, not implemented syntax.
@@ -15,9 +16,10 @@ The owner wants reduced boilerplate while retaining control over error handling.
 Error propagation is the first topic, with a broader ergonomics review intended.
 The existing proposal is [GI#274 — Error propagation shorthand](https://github.com/sproates/panackelty/issues/274).
 
-## Direction accepted in principle
+## Error propagation and recovery: design settled
 
-The owner accepted exploring this binding and handler form in principle.
+The owner accepted this binding and handler form as the settled design on
+2 December 2026. Implementation is not claimed or authorised by that decision.
 
 ```text
 config <- read_config(path) or error {
@@ -27,8 +29,8 @@ config <- read_config(path) or error {
 
 Earlier alternatives included `<=` and `as`. Discussion favoured `<-` for a
 name-first binding. The owner then explicitly chose the form above as the basis
-for further exploration. That establishes a working direction, with final grammar
-and type rules still open.
+for exploration, then settled the behaviour described below. Parser details and
+implementation diagnostics still need specification without reopening that behaviour.
 
 The owner established these requirements during the discussion.
 
@@ -49,10 +51,10 @@ name. Cleanup remains ordinary programmer-written code. Saving a Result with
 `=` allows cleanup to run before its outcome is inspected; checked extraction
 with `<-` may return early and must not silently arrange cleanup.
 
-## Working semantic proposals
+## Settled error-handling rules
 
-The following rules were proposed by the assistant and used to explore examples.
-They remain candidates for explicit agreement.
+The following rules form the settled design. Optional chaining and composition
+remain the next design topic; their spellings below are still illustrative.
 
 1. Evaluate the Result-producing expression once.
 2. On success, `<-` binds the unwrapped value.
@@ -61,13 +63,13 @@ They remain candidates for explicit agreement.
    A handler may instead exit through an applicable control-flow operation.
 5. Omitting `or` from a `<-` binding propagates `Error(error)` from the enclosing
    function. Ordinary lexical blocks do not intercept propagation. Inside an
-   anonymous function, the proposed return boundary is that anonymous function.
-6. Propagation requires a compatible function return type. In the current
-   recommendation, error conversion is explicit code; there is no silent
+   anonymous function, the return boundary is that anonymous function.
+6. Propagation requires a compatible function return type. Error conversion is explicit code; there is no silent
    stringification or widening of the function return type.
 7. Ordinary `=` retains the entire value, including a Result. Initially restrict
    `<-` to Result; converting an Option into a meaningful Result is explicit.
-   This restriction is an assistant recommendation pending detailed agreement.
+   Optional-value composition is designed separately; it does not silently add
+   new meanings to this Result binding.
 8. Handlers run only on failure; fallback expressions are lazy. Subsequent
    statements run only after success or recovery. The operation is evaluated once.
 9. A bare Result expression statement acquires no automatic propagation semantics.
@@ -99,7 +101,8 @@ config <- read_config(path) or error {
 ```
 
 A handler which only logs needs a compatible result if execution continues to a
-binding. The precise typing of terminating branches remains to be designed.
+binding. Implementation must check that every continuing branch supplies a compatible
+payload, and distinguish terminating branches correctly.
 
 ## Handling an operation without binding its success value
 
@@ -290,7 +293,8 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Compare candidate forms for the port example across every row of the behaviour
+Next: optional-value composition and defaults. Compare candidate forms for the
+port example across every row of the behaviour
 table before selecting syntax. Include an individually handled stage and a
 shared handler around the composed operation. Keep the user's ability to choose
 recovery and propagation central to the comparison.
@@ -309,4 +313,5 @@ Resolve these questions as the design develops.
 - Diagnostics, migration and validation requirements once a design is selected.
 
 This checkpoint records discussion evidence and the next design questions.
-Implementation approval and a final language contract remain pending.
+Error propagation and recovery are settled at design level. Implementation
+approval remains separate; optional-value composition is not yet settled.

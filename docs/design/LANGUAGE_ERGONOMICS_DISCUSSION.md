@@ -8,7 +8,7 @@ Preserve the language ergonomics discussion so a future session can resume from
 its latest requirements. The programme is exploratory. Syntax, detailed semantics,
 implementation scope, scheduling and acceptance criteria remain under discussion.
 All code fences below contain illustrative proposed syntax. The latest owner
-decisions explicitly include both unused-success propagation forms and exclude
+decision keeps `operation() or return` for unused-success propagation and excludes
 finally blocks and automatic cleanup. This remains a design, not implemented syntax.
 
 The owner wants reduced boilerplate while retaining control over error handling.
@@ -115,26 +115,28 @@ await files.write(file, "remember the milk".encode_utf8()) or problem {
 This makes `or` useful independently of `<-`. For a Unit-producing operation,
 success continues to the next statement. Recovery can also supply Unit.
 
-The owner explicitly accepted including both of these equivalent forms in the
-working design on 1 December 2026:
+The owner's latest decision on 1 December 2026 keeps one spelling for propagation
+when the successful value is not needed:
 
 ```text
-_ <- await files.write(file, data)
 await files.write(file, data) or return
 ```
 
-Each line is an alternative, not two consecutive writes. Both evaluate the
-operation exactly once. On Ok, discard only the successful payload and continue.
-On Error, return Error(error) unchanged from the nearest enclosing function,
-including an anonymous function. Ordinary blocks and loops are not return
-boundaries. Both forms require the same compatible Result return type; neither
-introduces conversion, cleanup, exceptions or automatic propagation for bare calls.
-The discard form applies even when the successful payload is not Unit.
+The earlier proposal to also allow an underscore checked binding is withdrawn.
+Bind a name with `<-` when the successful value is needed; write the operation
+directly with `or return` when it is not. This decision does not change any
+existing wildcard syntax elsewhere in the language.
+
+Evaluate the operation exactly once. On Ok, discard only the successful payload
+and continue, including when that payload is not Unit. On Error, return
+Error(error) unchanged from the nearest enclosing function, including an
+anonymous function. Ordinary blocks and loops are not return boundaries.
+Propagation requires a compatible Result return type; this form introduces no
+conversion, cleanup, exceptions or automatic propagation for bare calls.
 
 ```text
 data <- read_file(path)                  // Keep success; propagate failure.
-_ <- write_file(path, data)              // Discard success; propagate failure.
-write_file(path, data) or return          // Equivalent statement-oriented form.
+write_file(path, data) or return          // Discard success; propagate failure.
 result = write_file(path, data)           // Keep the whole Result for later handling.
 ```
 
@@ -143,17 +145,18 @@ it is not the recovery block form with a missing return expression. Grammar,
 precedence and diagnostics still need design review. No general bare-return syntax
 or implicit handling of arbitrary value types follows from this decision.
 
-### Required equivalence checks
+### Required propagation checks
 
-Test both spellings against the same cases: Ok(Unit), Ok(non-Unit), Error,
-synchronous and awaited operations, nested blocks/loops, and nested callbacks.
-Verify one evaluation, no handler or later effects after propagation, identical
-error payloads, compatible return checking and the nearest-function boundary.
-Reject propagation from Unit/Void functions or incompatible Result error types
-with an actionable diagnostic. In pure functions retain ordinary effect checks.
-Neither spelling may schedule cleanup. Retaining a Result with = must continue
-into explicit cleanup on failure. These are proposed implementation tests, not
-claims that new syntax has been tested or implemented.
+Test checked named bindings and statement-oriented propagation with Ok(Unit),
+Ok(non-Unit), Error, synchronous and awaited operations, nested blocks/loops,
+and nested callbacks. Verify one evaluation, no later effects after propagation,
+unchanged error payloads, compatible return checking and the nearest-function
+boundary. On success, named bindings retain the payload while `or return`
+discards it. Reject propagation from Unit/Void functions or incompatible Result
+error types with an actionable diagnostic. In pure functions retain ordinary
+effect checks. Neither form may schedule cleanup. Retaining a Result with = must
+continue into explicit cleanup on failure. These are proposed implementation
+tests, not claims that new syntax has been tested or implemented.
 
 ## Real examples examined
 
@@ -299,7 +302,7 @@ Resolve these questions as the design develops.
 - Handler result typing, including fallbacks and terminating branches.
 - Option/Result composition and preservation of missing-input versus parse errors.
 - Error-type compatibility and explicit conversion diagnostics.
-- Grammar and equivalent lowering of the accepted `_ <-` and `or return` forms.
+- Grammar and lowering of named `<-` bindings and statement-oriented `or return`.
 - Nested function boundaries and interaction with async cancellation and effects.
 - Explicit cleanup and reporting of multiple failures, without finally or
   automatic cleanup.

@@ -306,6 +306,38 @@ for one new operator. Meet those needs using explicit Option/Result handling,
 ordinary functions and the settled recovery design. No hidden conversion between
 the two types, catch boundary, special error label or automatic cleanup follows.
 
+## Contextual record literals: working design, 2 December 2026
+
+The owner accepted the working design: context supplies the named record type;
+the literal supplies its fields. An inline record literal can be passed directly
+to a function expecting that record, without repeating the constructor/type name.
+
+```text
+output <- process.run({
+    executable: executable,
+    arguments: [],
+    stdin: input,
+    working_directory: paths.current(),
+    environment: process.ExactEnvironment([]),
+    timeout: time.seconds(5),
+    output_limit: 64
+})
+```
+
+The expected Command type identifies the record. Field names and values must
+satisfy that type. This is contextual construction, not structural equivalence
+between separately declared records with the same fields. It applies where the
+expected record type is unambiguous, including typed function parameters,
+annotated bindings and nested record fields. Without an expected record type,
+require an annotation or explicit construction rather than searching for records
+with matching fields. Existing explicit record construction remains available.
+
+This does not automatically generalise to enums, arrays or every composite type.
+Detailed generic-context inference and block/literal parsing need specification.
+Field shorthand, extra/duplicate-field policy and evaluation order are still
+open design details; recommendations must not be recorded as owner decisions.
+No language implementation is included in this decision.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the
@@ -327,8 +359,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: named constructor fields. Use the existing seven-field process.Command
-example to assess readability, field shorthand, evaluation order and diagnostics.
+Next: settle field shorthand, extra/duplicate-field handling and evaluation
+order for the accepted contextual record-literal design. Use process.Command
+as the concrete example.
 The optional-value decision above supersedes the earlier general composition
 exploration. Preserve the settled error-handling design.
 

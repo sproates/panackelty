@@ -11,6 +11,10 @@ supersedes its initial syntax assumptions. Detailed scope, weights, delivery
 slices and implementation estimates remain unagreed; proposed spellings are not
 implemented language syntax.
 Release allocation is not yet agreed. Implementation has not started.
+On 2 December 2026 the owner settled error propagation and recovery at design
+level, as recorded in the linked latest discussion. Optional-value composition
+and defaults are the next design topic. This does not complete SX1 for the whole
+programme or credit any implementation work.
 
 ## Outcome and boundaries
 
@@ -236,6 +240,7 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: agree before/after HTTP and filesystem examples under SX1, including
-cleanup and all failure paths, then settle the binding/conversion syntax. No
+Next action: design optional-value composition and defaults under SX1/SX3,
+covering separate, shared and selective handling of missing and invalid arguments.
+Retain the now-settled error binding/recovery design and explicit cleanup. No
 compiler implementation or release scope change is authorised by this record alone.

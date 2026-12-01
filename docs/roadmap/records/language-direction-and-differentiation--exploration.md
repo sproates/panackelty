@@ -157,7 +157,9 @@ release scope.
 **RM#129: Error propagation shorthand** ·
 [GI#274: Consider error propagation shorthand](https://github.com/sproates/panackelty/issues/274).
 
-**Idea / unscheduled.** Recorded at the user's request on 2026-10-04.
+**Selected for design within [RM#181](syntax-improvement-programme.md), 1 December 2026.**
+Originally recorded on 4 October. The assessment below remains its original
+scope; SX1/SX2 now define the wider proposed delivery and no syntax is approved.
 
 Consider shorthand for repeated `Result` handling that extracts an `Ok` value
 and returns an `Error` from the enclosing function. Assess readability and

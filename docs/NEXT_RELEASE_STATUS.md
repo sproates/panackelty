@@ -54,3 +54,11 @@ runtime depth, bounded fuzzing, one compiler-contract extraction and final accep
 All are planned at 0%; weighted progress is **0/100**. Start with
 [GI#726: Private security reporting](https://github.com/sproates/panackelty/issues/726). Other release allocations are
 unchanged. No implementation or setting change is claimed by this plan.
+
+## Syntax improvements planning, 1 December 2026
+
+The owner selected [RM#181](roadmap/records/syntax-improvement-programme.md)
+for programme design: nine workstreams, provisional weights totalling 100,
+0/100 complete. Final syntax, implementation and release allocation remain
+unagreed; this planning addition does not silently expand alpha.17 scope.
+The integration-branch release summary remains authoritative for delivered work.

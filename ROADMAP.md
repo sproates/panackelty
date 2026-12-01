@@ -183,7 +183,41 @@ All start at 0%; weighted progress is **0/100**. Other allocations are unchanged
 
 <a id="rm-173"></a> [RM#173: Programme acceptance and repository health](docs/roadmap/records/engineering-assurance-programme.md#rm-173) (E9, GI#734).
 
-**Next available roadmap identifier: RM#174.**
+## Syntax improvements programme
+
+<a id="rm-181"></a>
+
+**RM#181: Syntax improvements. Planned, 1 December 2026.** The owner selected
+a programme covering flat error handling, optional values, loop control, named
+construction, callable invocation, concise updates, multi-subject matching and
+existing callback inference. The [programme](docs/roadmap/records/syntax-improvement-programme.md)
+records nine workstreams, a provisional 100-point baseline and acceptance cases.
+Progress is 0/100. Final syntax and release allocation remain undecided. No
+exceptions or automatic cleanup are included. Start with whole-program design.
+RM#129/GI#274 supplies the error-propagation assessment; no duplicate issue is added.
+
+<a id="rm-182"></a> [RM#182: Design contract](docs/roadmap/records/syntax-improvement-programme.md#rm-182).
+
+<a id="rm-183"></a> [RM#183: Checked bindings and control flow](docs/roadmap/records/syntax-improvement-programme.md#rm-183).
+
+<a id="rm-184"></a> [RM#184: Optional chaining and defaults](docs/roadmap/records/syntax-improvement-programme.md#rm-184).
+
+<a id="rm-185"></a> [RM#185: Named construction](docs/roadmap/records/syntax-improvement-programme.md#rm-185).
+
+<a id="rm-186"></a> [RM#186: Direct callable invocation](docs/roadmap/records/syntax-improvement-programme.md#rm-186).
+
+<a id="rm-187"></a> [RM#187: Concise updates](docs/roadmap/records/syntax-improvement-programme.md#rm-187).
+
+<a id="rm-188"></a> [RM#188: Multiple-outcome matching](docs/roadmap/records/syntax-improvement-programme.md#rm-188).
+
+<a id="rm-189"></a> [RM#189: Callback inference adoption](docs/roadmap/records/syntax-improvement-programme.md#rm-189).
+
+<a id="rm-190"></a> [RM#190: Examples and acceptance](docs/roadmap/records/syntax-improvement-programme.md#rm-190).
+
+Identifiers RM#174–RM#180 are already allocated on the integration branch;
+this main-branch planning record preserves those reservations.
+
+**Next available roadmap identifier: RM#191.**
 
 ## Example inventory preflight — 2026-10-20
 

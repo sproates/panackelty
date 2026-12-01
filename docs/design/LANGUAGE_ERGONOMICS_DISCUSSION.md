@@ -334,8 +334,18 @@ with matching fields. Existing explicit record construction remains available.
 
 This does not automatically generalise to enums, arrays or every composite type.
 Detailed generic-context inference and block/literal parsing need specification.
-Field shorthand, extra/duplicate-field policy and evaluation order are still
-open design details; recommendations must not be recorded as owner decisions.
+The owner subsequently agreed these details on 2 December 2026:
+
+- Optional field shorthand: `{ executable }` means
+  `{ executable: executable }`. The value is the ordinary in-scope binding of
+  that name, checked against the field type. It is not an implicit default or
+  a search for a suitable value. Explicit spelling remains available.
+- Reject missing, unknown and duplicate fields. Required fields must be supplied;
+  no field defaults are introduced by this decision.
+- Fields may be written in any order. Evaluate each supplied expression exactly
+  once, in written order, rather than record-declaration order.
+
+These are settled record-literal design rules; implementation remains pending.
 No language implementation is included in this decision.
 
 ## Broader programme outline
@@ -359,9 +369,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: settle field shorthand, extra/duplicate-field handling and evaluation
-order for the accepted contextual record-literal design. Use process.Command
-as the concrete example.
+Next: direct function-value invocation, using the State counter
+`next()` versus `next.call()` example. Record-literal shorthand, strict field
+checking and written-order evaluation are now agreed.
 The optional-value decision above supersedes the earlier general composition
 exploration. Preserve the settled error-handling design.
 

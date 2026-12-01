@@ -136,8 +136,15 @@ API change is selected. No special missing/invalid handler selectors are added.
 
 <a id="rm-185"></a>
 
+The owner accepted contextual record literals as the working design on
+2 December 2026: an expected named record type identifies an inline literal,
+whose fields must satisfy that type. Cover function arguments, annotated bindings
+and nested record fields where the expected type is unambiguous. Without context,
+require an annotation or explicit construction; do not infer structural identity
+between independently named records. Preserve explicit construction.
 Replace positional guessing in process.Command and other records with named
-fields. Assess shorthand for a local with the same name as a field. Ordinary
+fields. Field shorthand, extra/duplicate-field policy and evaluation order remain
+open details. Assess shorthand for a local with the same name as a field. Ordinary
 named function arguments are a design option, not an automatic expansion of this
 record-construction deliverable. Do not silently introduce field defaults.
 

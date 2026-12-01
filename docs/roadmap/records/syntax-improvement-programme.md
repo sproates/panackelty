@@ -12,8 +12,8 @@ slices and implementation estimates remain unagreed; proposed spellings are not
 implemented language syntax.
 Release allocation is not yet agreed. Implementation has not started.
 On 2 December 2026 the owner settled error propagation and recovery at design
-level, as recorded in the linked latest discussion. Optional-value composition
-and defaults are the next design topic. This does not complete SX1 for the whole
+level, as recorded in the linked latest discussion. General question-mark composition is excluded by the subsequent owner decision.
+Option defaults remain a candidate; named constructor fields are next. This does not complete SX1 for the whole
 programme or credit any implementation work.
 
 ## Outcome and boundaries
@@ -49,7 +49,7 @@ any rebaseline must be explicit. The parent is not counted again.
 | --- | --- | --- | ---: | ---: | ---: |
 | SX1 / RM#182 | Coherent syntax and semantics contract | Planned | 10 | 0% | 0 |
 | SX2 / RM#183 | Flat checked bindings and explicit control flow | Planned | 25 | 0% | 0 |
-| SX3 / RM#184 | Optional chaining and lazy defaults | Planned | 10 | 0% | 0 |
+| SX3 / RM#184 | Optional defaults and explicit absence handling | Planned | 10 | 0% | 0 |
 | SX4 / RM#185 | Named construction and field shorthand | Planned | 10 | 0% | 0 |
 | SX5 / RM#186 | Direct callable invocation | Planned | 10 | 0% | 0 |
 | SX6 / RM#187 | Concise updates | Planned | 5 | 0% | 0 |
@@ -114,20 +114,23 @@ mismatches, return coverage and invalid exits. The HTTP service must still retur
 503 on clock failure, retain its request count and return Ok from the handled
 request. Its startup/listen failures must still report and exit as before.
 
-## SX3: Optional chaining and defaults
+## SX3: Optional defaults and explicit absence handling
 
 <a id="rm-184"></a>
 
-Assess `arguments.first()?.parse_nat() ?? 8082` as a readability example, not an
-approved parse/error contract. Define optional member/call chaining and lazy
-fallbacks, including nested Option values, resulting types and precedence with
-await, checked binding and ordinary calls. Preserve single evaluation.
+The owner excluded general question-mark composition on 2 December 2026.
+Keep Option and Result distinct; do not silently combine or translate failures.
+Assess `??` only as lazy defaulting for None, not as suppression of Result errors.
+Optional method/field access remains unselected pending a convincing real case.
+The earlier chaining proposal is superseded, not an implementation commitment.
 
-Acceptance covers separate, shared, missing-only, invalid-only and no-local
-handling. A valid argument selects its value; missing or malformed/out-of-range
-input follows the programmer's chosen recovery or propagation policy.
-Chained calls and fallback effects run only on their relevant paths. Preserve
-existing parse semantics unless a separately documented API change is selected.
+Use the owner's example: `parse_port(arguments.first() ?? "8082")`, with a
+normal checked binding and or handler around the Result. The helper name is
+illustrative. Cover separate, shared and selective handling using explicit
+Option/Result operations and ordinary functions, preserving both failure causes.
+Specify fallback typing, precedence and single evaluation; evaluate the fallback
+only for None. Preserve existing parse semantics unless a separately documented
+API change is selected. No special missing/invalid handler selectors are added.
 
 ## SX4: Named construction and field shorthand
 
@@ -230,7 +233,7 @@ any remaining release/publication dependency is visible rather than called done.
 1. SX1: one design PR, with complete examples and explicit choices for owner review.
 2. SX2 and SX7: the main error/control-flow batch, together where safe; split only
    if control-flow or pattern-checking risk requires it. This is the largest work.
-3. SX3 and SX5: optional/call ergonomics, sharing expression-precedence review.
+3. SX3 and SX5: default/call ergonomics, sharing expression-precedence review.
 4. SX4 and SX6: construction and updates, sharing evaluation-order review.
 5. SX8 and SX9: adopt proven features, remove redundant annotations and finish
    documentation/acceptance. Example reduction can proceed earlier independently.
@@ -240,7 +243,7 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: design optional-value composition and defaults under SX1/SX3,
-covering separate, shared and selective handling of missing and invalid arguments.
+Next action: design named constructor fields under SX1/SX4 using process.Command.
+Retain the recorded Option/Result separation and the optional-default candidate.
 Retain the now-settled error binding/recovery design and explicit cleanup. No
 compiler implementation or release scope change is authorised by this record alone.

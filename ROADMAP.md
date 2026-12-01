@@ -201,7 +201,7 @@ RM#129/GI#274 supplies the error-propagation assessment; no duplicate issue is a
 
 <a id="rm-183"></a> [RM#183: Checked bindings and control flow](docs/roadmap/records/syntax-improvement-programme.md#rm-183).
 
-<a id="rm-184"></a> [RM#184: Optional chaining and defaults](docs/roadmap/records/syntax-improvement-programme.md#rm-184).
+<a id="rm-184"></a> [RM#184: Optional defaults and absence handling](docs/roadmap/records/syntax-improvement-programme.md#rm-184).
 
 <a id="rm-185"></a> [RM#185: Named construction](docs/roadmap/records/syntax-improvement-programme.md#rm-185).
 

@@ -7,7 +7,9 @@ Discussion checkpoint, 1 December 2026.
 Preserve the language ergonomics discussion so a future session can resume from
 its latest requirements. The programme is exploratory. Syntax, detailed semantics,
 implementation scope, scheduling and acceptance criteria remain under discussion.
-All code fences below contain illustrative proposed syntax.
+All code fences below contain illustrative proposed syntax. The latest owner
+decisions explicitly include both unused-success propagation forms and exclude
+finally blocks and automatic cleanup. This remains a design, not implemented syntax.
 
 The owner wants reduced boilerplate while retaining control over error handling.
 Error propagation is the first topic, with a broader ergonomics review intended.
@@ -39,6 +41,14 @@ The owner established these requirements during the discussion.
 - Compact optional-access and fallback examples express the desired reduction in
   boilerplate. Their exact punctuation and API names remain illustrative.
 
+## Explicit cleanup boundary
+
+The owner explicitly does not want a `finally` block. Do not introduce finally,
+automatic cleanup, deferred cleanup or exception-style unwinding under another
+name. Cleanup remains ordinary programmer-written code. Saving a Result with
+`=` allows cleanup to run before its outcome is inspected; checked extraction
+with `<-` may return early and must not silently arrange cleanup.
+
 ## Working semantic proposals
 
 The following rules were proposed by the assistant and used to explore examples.
@@ -52,8 +62,20 @@ They remain candidates for explicit agreement.
 5. Omitting `or` from a `<-` binding propagates `Error(error)` from the enclosing
    function. Ordinary lexical blocks do not intercept propagation. Inside an
    anonymous function, the proposed return boundary is that anonymous function.
-6. Propagation requires a compatible function return type. Conversion between
-   different error types needs an explicit rule or explicit code.
+6. Propagation requires a compatible function return type. In the current
+   recommendation, error conversion is explicit code; there is no silent
+   stringification or widening of the function return type.
+7. Ordinary `=` retains the entire value, including a Result. Initially restrict
+   `<-` to Result; converting an Option into a meaningful Result is explicit.
+   This restriction is an assistant recommendation pending detailed agreement.
+8. Handlers run only on failure; fallback expressions are lazy. Subsequent
+   statements run only after success or recovery. The operation is evaluated once.
+9. A bare Result expression statement acquires no automatic propagation semantics.
+   Discarding a successful payload is distinct from ignoring an entire Result.
+10. `or` has one handler meaning: recovery supplies a successful payload, while
+    explicit `return Error(...)` propagates or converts a failure. The earlier
+    suggestion that `or error => expression` implicitly converts and propagates
+    is withdrawn. If an arrow shorthand is added, it must retain block semantics.
 
 A fallback example illustrates requirement 4.
 
@@ -93,17 +115,45 @@ await files.write(file, "remember the milk".encode_utf8()) or problem {
 This makes `or` useful independently of `<-`. For a Unit-producing operation,
 success continues to the next statement. Recovery can also supply Unit.
 
-The assistant suggested a possible explicit propagation spelling for an unused
-success value.
+The owner explicitly accepted including both of these equivalent forms in the
+working design on 1 December 2026:
 
 ```text
+_ <- await files.write(file, data)
 await files.write(file, data) or return
 ```
 
-`or return` is an unapproved candidate. Whether to permit it, use another form,
-or give bare Result expression statements propagation semantics remains open.
-The discussion has established no automatic propagation rule for an ordinary
-statement such as `await files.write(file, data)`.
+Each line is an alternative, not two consecutive writes. Both evaluate the
+operation exactly once. On Ok, discard only the successful payload and continue.
+On Error, return Error(error) unchanged from the nearest enclosing function,
+including an anonymous function. Ordinary blocks and loops are not return
+boundaries. Both forms require the same compatible Result return type; neither
+introduces conversion, cleanup, exceptions or automatic propagation for bare calls.
+The discard form applies even when the successful payload is not Unit.
+
+```text
+data <- read_file(path)                  // Keep success; propagate failure.
+_ <- write_file(path, data)              // Discard success; propagate failure.
+write_file(path, data) or return          // Equivalent statement-oriented form.
+result = write_file(path, data)           // Keep the whole Result for later handling.
+```
+
+Here `or return` is the specifically proposed unchanged-error propagation form;
+it is not the recovery block form with a missing return expression. Grammar,
+precedence and diagnostics still need design review. No general bare-return syntax
+or implicit handling of arbitrary value types follows from this decision.
+
+### Required equivalence checks
+
+Test both spellings against the same cases: Ok(Unit), Ok(non-Unit), Error,
+synchronous and awaited operations, nested blocks/loops, and nested callbacks.
+Verify one evaluation, no handler or later effects after propagation, identical
+error payloads, compatible return checking and the nearest-function boundary.
+Reject propagation from Unit/Void functions or incompatible Result error types
+with an actionable diagnostic. In pure functions retain ordinary effect checks.
+Neither spelling may schedule cleanup. Retaining a Result with = must continue
+into explicit cleanup on failure. These are proposed implementation tests, not
+claims that new syntax has been tested or implemented.
 
 ## Real examples examined
 
@@ -248,10 +298,11 @@ Resolve these questions as the design develops.
 - Binding scope, shadowing, mutability and handler visibility.
 - Handler result typing, including fallbacks and terminating branches.
 - Option/Result composition and preservation of missing-input versus parse errors.
-- Error-type compatibility and any explicit or implicit conversion mechanism.
-- Propagation for unused success values, including the proposed `or return` form.
+- Error-type compatibility and explicit conversion diagnostics.
+- Grammar and equivalent lowering of the accepted `_ <-` and `or return` forms.
 - Nested function boundaries and interaction with async cancellation and effects.
-- Cleanup and reporting of multiple failures.
+- Explicit cleanup and reporting of multiple failures, without finally or
+  automatic cleanup.
 - Diagnostics, migration and validation requirements once a design is selected.
 
 This checkpoint records discussion evidence and the next design questions.

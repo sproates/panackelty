@@ -272,6 +272,40 @@ parsing it, with handlers attachable to individual stages or the combined
 operation. Preserving failure information until the programmer handles or
 discards it is a proposed design principle for that composition.
 
+## Optional values: decision, 2 December 2026
+
+The owner agreed to exclude general `?` composition. Option represents presence
+or absence; Result represents success or failure. Do not introduce an operator
+that silently combines or translates these outcomes. The speculative
+`arguments.first() ? parse_port` form and special `or missing` / `or invalid`
+selectors are withdrawn. Handler names such as problem remain ordinary bindings.
+
+Keep `??` as a candidate shorthand for an Option default, not a general error
+fallback: use the Some payload, or lazily evaluate the fallback for None. It must
+not swallow a Result error. Exact typing and precedence remain to be specified.
+Optional method/field access is unselected; revisit it only with a convincing
+real example. No optional chaining or general composition feature is committed.
+
+The owner's concrete example expresses separate handling through ordinary calls:
+
+```text
+port <- parse_port(arguments.first() ?? "8082") or problem {
+    report(problem)
+    return Error(problem)
+}
+```
+
+Here parse_port and report are illustrative helpers, not claims about existing
+API names. The first argument is an Option; absence supplies "8082" before
+parsing. Parsing produces a Result; invalid input reaches the normal or handler,
+while success binds port. Propagation still requires a compatible enclosing
+return type. No new function-argument passing rules are introduced.
+
+The earlier five-way handling table remains a set of user needs, not a demand
+for one new operator. Meet those needs using explicit Option/Result handling,
+ordinary functions and the settled recovery design. No hidden conversion between
+the two types, catch boundary, special error label or automatic cleanup follows.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the
@@ -293,18 +327,18 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: optional-value composition and defaults. Compare candidate forms for the
-port example across every row of the behaviour
-table before selecting syntax. Include an individually handled stage and a
-shared handler around the composed operation. Keep the user's ability to choose
-recovery and propagation central to the comparison.
+Next: named constructor fields. Use the existing seven-field process.Command
+example to assess readability, field shorthand, evaluation order and diagnostics.
+The optional-value decision above supersedes the earlier general composition
+exploration. Preserve the settled error-handling design.
 
 Resolve these questions as the design develops.
 
 - Precedence and grouping of `<-`, `or`, `await`, calls and composed expressions.
 - Binding scope, shadowing, mutability and handler visibility.
 - Handler result typing, including fallbacks and terminating branches.
-- Option/Result composition and preservation of missing-input versus parse errors.
+- Option-default typing and laziness, preserving missing-input versus parse errors
+  without general composition or implicit conversion.
 - Error-type compatibility and explicit conversion diagnostics.
 - Grammar and lowering of named `<-` bindings and statement-oriented `or return`.
 - Nested function boundaries and interaction with async cancellation and effects.
@@ -314,4 +348,5 @@ Resolve these questions as the design develops.
 
 This checkpoint records discussion evidence and the next design questions.
 Error propagation and recovery are settled at design level. Implementation
-approval remains separate; optional-value composition is not yet settled.
+approval remains separate. General question-mark composition is excluded; optional
+default shorthand remains a candidate, and optional access remains unselected.

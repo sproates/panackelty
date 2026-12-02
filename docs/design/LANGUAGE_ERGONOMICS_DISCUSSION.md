@@ -6,7 +6,7 @@ Discussion checkpoint, updated 2 December 2026.
 
 This record owns the current design decisions. The
 [implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-collects precise rules and future acceptance cases. R1 is now agreed; its R2–R6
+collects precise rules and future acceptance cases. R1 and R2 are agreed; its R3–R6
 recommendations still require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
@@ -839,10 +839,21 @@ unambiguous. Ordinary call expressions need no extra parentheses. An `or` handle
 may start on the following line, like else. The implementation specification's
 R1 records the corresponding parser contract. Implementation remains pending.
 
+## Specification review: R2 agreed
+
+On 2 December 2026 the owner agreed that ordinary operators, calls and field
+access bind more tightly than `??`. Thus `option ?? base + extra` means
+`option ?? (base + extra)`. Chained defaults associate to the right:
+`first ?? second ?? fallback` means `first ?? (second ?? fallback)`.
+Only evaluate later alternatives when needed. Parenthesise the chosen value
+before using it as a receiver: `(optional_text ?? "default").len()`.
+The implementation specification's R2 records this grouping; implementation
+and behavioural validation remain pending.
+
 ## Resume from here
 
 The latest agreements and examples are consolidated with the programme. Review
-the implementation draft's remaining R2–R6 recommendations, which address the grammar,
+the implementation draft's remaining R3–R6 recommendations, which address the grammar,
 typing and diagnostics questions below with concrete rules and acceptance cases.
 Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.

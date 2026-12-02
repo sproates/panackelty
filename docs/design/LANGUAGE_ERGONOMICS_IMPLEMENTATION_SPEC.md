@@ -9,8 +9,8 @@ remain design sketches.
 ## Status and review boundary
 
 All agreed features are covered below. The operational rules turn those choices
-into a testable implementation contract. R1 was agreed on 2 December 2026;
-recommendations R2–R6 still need owner review before dependent implementation starts.
+into a testable implementation contract. R1 and R2 were agreed on 2 December 2026;
+recommendations R3–R6 still need owner review before dependent implementation starts.
 They are not silently recorded as prior agreements. Compiler implementation,
 behavioural testing, delivery weights and release allocation remain outstanding.
 Formatting APIs are a separate design workstream and do not block syntax work.
@@ -59,7 +59,7 @@ may continue on the following line, like existing else. It is not a general
 binary operator. The success block or handler closes the statement. No general
 bare return is added; `or return` is the dedicated unchanged-error form.
 
-**R2: Make `??` right-associative and lower precedence than ordinary binary
+**R2, agreed 2 December 2026: Make `??` right-associative and lower precedence than ordinary binary
 operators.** It binds inside RHS expressions before the statement's `or` handler.
 Thus `a ?? b ?? c` means `a ?? (b ?? c)` and `a ?? b + c` means `a ?? (b + c)`.
 Calls, field access, indexes and await bind more tightly. Require parentheses
@@ -333,7 +333,7 @@ required full product validation once each batch settles. Document implementatio
 availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
-R1 is agreed; review the remaining R2–R6 recommendations in turn. R5 contains two related callable-label limits;
+R1 and R2 are agreed; review the remaining R3–R6 recommendations in turn. R5 contains two related callable-label limits;
 R3 needs compiler feasibility evidence before implementation acceptance. After
 review, promote approved rules into the decision record and update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.

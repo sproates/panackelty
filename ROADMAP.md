@@ -196,7 +196,7 @@ capabilities; formatting functions need separate API design. Grouped imports
 already exist. No finally or automatic cleanup is included.
 
 The [implementation specification draft](docs/design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-sets out operational rules and acceptance cases, with R1 agreed and recommendations R2–R6 awaiting
+sets out operational rules and acceptance cases, with R1/R2 agreed and recommendations R3–R6 awaiting
 review. Implementation has not started. Historical weights are not an accepted
 progress baseline; release allocation remains undecided. RM#129/GI#274 supplies
 the error-propagation assessment; no duplicate issue is added.

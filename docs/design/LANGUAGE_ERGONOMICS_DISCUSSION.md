@@ -348,6 +348,23 @@ The owner subsequently agreed these details on 2 December 2026:
 These are settled record-literal design rules; implementation remains pending.
 No language implementation is included in this decision.
 
+## Direct callable invocation: agreed design
+
+The owner agreed that function values can be invoked directly: next() rather
+than requiring next.call(). The callable's existing argument, result, purity
+and async checks remain unchanged; async invocation still requires await.
+This covers callable locals and parameters and expressions returning callables.
+The recommendation is to retain .call() for compatibility; removal is not part
+of this scope. Callable record-field versus owned-method name resolution remains
+an implementation design detail to specify explicitly before supporting ambiguous
+forms. No runtime lookup is implied by ordinary direct invocation.
+
+String-based invocation was raised only as thinking aloud. It is not selected
+work: no dollar-prefixed name resolution, arbitrary invoke-by-name, reflection
+or function registry feature is added to this programme.
+
+This records design agreement, not an implemented compiler capability.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the
@@ -369,9 +386,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: direct function-value invocation, using the State counter
-`next()` versus `next.call()` example. Record-literal shorthand, strict field
-checking and written-order evaluation are now agreed.
+Next: concise updates, starting with numeric compound assignment such as
+offset += chunk.consumed. Direct callable invocation and record-literal rules
+are agreed at design level; implementation remains separate.
 The optional-value decision above supersedes the earlier general composition
 exploration. Preserve the settled error-handling design.
 

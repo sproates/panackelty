@@ -413,6 +413,18 @@ Acceptance covers Nat/Int and guarded cases, mutable versus immutable targets,
 decrement boundaries under existing rules, rejected expression and prefix forms,
 and equivalence to += 1 or -= 1. This is design agreement, not implementation.
 
+## Multi-value matching and cleanup helper: unselected
+
+The owner agreed to leave multi-value matching and a proposed combine_cleanup
+helper unselected. The operation/cleanup truth-table example was cumbersome and
+did not demonstrate enough benefit for either addition. Neither is a required
+implementation deliverable or an accepted API. Revisit only when actual recurring
+code establishes a clear need; do not invent examples to justify the syntax.
+
+Keep existing explicit handling and preservation of both failures in the temporary
+note example. This decision does not add finally, automatic cleanup or new wildcard
+syntax. It is a scope decision, not delivered functionality or completion credit.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the
@@ -434,9 +446,10 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: matching multiple outcomes, using operation and cleanup Results. Compound
-assignment, direct callable invocation and record-literal rules are agreed at
-design level; implementation remains separate.
+Next: reduce redundant callback annotations using existing contextual inference.
+Verify actual examples before claiming annotations can be removed; no broader
+inference redesign is selected. Multi-value matching and the cleanup helper are
+unselected. Previously agreed language changes remain design-only.
 The optional-value decision above supersedes the earlier general composition
 exploration. Preserve the settled error-handling design.
 

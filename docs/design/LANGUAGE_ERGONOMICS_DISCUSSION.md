@@ -22,6 +22,7 @@ delivery weights and release allocation remain outstanding.
 | Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
 | Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
 | Expression interpolation | Agreed: expressions evaluated once, left to right, retaining scalar formatting and ordinary effect rules |
+| Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch, never as finally |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -676,13 +677,52 @@ and named-call parameter names remain specification work. Implementation and
 validation remain pending; no callback-specific syntax or new patterns are
 selected incidentally.
 
+### Conditional pattern loops: agreed design
+
+The owner agreed conditional pattern loops and their optional plain `or` block
+on 2 December 2026:
+
+```text
+while Some(item) <- iterator.next() {
+    process(item)
+} or {
+    report("No more items.")
+}
+```
+
+The helper calls are illustrative. Evaluate the condition expression once before
+each iteration. On a match, bind extracted values inside that iteration and run
+the body. On a mismatch, finish the loop. With no `or` block, continue after the
+loop. With `or`, execute that block exactly once for the terminating mismatch,
+including when the first condition evaluation does not match.
+
+Do not execute `or` after an explicit break, function return or another early
+exit. It handles pattern mismatch, not loop completion by every possible path;
+it is not finally, deferred cleanup or exception unwinding. This defines its
+interaction with explicit exits without separately settling broader break/continue
+syntax. Successful pattern bindings are unavailable in the mismatch block.
+
+No implicit propagation or conversion occurs. In particular, `while Ok(item) <-
+next_item() { ... }` stops on Error; it does not report or propagate that error.
+The ordinary pattern and effect checks still apply.
+
+Only plain `or { ... }` is selected here. Exposing the unmatched value remains a
+separate design question for both conditional pattern blocks and loops. The
+suggested `or outcome { ... }` binding is not agreed. A general pattern mismatch
+must not silently acquire the Result handler's error-payload binding semantics.
+
+Grammar, diagnostics and behavioural acceptance remain outstanding. Future tests
+must cover first-attempt mismatch, multiple successful iterations, one evaluation
+per condition attempt, one mismatch-handler execution, binding scope and handler
+suppression on explicit exits. Implementation remains pending.
+
 ### Remaining suggestions awaiting discussion
 
-The owner requested sequential discussion of these further ideas. Conditional
-pattern loops are next; they are not yet selected. Grouped imports and ordinary
-formatting methods should first be compared with existing capabilities and real
-examples. Those reviews may call for documentation rather than new syntax.
-No new import syntax or interpolation formatting mini-language is agreed.
+Settle unmatched-value access consistently for conditional blocks and loops.
+Grouped imports and ordinary formatting methods should first be compared with
+existing capabilities and real examples. Those reviews may call for documentation
+rather than new syntax. No new import syntax or interpolation formatting
+mini-language is agreed.
 
 ## Complete-example review
 

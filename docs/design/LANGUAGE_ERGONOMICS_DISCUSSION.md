@@ -6,7 +6,7 @@ Discussion checkpoint, updated 2 December 2026.
 
 This record owns the current design decisions. The
 [implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-collects precise rules and future acceptance cases. R1 and R2 are agreed; its R3–R6
+collects precise rules and future acceptance cases. R1–R3 are agreed; its R4–R6
 recommendations still require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
@@ -850,10 +850,21 @@ before using it as a receiver: `(optional_text ?? "default").len()`.
 The implementation specification's R2 records this grouping; implementation
 and behavioural validation remain pending.
 
+## Specification review: R3 agreed
+
+On 2 December 2026 the owner agreed recognition of non-returning calls through
+verified function identity and behaviour. The actual host.exit operation counts
+as terminating, as can checked wrappers that always terminate through it. A
+function merely named exit does not qualify; neither Unit nor Void implies
+termination. A recovery handler ending in such a verified terminating call needs
+no replacement success value. This introduces no new syntax or public Never type.
+The implementation specification's R3 defines the conservative completion rules;
+compiler implementation and acceptance evidence remain outstanding.
+
 ## Resume from here
 
 The latest agreements and examples are consolidated with the programme. Review
-the implementation draft's remaining R3–R6 recommendations, which address the grammar,
+the implementation draft's remaining R4–R6 recommendations, which address the grammar,
 typing and diagnostics questions below with concrete rules and acceptance cases.
 Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.

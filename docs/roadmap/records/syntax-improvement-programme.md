@@ -15,7 +15,7 @@ programme scope and future acceptance. Neither claims implemented syntax.
 | Area | Design status | Remaining work |
 | --- | --- | --- |
 | Result extraction, propagation and recovery | Agreed, including unused-success or return | Detailed specification review and implementation |
-| Conditional pattern blocks/loops and early exits | Agreed, including Result error handlers | R1 agreed; R3 review, implementation and acceptance |
+| Conditional pattern blocks/loops and early exits | Agreed, including Result error handlers | R1/R3 agreed; implementation and acceptance |
 | Lazy Option default ?? | Agreed, including R2 grouping | Implementation and acceptance |
 | Contextual record literals, updates and destructuring | Agreed, including loops/parameters | R4/R5a review, grammar and implementation |
 | Direct calls, named arguments and pure defaults | Agreed | R5 callable-label review and implementation |
@@ -28,8 +28,8 @@ programme scope and future acceptance. Neither claims implemented syntax.
 | General ? composition, finally and automatic cleanup | Excluded | Preserve exclusion |
 
 The latest agreements are consolidated in this PR. The implementation draft
-contains six specification decisions and acceptance cases ER01–ER14. R1 and R2 are
-agreed; R3–R6 remain recommendations for review,
+contains six specification decisions and acceptance cases ER01–ER14. R1–R3 are
+agreed; R4–R6 remain recommendations for review,
 including rejected programs and cross-feature checks. It is review-ready, not an
 approved implementation contract. HTTP, temporary-note and validate sketches
 remain design material, not compiled acceptance evidence. No implementation has
@@ -314,9 +314,9 @@ any remaining release/publication dependency is visible rather than called done.
 ## Remaining review and delivery planning
 
 Consolidation and the specification drafting pass are complete. Review concrete
-remaining recommendations R3–R6 before dependent implementation. Statement/brace
-boundaries (R1) and Option precedence (R2) are agreed. Remaining topics are
-non-returning calls, guarded updates, parameter/callable labels
+remaining recommendations R4–R6 before dependent implementation. Statement/brace
+boundaries (R1), Option precedence (R2) and non-returning calls (R3) are agreed.
+Remaining topics are guarded updates, parameter/callable labels
 and multiline whitespace. ER01–ER14 define future acceptance; no compiler tests
 for proposed syntax are claimed to have passed. Existing agreed behaviour remains
 intact, including no finally or automatic cleanup.

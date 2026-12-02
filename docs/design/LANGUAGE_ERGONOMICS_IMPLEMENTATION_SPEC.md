@@ -9,8 +9,8 @@ remain design sketches.
 ## Status and review boundary
 
 All agreed features are covered below. The operational rules turn those choices
-into a testable implementation contract. R1 and R2 were agreed on 2 December 2026;
-recommendations R3–R6 still need owner review before dependent implementation starts.
+into a testable implementation contract. R1–R3 were agreed on 2 December 2026;
+recommendations R4–R6 still need owner review before dependent implementation starts.
 They are not silently recorded as prior agreements. Compiler implementation,
 behavioural testing, delivery weights and release allocation remain outstanding.
 Formatting APIs are a separate design workstream and do not block syntax work.
@@ -124,7 +124,7 @@ non-returning execution. A non-Void function is valid when every reachable norma
 completion provides its result; all-returning branches need no artificial tail
 value. Preserve effect and resource validity checks on each reachable path.
 
-**R3: Recognise non-returning calls through verified declaration identity and
+**R3, agreed 2 December 2026: Recognise non-returning calls through verified declaration identity and
 control flow, not the spelling `exit` or the Void return marker.** Seed internal
 completion information from the process-exit intrinsic and propagate it through
 checked wrappers, including the standard async exit wrapper. Unknown callable
@@ -333,7 +333,7 @@ required full product validation once each batch settles. Document implementatio
 availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
-R1 and R2 are agreed; review the remaining R3–R6 recommendations in turn. R5 contains two related callable-label limits;
+R1–R3 are agreed; review the remaining R4–R6 recommendations in turn. R5 contains two related callable-label limits;
 R3 needs compiler feasibility evidence before implementation acceptance. After
 review, promote approved rules into the decision record and update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.

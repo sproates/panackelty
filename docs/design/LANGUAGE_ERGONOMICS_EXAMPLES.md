@@ -117,14 +117,15 @@ async temporary_note(): Result[Str,Str] {
   }
 
   result = await write_and_read(file)
-  // Always attempt removal after write_and_read returns, even with Error.
-  match await files.remove_file(file) {
-    Ok(removed) => result,
-    Error(cleanup) => match result {
-      Ok(text) => Error(cleanup.render()),
-      Error(original) => Error(original + "\nCleanup also failed: " + cleanup.render())
+  // Attempt removal after either Ok or Error from write_and_read.
+  await files.remove_file(file) or cleanup {
+    result or original {
+      return Error(original + "\nCleanup also failed: " + cleanup.render())
     }
+    return Error(cleanup.render())
   }
+
+  result
 }
 
 async main(): Unit {
@@ -150,8 +151,10 @@ The ordinary assignment to result is essential: checked propagation there would
 skip removal on failure. This guarantee concerns explicit Result-returning paths;
 it does not promise cleanup after process exit, cancellation or runtime traps.
 
-The existing nested match is intentionally retained for the two-outcome policy.
-Multi-value matching and a generic cleanup helper were unselected. The four cases
+The latest review sketch replaces nested match with ordinary or handlers. The
+inner handler inspects the saved Result only when removal fails; it does not
+repeat write_and_read. Multi-value matching and a generic cleanup helper remain
+unselected. The four cases
 remain: return text if both succeed; return the original error if only the operation
 fails; return the cleanup error if only removal fails; preserve both messages if
 both fail. There is no finally, deferred cleanup or automatic cleanup mechanism.
@@ -159,6 +162,54 @@ both fail. There is no finally, deferred cleanup or automatic cleanup mechanism.
 The two main-level handlers preserve reporting and exit behaviour. Reporting
 failure is not newly propagated. As in the HTTP sketch, host.exit's terminating
 behaviour must be recognised, and the final () supplies Unit.
+
+## Guarded-value validation
+
+The existing [validated dispatch example](https://github.com/sproates/panackelty/blob/f2926930359794de69ac244233fc19db41affc42/examples/validated_dispatch.panack)
+defines Label as a nonblank string of 1–80 characters with no control characters.
+`validate[Label](raw)` returns `Result[Label,ValidationError]`; the existing
+ValidationError has `render(): Str`. The following proposed helpers show three
+policies using that same validation operation:
+
+```text
+import stdlib/validation as validation
+
+type Label = Str where text =>
+  text.len() >= 1 && text.len() <= 80 &&
+  text.is_non_blank() && text.has_no_control_characters()
+
+// Convert the error explicitly to fit the enclosing function.
+pure checked_label(raw: Str): Result[Label,Str] {
+  label <- validate[Label](raw) or problem {
+    return Error(problem.render())
+  }
+  Ok(label)
+}
+
+// Recover with a value of the successful type, not another Result.
+pure label_or_default(raw: Str): Label {
+  label <- validate[Label](raw) or problem {
+    Label("Untitled")
+  }
+  label
+}
+
+// Keep the typed validation error unchanged.
+pure validated_label(raw: Str): Result[Label,validation.ValidationError] {
+  label <- validate[Label](raw)
+  Ok(label)
+}
+```
+
+Each helper evaluates validation once. The recovery branch runs only on failure
+and supplies a Label; a raw Str is not automatically accepted in its place.
+The guarded constructor retains its existing checks. Recovery allows the second
+helper to return Label directly. Omitting its handler would instead attempt
+propagation into an incompatible return type and must be rejected.
+
+These are design examples, not new standard-library APIs or compiled acceptance
+evidence. Adoption must check valid and invalid input, lazy fallback, unchanged
+ValidationError payloads, explicit rendering and rejected incompatible handlers.
 
 ## Do not force every feature into these examples
 

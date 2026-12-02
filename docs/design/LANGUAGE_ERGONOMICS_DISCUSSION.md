@@ -4,17 +4,26 @@ Discussion checkpoint, updated 2 December 2026.
 
 ## Purpose and decision state
 
-Preserve the language ergonomics discussion so a future session can resume from
-its latest requirements. On 2 December the owner settled error propagation and
-recovery at design level. The broader programme, implementation scope, scheduling
-and optional-value composition remain under discussion.
-All code fences below contain illustrative proposed syntax. The latest owner
-decision keeps `operation() or return` for unused-success propagation and excludes
-finally blocks and automatic cleanup. This remains a design, not implemented syntax.
+This record owns the current design decisions. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+applies them to complete HTTP and filesystem examples and guarded-value validation.
+All proposed syntax is design-only: compiler implementation, behavioural validation,
+delivery weights and release allocation remain outstanding.
 
-The owner wants reduced boilerplate while retaining control over error handling.
-Error propagation is the first topic, with a broader ergonomics review intended.
-The existing proposal is [GI#274 — Error propagation shorthand](https://github.com/sproates/panackelty/issues/274).
+| Topic | Current decision |
+| --- | --- |
+| Result propagation and recovery | Agreed: `<-`, `or problem { ... }`, and unused-success `or return` |
+| Cleanup | Explicit ordinary code; no finally, deferred cleanup or exception unwinding |
+| Optional values | Option and Result stay separate; `??` is a candidate; general `?` composition is excluded |
+| Contextual record literals | Agreed, including optional same-name field shorthand |
+| Callable values | Direct invocation agreed; retain `.call()` compatibility |
+| Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
+| Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
+| Multi-value matching and cleanup helper | Unselected; no new mechanism required by the latest cleanup example |
+| Optional access and collection-method updates | Unselected pending convincing real examples |
+
+The existing error-propagation proposal is
+[GI#274](https://github.com/sproates/panackelty/issues/274). Reuse its assessment;
+this discussion does not close it or authorise implementation.
 
 ## Error propagation and recovery: design settled
 
@@ -53,8 +62,7 @@ with `<-` may return early and must not silently arrange cleanup.
 
 ## Settled error-handling rules
 
-The following rules form the settled design. Optional chaining and composition
-remain the next design topic; their spellings below are still illustrative.
+The following rules form the settled Result-handling design.
 
 1. Evaluate the Result-producing expression once.
 2. On success, `<-` binds the unwrapped value.
@@ -161,116 +169,53 @@ effect checks. Neither form may schedule cleanup. Retaining a Result with = must
 continue into explicit cleanup on failure. These are proposed implementation
 tests, not claims that new syntax has been tested or implemented.
 
-## Real examples examined
+## Complete examples and explicit cleanup
 
-The owner requested both detailed error handling and a concise propagation-heavy
-version of two existing website examples.
+The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md) fixes the inspected source
+baseline and contains the complete HTTP State closure service and temporary-note
+sketches. It preserves HTTP 503 handling, request-count order, explicit cleanup
+and both failure messages. Earlier sketches that changed the HTTP error policy
+or let cleanup replace an original failure are superseded for this comparison.
 
-- [HTTP uptime service](https://panackelty.com/playbook/async-stdlib/#complete-example-http-uptime-service)
-- [Async temporary note](https://panackelty.com/reference/stdlib-filesystem/#complete-example-async-temporary-note)
-
-The live source examples were read on 1 December 2026. Re-read them when resuming
-if exact API contracts or current behaviour matter.
-
-### HTTP uptime service
-
-The inspected example stores its start time and service name in `AppContext`.
-It uses `time.now()`, an optional environment value, a contextual HTTP server and
-`server.listen()`. A clock failure in the health handler sends a specific HTTP
-503 response. Startup and listener failures are reported at the process boundary.
-
-The detailed sketch flattened matches with `<- ... or problem { ... }` while
-retaining operation-specific messages. The request-time clock handler sent the
-503 response and returned `Ok(())` because the request had been handled.
-
-The concise sketch introduced a `clock_now(): Result[Instant,Str]` helper to
-normalise clock errors. Its callers could use `now <- await clock_now()`.
-Listener errors still required explicit conversion through `problem.message`.
-
-Propagating a clock error from the HTTP handler changes its behaviour. It delegates
-the failure to the HTTP framework instead of producing the explicit 503 response.
-The framework's actual handler-error policy must be checked before choosing that
-trade-off. The syntax discussion did not establish that these responses are equivalent.
-
-### Async temporary note
-
-The source example creates a temporary file, writes it, reads it, decodes UTF-8
-and attempts removal even if writing, reading or decoding fails. It preserves
-both the original failure and a cleanup failure when both occur.
-
-The refined explicit write/read sketch is as follows.
-
-```text
-async write_and_read(file: Path): Result[Str,Str] {
-    await files.write(
-        file, "remember the milk".encode_utf8()
-    ) or problem {
-        return Error("Writing the note failed: " + problem.render())
-    }
-
-    data <- await files.read(file, 1024) or problem {
-        return Error("Reading the note failed: " + problem.render())
-    }
-
-    text <- utf8.decode(data) or problem {
-        return Error("The note is not valid UTF-8.")
-    }
-
-    Ok(text)
-}
-```
-
-Cleanup requires care when composing this function. Retain the Result until
-cleanup has been attempted.
+The latest cleanup sketch uses the already agreed `or` handler with a saved
+Result. It proposes no new matching syntax or cleanup helper:
 
 ```text
 result = await write_and_read(file)
-// Attempt removal and decide how to combine failures.
+
+await files.remove_file(file) or cleanup {
+    result or original {
+        return Error(original + "\nCleanup also failed: " + cleanup.render())
+    }
+    return Error(cleanup.render())
+}
+
 result
 ```
 
-Changing that first `=` to `<-` under the proposed propagation rule would return
-before removal when the operation fails. The proposed shorthand does not itself
-provide automatic filesystem cleanup.
+Ordinary `=` preserves the operation's Result so removal runs after either Ok or
+Error. `result or original` inspects that saved value; it does not repeat the
+operation. Successful removal leaves the original Result unchanged. Failed
+removal returns its error, including the original error if both failed. This is
+a review sketch applying the settled rules, not a separately validated program.
+No cleanup is promised after cancellation, a runtime trap or process exit.
 
-A more concise sketch propagated `FilesystemError` through a helper returning
-bytes, attempted removal, then decoded the bytes at an outer boundary. In that
-sketch a cleanup error replaced an earlier write/read error. This was a disclosed
-trade-off in the example, and remains a policy choice to review. The original
-example's preservation of both failures remains an important comparison case.
+## Missing and invalid input requirements
 
-## Latest discussion point — missing and invalid arguments
-
-The owner illustrated the desired reduction in boilerplate with this sketch.
-
-```text
-arguments = await host.arguments()
-port = arguments.first()?.parse_nat() ?? 8082
-```
-
-The owner then clarified that the exact syntax was illustrative. The requirement
-is flexibility over missing and invalid arguments. Avoid treating `?.`, `??`,
-`first()` return types or `parse_nat()` return types as settled by this sketch.
-
-The next comparison should cover all of these behaviours.
+The earlier question-mark sketches are superseded by the Option decision below.
+The user needs remain valid and do not require one general composition operator.
 
 | Intent | Missing argument | Invalid argument |
 | --- | --- | --- |
 | Separate handling | Its own recovery or diagnostic | Its own recovery or diagnostic |
 | Shared handling | A common fallback or handler | The same fallback or handler |
-| Handle missing only | Recover locally | Propagate |
-| Handle invalid only | Propagate | Recover locally |
-| Handle neither locally | Propagate | Propagate |
+| Handle missing only | Recover locally | Propagate explicitly |
+| Handle invalid only | Convert absence to a meaningful Result and propagate | Recover locally |
+| Handle neither locally | Convert absence to a meaningful Result and propagate | Propagate |
 
-Separate handling may use different defaults, messages, retries or other recovery.
-Shared handling should be able to inspect which failure occurred when desired.
-The assistant interpreted handling neither locally as propagation. Exact semantics
-for deliberate ignoring or discarding remain open.
-
-The assistant proposed composing two stages, obtaining the first argument and
-parsing it, with handlers attachable to individual stages or the combined
-operation. Preserving failure information until the programmer handles or
-discards it is a proposed design principle for that composition.
+Use ordinary Option/Result operations and functions. Absence is not implicitly an
+error; any translation must be explicit. Shared handling can preserve the cause
+when the programmer needs it.
 
 ## Optional values: decision, 2 December 2026
 
@@ -421,8 +366,8 @@ did not demonstrate enough benefit for either addition. Neither is a required
 implementation deliverable or an accepted API. Revisit only when actual recurring
 code establishes a clear need; do not invent examples to justify the syntax.
 
-Keep existing explicit handling and preservation of both failures in the temporary
-note example. This decision does not add finally, automatic cleanup or new wildcard
+The latest temporary-note sketch uses ordinary `or` handlers with a saved Result
+and preserves both failures. This decision does not add finally, automatic cleanup or new wildcard
 syntax. It is a scope decision, not delivered functionality or completion credit.
 
 ## Callback annotations: agreed design principle
@@ -472,8 +417,9 @@ review material, not executable examples or acceptance evidence.
 
 ## Resume from here
 
-Next: consolidate the selected design against complete examples and identify
-remaining concrete decisions, rather than add syntax to fill every review area.
+The records and latest cleanup/validate examples are consolidated. Next, specify
+the remaining grammar, typing and diagnostics against these examples; decide
+whether the Option-default candidate belongs in the selected scope.
 The callback-inference principle is agreed; example adoption remains unverified.
 Multi-value matching and the cleanup helper remain unselected. Agreed language
 changes remain design-only.
@@ -490,8 +436,8 @@ Resolve these questions as the design develops.
 - Error-type compatibility and explicit conversion diagnostics.
 - Grammar and lowering of named `<-` bindings and statement-oriented `or return`.
 - Nested function boundaries and interaction with async cancellation and effects.
-- Explicit cleanup and reporting of multiple failures, without finally or
-  automatic cleanup.
+- Verify the recorded explicit cleanup policy across all four Result outcomes;
+  do not introduce finally or automatic cleanup.
 - Diagnostics, migration and validation requirements once a design is selected.
 
 This checkpoint records discussion evidence and the next design questions.

@@ -18,7 +18,7 @@ programme scope and future acceptance. Neither claims implemented syntax.
 | Conditional pattern blocks/loops and early exits | Agreed, including Result error handlers | R1/R3 agreed; implementation and acceptance |
 | Lazy Option default ?? | Agreed, including R2 grouping | Implementation and acceptance |
 | Contextual record literals, updates and destructuring | Agreed, including loops/parameters | R4/R5a agreed; grammar and implementation |
-| Direct calls, named arguments and pure defaults | Agreed | R5b callable-label review and implementation |
+| Direct calls, named arguments and pure defaults | Agreed, including R5b callable limits | Implementation and acceptance |
 | Compound assignment and statement-only Nat/Int updates | Agreed | Operator inventory, implementation and acceptance |
 | Multiline strings and expression interpolation | Agreed | R6 whitespace review, lexer/parser work and acceptance |
 | Existing callback inference | Principle agreed | Verify and adopt complete examples |
@@ -28,8 +28,8 @@ programme scope and future acceptance. Neither claims implemented syntax.
 | General ? composition, finally and automatic cleanup | Excluded | Preserve exclusion |
 
 The latest agreements are consolidated in this PR. The implementation draft
-contains six specification decisions and acceptance cases ER01–ER14. R1–R4 and
-R5a are agreed; R5b and R6 remain recommendations for review,
+contains six specification decisions and acceptance cases ER01–ER14. R1–R5
+are agreed; R6 remains a recommendation for review,
 including rejected programs and cross-feature checks. It is review-ready, not an
 approved implementation contract. HTTP, temporary-note and validate sketches
 remain design material, not compiled acceptance evidence. No implementation has
@@ -208,9 +208,9 @@ an explicit compatibility decision says otherwise.
 Named arguments and default parameters are now included in the call-design work.
 Keep positional arguments before named ones; supplied expressions evaluate in
 written order. Missing pure defaults evaluate lazily in declaration order and may
-reference earlier parameters. R5b proposes retaining full positional callable-value
-signatures while statically resolved declarations retain labels/defaults. This
-recommendation still needs owner review; it is not a previously agreed restriction.
+reference earlier parameters. R5b now agrees full positional callable-value
+signatures while statically resolved declarations retain labels/defaults.
+Implementation and behavioural acceptance remain outstanding.
 
 ## SX6: Concise updates
 
@@ -314,11 +314,11 @@ any remaining release/publication dependency is visible rather than called done.
 ## Remaining review and delivery planning
 
 Consolidation and the specification drafting pass are complete. Review concrete
-remaining recommendations R5b and R6 before dependent implementation. Statement/brace
+remaining recommendation R6 before dependent implementation. Statement/brace
 boundaries (R1), Option precedence (R2), non-returning calls (R3) and guarded
-updates (R4) and positional destructured parameters (R5a) are agreed.
-Remaining topics are callable-value labels/defaults
-and multiline whitespace. ER01–ER14 define future acceptance; no compiler tests
+updates (R4), positional destructured parameters (R5a) and callable-value argument
+rules (R5b) are agreed. Multiline whitespace remains for review.
+ER01–ER14 define future acceptance; no compiler tests
 for proposed syntax are claimed to have passed. Existing agreed behaviour remains
 intact, including no finally or automatic cleanup.
 

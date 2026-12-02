@@ -53,7 +53,7 @@ any rebaseline must be explicit. The parent is not counted again.
 | SX4 / RM#185 | Named construction and field shorthand | Planned | 10 | 0% | 0 |
 | SX5 / RM#186 | Direct callable invocation | Planned | 10 | 0% | 0 |
 | SX6 / RM#187 | Concise updates | Planned | 5 | 0% | 0 |
-| SX7 / RM#188 | Matching multiple outcomes | Planned | 10 | 0% | 0 |
+| SX7 / RM#188 | Matching multiple outcomes | Unselected | 10 | 0% | 0 |
 | SX8 / RM#189 | Use existing callback inference | Planned | 5 | 0% | 0 |
 | SX9 / RM#190 | Complete examples, documentation and acceptance | Planned | 15 | 0% | 0 |
 | **Total** | | **Planned** | **100** | | **0** |
@@ -198,15 +198,15 @@ rejection can settle collection shorthand without removing the numeric deliverab
 
 <a id="rm-188"></a>
 
-Support an agreed multi-subject match form so operation and cleanup outcomes can
-be handled together. Avoid requiring a general tuple feature solely for this.
-The temporary-note example must express all four outcomes: both succeed, only the
-operation fails, only cleanup fails, or both fail. Preserve both error messages
-in the final case and attempt cleanup exactly once after a successful acquisition.
+The owner agreed to leave multi-value matching and the proposed cleanup-combining
+helper unselected. The example did not justify new syntax or a shared API.
+Neither is an implementation deliverable. Revisit only when real recurring code
+demonstrates a need. Keep explicit cleanup and existing preservation of both
+operation and cleanup failures; no finally or automatic cleanup is introduced.
 
-Acceptance: exhaustiveness, unreachable patterns, binding scope, wildcard use,
-subject evaluation order and branch typing. Test combinations of Result, Option
-and nominal variants, with source/bytecode parity.
+The earlier table retains its unagreed historical weights for traceability.
+This scope decision earns no implementation credit; a selected delivery baseline
+must be agreed separately rather than silently recalculating that proposal.
 
 ## SX8: Use inference that already exists
 
@@ -251,8 +251,8 @@ any remaining release/publication dependency is visible rather than called done.
 ## Delivery order and estimates
 
 1. SX1: one design PR, with complete examples and explicit choices for owner review.
-2. SX2 and SX7: the main error/control-flow batch, together where safe; split only
-   if control-flow or pattern-checking risk requires it. This is the largest work.
+2. SX2: the main error/control-flow batch; split only when risk requires it.
+   SX7 is unselected and excluded from implementation batching.
 3. SX3 and SX5: default/call ergonomics, sharing expression-precedence review.
 4. SX4 and SX6: construction and updates, sharing evaluation-order review.
 5. SX8 and SX9: adopt proven features, remove redundant annotations and finish
@@ -263,8 +263,8 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: design matching multiple outcomes under SX1/SX7, using explicit
-operation and cleanup Results. Compound assignment, statement-only increment and
+Next action: assess redundant callback annotations under SX1/SX8 using existing
+contextual inference. Multi-value matching and the cleanup helper are unselected. Compound assignment, statement-only increment and
 decrement, direct callable invocation and record-literal rules are agreed at
 design level. Collection-method update shorthand remains unselected.
 Retain the recorded Option/Result separation and the optional-default candidate.

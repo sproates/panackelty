@@ -143,8 +143,10 @@ and nested record fields where the expected type is unambiguous. Without context
 require an annotation or explicit construction; do not infer structural identity
 between independently named records. Preserve explicit construction.
 Replace positional guessing in process.Command and other records with named
-fields. Field shorthand, extra/duplicate-field policy and evaluation order remain
-open details. Assess shorthand for a local with the same name as a field. Ordinary
+fields. The owner agreed optional same-name field shorthand, rejection of
+missing/unknown/duplicate fields, and exactly-once evaluation in written order
+on 2 December 2026. Field order may differ from declaration order. Shorthand
+requires an ordinary in-scope binding with the correct type. Ordinary
 named function arguments are a design option, not an automatic expansion of this
 record-construction deliverable. Do not silently introduce field defaults.
 
@@ -250,7 +252,8 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: design named constructor fields under SX1/SX4 using process.Command.
+Next action: design direct function-value invocation under SX1/SX5 using the
+State counter. Contextual record literals and their field rules are now agreed.
 Retain the recorded Option/Result separation and the optional-default candidate.
 Retain the now-settled error binding/recovery design and explicit cleanup. No
 compiler implementation or release scope change is authorised by this record alone.

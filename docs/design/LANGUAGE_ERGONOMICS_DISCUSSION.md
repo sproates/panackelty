@@ -365,6 +365,30 @@ or function registry feature is added to this programme.
 
 This records design agreement, not an implemented compiler capability.
 
+## Compound assignment: agreed design
+
+Compound assignment follows existing operator and assignment rules. It is not
+restricted to numeric addition: examples include +=, -=, *= and /= wherever the
+underlying operation and assignment are valid. String += is concatenation through
+the existing string + operation. The precise supported operator spellings should
+be enumerated from the existing operator set during implementation specification.
+
+The target must already be assignable and mutable. The result must fit its fixed
+type and guards; compound assignment adds no implicit rounding, coercion or guard
+bypass. For example, /= must not silently round a fractional result to fit an
+integer target. Evaluate the right operand once, and locate/read an assignment
+target once; preserve ordinary operand order and failure behaviour.
+
+Examples such as scores[next_index()] += 1 illustrate why target evaluation must
+not be duplicated. They do not approve indexed mutation, mutable record fields,
+new setter behaviour or any other new assignment target. Only existing legal
+assignment targets are included. Collection-method update shorthand remains a
+separate, unselected possibility; compound assignment does not add new operators.
+
+Acceptance should compare each supported form with its existing operation and
+assignment, including numeric and string cases, immutable targets, incompatible
+results, guards and failures. Implementation remains pending.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the
@@ -386,9 +410,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: concise updates, starting with numeric compound assignment such as
-offset += chunk.consumed. Direct callable invocation and record-literal rules
-are agreed at design level; implementation remains separate.
+Next: matching multiple outcomes, using operation and cleanup Results. Compound
+assignment, direct callable invocation and record-literal rules are agreed at
+design level; implementation remains separate.
 The optional-value decision above supersedes the earlier general composition
 exploration. Preserve the settled error-handling design.
 

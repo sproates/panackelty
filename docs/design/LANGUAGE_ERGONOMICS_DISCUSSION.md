@@ -16,6 +16,7 @@ delivery weights and release allocation remain outstanding.
 | Optional values | Lazy Option default `??` agreed; Option and Result stay separate; general `?` composition is excluded |
 | Contextual record literals | Agreed, including optional same-name field shorthand |
 | Record updates | Agreed: `{ ..config, port: 9090 }` creates a modified copy |
+| Record destructuring | Agreed: select fields and optionally rename local bindings |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -425,8 +426,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Additional ergonomics topics
 
-Recorded at the owner's request on 2 December 2026. Record updates are now agreed
-at design level; the other five topics remain proposals awaiting discussion.
+Recorded at the owner's request on 2 December 2026. Record updates and destructuring
+are now agreed at design level; the other four topics remain proposals awaiting
+discussion.
 Implementation approval and validation remain separate. Proposal sketches add no
 delivery commitment or completion credit.
 
@@ -452,18 +454,26 @@ in-place field mutation or structural equivalence between named record types.
 Detailed grammar and guard-checking diagnostics remain specification work;
 implementation and behavioural validation remain pending.
 
-### Proposal — destructuring bindings
+### Destructuring bindings: agreed design
 
-Extract several record fields in one declaration, optionally renaming bindings.
+The owner agreed extracting several record fields in one declaration, optionally
+renaming bindings, on 2 December 2026:
 
 ```text
 { host, port } = config
 { host: upstream_host, port: upstream_port } = upstream
 ```
 
-Settle omitted-field rules, nesting, renaming, scope, shadowing and mutability.
-Assess the benefit for ordinary data-processing code and ensure the source
-expression is evaluated once.
+Select only the fields needed; other fields may be left unmentioned. In the
+renaming form, the name before the colon identifies the field and the name after
+it declares the local binding. Evaluate the source expression once and check
+selected field names against its record type. Each new binding has the field's
+type and follows ordinary binding scope, shadowing and immutability rules.
+Reading fields this way does not change the source record.
+
+Nested destructuring and explicit mutable-binding forms remain unspecified;
+this agreement does not select additional pattern forms. Detailed grammar and
+diagnostics remain specification work. Implementation and validation are pending.
 
 ### Proposal — named function arguments
 
@@ -521,8 +531,8 @@ Review existing string capabilities and examples first. Specify indentation
 removal, leading and trailing newlines, interpolation, escaping and delimiter
 handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
 
-The owner chose to discuss these topics one by one. Record updates are agreed;
-destructuring is the next discussion topic. The remaining proposals need
+The owner chose to discuss these topics one by one. Record updates and
+destructuring are agreed; named function arguments are the next discussion topic. The remaining proposals need
 convincing examples before becoming agreed scope.
 
 ## Complete-example review

@@ -175,7 +175,15 @@ an explicit compatibility decision says otherwise.
 
 <a id="rm-187"></a>
 
-Introduce agreed compound assignment, starting with offset += chunk.consumed.
+Compound assignment is agreed at design level wherever existing operators and
+assignment permit it: numeric +=, -=, *=, /= and string += are examples. Preserve
+fixed types, guards and arithmetic semantics; add no coercion or rounding.
+Only existing legal mutable targets are in scope, evaluated once.
+
+Postfix statement-only ++ and -- are also agreed for Nat and Int, including
+guarded forms where += 1 or -= 1 is valid. No expression value, prefix form,
+wrapping or new mutation target is introduced. Test valid statements and rejected
+expression/prefix uses, immutable targets and existing arithmetic boundaries.
 Assess repeated collection updates such as ordered = ordered.append(name) and
 seen = seen.add(name), choosing clear syntax or an API improvement only where it
 beats the existing form. Do not disguise immutable value operations as shared
@@ -255,9 +263,10 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: design concise updates under SX1/SX6, starting with numeric compound
-assignment. Direct callable invocation and contextual record-literal rules are
-agreed at design level.
+Next action: design matching multiple outcomes under SX1/SX7, using explicit
+operation and cleanup Results. Compound assignment, statement-only increment and
+decrement, direct callable invocation and record-literal rules are agreed at
+design level. Collection-method update shorthand remains unselected.
 Retain the recorded Option/Result separation and the optional-default candidate.
 Retain the now-settled error binding/recovery design and explicit cleanup. No
 compiler implementation or release scope change is authorised by this record alone.

@@ -389,6 +389,30 @@ Acceptance should compare each supported form with its existing operation and
 assignment, including numeric and string cases, immutable targets, incompatible
 results, guards and failures. Implementation remains pending.
 
+## Increment and decrement: agreed design
+
+The owner agreed postfix statement-only ++ and -- for Nat and Int, including
+guarded forms wherever the equivalent assignment is valid.
+
+```text
+count++       // Equivalent to count += 1.
+remaining--   // Equivalent to remaining -= 1.
+```
+
+Both require an existing mutable assignment target and preserve the underlying
+arithmetic, type and guard checks. No wrapping, implicit conversion or bypass of
+bounds is introduced. Target evaluation follows compound assignment's once-only
+rule, without expanding the language's legal assignment targets.
+
+These operations have no expression value. Reject result = count++, send(++count)
+and other use inside expressions. Prefix ++count and --count are not included,
+even as standalone statements. Write count++ followed by send(count) to make
+ordering explicit. The design introduces no old-value/new-value return distinction.
+
+Acceptance covers Nat/Int and guarded cases, mutable versus immutable targets,
+decrement boundaries under existing rules, rejected expression and prefix forms,
+and equivalence to += 1 or -= 1. This is design agreement, not implementation.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the

@@ -425,6 +425,24 @@ Keep existing explicit handling and preservation of both failures in the tempora
 note example. This decision does not add finally, automatic cleanup or new wildcard
 syntax. It is a scope decision, not delivered functionality or completion credit.
 
+## Callback annotations: agreed design principle
+
+The owner agreed to omit redundant callback annotations where existing context
+unambiguously determines the type. Explicit annotations remain available and
+must agree with the receiving signature. Retain them where they are necessary
+or useful to readers; do not guess ambiguous types from programmer intent.
+
+For example, a State[Nat] input supplies the type of current in:
+
+```text
+await state.update(requests, (current) => current + 1)
+```
+
+This uses existing contextual inference. Verify complete State and HTTP examples
+before editing them, including source/bytecode behaviour and diagnostics. It is
+not a claim that every annotation can be removed or approval for a broader type
+inference redesign. Design agreement does not count as completed example adoption.
+
 ## Broader programme outline
 
 The assistant proposed these review areas. The owner requested a review of the
@@ -446,10 +464,11 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Resume from here
 
-Next: reduce redundant callback annotations using existing contextual inference.
-Verify actual examples before claiming annotations can be removed; no broader
-inference redesign is selected. Multi-value matching and the cleanup helper are
-unselected. Previously agreed language changes remain design-only.
+Next: consolidate the selected design against complete examples and identify
+remaining concrete decisions, rather than add syntax to fill every review area.
+The callback-inference principle is agreed; example adoption remains unverified.
+Multi-value matching and the cleanup helper remain unselected. Agreed language
+changes remain design-only.
 The optional-value decision above supersedes the earlier general composition
 exploration. Preserve the settled error-handling design.
 

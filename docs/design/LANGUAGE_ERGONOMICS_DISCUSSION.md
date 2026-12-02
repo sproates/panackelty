@@ -422,6 +422,101 @@ entire ergonomics programme, while its detailed scope remains to be agreed.
 
 Programme weights, delivery slices and implementation estimates remain unset.
 
+## Additional proposals awaiting discussion
+
+Recorded at the owner's request on 2 December 2026. All six ideas below have
+proposal status only. Selection, exact syntax, semantics and implementation
+approval remain pending. The sketches illustrate potential reductions in
+boilerplate and require assessment against existing language capabilities and
+real programs. Recording these ideas adds no delivery commitment or completion
+credit to the agreed design.
+
+### Proposal — record updates
+
+Create a modified copy while retaining the other fields.
+
+```text
+updated = { ..config, port: 9090 }
+```
+
+This could complement contextual record literals. Define base and field
+expression evaluation order, once-only evaluation, field validity and how the
+complete resulting value satisfies guarded-record invariants. Review existing
+record-update facilities before choosing a new spelling.
+
+### Proposal — destructuring bindings
+
+Extract several record fields in one declaration, optionally renaming bindings.
+
+```text
+{ host, port } = config
+{ host: upstream_host, port: upstream_port } = upstream
+```
+
+Settle omitted-field rules, nesting, renaming, scope, shadowing and mutability.
+Assess the benefit for ordinary data-processing code and ensure the source
+expression is evaluated once.
+
+### Proposal — named function arguments
+
+Make calls with several similar arguments easier to read.
+
+```text
+connect(host: address, port: 8082, timeout: time.seconds(5))
+```
+
+Parameter names would become part of the public calling contract. Compare this
+with passing a contextual configuration record. Specify argument evaluation
+order, duplicate and unknown names, and whether positional and named arguments
+may be mixed.
+
+### Proposal — conditional pattern binding
+
+Handle one interesting variant and expose its payload inside the branch.
+
+```text
+if Some(user) = find_user(id) {
+    greet(user)
+}
+```
+
+The spelling is illustrative. Define pattern acceptance, extracted-binding scope,
+failed-match behaviour and interaction with an else branch. Compare readability
+with the existing exhaustive match form on real optional-value uses.
+
+### Proposal — default parameter values
+
+Allow common calls to omit an argument while permitting explicit overrides.
+
+```text
+async fetch(url: Str, limit: Nat = 65536) {
+    ...
+}
+```
+
+This is a declaration sketch. Settle when defaults are evaluated, whether they
+can reference earlier parameters, which effects they may perform, and how omitted
+arguments interact with named calls and callable signatures.
+
+### Proposal — multiline string ergonomics
+
+Support readable embedded text with predictable indentation handling.
+
+```text
+message = """
+    Cannot load configuration.
+    Check the path and try again.
+"""
+```
+
+Review existing string capabilities and examples first. Specify indentation
+removal, leading and trailing newlines, interpolation, escaping and delimiter
+handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
+
+The assistant suggested exploring record updates and destructuring first because
+they complement contextual record literals. Priority remains for the owner to
+select. Each proposal needs convincing examples before becoming agreed scope.
+
 ## Complete-example review
 
 The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)

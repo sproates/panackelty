@@ -13,7 +13,7 @@ delivery weights and release allocation remain outstanding.
 | --- | --- |
 | Result propagation and recovery | Agreed: `<-`, `or problem { ... }`, and unused-success `or return` |
 | Cleanup | Explicit ordinary code; no finally, deferred cleanup or exception unwinding |
-| Optional values | Option and Result stay separate; `??` is a candidate; general `?` composition is excluded |
+| Optional values | Lazy Option default `??` agreed; Option and Result stay separate; general `?` composition is excluded |
 | Contextual record literals | Agreed, including optional same-name field shorthand |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
@@ -225,9 +225,24 @@ that silently combines or translates these outcomes. The speculative
 `arguments.first() ? parse_port` form and special `or missing` / `or invalid`
 selectors are withdrawn. Handler names such as problem remain ordinary bindings.
 
-Keep `??` as a candidate shorthand for an Option default, not a general error
-fallback: use the Some payload, or lazily evaluate the fallback for None. It must
-not swallow a Result error. Exact typing and precedence remain to be specified.
+The owner agreed to include `??` on 2 December 2026 after reviewing its overlap
+with `value_or`. It supplies an Option default. For Some, return the payload;
+for None, evaluate and return the fallback. Evaluate the Option expression once
+and evaluate the fallback only for None. The fallback must have a compatible
+payload type. It must not swallow a Result error or implicitly convert between
+Option and Result. Existing `value_or` remains available.
+
+```text
+value = optional_value ?? fallback
+```
+
+This is convenience syntax with lazy evaluation. Equivalence to a `value_or`
+call depends on that method's argument evaluation rules; an eagerly evaluated
+fallback can have different side effects and costs. Check the existing API
+before describing the two forms as operationally identical. Precedence,
+association, chained defaults and nested-Option typing remain specification
+work. Inclusion of `??` is settled; implementation and validation remain pending.
+
 Optional method/field access is unselected; revisit it only with a convincing
 real example. No optional chaining or general composition feature is committed.
 
@@ -411,15 +426,15 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 apply the selected design to a fixed source baseline. They preserve the explicit
-cleanup policy and HTTP 503 behaviour, label the optional-default candidate and
+cleanup policy and HTTP 503 behaviour, apply the agreed optional default and
 identify control-flow/inference checks needed before adoption. They are design
 review material, not executable examples or acceptance evidence.
 
 ## Resume from here
 
 The records and latest cleanup/validate examples are consolidated. Next, specify
-the remaining grammar, typing and diagnostics against these examples; decide
-whether the Option-default candidate belongs in the selected scope.
+the remaining grammar, typing and diagnostics against these examples, including
+precedence and chaining for the agreed lazy Option default.
 The callback-inference principle is agreed; example adoption remains unverified.
 Multi-value matching and the cleanup helper remain unselected. Agreed language
 changes remain design-only.
@@ -443,4 +458,4 @@ Resolve these questions as the design develops.
 This checkpoint records discussion evidence and the next design questions.
 Error propagation and recovery are settled at design level. Implementation
 approval remains separate. General question-mark composition is excluded; optional
-default shorthand remains a candidate, and optional access remains unselected.
+default shorthand is agreed, and optional access remains unselected.

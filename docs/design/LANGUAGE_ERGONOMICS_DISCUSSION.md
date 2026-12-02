@@ -18,6 +18,7 @@ delivery weights and release allocation remain outstanding.
 | Record updates | Agreed: `{ ..config, port: 9090 }` creates a modified copy |
 | Record destructuring | Agreed: select fields and optionally rename local bindings |
 | Named function arguments | Agreed, including positional arguments before named ones |
+| Conditional pattern blocks | Agreed: `Pattern <- expression { ... } or { ... }`, with optional `or` and no implicit propagation |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -427,9 +428,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Additional ergonomics topics
 
-Recorded at the owner's request on 2 December 2026. Record updates, destructuring and
-named function arguments are now agreed at design level; the other three topics
-remain proposals awaiting discussion.
+Recorded at the owner's request on 2 December 2026. Record updates, destructuring, named
+function arguments and conditional pattern blocks are now agreed at design level;
+default parameters and multiline strings remain proposals awaiting discussion.
 Implementation approval and validation remain separate. Proposal sketches add no
 delivery commitment or completion credit.
 
@@ -503,19 +504,45 @@ it does not construct a contextual record literal. Detailed grammar and callable
 signature treatment remain specification work. Default parameter values are a
 separate proposal below. Implementation and validation remain pending.
 
-### Proposal — conditional pattern binding
+### Conditional pattern blocks: agreed design
 
-Handle one interesting variant and expose its payload inside the branch.
+The owner proposed and agreed this spelling on 2 December 2026:
 
 ```text
-if Some(user) = find_user(id) {
+Some(user) <- find_user(id) {
+    greet(user)
+} or {
+    report("User not found.")
+}
+```
+
+Evaluate the expression once. If the value matches the explicit pattern, run the
+success block with extracted bindings available only inside that block. Otherwise,
+run the optional `or` block. If `or` is absent, a mismatch skips the success block
+and continues. Neither outcome implicitly propagates an error or converts a value.
+Existing match-pattern type checks apply; no new pattern forms are introduced.
+
+The explicit success block distinguishes conditional matching from a checked
+Result binding:
+
+```text
+user <- load_user(id)          // Bind Ok; propagate Error unless handled.
+
+Some(user) <- find_user(id) {  // Match conditionally; no implicit propagation.
     greet(user)
 }
 ```
 
-The spelling is illustrative. Define pattern acceptance, extracted-binding scope,
-failed-match behaviour and interaction with an else branch. Compare readability
-with the existing exhaustive match form on real optional-value uses.
+Here `or` handles unsuccessful extraction: a pattern mismatch in the conditional
+form, or an Error in the existing Result-handling design. A bare conditional
+`or { ... }` does not implicitly bind the unmatched value. The earlier
+`if Pattern = expression` and `if Pattern <- expression` sketches are superseded;
+no separate if-pattern form is selected.
+
+Precise grammar, disambiguation of the success block, branch typing and whether
+the construct can produce an expression value remain specification work. The
+agreement covers the shown conditional execution form. Implementation and
+behavioural validation remain pending.
 
 ### Proposal — default parameter values
 
@@ -547,8 +574,8 @@ removal, leading and trailing newlines, interpolation, escaping and delimiter
 handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
 
 The owner chose to discuss these topics one by one. Record updates,
-destructuring and named arguments are agreed; conditional pattern binding is the
-next discussion topic. The remaining proposals need
+destructuring, named arguments and conditional pattern blocks are agreed. Default
+parameter values are the next discussion topic. The remaining proposals need
 convincing examples before becoming agreed scope.
 
 ## Complete-example review

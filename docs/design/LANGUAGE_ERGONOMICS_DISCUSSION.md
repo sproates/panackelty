@@ -19,6 +19,7 @@ delivery weights and release allocation remain outstanding.
 | Record destructuring | Agreed: select fields and optionally rename local bindings |
 | Named function arguments | Agreed, including positional arguments before named ones |
 | Conditional pattern blocks | Agreed: `Pattern <- expression { ... } or { ... }`, with optional `or` and no implicit propagation |
+| Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -429,8 +430,8 @@ Programme weights, delivery slices and implementation estimates remain unset.
 ## Additional ergonomics topics
 
 Recorded at the owner's request on 2 December 2026. Record updates, destructuring, named
-function arguments and conditional pattern blocks are now agreed at design level;
-default parameters and multiline strings remain proposals awaiting discussion.
+function arguments, conditional pattern blocks and default parameters are now
+agreed at design level; multiline strings remain a proposal awaiting discussion.
 Implementation approval and validation remain separate. Proposal sketches add no
 delivery commitment or completion credit.
 
@@ -544,9 +545,10 @@ the construct can produce an expression value remain specification work. The
 agreement covers the shown conditional execution form. Implementation and
 behavioural validation remain pending.
 
-### Proposal — default parameter values
+### Default parameter values: agreed design
 
-Allow common calls to omit an argument while permitting explicit overrides.
+The owner agreed default parameter values on 2 December 2026. Allow common calls
+to omit an argument while permitting explicit overrides.
 
 ```text
 async fetch(url: Str, limit: Nat = 65536) {
@@ -554,9 +556,26 @@ async fetch(url: Str, limit: Nat = 65536) {
 }
 ```
 
-This is a declaration sketch. Settle when defaults are evaluated, whether they
-can reference earlier parameters, which effects they may perform, and how omitted
-arguments interact with named calls and callable signatures.
+The declaration above is a sketch. Calls can omit the defaulted argument or
+supply it explicitly:
+
+```text
+await fetch(url)
+await fetch(url, limit: 4096)
+```
+
+- Required parameters precede parameters with defaults.
+- Evaluate a default only when its argument is omitted, once per call.
+- Defaults may refer to earlier parameters.
+- Evaluate supplied arguments in written order, then missing defaults in
+  parameter declaration order.
+- Initially require default expressions to be pure. I/O and suspension remain
+  explicit in the function body.
+- Apply ordinary parameter type and guard checks.
+
+Passing None explicitly supplies that value; only omission selects a default.
+Detailed grammar and treatment of defaults in callable signatures remain
+specification work. Implementation and behavioural validation remain pending.
 
 ### Proposal — multiline string ergonomics
 
@@ -574,9 +593,9 @@ removal, leading and trailing newlines, interpolation, escaping and delimiter
 handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
 
 The owner chose to discuss these topics one by one. Record updates,
-destructuring, named arguments and conditional pattern blocks are agreed. Default
-parameter values are the next discussion topic. The remaining proposals need
-convincing examples before becoming agreed scope.
+destructuring, named arguments, conditional pattern blocks and default parameters
+are agreed. Multiline strings are the next discussion topic and need convincing
+examples before becoming agreed scope.
 
 ## Complete-example review
 

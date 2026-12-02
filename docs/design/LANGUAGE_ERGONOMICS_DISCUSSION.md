@@ -21,7 +21,7 @@ delivery weights and release allocation remain outstanding.
 | Conditional pattern blocks | Agreed: `Pattern <- expression { ... } or { ... }`, with optional `or` and no implicit propagation |
 | Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
 | Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
-| Expression interpolation | Proposal awaiting discussion; current interpolation accepts local scalar names only |
+| Expression interpolation | Agreed: expressions evaluated once, left to right, retaining scalar formatting and ordinary effect rules |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -434,7 +434,7 @@ Programme weights, delivery slices and implementation estimates remain unset.
 Recorded at the owner's request on 2 December 2026. Record updates, destructuring, named
 function arguments, conditional pattern blocks, default parameters and multiline
 strings are now agreed at design level. The owner subsequently requested discussion
-of expression interpolation; that extension remains a proposal.
+of expression interpolation, which is now also agreed at design level.
 Implementation approval and validation remain separate. Proposal sketches add no
 delivery commitment or completion credit.
 
@@ -605,25 +605,39 @@ The example produces two lines with no leading indentation or boundary newline.
 Detailed rules for tabs, whitespace-only lines and delimiter escaping remain
 specification work. Implementation and validation remain pending.
 
-### Proposal — expression interpolation
+### Expression interpolation: agreed design
 
 The owner requested this additional discussion on 2 December 2026. The current
 specification restricts `${name}` to local scalar identifiers; fields, indexes,
 calls and other expressions must first be assigned to a local. The parser also
 explicitly rejects a closed placeholder containing anything but a local name.
 
-Consider allowing expressions inside `${...}`, including field access, arithmetic
-and calls returning an already supported scalar type. Selection and detailed
-semantics remain pending. Review evaluation order, once-only evaluation, effect
-and await rules, nested strings/braces, diagnostics and existing scalar formatting.
-Do not imply automatic rendering of records, Option or Result, or broaden string
-conversion as an incidental part of this proposal. Apply any selected extension
-consistently to ordinary and multiline strings.
+The owner agreed expression interpolation on 2 December 2026:
 
-The owner chose to discuss these topics one by one. Record updates,
-destructuring, named arguments, conditional pattern blocks, default parameters
-and multiline strings are agreed. Expression interpolation is the next discussion
-topic; its scope and semantics remain to be agreed.
+```text
+"Listening on ${config.host}:${config.port}"
+"Next attempt: ${attempts + 1}"
+"Received ${data.len()} bytes"
+"Cannot save: ${problem.render()}"
+```
+
+Allow expressions inside `${...}`, including field access, arithmetic and calls.
+Evaluate each expression exactly once, from left to right. Retain the existing
+supported scalar types and their formatting. Ordinary type and effect rules
+apply; interpolation grants no additional permissions or implicit await.
+Use the same behaviour in ordinary and multiline strings.
+
+Records, Option and Result still require explicit conversion to suitable text;
+this change does not introduce automatic rendering or broaden scalar conversion.
+Precise parsing of nested strings/braces, source locations and diagnostics remain
+specification work. Implementation and behavioural validation remain pending.
+Acceptance must cover evaluation order and counts, existing scalar formatting,
+ordinary effect restrictions, nested expressions and rejected non-scalar values.
+
+The owner has discussed all six additional topics and expression interpolation.
+Record updates, destructuring, named arguments, conditional pattern blocks,
+default parameters, multiline strings and expression interpolation are agreed
+at design level. This does not claim implementation or completed acceptance.
 
 ## Complete-example review
 

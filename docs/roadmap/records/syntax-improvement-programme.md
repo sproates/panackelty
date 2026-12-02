@@ -212,6 +212,11 @@ must be agreed separately rather than silently recalculating that proposal.
 
 <a id="rm-189"></a>
 
+The owner agreed the principle: omit redundant annotations where context
+unambiguously supplies the type; explicit annotations remain available and useful
+ones may be retained. This is existing inference, not a broader inference redesign.
+Example adoption and validation remain outstanding.
+
 Simplify HTTP route and State-update callbacks where receiving signatures already
 supply parameter/result types. Compile each reduced example; do not assume every
 annotation is redundant. Keep annotations where they resolve ambiguity or improve
@@ -263,8 +268,10 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: assess redundant callback annotations under SX1/SX8 using existing
-contextual inference. Multi-value matching and the cleanup helper are unselected. Compound assignment, statement-only increment and
+Next action: consolidate the selected design against complete examples and
+identify remaining concrete decisions. The contextual callback-inference
+principle is agreed; example adoption remains outstanding. Multi-value matching
+and the cleanup helper are unselected. Compound assignment, statement-only increment and
 decrement, direct callable invocation and record-literal rules are agreed at
 design level. Collection-method update shorthand remains unselected.
 Retain the recorded Option/Result separation and the optional-default candidate.

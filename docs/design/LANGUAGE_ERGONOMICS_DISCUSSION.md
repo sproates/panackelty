@@ -25,6 +25,7 @@ delivery weights and release allocation remain outstanding.
 | Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch; Result `or problem` binds the error payload |
 | Explicit string formatting | Ordinary functions returning text agreed in principle; concrete APIs and rounding rules remain to be designed |
 | Grouped imports | Existing `::{...}` support covers the suggestion; no new spelling selected |
+| Basic early exits | Agreed: `break` exits the nearest loop, `continue` advances it, `return value` exits the nearest function |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -702,9 +703,9 @@ including when the first condition evaluation does not match.
 
 Do not execute `or` after an explicit break, function return or another early
 exit. It handles pattern mismatch, not loop completion by every possible path;
-it is not finally, deferred cleanup or exception unwinding. This defines its
-interaction with explicit exits without separately settling broader break/continue
-syntax. Successful pattern bindings are unavailable in the mismatch block.
+it is not finally, deferred cleanup or exception unwinding. The basic early-exit
+rules below now settle break and continue. Successful pattern bindings are
+unavailable in the mismatch block.
 
 No implicit propagation or conversion occurs. In particular, `while Ok(item) <-
 next_item() { ... }` stops on Error; it does not report or propagate that error.
@@ -743,6 +744,39 @@ Grammar, diagnostics and behavioural acceptance remain outstanding. Future tests
 must cover first-attempt mismatch, multiple successful iterations, one evaluation
 per condition attempt, one mismatch-handler execution, binding scope and handler
 suppression on explicit exits. Implementation remains pending.
+
+### Basic early exits: agreed design
+
+The owner accepted the familiar early-exit forms as part of this ergonomics
+programme on 2 December 2026:
+
+```text
+break         // Exit the nearest loop.
+continue      // Start the next iteration of the nearest loop.
+return value  // Exit the nearest function or callback.
+```
+
+These extend the function-return behaviour already agreed for Result handling.
+A loop exit targets the nearest enclosing loop within the current function;
+it does not cross a function or callback boundary. For conditional pattern loops:
+
+- Break exits the loop without executing its `or` block.
+- Continue evaluates the condition again. If it then fails to match, execute
+  the optional `or` block according to the ordinary mismatch rules.
+- Return exits the nearest function or callback without executing loop `or`
+  blocks on the way out.
+- None of these operations schedules cleanup or unwinding.
+
+Existing explicit cleanup must remain visible in the program. Labelled exits
+from nested loops and value-producing loops are separate, unselected choices.
+This agreement does not select an additional bare-return spelling or change
+`operation() or return`, the separately agreed Result propagation form.
+
+Precise grammar, return-type checking, diagnostics for loop exits outside loops
+and control-flow validation remain specification work. Acceptance must cover
+nested loops and callbacks, skipped later effects, continue followed by mismatch,
+and suppression of mismatch handlers on break/return. Design agreement does not
+claim compiler implementation or completed behavioural validation.
 
 ### Grouped imports: existing capability
 

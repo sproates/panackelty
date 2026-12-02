@@ -5,9 +5,9 @@ Discussion checkpoint, updated 2 December 2026.
 ## Purpose and decision state
 
 This record owns the current design decisions. The
-[implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-collects precise rules and future acceptance cases. R1–R5 are agreed; its R6
-recommendation still requires review and is not a prior owner agreement. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+[implementation design](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
+collects precise rules and future acceptance cases. R1–R6 are now agreed.
+The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
 delivery weights and release allocation remain outstanding.
@@ -893,11 +893,22 @@ or default metadata is introduced when storing or passing the function value.
 Labelled/defaulted callable types remain a separate possible extension.
 Implementation and behavioural acceptance remain outstanding.
 
+## Specification review: R6 agreed
+
+On 2 December 2026 the owner agreed precise multiline whitespace rules. Content
+starts on the line after the opening delimiter, and the closing delimiter occupies
+its own line. Remove common indentation from nonblank content lines, preserving
+extra indentation. Keep intentional blank lines while removing whitespace from
+otherwise blank lines. Tabs are literal characters, not a number of spaces.
+Normalise source-file line endings to LF and remove source indentation before
+interpolation, preserving whitespace supplied by interpolated values. Add no
+automatic leading or trailing newline. Implementation and validation remain pending.
+
 ## Resume from here
 
-The latest agreements and examples are consolidated with the programme. Review
-the implementation draft's remaining R6 recommendation on multiline whitespace.
-The draft also records the agreed rules and acceptance cases for the questions below.
+The latest agreements and examples are consolidated with the programme. All six
+specification decisions are agreed. Use the implementation design and its
+acceptance matrix to guide implementation and verify the details below.
 Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.
 Multi-value matching and the cleanup helper remain unselected. Agreed language

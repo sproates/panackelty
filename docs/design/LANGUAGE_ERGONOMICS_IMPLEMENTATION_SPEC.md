@@ -1,4 +1,4 @@
-# Language ergonomics: implementation specification draft
+# Language ergonomics: agreed implementation design
 
 Prepared 2 December 2026. This is an informational design document, not the
 specification of currently supported syntax. The [decision record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
@@ -9,9 +9,8 @@ remain design sketches.
 ## Status and review boundary
 
 All agreed features are covered below. The operational rules turn those choices
-into a testable implementation contract. R1–R5 were agreed on 2 December 2026;
-recommendation R6 still needs owner review before dependent implementation starts.
-They are not silently recorded as prior agreements. Compiler implementation,
+into a testable implementation contract. R1–R6 were agreed on 2 December 2026.
+The design review is complete. Compiler implementation,
 behavioural testing, delivery weights and release allocation remain outstanding.
 Formatting APIs are a separate design workstream and do not block syntax work.
 
@@ -254,10 +253,9 @@ from nonblank content lines, preserve additional indentation/internal blank line
 and add no automatic boundary newline. An ordinary quote needs no escape inside;
 three consecutive quotes require escaping.
 
-**R6: Make indentation character-based and multiline delimiters line-delimited.**
+**R6, agreed 2 December 2026: Make indentation character-based and multiline delimiters line-delimited.**
 After the opening delimiter allow only horizontal whitespace before its newline;
-the closing delimiter must be the first non-whitespace token on its line. A
-following expression delimiter/operator is allowed after the closing quotes.
+the closing delimiter must occupy its own line, apart from horizontal whitespace.
 Remove the longest common prefix of spaces/tabs from nonblank content lines;
 tabs are literal characters, not display columns. Canonicalise whitespace-only
 content lines to empty lines. Normalise source CRLF line separators to LF; an
@@ -315,7 +313,7 @@ fixtures for named/defaulted calls in interpolation, contextual records in call
 arguments, destructured parameters with named-call rejection, and guarded updates
 passed to typed functions. Preserve purity, exact arithmetic and nominal identity.
 
-## 9. Delivery and remaining review
+## 9. Delivery and remaining acceptance
 
 Suggested substantive batches, not an approved delivery estimate:
 
@@ -333,9 +331,9 @@ required full product validation once each batch settles. Document implementatio
 availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
-R1–R5 are agreed; review the remaining R6 recommendation.
-R3 needs compiler feasibility evidence before implementation acceptance. After
-review, promote approved rules into the decision record and update SPEC with the
+R1–R6 are agreed and recorded in the decision record.
+R3 still needs compiler feasibility evidence before implementation acceptance.
+Update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.
 Keep formatting API design separate. Do not assign earned implementation credit
 or a percentage from the old, unagreed 100-point proposal.

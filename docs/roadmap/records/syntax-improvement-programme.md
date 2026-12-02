@@ -7,7 +7,7 @@ The owner requested one programme covering the error-handling, optional-value
 and other ergonomic examples discussed after the engineering-quality work.
 This programme links the
 [current design decisions](../../design/LANGUAGE_ERGONOMICS_DISCUSSION.md),
-[implementation specification draft](../../design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md) and
+[implementation design](../../design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md) and
 [complete examples and validation sketches](../../design/LANGUAGE_ERGONOMICS_EXAMPLES.md)
 in one review package. The design record owns semantics; this record owns
 programme scope and future acceptance. Neither claims implemented syntax.
@@ -20,18 +20,17 @@ programme scope and future acceptance. Neither claims implemented syntax.
 | Contextual record literals, updates and destructuring | Agreed, including loops/parameters | R4/R5a agreed; grammar and implementation |
 | Direct calls, named arguments and pure defaults | Agreed, including R5b callable limits | Implementation and acceptance |
 | Compound assignment and statement-only Nat/Int updates | Agreed | Operator inventory, implementation and acceptance |
-| Multiline strings and expression interpolation | Agreed | R6 whitespace review, lexer/parser work and acceptance |
+| Multiline strings and expression interpolation | Agreed, including R6 whitespace | Lexer/parser work and acceptance |
 | Existing callback inference | Principle agreed | Verify and adopt complete examples |
 | Explicit formatting functions | Direction agreed | Separate API/rounding design; not a syntax blocker |
 | Grouped imports | Existing capability confirmed | No new syntax selected |
 | Multi-value matching, cleanup helper, optional access, collection-method updates | Unselected | No implementation commitment |
 | General ? composition, finally and automatic cleanup | Excluded | Preserve exclusion |
 
-The latest agreements are consolidated in this PR. The implementation draft
-contains six specification decisions and acceptance cases ER01–ER14. R1–R5
-are agreed; R6 remains a recommendation for review,
-including rejected programs and cross-feature checks. It is review-ready, not an
-approved implementation contract. HTTP, temporary-note and validate sketches
+The latest agreements are consolidated in this PR. The implementation design
+contains six agreed specification decisions and acceptance cases ER01–ER14,
+including rejected programs and cross-feature checks. Design review is complete;
+implementation has not started. HTTP, temporary-note and validate sketches
 remain design material, not compiled acceptance evidence. No implementation has
 started. Release allocation, delivery weights and estimates remain unagreed.
 
@@ -276,7 +275,7 @@ Multiline strings and expression interpolation are agreed additions after the
 historical nine-stage proposal. They are explicit implementation scope, not hidden
 inside documentation adoption or represented by invented progress weights. Triple
 quotes remove common indentation; expressions interpolate once left to right with
-existing scalar formatting and normal effect rules. Review R6's detailed whitespace
+existing scalar formatting and normal effect rules. Follow R6's agreed whitespace
 contract. Acceptance is ER12–ER13, including nested parsing, escapes and source spans.
 
 Ordinary formatting functions are a separate API design workstream. Names, numeric
@@ -313,11 +312,10 @@ any remaining release/publication dependency is visible rather than called done.
 
 ## Remaining review and delivery planning
 
-Consolidation and the specification drafting pass are complete. Review concrete
-remaining recommendation R6 before dependent implementation. Statement/brace
+Consolidation and specification review are complete. Statement/brace
 boundaries (R1), Option precedence (R2), non-returning calls (R3) and guarded
 updates (R4), positional destructured parameters (R5a) and callable-value argument
-rules (R5b) are agreed. Multiline whitespace remains for review.
+rules (R5b) and multiline whitespace (R6) are agreed.
 ER01–ER14 define future acceptance; no compiler tests
 for proposed syntax are claimed to have passed. Existing agreed behaviour remains
 intact, including no finally or automatic cleanup.

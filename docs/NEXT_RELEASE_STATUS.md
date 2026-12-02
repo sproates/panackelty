@@ -60,8 +60,8 @@ unchanged. No implementation or setting change is claimed by this plan.
 The owner selected [RM#181](roadmap/records/syntax-improvement-programme.md)
 for programme design. The earlier nine-workstream and 100-point outline remains
 an unagreed historical proposal, predating additional agreed features. The latest
-decisions, examples and implementation specification draft are consolidated;
-R1–R5 are agreed, R6 awaits review and implementation has not started. Formatting
+decisions, examples and implementation design are consolidated;
+R1–R6 are agreed, design review is complete and implementation has not started. Formatting
 APIs remain a separate design. Release allocation is undecided; this addition
 does not expand alpha.17 scope.
 The integration-branch release summary remains authoritative for delivered work.

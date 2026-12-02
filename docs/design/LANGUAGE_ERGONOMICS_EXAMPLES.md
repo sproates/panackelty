@@ -2,9 +2,9 @@
 
 Design review, 2 December 2026. These are proposed source forms, not executable
 examples or delivered syntax. The [discussion record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
-owns the decisions. The [implementation draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-defines proposed operational rules and acceptance cases ER01–ER14. Its review
-recommendations remain pending; implementation and behavioural acceptance are outstanding.
+owns the decisions. The [implementation design](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
+defines agreed operational rules and acceptance cases ER01–ER14. Design review
+is complete; implementation and behavioural acceptance are outstanding.
 
 The baseline is core next commit `f2926930359794de69ac244233fc19db41affc42`:
 [HTTP State closure service](https://github.com/sproates/panackelty/blob/f2926930359794de69ac244233fc19db41affc42/examples/network/http_state_closure/src/main.panack)

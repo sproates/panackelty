@@ -9,8 +9,8 @@ remain design sketches.
 ## Status and review boundary
 
 All agreed features are covered below. The operational rules turn those choices
-into a testable implementation contract. R1–R3 were agreed on 2 December 2026;
-recommendations R4–R6 still need owner review before dependent implementation starts.
+into a testable implementation contract. R1–R4 were agreed on 2 December 2026;
+recommendations R5–R6 still need owner review before dependent implementation starts.
 They are not silently recorded as prior agreements. Compiler implementation,
 behavioural testing, delivery weights and release allocation remain outstanding.
 Formatting APIs are a separate design workstream and do not block syntax work.
@@ -184,7 +184,7 @@ Unmentioned fields retain their values. Reject unknown/duplicate replacements;
 there is one leading base, not multiple spreads. No mutation of the source record
 or new mutable assignment target follows.
 
-**R4: Apply existing static guard proofs to the complete updated value.** A guard
+**R4, agreed 2 December 2026: Apply existing static guard proofs to the complete updated value.** A guard
 on the original record does not prove a changed cross-field relationship. If the
 new guard cannot be established, reject the update and direct the author to
 construct a base-record candidate and call validate explicitly. Do not silently
@@ -333,7 +333,7 @@ required full product validation once each batch settles. Document implementatio
 availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
-R1–R3 are agreed; review the remaining R4–R6 recommendations in turn. R5 contains two related callable-label limits;
+R1–R4 are agreed; review the remaining R5–R6 recommendations in turn. R5 contains two related callable-label limits;
 R3 needs compiler feasibility evidence before implementation acceptance. After
 review, promote approved rules into the decision record and update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.

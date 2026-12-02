@@ -6,7 +6,7 @@ Discussion checkpoint, updated 2 December 2026.
 
 This record owns the current design decisions. The
 [implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-collects precise rules and future acceptance cases. R1–R3 are agreed; its R4–R6
+collects precise rules and future acceptance cases. R1–R4 are agreed; its R5–R6
 recommendations still require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
@@ -861,10 +861,20 @@ no replacement success value. This introduces no new syntax or public Never type
 The implementation specification's R3 defines the conservative completion rules;
 compiler implementation and acceptance evidence remain outstanding.
 
+## Specification review: R4 agreed
+
+On 2 December 2026 the owner agreed the existing proof-or-explicit-validation
+boundary for guarded record updates. Accept an update when the compiler can
+prove the complete updated value satisfies its guard. Otherwise reject the
+shorthand and require construction of a base-record candidate followed by
+explicit validate. Do not silently return Result, insert a runtime trap or
+weaken the guarded result type. The original record remains unchanged even if
+validation of the candidate fails. Implementation and acceptance remain pending.
+
 ## Resume from here
 
 The latest agreements and examples are consolidated with the programme. Review
-the implementation draft's remaining R4–R6 recommendations, which address the grammar,
+the implementation draft's remaining R5–R6 recommendations, which address the grammar,
 typing and diagnostics questions below with concrete rules and acceptance cases.
 Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.

@@ -187,15 +187,17 @@ All start at 0%; weighted progress is **0/100**. Other allocations are unchanged
 
 <a id="rm-181"></a>
 
-**RM#181: Syntax improvements. Planned, 1 December 2026.** The owner selected
-a programme covering flat error handling, optional values, loop control, named
-construction, callable invocation, concise updates, multi-subject matching and
-existing callback inference. The [programme](docs/roadmap/records/syntax-improvement-programme.md)
-records an earlier nine-workstream proposal and acceptance cases. Its weights
-and estimates remain unagreed; no implementation is complete. The linked latest
-discussion governs current syntax direction. Release allocation remains undecided. No
-exceptions or automatic cleanup are included. Start with whole-program design.
-RM#129/GI#274 supplies the error-propagation assessment; no duplicate issue is added.
+**RM#181: Syntax improvements. Design in progress, updated 2 December 2026.**
+The [programme](docs/roadmap/records/syntax-improvement-programme.md) consolidates
+current decisions and complete HTTP, filesystem and validation sketches.
+Result propagation/recovery, contextual record literals, direct callable invocation,
+compound assignment and statement-only increment/decrement are agreed at design
+level. Existing callback inference is agreed in principle. Option defaults remain
+a candidate; multi-value matching and a cleanup helper are unselected. No finally
+or automatic cleanup is included. Detailed grammar and acceptance remain open;
+implementation has not started. Historical weights are not an accepted progress
+baseline, and release allocation remains undecided. RM#129/GI#274 supplies the
+error-propagation assessment; no duplicate issue is added.
 
 <a id="rm-182"></a> [RM#182: Design contract](docs/roadmap/records/syntax-improvement-programme.md#rm-182).
 

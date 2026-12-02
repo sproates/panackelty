@@ -2,19 +2,32 @@
 
 <a id="rm-181"></a>
 
-**RM#181: Syntax improvements. Planned, 1 December 2026.**
+**RM#181: Syntax improvements. Design in progress, updated 2 December 2026.**
 The owner requested one programme covering the error-handling, optional-value
 and other ergonomic examples discussed after the engineering-quality work.
-This record is an earlier proposed delivery outline, not agreed scope. The
-[latest discussion](https://github.com/sproates/panackelty/blob/docs/language-ergonomics-discussion/docs/design/LANGUAGE_ERGONOMICS_DISCUSSION.md)
-supersedes its initial syntax assumptions. Detailed scope, weights, delivery
-slices and implementation estimates remain unagreed; proposed spellings are not
-implemented language syntax.
-Release allocation is not yet agreed. Implementation has not started.
-On 2 December 2026 the owner settled error propagation and recovery at design
-level, as recorded in the linked latest discussion. General question-mark composition is excluded by the subsequent owner decision.
-Option defaults remain a candidate; named constructor fields are next. This does not complete SX1 for the whole
-programme or credit any implementation work.
+This programme links the
+[current design decisions](../../design/LANGUAGE_ERGONOMICS_DISCUSSION.md) and
+[complete examples and validation sketches](../../design/LANGUAGE_ERGONOMICS_EXAMPLES.md)
+in one review package. The design record owns semantics; this record owns
+programme scope and future acceptance. Neither claims implemented syntax.
+
+| Area | Design status |
+| --- | --- |
+| Result extraction, propagation and recovery | Agreed, including unused-success `or return` |
+| Contextual record literals and field shorthand | Agreed |
+| Direct callable invocation | Agreed |
+| Compound assignment and statement-only Nat/Int increment/decrement | Agreed |
+| Existing callback inference | Principle agreed; example adoption unverified |
+| Option default `??` | Candidate; Option/Result separation agreed |
+| Multi-value matching, cleanup helper, optional access, collection-method updates | Unselected |
+| General `?` composition, finally and automatic cleanup | Excluded |
+
+HTTP and temporary-note sketches are recorded, including explicit `or` cleanup
+that preserves both failures. Guarded-value validation now illustrates error
+conversion, recovery and unchanged propagation. These are review material, not
+compiler acceptance evidence. Grammar, detailed typing and diagnostics remain to
+be specified. Implementation has not started; release allocation, delivery slices,
+weights and estimates remain unagreed.
 
 ## Outcome and boundaries
 
@@ -24,21 +37,24 @@ explicit typed failures, purity, async boundaries, resource rules and predictabl
 execution. No exceptions, finally blocks, automatic cleanup, implicit error-to-text
 conversion or silently widened return types are included.
 
-`<-` is the working checked-binding direction, replacing the earlier `<=`
+`<-` is the agreed checked-binding direction, replacing the earlier `<=`
 sketch. `or` handlers may recover with a compatible value or explicitly exit.
 Use `operation() or return` for unused-success propagation. The earlier
-underscore checked-binding alternative is withdrawn by the owner. `?.`, `??`, direct callable invocation and other spellings below are
-proposals to assess together, not individually approved grammar changes.
+underscore checked-binding alternative is withdrawn. Optional defaults remain a
+candidate; optional access is unselected. The design table above replaces the
+earlier assumption that every suggested spelling was still awaiting a decision.
 
 The programme extends the assessment in RM#129/GI#274. Reuse that issue for error
 propagation; do not create a duplicate. No new programme issue has been created.
 GI#274's original assessment can finish independently of the whole programme;
 its closure must follow its own scope. EQ5 remains open in its separate programme.
 
-## Earlier proposed baseline (not agreed)
+## Historical proposal (not an accepted progress baseline)
 
-The table preserves the earlier assistant proposal for review, not an accepted
-programme baseline. Weights cover design, implementation, tests, documentation
+The table preserves the earlier assistant proposal for traceability only. Its
+Planned/0% cells are historical proposal values, not current design status or an
+accepted progress denominator. Use the design table above for current status.
+Weights cover design, implementation, tests, documentation
 and integration.
 Control flow carries the largest share because of compiler, effect and resource
 interactions. End-to-end adoption includes bootstrap and supported execution
@@ -62,9 +78,11 @@ any rebaseline must be explicit. The parent is not counted again.
 
 <a id="rm-182"></a>
 
-Produce before/after versions of the HTTP State closure service, temporary note,
-console-input loop, gzip decoder, subprocess command, State counter and collection
-examples. Review whole programs rather than isolated expressions. Agree grammar,
+HTTP State closure and temporary-note sketches are recorded, alongside validate
+examples. Extend comparison to other real examples only where they exercise a
+selected feature; console loops, gzip and collections are candidate review cases,
+not mandatory new syntax deliverables. Review whole programs rather than isolated
+expressions. Agree grammar,
 precedence, evaluation order, scope, typing and diagnostics before compiler work.
 
 Resolve these points explicitly:
@@ -100,9 +118,10 @@ Planning alone is not SX1 acceptance; the decisions and review must be complete.
 <a id="rm-183"></a>
 
 Implement the agreed checked binding, unchanged-error propagation, explicit error
-conversion and local failure handling. Include explicit return, break and continue
-where needed, and assess pattern-based loop spelling against console input's
-Result[Option[Bytes],Error] rather than assuming it returns only Option.
+conversion and local failure handling, including the required function return.
+Broader break/continue and pattern-based loop additions remain unselected. Any
+future loop proposal must use the actual console-input Result[Option[Bytes],Error]
+contract rather than assuming it returns only Option.
 
 Remove artificial finished/failed flags where direct control flow expresses the
 same behaviour. Keep real state, counters and cleanup decisions. This covers the
@@ -184,9 +203,9 @@ Postfix statement-only ++ and -- are also agreed for Nat and Int, including
 guarded forms where += 1 or -= 1 is valid. No expression value, prefix form,
 wrapping or new mutation target is introduced. Test valid statements and rejected
 expression/prefix uses, immutable targets and existing arithmetic boundaries.
-Assess repeated collection updates such as ordered = ordered.append(name) and
-seen = seen.add(name), choosing clear syntax or an API improvement only where it
-beats the existing form. Do not disguise immutable value operations as shared
+Collection-method update shorthand remains unselected. Revisit repeated append/add
+assignments only when real code demonstrates a worthwhile improvement. Do not
+disguise immutable value operations as shared
 mutation or suggest they have a different complexity.
 
 Acceptance: mutable-local restrictions, arithmetic/guard checks, alias semantics
@@ -202,7 +221,8 @@ The owner agreed to leave multi-value matching and the proposed cleanup-combinin
 helper unselected. The example did not justify new syntax or a shared API.
 Neither is an implementation deliverable. Revisit only when real recurring code
 demonstrates a need. Keep explicit cleanup and existing preservation of both
-operation and cleanup failures; no finally or automatic cleanup is introduced.
+operation and cleanup failures; the latest example uses the existing proposed
+`or` handler with a saved Result. No finally or automatic cleanup is introduced.
 
 The earlier table retains its unagreed historical weights for traceability.
 This scope decision earns no implementation credit; a selected delivery baseline
@@ -253,27 +273,19 @@ Acceptance: all selected outcomes are integrated and validated, old programs
 retain their contracts, documentation accurately states version availability, and
 any remaining release/publication dependency is visible rather than called done.
 
-## Delivery order and estimates
+## Remaining design work and delivery planning
 
-1. SX1: one design PR, with complete examples and explicit choices for owner review.
-2. SX2: the main error/control-flow batch; split only when risk requires it.
-   SX7 is unselected and excluded from implementation batching.
-3. SX3 and SX5: default/call ergonomics, sharing expression-precedence review.
-4. SX4 and SX6: construction and updates, sharing evaluation-order review.
-5. SX8 and SX9: adopt proven features, remove redundant annotations and finish
-   documentation/acceptance. Example reduction can proceed earlier independently.
+Consolidation is complete: the decision record, programme and latest examples
+are included together. Next, specify precedence and grammar, handler branch
+checking and non-returning calls, binding scope, error compatibility, record
+inference and callable-field resolution. Decide whether to select `??`; do not
+reopen settled Result behaviour or add a replacement cleanup mechanism.
 
-Earlier unagreed estimate: a large programme, roughly 6–9 implementation/documentation PRs
-including design, excluding this scope-record PR and later release publication.
-This is a planning estimate, not a fixed batching rule. Keep proven compatible
-changes together and avoid full validation for each tiny spelling change.
+The earlier ordering and 6–9 PR estimate were unagreed planning suggestions.
+Choose delivery batches after the semantic contract and selected scope are
+reviewed. Keep compatible changes together, with focused development checks and
+one full validation cycle per settled product batch. Do not assign an overall
+completion percentage from the historical 100-point proposal.
 
-Next action: consolidate the selected design against complete examples and
-identify remaining concrete decisions. The contextual callback-inference
-principle is agreed; example adoption remains outstanding. Multi-value matching
-and the cleanup helper are unselected. Compound assignment, statement-only increment and
-decrement, direct callable invocation and record-literal rules are agreed at
-design level. Collection-method update shorthand remains unselected.
-Retain the recorded Option/Result separation and the optional-default candidate.
-Retain the now-settled error binding/recovery design and explicit cleanup. No
-compiler implementation or release scope change is authorised by this record alone.
+No compiler implementation, release allocation or publication is authorised by
+this record alone. Adoption and behavioural validation remain outstanding.

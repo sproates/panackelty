@@ -1,0 +1,446 @@
+# Language ergonomics discussion
+
+Discussion checkpoint, updated 2 December 2026.
+
+## Purpose and decision state
+
+This record owns the current design decisions. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+applies them to complete HTTP and filesystem examples and guarded-value validation.
+All proposed syntax is design-only: compiler implementation, behavioural validation,
+delivery weights and release allocation remain outstanding.
+
+| Topic | Current decision |
+| --- | --- |
+| Result propagation and recovery | Agreed: `<-`, `or problem { ... }`, and unused-success `or return` |
+| Cleanup | Explicit ordinary code; no finally, deferred cleanup or exception unwinding |
+| Optional values | Option and Result stay separate; `??` is a candidate; general `?` composition is excluded |
+| Contextual record literals | Agreed, including optional same-name field shorthand |
+| Callable values | Direct invocation agreed; retain `.call()` compatibility |
+| Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
+| Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
+| Multi-value matching and cleanup helper | Unselected; no new mechanism required by the latest cleanup example |
+| Optional access and collection-method updates | Unselected pending convincing real examples |
+
+The existing error-propagation proposal is
+[GI#274](https://github.com/sproates/panackelty/issues/274). Reuse its assessment;
+this discussion does not close it or authorise implementation.
+
+## Error propagation and recovery: design settled
+
+The owner accepted this binding and handler form as the settled design on
+2 December 2026. Implementation is not claimed or authorised by that decision.
+
+```text
+config <- read_config(path) or error {
+    // Handle error here.
+}
+```
+
+Earlier alternatives included `<=` and `as`. Discussion favoured `<-` for a
+name-first binding. The owner then explicitly chose the form above as the basis
+for exploration, then settled the behaviour described below. Parser details and
+implementation diagnostics still need specification without reopening that behaviour.
+
+The owner established these requirements during the discussion.
+
+- A handler may recover by supplying a fallback value, including a default
+  configuration. Requiring every handler to exit is too restrictive.
+- An operation whose successful value is unused should support `or` directly,
+  without introducing an unused binding.
+- Concise composition should allow missing inputs and invalid inputs to be
+  handled separately, together, selectively, or left to propagate.
+- Compact optional-access and fallback examples express the desired reduction in
+  boilerplate. Their exact punctuation and API names remain illustrative.
+
+## Explicit cleanup boundary
+
+The owner explicitly does not want a `finally` block. Do not introduce finally,
+automatic cleanup, deferred cleanup or exception-style unwinding under another
+name. Cleanup remains ordinary programmer-written code. Saving a Result with
+`=` allows cleanup to run before its outcome is inspected; checked extraction
+with `<-` may return early and must not silently arrange cleanup.
+
+## Settled error-handling rules
+
+The following rules form the settled Result-handling design.
+
+1. Evaluate the Result-producing expression once.
+2. On success, `<-` binds the unwrapped value.
+3. On failure, `or error { ... }` binds the error within the handler.
+4. A continuing handler supplies a value compatible with the successful value.
+   A handler may instead exit through an applicable control-flow operation.
+5. Omitting `or` from a `<-` binding propagates `Error(error)` from the enclosing
+   function. Ordinary lexical blocks do not intercept propagation. Inside an
+   anonymous function, the return boundary is that anonymous function.
+6. Propagation requires a compatible function return type. Error conversion is explicit code; there is no silent
+   stringification or widening of the function return type.
+7. Ordinary `=` retains the entire value, including a Result. Initially restrict
+   `<-` to Result; converting an Option into a meaningful Result is explicit.
+   Optional-value composition is designed separately; it does not silently add
+   new meanings to this Result binding.
+8. Handlers run only on failure; fallback expressions are lazy. Subsequent
+   statements run only after success or recovery. The operation is evaluated once.
+9. A bare Result expression statement acquires no automatic propagation semantics.
+   Discarding a successful payload is distinct from ignoring an entire Result.
+10. `or` has one handler meaning: recovery supplies a successful payload, while
+    explicit `return Error(...)` propagates or converts a failure. The earlier
+    suggestion that `or error => expression` implicitly converts and propagates
+    is withdrawn. If an arrow shorthand is added, it must retain block semantics.
+
+A fallback example illustrates requirement 4.
+
+```text
+config <- read_config(path) or error {
+    log(error)
+    default_config()
+}
+```
+
+A handler could choose between recovery and propagation.
+
+```text
+config <- read_config(path) or error {
+    if is_missing_file(error) {
+        default_config()
+    } else {
+        return Error(ConfigError(path, error))
+    }
+}
+```
+
+A handler which only logs needs a compatible result if execution continues to a
+binding. Implementation must check that every continuing branch supplies a compatible
+payload, and distinguish terminating branches correctly.
+
+## Handling an operation without binding its success value
+
+The owner identified the unnecessary `written` variable in the filesystem sketch
+and requested this form.
+
+```text
+await files.write(file, "remember the milk".encode_utf8()) or problem {
+    return Error("Writing the note failed: " + problem.render())
+}
+```
+
+This makes `or` useful independently of `<-`. For a Unit-producing operation,
+success continues to the next statement. Recovery can also supply Unit.
+
+The owner's latest decision on 1 December 2026 keeps one spelling for propagation
+when the successful value is not needed:
+
+```text
+await files.write(file, data) or return
+```
+
+The earlier proposal to also allow an underscore checked binding is withdrawn.
+Bind a name with `<-` when the successful value is needed; write the operation
+directly with `or return` when it is not. This decision does not change any
+existing wildcard syntax elsewhere in the language.
+
+Evaluate the operation exactly once. On Ok, discard only the successful payload
+and continue, including when that payload is not Unit. On Error, return
+Error(error) unchanged from the nearest enclosing function, including an
+anonymous function. Ordinary blocks and loops are not return boundaries.
+Propagation requires a compatible Result return type; this form introduces no
+conversion, cleanup, exceptions or automatic propagation for bare calls.
+
+```text
+data <- read_file(path)                  // Keep success; propagate failure.
+write_file(path, data) or return          // Discard success; propagate failure.
+result = write_file(path, data)           // Keep the whole Result for later handling.
+```
+
+Here `or return` is the specifically proposed unchanged-error propagation form;
+it is not the recovery block form with a missing return expression. Grammar,
+precedence and diagnostics still need design review. No general bare-return syntax
+or implicit handling of arbitrary value types follows from this decision.
+
+### Required propagation checks
+
+Test checked named bindings and statement-oriented propagation with Ok(Unit),
+Ok(non-Unit), Error, synchronous and awaited operations, nested blocks/loops,
+and nested callbacks. Verify one evaluation, no later effects after propagation,
+unchanged error payloads, compatible return checking and the nearest-function
+boundary. On success, named bindings retain the payload while `or return`
+discards it. Reject propagation from Unit/Void functions or incompatible Result
+error types with an actionable diagnostic. In pure functions retain ordinary
+effect checks. Neither form may schedule cleanup. Retaining a Result with = must
+continue into explicit cleanup on failure. These are proposed implementation
+tests, not claims that new syntax has been tested or implemented.
+
+## Complete examples and explicit cleanup
+
+The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md) fixes the inspected source
+baseline and contains the complete HTTP State closure service and temporary-note
+sketches. It preserves HTTP 503 handling, request-count order, explicit cleanup
+and both failure messages. Earlier sketches that changed the HTTP error policy
+or let cleanup replace an original failure are superseded for this comparison.
+
+The latest cleanup sketch uses the already agreed `or` handler with a saved
+Result. It proposes no new matching syntax or cleanup helper:
+
+```text
+result = await write_and_read(file)
+
+await files.remove_file(file) or cleanup {
+    result or original {
+        return Error(original + "\nCleanup also failed: " + cleanup.render())
+    }
+    return Error(cleanup.render())
+}
+
+result
+```
+
+Ordinary `=` preserves the operation's Result so removal runs after either Ok or
+Error. `result or original` inspects that saved value; it does not repeat the
+operation. Successful removal leaves the original Result unchanged. Failed
+removal returns its error, including the original error if both failed. This is
+a review sketch applying the settled rules, not a separately validated program.
+No cleanup is promised after cancellation, a runtime trap or process exit.
+
+## Missing and invalid input requirements
+
+The earlier question-mark sketches are superseded by the Option decision below.
+The user needs remain valid and do not require one general composition operator.
+
+| Intent | Missing argument | Invalid argument |
+| --- | --- | --- |
+| Separate handling | Its own recovery or diagnostic | Its own recovery or diagnostic |
+| Shared handling | A common fallback or handler | The same fallback or handler |
+| Handle missing only | Recover locally | Propagate explicitly |
+| Handle invalid only | Convert absence to a meaningful Result and propagate | Recover locally |
+| Handle neither locally | Convert absence to a meaningful Result and propagate | Propagate |
+
+Use ordinary Option/Result operations and functions. Absence is not implicitly an
+error; any translation must be explicit. Shared handling can preserve the cause
+when the programmer needs it.
+
+## Optional values: decision, 2 December 2026
+
+The owner agreed to exclude general `?` composition. Option represents presence
+or absence; Result represents success or failure. Do not introduce an operator
+that silently combines or translates these outcomes. The speculative
+`arguments.first() ? parse_port` form and special `or missing` / `or invalid`
+selectors are withdrawn. Handler names such as problem remain ordinary bindings.
+
+Keep `??` as a candidate shorthand for an Option default, not a general error
+fallback: use the Some payload, or lazily evaluate the fallback for None. It must
+not swallow a Result error. Exact typing and precedence remain to be specified.
+Optional method/field access is unselected; revisit it only with a convincing
+real example. No optional chaining or general composition feature is committed.
+
+The owner's concrete example expresses separate handling through ordinary calls:
+
+```text
+port <- parse_port(arguments.first() ?? "8082") or problem {
+    report(problem)
+    return Error(problem)
+}
+```
+
+Here parse_port and report are illustrative helpers, not claims about existing
+API names. The first argument is an Option; absence supplies "8082" before
+parsing. Parsing produces a Result; invalid input reaches the normal or handler,
+while success binds port. Propagation still requires a compatible enclosing
+return type. No new function-argument passing rules are introduced.
+
+The earlier five-way handling table remains a set of user needs, not a demand
+for one new operator. Meet those needs using explicit Option/Result handling,
+ordinary functions and the settled recovery design. No hidden conversion between
+the two types, catch boundary, special error label or automatic cleanup follows.
+
+## Contextual record literals: working design, 2 December 2026
+
+The owner accepted the working design: context supplies the named record type;
+the literal supplies its fields. An inline record literal can be passed directly
+to a function expecting that record, without repeating the constructor/type name.
+
+```text
+output <- process.run({
+    executable: executable,
+    arguments: [],
+    stdin: input,
+    working_directory: paths.current(),
+    environment: process.ExactEnvironment([]),
+    timeout: time.seconds(5),
+    output_limit: 64
+})
+```
+
+The expected Command type identifies the record. Field names and values must
+satisfy that type. This is contextual construction, not structural equivalence
+between separately declared records with the same fields. It applies where the
+expected record type is unambiguous, including typed function parameters,
+annotated bindings and nested record fields. Without an expected record type,
+require an annotation or explicit construction rather than searching for records
+with matching fields. Existing explicit record construction remains available.
+
+This does not automatically generalise to enums, arrays or every composite type.
+Detailed generic-context inference and block/literal parsing need specification.
+The owner subsequently agreed these details on 2 December 2026:
+
+- Optional field shorthand: `{ executable }` means
+  `{ executable: executable }`. The value is the ordinary in-scope binding of
+  that name, checked against the field type. It is not an implicit default or
+  a search for a suitable value. Explicit spelling remains available.
+- Reject missing, unknown and duplicate fields. Required fields must be supplied;
+  no field defaults are introduced by this decision.
+- Fields may be written in any order. Evaluate each supplied expression exactly
+  once, in written order, rather than record-declaration order.
+
+These are settled record-literal design rules; implementation remains pending.
+No language implementation is included in this decision.
+
+## Direct callable invocation: agreed design
+
+The owner agreed that function values can be invoked directly: next() rather
+than requiring next.call(). The callable's existing argument, result, purity
+and async checks remain unchanged; async invocation still requires await.
+This covers callable locals and parameters and expressions returning callables.
+The recommendation is to retain .call() for compatibility; removal is not part
+of this scope. Callable record-field versus owned-method name resolution remains
+an implementation design detail to specify explicitly before supporting ambiguous
+forms. No runtime lookup is implied by ordinary direct invocation.
+
+String-based invocation was raised only as thinking aloud. It is not selected
+work: no dollar-prefixed name resolution, arbitrary invoke-by-name, reflection
+or function registry feature is added to this programme.
+
+This records design agreement, not an implemented compiler capability.
+
+## Compound assignment: agreed design
+
+Compound assignment follows existing operator and assignment rules. It is not
+restricted to numeric addition: examples include +=, -=, *= and /= wherever the
+underlying operation and assignment are valid. String += is concatenation through
+the existing string + operation. The precise supported operator spellings should
+be enumerated from the existing operator set during implementation specification.
+
+The target must already be assignable and mutable. The result must fit its fixed
+type and guards; compound assignment adds no implicit rounding, coercion or guard
+bypass. For example, /= must not silently round a fractional result to fit an
+integer target. Evaluate the right operand once, and locate/read an assignment
+target once; preserve ordinary operand order and failure behaviour.
+
+Examples such as scores[next_index()] += 1 illustrate why target evaluation must
+not be duplicated. They do not approve indexed mutation, mutable record fields,
+new setter behaviour or any other new assignment target. Only existing legal
+assignment targets are included. Collection-method update shorthand remains a
+separate, unselected possibility; compound assignment does not add new operators.
+
+Acceptance should compare each supported form with its existing operation and
+assignment, including numeric and string cases, immutable targets, incompatible
+results, guards and failures. Implementation remains pending.
+
+## Increment and decrement: agreed design
+
+The owner agreed postfix statement-only ++ and -- for Nat and Int, including
+guarded forms wherever the equivalent assignment is valid.
+
+```text
+count++       // Equivalent to count += 1.
+remaining--   // Equivalent to remaining -= 1.
+```
+
+Both require an existing mutable assignment target and preserve the underlying
+arithmetic, type and guard checks. No wrapping, implicit conversion or bypass of
+bounds is introduced. Target evaluation follows compound assignment's once-only
+rule, without expanding the language's legal assignment targets.
+
+These operations have no expression value. Reject result = count++, send(++count)
+and other use inside expressions. Prefix ++count and --count are not included,
+even as standalone statements. Write count++ followed by send(count) to make
+ordering explicit. The design introduces no old-value/new-value return distinction.
+
+Acceptance covers Nat/Int and guarded cases, mutable versus immutable targets,
+decrement boundaries under existing rules, rejected expression and prefix forms,
+and equivalence to += 1 or -= 1. This is design agreement, not implementation.
+
+## Multi-value matching and cleanup helper: unselected
+
+The owner agreed to leave multi-value matching and a proposed combine_cleanup
+helper unselected. The operation/cleanup truth-table example was cumbersome and
+did not demonstrate enough benefit for either addition. Neither is a required
+implementation deliverable or an accepted API. Revisit only when actual recurring
+code establishes a clear need; do not invent examples to justify the syntax.
+
+The latest temporary-note sketch uses ordinary `or` handlers with a saved Result
+and preserves both failures. This decision does not add finally, automatic cleanup or new wildcard
+syntax. It is a scope decision, not delivered functionality or completion credit.
+
+## Callback annotations: agreed design principle
+
+The owner agreed to omit redundant callback annotations where existing context
+unambiguously determines the type. Explicit annotations remain available and
+must agree with the receiving signature. Retain them where they are necessary
+or useful to readers; do not guess ambiguous types from programmer intent.
+
+For example, a State[Nat] input supplies the type of current in:
+
+```text
+await state.update(requests, (current) => current + 1)
+```
+
+This uses existing contextual inference. Verify complete State and HTTP examples
+before editing them, including source/bytecode behaviour and diagnostics. It is
+not a claim that every annotation can be removed or approval for a broader type
+inference redesign. Design agreement does not count as completed example adoption.
+
+## Broader programme outline
+
+The assistant proposed these review areas. The owner requested a review of the
+entire ergonomics programme, while its detailed scope remains to be agreed.
+
+| Area | Candidate questions |
+| --- | --- |
+| Error handling | Propagation, recovery, error context and conversion |
+| Bindings and inference | Repeated annotations and readability |
+| Functions and callbacks | Declarations, anonymous functions, captures and returns |
+| Control flow and patterns | Conditionals, matching, destructuring and early exits |
+| Collections and iteration | Traversal, transformation, filtering and accumulation |
+| Types and construction | Records, enums, guarded values and updates |
+| Modules and methods | Imports, qualification, calls and generic arguments |
+| Effects and async | Visibility of purity, suspension and state changes |
+| Diagnostics and tooling | Discoverability and actionable compiler feedback |
+
+Programme weights, delivery slices and implementation estimates remain unset.
+
+## Complete-example review
+
+The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+apply the selected design to a fixed source baseline. They preserve the explicit
+cleanup policy and HTTP 503 behaviour, label the optional-default candidate and
+identify control-flow/inference checks needed before adoption. They are design
+review material, not executable examples or acceptance evidence.
+
+## Resume from here
+
+The records and latest cleanup/validate examples are consolidated. Next, specify
+the remaining grammar, typing and diagnostics against these examples; decide
+whether the Option-default candidate belongs in the selected scope.
+The callback-inference principle is agreed; example adoption remains unverified.
+Multi-value matching and the cleanup helper remain unselected. Agreed language
+changes remain design-only.
+The optional-value decision above supersedes the earlier general composition
+exploration. Preserve the settled error-handling design.
+
+Resolve these questions as the design develops.
+
+- Precedence and grouping of `<-`, `or`, `await`, calls and composed expressions.
+- Binding scope, shadowing, mutability and handler visibility.
+- Handler result typing, including fallbacks and terminating branches.
+- Option-default typing and laziness, preserving missing-input versus parse errors
+  without general composition or implicit conversion.
+- Error-type compatibility and explicit conversion diagnostics.
+- Grammar and lowering of named `<-` bindings and statement-oriented `or return`.
+- Nested function boundaries and interaction with async cancellation and effects.
+- Verify the recorded explicit cleanup policy across all four Result outcomes;
+  do not introduce finally or automatic cleanup.
+- Diagnostics, migration and validation requirements once a design is selected.
+
+This checkpoint records discussion evidence and the next design questions.
+Error propagation and recovery are settled at design level. Implementation
+approval remains separate. General question-mark composition is excluded; optional
+default shorthand remains a candidate, and optional access remains unselected.

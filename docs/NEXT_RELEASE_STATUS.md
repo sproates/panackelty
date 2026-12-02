@@ -59,6 +59,7 @@ unchanged. No implementation or setting change is claimed by this plan.
 
 The owner selected [RM#181](roadmap/records/syntax-improvement-programme.md)
 for programme design. The earlier nine-workstream and 100-point outline remains
-an unagreed proposal, with no implementation complete. Final syntax and release allocation remain
-unagreed; this planning addition does not silently expand alpha.17 scope.
+an unagreed proposal. Several design decisions are now settled and consolidated
+with examples; detailed grammar and implementation remain outstanding. Release
+allocation is undecided; this addition does not expand alpha.17 scope.
 The integration-branch release summary remains authoritative for delivered work.

@@ -159,7 +159,10 @@ compatibility. Preserve existing constructors and behaviour.
 
 <a id="rm-186"></a>
 
-Allow the agreed direct invocation form for callable values, for example next()
+The owner agreed direct invocation of callable values, with unchanged type and
+effect checks. String-based invocation was thinking aloud only and is excluded:
+no reflection or dynamic name-resolution feature is selected. Implementation
+has not started. Allow direct invocation for callable values, for example next()
 instead of next.call(), and await callback(...) for async callables. Cover locals,
 parameters, returned closures and callable record fields. Resolve collisions with
 namespace calls, owned methods and existing field access before implementation.
@@ -252,8 +255,9 @@ including design, excluding this scope-record PR and later release publication.
 This is a planning estimate, not a fixed batching rule. Keep proven compatible
 changes together and avoid full validation for each tiny spelling change.
 
-Next action: design direct function-value invocation under SX1/SX5 using the
-State counter. Contextual record literals and their field rules are now agreed.
+Next action: design concise updates under SX1/SX6, starting with numeric compound
+assignment. Direct callable invocation and contextual record-literal rules are
+agreed at design level.
 Retain the recorded Option/Result separation and the optional-default candidate.
 Retain the now-settled error binding/recovery design and explicit cleanup. No
 compiler implementation or release scope change is authorised by this record alone.

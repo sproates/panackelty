@@ -6,8 +6,8 @@ Discussion checkpoint, updated 2 December 2026.
 
 This record owns the current design decisions. The
 [implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-collects proposed precise rules and future acceptance cases. Its R1–R6
-recommendations require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+collects precise rules and future acceptance cases. R1 is now agreed; its R2–R6
+recommendations still require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
 delivery weights and release allocation remain outstanding.
@@ -827,10 +827,22 @@ cleanup policy and HTTP 503 behaviour, apply the agreed optional default and
 identify control-flow/inference checks needed before adoption. They are design
 review material, not executable examples or acceptance evidence.
 
+## Specification review: R1 agreed
+
+On 2 December 2026 the owner agreed the statement and grouping distinction:
+a single name before `<-` is a checked Result binding; a pattern followed by a
+success block is conditional matching with no automatic propagation. Conditional
+blocks and loops produce no expression value in this first version.
+
+Parenthesise an RHS with its own blocks to make the success-block boundary
+unambiguous. Ordinary call expressions need no extra parentheses. An `or` handler
+may start on the following line, like else. The implementation specification's
+R1 records the corresponding parser contract. Implementation remains pending.
+
 ## Resume from here
 
 The latest agreements and examples are consolidated with the programme. Review
-the implementation draft's R1–R6 recommendations, which address the grammar,
+the implementation draft's remaining R2–R6 recommendations, which address the grammar,
 typing and diagnostics questions below with concrete rules and acceptance cases.
 Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.

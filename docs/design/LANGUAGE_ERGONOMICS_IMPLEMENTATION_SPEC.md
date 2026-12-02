@@ -9,8 +9,8 @@ remain design sketches.
 ## Status and review boundary
 
 All agreed features are covered below. The operational rules turn those choices
-into a testable implementation contract. Recommendations R1–R6 resolve remaining
-interactions and need owner review before their dependent implementation starts.
+into a testable implementation contract. R1 was agreed on 2 December 2026;
+recommendations R2–R6 still need owner review before dependent implementation starts.
 They are not silently recorded as prior agreements. Compiler implementation,
 behavioural testing, delivery weights and release allocation remain outstanding.
 Formatting APIs are a separate design workstream and do not block syntax work.
@@ -41,7 +41,7 @@ continue
 return Expression
 ```
 
-**R1: Keep extraction and conditional pattern constructs statement-oriented.**
+**R1, agreed 2 December 2026: Keep extraction and conditional pattern constructs statement-oriented.**
 A lone name left of `<-` is a checked Result declaration, never reassignment or a
 catch-all conditional pattern. A nontrivial existing pattern plus a success block
 selects conditional matching. No `_ <-` form is introduced. Conditional blocks
@@ -333,7 +333,7 @@ required full product validation once each batch settles. Document implementatio
 availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
-Review R1–R6 as a concrete package. R5 contains two related callable-label limits;
+R1 is agreed; review the remaining R2–R6 recommendations in turn. R5 contains two related callable-label limits;
 R3 needs compiler feasibility evidence before implementation acceptance. After
 review, promote approved rules into the decision record and update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.

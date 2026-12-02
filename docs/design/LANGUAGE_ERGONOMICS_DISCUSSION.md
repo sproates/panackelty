@@ -20,6 +20,8 @@ delivery weights and release allocation remain outstanding.
 | Named function arguments | Agreed, including positional arguments before named ones |
 | Conditional pattern blocks | Agreed: `Pattern <- expression { ... } or { ... }`, with optional `or` and no implicit propagation |
 | Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
+| Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
+| Expression interpolation | Proposal awaiting discussion; current interpolation accepts local scalar names only |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -430,8 +432,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 ## Additional ergonomics topics
 
 Recorded at the owner's request on 2 December 2026. Record updates, destructuring, named
-function arguments, conditional pattern blocks and default parameters are now
-agreed at design level; multiline strings remain a proposal awaiting discussion.
+function arguments, conditional pattern blocks, default parameters and multiline
+strings are now agreed at design level. The owner subsequently requested discussion
+of expression interpolation; that extension remains a proposal.
 Implementation approval and validation remain separate. Proposal sketches add no
 delivery commitment or completion credit.
 
@@ -577,9 +580,10 @@ Passing None explicitly supplies that value; only omission selects a default.
 Detailed grammar and treatment of defaults in callable signatures remain
 specification work. Implementation and behavioural validation remain pending.
 
-### Proposal — multiline string ergonomics
+### Multiline strings: agreed design
 
-Support readable embedded text with predictable indentation handling.
+The owner agreed triple-quoted multiline strings with predictable indentation
+handling on 2 December 2026:
 
 ```text
 message = """
@@ -588,14 +592,38 @@ message = """
 """
 ```
 
-Review existing string capabilities and examples first. Specify indentation
-removal, leading and trailing newlines, interpolation, escaping and delimiter
-handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
+- Ignore the opening and closing delimiter lines.
+- Remove common indentation from nonblank content lines, preserving additional
+  indentation within the text.
+- Preserve internal line breaks and blank lines.
+- Add no automatic leading or trailing newline.
+- Retain ordinary string escapes and `${name}` interpolation.
+- Ordinary double quotes need no escaping inside the text; three consecutive
+  double quotes require an escape.
+
+The example produces two lines with no leading indentation or boundary newline.
+Detailed rules for tabs, whitespace-only lines and delimiter escaping remain
+specification work. Implementation and validation remain pending.
+
+### Proposal — expression interpolation
+
+The owner requested this additional discussion on 2 December 2026. The current
+specification restricts `${name}` to local scalar identifiers; fields, indexes,
+calls and other expressions must first be assigned to a local. The parser also
+explicitly rejects a closed placeholder containing anything but a local name.
+
+Consider allowing expressions inside `${...}`, including field access, arithmetic
+and calls returning an already supported scalar type. Selection and detailed
+semantics remain pending. Review evaluation order, once-only evaluation, effect
+and await rules, nested strings/braces, diagnostics and existing scalar formatting.
+Do not imply automatic rendering of records, Option or Result, or broaden string
+conversion as an incidental part of this proposal. Apply any selected extension
+consistently to ordinary and multiline strings.
 
 The owner chose to discuss these topics one by one. Record updates,
-destructuring, named arguments, conditional pattern blocks and default parameters
-are agreed. Multiline strings are the next discussion topic and need convincing
-examples before becoming agreed scope.
+destructuring, named arguments, conditional pattern blocks, default parameters
+and multiline strings are agreed. Expression interpolation is the next discussion
+topic; its scope and semantics remain to be agreed.
 
 ## Complete-example review
 

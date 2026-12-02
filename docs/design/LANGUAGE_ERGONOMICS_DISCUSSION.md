@@ -4,7 +4,10 @@ Discussion checkpoint, updated 2 December 2026.
 
 ## Purpose and decision state
 
-This record owns the current design decisions. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+This record owns the current design decisions. The
+[implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
+collects proposed precise rules and future acceptance cases. Its R1–R6
+recommendations require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
 delivery weights and release allocation remain outstanding.
@@ -13,8 +16,19 @@ delivery weights and release allocation remain outstanding.
 | --- | --- |
 | Result propagation and recovery | Agreed: `<-`, `or problem { ... }`, and unused-success `or return` |
 | Cleanup | Explicit ordinary code; no finally, deferred cleanup or exception unwinding |
-| Optional values | Option and Result stay separate; `??` is a candidate; general `?` composition is excluded |
+| Optional values | Lazy Option default `??` agreed; Option and Result stay separate; general `?` composition is excluded |
 | Contextual record literals | Agreed, including optional same-name field shorthand |
+| Record updates | Agreed: `{ ..config, port: 9090 }` creates a modified copy |
+| Record destructuring | Agreed in bindings, loops and function parameters: select fields and optionally rename bindings |
+| Named function arguments | Agreed, including positional arguments before named ones |
+| Conditional pattern blocks | Agreed: `Pattern <- expression { ... } or { ... }`, with optional `or` and no implicit propagation |
+| Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
+| Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
+| Expression interpolation | Agreed: expressions evaluated once, left to right, retaining scalar formatting and ordinary effect rules |
+| Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch; Result `or problem` binds the error payload |
+| Explicit string formatting | Ordinary functions returning text agreed in principle; concrete APIs and rounding rules remain to be designed |
+| Grouped imports | Existing `::{...}` support covers the suggestion; no new spelling selected |
+| Basic early exits | Agreed: `break` exits the nearest loop, `continue` advances it, `return value` exits the nearest function |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -225,9 +239,24 @@ that silently combines or translates these outcomes. The speculative
 `arguments.first() ? parse_port` form and special `or missing` / `or invalid`
 selectors are withdrawn. Handler names such as problem remain ordinary bindings.
 
-Keep `??` as a candidate shorthand for an Option default, not a general error
-fallback: use the Some payload, or lazily evaluate the fallback for None. It must
-not swallow a Result error. Exact typing and precedence remain to be specified.
+The owner agreed to include `??` on 2 December 2026 after reviewing its overlap
+with `value_or`. It supplies an Option default. For Some, return the payload;
+for None, evaluate and return the fallback. Evaluate the Option expression once
+and evaluate the fallback only for None. The fallback must have a compatible
+payload type. It must not swallow a Result error or implicitly convert between
+Option and Result. Existing `value_or` remains available.
+
+```text
+value = optional_value ?? fallback
+```
+
+This is convenience syntax with lazy evaluation. Equivalence to a `value_or`
+call depends on that method's argument evaluation rules; an eagerly evaluated
+fallback can have different side effects and costs. Check the existing API
+before describing the two forms as operationally identical. Precedence,
+association, chained defaults and nested-Option typing remain specification
+work. Inclusion of `??` is settled; implementation and validation remain pending.
+
 Optional method/field access is unselected; revisit it only with a convincing
 real example. No optional chaining or general composition feature is committed.
 
@@ -407,19 +436,403 @@ entire ergonomics programme, while its detailed scope remains to be agreed.
 
 Programme weights, delivery slices and implementation estimates remain unset.
 
+## Additional ergonomics topics
+
+Recorded at the owner's request on 2 December 2026. Record updates, destructuring, named
+function arguments, conditional pattern blocks, default parameters and multiline
+strings are now agreed at design level. The owner subsequently requested discussion
+of expression interpolation, which is now also agreed at design level.
+Implementation approval and validation remain separate. Proposal sketches add no
+delivery commitment or completion credit.
+
+### Record updates: agreed design
+
+The owner agreed the following spelling and behaviour on 2 December 2026:
+
+```text
+updated = { ..config, port: 9090 }
+```
+
+Create a modified copy, retaining every field not explicitly replaced. The base
+value remains unchanged, and the result has the same named record type as the
+base. Unlike construction without context, the base supplies the record type.
+
+- Replace only existing fields, using values of the correct types.
+- Reject duplicate field replacements.
+- Evaluate the base once, then replacement expressions once in written order.
+- The complete resulting value must satisfy any guards on its type.
+
+This complements the agreed contextual record literals. It does not introduce
+in-place field mutation or structural equivalence between named record types.
+Detailed grammar and guard-checking diagnostics remain specification work;
+implementation and behavioural validation remain pending.
+
+### Destructuring bindings: agreed design
+
+The owner agreed extracting several record fields in one declaration, optionally
+renaming bindings, on 2 December 2026:
+
+```text
+{ host, port } = config
+{ host: upstream_host, port: upstream_port } = upstream
+```
+
+Select only the fields needed; other fields may be left unmentioned. In the
+renaming form, the name before the colon identifies the field and the name after
+it declares the local binding. Evaluate the source expression once and check
+selected field names against its record type. Each new binding has the field's
+type and follows ordinary binding scope, shadowing and immutability rules.
+Reading fields this way does not change the source record.
+
+Nested destructuring and explicit mutable-binding forms remain unspecified;
+this agreement does not select additional pattern forms. Detailed grammar and
+diagnostics remain specification work. Implementation and validation are pending.
+
+### Named function arguments: agreed design
+
+The owner agreed the following call syntax and rules on 2 December 2026:
+
+```text
+connect(host: address, port: 8082, timeout: time.seconds(5))
+```
+
+Ordinary positional calls remain available. Positional arguments may precede
+named arguments, but may not follow them:
+
+```text
+connect(address, port: 8082, timeout: time.seconds(5))
+```
+
+Named arguments may appear in any order. Evaluate argument expressions exactly
+once in written order, even when that differs from parameter declaration order.
+Reject unknown names, missing required arguments and supplying the same parameter
+more than once, including through a positional argument and a named argument.
+Existing argument type and effect checks continue to apply.
+
+Parameter names become part of the public calling contract: renaming a parameter
+can break callers using its name. This supplies individual function parameters;
+it does not construct a contextual record literal. Detailed grammar and callable
+signature treatment remain specification work. Default parameter values are a
+separate proposal below. Implementation and validation remain pending.
+
+### Conditional pattern blocks: agreed design
+
+The owner proposed and agreed this spelling on 2 December 2026:
+
+```text
+Some(user) <- find_user(id) {
+    greet(user)
+} or {
+    report("User not found.")
+}
+```
+
+Evaluate the expression once. If the value matches the explicit pattern, run the
+success block with extracted bindings available only inside that block. Otherwise,
+run the optional `or` block. If `or` is absent, a mismatch skips the success block
+and continues. Neither outcome implicitly propagates an error or converts a value.
+Existing match-pattern type checks apply; no new pattern forms are introduced.
+
+The explicit success block distinguishes conditional matching from a checked
+Result binding:
+
+```text
+user <- load_user(id)          // Bind Ok; propagate Error unless handled.
+
+Some(user) <- find_user(id) {  // Match conditionally; no implicit propagation.
+    greet(user)
+}
+```
+
+Here `or` handles unsuccessful extraction: a pattern mismatch in the conditional
+form, or an Error in the existing Result-handling design. A bare conditional
+`or { ... }` does not implicitly bind the unmatched value. For an Ok Result
+pattern, the agreed `or problem { ... }` form binds the Error payload, as detailed
+in the conditional-loop section below. The earlier
+`if Pattern = expression` and `if Pattern <- expression` sketches are superseded;
+no separate if-pattern form is selected.
+
+Precise grammar, disambiguation of the success block, branch typing and whether
+the construct can produce an expression value remain specification work. The
+agreement covers the shown conditional execution form. Implementation and
+behavioural validation remain pending.
+
+### Default parameter values: agreed design
+
+The owner agreed default parameter values on 2 December 2026. Allow common calls
+to omit an argument while permitting explicit overrides.
+
+```text
+async fetch(url: Str, limit: Nat = 65536) {
+    ...
+}
+```
+
+The declaration above is a sketch. Calls can omit the defaulted argument or
+supply it explicitly:
+
+```text
+await fetch(url)
+await fetch(url, limit: 4096)
+```
+
+- Required parameters precede parameters with defaults.
+- Evaluate a default only when its argument is omitted, once per call.
+- Defaults may refer to earlier parameters.
+- Evaluate supplied arguments in written order, then missing defaults in
+  parameter declaration order.
+- Initially require default expressions to be pure. I/O and suspension remain
+  explicit in the function body.
+- Apply ordinary parameter type and guard checks.
+
+Passing None explicitly supplies that value; only omission selects a default.
+Detailed grammar and treatment of defaults in callable signatures remain
+specification work. Implementation and behavioural validation remain pending.
+
+### Multiline strings: agreed design
+
+The owner agreed triple-quoted multiline strings with predictable indentation
+handling on 2 December 2026:
+
+```text
+message = """
+    Cannot load configuration.
+    Check the path and try again.
+"""
+```
+
+- Ignore the opening and closing delimiter lines.
+- Remove common indentation from nonblank content lines, preserving additional
+  indentation within the text.
+- Preserve internal line breaks and blank lines.
+- Add no automatic leading or trailing newline.
+- Retain ordinary string escapes and `${name}` interpolation.
+- Ordinary double quotes need no escaping inside the text; three consecutive
+  double quotes require an escape.
+
+The example produces two lines with no leading indentation or boundary newline.
+Detailed rules for tabs, whitespace-only lines and delimiter escaping remain
+specification work. Implementation and validation remain pending.
+
+### Expression interpolation: agreed design
+
+The owner requested this additional discussion on 2 December 2026. The current
+specification restricts `${name}` to local scalar identifiers; fields, indexes,
+calls and other expressions must first be assigned to a local. The parser also
+explicitly rejects a closed placeholder containing anything but a local name.
+
+The owner agreed expression interpolation on 2 December 2026:
+
+```text
+"Listening on ${config.host}:${config.port}"
+"Next attempt: ${attempts + 1}"
+"Received ${data.len()} bytes"
+"Cannot save: ${problem.render()}"
+```
+
+Allow expressions inside `${...}`, including field access, arithmetic and calls.
+Evaluate each expression exactly once, from left to right. Retain the existing
+supported scalar types and their formatting. Ordinary type and effect rules
+apply; interpolation grants no additional permissions or implicit await.
+Use the same behaviour in ordinary and multiline strings.
+
+Records, Option and Result still require explicit conversion to suitable text;
+this change does not introduce automatic rendering or broaden scalar conversion.
+Precise parsing of nested strings/braces, source locations and diagnostics remain
+specification work. Implementation and behavioural validation remain pending.
+Acceptance must cover evaluation order and counts, existing scalar formatting,
+ordinary effect restrictions, nested expressions and rejected non-scalar values.
+
+The owner has discussed all six additional topics and expression interpolation.
+Record updates, destructuring, named arguments, conditional pattern blocks,
+default parameters, multiline strings and expression interpolation are agreed
+at design level. This does not claim implementation or completed acceptance.
+
+## Further ergonomics review
+
+### Record destructuring in loops and parameters: agreed design
+
+The owner agreed this extension on 2 December 2026. Apply the existing record
+binding rules in loop bindings and function parameters:
+
+```text
+for { name, enabled } in services {
+    if enabled {
+        start(name)
+    }
+}
+
+describe({ name, port }: Service): Str {
+    "${name}:${port}"
+}
+
+describe(service)
+```
+
+The examples illustrate syntax, not existing Service or start APIs. Each loop
+iteration extracts the selected fields from its item, with bindings scoped to
+that iteration. A destructured function parameter still receives one record
+argument; its annotation identifies the record type. Extract fields from the
+supplied value without re-evaluating the argument expression.
+
+Fields may be omitted and local bindings renamed using the agreed record
+binding rules. Preserve ordinary type, scope and immutability rules. This covers
+record destructuring that cannot fail, not conditional variant patterns such as
+Some(...). Mismatching variants require explicitly conditional behaviour.
+
+Exact grammar, diagnostics and the interaction between destructured parameters
+and named-call parameter names remain specification work. Implementation and
+validation remain pending; no callback-specific syntax or new patterns are
+selected incidentally.
+
+### Conditional pattern loops: agreed design
+
+The owner agreed conditional pattern loops and their optional plain `or` block
+on 2 December 2026:
+
+```text
+while Some(item) <- iterator.next() {
+    process(item)
+} or {
+    report("No more items.")
+}
+```
+
+The helper calls are illustrative. Evaluate the condition expression once before
+each iteration. On a match, bind extracted values inside that iteration and run
+the body. On a mismatch, finish the loop. With no `or` block, continue after the
+loop. With `or`, execute that block exactly once for the terminating mismatch,
+including when the first condition evaluation does not match.
+
+Do not execute `or` after an explicit break, function return or another early
+exit. It handles pattern mismatch, not loop completion by every possible path;
+it is not finally, deferred cleanup or exception unwinding. The basic early-exit
+rules below now settle break and continue. Successful pattern bindings are
+unavailable in the mismatch block.
+
+No implicit propagation or conversion occurs. In particular, `while Ok(item) <-
+next_item() { ... }` stops on Error; it does not report or propagate that error.
+The ordinary pattern and effect checks still apply.
+
+The owner subsequently agreed consistent Result handling for both conditional
+blocks and loops on 2 December 2026:
+
+```text
+while Ok(item) <- next_item() {
+    process(item)
+} or problem {
+    report(problem)
+}
+
+Ok(user) <- load_user(id) {
+    greet(user)
+} or problem {
+    report(problem)
+}
+```
+
+For these Result forms, `problem` is an ordinary user-chosen binding for the
+Error payload, with the same meaning as in checked Result bindings. It is not
+the whole unmatched Result and is scoped to the handler. The loop handler runs
+once on the terminating Error, not after an explicit exit. Reporting or
+propagation remains explicit programmer-written code.
+
+For `Some(item)`, None has no payload; use plain `or { ... }`. More complicated
+patterns and alternative cases retain explicit match. The proposed requirement
+to write `or Error(problem)` is withdrawn, as is generic unmatched-value binding.
+This agreement does not make an Ok value failing a more restrictive nested
+pattern into an Error or introduce new pattern forms.
+
+Grammar, diagnostics and behavioural acceptance remain outstanding. Future tests
+must cover first-attempt mismatch, multiple successful iterations, one evaluation
+per condition attempt, one mismatch-handler execution, binding scope and handler
+suppression on explicit exits. Implementation remains pending.
+
+### Basic early exits: agreed design
+
+The owner accepted the familiar early-exit forms as part of this ergonomics
+programme on 2 December 2026:
+
+```text
+break         // Exit the nearest loop.
+continue      // Start the next iteration of the nearest loop.
+return value  // Exit the nearest function or callback.
+```
+
+These extend the function-return behaviour already agreed for Result handling.
+A loop exit targets the nearest enclosing loop within the current function;
+it does not cross a function or callback boundary. For conditional pattern loops:
+
+- Break exits the loop without executing its `or` block.
+- Continue evaluates the condition again. If it then fails to match, execute
+  the optional `or` block according to the ordinary mismatch rules.
+- Return exits the nearest function or callback without executing loop `or`
+  blocks on the way out.
+- None of these operations schedules cleanup or unwinding.
+
+Existing explicit cleanup must remain visible in the program. Labelled exits
+from nested loops and value-producing loops are separate, unselected choices.
+This agreement does not select an additional bare-return spelling or change
+`operation() or return`, the separately agreed Result propagation form.
+
+Precise grammar, return-type checking, diagnostics for loop exits outside loops
+and control-flow validation remain specification work. Acceptance must cover
+nested loops and callbacks, skipped later effects, continue followed by mismatch,
+and suppression of mismatch handlers on break/return. Design agreement does not
+claim compiler implementation or completed behavioural validation.
+
+### Grouped imports: existing capability
+
+Review confirmed grouped selective imports already exist and are used by the
+compiler, for example in src/compiler/path_support.panack:
+
+```text
+import stdlib/compiler_paths::{join, suffix, parent}
+```
+
+The parser accepts `::{...}` selectors. The earlier suggestion adds no demonstrated
+capability gap; no additional import spelling or implementation work is selected.
+
+### Explicit string formatting: agreed direction
+
+The owner agreed ordinary formatting functions returning text on 2 December 2026,
+using the same functions inside interpolation or independently:
+
+```text
+"Elapsed: ${format_decimal(seconds, places: 2)} seconds"
+```
+
+`format_decimal` is an illustrative API name, not an existing or final signature.
+The named argument uses the agreed proposed call syntax. Any rounding affects
+only the displayed text, not the original numeric value. This direction avoids
+introducing a separate interpolation formatting mini-language.
+
+The earlier `.dec(2)` sketch was not an existing API. Existing `.dec()` converts
+a rational to its exact finite decimal representation; it does not choose a
+number of displayed decimal places. Preserve that conversion contract.
+
+Concrete API placement and naming, accepted numeric types, rounding and tie rules,
+trailing zeros, invalid precision handling and output limits remain design work.
+Padding and alignment need real examples before expanding scope. Agreement on the
+ordinary-function direction is not implementation approval or validated behaviour.
+
+Result error-payload access is also settled consistently for conditional blocks
+and loops; more complicated alternative matching remains explicit match.
+
 ## Complete-example review
 
 The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 apply the selected design to a fixed source baseline. They preserve the explicit
-cleanup policy and HTTP 503 behaviour, label the optional-default candidate and
+cleanup policy and HTTP 503 behaviour, apply the agreed optional default and
 identify control-flow/inference checks needed before adoption. They are design
 review material, not executable examples or acceptance evidence.
 
 ## Resume from here
 
-The records and latest cleanup/validate examples are consolidated. Next, specify
-the remaining grammar, typing and diagnostics against these examples; decide
-whether the Option-default candidate belongs in the selected scope.
+The latest agreements and examples are consolidated with the programme. Review
+the implementation draft's R1–R6 recommendations, which address the grammar,
+typing and diagnostics questions below with concrete rules and acceptance cases.
+Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.
 Multi-value matching and the cleanup helper remain unselected. Agreed language
 changes remain design-only.
@@ -443,4 +856,4 @@ Resolve these questions as the design develops.
 This checkpoint records discussion evidence and the next design questions.
 Error propagation and recovery are settled at design level. Implementation
 approval remains separate. General question-mark composition is excluded; optional
-default shorthand remains a candidate, and optional access remains unselected.
+default shorthand is agreed, and optional access remains unselected.

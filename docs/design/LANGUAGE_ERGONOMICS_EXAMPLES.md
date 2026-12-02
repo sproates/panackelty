@@ -2,7 +2,9 @@
 
 Design review, 2 December 2026. These are proposed source forms, not executable
 examples or delivered syntax. The [discussion record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
-owns the decisions. Implementation and behavioural acceptance remain outstanding.
+owns the decisions. The [implementation draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
+defines proposed operational rules and acceptance cases ER01–ER14. Its review
+recommendations remain pending; implementation and behavioural acceptance are outstanding.
 
 The baseline is core next commit `f2926930359794de69ac244233fc19db41affc42`:
 [HTTP State closure service](https://github.com/sproates/panackelty/blob/f2926930359794de69ac244233fc19db41affc42/examples/network/http_state_closure/src/main.panack)
@@ -66,12 +68,12 @@ async main(): Unit {
 - Success still sends the original response. The source uses as_seconds(), not
   the decimal formatting in a later article version; this sketch preserves the
   inspected source rather than silently changing its output.
-- The proposed ?? handles only an absent first argument. parse_nat is the existing
+- The agreed lazy ?? handles only an absent first argument. parse_nat is the existing
   method. This does not add a checked parse API or new recovery for invalid input;
   it retains the original method's behaviour. The missing-input default now parses
-  the constant "8082" instead of using a numeric literal directly. If ?? remains
-  unselected, arguments.first().value_or("8082").parse_nat() is the existing-API
-  alternative. The parentheses make the receiver unambiguous.
+  the constant "8082" instead of using a numeric literal directly. The existing-API
+  alternative is arguments.first().value_or("8082").parse_nat(); the literal
+  fallback makes any eagerness difference immaterial in this example. The parentheses make the receiver unambiguous.
 - State and route signatures supply callback parameter types. The handler's Result
   return annotation is retained for readability. Removing these parameter
   annotations must be compiled and checked when adopting the example; this prose

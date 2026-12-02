@@ -6,28 +6,33 @@
 The owner requested one programme covering the error-handling, optional-value
 and other ergonomic examples discussed after the engineering-quality work.
 This programme links the
-[current design decisions](../../design/LANGUAGE_ERGONOMICS_DISCUSSION.md) and
+[current design decisions](../../design/LANGUAGE_ERGONOMICS_DISCUSSION.md),
+[implementation specification draft](../../design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md) and
 [complete examples and validation sketches](../../design/LANGUAGE_ERGONOMICS_EXAMPLES.md)
 in one review package. The design record owns semantics; this record owns
 programme scope and future acceptance. Neither claims implemented syntax.
 
-| Area | Design status |
-| --- | --- |
-| Result extraction, propagation and recovery | Agreed, including unused-success `or return` |
-| Contextual record literals and field shorthand | Agreed |
-| Direct callable invocation | Agreed |
-| Compound assignment and statement-only Nat/Int increment/decrement | Agreed |
-| Existing callback inference | Principle agreed; example adoption unverified |
-| Option default `??` | Candidate; Option/Result separation agreed |
-| Multi-value matching, cleanup helper, optional access, collection-method updates | Unselected |
-| General `?` composition, finally and automatic cleanup | Excluded |
+| Area | Design status | Remaining work |
+| --- | --- | --- |
+| Result extraction, propagation and recovery | Agreed, including unused-success or return | Detailed specification review and implementation |
+| Conditional pattern blocks/loops and early exits | Agreed, including Result error handlers | R1/R3 review, control-flow implementation and acceptance |
+| Lazy Option default ?? | Agreed | R2 grouping review and implementation |
+| Contextual record literals, updates and destructuring | Agreed, including loops/parameters | R4/R5a review, grammar and implementation |
+| Direct calls, named arguments and pure defaults | Agreed | R5 callable-label review and implementation |
+| Compound assignment and statement-only Nat/Int updates | Agreed | Operator inventory, implementation and acceptance |
+| Multiline strings and expression interpolation | Agreed | R6 whitespace review, lexer/parser work and acceptance |
+| Existing callback inference | Principle agreed | Verify and adopt complete examples |
+| Explicit formatting functions | Direction agreed | Separate API/rounding design; not a syntax blocker |
+| Grouped imports | Existing capability confirmed | No new syntax selected |
+| Multi-value matching, cleanup helper, optional access, collection-method updates | Unselected | No implementation commitment |
+| General ? composition, finally and automatic cleanup | Excluded | Preserve exclusion |
 
-HTTP and temporary-note sketches are recorded, including explicit `or` cleanup
-that preserves both failures. Guarded-value validation now illustrates error
-conversion, recovery and unchanged propagation. These are review material, not
-compiler acceptance evidence. Grammar, detailed typing and diagnostics remain to
-be specified. Implementation has not started; release allocation, delivery slices,
-weights and estimates remain unagreed.
+The latest agreements are consolidated in this PR. The implementation draft
+contains six explicit review recommendations and acceptance cases ER01–ER14,
+including rejected programs and cross-feature checks. It is review-ready, not an
+approved implementation contract. HTTP, temporary-note and validate sketches
+remain design material, not compiled acceptance evidence. No implementation has
+started. Release allocation, delivery weights and estimates remain unagreed.
 
 ## Outcome and boundaries
 
@@ -40,9 +45,9 @@ conversion or silently widened return types are included.
 `<-` is the agreed checked-binding direction, replacing the earlier `<=`
 sketch. `or` handlers may recover with a compatible value or explicitly exit.
 Use `operation() or return` for unused-success propagation. The earlier
-underscore checked-binding alternative is withdrawn. Optional defaults remain a
-candidate; optional access is unselected. The design table above replaces the
-earlier assumption that every suggested spelling was still awaiting a decision.
+underscore checked-binding alternative is withdrawn. Lazy Option defaults are
+agreed; optional access remains unselected. The design table above and linked
+specification supersede the earlier proposal's scope assumptions.
 
 The programme extends the assessment in RM#129/GI#274. Reuse that issue for error
 propagation; do not create a duplicate. No new programme issue has been created.
@@ -119,9 +124,10 @@ Planning alone is not SX1 acceptance; the decisions and review must be complete.
 
 Implement the agreed checked binding, unchanged-error propagation, explicit error
 conversion and local failure handling, including the required function return.
-Broader break/continue and pattern-based loop additions remain unselected. Any
-future loop proposal must use the actual console-input Result[Option[Bytes],Error]
-contract rather than assuming it returns only Option.
+Basic break/continue and conditional pattern loops are now agreed, including
+optional mismatch handling and Result error-payload bindings. Use the actual
+console-input Result[Option[Bytes],Error] contract; do not assume Option alone.
+Specification sections 1–3 define the proposed lowering and completion rules.
 
 Remove artificial finished/failed flags where direct control flow expresses the
 same behaviour. Keep real state, counters and cleanup decisions. This covers the
@@ -139,7 +145,8 @@ request. Its startup/listen failures must still report and exit as before.
 
 The owner excluded general question-mark composition on 2 December 2026.
 Keep Option and Result distinct; do not silently combine or translate failures.
-Assess `??` only as lazy defaulting for None, not as suppression of Result errors.
+The owner agreed `??` as lazy defaulting for None, not suppression of Result errors.
+Review right-associative grouping in specification R2; inclusion is settled.
 Optional method/field access remains unselected pending a convincing real case.
 The earlier chaining proposal is superseded, not an implementation commitment.
 
@@ -166,15 +173,22 @@ fields. The owner agreed optional same-name field shorthand, rejection of
 missing/unknown/duplicate fields, and exactly-once evaluation in written order
 on 2 December 2026. Field order may differ from declaration order. Shorthand
 requires an ordinary in-scope binding with the correct type. Ordinary
-named function arguments are a design option, not an automatic expansion of this
-record-construction deliverable. Do not silently introduce field defaults.
+named function arguments are now separately agreed; do not confuse individual
+parameter labels with constructing a record value. Do not silently introduce field defaults.
 
 Acceptance: the seven Command fields are readable at the call site; duplicate,
 missing and unknown fields are diagnosed; generic/nominal typing is preserved.
-Specify source-order evaluation, mixing with positional arguments and field-name
+Specify source-order evaluation, interaction with contextual calls and field-name
 compatibility. Preserve existing constructors and behaviour.
 
+Record updates and record destructuring are also agreed. Updates retain the base
+value's named type and preserve invariants; review R4's proof/explicit-validation
+boundary. Destructuring selects fields in bindings, loops and typed parameters.
+Review R5a before offering named calls to destructured parameters. Acceptance
+includes evaluation once, field typing, source immutability and binding scope.
+
 ## SX5: Direct callable invocation
+
 
 <a id="rm-186"></a>
 
@@ -190,7 +204,15 @@ Acceptance: identical arguments, effects, captures, return values and evaluation
 counts; generic and invalid-call diagnostics remain useful. Retain .call unless
 an explicit compatibility decision says otherwise.
 
+Named arguments and default parameters are now included in the call-design work.
+Keep positional arguments before named ones; supplied expressions evaluate in
+written order. Missing pure defaults evaluate lazily in declaration order and may
+reference earlier parameters. R5b proposes retaining full positional callable-value
+signatures while statically resolved declarations retain labels/defaults. This
+recommendation still needs owner review; it is not a previously agreed restriction.
+
 ## SX6: Concise updates
+
 
 <a id="rm-187"></a>
 
@@ -247,7 +269,22 @@ examples explaining when annotations are required. Prefer example-only edits to
 compiler changes. Reuse existing map/reduce and value_or APIs where they already
 express the desired operation clearly.
 
+## Additional selected string work
+
+Multiline strings and expression interpolation are agreed additions after the
+historical nine-stage proposal. They are explicit implementation scope, not hidden
+inside documentation adoption or represented by invented progress weights. Triple
+quotes remove common indentation; expressions interpolate once left to right with
+existing scalar formatting and normal effect rules. Review R6's detailed whitespace
+contract. Acceptance is ER12–ER13, including nested parsing, escapes and source spans.
+
+Ordinary formatting functions are a separate API design workstream. Names, numeric
+rounding, precision limits and output contracts remain open. Existing grouped
+selective imports need no implementation change. Neither workstream blocks the
+selected syntax contract.
+
 ## SX9: Adoption and programme acceptance
+
 
 <a id="rm-190"></a>
 
@@ -273,19 +310,24 @@ Acceptance: all selected outcomes are integrated and validated, old programs
 retain their contracts, documentation accurately states version availability, and
 any remaining release/publication dependency is visible rather than called done.
 
-## Remaining design work and delivery planning
+## Remaining review and delivery planning
 
-Consolidation is complete: the decision record, programme and latest examples
-are included together. Next, specify precedence and grammar, handler branch
-checking and non-returning calls, binding scope, error compatibility, record
-inference and callable-field resolution. Decide whether to select `??`; do not
-reopen settled Result behaviour or add a replacement cleanup mechanism.
+Consolidation and the specification drafting pass are complete. Review concrete
+recommendations R1–R6 before dependent implementation: statement/brace boundaries,
+Option precedence, non-returning calls, guarded updates, parameter/callable labels
+and multiline whitespace. ER01–ER14 define future acceptance; no compiler tests
+for proposed syntax are claimed to have passed. Existing agreed behaviour remains
+intact, including no finally or automatic cleanup.
 
-The earlier ordering and 6–9 PR estimate were unagreed planning suggestions.
-Choose delivery batches after the semantic contract and selected scope are
-reviewed. Keep compatible changes together, with focused development checks and
-one full validation cycle per settled product batch. Do not assign an overall
-completion percentage from the historical 100-point proposal.
+The draft groups implementation into control flow/Results, records/calls/Option,
+strings/local updates, and final adoption/acceptance. These are suggested substantial
+batches, not approved PR counts or release allocation. Preserve focused development
+checks and one full validation cycle per settled product batch.
 
-No compiler implementation, release allocation or publication is authorised by
-this record alone. Adoption and behavioural validation remain outstanding.
+The earlier ordering, weights and 6–9 PR estimate were unagreed suggestions and
+predate the expanded selected design. Keep them historical; do not report a
+completion percentage or silently turn them into a current denominator. A selected
+delivery baseline must be reviewed after the implementation contract.
+
+No compiler implementation or main merge is authorised by this planning record.
+Formatting API design, implementation and behavioural acceptance remain outstanding.

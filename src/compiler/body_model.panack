@@ -79,7 +79,9 @@ pub record BodyContext {
   owner: DeclarationIdentity,
   parameters: [Str],
   facts: Map[Str, Bounds],
-  retain_guard_conversions: Bool
+  retain_guard_conversions: Bool,
+  return_type: Option[SignatureType],
+  loop_depth: Nat
 }
 
 pub record BodyResult {

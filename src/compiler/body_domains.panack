@@ -969,7 +969,9 @@ pub pure body_context_with_facts(context: BodyContext, facts: Map[Str, Bounds]):
     context.owner,
     context.parameters,
     facts,
-    context.retain_guard_conversions
+    context.retain_guard_conversions,
+    context.return_type,
+    context.loop_depth
   )
 }
 

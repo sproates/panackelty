@@ -27,6 +27,12 @@ preserves detailed test and integration evidence.
 
 ## Alpha.17 scope
 
+The [first ergonomics implementation batch](roadmap/records/result-control-flow-implementation.md)
+is delivered to `next` when [PR #780](https://github.com/sproates/panackelty/pull/780)
+merges: checked Result handling, conditional patterns and loops, early exits
+and explicit-cleanup acceptance. Its release allocation remains
+unagreed; it is not an additional alpha.17 commitment.
+
 All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
 Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;
 GI#169 Tiny build tool; GI#138/GI#310 Tested guides and examples; GI#170 Inference

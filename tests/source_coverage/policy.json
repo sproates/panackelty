@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Keep extracted body-checker modules within measured source coverage.",
-    "basis": "Audited all 111 measured files against the accepted 107-file baseline. The four new owners and module_bodies retain the same six record declarations; other changes are import declarations and relocated positions. Every unrelated file and exclusion is unchanged. Compiler and VM hashes match the candidate. Four final EOF-only formatting changes were separately verified to preserve every measured site and the exact compiler artifact; the retained local candidate keeps its original source hashes. All 79 assertion sessions and 122 executions passed.",
-    "scopeChange": "Expand measured paths from 107 to 111 to follow moved code; preserve all 79 sessions and 122 executions. No coverage threshold or executable exclusion is introduced."
+    "reason": "Include Result control-flow completion analysis in measured compiler scope.",
+    "basis": "Compared all 112 measured files with the accepted 111-file inventory. The new completion module adds six import exclusions; module_bodies and module_summaries each add one import. Other differences are an expanded parser import and shifted declaration positions. Existing record and enum exclusions are unchanged; no executable exclusion is introduced. The complete assertion corpus passed before this inventory review.",
+    "scopeChange": "Expand measured paths from 111 to 112; preserve all 79 assertion sessions and 122 executions. No coverage threshold or executable exclusion is introduced."
   },
-  "manifestHash": "06ac9e5f515868752c55a93c8ff98d91843527c52a46cc6c889bcbb0b652646d",
-  "exclusionHash": "57bcef4605011c647b7f44107ac66c96296f033f7b4d320f0cc6d4cff3f63217"
+  "manifestHash": "2472549596d6c5fc9ef8bbbc411686db7df6ae07502d3070df6e4643ed80f69d",
+  "exclusionHash": "10570f228eff18ad25bd940f609efa69e511af1064a61b36c1dfaaca8f0eacdc"
 }

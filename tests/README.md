@@ -462,8 +462,17 @@ Each test-only functional case has its own directory under
 `tests/functional/cases` containing `main.panack` and `expected.stdout`. Supporting
 modules live beside `main.panack`. A case may use `source.path` instead of `main.panack`
 to test a program elsewhere in the repository. The harness discovers these
-directories automatically, so adding a case does not require harness changes.
+directories automatically, then selects the cases listed in `runner/main.panack`.
+When adding a case, update that list and count, the `runner_smoke` transcript
+expectations, and the counts exercised by `fixture_inventory_test.sh`.
 The Panackelty functional runner currently executes cases sequentially.
+
+The control-flow fixtures cover checked Result handling, conditional extraction,
+loop exits, callback-local returns, explicit cleanup and imported async process
+exit. `tests/control_flow.sh` additionally verifies completion evidence after
+cached imports and caller edits, then rejects stale proof after a wrapper starts
+returning normally. It runs in the functional phase and accepts
+`PANACK_TEST_COMPILER` for focused candidate-compiler development checks.
 
 `runner/compiler_parser_unit.panack` imports the parser directly and checks
 192 fixed expectations for expressions, blocks, types, and programs.

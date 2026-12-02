@@ -299,6 +299,33 @@ whose operand must be a call; emission rewrites only that call's final invocatio
 leaving argument calls unchanged. The effect pass checks ordinary, pure and async
 contexts, including inferred callable targets. AsyncFn never coerces to Fn/PureFn.
 
+## Explicit control flow and checked Results
+
+The parser lowers checked Result extraction to ordinary exhaustive matches.
+Conditional patterns expand their mismatch arm against the resolved enum, so
+unimported alternative variants retain their declaration identities. Internal
+unary markers represent explicit returns, loop exits and conditional loops;
+source code cannot spell those operators. Existing recursive traversals retain
+their operands, captures, effects and source locations.
+
+Body contexts carry the nearest function result and loop nesting. Internal
+completion evidence lets a terminating branch join a value-producing branch
+without introducing a public `Never` type. Conditional loops invalidate assigned
+guard facts before checking an iteration. Their mismatch handlers use the outer
+loop context.
+
+`completion.panack` proves process termination through resolved, directly
+analysable wrapper declarations. Recursion, unknown callable values and wrappers
+with local bindings or loops remain conservative. Declaration summaries retain
+these wrapper bodies solely as completion evidence; ordinary body checking still
+requires complete modules. Transitive source hashes invalidate cached callers
+when wrapper behaviour changes.
+
+Emission uses existing return and jump instructions. Loop exits discard pending
+expression operands above their loop's entry depth. Conditional-loop success
+arms resolve their own exits before mismatch handlers are emitted in the outer
+context. No VM opcode or exception mechanism is added.
+
 ## Implicit core loading
 
 The project loader loads bundled `core.panack` once, then checks module declarations,

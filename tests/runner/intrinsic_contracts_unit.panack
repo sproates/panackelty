@@ -18,8 +18,8 @@ pure defer_type(context: BodyContext, child: BoundBody, expected: SignatureType,
 
 main(): Void {
   owner = DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), "intrinsics.panack"), "main")
-  context = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), true)
-  quiet = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), false)
+  context = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), true, None(), 0)
+  quiet = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), false, None(), 0)
   start = SourcePos("intrinsics.panack", 10, 2, 3)
   span = SourceSpan(start, SourcePos("intrinsics.panack", 14, 2, 7))
   nat = SignatureType(SignatureCore("Nat"), [])

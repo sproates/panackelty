@@ -1,0 +1,151 @@
+pub import project/src/compiler/body_model::{BodyContext, BodyTarget}
+import project/src/compiler/body_model::{BodyTarget.BodyCore, BodyTarget.BodyDeclaration}
+import project/src/compiler/module_bindings::{DeclarationIdentity, ModuleDeclarationKind.ModuleFunction, module_internal_primitive}
+import project/src/compiler/module_resolution::{resolve_module_function, resolve_module_dot_call_scoped, ResolvedDotCall.NamespaceCall, ResolvedDotCall.OwnedDotCall}
+pub import project/src/compiler/parser::{Block}
+import project/src/compiler/parser::{Expr, unlocated_expression, BlockValue.NoBlockValue, BlockValue.TailBlockValue,
+  Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement,
+  TopLevel.FunctionDeclaration, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration,
+  Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr, Expr.NameExpr, Expr.FunctionExpr,
+  Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr, Expr.CallExpr, Expr.DotCallExpr, Expr.OwnedCallExpr,
+  Expr.FieldExpr, Expr.IndexExpr, Expr.IfExpr, Expr.BlockExpr, Expr.MatchExpr}
+
+// Preserve small, directly verifiable wrappers in declaration summaries. Other
+// bodies remain opaque: recursion, local callables and loops are not a proof.
+pub pure completion_wrapper(block: Block): Bool {
+  mut supported = true
+  for statement in block.statements {
+    supported = supported && match statement {
+      ExpressionStatement(value) => completion_expression_supported(value),
+      BindingStatement(n, t, s, m, v) => false, AssignmentStatement(n, v) => false,
+      WhileStatement(c, b) => false, ForStatement(n, v, b) => false
+    }
+  }
+  supported && match block.value {
+    NoBlockValue() => true,
+    TailBlockValue(value) => completion_expression_supported(value)
+  }
+}
+
+pure completion_expression_supported(expression: Expr): Bool {
+  mut supported = false
+  match unlocated_expression(expression) {
+    CallExpr(n, a, t) => { supported = completion_arguments(a) },
+    DotCallExpr(r, n, a, t) => { supported = completion_argument(r) && completion_arguments(a) },
+    UnaryExpr(operator, operand) => { supported = operator == "await" && completion_expression_supported(operand) },
+    BlockExpr(block) => { supported = completion_wrapper(block) },
+    IfExpr(c, yes, no, has_else) => { supported = completion_argument(c) && completion_wrapper(yes) && completion_wrapper(no) },
+    LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+    NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, ArrayExpr(a) => {},
+    BinaryExpr(o, a, b) => {}, OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, MatchExpr(v, a) => {}
+  }
+  supported
+}
+
+pure completion_arguments(arguments: [Expr]): Bool {
+  mut safe = true
+  for argument in arguments { safe = safe && completion_argument(argument) }
+  safe
+}
+
+// A return hidden in an argument block can bypass the invocation itself.
+pure completion_argument(expression: Expr): Bool {
+  mut safe = false
+  match unlocated_expression(expression) {
+    NatExpr(n) => { safe = true }, DecimalExpr(n) => { safe = true }, StringExpr(s) => { safe = true },
+    BoolExpr(b) => { safe = true }, NameExpr(n) => { safe = true }, FunctionExpr(n) => { safe = true },
+    AnonymousExpr(e, p, r, b) => { safe = true },
+    ArrayExpr(a) => { safe = completion_arguments(a) },
+    UnaryExpr(o, v) => { safe = (o == "!" || o == "-" || o == "await") && completion_argument(v) },
+    BinaryExpr(o, a, b) => { safe = completion_argument(a) && completion_argument(b) },
+    CallExpr(n, a, g) => { safe = completion_arguments(a) },
+    DotCallExpr(t, n, a, g) => { safe = completion_argument(t) && completion_arguments(a) },
+    OwnedCallExpr(t, n, a, g) => { safe = completion_arguments(a) },
+    FieldExpr(t, n) => { safe = completion_argument(t) },
+    IndexExpr(t, i) => { safe = completion_argument(t) && completion_argument(i) },
+    LocatedExpr(s, v, t) => {}, IfExpr(c, a, b, e) => {}, BlockExpr(b) => {}, MatchExpr(v, a) => {}
+  }
+  safe
+}
+
+pub pure call_never_returns(context: BodyContext, target: BodyTarget): Bool {
+  completion_target(context, target, [])
+}
+
+pure completion_target(context: BodyContext, target: BodyTarget, visited: [DeclarationIdentity]): Bool {
+  mut proven = false
+  match target {
+    BodyCore(name) => { proven = (name == "process_exit" || name == "host_exit_async") && module_internal_primitive(context.owner, name) },
+    BodyDeclaration(binding) => {
+      mut recursive = false
+      for previous in visited { recursive = recursive || previous == binding.identity }
+      if !recursive && binding.kind == ModuleFunction() {
+        for module in context.modules {
+          if module.bindings.identity == binding.identity.module && module.declaration_index.has(binding.identity.name) {
+            match module.declaration_index.get(binding.identity.name) {
+              FunctionDeclaration(n, parameters, r, p, a, block, types) => {
+                if completion_wrapper(block) {
+                  mut names: Set[Str] = set()
+                  for parameter in parameters { names = names.add(parameter.name) }
+                  inner = BodyContext(context.graph, context.modules, context.signatures, binding.identity, types,
+                    context.facts, false, None(), 0)
+                  proven = completion_block(inner, block, names, visited.append(binding.identity))
+                }
+              },
+              ImportDeclaration(p) => {}, TypeDeclaration(n, b, g, e) => {}, RecordDeclaration(n, t, f) => {}, EnumDeclaration(n, t, v) => {}
+            }
+          }
+        }
+      }
+    }
+  }
+  proven
+}
+
+pure completion_block(context: BodyContext, block: Block, names: Set[Str], visited: [DeclarationIdentity]): Bool {
+  mut proven = false
+  for statement in block.statements {
+    match statement {
+      ExpressionStatement(value) => { proven = proven || completion_expression(context, value, names, visited) },
+      BindingStatement(n, t, s, m, v) => {}, AssignmentStatement(n, v) => {}, WhileStatement(c, b) => {}, ForStatement(n, v, b) => {}
+    }
+  }
+  proven || match block.value {
+    NoBlockValue() => false,
+    TailBlockValue(value) => completion_expression(context, value, names, visited)
+  }
+}
+
+pure completion_expression(context: BodyContext, expression: Expr, names: Set[Str], visited: [DeclarationIdentity]): Bool {
+  mut proven = false
+  match unlocated_expression(expression) {
+    CallExpr(name, arguments, types) => {
+      if !names.has(name) {
+        if module_internal_primitive(context.owner, name) {
+          proven = completion_target(context, BodyCore(name), visited)
+        } else { match resolve_module_function(context.graph, context.owner.module, name) {
+          Ok(binding) => { proven = completion_target(context, BodyDeclaration(binding), visited) },
+          Error(message) => {}
+        } }
+      }
+    },
+    DotCallExpr(receiver, name, arguments, types) => {
+      match resolve_module_dot_call_scoped(context.graph, context.owner.module, receiver, name, arguments, types, names) {
+        Ok(call) => match call {
+          NamespaceCall(binding, a, t) => { proven = completion_target(context, BodyDeclaration(binding), visited) },
+          OwnedDotCall(r, n, a, t) => {}
+        },
+        Error(message) => {}
+      }
+    },
+    UnaryExpr(operator, operand) => { proven = operator == "await" && completion_expression(context, operand, names, visited) },
+    BlockExpr(block) => { proven = completion_block(context, block, names, visited) },
+    IfExpr(c, yes, no, has_else) => {
+      proven = has_else && completion_block(context, yes, names, visited) && completion_block(context, no, names, visited)
+    },
+    LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+    NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, ArrayExpr(a) => {},
+    BinaryExpr(o, a, b) => {}, OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, MatchExpr(v, a) => {}
+  }
+  proven
+}

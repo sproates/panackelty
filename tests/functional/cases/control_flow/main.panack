@@ -1,0 +1,185 @@
+pure choose(flag: Bool): Nat {
+  if flag { return 7 }
+  9
+}
+
+pure both(flag: Bool): Nat {
+  if flag { return 11 } else { return 13 }
+}
+
+pure loop_return(): Nat {
+  for value in [1, 2, 3] {
+    if value == 2 { return value }
+  }
+  0
+}
+
+pure fallible(fail: Bool): Result[Nat,Str] {
+  if fail { Error("failed") } else { Ok(21) }
+}
+
+pure extract(fail: Bool): Result[Nat,Str] {
+  value <- fallible(fail)
+  Ok(value + 1)
+}
+
+pure recover(): Nat {
+  value <- fallible(true) or problem { 31 }
+  value
+}
+
+pure discard(fail: Bool): Result[Nat,Str] {
+  fallible(fail) or return
+  Ok(41)
+}
+
+pure loop_exits(): Nat {
+  mut total: Nat = 0
+  for value in [1, 2, 3, 4, 5] {
+    total = total + if value == 2 { continue } else {
+      if value == 4 { break } else { value }
+    }
+  }
+  total
+}
+
+pure nested_exits(): Nat {
+  mut total: Nat = 0
+  for outer in [1, 2] {
+    for inner in [3, 4] {
+      total = total + inner
+      break
+    }
+    total = total + outer
+  }
+  total
+}
+
+pure conditional(found: Bool): Nat {
+  mut total: Nat = 0
+  optional: Option[Nat] = if found { Some(17) } else { None() }
+  Some(value) <- optional {
+    total = value
+  } or {
+    total = 23
+  }
+  Ok(value) <- fallible(!found) {
+    total = total + value
+  } or problem {
+    total = total + problem.len()
+  }
+  total
+}
+
+pure discard_last(): Void {
+  fallible(false) or problem { 0 }
+}
+
+pure until(limit: Nat): Nat {
+  mut count: Nat = 0
+  while Some(value) <- (if count < limit { Some(count) } else { None() }) {
+    count = count + 1
+    if value == 1 { continue }
+    if value == 3 { break }
+  } or {
+    count = count + 10
+  }
+  count
+}
+
+pure outside_loop(): Nat {
+  mut total: Nat = 0
+  absent: Option[Nat] = None()
+  for outer in [1, 2, 3] {
+    while Some(value) <- absent {
+      total = total + value
+    } or {
+      total = total + outer
+      if outer == 2 { break }
+      continue
+    }
+    total = total + 100
+  }
+  total
+}
+
+pure explicit_cleanup(work_fails: Bool, cleanup_fails: Bool): Result[Str,Str] {
+  saved: Result[Str,Str] = if work_fails { Error("work") } else { Ok("text") }
+  cleanup: Result[Unit,Str] = if cleanup_fails { Error("cleanup") } else { Ok(()) }
+  cleanup or problem {
+    return match saved {
+      Ok(text) => Error(problem),
+      Error(original) => Error(original + "; " + problem)
+    }
+  }
+  saved
+}
+
+pure unit_result(): Result[Unit,Str] { Ok(()) }
+pure direct_success(): Result[Nat,Str] { value <- Ok(1); Ok(value) }
+pure named_unit(): Result[Unit,Str] { value <- unit_result(); Ok(value) }
+pure discarded_unit(): Result[Unit,Str] { unit_result() or return; Ok(()) }
+
+// Each loop must drop its unfinished 20 operand while retaining the outer 10.
+pure pending_break(): Nat {
+  10 + if true {
+    for item in [1] { ignored = 20 + if true { break } else { 0 } }
+    1
+  } else { 0 }
+}
+
+pure pending_continue(): Nat {
+  10 + if true {
+    for item in [1, 2] { ignored = 20 + if true { continue } else { 0 } }
+    1
+  } else { 0 }
+}
+
+pure pending_outer_handler(): Nat {
+  absent: Option[Nat] = None()
+  10 + if true {
+    for item in [1] {
+      while Some(value) <- absent {} or {
+        ignored = 20 + if true { break } else { 0 }
+      }
+    }
+    1
+  } else { 0 }
+}
+
+main(): Void {
+  print(choose(true))
+  print(choose(false))
+  print(both(true))
+  print(both(false))
+  print(loop_return())
+  print(extract(false))
+  print(extract(true))
+  print(recover())
+  print(discard(false))
+  print(discard(true))
+  print(loop_exits())
+  print(nested_exits())
+  print(conditional(true))
+  print(conditional(false))
+  discard_last()
+  print(until(0))
+  print(until(2))
+  print(until(9))
+  print(outside_loop())
+  print(explicit_cleanup(false, false))
+  print(explicit_cleanup(true, false))
+  print(explicit_cleanup(false, true))
+  print(explicit_cleanup(true, true))
+  mapped = [false, true].map(pure (fail: Bool): Result[Nat,Str] => {
+    value <- fallible(fail)
+    Ok(value + 2)
+  })
+  print(mapped)
+  print(direct_success())
+  print(named_unit())
+  print(discarded_unit())
+  print(pending_break())
+  print(pending_continue())
+  print(pending_outer_handler())
+}

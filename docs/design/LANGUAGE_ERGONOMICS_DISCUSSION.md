@@ -22,7 +22,7 @@ delivery weights and release allocation remain outstanding.
 | Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
 | Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
 | Expression interpolation | Agreed: expressions evaluated once, left to right, retaining scalar formatting and ordinary effect rules |
-| Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch, never as finally |
+| Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch; Result `or problem` binds the error payload |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -540,7 +540,9 @@ Some(user) <- find_user(id) {  // Match conditionally; no implicit propagation.
 
 Here `or` handles unsuccessful extraction: a pattern mismatch in the conditional
 form, or an Error in the existing Result-handling design. A bare conditional
-`or { ... }` does not implicitly bind the unmatched value. The earlier
+`or { ... }` does not implicitly bind the unmatched value. For an Ok Result
+pattern, the agreed `or problem { ... }` form binds the Error payload, as detailed
+in the conditional-loop section below. The earlier
 `if Pattern = expression` and `if Pattern <- expression` sketches are superseded;
 no separate if-pattern form is selected.
 
@@ -706,10 +708,34 @@ No implicit propagation or conversion occurs. In particular, `while Ok(item) <-
 next_item() { ... }` stops on Error; it does not report or propagate that error.
 The ordinary pattern and effect checks still apply.
 
-Only plain `or { ... }` is selected here. Exposing the unmatched value remains a
-separate design question for both conditional pattern blocks and loops. The
-suggested `or outcome { ... }` binding is not agreed. A general pattern mismatch
-must not silently acquire the Result handler's error-payload binding semantics.
+The owner subsequently agreed consistent Result handling for both conditional
+blocks and loops on 2 December 2026:
+
+```text
+while Ok(item) <- next_item() {
+    process(item)
+} or problem {
+    report(problem)
+}
+
+Ok(user) <- load_user(id) {
+    greet(user)
+} or problem {
+    report(problem)
+}
+```
+
+For these Result forms, `problem` is an ordinary user-chosen binding for the
+Error payload, with the same meaning as in checked Result bindings. It is not
+the whole unmatched Result and is scoped to the handler. The loop handler runs
+once on the terminating Error, not after an explicit exit. Reporting or
+propagation remains explicit programmer-written code.
+
+For `Some(item)`, None has no payload; use plain `or { ... }`. More complicated
+patterns and alternative cases retain explicit match. The proposed requirement
+to write `or Error(problem)` is withdrawn, as is generic unmatched-value binding.
+This agreement does not make an Ok value failing a more restrictive nested
+pattern into an Error or introduce new pattern forms.
 
 Grammar, diagnostics and behavioural acceptance remain outstanding. Future tests
 must cover first-attempt mismatch, multiple successful iterations, one evaluation
@@ -718,7 +744,8 @@ suppression on explicit exits. Implementation remains pending.
 
 ### Remaining suggestions awaiting discussion
 
-Settle unmatched-value access consistently for conditional blocks and loops.
+Result error-payload access is settled consistently for conditional blocks and
+loops. More complicated alternative matching remains explicit match.
 Grouped imports and ordinary formatting methods should first be compared with
 existing capabilities and real examples. Those reviews may call for documentation
 rather than new syntax. No new import syntax or interpolation formatting

@@ -13,6 +13,7 @@
     "src/compiler/capture_explanations.panack",
     "src/compiler/checker.panack",
     "src/compiler/compilation_cache.panack",
+    "src/compiler/completion.panack",
     "src/compiler/coverage.panack",
     "src/compiler/coverage_session.panack",
     "src/compiler/diagnostics.panack",

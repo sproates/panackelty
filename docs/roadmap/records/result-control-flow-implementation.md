@@ -3,7 +3,8 @@
 This is the first implementation batch from the [agreed ergonomics design](https://github.com/sproates/panackelty/pull/779).
 Release allocation and delivery weights remain unagreed.
 
-Implemented on the development branch:
+Implemented in [PR #780](https://github.com/sproates/panackelty/pull/780), with
+delivery to `next` effective on merge after its current-head hosted checks pass:
 
 - Checked Result binding, unchanged-error propagation, recovery and standalone
   handling that discards success.
@@ -27,7 +28,14 @@ acceptance. The refreshed compiler reaches a byte-identical fixed point. Full
 release-smoke and quick-start acceptance. Three additional expression-stack
 regression cases and informational records are the only subsequent changes;
 their named functional case and documentation checks are validated separately.
-Integration is pending; this record does not claim release or hosted acceptance.
+The first hosted run identified a missing source-coverage inventory entry for
+the new completion-analysis module. Integration includes that module in measured
+scope and reviews the resulting exclusion inventory without changing the corpus
+or weakening the integrity checks. All 79 coverage sessions and 122 executions
+passed with the reviewed 112-file scope, as did the 79 fast integrity tests.
+The local coverage report is development evidence, not a published report.
+Hosted acceptance is recorded on PR #780;
+this batch does not constitute a release.
 
 The remaining ergonomics batches cover records and calls, Option defaults,
 destructuring, strings and local updates, then complete-example adoption and

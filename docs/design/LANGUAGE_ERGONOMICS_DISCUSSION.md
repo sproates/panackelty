@@ -16,7 +16,7 @@ delivery weights and release allocation remain outstanding.
 | Optional values | Lazy Option default `??` agreed; Option and Result stay separate; general `?` composition is excluded |
 | Contextual record literals | Agreed, including optional same-name field shorthand |
 | Record updates | Agreed: `{ ..config, port: 9090 }` creates a modified copy |
-| Record destructuring | Agreed: select fields and optionally rename local bindings |
+| Record destructuring | Agreed in bindings, loops and function parameters: select fields and optionally rename bindings |
 | Named function arguments | Agreed, including positional arguments before named ones |
 | Conditional pattern blocks | Agreed: `Pattern <- expression { ... } or { ... }`, with optional `or` and no implicit propagation |
 | Default parameters | Agreed: pure defaults evaluated lazily per call; earlier parameters may be referenced |
@@ -639,7 +639,53 @@ Record updates, destructuring, named arguments, conditional pattern blocks,
 default parameters, multiline strings and expression interpolation are agreed
 at design level. This does not claim implementation or completed acceptance.
 
+## Further ergonomics review
+
+### Record destructuring in loops and parameters: agreed design
+
+The owner agreed this extension on 2 December 2026. Apply the existing record
+binding rules in loop bindings and function parameters:
+
+```text
+for { name, enabled } in services {
+    if enabled {
+        start(name)
+    }
+}
+
+describe({ name, port }: Service): Str {
+    "${name}:${port}"
+}
+
+describe(service)
+```
+
+The examples illustrate syntax, not existing Service or start APIs. Each loop
+iteration extracts the selected fields from its item, with bindings scoped to
+that iteration. A destructured function parameter still receives one record
+argument; its annotation identifies the record type. Extract fields from the
+supplied value without re-evaluating the argument expression.
+
+Fields may be omitted and local bindings renamed using the agreed record
+binding rules. Preserve ordinary type, scope and immutability rules. This covers
+record destructuring that cannot fail, not conditional variant patterns such as
+Some(...). Mismatching variants require explicitly conditional behaviour.
+
+Exact grammar, diagnostics and the interaction between destructured parameters
+and named-call parameter names remain specification work. Implementation and
+validation remain pending; no callback-specific syntax or new patterns are
+selected incidentally.
+
+### Remaining suggestions awaiting discussion
+
+The owner requested sequential discussion of these further ideas. Conditional
+pattern loops are next; they are not yet selected. Grouped imports and ordinary
+formatting methods should first be compared with existing capabilities and real
+examples. Those reviews may call for documentation rather than new syntax.
+No new import syntax or interpolation formatting mini-language is agreed.
+
 ## Complete-example review
+
 
 The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 apply the selected design to a fixed source baseline. They preserve the explicit

@@ -6,7 +6,7 @@ Discussion checkpoint, updated 2 December 2026.
 
 This record owns the current design decisions. The
 [implementation specification draft](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
-collects precise rules and future acceptance cases. R1–R4 are agreed; its R5–R6
+collects precise rules and future acceptance cases. R1–R4 and R5a are agreed; its R5b/R6
 recommendations still require review and are not prior owner agreements. The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
 All proposed syntax is design-only: compiler implementation, behavioural validation,
@@ -871,10 +871,20 @@ explicit validate. Do not silently return Result, insert a runtime trap or
 weaken the guarded result type. The original record remains unchanged even if
 validation of the candidate fails. Implementation and acceptance remain pending.
 
+## Specification review: R5a agreed
+
+On 2 December 2026 the owner agreed that destructured function parameters are
+positional-only. In `describe({ name, port }: Service)`, the function receives
+one Service; name and port are extracted field bindings, not call-site labels.
+Use `describe(service)` to supply it. Authors wanting a named call instead declare
+an ordinary `service: Service` parameter and destructure in the body, allowing
+`describe(service: config)`. No additional external-label syntax is introduced.
+This settles R5a only; callable-value labels/defaults in R5b remain for review.
+
 ## Resume from here
 
 The latest agreements and examples are consolidated with the programme. Review
-the implementation draft's remaining R5–R6 recommendations, which address the grammar,
+the implementation draft's remaining R5b/R6 recommendations, which address the grammar,
 typing and diagnostics questions below with concrete rules and acceptance cases.
 Implementation has not started; explicit formatting APIs remain a separate design.
 The callback-inference principle is agreed; example adoption remains unverified.

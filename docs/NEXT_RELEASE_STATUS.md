@@ -61,7 +61,7 @@ The owner selected [RM#181](roadmap/records/syntax-improvement-programme.md)
 for programme design. The earlier nine-workstream and 100-point outline remains
 an unagreed historical proposal, predating additional agreed features. The latest
 decisions, examples and implementation specification draft are consolidated;
-R1–R4 are agreed, R5–R6 await review and implementation has not started. Formatting
+R1–R4/R5a are agreed, R5b/R6 await review and implementation has not started. Formatting
 APIs remain a separate design. Release allocation is undecided; this addition
 does not expand alpha.17 scope.
 The integration-branch release summary remains authoritative for delivered work.

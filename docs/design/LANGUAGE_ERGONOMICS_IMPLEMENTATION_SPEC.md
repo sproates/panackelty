@@ -9,8 +9,8 @@ remain design sketches.
 ## Status and review boundary
 
 All agreed features are covered below. The operational rules turn those choices
-into a testable implementation contract. R1–R4 were agreed on 2 December 2026;
-recommendations R5–R6 still need owner review before dependent implementation starts.
+into a testable implementation contract. R1–R4 and R5a were agreed on 2 December 2026;
+recommendations R5b and R6 still need owner review before dependent implementation starts.
 They are not silently recorded as prior agreements. Compiler implementation,
 behavioural testing, delivery weights and release allocation remain outstanding.
 Formatting APIs are a separate design workstream and do not block syntax work.
@@ -198,7 +198,7 @@ binding, not variant filtering. Apply the same rules to for-loop items and typed
 function parameters. Loop names live within one iteration; parameter names live
 within the function. Nested destructuring remains outside the first contract.
 
-**R5a: A destructured parameter is positional-only until an explicit external
+**R5a, agreed 2 December 2026: A destructured parameter is positional-only until an explicit external
 label design is selected.** `describe({ name, port }: Service)` still takes one
 Service. Neither name nor port becomes a callable parameter label. Authors who
 want named calls use an ordinary `service: Service` parameter and destructure
@@ -333,7 +333,7 @@ required full product validation once each batch settles. Document implementatio
 availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
-R1–R4 are agreed; review the remaining R5–R6 recommendations in turn. R5 contains two related callable-label limits;
+R1–R4 and R5a are agreed; review the remaining R5b and R6 recommendations in turn.
 R3 needs compiler feasibility evidence before implementation acceptance. After
 review, promote approved rules into the decision record and update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.

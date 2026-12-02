@@ -15,6 +15,7 @@ delivery weights and release allocation remain outstanding.
 | Cleanup | Explicit ordinary code; no finally, deferred cleanup or exception unwinding |
 | Optional values | Lazy Option default `??` agreed; Option and Result stay separate; general `?` composition is excluded |
 | Contextual record literals | Agreed, including optional same-name field shorthand |
+| Record updates | Agreed: `{ ..config, port: 9090 }` creates a modified copy |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -422,27 +423,34 @@ entire ergonomics programme, while its detailed scope remains to be agreed.
 
 Programme weights, delivery slices and implementation estimates remain unset.
 
-## Additional proposals awaiting discussion
+## Additional ergonomics topics
 
-Recorded at the owner's request on 2 December 2026. All six ideas below have
-proposal status only. Selection, exact syntax, semantics and implementation
-approval remain pending. The sketches illustrate potential reductions in
-boilerplate and require assessment against existing language capabilities and
-real programs. Recording these ideas adds no delivery commitment or completion
-credit to the agreed design.
+Recorded at the owner's request on 2 December 2026. Record updates are now agreed
+at design level; the other five topics remain proposals awaiting discussion.
+Implementation approval and validation remain separate. Proposal sketches add no
+delivery commitment or completion credit.
 
-### Proposal — record updates
+### Record updates: agreed design
 
-Create a modified copy while retaining the other fields.
+The owner agreed the following spelling and behaviour on 2 December 2026:
 
 ```text
 updated = { ..config, port: 9090 }
 ```
 
-This could complement contextual record literals. Define base and field
-expression evaluation order, once-only evaluation, field validity and how the
-complete resulting value satisfies guarded-record invariants. Review existing
-record-update facilities before choosing a new spelling.
+Create a modified copy, retaining every field not explicitly replaced. The base
+value remains unchanged, and the result has the same named record type as the
+base. Unlike construction without context, the base supplies the record type.
+
+- Replace only existing fields, using values of the correct types.
+- Reject duplicate field replacements.
+- Evaluate the base once, then replacement expressions once in written order.
+- The complete resulting value must satisfy any guards on its type.
+
+This complements the agreed contextual record literals. It does not introduce
+in-place field mutation or structural equivalence between named record types.
+Detailed grammar and guard-checking diagnostics remain specification work;
+implementation and behavioural validation remain pending.
 
 ### Proposal — destructuring bindings
 
@@ -513,9 +521,9 @@ Review existing string capabilities and examples first. Specify indentation
 removal, leading and trailing newlines, interpolation, escaping and delimiter
 handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
 
-The assistant suggested exploring record updates and destructuring first because
-they complement contextual record literals. Priority remains for the owner to
-select. Each proposal needs convincing examples before becoming agreed scope.
+The owner chose to discuss these topics one by one. Record updates are agreed;
+destructuring is the next discussion topic. The remaining proposals need
+convincing examples before becoming agreed scope.
 
 ## Complete-example review
 

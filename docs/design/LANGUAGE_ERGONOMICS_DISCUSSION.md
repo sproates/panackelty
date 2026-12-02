@@ -17,6 +17,7 @@ delivery weights and release allocation remain outstanding.
 | Contextual record literals | Agreed, including optional same-name field shorthand |
 | Record updates | Agreed: `{ ..config, port: 9090 }` creates a modified copy |
 | Record destructuring | Agreed: select fields and optionally rename local bindings |
+| Named function arguments | Agreed, including positional arguments before named ones |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -426,9 +427,9 @@ Programme weights, delivery slices and implementation estimates remain unset.
 
 ## Additional ergonomics topics
 
-Recorded at the owner's request on 2 December 2026. Record updates and destructuring
-are now agreed at design level; the other four topics remain proposals awaiting
-discussion.
+Recorded at the owner's request on 2 December 2026. Record updates, destructuring and
+named function arguments are now agreed at design level; the other three topics
+remain proposals awaiting discussion.
 Implementation approval and validation remain separate. Proposal sketches add no
 delivery commitment or completion credit.
 
@@ -475,18 +476,32 @@ Nested destructuring and explicit mutable-binding forms remain unspecified;
 this agreement does not select additional pattern forms. Detailed grammar and
 diagnostics remain specification work. Implementation and validation are pending.
 
-### Proposal — named function arguments
+### Named function arguments: agreed design
 
-Make calls with several similar arguments easier to read.
+The owner agreed the following call syntax and rules on 2 December 2026:
 
 ```text
 connect(host: address, port: 8082, timeout: time.seconds(5))
 ```
 
-Parameter names would become part of the public calling contract. Compare this
-with passing a contextual configuration record. Specify argument evaluation
-order, duplicate and unknown names, and whether positional and named arguments
-may be mixed.
+Ordinary positional calls remain available. Positional arguments may precede
+named arguments, but may not follow them:
+
+```text
+connect(address, port: 8082, timeout: time.seconds(5))
+```
+
+Named arguments may appear in any order. Evaluate argument expressions exactly
+once in written order, even when that differs from parameter declaration order.
+Reject unknown names, missing required arguments and supplying the same parameter
+more than once, including through a positional argument and a named argument.
+Existing argument type and effect checks continue to apply.
+
+Parameter names become part of the public calling contract: renaming a parameter
+can break callers using its name. This supplies individual function parameters;
+it does not construct a contextual record literal. Detailed grammar and callable
+signature treatment remain specification work. Default parameter values are a
+separate proposal below. Implementation and validation remain pending.
 
 ### Proposal — conditional pattern binding
 
@@ -531,8 +546,9 @@ Review existing string capabilities and examples first. Specify indentation
 removal, leading and trailing newlines, interpolation, escaping and delimiter
 handling. Candidate uses include HTTP responses, diagnostics and test fixtures.
 
-The owner chose to discuss these topics one by one. Record updates and
-destructuring are agreed; named function arguments are the next discussion topic. The remaining proposals need
+The owner chose to discuss these topics one by one. Record updates,
+destructuring and named arguments are agreed; conditional pattern binding is the
+next discussion topic. The remaining proposals need
 convincing examples before becoming agreed scope.
 
 ## Complete-example review

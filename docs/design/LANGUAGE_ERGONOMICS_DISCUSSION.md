@@ -23,6 +23,8 @@ delivery weights and release allocation remain outstanding.
 | Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
 | Expression interpolation | Agreed: expressions evaluated once, left to right, retaining scalar formatting and ordinary effect rules |
 | Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch; Result `or problem` binds the error payload |
+| Explicit string formatting | Ordinary functions returning text agreed in principle; concrete APIs and rounding rules remain to be designed |
+| Grouped imports | Existing `::{...}` support covers the suggestion; no new spelling selected |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
 | Updates | Compound assignment and statement-only postfix Nat/Int `++` and `--` agreed |
 | Callback annotations | Use existing unambiguous contextual inference; adoption remains unverified |
@@ -742,17 +744,45 @@ must cover first-attempt mismatch, multiple successful iterations, one evaluatio
 per condition attempt, one mismatch-handler execution, binding scope and handler
 suppression on explicit exits. Implementation remains pending.
 
-### Remaining suggestions awaiting discussion
+### Grouped imports: existing capability
 
-Result error-payload access is settled consistently for conditional blocks and
-loops. More complicated alternative matching remains explicit match.
-Grouped imports and ordinary formatting methods should first be compared with
-existing capabilities and real examples. Those reviews may call for documentation
-rather than new syntax. No new import syntax or interpolation formatting
-mini-language is agreed.
+Review confirmed grouped selective imports already exist and are used by the
+compiler, for example in src/compiler/path_support.panack:
+
+```text
+import stdlib/compiler_paths::{join, suffix, parent}
+```
+
+The parser accepts `::{...}` selectors. The earlier suggestion adds no demonstrated
+capability gap; no additional import spelling or implementation work is selected.
+
+### Explicit string formatting: agreed direction
+
+The owner agreed ordinary formatting functions returning text on 2 December 2026,
+using the same functions inside interpolation or independently:
+
+```text
+"Elapsed: ${format_decimal(seconds, places: 2)} seconds"
+```
+
+`format_decimal` is an illustrative API name, not an existing or final signature.
+The named argument uses the agreed proposed call syntax. Any rounding affects
+only the displayed text, not the original numeric value. This direction avoids
+introducing a separate interpolation formatting mini-language.
+
+The earlier `.dec(2)` sketch was not an existing API. Existing `.dec()` converts
+a rational to its exact finite decimal representation; it does not choose a
+number of displayed decimal places. Preserve that conversion contract.
+
+Concrete API placement and naming, accepted numeric types, rounding and tie rules,
+trailing zeros, invalid precision handling and output limits remain design work.
+Padding and alignment need real examples before expanding scope. Agreement on the
+ordinary-function direction is not implementation approval or validated behaviour.
+
+Result error-payload access is also settled consistently for conditional blocks
+and loops; more complicated alternative matching remains explicit match.
 
 ## Complete-example review
-
 
 The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 apply the selected design to a fixed source baseline. They preserve the explicit

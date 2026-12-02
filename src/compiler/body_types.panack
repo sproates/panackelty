@@ -156,7 +156,9 @@ pub pure body_compatibility(
   actual: SignatureType,
   expected: SignatureType
 ): Option[Bool] {
-  if body_is_hole(actual) || body_is_hole(expected) {
+  if actual == SignatureType(SignatureCore("$NoCompletion"), []) {
+    Some(true)
+  } else if body_is_hole(actual) || body_is_hole(expected) {
     void_type: SignatureType = SignatureType(SignatureCore("Void"), [])
     Some(actual != void_type && expected != void_type)
   } else {
@@ -259,7 +261,9 @@ pub pure body_join(
   left: SignatureType,
   right: SignatureType
 ): Result[Option[SignatureType], Str] {
-  if left == right {
+  if left == SignatureType(SignatureCore("$NoCompletion"), []) { Ok(Some(right)) }
+  else if right == SignatureType(SignatureCore("$NoCompletion"), []) { Ok(Some(left)) }
+  else if left == right {
     Ok(Some(left))
   } else {
     if body_is_hole(left) {

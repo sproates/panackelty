@@ -105,6 +105,34 @@ checker_mutation_matrix(): [TestResult] {
 
 pub run_suite(): Void {
   mut results: [TestResult] = []
+  control_cases: [[Str]] = [
+    ["return-value", "pure f(): Nat { return 3 } main(): Void {}", "ok"],
+    ["return-type", "pure f(): Nat { return false } main(): Void {}", "explicit return"],
+    ["break-outside-loop", "main(): Void { break }", "loop exit requires"],
+    ["continue-outside-loop", "main(): Void { continue }", "loop exit requires"],
+    ["checked-non-result", "main(): Void { value <- Some(1) }", "checked extraction requires Result"],
+    ["checked-wrong-error", "pure f(): Result[Nat,Str] { Error(\"bad\") } pure g(): Result[Nat,Bool] { value <- f(); Ok(value) } main(): Void {}", "explicit return"],
+    ["recovery-value", "pure f(): Result[Nat,Str] { Error(\"bad\") } pure g(): Nat { value <- f() or problem { 3 }; value } main(): Void {}", "ok"],
+    ["recovery-wrong-value", "pure f(): Result[Nat,Str] { Error(\"bad\") } pure g(): Nat { value <- f() or problem { false }; value } main(): Void {}", "Result recovery"],
+    ["conditional-scope", "main(): Void { Some(value) <- Some(1) {}; print(value) }", "value"],
+    ["conditional-error-binder", "main(): Void { Some(value) <- Some(1) {} or problem {} }", "error binding requires"],
+    ["loop-handler-outside", "main(): Void { while Some(value) <- Some(1) {} or { break } }", "loop exit requires"],
+    ["bare-return", "main(): Void { return }", "expected expression"],
+    ["ordinary-unit-not-terminal", "pure exit(): Unit { () } pure bad(): Result[Nat,Str] { Error(\"bad\") } pure f(): Nat { value <- bad() or problem { exit() }; value } main(): Void {}", "Result recovery"],
+    ["recursive-not-terminal", "pure repeat(): Unit { repeat() } pure bad(): Result[Nat,Str] { Error(\"bad\") } pure f(): Nat { value <- bad() or problem { repeat() }; value } main(): Void {}", "Result recovery"],
+    ["callback-loop-boundary", "main(): Void { for item in [1] { result = [1].map(pure (value: Nat): Nat => { break }); } }", "loop exit requires"],
+    ["callback-return", "main(): Void { result = [1].map(pure (value: Nat): Nat => { return value }); print(result) }", "ok"],
+    ["void-not-terminal", "stop(): Void {} pure bad(): Result[Nat,Str] { Error(\"bad\") } f(): Nat { value <- bad() or problem { stop() }; value } main(): Void {}", "Result recovery"],
+    ["conditional-loop-carried-facts", "main(): Void { mut n: Nat = 3; while Some(value) <- Some(1) { print(n - 1); n = 0 } }", "Nat subtraction may underflow"],
+    ["recovery-preserves-success-type", "pure bad(): Result[Nat,Str] { Error(\"bad\") } main(): Void { value <- bad() or problem { -1 }; print(value) }", "Result recovery"],
+    ["recovery-preserves-guard", "type Positive = Nat where n => n > 0; pure bad(): Result[Positive,Str] { Error(\"bad\") } main(): Void { value <- bad() or problem { 0 }; print(value) }", "Result recovery"],
+    ["recovery-proves-guard", "type Positive = Nat where n => n > 0; pure bad(): Result[Positive,Str] { Error(\"bad\") } main(): Void { value <- bad() or problem { 3 }; print(value) }", "ok"],
+    ["await-terminal-statement", "import stdlib/host/async as host; async main(): Unit { await host.exit(0); () }", "ok"],
+    ["terminal-constructor-tail", "import stdlib/host/async as host; async leave(): Result[Unit,Str] { await host.exit(7); Ok(()) } async main(): Unit { () }", "ok"]
+  ]
+  for item in control_cases {
+    results = results.append(checker_unit_compare("control/" + item[0], checker_sort_contract(item[1]), item[2]))
+  }
   results = results.append(checker_unit_compare("core/wrong-text-receiver",
     checker_sort_contract("main(): Void { print(42.ends_with(\"x\")); }"), "owned method"))
   results = results.append(checker_unit_compare("core/wrong-array-receiver",

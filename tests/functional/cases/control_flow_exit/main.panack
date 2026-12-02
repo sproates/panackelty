@@ -1,0 +1,11 @@
+import stdlib/console/async as console
+import "wrapper.panack" as wrapper
+
+pure failure(): Result[Nat,Str] { Error("expected failure") }
+
+async main(): Unit {
+  await console.write_line("before exit") or problem { return () }
+  value <- failure() or problem { await wrapper.stop(0) }
+  await console.write_line("must not reach this") or problem { return () }
+  ()
+}

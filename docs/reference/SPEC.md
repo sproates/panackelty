@@ -411,8 +411,71 @@ unused-binding warnings are not implemented yet.
 `Void` is valid only as a function return type and is not a first-class source
 value: it cannot be used for parameters, bindings, collection elements, or
 arguments. A `Void` function may fall through its closing brace without a final
-expression. Every non-`Void` function must end with a value compatible with its
-declared return type. Empty parentheses produce the first-class `Unit` value.
+expression. Every reachable normal completion of a non-`Void` function must
+produce a value compatible with its declared return type. Explicit returns and
+proven process termination do not need an additional tail value. Empty
+parentheses produce the first-class `Unit` value.
+
+### Checked results and early exits
+
+`value <- operation()` evaluates a `Result[T,E]` once and introduces a fresh,
+immutable `value: T` on success. On failure it returns `Error(problem)` from
+the nearest function or callback. That function must accept the unchanged error
+payload; conversion is explicit:
+
+```panackelty
+value <- operation() or problem {
+  return Error(problem.render())
+}
+```
+
+An `or problem { ... }` branch may instead recover by producing a `T`. A branch
+that returns, exits a loop, or provably terminates the process needs no recovery
+value. The chosen error name binds the error payload, not the whole Result.
+`operation() or return` propagates failure and discards success. Standalone
+`operation() or problem { ... }` also discards success or recovery, including at
+the end of a block. Ordinary `saved = operation()` retains the whole Result;
+a bare Result-valued expression does not propagate. `_ <-` is not supported.
+
+`return expression` exits the nearest function or callback and checks its result
+type. `break` and `continue` target the nearest enclosing loop in that function;
+they cannot cross a callback boundary. There are no labelled exits, loop result
+values, or general bare `return` statement.
+
+Conditional extraction is a statement with variant payload bindings:
+
+```panackelty
+Some(user) <- find_user(id) {
+  greet(user)
+} or {
+  report("User not found.")
+}
+```
+
+The subject is evaluated once, bindings exist only in the success block, and
+both block values are discarded. The optional plain `or` runs on mismatch.
+For `Ok(value) <- operation()`, `or problem` binds the Result error payload.
+Other variant combinations use a plain `or` or an explicit `match`.
+Parenthesise a block-bearing subject such as an `if` or `match` expression.
+
+`while Some(value) <- next_value() { ... } or { ... }` repeats extraction,
+evaluating the subject once per attempt. Its optional handler runs once when
+the pattern fails, even on the first attempt. `continue` starts another attempt;
+`break` and `return` skip the handler. The handler lies outside the completed
+loop: its own `break` or `continue` must target an enclosing outer loop.
+The Result form also supports `while Ok(value) <- ... { ... } or problem { ... }`.
+
+Process termination is proven from intrinsic identity through directly checked
+wrappers, including the standard async exit wrapper. A function named `exit`,
+a `Void` or `Unit` return type, recursion, or an unknown callable is insufficient.
+There is no public never-returning type. This initial analysis is conservative
+for wrappers with local bindings or loops.
+
+No exit schedules cleanup. Save the operation's Result, perform cleanup
+explicitly, then combine the outcomes. There is no finally block, defer,
+exception unwinding, or automatic resource cleanup.
+
+### Statement boundaries
 
 Within a block, a physical line break terminates a complete declaration,
 assignment, or standalone expression. A semicolon remains an explicit separator
@@ -423,7 +486,7 @@ empty block or a block containing only terminated statements has no value.
 
 Line breaks are ignored inside parentheses and brackets and whenever the
 surrounding tokens require continuation: after or before a binary operator,
-after a comma or dot, and before `else`, `where`, or `in`. An opening delimiter
+after a comma or dot, and before `else`, `or`, `where`, or `in`. An opening delimiter
 on a new line starts a new expression; keep a call's opening parenthesis or an
 index's opening bracket on the preceding line. Blank lines and comments do not
 create extra statements. Consequently,

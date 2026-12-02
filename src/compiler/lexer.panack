@@ -93,6 +93,7 @@ pure source_token(
 pure is_two_character_symbol(source: Str, cursor: Nat): Bool {
   source.starts_with_at("=>", cursor) ||
     source.starts_with_at("->", cursor) ||
+    source.starts_with_at("<-", cursor) ||
     source.starts_with_at("..", cursor) ||
     source.starts_with_at("==", cursor) ||
     source.starts_with_at("!=", cursor) ||
@@ -118,11 +119,12 @@ pure is_line_prefix_keyword(text: Str): Bool {
   text == "pure" || text == "import" || text == "type" ||
     text == "record" || text == "enum" || text == "mut" ||
     text == "for" || text == "while" || text == "if" ||
-    text == "match" || text == "else" || text == "where" || text == "in"
+    text == "match" || text == "else" || text == "where" || text == "in" ||
+    text == "return" || text == "or"
 }
 
 pure is_line_continuation_keyword(text: Str): Bool {
-  text == "else" || text == "where" || text == "in"
+  text == "else" || text == "where" || text == "in" || text == "or"
 }
 
 pure token_can_end_statement(token: Token): Bool {
@@ -167,7 +169,9 @@ pure normalize_line_breaks(tokens: [Token]): [Token] {
         0
       }
       if soft_depth <= baseline && result.len() > 0 && next_index < tokens.len() &&
-        token_can_end_statement(result[prior_index(result.len())]) &&
+        (token_can_end_statement(result[prior_index(result.len())]) ||
+          (result.len() >= 2 && result[prior_index(result.len())].text == "return" &&
+           result[prior_index(prior_index(result.len()))].text == "or")) &&
         token_can_start_statement(tokens[next_index]) {
         result = result.append(
           Token(

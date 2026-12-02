@@ -1,6 +1,7 @@
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text}
 pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody, BodySolution, BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty, BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid}
-import project/src/compiler/parser::{expression_type_argument_spans}
+import project/src/compiler/parser::{expression_type_argument_spans, MatchPattern}
+import project/src/compiler/completion::{call_never_returns}
 import project/src/compiler/purity::{is_impure_builtin}
 import project/src/compiler/resolver::{is_async_builtin}
 import project/src/compiler/module_bindings::{ModuleBodyAvailability.SummaryModuleBodies}
@@ -865,7 +866,9 @@ pure body_call_with_receiver(
     }
   } else {
     BodyResult(
-      BoundBody(BodyCall(target, resolved_types, call_arguments), span, children, output, [], [], type_joins, [], [], type_checks),
+      BoundBody(BodyCall(target, resolved_types, call_arguments), span, children,
+        if call_never_returns(context, target) { body_core_type("$NoCompletion") } else { output },
+        [], [], type_joins, [], [], type_checks),
       diagnostics,
       deferred
     )
@@ -1174,7 +1177,7 @@ pure bind_body_expression_expected(
     },
     MatchExpr(subject, arms) => {
       result = Some(bind_body_match(context, subject, arms,
-        expression_span(expression).value_or(origin), locals, path, expected))
+        expression_span(expression).value_or(origin), locals, path, expected, false))
     },
   }
   match result {
@@ -1191,8 +1194,8 @@ pure bind_anonymous_body(
   mut name: Str = outer.owner.name + "$anonymous"
   for component in path { name = name + "$" + body_nat_text(component) }
   owner = DeclarationIdentity(outer.owner.module, name)
-  context = BodyContext(outer.graph, outer.modules, outer.signatures, owner,
-    outer.parameters, map(), outer.retain_guard_conversions)
+  mut context = BodyContext(outer.graph, outer.modules, outer.signatures, owner,
+    outer.parameters, map(), outer.retain_guard_conversions, None(), 0)
   mut locals: Map[Str, BodyLocal] = outer_locals
   mut bound_parameters: [BodyLocal] = []
   mut slots: [SignatureSlot] = []
@@ -1263,6 +1266,8 @@ pure bind_anonymous_body(
         }
       }
     }
+    context = BodyContext(context.graph, context.modules, context.signatures, context.owner,
+      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0)
     checked = bind_body_expression_expected(context, expression, span, locals, [1], declared_result)
     match declared_result {
       None() => {},
@@ -1544,12 +1549,59 @@ pure bind_body_expression_with_type_argument_spans(
       )
     },
     UnaryExpr(operator, operand) => {
-      result = check_body_operation(
+      if operator == "$pattern_loop" {
+        match unlocated_expression(operand) {
+          MatchExpr(subject, arms) => {
+            flow = body_context_with_facts(context, body_facts_after_expression(operand, context.facts, locals))
+            checked = bind_body_match(flow, subject, arms, origin, locals, path.append(0), None(), true)
+            result = BodyResult(BoundBody(BodyUnary(operator), origin, [checked.body],
+              body_core_type("Void"), [], [], [], [], [], []), checked.diagnostics, checked.deferred)
+          },
+          LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {},
+          BoolExpr(b) => {}, NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {},
+          ArrayExpr(a) => {}, UnaryExpr(o, v) => {}, BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {},
+          DotCallExpr(t, n, a, g) => {}, OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {},
+          IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {}, BlockExpr(b) => {}
+        }
+      } else if operator == "$return" {
+        match context.return_type {
+          None() => { result = body_failure("return requires a known enclosing function result type", origin) },
+          Some(output) => {
+            value = bind_body_expression_expected(context, operand, origin, locals, path.append(0), Some(output))
+            refined = body_refine(context, value, output)
+            required = body_require_value(context, refined.body, output, "explicit return")
+            result = BodyResult(BoundBody(BodyUnary(operator), origin, [refined.body],
+              body_core_type("$NoCompletion"), [], [], [], [], [], []),
+              refined.diagnostics.concat(required.diagnostics), refined.deferred.concat(required.deferred))
+          }
+        }
+      } else if operator == "$result" {
+        value = bind_body_expression(context, operand, origin, locals, path.append(0))
+        mut valid = false
+        match value.body.type {
+          None() => {},
+          Some(type) => {
+            valid = type.identity == SignatureCore("Result") && type.arguments.len() == 2
+          }
+        }
+        result = if valid { value } else {
+          BodyResult(value.body, value.diagnostics.append(
+            Diagnostic("checked extraction requires Result", origin.start)), value.deferred)
+        }
+      } else if operator == "$break" || operator == "$continue" {
+        result = if context.loop_depth == 0 {
+          body_failure("loop exit requires an enclosing loop in the same function", origin)
+        } else {
+          value = bind_body_expression(context, operand, origin, locals, path.append(0))
+          BodyResult(BoundBody(BodyUnary(operator), origin, [value.body],
+            body_core_type("$NoCompletion"), [], [], [], [], [], []), value.diagnostics, value.deferred)
+        }
+      } else { result = check_body_operation(
         context,
         bind_body_children(context, BodyUnary(operator), [operand], origin, locals, path),
         operator,
         true
-      )
+      ) }
     },
     BinaryExpr(operator, left, right) => {
       result = check_body_operation(
@@ -1585,7 +1637,7 @@ pure bind_body_expression_with_type_argument_spans(
       result = bind_body_if(context, condition, yes, no, has_else, origin, locals, path, None())
     },
     MatchExpr(subject, arms) => {
-      result = bind_body_match(context, subject, arms, origin, locals, path, None())
+      result = bind_body_match(context, subject, arms, origin, locals, path, None(), false)
     }
   }
 
@@ -1714,6 +1766,7 @@ pure bind_body_block_expected(
   mut diagnostics: [Diagnostic] = []
   mut deferred: [SourceSpan] = []
   mut index: Nat = 0
+  mut completes: Bool = true
 
   for statement in block.statements {
     statement_path: [Nat] = path.append(index)
@@ -2008,10 +2061,14 @@ pure bind_body_block_expected(
           visible,
           statement_path.append(0)
         )
-        loop_context: BodyContext = body_context_with_facts(
+        facts_context: BodyContext = body_context_with_facts(
           current_context,
           body_condition_facts(checked_condition.body, current_context.facts, true)
         )
+        loop_context = BodyContext(facts_context.graph, facts_context.modules,
+          facts_context.signatures, facts_context.owner, facts_context.parameters,
+          facts_context.facts, facts_context.retain_guard_conversions,
+          facts_context.return_type, facts_context.loop_depth + 1)
         checked_body: BodyResult = bind_body_expression(
           loop_context,
           BlockExpr(body),
@@ -2058,8 +2115,12 @@ pure bind_body_block_expected(
           iterable.body.operator_checks,
           item.body.type_checks
         )
+        loop_context = BodyContext(current_context.graph, current_context.modules,
+          current_context.signatures, current_context.owner, current_context.parameters,
+          current_context.facts, current_context.retain_guard_conversions,
+          current_context.return_type, current_context.loop_depth + 1)
         nested: BodyResult = bind_body_block(
-          current_context,
+          loop_context,
           body,
           span,
           visible.put(name, BodyLocal(local, item.body.type, false)),
@@ -2103,6 +2164,7 @@ pure bind_body_block_expected(
       }
     }
     children = children.append(checked.body)
+    if checked.body.type == body_core_type("$NoCompletion") { completes = false }
     diagnostics = diagnostics.concat(checked.diagnostics)
     deferred = deferred.concat(checked.deferred)
     index = index + 1
@@ -2111,7 +2173,15 @@ pure bind_body_block_expected(
   match block.value {
     NoBlockValue() => {},
     TailBlockValue(value) => {
-      checked: BodyResult = bind_body_expression_expected(current_context, value, span, visible, path.append(index), expected)
+      mut checked: BodyResult = bind_body_expression_expected(current_context, value, span, visible, path.append(index), expected)
+      if !completes {
+        // Preserve contextual constructor inference in checked but unreachable
+        // tails before the block's result becomes completion evidence.
+        match expected {
+          Some(type) => { checked = body_refine(current_context, checked, type) },
+          None() => {}
+        }
+      }
       children = children.append(checked.body)
       diagnostics = diagnostics.concat(checked.diagnostics)
       deferred = deferred.concat(checked.deferred)
@@ -2119,7 +2189,8 @@ pure bind_body_block_expected(
     }
   }
   BodyResult(
-    BoundBody(BodyBlock(block.value != NoBlockValue(), block.span, block.statement_spans), span, children, output, [], [], [], [], [], []),
+    BoundBody(BodyBlock(block.value != NoBlockValue(), block.span, block.statement_spans), span, children,
+      if completes { output } else { body_core_type("$NoCompletion") }, [], [], [], [], [], []),
     diagnostics,
     deferred
   )
@@ -2160,7 +2231,7 @@ pub pure check_module_guards(graph: ModuleBindingGraph, modules: [LoadedModule],
         match body_signature(signatures, owner) {
           None() => {},
           Some(signature) => {
-            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false)
+            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0)
             local: BodyLocal = BodyLocal(BodyLocalIdentity(owner, [0], guard_name), Some(signature.slots[0].type), false)
             checked: BodyResult = bind_body_expression(context, guard, signature.binding.span, map().put(guard_name, local), [1])
             required: BodyResult = body_require_value(context, checked.body, SignatureType(SignatureCore("Bool"), []), "type guard")
@@ -2222,7 +2293,8 @@ pure check_module_bodies_mode(
             Some(signature) => {
               diagnostic_start: Nat = diagnostics.len()
               context: BodyContext = BodyContext(
-                graph, modules, signatures, owner, type_parameters, initial_facts, retain_guard_conversions
+                graph, modules, signatures, owner, type_parameters, initial_facts, retain_guard_conversions,
+                Some(signature.slots[parameters.len()].type), 0
               )
               mut locals: Map[Str, BodyLocal] = map()
               mut bound_parameters: [BodyLocal] = []
@@ -2559,7 +2631,9 @@ pure domain_join_base(context: BodyContext, type: SignatureType): SignatureType 
 // Join produced values, including elements of persistent arrays. Generic
 // parameter inference and callable contracts keep their separate join rules.
 pure body_value_join(context: BodyContext, left: SignatureType, right: SignatureType): Result[Option[SignatureType],Str] {
-  if !context.facts.has("$domain") || left == right || body_is_hole(left) || body_is_hole(right) {
+  if left == SignatureType(SignatureCore("$NoCompletion"), []) { Ok(Some(right)) }
+  else if right == SignatureType(SignatureCore("$NoCompletion"), []) { Ok(Some(left)) }
+  else if !context.facts.has("$domain") || left == right || body_is_hole(left) || body_is_hole(right) {
     body_join(context,left,right)
   } else {
     a = domain_join_base(context,left)
@@ -3991,9 +4065,26 @@ pure bind_body_match(
   span: SourceSpan,
   locals: Map[Str, BodyLocal],
   path: [Nat],
-  expected_result: Option[SignatureType]
+  expected_result: Option[SignatureType],
+  looping: Bool
 ): BodyResult {
   subject_result: BodyResult = bind_body_expression(context, subject, span, locals, path.append(0))
+  mut extraction = false
+  match unlocated_expression(subject) {
+    UnaryExpr(operator, operand) => { extraction = operator == "$result" },
+    LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+    NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, ArrayExpr(a) => {},
+    BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {}, DotCallExpr(t, n, a, g) => {},
+    OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {},
+    BlockExpr(b) => {}, MatchExpr(v, a) => {}
+  }
+  mut recovery_type: Option[SignatureType] = None()
+  if extraction {
+    match subject_result.body.type {
+      Some(type) => { if type.identity == SignatureCore("Result") && type.arguments.len() == 2 { recovery_type = Some(type.arguments[0]) } },
+      None() => {}
+    }
+  }
   mut children: [BoundBody] = [subject_result.body]
   mut targets: [BodyTarget] = []
   mut bindings: [[BodyLocalIdentity]] = []
@@ -4038,14 +4129,57 @@ pure bind_body_match(
   mut first: Bool = true
   mut seen: [DeclarationIdentity] = []
   mut index: Nat = 1
+  mut expanded: [MatchArm] = []
+  mut generated: Map[Str, BodyTarget] = map()
+  mut selected: Option[BodyTarget] = None()
   for arm in arms {
+    if arm.pattern.variant != "$otherwise" {
+      expanded = expanded.append(arm)
+      match body_target(context, arm.pattern.variant, false) {
+        Ok(target) => { selected = Some(target) },
+        Error(message) => {}
+      }
+    } else {
+      if arm.pattern.bindings.len() > 0 && selected != Some(BodyCore("Ok")) {
+        diagnostics = diagnostics.append(Diagnostic(
+          "an error binding requires an Ok pattern over Result", arm.pattern.span.start))
+      }
+      for variant in variants {
+        if Some(variant) != selected {
+          slot = expanded.len()
+          name = "$otherwise${slot}"
+          mut names: [Str] = arm.pattern.bindings
+          if names.len() == 0 {
+            match body_contract(context, variant) {
+              Ok(optional) => match optional {
+                Some(contract) => {
+                mut payload_index: Nat = 0
+                for input in contract.inputs {
+                  names = names.append("$ignored${slot}_${payload_index}")
+                  payload_index = payload_index + 1
+                }
+                },
+                None() => {}
+              },
+              Error(message) => {}
+            }
+          }
+          generated = generated.put(name, variant)
+          expanded = expanded.append(MatchArm(MatchPattern(name, names, arm.pattern.span), arm.body))
+        }
+      }
+    }
+  }
+  for arm in expanded {
     pattern_position: SourcePos = arm.pattern.span.start
     mut payload: [SignatureType] = []
     mut payload_substitution_failed: Bool = false
     mut arm_locals: Map[Str, BodyLocal] = locals
     mut arm_bindings: [BodyLocalIdentity] = []
     mut payload_variant_name: Str = ""
-    match body_target(context, arm.pattern.variant, false) {
+    resolved = if generated.has(arm.pattern.variant) { Ok(generated.get(arm.pattern.variant)) }
+      else { body_target(context, arm.pattern.variant, false) }
+    match resolved {
       Error(message) => {
         diagnostics = diagnostics.append(Diagnostic(message, pattern_position))
       },
@@ -4220,13 +4354,31 @@ pure bind_body_match(
       arm_locals = arm_locals.put(name, BodyLocal(local, type, false))
       binding_index = binding_index + 1
     }
-    checked: BodyResult = bind_body_expression_expected(
-      context,
+    mut checked: BodyResult = bind_body_expression_expected(
+      if looping && index == 1 {
+        BodyContext(context.graph, context.modules, context.signatures, context.owner, context.parameters,
+          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1)
+      } else { context },
       arm.body,
       span,
       arm_locals,
-      path.concat([index, 1]), expected_result
+      path.concat([index, 1]), if extraction && index == 2 { recovery_type } else { expected_result }
     )
+    if extraction && index == 2 {
+      match recovery_type {
+        None() => {},
+        Some(type) => {
+          refined = body_refine(context, checked, type)
+          required = body_require_value(context, refined.body, type, "Result recovery")
+          value = refined.body
+          checked = BodyResult(BoundBody(value.node, value.span, value.children,
+            if value.type == body_core_type("$NoCompletion") || !body_type_complete(type) { value.type } else { Some(type) },
+            value.constraints, value.guard_conversions, value.type_joins, value.callback_contracts,
+            value.operator_checks, value.type_checks), refined.diagnostics.concat(required.diagnostics),
+            refined.deferred.concat(required.deferred))
+        }
+      }
+    }
     children = children.append(checked.body)
     bindings = bindings.append(arm_bindings)
     diagnostics = diagnostics.concat(checked.diagnostics)

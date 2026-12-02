@@ -5,6 +5,23 @@ trial results below describe their recorded revisions, not a fresh measurement
 of the current checkout. For measured reports and their exact source identity,
 use the [coverage publication guide](README.md#public-coverage-publication).
 
+## Result handling and control flow
+
+`functional/cases/control_flow` checks return paths, unchanged errors, recovery,
+discarded success, conditional patterns, zero/many loop attempts, nested exits,
+callback-local propagation and all four explicit-cleanup outcomes. The
+expression-stack cases require loop exits to discard inner pending operands
+while preserving the enclosing expression's operand. The imported
+async exit wrapper is exercised by `control_flow_exit`. The fixture runner checks
+source execution and saved bytecode against fixed output.
+
+The checker suite rejects incompatible returns and recovery values, non-Result
+extraction, escaped pattern bindings, invalid error binders, exits outside a
+function's loops, stale loop-carried guard facts and false termination claims.
+`control_flow.sh` checks cached wrapper completion evidence, caller edits and
+invalidation when a wrapper starts returning normally. These describe coverage;
+the current implementation's final validation is recorded separately.
+
 ## Stdlib coverage acceptance
 
 The [stdlib inventory](../docs/history/stdlib-coverage/STDLIB_COVERAGE_INVENTORY.md) tracks the current

@@ -242,7 +242,7 @@ pure module_local_functions(graph: ModuleBindingGraph, modules: [LoadedModule],
     for function in body_functions_with_anonymous(functions) {
       identity = function.signature.binding.identity
       if function.status != BodyInvalid() && function.signature.effect == Some(SignatureOrdinary()) && !known.has(identity) {
-        context = BodyContext(graph, modules, signatures, identity, function.signature.parameters, map(), false)
+        context = BodyContext(graph, modules, signatures, identity, function.signature.parameters, map(), false, None(), 0)
         summary = module_local_body(context, function.body, known, retain)
         if summary.safe && summary.local {
           if retain { reasons = reasons.put(identity, summary.dependencies) }
@@ -447,7 +447,7 @@ pure module_effect_expression(
             BodyUnary(operator) => if operator == "await" {
               match child.type {
                 None() => {},
-                Some(type) => if type.identity != SignatureCore("Unit") {
+                Some(type) => if type.identity != SignatureCore("Unit") && type.identity != SignatureCore("$NoCompletion") {
                   reason: Str = "bind, match or return a non-Unit await result"
                   result = combine_effects(result, CheckedEffects(
                     [Diagnostic(reason, child.span.start)],
@@ -517,7 +517,7 @@ pub pure check_module_effects(
         function.signature.binding.identity,
         function.signature.parameters,
         map(),
-        false
+        false, None(), 0
       )
       context: ModuleEffectContext = ModuleEffectContext(
         body_context,
@@ -645,7 +645,7 @@ pure effect_check_facts(expression: BoundBody, mode: Str, awaited: Bool): [Effec
             BodyUnary(operator) => if operator == "await" {
               match child.type {
                 None() => {},
-                Some(type) => if type.identity != SignatureCore("Unit") {
+                Some(type) => if type.identity != SignatureCore("Unit") && type.identity != SignatureCore("$NoCompletion") {
                   checks = checks.append(EffectStaticCheck(Diagnostic("bind, match or return a non-Unit await result", child.span.start)))
                 }
               }
@@ -711,7 +711,7 @@ pub pure check_function_effect_facts(
     changed = false
     for function in functions {
       if function.status != BodyInvalid() && function.effect == Some(SignatureOrdinary()) && !known.has(function.identity) {
-        context = BodyContext(graph, modules, signatures, function.identity, [], map(), false)
+        context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0)
         mut safe = true
         mut local = false
         for call in function.local_calls {
@@ -733,7 +733,7 @@ pub pure check_function_effect_facts(
     valid = function.status != BodyInvalid()
     function_types = function_types.put(function.identity.name, valid && function.status == BodyIdentityChecked())
     if valid {
-      context = BodyContext(graph, modules, signatures, function.identity, [], map(), false)
+      context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0)
       checking = ModuleEffectContext(context, function.identity.name, function.owner_file,
         module_effect_mode(function.effect), known, map())
       for check in function.checks {
@@ -858,7 +858,7 @@ pub pure check_state_payload_facts(graph: ModuleBindingGraph, modules: [LoadedMo
   }
   mut diagnostics: [Diagnostic] = []
   for function in functions {
-    context = BodyContext(graph, modules, signatures, function.identity, [], map(), false)
+    context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0)
     for call in function.state_calls {
       if required.has(call.target) {
         for index in required.get(call.target) {

@@ -462,6 +462,14 @@ entire ergonomics programme, while its detailed scope remains to be agreed.
 
 Programme weights, delivery slices and implementation estimates remain unset.
 
+## Complete-example review
+
+The [complete HTTP and temporary-note sketches](LANGUAGE_ERGONOMICS_EXAMPLES.md)
+apply the selected design to a fixed source baseline. They preserve the explicit
+cleanup policy and HTTP 503 behaviour, label the optional-default candidate and
+identify control-flow/inference checks needed before adoption. They are design
+review material, not executable examples or acceptance evidence.
+
 ## Resume from here
 
 Next: consolidate the selected design against complete examples and identify

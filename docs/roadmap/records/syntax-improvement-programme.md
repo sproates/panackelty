@@ -317,6 +317,10 @@ any remaining release/publication dependency is visible rather than called done.
 
 ## Remaining work
 
+The owner authorised hosted validation and publication of this design record
+in [PR #779](https://github.com/sproates/panackelty/pull/779). Its accepted merge
+publishes the assessment and closes GI#274; it does not release the new syntax.
+
 The selected syntax implementation is accepted on next. Publishing this design
 record to main, choosing a release, and promoting website examples remain separate.
 Formatting APIs need their own design, including rounding and precision rules;

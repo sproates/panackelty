@@ -157,22 +157,19 @@ release scope.
 **RM#129: Error propagation shorthand** ·
 [GI#274: Consider error propagation shorthand](https://github.com/sproates/panackelty/issues/274).
 
-**Selected for design within [RM#181](syntax-improvement-programme.md), 1 December 2026.**
-Originally recorded on 4 October. The assessment below remains its original
-scope; SX1/SX2 now define the wider proposed delivery and no syntax is approved.
+**Assessment complete, 3 December 2026.** The design selected checked Result
+binding with `<-`, explicit `or problem` recovery and unused-success `or return`.
+The [agreed contract](../../design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
+defines error-type compatibility, nearest-function return boundaries, purity,
+async use and explicit cleanup. Representative HTTP, filesystem and validation
+examples demonstrate the readability improvement and preserve failure policies.
 
-Consider shorthand for repeated `Result` handling that extracts an `Ok` value
-and returns an `Error` from the enclosing function. Assess readability and
-boilerplate in representative programs against explicit matching. Syntax,
-error-type compatibility, propagation boundaries, async/effect interactions and
-cleanup implications remain to be assessed; preserve explicit typed failures
-and the purity boundary.
-
-The smallest outcome is an evidence-based recommendation, including retaining
-explicit matching if shorthand offers insufficient value. Assessment is small;
-implementation effort and dependencies remain unknown. No urgency is established.
-This records an idea, not a syntax decision, exception system or implementation
-commitment.
+Implementation and behavioural acceptance subsequently completed on next in
+PRs #780–#784; see the [accepted register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md).
+Tests cover source/bytecode parity, explicit conversion, callback boundaries,
+invalid recovery values and all four work/cleanup outcomes. This completes the
+original assessment and closes GI#274 on this record's merge. It introduces no
+exceptions, finally or automatic cleanup, and selects no release allocation.
 
 ### Type inference and diagnostic experience
 

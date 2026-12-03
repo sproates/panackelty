@@ -187,7 +187,7 @@ All start at 0%; weighted progress is **0/100**. Other allocations are unchanged
 
 <a id="rm-181"></a>
 
-**RM#181: Syntax improvements. Design in progress, updated 2 December 2026.**
+**RM#181: Syntax improvements. Selected syntax implemented on next, updated 3 December 2026.**
 The [programme](docs/roadmap/records/syntax-improvement-programme.md) consolidates
 agreed Result handling, conditional blocks/loops, early exits, lazy Option defaults,
 record construction/updates/destructuring, calls/default parameters, local updates
@@ -197,9 +197,14 @@ already exist. No finally or automatic cleanup is included.
 
 The [implementation design](docs/design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
 sets out operational rules and acceptance cases, with R1–R6 agreed and design
-review complete. Implementation has not started. Historical weights are not an accepted
-progress baseline; release allocation remains undecided. RM#129/GI#274 supplies
-the error-propagation assessment; no duplicate issue is added.
+review complete. Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
+RM#129/GI#274's assessment is complete and closes on merge of this design record.
 
 <a id="rm-182"></a> [RM#182: Design contract](docs/roadmap/records/syntax-improvement-programme.md#rm-182).
 

@@ -1,6 +1,8 @@
 # Language ergonomics discussion
 
-Discussion checkpoint, updated 2 December 2026.
+Discussion checkpoint of 2 December 2026; delivery status updated 3 December 2026.
+Dated discussion entries retain the decisions and pending work as understood then.
+The status below and final handover supersede their implementation-status wording.
 
 ## Purpose and decision state
 
@@ -9,8 +11,13 @@ This record owns the current design decisions. The
 collects precise rules and future acceptance cases. R1–R6 are now agreed.
 The [example review](LANGUAGE_ERGONOMICS_EXAMPLES.md)
 applies them to complete HTTP and filesystem examples and guarded-value validation.
-All proposed syntax is design-only: compiler implementation, behavioural validation,
-delivery weights and release allocation remain outstanding.
+Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
 
 | Topic | Current decision |
 | --- | --- |
@@ -904,33 +911,22 @@ Normalise source-file line endings to LF and remove source indentation before
 interpolation, preserving whitespace supplied by interpolated values. Add no
 automatic leading or trailing newline. Implementation and validation remain pending.
 
-## Resume from here
+## Delivery handover
 
-The latest agreements and examples are consolidated with the programme. All six
-specification decisions are agreed. Use the implementation design and its
-acceptance matrix to guide implementation and verify the details below.
-Implementation has not started; explicit formatting APIs remain a separate design.
-The callback-inference principle is agreed; example adoption remains unverified.
-Multi-value matching and the cleanup helper remain unselected. Agreed language
-changes remain design-only.
-The optional-value decision above supersedes the earlier general composition
-exploration. Preserve the settled error-handling design.
+Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
 
-Resolve these questions as the design develops.
+Precedence, scope, recovery typing, laziness, explicit error conversion, callback
+boundaries and diagnostics were settled in the implementation design and exercised
+by the accepted compiler and source/bytecode tests. Explicit cleanup acceptance
+covers all four work/cleanup outcomes.
 
-- Precedence and grouping of `<-`, `or`, `await`, calls and composed expressions.
-- Binding scope, shadowing, mutability and handler visibility.
-- Handler result typing, including fallbacks and terminating branches.
-- Option-default typing and laziness, preserving missing-input versus parse errors
-  without general composition or implicit conversion.
-- Error-type compatibility and explicit conversion diagnostics.
-- Grammar and lowering of named `<-` bindings and statement-oriented `or return`.
-- Nested function boundaries and interaction with async cancellation and effects.
-- Verify the recorded explicit cleanup policy across all four Result outcomes;
-  do not introduce finally or automatic cleanup.
-- Diagnostics, migration and validation requirements once a design is selected.
-
-This checkpoint records discussion evidence and the next design questions.
-Error propagation and recovery are settled at design level. Implementation
-approval remains separate. General question-mark composition is excluded; optional
-default shorthand is agreed, and optional access remains unselected.
+The remaining design topic is ordinary formatting functions, including concrete
+signatures and rounding rules. Multi-value matching, a cleanup helper and optional
+access remain unselected; general question-mark composition remains excluded.
+Publication of this record does not select a release or authorise article edits.

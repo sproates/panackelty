@@ -1,10 +1,29 @@
 # Language ergonomics: complete example review
 
-Design review, 2 December 2026. These are proposed source forms, not executable
-examples or delivered syntax. The [discussion record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
+Design review, 2 December 2026; implementation links added 3 December 2026.
+The code blocks preserve design sketches, not executable fixtures. The [discussion record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
 owns the decisions. The [implementation design](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
 defines agreed operational rules and acceptance cases ER01–ER14. Design review
-is complete; implementation and behavioural acceptance are outstanding.
+and implementation acceptance are complete on next; the new syntax is unreleased.
+
+Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
+
+The compiled examples at the accepted revision are the authoritative executable
+forms: [HTTP closure](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/examples/network/http_state_closure/src/main.panack),
+[HTTP contextual handler](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/examples/network/http_state_contextual/src/main.panack),
+[temporary note](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/examples/async_temporary_note.panack),
+and [validation policies](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/examples/validation_policies.panack).
+The contextual HTTP example supplies an explicit AppContext generic argument;
+guarded Label rendering retains concatenation where interpolation is deferred.
+Port parsing preserves the existing invalid-input trap. Temporary-note cleanup
+remains explicit after saving the work Result. These are tested refinements of
+the sketches below, not a new syntax decision.
 
 The baseline is core next commit `f2926930359794de69ac244233fc19db41affc42`:
 [HTTP State closure service](https://github.com/sproates/panackelty/blob/f2926930359794de69ac244233fc19db41affc42/examples/network/http_state_closure/src/main.panack)

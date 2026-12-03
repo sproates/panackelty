@@ -10,11 +10,15 @@ remain design sketches.
 
 All agreed features are covered below. The operational rules turn those choices
 into a testable implementation contract. R1–R6 were agreed on 2 December 2026.
-The design review is complete. Compiler implementation,
-behavioural testing, delivery weights and release allocation remain outstanding.
-Formatting APIs are a separate design workstream and do not block syntax work.
+Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
 
-The source comparison baseline is next commit
+The historical source comparison baseline was next commit
 `f2926930359794de69ac244233fc19db41affc42`. In particular, its specification requires
 immutable pattern/parameter bindings, prohibits shadowing visible locals, preserves
 nominal and guarded types, limits interpolation to scalar locals and resolves
@@ -332,8 +336,9 @@ availability accurately. Published articles need their own owner review/preview;
 this draft edits none. No hosted CI or main merge is authorised by this draft.
 
 R1–R6 are agreed and recorded in the decision record.
-R3 still needs compiler feasibility evidence before implementation acceptance.
+R3 completion analysis and its failure cases were accepted with PR #780;
+PR #784 added the guarded non-completing recovery regression.
 Update SPEC with the
 corresponding implementation, not in advance as claims of supported behaviour.
-Keep formatting API design separate. Do not assign earned implementation credit
-or a percentage from the old, unagreed 100-point proposal.
+Keep formatting API design separate. The accepted implementation register supersedes the old, unagreed 100-point
+proposal; do not use that historical proposal as the current denominator.

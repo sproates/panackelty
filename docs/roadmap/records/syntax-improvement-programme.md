@@ -2,7 +2,7 @@
 
 <a id="rm-181"></a>
 
-**RM#181: Syntax improvements. Design in progress, updated 2 December 2026.**
+**RM#181: Syntax improvements. Selected syntax implemented on next, updated 3 December 2026.**
 The owner requested one programme covering the error-handling, optional-value
 and other ergonomic examples discussed after the engineering-quality work.
 This programme links the
@@ -10,29 +10,28 @@ This programme links the
 [implementation design](../../design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md) and
 [complete examples and validation sketches](../../design/LANGUAGE_ERGONOMICS_EXAMPLES.md)
 in one review package. The design record owns semantics; this record owns
-programme scope and future acceptance. Neither claims implemented syntax.
+programme scope. The accepted implementation register linked below owns current
+implementation progress; the design discussion preserves decision history.
 
-| Area | Design status | Remaining work |
+| Area | Current state | Evidence / remaining work |
 | --- | --- | --- |
-| Result extraction, propagation and recovery | Agreed, including unused-success or return | Detailed specification review and implementation |
-| Conditional pattern blocks/loops and early exits | Agreed, including Result error handlers | R1/R3 agreed; implementation and acceptance |
-| Lazy Option default ?? | Agreed, including R2 grouping | Implementation and acceptance |
-| Contextual record literals, updates and destructuring | Agreed, including loops/parameters | R4/R5a agreed; grammar and implementation |
-| Direct calls, named arguments and pure defaults | Agreed, including R5b callable limits | Implementation and acceptance |
-| Compound assignment and statement-only Nat/Int updates | Agreed | Operator inventory, implementation and acceptance |
-| Multiline strings and expression interpolation | Agreed, including R6 whitespace | Lexer/parser work and acceptance |
-| Existing callback inference | Principle agreed | Verify and adopt complete examples |
-| Explicit formatting functions | Direction agreed | Separate API/rounding design; not a syntax blocker |
-| Grouped imports | Existing capability confirmed | No new syntax selected |
+| Result handling, pattern blocks/loops and early exits | Accepted on next | PR #780; complete-example regression in #784 |
+| Option defaults and contextual records/updates | Accepted on next | PR #781 |
+| Direct calls, named arguments, defaults and destructuring | Accepted on next | PRs #781–#782 |
+| Local updates, multiline strings and interpolation | Accepted on next | PR #783 |
+| Callback inference adoption and complete examples | Accepted on next | PR #784; existing inference reused |
+| Explicit formatting functions | Direction agreed | Concrete APIs and rounding rules remain to design |
+| Grouped imports | Existing capability | No new syntax selected |
 | Multi-value matching, cleanup helper, optional access, collection-method updates | Unselected | No implementation commitment |
 | General ? composition, finally and automatic cleanup | Excluded | Preserve exclusion |
 
-The latest agreements are consolidated in this PR. The implementation design
-contains six agreed specification decisions and acceptance cases ER01–ER14,
-including rejected programs and cross-feature checks. Design review is complete;
-implementation has not started. HTTP, temporary-note and validate sketches
-remain design material, not compiled acceptance evidence. No implementation has
-started. Release allocation, delivery weights and estimates remain unagreed.
+Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
 
 ## Outcome and boundaries
 
@@ -51,8 +50,9 @@ specification supersede the earlier proposal's scope assumptions.
 
 The programme extends the assessment in RM#129/GI#274. Reuse that issue for error
 propagation; do not create a duplicate. No new programme issue has been created.
-GI#274's original assessment can finish independently of the whole programme;
-its closure must follow its own scope. EQ5 remains open in its separate programme.
+GI#274's original assessment is complete: the agreed design selects checked
+Result handling, documents its boundaries and has tested real-program evidence.
+This PR closes that assessment on merge; it does not close release or formatting work. EQ5 remains open in its separate programme.
 
 ## Historical proposal (not an accepted progress baseline)
 
@@ -78,6 +78,11 @@ any rebaseline must be explicit. The parent is not counted again.
 | SX8 / RM#189 | Use existing callback inference | Planned | 5 | 0% | 0 |
 | SX9 / RM#190 | Complete examples, documentation and acceptance | Planned | 15 | 0% | 0 |
 | **Total** | | **Planned** | **100** | | **0** |
+
+## Historical delivery sketches
+
+The SX sections below preserve the pre-implementation plan. Their future tense
+and pending statements are historical, superseded by the acceptance register.
 
 ## SX1: Agree the complete design
 
@@ -310,25 +315,13 @@ Acceptance: all selected outcomes are integrated and validated, old programs
 retain their contracts, documentation accurately states version availability, and
 any remaining release/publication dependency is visible rather than called done.
 
-## Remaining review and delivery planning
+## Remaining work
 
-Consolidation and specification review are complete. Statement/brace
-boundaries (R1), Option precedence (R2), non-returning calls (R3) and guarded
-updates (R4), positional destructured parameters (R5a) and callable-value argument
-rules (R5b) and multiline whitespace (R6) are agreed.
-ER01–ER14 define future acceptance; no compiler tests
-for proposed syntax are claimed to have passed. Existing agreed behaviour remains
-intact, including no finally or automatic cleanup.
+The selected syntax implementation is accepted on next. Publishing this design
+record to main, choosing a release, and promoting website examples remain separate.
+Formatting APIs need their own design, including rounding and precision rules;
+no implementation commitment for those APIs is made here.
 
-The draft groups implementation into control flow/Results, records/calls/Option,
-strings/local updates, and final adoption/acceptance. These are suggested substantial
-batches, not approved PR counts or release allocation. Preserve focused development
-checks and one full validation cycle per settled product batch.
-
-The earlier ordering, weights and 6–9 PR estimate were unagreed suggestions and
-predate the expanded selected design. Keep them historical; do not report a
-completion percentage or silently turn them into a current denominator. A selected
-delivery baseline must be reviewed after the implementation contract.
-
-No compiler implementation or main merge is authorised by this planning record.
-Formatting API design, implementation and behavioural acceptance remain outstanding.
+The old SX weights remain historical. ER01–ER14 use the clearly provisional
+implementation baseline in the linked register; it totals 100/100 accepted.
+No release or formatting work is silently included in that completed denominator.

@@ -1,6 +1,7 @@
 # Request count and uptime: named contextual handler
 
-Requires the alpha.16 development toolchain; released alpha.15 does not support State.
+Requires the development toolchain from `next` after the language ergonomics
+changes (PRs #780–#783). Released alpha.16 does not support this example syntax.
 From the repository root:
 
 ```sh

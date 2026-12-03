@@ -10,29 +10,26 @@ type Label = Str where text =>
 record DispatchConfig { window: OrderedWindow, queues: Queues }
 
 dispatch(config: DispatchConfig, label: Label): Void {
-  queue = config.queues[0]
-  first = config.window.first
-  last = config.window.last
-  print("Queue " + queue + " accepts " + label + " (retry ${first} to ${last} seconds).")
+  { window, queues } = config
+  print("Queue ${queues[0]} accepts " + label + " (retry ${window.first} to ${window.last} seconds).")
 }
 
 handle_request(config: DispatchConfig, raw_label: Str): Void {
-  match validate[Label](raw_label) {
-    Ok(label) => dispatch(config,label),
-    Error(problem) => print(problem.render())
+  label <- validate[Label](raw_label) or problem {
+    return print(problem.render())
   }
+  dispatch(config, label)
 }
 
 configure(first: Nat, last: Nat): Void {
   queues = Queues(["support"])
-  match validate[OrderedWindow](RetryWindow(first,last)) {
-    Ok(window) => {
-      config = DispatchConfig(window,queues)
-      handle_request(config,"Ticket 42")
-      handle_request(config,"")
-    },
-    Error(problem) => print(problem.render())
+  candidate: RetryWindow = { first, last }
+  window <- validate[OrderedWindow](candidate) or problem {
+    return print(problem.render())
   }
+  config: DispatchConfig = { window, queues }
+  handle_request(config, "Ticket 42")
+  handle_request(config, "")
 }
 
 main(): Void {

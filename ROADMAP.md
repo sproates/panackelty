@@ -1,23 +1,11 @@
 # Roadmap
 
-The [strings and local updates batch](docs/roadmap/records/strings-and-local-updates.md)
-implements expression interpolation, multiline text, compound assignments and
-statement-only postfix updates. Full local validation passed in 882 seconds;
-delivery to `next` takes effect when [PR #783](https://github.com/sproates/panackelty/pull/783)
-merges after hosted acceptance. Complete-example adoption remains subsequent work.
-It follows PR #782; release allocation remains unagreed.
-
-Development progress, 3 December 2026: [named arguments, defaults and destructuring](docs/roadmap/records/named-arguments-and-destructuring.md)
-are implemented following PR #781. Full local validation passed in 866 seconds;
-delivery to `next` takes effect when [PR #782](https://github.com/sproates/panackelty/pull/782)
-merges after hosted acceptance. Strings, local updates and complete-example
-adoption remain subsequent work; release allocation is unagreed.
-
-Development progress, 3 December 2026: the [values and calls ergonomics batch](docs/roadmap/records/ergonomic-values-and-calls.md)
-implements lazy Option defaults, direct callable invocation, contextual records
-and record updates. Full local validation passed; delivery to `next` takes effect
-when [PR #781](https://github.com/sproates/panackelty/pull/781) merges after hosted acceptance. Named/default
-arguments and destructuring remain subsequent work; release allocation is unagreed.
+The [language ergonomics implementation register](docs/roadmap/records/language-ergonomics-implementation.md)
+records four merged language batches (PRs #780–#783) and the final complete-example
+adoption batch now locally validated and awaiting integration. The examples use flatter Result handling,
+Option defaults, contextual records, destructuring and interpolation while
+preserving explicit cleanup and HTTP failure policies. Release allocation remains
+unagreed; these changes are on the development line, not released alpha.16.
 
 Panackelty **0.1.0-alpha.16 is released**. Native packages, the default installer,
 matching browser playground and website are published and verified. See

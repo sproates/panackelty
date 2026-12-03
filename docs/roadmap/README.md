@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [RM#175: Engineering quality follow-up](records/engineering-quality-follow-up.md)
 - [RM#174: Native-interface contracts](records/native-contract-inventory.md)
 - [RM#164: Engineering assurance programme](records/engineering-assurance-programme.md)

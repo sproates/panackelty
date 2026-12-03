@@ -1,0 +1,10 @@
+Ticket 42
+Ticket 42
+true
+Cannot validate the value as Label.
+
+Label requires at least 1 Unicode scalar value, but the string is empty.
+
+Label requires at least one character that is not Unicode whitespace, but the string is empty.
+Untitled
+true

@@ -51,6 +51,17 @@ function seconds(text) {
   return [BigInt(match[1]), BigInt(match[2] || '1')];
 }
 
+async function occupiedPort(args) {
+  const listener = net.createServer();
+  listener.listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  try {
+    const result = run([...args, String(listener.address().port)], 1);
+    assert.equal(result.stdout, '');
+    assert.ok(result.stderr.trim().length > 0, 'listen failure must be reported');
+  } finally { await new Promise(resolve => listener.close(resolve)); }
+}
+
 async function exercise(args, fault) {
   const port = await freePort();
   const child = spawn(command, [...args, String(port)], {cwd: work, env, stdio: ['ignore', 'pipe', 'pipe']});
@@ -124,10 +135,26 @@ async function exercise(args, fault) {
         fs.writeFileSync(path.join(app, 'panack.json'), JSON.stringify(manifest));
         let source = fs.readFileSync(path.join(original, 'src/main.panack'), 'utf8');
         if (fault !== 'none') {
-          const before = fault === 'request' ? 'reading: Result[Instant,time.ClockError] = await time.now()' : 'match await time.now()';
-          const after = fault === 'request' ? 'reading: Result[Instant,time.ClockError] = await unavailable()' : 'match await unavailable()';
+          const before = fault === 'request' ? 'now <- await time.now()' : 'started <- await time.now()';
+          const after = fault === 'request' ? 'now <- await unavailable()' : 'started <- await unavailable()';
           assert.equal(source.split(before).length, 2, 'fault injection must target exactly one clock read');
           source = source.replace(before, after) + '\nasync unavailable(): Result[Instant,time.ClockError] { Error(time.ClockUnavailable()) }\n';
+        }
+        if (fault === 'none') {
+          // Exercise the actual port-selection statements without opening 8082.
+          const selection = source.slice(source.indexOf('  arguments ='), source.indexOf('  started <-'));
+          assert.ok(selection.includes('port ='), 'port selection was not found');
+          const probe = path.join(app, 'port.panack'), compiled = path.join(app, 'port.bc');
+          fs.writeFileSync(probe, 'import stdlib/host/async as host\nasync main(): Unit {\n' + selection +
+            '  reported = await host.stdout("${port}")\n  ()\n}\n');
+          run(['compile', probe, '-o', compiled]);
+          for (const file of [probe, compiled]) {
+            assert.equal(run(['run', file]).stdout, '8082\n');
+            assert.equal(run(['run', file, '8123']).stdout, '8123\n');
+            const invalid = run(['run', file, 'not-a-number'], 1);
+            assert.equal(invalid.stdout, '');
+            assert.match(invalid.stderr, /VM trap: text is not a Nat/);
+          }
         }
         fs.writeFileSync(path.join(app, 'src/main.panack'), source);
         const project = path.join(app, 'panack.json'), artifact = path.join(app, 'server.bc');
@@ -138,7 +165,10 @@ async function exercise(args, fault) {
             const result = run([...args, '0'], 1);
             assert.equal(result.stdout, '');
             assert.match(result.stderr, /Cannot start: the monotonic clock is unavailable\./);
-          } else await exercise(args, fault === 'request');
+          } else {
+            await exercise(args, fault === 'request');
+            if (fault === 'none') await occupiedPort(args);
+          }
         }
         console.log(`State HTTP ${kind}/${fault}: source and bytecode passed`);
       }

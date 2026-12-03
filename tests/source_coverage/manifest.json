@@ -76,6 +76,8 @@
     "src/stdlib/filesystem/staging.panack",
     "src/stdlib/filesystem/staging/async.panack",
     "src/stdlib/filesystem_stage.panack",
+    "src/stdlib/format.panack",
+    "src/stdlib/format/types.panack",
     "src/stdlib/gzip.panack",
     "src/stdlib/host.panack",
     "src/stdlib/host/async.panack",
@@ -355,6 +357,8 @@
       "src/stdlib/filesystem/staging.panack",
       "src/stdlib/filesystem/staging/async.panack",
       "src/stdlib/filesystem_stage.panack",
+      "src/stdlib/format.panack",
+      "src/stdlib/format/types.panack",
       "src/stdlib/gzip.panack",
       "src/stdlib/host.panack",
       "src/stdlib/host/async.panack",
@@ -705,6 +709,12 @@
         "mode": "async",
         "assertion": "exact",
         "stdout": ""
+      },
+      {
+        "id": "decimal-formatting",
+        "entry": "tests/functional/cases/decimal_formatting/main.panack",
+        "assertion": "exact",
+        "stdoutFile": "tests/functional/cases/decimal_formatting/expected.stdout"
       }
     ],
     "omitted": [

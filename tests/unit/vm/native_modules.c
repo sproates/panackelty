@@ -24,6 +24,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+void decimal_format_contracts(void);
 void value_depth_contracts(void);
 void http_transport_contracts(void);
 void http_state_contracts(void);
@@ -1758,6 +1759,11 @@ int main(int argc, char **argv)
         puts("native indexed-local contracts: ok");
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "decimal-format")) {
+        decimal_format_contracts();
+        puts("native decimal formatting contracts: ok");
+        return 0;
+    }
     concatenation_preserves_values();
     if (argc == 2 && !strcmp(argv[1], "concat")) {
         puts("native concatenation contracts: ok");
@@ -1878,6 +1884,7 @@ int main(int argc, char **argv)
     record_module_progress("append_child_cycles");
     append_branches_match_independent_copies();
     record_module_progress("append_branches");
+    decimal_format_contracts();
     exact_arithmetic_borrows_operands();
     record_module_progress("exact_arithmetic");
     utf8_offsets_preserve_code_points();

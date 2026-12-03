@@ -175,6 +175,7 @@
     {"$unit", 0, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"nat", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"dec", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},
+    {"format_decimal_numeric", 3, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"quotient", 2, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"print", 1, false, BUILTIN_PRINT, host_call},
     {"read_line", 0, false, BUILTIN_ORDINARY, host_call},

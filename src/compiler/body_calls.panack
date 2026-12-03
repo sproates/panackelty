@@ -24,7 +24,7 @@ pub pure body_special_core_call(target: BodyTarget): Bool {
         name == "map_put" ||
       name == "map_get" || name == "map_has" || name == "set_add" ||
       name == "set_has" || name == "append" || name == "concat" || name == "print" || name == "eprint" ||
-      name == "nat_from_str" || name == "nat" || name == "dec" || name == "quotient" || name == "is_digit" || name == "is_letter" ||
+      name == "format_decimal_numeric" || name == "nat_from_str" || name == "nat" || name == "dec" || name == "quotient" || name == "is_digit" || name == "is_letter" ||
       name == "is_whitespace" || name == "starts_with" || name == "starts_with_at" ||
       name == "reverse" || name == "slice" ||
       name == "bytes" || name == "byte_append" || name == "bytes_concat" ||
@@ -1138,7 +1138,21 @@ pub pure body_check_special_core_call(
     BodyCore(value) => value,
     BodyDeclaration(binding) => ""
   }
-  if native_known(name) {
+  if name == "format_decimal_numeric" {
+    if types.len() > 0 || children.len() != 3 {
+      body_failure("format_decimal_numeric expects 3 arguments and no type arguments", span)
+    } else {
+      expected_owner = DeclarationIdentity(ModuleIdentity(ToolchainModulePackage(), "format.panack"), "decimal")
+      if context.owner != expected_owner || children[0].type != Some(SignatureType(SignatureParameter(expected_owner, 0), [])) {
+        body_failure("format_decimal_numeric is reserved for the numeric formatting wrapper", span)
+      } else {
+        body_checked_intrinsic_call(context, @body_require_value, name, children, span,
+          [SignatureType(SignatureParameter(expected_owner, 0), []),
+           SignatureType(SignatureCore("Nat"), []), SignatureType(SignatureCore("Nat"), [])],
+          SignatureType(SignatureCore("Str"), []), 3, initial_diagnostics, initial_deferred, [])
+      }
+    }
+  } else if native_known(name) {
     if types.len() > 0 {
       body_failure("explicit type arguments require a generic function", type_argument_span)
     } else {

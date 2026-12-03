@@ -1016,6 +1016,16 @@ pure body_call_positional(
           index = index + 1
         }
         children = refined
+        if contract.owner == DeclarationIdentity(ModuleIdentity(ToolchainModulePackage(), "format.panack"), "decimal") && children.len() > 0 {
+          scalar = body_operation_scalar(context, children[0])
+          if !scalar_numeric(scalar) {
+            diagnostics = diagnostics.append(Diagnostic("format.decimal requires Nat, Int, Dec or Rat", children[0].span.start))
+          }
+          if context.retain_guard_conversions {
+            type_checks = type_checks.append(BodyTypeCheckEvidence("decimal formatting numeric input",
+              children[0].span, children[0].type, "Nat, Int, Dec or Rat", None(), Some(scalar_numeric(scalar)), "", None()))
+          }
+        }
         match substitute_signature_type(contract.output, contract.owner, inferred) {
           Error(message) => {
             diagnostics = diagnostics.append(Diagnostic(message, span.start))

@@ -22,6 +22,13 @@ For complete runnable examples, see the [API recipes guide](../../docs/guides/AP
 data, or use `error.render()` for plain text. See the
 [language specification](../../docs/reference/SPEC.md#runtime-validation).
 
+## Decimal formatting
+
+The development module `stdlib/format` formats `Nat`, `Int`, `Dec` and `Rat`
+with explicit precision and exact rounding. See the
+[decimal formatting reference](../../docs/reference/decimal-formatting.md).
+The pure API works in ordinary and async functions.
+
 ## Choosing an async API
 
 Import the asynchronous module under the same alias when calling from an async

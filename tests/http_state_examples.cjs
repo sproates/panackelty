@@ -82,7 +82,7 @@ async function exercise(args, fault) {
       assert.ok(match, result.body);
       assert.equal(result.status, fault ? 503 : 200);
       if (fault) assert.equal(match[2], 'uptime unavailable: the clock could not be read.');
-      else assert.match(match[2], /^uptime: .+ seconds$/);
+      else assert.match(match[2], /^uptime: \d+\.\d{3} seconds$/);
       return Number(match[1]);
     }
     const first = await request(port);

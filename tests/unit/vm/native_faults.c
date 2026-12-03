@@ -516,6 +516,17 @@ static void concatenation_faults(void)
     left = NULL;
 }
 
+static Value *format_arguments[3];
+static void decimal_formatting(void)
+{
+    VM vm = {0};
+    Value *result = builtin_call(&vm, "format_decimal_numeric", format_arguments);
+    if (fault_triggered()) assert(!result);
+    else assert(result && result->kind == V_STR && !vm.error);
+    release(result);
+    for (size_t i = 0; i < 3; i++) assert(format_arguments[i]->refs == 1);
+}
+
 static void arithmetic(void)
 {
     const char *error = NULL;
@@ -1590,6 +1601,22 @@ int main(int argc, char **argv)
     }
     release(left);
     release(right);
+    format_arguments[1] = value_size(2);
+    format_arguments[2] = value_size(0);
+    format_arguments[0] = decimal("9995", -3);
+    sweep("decimal formatting carry", decimal_formatting);
+    release(format_arguments[0]);
+    format_arguments[0] = decimal("12345", 3);
+    sweep("decimal formatting padding", decimal_formatting);
+    release(format_arguments[0]);
+    Value *numerator = value_size(1), *denominator = value_size(3);
+    const char *format_error = NULL;
+    format_arguments[0] = value_rat(&numerator->as.integer, &denominator->as.integer, &format_error);
+    assert(format_arguments[0] && !format_error);
+    sweep("rational formatting", decimal_formatting);
+    release(numerator);
+    release(denominator);
+    for (size_t i = 0; i < 3; i++) release(format_arguments[i]);
     host_failures();
     filesystem_failures();
     nested_failures();

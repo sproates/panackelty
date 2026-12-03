@@ -2,6 +2,7 @@ import http/server as http
 import stdlib/time/async as time
 import stdlib/state/async as state
 import stdlib/host/async as host
+import stdlib/format as format
 
 async main(): Unit {
   arguments = await host.arguments()
@@ -20,7 +21,7 @@ async main(): Unit {
       response.send("Requests counted: ${total}; uptime unavailable: the clock could not be read.")
       return Ok(())
     }
-    response.send("Requests counted: ${total}; uptime: ${now.difference(started).as_seconds()} seconds")
+    response.send("Requests counted: ${total}; uptime: ${format.decimal(now.difference(started).as_seconds(), places: 3)} seconds")
     Ok(())
   })
 

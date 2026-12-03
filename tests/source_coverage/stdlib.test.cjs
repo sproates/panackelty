@@ -7,7 +7,7 @@ const modules=JSON.parse(fs.readFileSync('docs/STDLIB_COVERAGE_INVENTORY.json'))
 const copy=()=>structuredClone(manifest);
 test('focused batch covers ordinary, async, State and resources with existing asserting fixtures',()=>{
   validateBatch(manifest,modules);
-  assert.equal(manifest.cases.length,47);
+  assert.equal(manifest.cases.length,48);
   for(const id of ['stdlib-unit','async-stdlib','state-ordinary','state-async','resources-ordinary','resources-async',
     'filesystem-errors-ordinary','filesystem-errors-async','resource-errors-ordinary','resource-errors-async',
     'functional-collections','functional-stdlib','tcp-server-bounded','tcp-server-stream','tcp-server-continuous','http-parser','http-routing-policy','http-routed-requests','filesystem-legacy-ordinary','filesystem-legacy-async'])

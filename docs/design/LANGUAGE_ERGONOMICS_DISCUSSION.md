@@ -16,8 +16,8 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. Explicit formatting APIs remain a separate,
-unimplemented design workstream. No finally or automatic cleanup is introduced.
+Release allocation remains unagreed. The separate [decimal formatting contract](DECIMAL_FORMATTING_CONTRACT.md) is
+agreed but unimplemented. No finally or automatic cleanup is introduced.
 
 | Topic | Current decision |
 | --- | --- |
@@ -33,7 +33,7 @@ unimplemented design workstream. No finally or automatic cleanup is introduced.
 | Multiline strings | Agreed: triple quotes, common indentation removal, no automatic boundary newlines |
 | Expression interpolation | Agreed: expressions evaluated once, left to right, retaining scalar formatting and ordinary effect rules |
 | Conditional pattern loops | Agreed: repeat on a match; optional `or` runs once on mismatch; Result `or problem` binds the error payload |
-| Explicit string formatting | Ordinary functions returning text agreed in principle; concrete APIs and rounding rules remain to be designed |
+| Explicit string formatting | Decimal formatting contract agreed; implementation and acceptance pending |
 | Grouped imports | Existing `::{...}` support covers the suggestion; no new spelling selected |
 | Basic early exits | Agreed: `break` exits the nearest loop, `continue` advances it, `return value` exits the nearest function |
 | Callable values | Direct invocation agreed; retain `.call()` compatibility |
@@ -818,10 +818,18 @@ The earlier `.dec(2)` sketch was not an existing API. Existing `.dec()` converts
 a rational to its exact finite decimal representation; it does not choose a
 number of displayed decimal places. Preserve that conversion contract.
 
-Concrete API placement and naming, accepted numeric types, rounding and tie rules,
-trailing zeros, invalid precision handling and output limits remain design work.
-Padding and alignment need real examples before expanding scope. Agreement on the
-ordinary-function direction is not implementation approval or validated behaviour.
+The [decimal formatting contract](DECIMAL_FORMATTING_CONTRACT.md) records the
+subsequent owner agreements of 3 December 2026. The API is format.decimal for Nat,
+Int, Dec and Rat, with required guarded DecimalPlaces (0–1000) and five rounding
+modes, defaulting to nearest/ties-to-even. It returns Str, rounds only the display,
+emits exactly the requested fractional digits and normalises rounded zero. Output
+is locale-independent, without grouping or scientific notation. Dynamic precision
+uses explicit validation; the fractional limit does not bound total output size.
+Narrow compiler support is selected rather than general overloading or traits.
+
+The original format_decimal spelling above remains historical. Implementation
+and acceptance are outstanding. Locale, grouping, padding and alignment remain
+outside this contract; design agreement is not an implementation test result.
 
 Result error-payload access is also settled consistently for conditional blocks
 and loops; more complicated alternative matching remains explicit match.
@@ -918,15 +926,15 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. Explicit formatting APIs remain a separate,
-unimplemented design workstream. No finally or automatic cleanup is introduced.
+Release allocation remains unagreed. The separate [decimal formatting contract](DECIMAL_FORMATTING_CONTRACT.md) is
+agreed but unimplemented. No finally or automatic cleanup is introduced.
 
 Precedence, scope, recovery typing, laziness, explicit error conversion, callback
 boundaries and diagnostics were settled in the implementation design and exercised
 by the accepted compiler and source/bytecode tests. Explicit cleanup acceptance
 covers all four work/cleanup outcomes.
 
-The remaining design topic is ordinary formatting functions, including concrete
-signatures and rounding rules. Multi-value matching, a cleanup helper and optional
+Decimal formatting behaviour is now agreed in the linked contract; implementation
+and its acceptance matrix remain outstanding. Multi-value matching, a cleanup helper and optional
 access remain unselected; general question-mark composition remains excluded.
 Publication of this record does not select a release or authorise article edits.

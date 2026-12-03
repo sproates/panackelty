@@ -83,6 +83,14 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Decimal formatting, 3 December 2026.** The
+  [agreed contract](../../design/DECIMAL_FORMATTING_CONTRACT.md) is unimplemented.
+  After implementation and a matching native release, the website maintainer
+  should document stdlib/format, guarded precision and rounding, and review the
+  HTTP uptime example for adoption. There is no promised release version.
+  Published article changes require separate owner review and preview; this
+  entry does not authorise edits, deployment or publication.
+
 - **Incremental compilation, alpha.16 candidate.** No live-site change is needed
   for the current alpha.15 claims. After integration and release acceptance,
   the release maintainer can add the opt-in command and its measured limitations

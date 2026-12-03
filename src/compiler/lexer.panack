@@ -41,24 +41,44 @@ pure scan_comment(source: Str, start: Nat): Nat {
   cursor
 }
 
-pub pure scan_string(source: Str, start: Nat): StringScan {
-  mut cursor: Nat = start + 1
-  mut escaped: Bool = false
-  mut terminated: Bool = false
-
-  // An escape consumes exactly one character. Only an unescaped quote closes
-  // the token; the cursor returned to the lexer includes that closing quote.
-  while cursor < source.len() && !terminated {
-    if escaped {
-      escaped = false
+// Return the matching interpolation brace, respecting nested strings and braces.
+pub pure scan_interpolation(source: Str, start: Nat): StringScan {
+  mut cursor = start
+  mut depth: Nat = 1
+  while cursor < source.len() && depth > 0 {
+    if source[cursor] == "\"" {
+      quoted = scan_string(source, cursor)
+      cursor = quoted.end
+    } else if source.starts_with_at("//", cursor) {
+      cursor = scan_comment(source, cursor)
     } else {
-      escaped = source[cursor] == "\\"
-      terminated = source[cursor] == "\""
+      if source[cursor] == "{" { depth = depth + 1 }
+      if source[cursor] == "}" { depth = prior_index(depth) }
+      if depth > 0 { cursor = cursor + 1 }
     }
-    cursor = cursor + 1
   }
+  StringScan(cursor, depth == 0)
+}
 
-  StringScan(cursor, terminated)
+pub pure scan_string(source: Str, start: Nat): StringScan {
+  multiline = source.starts_with_at("\"\"\"", start)
+  width: Nat = if multiline { 3 } else { 1 }
+  mut cursor = start + width
+  mut terminated = false
+  while cursor < source.len() && !terminated {
+    if source[cursor] == "\\" {
+      cursor = cursor + if source.starts_with_at("$" + "{", cursor + 1) { 1 } else { 2 }
+    }
+    else if source.starts_with_at("$" + "{", cursor) {
+      nested = scan_interpolation(source, cursor + 2)
+      cursor = if nested.terminated { nested.end + 1 } else { cursor + 2 }
+    } else if (multiline && source.starts_with_at("\"\"\"", cursor)) ||
+      (!multiline && source[cursor] == "\"") {
+      terminated = true
+      cursor = cursor + width
+    } else { cursor = cursor + 1 }
+  }
+  StringScan(if cursor > source.len() { source.len() } else { cursor }, terminated)
 }
 
 pure advance_position(source: Str, start: Nat, end: Nat, position: SourcePos): SourcePos {
@@ -91,7 +111,10 @@ pure source_token(
 }
 
 pure is_two_character_symbol(source: Str, cursor: Nat): Bool {
-  source.starts_with_at("=>", cursor) ||
+  source.starts_with_at("+=", cursor) || source.starts_with_at("-=", cursor) ||
+    source.starts_with_at("*=", cursor) || source.starts_with_at("/=", cursor) ||
+    source.starts_with_at("%=", cursor) || source.starts_with_at("++", cursor) ||
+    source.starts_with_at("--", cursor) || source.starts_with_at("=>", cursor) ||
     source.starts_with_at("->", cursor) ||
     source.starts_with_at("<-", cursor) ||
     source.starts_with_at("??", cursor) ||
@@ -132,7 +155,8 @@ pure token_can_end_statement(token: Token): Bool {
   ((token.kind == Identifier() || token.kind == Number() ||
     token.kind == DecimalNumber() || token.kind == StringLiteral()) &&
     !is_line_prefix_keyword(token.text)) ||
-    token.text == ")" || token.text == "]" || token.text == "}"
+    token.text == ")" || token.text == "]" || token.text == "}" ||
+    token.text == "++" || token.text == "--"
 }
 
 pure token_can_start_statement(token: Token): Bool {

@@ -133,6 +133,45 @@ pub run_suite(): Void {
   for item in control_cases {
     results = results.append(checker_unit_compare("control/" + item[0], checker_sort_contract(item[1]), item[2]))
   }
+  string_update_cases: [[Str]] = [
+    ["compound numeric", "main(): Void { mut n:Nat=4; n+=2; n*=3; n%=5; print(n) }", "ok"],
+    ["compound string", "main(): Void { mut s:Str=\"x\"; s+=\"y\"; print(s) }", "ok"],
+    ["compound immutable", "main(): Void { n=1; n+=2 }", "immutable"],
+    ["compound missing", "main(): Void { n+=2 }", "unknown"],
+    ["compound division exact", "main(): Void { mut n:Nat=4; n/=2 }", "Rat"],
+    ["compound postfix Int", "main(): Void { mut n:Int=0; n++; n--; print(n) }", "ok"],
+    ["postfix Nat guarded", "main(): Void { mut n:Nat=1; if n>0 { n-- }; n++ }", "ok"],
+    ["postfix Nat underflow", "main(): Void { mut n:Nat=0; n-- }", "underflow"],
+    ["postfix decimal rejected", "main(): Void { mut n:Dec=1.5; n++ }", "Nat or Int"],
+    ["postfix string rejected", "main(): Void { mut n:Str=\"x\"; n++ }", "Nat or Int"],
+    ["prefix rejected", "main(): Void { mut n:Nat=1; ++n }", "expected"],
+    ["postfix value rejected", "main(): Void { mut n:Nat=1; print(n++) }", "expected"],
+    ["field update rejected", "record R { n:Nat } main(): Void { mut r:R=R(1); r.n+=1 }", "expected"],
+    ["index update rejected", "main(): Void { mut a:[Nat]=[1]; a[0]+=1 }", "expected"],
+    ["guard update rejected", "type Small=Nat where n=>n<4; main(): Void { mut n:Small=3; n+=2 }", "Small"],
+    ["interpolation fields and calls", "record R { n:Nat } pure f(n:Nat=2): Nat { n } main(): Void { r=R(1); print(\"$" + "{r.n}:$" + "{f(n:3)}:$" + "{[1,2][0]}\") }", "ok"],
+    ["interpolation whitespace", "main(): Void { n=1; print(\"$" + "{ n }\") }", "ok"],
+    ["interpolation nested quote", "main(): Void { print(\"$" + "{\"hello\".len()}\") }", "ok"],
+    ["interpolation conditional record", "record R { n:Nat } main(): Void { print(\"$" + "{if true { R(2).n } else { 0 }}\") }", "ok"],
+    ["interpolation nested interpolation", "main(): Void { n=2; print(\"$" + "{\"inner $" + "{n}\"}\") }", "ok"],
+    ["interpolation missing", "main(): Void { print(\"$" + "{1+2\") }", "unterminated string interpolation"],
+    ["interpolation empty", "main(): Void { print(\"$" + "{}\") }", "empty string interpolation"],
+    ["interpolation invalid", "main(): Void { print(\"$" + "{1+}\") }", "expected"],
+    ["interpolation statement", "main(): Void { print(\"$" + "{return 1}\") }", "interpolation expression"],
+    ["interpolation Option rejected", "main(): Void { print(\"$" + "{Some(1)}\") }", "scalar local"],
+    ["interpolation pure rejects IO", "ordinary(): Nat { print(1); 2 } pure f(): Str { \"$" + "{ordinary()}\" } main(): Void {}", "pure"],
+    ["interpolation async requires await", "async f(): Nat { 1 } async main(): Unit { text=\"$" + "{f()}\"; () }", "requires await"],
+    ["interpolation async explicit", "async f(): Nat { 1 } async main(): Unit { text=\"$" + "{await f()}\"; () }", "ok"],
+    ["multiline empty", "main(): Void { print(\"\"\"\n\"\"\") }", "ok"],
+    ["multiline CRLF", "main(): Void { print(\"\"\"\r\n  hello\r\n  \"\"\") }", "ok"],
+    ["multiline inline open rejected", "main(): Void { print(\"\"\"hello\n\"\"\") }", "opening delimiter"],
+    ["multiline inline close rejected", "main(): Void { print(\"\"\"\nhello\"\"\") }", "closing delimiter"],
+    ["multiline expression", "main(): Void { print(\"\"\"\n  total $" + "{1+2}\n  \"\"\") }", "ok"],
+    ["compound RHS mutation", "main(): Void { mut n:Nat=2; n+=if true { n=10; 3 } else { 0 }; print(n) }", "ok"]
+  ]
+  for item in string_update_cases {
+    results = results.append(checker_unit_compare(item[0], checker_sort_contract(item[1]), item[2]))
+  }
   call_cases: [[Str]] = [
     ["annotated named constructor context", "record R { a:Nat } record Box[T] { value:T } main(): Void { boxed:Box[R]=Box(value:{a:2}); print(boxed.value.a) }", "ok"],
     ["annotated contextual destructuring", "record R { a:Nat } main(): Void { {a}:R={a:2}; print(a) }", "ok"],

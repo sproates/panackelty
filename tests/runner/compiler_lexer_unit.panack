@@ -6,6 +6,10 @@ import stdlib/host as std_host
 // malformed expressions can still have a valid token stream.
 main(): Void {
   mut results: [TestResult] = []
+  results = results.append(std_testing.expect("nested string boundary 0",
+    scan_string("\"$" + "{f(\"}\", R(1))}\"tail", 0) == StringScan(17, true), "wrong string boundary"))
+  results = results.append(std_testing.expect("nested string boundary 1",
+    scan_string("\"\"\"\n  hello \"world\"\n  \"\"\"tail", 0) == StringScan(25, true), "wrong string boundary"))
   results = results.append(std_testing.expect("escaped quote stays inside the string",
     scan_string("\"a\\\"b\"tail", 0) == StringScan(6, true), "wrong string boundary"))
   results = results.append(std_testing.expect("escaped backslash allows the closing quote",

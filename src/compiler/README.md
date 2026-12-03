@@ -54,6 +54,11 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   references and patterns through the identity-aware pipeline. The standalone
   raw parser remains available to focused syntax contracts. It preserves dot
   calls for namespace/value classification; value dots enter owned binding.
+  String scanning balances interpolation braces and nested quoted text. Complex
+  placeholders lower to expression bindings and scalar interpolation with original
+  source locations; simple local interpolation retains its existing representation.
+  Multiline preparation removes common literal indentation and normalises CRLF.
+  Compound/postfix local updates reuse checked arithmetic and assignment.
   Named arguments retain their labels until declaration binding. Parameter
   metadata carries default expressions and destructuring fields through module
   summaries. Private pure default helpers are created in the declaring module;

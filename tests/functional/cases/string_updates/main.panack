@@ -1,0 +1,62 @@
+import "multiline.panack" as multiline
+record User { name: Str }
+pure plus(a: Nat, b: Nat = 2): Nat { a + b }
+observed(label: Str, value: Nat): Nat { print(label); value }
+main(): Void {
+  mut count: Nat = 4
+  count += 2
+  count++
+  if count > 0 { count-- }
+  count *= 3
+  count %= 7
+  print(count)
+  mut text: Str = "hello"
+  text += "!"
+  print(text)
+  user = User("Ian")
+  print("hello ${user.name}; ${plus(b: 3, a: 2)}; ${[4,5][1]}!")
+  print("${observed("first", 1)}:${observed("second", 2)}")
+  print("""
+      hello
+        ${user.name}
+      ${plus(2)}
+      """)
+  mut signed: Int = -1
+  signed++
+  signed--
+  print(signed)
+  mut ratio: Rat = 8 / 2
+  ratio /= 2
+  print(ratio == 2)
+  mut changing: Nat = 2
+  changing += if true { changing = 10; 3 } else { 0 }
+  print(changing)
+  print(multiline.text() == "one\n\ttwo\n\nthree")
+  print("${ "inner ${count}" }")
+  print("""
+    
+    first
+      second
+    
+    """ == "\nfirst\n  second\n")
+  print("""
+    \"\"\"
+    """ == "\"\"\"")
+  print("""
+    """ == "")
+  print("""
+    
+    
+    """ == "\n")
+  print("""
+    ${"keep\n  indentation"}
+    """ == "keep\n  indentation")
+  print("""
+    ${"""
+        inner
+          space
+        """}
+    """ == "inner\n  space")
+  print("\${"escaped".len()}" == "7")
+  print("$" + "{name}")
+}

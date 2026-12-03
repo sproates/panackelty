@@ -1,0 +1,8 @@
+pub pure text(): Str {
+  """
+	 one
+	 	two
+	   
+	 three
+	 """
+}

@@ -1,5 +1,12 @@
 # Roadmap
 
+The [strings and local updates batch](docs/roadmap/records/strings-and-local-updates.md)
+implements expression interpolation, multiline text, compound assignments and
+statement-only postfix updates. Full local validation passed in 882 seconds;
+delivery to `next` takes effect when [PR #783](https://github.com/sproates/panackelty/pull/783)
+merges after hosted acceptance. Complete-example adoption remains subsequent work.
+It follows PR #782; release allocation remains unagreed.
+
 Development progress, 3 December 2026: [named arguments, defaults and destructuring](docs/roadmap/records/named-arguments-and-destructuring.md)
 are implemented following PR #781. Full local validation passed in 866 seconds;
 delivery to `next` takes effect when [PR #782](https://github.com/sproates/panackelty/pull/782)

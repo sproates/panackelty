@@ -869,18 +869,43 @@ command. No implicit shell, PATH search, decoding, or sandbox is added.
 
 ## Strings
 
-`Str` values are Unicode text. They concatenate with `+`, and interpolation uses
-`${name}` for a local scalar variable:
+`Str` values are Unicode text. They concatenate with `+`. Interpolation accepts
+ordinary scalar expressions, including fields, indexes, arithmetic and calls:
 
 ```panackelty
 pure greeting(name: Str, attempts: Nat): Str {
-  "Hello, ${name}; attempt ${attempts}"
+  "Hello, ${name}; next attempt ${attempts + 1}"
 }
 ```
 
-A closed interpolation containing anything other than a local identifier is a
-compile-time error. Assign a field, index or call result to a local first. To
-produce literal placeholder text, concatenate `"$" + "{name}"`.
+Placeholders evaluate once, left to right, interleaved with literal segments.
+Nested delimiters and quoted strings belong to the expression. Empty or malformed
+placeholders and non-scalar results are errors at the expression's source location.
+Normal purity and async rules apply; interpolation grants no extra effect or
+implicit await. To produce literal placeholder text, concatenate `"$" + "{name}"`.
+
+Triple-quoted text requires opening and closing delimiters on their own lines,
+apart from horizontal whitespace. Remove the delimiter lines and the longest
+common prefix of spaces/tabs from nonblank content lines. Tabs are characters,
+not display columns. Preserve additional indentation and intentional blank content
+lines, canonicalise whitespace-only lines to empty lines, and normalise source
+CRLF separators to LF. No automatic boundary newline is added. Empty multiline
+text is empty; all-blank text preserves its content-line count.
+
+```panackelty
+pure note(name: Str): Str {
+  """
+    Hello, ${name}.
+      This line retains two spaces.
+    """
+}
+```
+
+Dedent source literal segments before decoding ordinary string escapes. Explicit
+`\r` remains a carriage return. Interpolated values retain their own whitespace.
+An ordinary quote needs no escape inside multiline text; spell a triple-quote
+sequence as `\"\"\"`. Expression diagnostics and source maps retain original
+file coordinates through dedenting and escapes.
 
 Interpolation accepts `Nat`, `Int`, `Dec`, `Rat`, `Unit`, `Str`, `Bool`, and guarded scalar
 types. It is pure string construction, not I/O. Indexing uses a `Nat` and returns
@@ -985,6 +1010,20 @@ under ordinary purity and async rules; suspension still requires explicit await.
 Parenthesise a coalesced receiver: `(value ?? fallback).method()`.
 The existing `value_or` methods remain available; their arguments are evaluated
 normally, unlike this lazy fallback. No general question-mark composition is added.
+
+### Compound and postfix updates
+
+Existing mutable locals support `+=`, `-=`, `*=`, `/=` and `%=`. Read the current
+value once, evaluate the right-hand side once, then apply the existing binary
+operation and assignment checks. The resulting value must satisfy the local's
+fixed type and guards before it is written. String `+=` uses concatenation.
+Integer division still produces `Rat`; `Nat` or `Int` `/=` does not silently round.
+
+Statement-only postfix `++` and `--` apply the same rules as adding or subtracting
+one, restricted to `Nat` and `Int`. A `Nat` decrement requires proof against
+underflow. Prefix and expression forms are rejected; write `-(-value)` for double
+negation. Updates cannot introduce locals, modify immutable bindings, or mutate
+fields or indexed elements. No wrapping or implicit conversion is introduced.
 
 ### Record destructuring
 

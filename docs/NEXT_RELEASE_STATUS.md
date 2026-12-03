@@ -30,7 +30,10 @@ preserves detailed test and integration evidence.
 The [agreed decimal-formatting contract](design/DECIMAL_FORMATTING_CONTRACT.md)
 is implemented as one compiler, standard-library and VM batch. Full local
 validation passed in 854 seconds; measured coverage passed with 114 files,
-80 sessions and 123 executions. Hosted acceptance and integration are pending.
+80 sessions and 123 executions. The owner authorised hosted acceptance and merge
+on 4 December. Completion takes effect on the accepted merge of
+[PR #786](https://github.com/sproates/panackelty/pull/786) into `next`; its check
+results and merge record establish integration acceptance.
 Release allocation remains unagreed. This is separate from the
 accepted ER01–ER14 programme.
 

@@ -10,8 +10,9 @@ preserving explicit cleanup and HTTP failure policies. Release allocation remain
 unagreed; these changes are on the development line, not released alpha.16.
 
 The [decimal-formatting implementation](docs/roadmap/records/decimal-formatting-implementation.md)
-is in progress as a separate compiler, library and VM batch. Its release allocation
-and website promotion remain unagreed.
+is complete on the accepted merge of [PR #786](https://github.com/sproates/panackelty/pull/786)
+into `next`, after exact-head hosted checks pass. Its release allocation and website
+promotion remain unagreed.
 
 Panackelty **0.1.0-alpha.16 is released**. Native packages, the default installer,
 matching browser playground and website are published and verified. See

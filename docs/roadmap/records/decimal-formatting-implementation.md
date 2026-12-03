@@ -8,7 +8,8 @@ is unagreed; it does not change the completed ER01–ER14 scope or weights.
 No separate issue is assigned to this batch.
 
 Delivery review: [PR #786](https://github.com/sproates/panackelty/pull/786), targeting
-`next`. Local acceptance is complete; hosted acceptance and merge are pending.
+`next`. Local acceptance is complete. The owner authorised hosted checks and merge
+on 4 December; acceptance takes effect when this PR merges with its exact head green.
 
 ## Implementation
 
@@ -49,8 +50,9 @@ all five branches. Reviewed declaration exclusions follow existing classificatio
 no executable exclusion or weaker coverage gate was introduced. All 84 report
 integrity tests pass. This working-tree report is local evidence, not published coverage.
 
-This completes the planned implementation batch locally. Hosted acceptance and
-merge into `next` remain pending; completion takes effect on that accepted merge.
+This completes the planned implementation batch locally. The accepted merge of
+PR #786 into `next` completes the batch; its hosted check and merge records
+provide integration evidence.
 No release or website publication is included.
 
 ## Website follow-up

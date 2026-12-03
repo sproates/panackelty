@@ -20,7 +20,7 @@ implementation progress; the design discussion preserves decision history.
 | Direct calls, named arguments, defaults and destructuring | Accepted on next | PRs #781–#782 |
 | Local updates, multiline strings and interpolation | Accepted on next | PR #783 |
 | Callback inference adoption and complete examples | Accepted on next | PR #784; existing inference reused |
-| Explicit formatting functions | Direction agreed | Concrete APIs and rounding rules remain to design |
+| Decimal formatting | Contract agreed | [Precision, rounding and acceptance](../../design/DECIMAL_FORMATTING_CONTRACT.md); implementation pending |
 | Grouped imports | Existing capability | No new syntax selected |
 | Multi-value matching, cleanup helper, optional access, collection-method updates | Unselected | No implementation commitment |
 | General ? composition, finally and automatic cleanup | Excluded | Preserve exclusion |
@@ -30,8 +30,8 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. Explicit formatting APIs remain a separate,
-unimplemented design workstream. No finally or automatic cleanup is introduced.
+Release allocation remains unagreed. The separate [decimal formatting contract](../../design/DECIMAL_FORMATTING_CONTRACT.md)
+is agreed but unimplemented. No finally or automatic cleanup is introduced.
 
 ## Outcome and boundaries
 
@@ -52,7 +52,8 @@ The programme extends the assessment in RM#129/GI#274. Reuse that issue for erro
 propagation; do not create a duplicate. No new programme issue has been created.
 GI#274's original assessment is complete: the agreed design selects checked
 Result handling, documents its boundaries and has tested real-program evidence.
-This PR closes that assessment on merge; it does not close release or formatting work. EQ5 remains open in its separate programme.
+PR #779 closed that assessment; release and formatting work remain separate.
+EQ5 remains open in its separate programme.
 
 ## Historical proposal (not an accepted progress baseline)
 
@@ -317,14 +318,16 @@ any remaining release/publication dependency is visible rather than called done.
 
 ## Remaining work
 
-The owner authorised hosted validation and publication of this design record
-in [PR #779](https://github.com/sproates/panackelty/pull/779). Its accepted merge
-publishes the assessment and closes GI#274; it does not release the new syntax.
+The owner authorised publication of the syntax design in
+[PR #779](https://github.com/sproates/panackelty/pull/779). It merged after full hosted
+validation; post-merge validation passed and GI#274 is closed. The new syntax
+remains unreleased.
 
-The selected syntax implementation is accepted on next. Publishing this design
-record to main, choosing a release, and promoting website examples remain separate.
-Formatting APIs need their own design, including rounding and precision rules;
-no implementation commitment for those APIs is made here.
+The selected syntax implementation is accepted on next. PR #779 published its
+design record to main and closed GI#274. Choosing a release and promoting website
+examples remain separate. The decimal formatting contract is now agreed; its
+implementation and DF01–DF09 acceptance remain outstanding. Recording the contract
+does not claim implemented support or assign it to alpha.17.
 
 The old SX weights remain historical. ER01–ER14 use the clearly provisional
 implementation baseline in the linked register; it totals 100/100 accepted.

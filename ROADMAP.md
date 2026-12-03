@@ -192,7 +192,8 @@ The [programme](docs/roadmap/records/syntax-improvement-programme.md) consolidat
 agreed Result handling, conditional blocks/loops, early exits, lazy Option defaults,
 record construction/updates/destructuring, calls/default parameters, local updates
 and multiline/expression-interpolated strings. Callback inference uses existing
-capabilities; formatting functions need separate API design. Grouped imports
+capabilities; the separate [decimal formatting contract](docs/design/DECIMAL_FORMATTING_CONTRACT.md)
+is agreed, with implementation and acceptance pending. Grouped imports
 already exist. No finally or automatic cleanup is included.
 
 The [implementation design](docs/design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
@@ -202,9 +203,9 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. Explicit formatting APIs remain a separate,
-unimplemented design workstream. No finally or automatic cleanup is introduced.
-RM#129/GI#274's assessment is complete and closes on merge of this design record.
+Release allocation remains unagreed. Decimal formatting is separately agreed but
+unimplemented. No finally or automatic cleanup is introduced.
+PR #779 published the syntax design and closed RM#129/GI#274's assessment.
 
 <a id="rm-182"></a> [RM#182: Design contract](docs/roadmap/records/syntax-improvement-programme.md#rm-182).
 

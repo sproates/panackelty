@@ -10,6 +10,8 @@ Completed stdlib and language-extension discussions are in the
 [alpha.16 archive](../history/alpha16/README.md). Completed performance trials are
 in the [performance archive](../history/performance/README.md).
 
+- [Decimal formatting contract](DECIMAL_FORMATTING_CONTRACT.md): agreed precision, rounding and output rules; not implemented.
+
 - [Compiler/stdlib boundary assessment](COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md): background for the planned native-interface work.
 
 - [Writing asynchronous programs in Panackelty](ASYNC_PROGRAMMING_DESIGN.md)

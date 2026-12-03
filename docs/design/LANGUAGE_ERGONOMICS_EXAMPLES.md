@@ -11,8 +11,8 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. Explicit formatting APIs remain a separate,
-unimplemented design workstream. No finally or automatic cleanup is introduced.
+Release allocation remains unagreed. The separate [decimal formatting contract](DECIMAL_FORMATTING_CONTRACT.md) is
+agreed but unimplemented. No finally or automatic cleanup is introduced.
 
 The compiled examples at the accepted revision are the authoritative executable
 forms: [HTTP closure](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/examples/network/http_state_closure/src/main.panack),

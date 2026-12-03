@@ -3,7 +3,7 @@
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 Copies on other branches or release tags are snapshots, not current progress.
 
-Updated: 3 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 4 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -25,13 +25,22 @@ preserves detailed test and integration evidence.
 | Matching browser playground package | Browser v0.4.1 is published after PRs #16–#19 and workflow 46106558913. Its public archive, asset digests, compiler seed and core manifest match the verified alpha.16 inputs. Runtime contracts and all three browser engines passed. |
 | Website promotion and live verification | Website PR [#81](https://github.com/sproates/panackelty-website/pull/81) merged as `0ced1655`. Exact-head checks 46125684113 and publication 46126200959 passed. Live bytes/provenance, pages and alpha.16 playground execution are verified; the closure/State example returned `1`, `2`, `2`. The release is complete. |
 
+## Decimal formatting implementation
+
+The [agreed decimal-formatting contract](design/DECIMAL_FORMATTING_CONTRACT.md)
+is implemented as one compiler, standard-library and VM batch. Full local
+validation passed in 854 seconds; measured coverage passed with 114 files,
+80 sessions and 123 executions. Hosted acceptance and integration are pending.
+Release allocation remains unagreed. This is separate from the
+accepted ER01–ER14 programme.
+
 ## Alpha.17 scope
 
 The [language ergonomics implementation register](roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example
 adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).
-The implementation programme completes on its merge after hosted acceptance,
-raising the provisional accepted total from 92/100 to 100/100. The examples use flatter Result handling,
+PR #784 merged as `945989a1` after hosted acceptance, completing the
+implementation programme at the provisional accepted total of 100/100. The examples use flatter Result handling,
 Option defaults, contextual records, destructuring and interpolation while
 preserving explicit cleanup and HTTP failure policies. Release allocation remains
 unagreed; these changes are on the development line, not released alpha.16.

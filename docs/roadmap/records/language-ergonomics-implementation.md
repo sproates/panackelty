@@ -2,7 +2,7 @@
 
 Updated 3 December 2026. This register consolidates implementation acceptance for
 the [agreed design, PR #779](https://github.com/sproates/panackelty/pull/779).
-PR #779 remains open against `main`; its publication is separate from development
+PR #779 is published on `main`; its publication is separate from development
 integration. Release allocation remains unagreed. Nothing here claims released
 alpha.16 support or authorises website or article publication.
 
@@ -12,9 +12,8 @@ No implementation weight baseline was previously agreed. These provisional
 weights sum to 100 and estimate relative compiler, testing and adoption scope.
 Control flow/completion and calls carry more weight than bounded syntax lowering.
 They are a new reporting baseline, not a retrospective claim about an earlier
-percentage. The table records acceptance on merge of PR #784 after its hosted checks pass.
-Before that merge, ER14 earns no acceptance credit and the accepted total is
-92/100. ER10 spans both the values/calls and named-call batches.
+percentage. PR #784 merged as `945989a1` after its hosted checks passed.
+ER14 is accepted and the provisional accepted total is 100/100. ER10 spans both the values/calls and named-call batches.
 
 | Design ID | Outcome | Weight | Accepted | Earned | Evidence |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -31,8 +30,8 @@ Before that merge, ER14 earns no acceptance credit and the accepted total is
 | ER11 | Local compound and postfix updates | 5 | 100% | 5 | PR #783 |
 | ER12 | Multiline text | 4 | 100% | 4 | PR #783 |
 | ER13 | Expression interpolation | 7 | 100% | 7 | PR #783 |
-| ER14 | Complete-example adoption | 8 | 100% on merge | 8 on merge | PR #784; accepted on merge after hosted checks |
-| **Total** | | **100** | | **100 on merge** | **92/100 before PR #784; 100/100 on its accepted merge** |
+| ER14 | Complete-example adoption | 8 | 100% | 8 | PR #784, merged after hosted checks |
+| **Total** | | **100** | | **100** | **All fourteen items accepted on `next`** |
 
 Merged implementation evidence:
 [Result/control flow](result-control-flow-implementation.md),

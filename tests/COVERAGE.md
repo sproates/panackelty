@@ -2811,3 +2811,14 @@ only import declarations and positions change. All unrelated source/exclusion
 hashes match the prior accepted collection. Two body-cache decoder short-circuit
 edges were unobserved in this run; no percentage threshold was changed. The
 reviewed exclusion digest is recorded in `source_coverage/policy.json`.
+
+## Decimal formatting development coverage
+
+The `decimal_formatting` functional fixture checks exact source and saved-bytecode
+output for numeric inputs, guarded values, all rounding modes, precision limits,
+named arguments and concrete pure wrappers. Compiler checker cases reject
+non-numeric and unconstrained generic inputs, invalid precision and private native
+access. Native contracts cover exponent extremes, large values, verifier arity and
+untrusted operands. Fault injection checks allocation cleanup for decimal carry,
+padding and rational division. Both new stdlib modules are included in measured
+source scope; the assertion batch adds the same complete-program transcript.

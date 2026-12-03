@@ -613,6 +613,8 @@ pure value_native_specialisations(): [NativeSpecialisation] {
       [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("dec", "dec", 1, true, false, false, true,
       [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("format_decimal_numeric", "format_decimal_numeric", 3, true, false, false, true,
+      [NativeOwner("format.panack", "decimal")], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("quotient", "quotient", 2, true, false, false, true,
       [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("print", "print", 1, false, false, true, true,

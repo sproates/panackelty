@@ -1335,6 +1335,37 @@
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
+      "path": "src/stdlib/format.panack",
+      "module": "stdlib/format",
+      "publicFunctionDeclarations": [
+        {
+          "name": "decimal",
+          "line": 8
+        }
+      ],
+      "imports": [
+        "stdlib/format/types"
+      ],
+      "measurement": "measured",
+      "directTestConsumers": [
+        "tests/functional/cases/decimal_formatting/main.panack"
+      ],
+      "assertionReview": "Exact decimal formatting: source and bytecode transcripts, numeric-only compiler checks, native rounding and allocation-failure contracts.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
+    },
+    {
+      "path": "src/stdlib/format/types.panack",
+      "module": "stdlib/format/types",
+      "publicFunctionDeclarations": [],
+      "imports": [],
+      "measurement": "measured",
+      "directTestConsumers": [
+        "tests/functional/cases/decimal_formatting/main.panack"
+      ],
+      "assertionReview": "Exact decimal formatting: source and bytecode transcripts, numeric-only compiler checks, native rounding and allocation-failure contracts.",
+      "focusedBatch": "included in current development collection; not publication acceptance"
+    },
+    {
       "path": "src/stdlib/gzip.panack",
       "module": "stdlib/gzip",
       "measurement": "unmeasured",

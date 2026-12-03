@@ -118,3 +118,6 @@ The native digest adapter uses OpenSSL 3 or later under
 Alpha.16 async stdlib APIs are described in the
 [stdlib guide](src/stdlib/README.md#choosing-an-async-api), with a complete
 [HTTP uptime example](examples/network/http_uptime/README.md). Install the matching compiler, VM and standard library together.
+
+Development on `next` adds [exact decimal formatting](docs/reference/decimal-formatting.md)
+with explicit precision and rounding. This API is not part of released alpha.16.

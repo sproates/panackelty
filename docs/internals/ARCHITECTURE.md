@@ -2243,3 +2243,14 @@ arity and effects; runtime value kinds, execution permissions, handle ownership,
 cancellation and teardown remain enforced independently. Public names and
 bytecode v9 are unchanged. The [HTTP proof record](../roadmap/records/native-contract-inventory.md)
 tracks the extension procedure and remaining broader migration.
+
+## Exact decimal presentation
+
+`stdlib/format.decimal` retains ordinary named/default argument binding. Its
+canonical toolchain declaration additionally requires a numeric input, including
+guarded numeric bases. The private `format_decimal_numeric` specialisation is
+granted only to that wrapper. Shared native metadata declares arity three and
+purity for both source checking and bytecode verification. The VM validates
+numeric operands, precision and mode again for untrusted bytecode. It rounds
+integer coefficients and rational remainders exactly, using digit positions for
+decimal scaling so extreme negative exponents do not allocate giant powers of ten.

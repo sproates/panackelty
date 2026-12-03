@@ -380,6 +380,7 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("$unit", 0, true, true, false, false, false),
     ExpectedMetadata("nat", 1, true, false, false, false, false),
     ExpectedMetadata("dec", 1, true, false, false, false, false),
+    ExpectedMetadata("format_decimal_numeric", 3, true, false, false, false, false),
     ExpectedMetadata("quotient", 2, true, false, false, false, false),
     ExpectedMetadata("print", 1, true, true, false, true, false),
     ExpectedMetadata("read_line", 0, true, true, false, true, false),
@@ -566,7 +567,7 @@ pure specialised_tests(): [testing.TestResult] {
   }
   fixed = native_contracts()
   specialised = native_specialisations()
-  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 82))
+  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 83))
   results = results.append(testing.equal_str("specialised contracts valid", validate_specialisations(fixed, specialised), ""))
   for contract in specialised {
     results = results.append(testing.expect("specialised lookup/" + contract.name,
@@ -625,6 +626,7 @@ pure specialised_tests(): [testing.TestResult] {
     "    {\"$unit\", 0, true, BUILTIN_ORDINARY, builtins_numeric_call},",
     "    {\"nat\", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},",
     "    {\"dec\", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},",
+    "    {\"format_decimal_numeric\", 3, true, BUILTIN_ORDINARY, builtins_numeric_call},",
     "    {\"quotient\", 2, true, BUILTIN_ORDINARY, builtins_numeric_call},",
     "    {\"print\", 1, false, BUILTIN_PRINT, host_call},",
     "    {\"read_line\", 0, false, BUILTIN_ORDINARY, host_call},",
@@ -708,6 +710,7 @@ pure specialised_tests(): [testing.TestResult] {
 pure specialised_owner_validation_tests(): [testing.TestResult] {
   mut results: [testing.TestResult] = []
   expected = [
+    ["format_decimal_numeric", "format.panack", "decimal"],
     ["state_create", "state.panack", "create"],
     ["state_create_async", "state/async.panack", "create"],
     ["state_read", "state.panack", "read"],

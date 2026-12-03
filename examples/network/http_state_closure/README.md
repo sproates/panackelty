@@ -12,7 +12,7 @@ Then request `http://127.0.0.1:8082/status`, for example with
 `curl -i http://127.0.0.1:8082/status`. The optional port defaults to 8082;
 the server binds to loopback. Ctrl-C stops it.
 
-Each response reports the committed request count and monotonic uptime in seconds.
+Each response reports the committed request count and monotonic uptime in seconds, formatted to three decimal places with HalfEven rounding.
 The exact duration can be fractional; it is not the calendar time. The count is
 shared across handler calls and resets when the server restarts. Only this route
 is counted. Requests rejected before reaching the handler are not counted.

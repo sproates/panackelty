@@ -86,18 +86,20 @@ mv "$work/extracted/panackelty" "$work/relocated/toolchain"
 version=$(cat "$root/VERSION")
 printf 'panack %s (bytecode 9)\n' "$version" > "$work/version"
 cat > "$work/logical-import.panack" <<'PROGRAM'
+import stdlib/format as format
 import stdlib/time/async as time
 import stdlib/environment/async as environment
 import stdlib/host/async as async_host
 import stdlib/filesystem/legacy/async as files
 import stdlib/path as path
 main(): Void {
+  print(format.decimal(1 / 8, places: 2))
   print(Some(42).value_or(0))
   print(time.seconds(1).ticks())
   print(path.current().display())
 }
 PROGRAM
-printf '42\n1000000000\n.\n' > "$work/import.stdout"
+printf '0.12\n42\n1000000000\n.\n' > "$work/import.stdout"
 # Empty stdlib override prevents the source checkout from masking missing resources.
 unset PANACKELTY_STDLIB_PATH
 cd "$work"

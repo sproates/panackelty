@@ -998,3 +998,12 @@ declarations. Generic inference, callback/capture safety and runtime resource
 checks remain deliberate semantic implementations, as documented in the closure
 assessment. No acceptance remains. This does not publish alpha.17 or extend the
 completed E1–E9 programme, which remains 100/100.
+
+## Decimal formatting development checkpoint
+
+The formatting compiler integration refreshed the v9 seed to
+`4966b413c9d30b5e049d54967efd123293f4104c187ca61ca207886e31ac2158`.
+Stages 2–4 are byte-identical. Standard-library conformance remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+The [delivery record](../roadmap/records/decimal-formatting-implementation.md)
+tracks outstanding acceptance; this is not a release.

@@ -1,0 +1,17 @@
+pub type DecimalPlaces = Nat where places => places <= 1000
+
+pub import stdlib/format/types::{Rounding, Rounding.HalfEven, Rounding.HalfAwayFromZero,
+  Rounding.TowardZero, Rounding.Floor, Rounding.Ceiling}
+
+// The compiler restricts T to numeric inputs at this canonical declaration.
+// Generic callable references remain unavailable; use a concrete pure wrapper.
+pub pure decimal[T](value: T, places: DecimalPlaces, rounding: Rounding = HalfEven()): Str {
+  mode: Nat = match rounding {
+    HalfEven() => 0,
+    HalfAwayFromZero() => 1,
+    TowardZero() => 2,
+    Floor() => 3,
+    Ceiling() => 4
+  }
+  format_decimal_numeric(value, places, mode)
+}

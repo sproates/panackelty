@@ -75,6 +75,8 @@ share/panackelty/stdlib/filesystem/legacy/async.panack
 share/panackelty/stdlib/filesystem/staging.panack
 share/panackelty/stdlib/filesystem/staging/async.panack
 share/panackelty/stdlib/filesystem_stage.panack
+share/panackelty/stdlib/format.panack
+share/panackelty/stdlib/format/types.panack
 share/panackelty/stdlib/gzip.panack
 share/panackelty/stdlib/host.panack
 share/panackelty/stdlib/host/async.panack

@@ -385,5 +385,29 @@ pub run_suite(): Void {
   results = results.append(checker_unit_source("fact_mutation_false_refresh", "ok"))
   results = results.append(checker_unit_source("fact_mutation_unrelated_mutable", "ok"))
   results = results.concat(checker_mutation_matrix())
+  formatting_cases = [
+    ["string", "main(): Void { print(f.decimal(\"bad\", places: 2)) }", "format.decimal requires"],
+    ["boolean", "main(): Void { print(f.decimal(true, places: 2)) }", "format.decimal requires"],
+    ["array", "main(): Void { print(f.decimal([1], places: 2)) }", "format.decimal requires"],
+    ["upper-bound", "main(): Void { print(f.decimal(1, places: 1001)) }", "expected format.panack:DecimalPlaces"],
+    ["dynamic-precision", "pure render(n: Nat): Str { f.decimal(1, places: n) } main(): Void {}", "guard is not proven"],
+    ["unconstrained-generic", "pure render[T](n: T): Str { f.decimal(n, places: 2) } main(): Void {}", "format.decimal requires"],
+    ["missing-precision", "main(): Void { print(f.decimal(1)) }", "missing"],
+    ["private-native", "main(): Void { print(format_decimal_numeric(1, 2, 0)) }", "removed global primitive"],
+    ["ordinary-shadow", "pure decimal(value: Str): Str { value } main(): Void { print(decimal(\"ok\")) }", "ok"],
+    ["generic-reference", "main(): Void { render = @f.decimal; print(render) }", "generic"],
+    ["option", "main(): Void { print(f.decimal(Some(1), places: 2)) }", "format.decimal requires"],
+    ["result", "main(): Void { r: Result[Nat, Str] = Ok(1); print(f.decimal(r, places: 2)) }", "format.decimal requires"],
+    ["record", "record Value { n: Nat } main(): Void { print(f.decimal(Value(1), places: 2)) }", "format.decimal requires"],
+    ["negative-precision", "main(): Void { print(f.decimal(1, places: -1)) }", "guard is not proven"],
+    ["unknown-argument", "main(): Void { print(f.decimal(1, digits: 2)) }", "unknown"],
+    ["duplicate-argument", "main(): Void { print(f.decimal(1, places: 2, places: 3)) }", "parameter supplied more than once"],
+    ["wrong-mode", "main(): Void { print(f.decimal(1, places: 2, rounding: 0)) }", "expected"],
+    ["explicit-numeric", "main(): Void { print(f.decimal[Nat](1, places: 2)) }", "ok"]
+  ]
+  for case in formatting_cases {
+    results = results.append(checker_unit_compare("decimal-format/" + case[0],
+      checker_sort_contract("import stdlib/format as f\n" + case[1]), case[2]))
+  }
   if std_testing.report(results) > 0 { std_host.exit(1) }
 }

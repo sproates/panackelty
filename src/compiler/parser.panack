@@ -21,7 +21,7 @@ pub enum Expr {
   CallExpr(Str, [Expr], [Str]),
   // Raw dot calls retain the receiver and spelling until namespace resolution.
   DotCallExpr(Expr, Str, [Expr], [Str]),
-  // Internal owned-call normalization after dot classification; never parsed syntax.
+  // Internal owned-call normalization and generated direct callable invocation.
   OwnedCallExpr(Expr, Str, [Expr], [Str]),
   FieldExpr(Expr, Str),
   IndexExpr(Expr, Expr),
@@ -1130,6 +1130,40 @@ pub pure parse_anonymous_header(tokens: [Token], index: Nat): Result[Option[Pars
   }
 }
 
+pure parse_record_literal_fields(tokens: [Token], start: Nat, index: Nat,
+  fields: [Expr]): Result[ParsedExpr, Diagnostic] {
+  if index >= tokens.len() {
+    Error(parse_error("expected closing record literal brace", token_position(tokens, index)))
+  } else if tokens[index].text == ";" {
+    parse_record_literal_fields(tokens, start, index + 1, fields)
+  } else if tokens[index].text == "}" {
+    Ok(ParsedExpr(located_expression(tokens, start, index + 1,
+      UnaryExpr("$record", ArrayExpr(fields))), index + 1))
+  } else if tokens[index].kind == Identifier() || tokens[index].text == ".." {
+    name = tokens[index].text
+    value = if name == ".." {
+      parse_expression(tokens, index + 1)
+    } else if index + 1 < tokens.len() && tokens[index + 1].text == ":" {
+      parse_expression(tokens, index + 2)
+    } else { Ok(ParsedExpr(NameExpr(name), index + 1)) }
+    match value {
+      Error(error) => Error(error),
+      Ok(parsed) => {
+        if name == ".." && fields.len() != 0 {
+          Error(parse_error("record update requires one leading base", tokens[index].position))
+        } else if parsed.next < tokens.len() &&
+          (tokens[parsed.next].text == "," || tokens[parsed.next].text == ";" || tokens[parsed.next].text == "}") {
+          next = if tokens[parsed.next].text == "}" { parsed.next } else { parsed.next + 1 }
+          parse_record_literal_fields(tokens, start, next,
+            fields.append(located_expression(tokens, index, parsed.next, UnaryExpr(name, parsed.value))))
+        } else {
+          Error(parse_error("expected comma or closing record literal brace", token_position(tokens, parsed.next)))
+        }
+      }
+    }
+  } else { Error(parse_error("expected record field name", tokens[index].position)) }
+}
+
 pure parse_named_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
   match parse_call_type_arguments(tokens, index + 1) {
     Error(error) => Error(error),
@@ -1257,7 +1291,9 @@ pure parse_non_anonymous_primary(tokens: [Token], index: Nat): Result[ParsedExpr
                         }
                       }
                     } else {
-                      if token.text == "[" {
+                      if token.text == "{" {
+                        parse_record_literal_fields(tokens, index, index + 1, [])
+                      } else if token.text == "[" {
                         match parse_expression_list(tokens, index + 1, "]") {
                           Ok(items) => Ok(ParsedExpr(
                             located_expression(tokens, index, items.next, ArrayExpr(items.values)),
@@ -1281,7 +1317,14 @@ pure parse_non_anonymous_primary(tokens: [Token], index: Nat): Result[ParsedExpr
 }
 
 pure parse_postfix_tail(tokens: [Token], left: Expr, index: Nat): Result[ParsedExpr, Diagnostic] {
-  if index < tokens.len() && tokens[index].text == "[" {
+  if index < tokens.len() && tokens[index].text == "(" {
+    match parse_expression_list(tokens, index + 1, ")") {
+      Error(error) => Error(error),
+      Ok(arguments) => parse_postfix_tail(tokens,
+        extended_expression(tokens, left, arguments.next,
+          OwnedCallExpr(UnaryExpr("$callable", left), "call", arguments.values, [])), arguments.next)
+    }
+  } else if index < tokens.len() && tokens[index].text == "[" {
     match parse_expression(tokens, index + 1) {
       Ok(parsed_index) => {
         if parsed_index.next < tokens.len() && tokens[parsed_index.next].text == "]" {
@@ -1534,7 +1577,27 @@ pure parse_range_tail(tokens: [Token], left: Expr, index: Nat): Result[ParsedExp
 
 pure parse_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
   match parse_or(tokens, index) {
-    Ok(left) => parse_range_tail(tokens, left.value, left.next),
+    Ok(left) => match parse_range_tail(tokens, left.value, left.next) {
+      Error(error) => Error(error),
+      Ok(value) => {
+        if value.next < tokens.len() && tokens[value.next].text == "??" {
+          match parse_expression(tokens, value.next + 1) {
+            Error(error) => Error(error),
+            Ok(fallback) => {
+              span = tokens[value.next].position
+              site = SourceSpan(span, span)
+              offset = value.next
+              name = "$option${offset}"
+              Ok(ParsedExpr(extended_expression(tokens, value.value, fallback.next,
+                MatchExpr(UnaryExpr("$option", value.value), [
+                  MatchArm(MatchPattern("Some", [name], site), NameExpr(name)),
+                  MatchArm(MatchPattern("None", [], site), fallback.value)
+                ])), fallback.next))
+            }
+          }
+        } else { Ok(value) }
+      }
+    },
     Error(error) => Error(error)
   }
 }

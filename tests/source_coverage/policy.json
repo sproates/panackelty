@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Include Result control-flow completion analysis in measured compiler scope.",
-    "basis": "Compared all 112 measured files with the accepted 111-file inventory. The new completion module adds six import exclusions; module_bodies and module_summaries each add one import. Other differences are an expanded parser import and shifted declaration positions. Existing record and enum exclusions are unchanged; no executable exclusion is introduced. The complete assertion corpus passed before this inventory review.",
-    "scopeChange": "Expand measured paths from 111 to 112; preserve all 79 assertion sessions and 122 executions. No coverage threshold or executable exclusion is introduced."
+    "reason": "Retain reviewed source coverage scope for value ergonomics.",
+    "basis": "Verified the source hashes of all 112 measured files against the collected candidate and prior accepted baseline. Only declaration positions and identifiers in parser and module_bodies exclusions changed; every excluded source declaration retains its reason and source text. All 79 assertion sessions and 122 executions passed. Compiler and VM hashes match the candidate. No executable exclusion is introduced.",
+    "scopeChange": "None. Preserve all 112 measured paths, 79 sessions and 122 executions. No coverage threshold or executable exclusion is introduced."
   },
   "manifestHash": "2472549596d6c5fc9ef8bbbc411686db7df6ae07502d3070df6e4643ed80f69d",
-  "exclusionHash": "10570f228eff18ad25bd940f609efa69e511af1064a61b36c1dfaaca8f0eacdc"
+  "exclusionHash": "3a1d0a9d6ee0a4bf8eb04a634edb470bb575ed6c18e5fd50fd7e6b64bae18a25"
 }

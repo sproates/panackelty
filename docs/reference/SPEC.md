@@ -223,7 +223,9 @@ never becomes a namespace or global call. Selectively imported declarations
 retain their local-binding collision checks.
 
 `value.name(...)` selects a method even when a callable field has that name.
-Invoke that field explicitly with `(value.name).call(...)`. The temporary
+Invoke that field explicitly with `(value.name)(...)` or `(value.name).call(...)`.
+`value.name(...)` remains method syntax even when no such method exists; it does
+not automatically invoke a field. The temporary
 `receiver->method(...)` syntax is rejected. Compiler, library and maintained
 application sources use owned dots.
 
@@ -793,7 +795,12 @@ anonymous bindings are not supported. Named functions remain available for
 recursion. The current bytecode permits at most 255 combined captures and explicit
 parameters. Creating a closure does not run its body or grant any effect permission.
 
-A callable is invoked with `callback.call(arguments)`. Argument and result
+A callable is invoked with `callback(arguments)` or `callback.call(arguments)`.
+Direct invocation also accepts returned closures and parenthesised field values,
+such as `factory()(argument)` and `(record.callback)(argument)`. It requires a
+callable type; an arbitrary record with an owned method named `call` is not itself
+callable. Evaluate the callee once, then arguments once in written order. Async
+callables require `await` with either spelling. Argument and result
 types come directly from its callable type. Calling an `Fn` is an effect, while
 calling a `PureFn` is permitted in pure code. These rules make effect checking
 independent of the eventual runtime target and keep named-reference inference
@@ -930,8 +937,8 @@ available while checking the body, so guarded operations such as decrementing a
 
 ## Records and tagged unions
 
-Records are nominal product types. Construction is positional in declaration
-order, while access is by field name:
+Records are nominal product types. Explicit constructor arguments are positional
+in declaration order, while access is by field name:
 
 ```panackelty
 record SourcePos { offset: Nat, line: Nat, column: Nat }
@@ -940,6 +947,46 @@ pure next_column(position: SourcePos): Nat {
   position.column + 1
 }
 ```
+
+A contextual literal uses the expected named record type from an annotation,
+parameter or enclosing field. It does not infer a record identity from field
+names. All required fields must occur exactly once; unknown fields are errors.
+Same-name shorthand reads an ordinary visible binding:
+
+```panackelty
+line = 1
+position: SourcePos = { column: 1, offset: 0, line }
+next = { ..position, column: 2 }
+```
+
+Fields evaluate once in written order, irrespective of declaration order.
+Nested literals receive the declared field type. Generic arguments use ordinary
+constraints once the expected nominal record shape is known; ambiguous literals
+require an annotation or explicit constructor. No field defaults are introduced.
+
+An update has one leading `..base`, evaluated once before replacement expressions.
+It copies the same nominal type, retaining omitted fields and leaving the source
+unchanged. Duplicate and unknown replacements are errors. Guarded records retain
+their guarded type only when the complete updated value proves its guard under
+the ordinary static rules. The old guard does not prove a changed relationship.
+Otherwise, construct a base-record candidate and use `validate` explicitly.
+Updates introduce no runtime validation, automatic Result or mutation target.
+
+### Lazy Option defaults
+
+`option ?? fallback` accepts `Option[T]`. Some supplies its payload without
+evaluating the fallback; None evaluates the fallback once. The fallback must be
+assignable to T, including its guards. Nested Option layers are preserved, and
+Result errors are not handled by this operator. Both sides are statically checked
+under ordinary purity and async rules; suspension still requires explicit await.
+
+`??` is right-associative and lower precedence than the other binary operators:
+`a ?? b ?? c` means `a ?? (b ?? c)`, and `a ?? b + c` means `a ?? (b + c)`.
+Parenthesise a coalesced receiver: `(value ?? fallback).method()`.
+The existing `value_or` methods remain available; their arguments are evaluated
+normally, unlike this lazy fallback. No general question-mark composition is added.
+
+### Tagged unions
 
 Enums are nominal tagged unions. Every variant is a pure constructor, including
 zero-payload variants, which are called with `()`:

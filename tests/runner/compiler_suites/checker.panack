@@ -133,6 +133,54 @@ pub run_suite(): Void {
   for item in control_cases {
     results = results.append(checker_unit_compare("control/" + item[0], checker_sort_contract(item[1]), item[2]))
   }
+  value_cases: [[Str]] = [
+    ["option-wrong-type", "main(): Void { n: Option[Nat] = None(); print(n ?? false) }", "Option fallback"],
+    ["option-no-widening", "main(): Void { n: Option[Nat] = Some(1); print(n ?? -1) }", "Option fallback"],
+    ["option-preserves-guard", "type Positive = Nat where n => n > 0; pure f(n: Option[Positive]): Positive { n ?? 0 } main(): Void {}", "Option fallback"],
+    ["option-annotation-no-widening", "type Positive = Nat where n => n > 0; pure f(n: Option[Positive]): Nat { n ?? 0 } main(): Void {}", "Option fallback"],
+    ["option-proves-guard", "type Positive = Nat where n => n > 0; pure f(n: Option[Positive]): Positive { n ?? 3 } main(): Void {}", "ok"],
+    ["option-context", "main(): Void { n: Nat = None() ?? 3; print(n) }", "ok"],
+    ["option-record-fallback", "record Pair { x: Nat } pure f(p: Option[Pair]): Pair { p ?? { x: 1 } } main(): Void {}", "ok"],
+    ["option-record-context-none", "record Pair { x: Nat } main(): Void { p: Pair = None() ?? { x: 1 }; print(p.x) }", "ok"],
+    ["option-record-context-some", "record Pair { x: Nat } main(): Void { p: Pair = Some({ x: 1 }) ?? { x: 2 }; print(p.x) }", "ok"],
+    ["option-record-context-subject", "record Pair { x: Nat } main(): Void { p: Pair = Some({ x: 1 }) ?? Pair(2); print(p.x) }", "ok"],
+    ["option-async-needs-await", "async later(): Nat { 3 } async f(p: Option[Nat]): Nat { p ?? later() } async main(): Unit { () }", "await"],
+    ["option-checks-unused-fallback", "main(): Void { print(Some(1) ?? unknown()) }", "unknown"],
+    ["option-not-result", "main(): Void { r: Result[Nat,Str] = Ok(1); print(r ?? 2) }", "?? requires Option"],
+    ["option-nested", "pure f(n: Option[Option[Nat]]): Option[Nat] { n ?? Some(3) } main(): Void {}", "ok"],
+    ["option-nested-no-flatten", "pure f(n: Option[Option[Nat]]): Nat { n ?? 3 } main(): Void {}", "Option fallback"],
+    ["option-pure-fallback", "fallback(): Nat { print(1); 1 } pure f(n: Option[Nat]): Nat { n ?? fallback() } main(): Void {}", "pure"],
+    ["call-non-callable", "main(): Void { n = 3; n() }", "direct invocation requires"],
+    ["call-purity", "f(): Nat { 1 } pure g(): Nat { value = @f; value() } main(): Void {}", "pure"],
+    ["call-missing", "pure f(n: Nat): Nat { n } main(): Void { value = @f; print(value()) }", "expects"],
+    ["call-parameter", "pure invoke(value: PureFn[Nat,Nat]): Nat { value(3) } pure f(n: Nat): Nat { n } main(): Void { print(invoke(@f)) }", "ok"],
+    ["call-record-argument", "record Pair { x: Nat } pure f(p: Pair): Nat { p.x } main(): Void { value = @f; print(value({ x: 3 })) }", "ok"],
+    ["call-record-field-argument", "record Pair { x: Nat } record Receiver { run: PureFn[Pair,Nat] } pure f(p: Pair): Nat { p.x } main(): Void { value = Receiver(@f); print((value.run)({ x: 3 })) }", "ok"],
+    ["record-callable-field", "record Receiver { run: PureFn[Nat,Nat] } main(): Void { value: Receiver = { run: (n) => n + 1 }; print((value.run)(3)) }", "ok"],
+    ["record-missing", "record Pair { x: Nat, y: Nat } main(): Void { p: Pair = { x: 1 } }", "missing record field y"],
+    ["record-duplicate", "record Pair { x: Nat } main(): Void { p: Pair = { x: 1, x: 2 } }", "duplicate record field x"],
+    ["record-unknown", "record Pair { x: Nat } main(): Void { p: Pair = { x: 1, y: 2 } }", "unknown record field y"],
+    ["record-no-context", "main(): Void { p = { x: 1 } }", "expected named record type"],
+    ["record-shorthand", "record Pair { x: Nat } main(): Void { x = 1; p: Pair = { x }; print(p.x) }", "ok"],
+    ["record-field-type", "record Pair { x: Nat } main(): Void { p: Pair = { x: false } }", "record field x"],
+    ["record-generic", "record Box[T] { value: T } main(): Void { p: Box[Nat] = { value: 1 }; print(p.value) }", "ok"],
+    ["record-generic-call", "record Box[T] { value: T } pure get[T](box: Box[T]): T { box.value } main(): Void { print(get({ value: 1 })) }", "ok"],
+    ["record-generic-independent", "record Box[T] { value: T } pure get[T](box: Box[T], other: T): T { box.value } main(): Void { print(get({ value: 1 }, 2)) }", "ok"],
+    ["record-guard-field", "type Positive = Nat where n => n > 0; record Box { value: Positive } main(): Void { p: Box = { value: 0 } }", "record field value"],
+    ["record-guard-field-positive", "type Positive = Nat where n => n > 0; record Box { value: Positive } main(): Void { p: Box = { value: 3 }; print(p.value) }", "ok"],
+    ["record-guard-generic-field", "type Positive = Nat where n => n > 0; record Box[T] { value: T } main(): Void { p: Box[Positive] = { value: 3 }; print(p.value) }", "ok"],
+    ["record-guard-field-update", "type Positive = Nat where n => n > 0; record Box { value: Positive } main(): Void { p = Box(3); q = { ..p, value: 4 }; print(q.value) }", "ok"],
+    ["record-update-type", "record Pair { x: Nat } main(): Void { p = Pair(1); q = { ..p, x: false } }", "record field x"],
+    ["record-relationship-invalid", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; main(): Void { p = Ordered(Pair(1, 3)); q = { ..p, low: 5 } }", "record update"],
+    ["record-relationship-valid", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; main(): Void { p = Ordered(Pair(1, 3)); q = { ..p, low: 2, high: 4 } }", "ok"],
+    ["record-relationship-context", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; main(): Void { p: Ordered = { high: 3, low: 1 } }", "ok"],
+    ["record-relationship-copy", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; pure copy(p: Ordered): Ordered { { ..p } } main(): Void {}", "ok"],
+    ["callable-field", "record Operation { apply: PureFn[Nat,Nat] } pure f(n: Nat): Nat { n } main(): Void { p = Operation(@f); print((p.apply)(3)) }", "ok"],
+    ["call-method-not-callable", "record Item { x: Nat } impl Item { pure call(): Nat { self.x } } main(): Void { item = Item(1); print(item()) }", "direct invocation requires"]
+  ]
+  for item in value_cases {
+    results = results.append(checker_unit_compare("values/" + item[0], checker_sort_contract(item[1]), item[2]))
+  }
   results = results.append(checker_unit_compare("core/wrong-text-receiver",
     checker_sort_contract("main(): Void { print(42.ends_with(\"x\")); }"), "owned method"))
   results = results.append(checker_unit_compare("core/wrong-array-receiver",

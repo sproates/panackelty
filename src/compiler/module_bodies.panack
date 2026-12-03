@@ -444,6 +444,26 @@ pure body_contextual_arguments(
       }
     }
   }
+  invocation = match target {
+    BodyCore(name) => name == "$intrinsic_call",
+    BodyDeclaration(binding) => match binding.intrinsic {
+      None() => false, Some(id) => owned_intrinsic_lowering(id) == "$intrinsic_call"
+    }
+  }
+  if invocation && children.len() > 0 {
+    match children[0].type {
+      None() => {}, Some(callable) => {
+        if body_callable(callable) {
+          expected = [Some(callable)]
+          mut index: Nat = 0
+          for argument in callable.arguments {
+            if index + 1 < callable.arguments.len() { expected = expected.append(Some(argument)) }
+            index = index + 1
+          }
+        }
+      }
+    }
+  }
   expected
 }
 
@@ -1055,7 +1075,9 @@ pure body_needs_callable_context(expression: Expr): Bool {
     ArrayExpr(values) => {
       for value in values { anonymous = anonymous || body_needs_callable_context(value) }
     },
-    UnaryExpr(operator, value) => {},
+    UnaryExpr(operator, value) => {
+      anonymous = operator == "$record" || (operator == "$option" && body_needs_callable_context(value))
+    },
     BinaryExpr(operator, left, right) => {},
     CallExpr(name, values, types) => {
       for value in values { anonymous = anonymous || body_needs_callable_context(value) }
@@ -1069,6 +1091,7 @@ pure body_needs_callable_context(expression: Expr): Bool {
     IfExpr(condition, yes, no, has_else) => { anonymous = body_block_needs_callable_context(yes) || body_block_needs_callable_context(no) },
     BlockExpr(block) => { anonymous = body_block_needs_callable_context(block) },
     MatchExpr(subject, arms) => {
+      anonymous = body_needs_callable_context(subject)
       for arm in arms { anonymous = anonymous || body_needs_callable_context(arm.body) }
     },
   }
@@ -1107,6 +1130,151 @@ pure bind_constructor_expected(
   result
 }
 
+// Literal fields are evaluated in written order into private immutable locals.
+// The constructor reads those locals in declaration order, preserving the ABI.
+pure bind_record_value(context: BodyContext, expression: Expr, span: SourceSpan,
+  locals: Map[Str, BodyLocal], path: [Nat], expected: Option[SignatureType]): BodyResult {
+  mut parts: [Expr] = []
+  match expression {
+    ArrayExpr(values) => { parts = values },
+    LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+    NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, UnaryExpr(o, v) => {},
+    BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {}, DotCallExpr(t, n, a, g) => {},
+    OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {},
+    BlockExpr(b) => {}, MatchExpr(v, a) => {}
+  }
+  mut names: [Str] = []
+  mut values: [Expr] = []
+  for part in parts {
+    match unlocated_expression(part) {
+      UnaryExpr(name, value) => { names = names.append(name); values = values.append(value) },
+      LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+      NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, ArrayExpr(a) => {},
+      BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {}, DotCallExpr(t, n, a, g) => {},
+      OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {},
+      BlockExpr(b) => {}, MatchExpr(v, a) => {}
+    }
+  }
+  mut result_type = expected
+  mut base = body_result(BodyEmpty(), span, [], None())
+  updating = names.len() > 0 && names[0] == ".."
+  if updating { base = bind_body_expression(context, values[0], span, locals, path.append(0)); result_type = base.body.type }
+  mut shape = result_type
+  match result_type {
+    Some(type) => match body_guard_spec(context, type) {
+      Some(spec) => { shape = domain_base_type(context, type) },
+      None() => {}
+    },
+    None() => {}
+  }
+  mut signature: Option[ModuleSignature] = None()
+  match shape {
+    Some(type) => match type.identity {
+      SignatureNominal(owner) => { signature = body_signature(context.signatures, owner) },
+      SignatureCore(n) => {}, SignatureCallable(e) => {}, SignatureParameter(o, i) => {}, SignatureHole(o, p, i) => {}
+    },
+    None() => {}
+  }
+  match signature {
+    None() => body_failure("record literal requires an expected named record type; add an annotation or explicit constructor", span),
+    Some(record) => if record.binding.kind != ModuleRecord() {
+      body_failure("record literal requires a named record type", span)
+    } else {
+      type = shape.value_or(SignatureType(SignatureNominal(record.binding.identity), []))
+      mut visible = locals
+      mut current = context
+      mut statements: [BoundBody] = []
+      mut spans: [SourceSpan] = []
+      mut supplied: Map[Str, Str] = map()
+      mut supplied_values: Map[Str, BoundBody] = map()
+      mut diagnostics: [Diagnostic] = []
+      mut deferred: [SourceSpan] = []
+      mut index: Nat = 0
+      for name in names {
+        site = expression_span(parts[index]).value_or(span)
+        local_name = "$record${index}"
+        identity = BodyLocalIdentity(context.owner, path.concat([index, 0]), local_name)
+        mut field_type: Option[SignatureType] = None()
+        for slot in record.slots {
+          if slot.name == name {
+            match substitute_signature_type(slot.type, record.binding.identity, type.arguments) {
+              Ok(t) => { field_type = Some(t) }, Error(message) => { diagnostics = diagnostics.append(Diagnostic(message, site.start)) }
+            }
+          }
+        }
+        mut checked = if name == ".." { base }
+          else { bind_body_expression_expected(current, values[index], site, locals, path.append(index), field_type) }
+        if name != ".." {
+          if supplied.has(name) { diagnostics = diagnostics.append(Diagnostic("duplicate record field " + name, site.start)) }
+          if field_type == None() { diagnostics = diagnostics.append(Diagnostic("unknown record field " + name, site.start)) }
+          match field_type {
+            None() => {}, Some(t) => {
+              checked = body_refine(current, checked, t)
+              required = body_require_value(current, checked.body, t, "record field " + name)
+              diagnostics = diagnostics.concat(required.diagnostics)
+              deferred = deferred.concat(required.deferred)
+            }
+          }
+        }
+        diagnostics = diagnostics.concat(checked.diagnostics)
+        deferred = deferred.concat(checked.deferred)
+        stored_type = match field_type {
+          Some(declared) => if body_type_complete(declared) { Some(declared) } else { checked.body.type },
+          None() => checked.body.type
+        }
+        statements = statements.append(BoundBody(BodyBinding(identity, stored_type, false, None(), None()),
+          site, [checked.body], body_core_type("Void"), [], [], [], [], [], []))
+        spans = spans.append(site)
+        visible = visible.put(local_name, BodyLocal(identity, stored_type, false))
+        supplied = supplied.put(name, local_name)
+        supplied_values = supplied_values.put(name, checked.body)
+        current = body_context_with_facts(current, body_invalidate_assigned_locals(current.facts, checked.body))
+        if current.facts.has("$domain") {
+          current = body_context_with_facts(current,
+            with_domain_facts(current.facts, body_fact_key(identity), value_domain_facts(current, checked.body)))
+        }
+        index = index + 1
+      }
+      mut arguments: [Expr] = []
+      for slot in record.slots {
+        if supplied.has(slot.name) { arguments = arguments.append(NameExpr(supplied.get(slot.name))) }
+        else if updating { arguments = arguments.append(FieldExpr(NameExpr(supplied.get("..")), slot.name)) }
+        else { diagnostics = diagnostics.append(Diagnostic("missing record field " + slot.name, span.start)) }
+      }
+      mut call = body_call_with_receiver(current, BodyDeclaration(record.binding), arguments, [], [], span,
+        visible, path.append(index), None(), Some(type))
+      // Proof sees the saved values' original evidence, not another evaluation.
+      // Emission still consumes only the private locals, exactly once each.
+      mut proof_values: [BoundBody] = []
+      mut field_index: Nat = 0
+      for slot in record.slots {
+        if supplied_values.has(slot.name) { proof_values = proof_values.append(supplied_values.get(slot.name)) }
+        else if field_index < call.body.children.len() { proof_values = proof_values.append(call.body.children[field_index]) }
+        field_index = field_index + 1
+      }
+      body = call.body
+      proof = BoundBody(body.node, body.span, proof_values, body.type, body.constraints,
+        body.guard_conversions, body.type_joins, body.callback_contracts, body.operator_checks, body.type_checks)
+      match result_type {
+        None() => {}, Some(target) => {
+          required = body_require_value(current, proof, target,
+            if updating { "record update; construct a base record and validate explicitly if its guard is not proven" } else { "record literal" })
+          diagnostics = diagnostics.concat(required.diagnostics)
+          deferred = deferred.concat(required.deferred)
+          refined = body_refine(current, BodyResult(proof, call.diagnostics, call.deferred), target)
+          value = refined.body
+          call = BodyResult(BoundBody(value.node, value.span, body.children,
+            if body_guard_spec(current, target) != None() { Some(target) } else { value.type }, value.constraints,
+            value.guard_conversions, value.type_joins, value.callback_contracts, value.operator_checks, value.type_checks),
+            refined.diagnostics, refined.deferred)
+        }
+      }
+      BodyResult(BoundBody(BodyBlock(true, Some(span), spans), span, statements.append(call.body), call.body.type,
+        [], [], [], [], [], []), diagnostics.concat(call.diagnostics), deferred.concat(call.deferred))
+    }
+  }
+}
+
 pure bind_body_expression_expected(
   context: BodyContext, expression: Expr, origin: SourceSpan,
   locals: Map[Str, BodyLocal], path: [Nat], expected: Option[SignatureType]
@@ -1138,15 +1306,22 @@ pure bind_body_expression_expected(
         bind_body_children_expected(context, BodyArray(), values,
           expression_span(expression).value_or(origin), locals, path, element), path))
     },
-    UnaryExpr(operator, value) => {},
+    UnaryExpr(operator, value) => {
+      if operator == "$record" {
+        result = Some(bind_record_value(context, value,
+          expression_span(expression).value_or(origin), locals, path, expected))
+      }
+    },
     BinaryExpr(operator, left, right) => {},
     CallExpr(name, values, types) => {
+      if !locals.has(name) {
       match body_target(context, name, false) {
         Error(message) => {},
         Ok(target) => {
           result = bind_constructor_expected(context, target, values, types,
             expression_type_argument_spans(expression), expression_span(expression).value_or(origin), locals, path, expected)
         }
+      }
       }
     },
     DotCallExpr(target, name, values, types) => {
@@ -1464,6 +1639,11 @@ pure bind_body_expression_with_type_argument_spans(
       }
     },
     CallExpr(name, arguments, types) => {
+      if locals.has(name) {
+        result = bind_body_expression_with_type_argument_spans(context,
+          OwnedCallExpr(UnaryExpr("$callable", NameExpr(name)), "call", arguments, types), origin, locals, path,
+          type_argument_spans)
+      } else {
       selected: Result[BodyTarget, Str] = body_target(context, name, false)
       match selected {
         Error(message) => {
@@ -1483,6 +1663,7 @@ pure bind_body_expression_with_type_argument_spans(
             path
           ) }
         }
+      }
       }
     },
     OwnedCallExpr(receiver, name, arguments, types) => {
@@ -1575,18 +1756,32 @@ pure bind_body_expression_with_type_argument_spans(
               refined.diagnostics.concat(required.diagnostics), refined.deferred.concat(required.deferred))
           }
         }
-      } else if operator == "$result" {
+      } else if operator == "$callable" {
+        value = bind_body_expression(context, operand, origin, locals, path.append(0))
+        mut valid = false
+        match value.body.type {
+          None() => {}, Some(type) => { valid = body_callable(type) }
+        }
+        result = if valid { value } else {
+          BodyResult(value.body, value.diagnostics.append(Diagnostic("direct invocation requires a callable value", origin.start)), value.deferred)
+        }
+      } else if operator == "$record" {
+        result = bind_record_value(context, operand, origin, locals, path, None())
+      } else if operator == "$result" || operator == "$option" {
         value = bind_body_expression(context, operand, origin, locals, path.append(0))
         mut valid = false
         match value.body.type {
           None() => {},
           Some(type) => {
-            valid = type.identity == SignatureCore("Result") && type.arguments.len() == 2
+            valid = if operator == "$option" {
+              type.identity == SignatureCore("Option") && type.arguments.len() == 1
+            } else { type.identity == SignatureCore("Result") && type.arguments.len() == 2 }
           }
         }
         result = if valid { value } else {
           BodyResult(value.body, value.diagnostics.append(
-            Diagnostic("checked extraction requires Result", origin.start)), value.deferred)
+            Diagnostic(if operator == "$option" { "?? requires Option" }
+              else { "checked extraction requires Result" }, origin.start)), value.deferred)
         }
       } else if operator == "$break" || operator == "$continue" {
         result = if context.loop_depth == 0 {
@@ -4068,20 +4263,55 @@ pure bind_body_match(
   expected_result: Option[SignatureType],
   looping: Bool
 ): BodyResult {
-  subject_result: BodyResult = bind_body_expression(context, subject, span, locals, path.append(0))
+  mut subject_result: BodyResult = bind_body_expression(context, subject, span, locals, path.append(0))
   mut extraction = false
+  mut option_default = false
   match unlocated_expression(subject) {
-    UnaryExpr(operator, operand) => { extraction = operator == "$result" },
+    UnaryExpr(operator, operand) => {
+      extraction = operator == "$result" || operator == "$option"
+      option_default = operator == "$option"
+    },
     LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
     NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, ArrayExpr(a) => {},
     BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {}, DotCallExpr(t, n, a, g) => {},
     OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {},
     BlockExpr(b) => {}, MatchExpr(v, a) => {}
   }
+  needs_subject_context = match subject_result.body.type {
+    None() => true, Some(type) => !body_type_complete(type)
+  }
+  if option_default && needs_subject_context {
+    match expected_result {
+      None() => {}, Some(output) => {
+        // An annotation or parameter can determine the payload of None and of
+        // contextual records nested in Some before fallback checking begins.
+        match unlocated_expression(subject) {
+          UnaryExpr(operator, operand) => {
+            option_type = SignatureType(SignatureCore("Option"), [output])
+            initial = bind_body_expression_expected(context, operand, span, locals, path.append(0), Some(option_type))
+            value = body_finish_constraints(context, body_refine(context, initial, option_type))
+            required = body_require_value(context, value.body, option_type, "?? requires Option")
+            subject_result = BodyResult(value.body, value.diagnostics.concat(required.diagnostics),
+              value.deferred.concat(required.deferred))
+          },
+          LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+          NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {}, ArrayExpr(a) => {},
+          BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {}, DotCallExpr(t, n, a, g) => {},
+          OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {},
+          BlockExpr(b) => {}, MatchExpr(v, a) => {}
+        }
+      }
+    }
+  }
   mut recovery_type: Option[SignatureType] = None()
   if extraction {
     match subject_result.body.type {
-      Some(type) => { if type.identity == SignatureCore("Result") && type.arguments.len() == 2 { recovery_type = Some(type.arguments[0]) } },
+      Some(type) => {
+        if (type.identity == SignatureCore("Result") && type.arguments.len() == 2) ||
+          (option_default && type.identity == SignatureCore("Option") && type.arguments.len() == 1) {
+          recovery_type = Some(type.arguments[0])
+        }
+      },
       None() => {}
     }
   }
@@ -4369,7 +4599,8 @@ pure bind_body_match(
         None() => {},
         Some(type) => {
           refined = body_refine(context, checked, type)
-          required = body_require_value(context, refined.body, type, "Result recovery")
+          required = body_require_value(context, refined.body, type,
+            if option_default { "Option fallback" } else { "Result recovery" })
           value = refined.body
           checked = BodyResult(BoundBody(value.node, value.span, value.children,
             if value.type == body_core_type("$NoCompletion") || !body_type_complete(type) { value.type } else { Some(type) },

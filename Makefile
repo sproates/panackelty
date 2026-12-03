@@ -262,6 +262,7 @@ functional-impl: package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPIL
 	@PANACK_HTTP_CLIENT="$(abspath $(BUILD_DIR)/vm/http_client)" $(PROFILE) functional/http-closures sh tests/http_closures.sh
 	@$(PROFILE) functional/state-cells sh tests/state_cells.sh
 	@$(PROFILE) functional/control-flow sh tests/control_flow.sh
+	@$(PROFILE) functional/ergonomic-values sh tests/ergonomic_values.sh
 	@$(PROFILE) functional/http-state-examples node tests/http_state_examples.cjs
 	@$(PROFILE) functional/async-stdlib sh tests/async_stdlib.sh
 	@$(PROFILE) functional/console sh tests/console.sh

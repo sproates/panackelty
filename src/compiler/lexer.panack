@@ -94,6 +94,7 @@ pure is_two_character_symbol(source: Str, cursor: Nat): Bool {
   source.starts_with_at("=>", cursor) ||
     source.starts_with_at("->", cursor) ||
     source.starts_with_at("<-", cursor) ||
+    source.starts_with_at("??", cursor) ||
     source.starts_with_at("..", cursor) ||
     source.starts_with_at("==", cursor) ||
     source.starts_with_at("!=", cursor) ||

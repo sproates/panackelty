@@ -931,6 +931,16 @@ pure parser_unit_anonymous_expressions(): [TestResult] {
 
 main(): Void {
   mut results: [TestResult] = parser_unit_owned_methods()
+  results = results.append(std_testing.equal_str("parser/record/missing-comma",
+    parse_source("{ x: 1 y: 2 }"), "expected comma or closing record literal brace"))
+  results = results.append(std_testing.equal_str("parser/record/late-base",
+    parse_source("{ x: 1, ..base }"), "record update requires one leading base"))
+  results = results.append(std_testing.equal_str("parser/record/multiple-bases",
+    parse_source("{ ..first, ..second }"), "record update requires one leading base"))
+  results = results.append(std_testing.equal_str("parser/option/missing-fallback",
+    parse_source("value ??"), "expected expression"))
+  results = results.append(std_testing.equal_str("parser/option/no-question-composition",
+    parse_source("value?"), "lexing failed"))
   results = results.append(std_testing.equal_str("parser/dot-method-spelling-retained",
     parse_source("items.sort_by(@less).first()"), "items.sort_by(@less).first()"))
 

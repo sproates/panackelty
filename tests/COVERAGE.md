@@ -1,5 +1,14 @@
 # Specification coverage
 
+The `ergonomic_values` and `ergonomic_values_async` functional cases exercise
+lazy defaults, right-associative grouping, source-order record evaluation,
+updates without mutation, imported values, direct and returned callables,
+method/field precedence and explicit async invocation. The checker matrix covers
+fallback guards and effects, nested Options, contextual generic records,
+missing/duplicate/unknown fields and cross-field guard proof on updates.
+The cache regression verifies that reordered imported record fields and changed
+fallback bodies invalidate prior caller artifacts while warm unchanged builds agree.
+
 This page records test evidence and the specification-to-test map. Dated runs and
 trial results below describe their recorded revisions, not a fresh measurement
 of the current checkout. For measured reports and their exact source identity,

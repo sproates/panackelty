@@ -2009,8 +2009,25 @@ pure decode_Array_EnumVariant(reader: CacheReader): CacheRead[[EnumVariant]] {
   CacheRead(cursor, values)
 }
 
+pure encode_Optional_Expr(pool: CachePool, value: Option[Expr]): Bytes {
+  match value {
+    None() => encode_u32(0),
+    Some(item) => encode_u32(1).join(encode_Expr(pool, item))
+  }
+}
+
+pure decode_Optional_Expr(reader: CacheReader): CacheRead[Option[Expr]] {
+  tag = read_count(reader)
+  if tag.reader.valid && tag.value == 1 {
+    item = decode_Expr(tag.reader)
+    CacheRead(item.reader, Some(item.value))
+  } else {
+    CacheRead(if tag.value == 0 { tag.reader } else { failed(tag.reader) }, None())
+  }
+}
+
 pure encode_FunctionParameter(pool: CachePool, value: FunctionParameter): Bytes {
-  byte_buffer.empty().join(encode_Str(pool, value.name)).join(encode_Str(pool, value.type_name))
+  byte_buffer.empty().join(encode_Str(pool, value.name)).join(encode_Str(pool, value.type_name)).join(encode_Optional_Expr(pool, value.fallback)).join(encode_Array_RecordField(pool, value.fields))
 }
 
 pure decode_FunctionParameter(reader: CacheReader): CacheRead[FunctionParameter] {
@@ -2019,7 +2036,11 @@ pure decode_FunctionParameter(reader: CacheReader): CacheRead[FunctionParameter]
   cursor = field_name.reader
   field_type_name = decode_Str(cursor)
   cursor = field_type_name.reader
-  CacheRead(cursor, FunctionParameter(field_name.value, field_type_name.value))
+  field_fallback = decode_Optional_Expr(cursor)
+  cursor = field_fallback.reader
+  field_fields = decode_Array_RecordField(cursor)
+  cursor = field_fields.reader
+  CacheRead(cursor, FunctionParameter(field_name.value, field_type_name.value, field_fallback.value, field_fields.value))
 }
 
 pure encode_Array_FunctionParameter(pool: CachePool, value: [FunctionParameter]): Bytes {
@@ -3246,7 +3267,13 @@ pure collect_FunctionParameter(pool: CachePool, value: FunctionParameter): Cache
   mut result: CachePool = pool
   result = collect_Str(result, value.name)
   result = collect_Str(result, value.type_name)
+  result = collect_Optional_Expr(result, value.fallback)
+  result = collect_Array_RecordField(result, value.fields)
   result
+}
+
+pure collect_Optional_Expr(pool: CachePool, value: Option[Expr]): CachePool {
+  match value { None() => pool, Some(item) => collect_Expr(pool, item) }
 }
 
 pure collect_Array_DeclarationSyntax(pool: CachePool, value: [DeclarationSyntax]): CachePool {
@@ -3330,7 +3357,7 @@ pure collect_Array_Diagnostic(pool: CachePool, value: [Diagnostic]): CachePool {
 
 pub pure encode_checked_bodies(bodies: [BoundFunctionBody]): Bytes {
   pool = collect_Array_BoundFunctionBody(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-BODIES-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-BODIES-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -3375,7 +3402,7 @@ pure read_type_table(reader: CacheReader): CacheReader {
 }
 
 pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
-  magic = "PANACK-BODIES-2\n".encode_utf8()
+  magic = "PANACK-BODIES-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
@@ -3433,7 +3460,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
 
 pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
   pool = collect_ModuleSummary(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-SUMMARY-1\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-SUMMARY-2\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -3445,7 +3472,7 @@ pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
 }
 
 pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
-  magic = "PANACK-SUMMARY-1\n".encode_utf8()
+  magic = "PANACK-SUMMARY-2\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))

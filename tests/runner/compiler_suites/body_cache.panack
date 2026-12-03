@@ -14,7 +14,7 @@ pub import stdlib/testing::{TestResult}
 
 pub body_cache_tests(): [TestResult] {
   mut results: [TestResult] = shared_type_cache_tests()
-  for fixture in ["collections", "records_and_enums", "callables", "async_await", "domain_constraints", "owned_core_methods", "string_boundaries", "anonymous_functions"] {
+  for fixture in ["collections", "records_and_enums", "callables", "async_await", "domain_constraints", "owned_core_methods", "string_boundaries", "anonymous_functions", "named_arguments", "named_arguments_async"] {
     source = load_project_sources((if fixture == "anonymous_functions" { "tests/fixtures/compiler_contracts/" } else { "tests/functional/cases/" }) + fixture + "/main.panack")
     fresh = check_project_sources(source)
     graph = loaded_binding_graph(fresh.modules, source.context.project_root, source.context.stdlib_root)
@@ -135,7 +135,7 @@ pub body_cache_tests(): [TestResult] {
 // Construct the wire format independently of the production encoder, so invalid
 // references and compressed expansion cannot be hidden by encoder correctness.
 pure shared_type_frame(count: Nat, entries: Bytes, functions: Bytes): Bytes {
-  "PANACK-BODIES-2\n".encode_utf8().join(encode_u32(1)).join(encode_text("Unit"))
+  "PANACK-BODIES-3\n".encode_utf8().join(encode_u32(1)).join(encode_text("Unit"))
     .join(encode_u32(count)).join(entries).join(functions)
 }
 

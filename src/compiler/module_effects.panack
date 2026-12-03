@@ -1,4 +1,5 @@
 pub import project/src/compiler/module_bodies::{SignatureType}
+import project/src/compiler/lexer::{prior_index}
 import project/src/compiler/module_bodies::{body_state_payload_restricted}
 import project/src/compiler/module_bodies::{body_functions_with_anonymous}
 import project/src/compiler/resolver::{is_async_builtin}
@@ -44,6 +45,23 @@ pub record CheckedModuleEffects {
   diagnostics: [Diagnostic],
   evidence: [EffectEvidence],
   function_types: Map[Str, Bool]
+}
+
+// A generated argument-evaluation block retains the caller's await-result rule.
+pure awaited_result_node(body: BoundBody): BodyNode {
+  mut node = body.node
+  match body.node {
+    BodyBlock(value, span, spans) => {
+      if value && span == None() && body.children.len() > 0 {
+        node = awaited_result_node(body.children[prior_index(body.children.len())])
+      }
+    },
+    BodyLiteral(v) => {}, BodyInterpolation(p) => {}, BodyLocalUse(i,d) => {}, BodyFunction(b) => {},
+    BodyAnonymousFunction(a) => {}, BodyCall(t,g,a) => {}, BodyArray() => {}, BodyUnary(o) => {},
+    BodyBinary(o) => {}, BodyField(f) => {}, BodyIndex() => {}, BodyIf(v) => {}, BodyMatch(t,l,s) => {},
+    BodyBinding(i,t,m,n,e) => {}, BodyAssignment(i,e) => {}, BodyWhile() => {}, BodyFor(i) => {}, BodyEmpty() => {}
+  }
+  node
 }
 
 pure module_effect_mode(effect: Option[SignatureEffect]): Str {
@@ -443,7 +461,7 @@ pure module_effect_expression(
       mut index: Nat = 0
       for child in expression.children {
         if index < statement_count {
-          match child.node {
+          match awaited_result_node(child) {
             BodyUnary(operator) => if operator == "await" {
               match child.type {
                 None() => {},
@@ -641,7 +659,7 @@ pure effect_check_facts(expression: BoundBody, mode: Str, awaited: Bool): [Effec
       mut index: Nat = 0
       for child in expression.children {
         if index < statements {
-          match child.node {
+          match awaited_result_node(child) {
             BodyUnary(operator) => if operator == "await" {
               match child.type {
                 None() => {},

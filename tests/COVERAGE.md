@@ -1,5 +1,14 @@
 # Specification coverage
 
+The `named_arguments` and `named_arguments_async` fixtures cover reordered
+arguments, defaults referencing earlier parameters, explicit None, private
+declaration lookup through imports/re-exports, retained closures, known methods,
+destructuring and async evaluation order. Checker cases reject invalid labels,
+arity, defaults, guards, effects, patterns and erased callable metadata.
+`named_arguments.sh` verifies warm reuse and invalidation after label/default
+changes. Checked-body cache tests compare full and summarised effect diagnostics
+for both fixtures and compare bytecode from fresh and restored bodies.
+
 The `ergonomic_values` and `ergonomic_values_async` functional cases exercise
 lazy defaults, right-associative grouping, source-order record evaluation,
 updates without mutation, imported values, direct and returned callables,

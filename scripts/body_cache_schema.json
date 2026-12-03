@@ -369,6 +369,14 @@
       [
         "type_name",
         "Str"
+      ],
+      [
+        "fallback",
+        "?Expr"
+      ],
+      [
+        "fields",
+        "[RecordField]"
       ]
     ],
     "Block": [

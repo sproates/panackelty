@@ -92,7 +92,10 @@ pub record EnumVariant {
 
 pub record FunctionParameter {
   name: Str,
-  type_name: Str
+  type_name: Str,
+  fallback: Option[Expr],
+  // Source field names paired with their local binding names.
+  fields: [RecordField]
 }
 
 pub record IndexedVariant {
@@ -678,6 +681,17 @@ pure parse_variant_payload(tokens: [Token], index: Nat): Result[ParsedTypeRefLis
   }
 }
 
+pure parse_list_item(tokens: [Token], index: Nat, closing: Str): Result[ParsedExpr, Diagnostic] {
+  if closing == ")" && index + 1 < tokens.len() &&
+    tokens[index].kind == Identifier() && tokens[index + 1].text == ":" {
+    match parse_expression(tokens, index + 2) {
+      Error(problem) => Error(problem),
+      Ok(value) => Ok(ParsedExpr(located_expression(tokens, index, value.next,
+        UnaryExpr("$argument$" + tokens[index].text, value.value)), value.next))
+    }
+  } else { parse_expression(tokens, index) }
+}
+
 pure parse_expression_list_tail(
   tokens: [Token],
   values: [Expr],
@@ -691,7 +705,7 @@ pure parse_expression_list_tail(
       Ok(ParsedExprList(values, index + 1))
     } else {
       if tokens[index].text == "," {
-        match parse_expression(tokens, index + 1) {
+        match parse_list_item(tokens, index + 1, closing) {
           Ok(parsed) => parse_expression_list_tail(
             tokens,
             values.append(parsed.value),
@@ -716,7 +730,7 @@ pure parse_expression_list(
     values: [Expr] = []
     Ok(ParsedExprList(values, index + 1))
   } else {
-    match parse_expression(tokens, index) {
+    match parse_list_item(tokens, index, closing) {
       Ok(parsed) => {
         values: [Expr] = [parsed.value]
         parse_expression_list_tail(tokens, values, parsed.next, closing)
@@ -1642,6 +1656,97 @@ pure parse_while_statement(
   }
 }
 
+record ParsedRecordPattern { fields: [RecordField], next: Nat }
+
+pure parse_record_pattern(tokens: [Token], index: Nat, fields: [RecordField]): Result[ParsedRecordPattern, Diagnostic] {
+  if index < tokens.len() && tokens[index].text == "}" { Ok(ParsedRecordPattern(fields, index + 1)) }
+  else if index >= tokens.len() || tokens[index].kind != Identifier() {
+    Error(parse_error("expected record field in destructuring pattern", token_position(tokens, index)))
+  } else {
+    renamed = index + 1 < tokens.len() && tokens[index + 1].text == ":"
+    binding_index = if renamed { index + 2 } else { index }
+    if binding_index >= tokens.len() || tokens[binding_index].kind != Identifier() {
+      Error(parse_error("expected binding name; nested destructuring is not supported", token_position(tokens, binding_index)))
+    } else {
+      field = tokens[index].text
+      binding = tokens[binding_index].text
+      mut duplicate = false
+      for previous in fields { duplicate = duplicate || previous.name == field || previous.type_name == binding }
+      next = binding_index + 1
+      if duplicate { Error(parse_error("duplicate destructured field or binding", tokens[index].position)) }
+      else if next < tokens.len() && tokens[next].text == "," {
+        parse_record_pattern(tokens, next + 1, fields.append(RecordField(field, binding)))
+      } else if next < tokens.len() && tokens[next].text == "}" {
+        Ok(ParsedRecordPattern(fields.append(RecordField(field, binding)), next + 1))
+      } else { Error(parse_error("expected comma or closing destructuring brace", token_position(tokens, next))) }
+    }
+  }
+}
+
+pure destructured_fields(name: Str, fields: [RecordField]): [Statement] {
+  mut statements: [Statement] = []
+  for field in fields {
+    statements = statements.append(BindingStatement(field.type_name, "", None(), false,
+      FieldExpr(UnaryExpr("$destructure", NameExpr(name)), field.name)))
+  }
+  statements
+}
+
+pure destructured_parameters(parameters: [FunctionParameter], body: Block): Block {
+  mut statements: [Statement] = []
+  mut spans: [SourceSpan] = []
+  for parameter in parameters {
+    if parameter.name.starts_with("$parameter") || parameter.name.starts_with("$item") {
+      statements = statements.append(ExpressionStatement(UnaryExpr("$destructure", NameExpr(parameter.name))))
+      match body.span { None() => {}, Some(span) => { spans = spans.append(span) } }
+    }
+    for statement in destructured_fields(parameter.name, parameter.fields) {
+      statements = statements.append(statement)
+      match body.span { None() => {}, Some(span) => { spans = spans.append(span) } }
+    }
+  }
+  Block(statements.concat(body.statements), body.value, body.span, spans.concat(body.statement_spans))
+}
+
+pure record_binding_start(tokens: [Token], index: Nat): Bool {
+  mut cursor = index + 1
+  while cursor < tokens.len() && tokens[cursor].text != "}" && tokens[cursor].text != "{" { cursor = cursor + 1 }
+  cursor + 1 < tokens.len() && tokens[cursor].text == "}" &&
+    (tokens[cursor + 1].text == "=" || tokens[cursor + 1].text == ":")
+}
+
+pure parse_destructured_binding(tokens: [Token], statements: [Statement], spans: [SourceSpan], index: Nat): Result[ParsedBlock, Diagnostic] {
+  match parse_record_pattern(tokens, index + 1, []) {
+    Error(problem) => Error(problem),
+    Ok(pattern) => {
+      annotation = if pattern.next < tokens.len() && tokens[pattern.next].text == ":" {
+        parse_type_ref(tokens, pattern.next + 1)
+      } else { Ok(ParsedTypeRef("", token_span(tokens, index, pattern.next), pattern.next)) }
+      match annotation {
+        Error(problem) => Error(problem),
+        Ok(type) => if type.next >= tokens.len() || tokens[type.next].text != "=" {
+          Error(parse_error("expected = after destructuring pattern", token_position(tokens, type.next)))
+        } else { match parse_expression(tokens, type.next + 1) {
+          Error(problem) => Error(problem),
+          Ok(value) => {
+            site = token_span(tokens, index, value.next)
+            name = "$destructure${index}"
+            mut added = [BindingStatement(name, type.text, if type.text == "" { None() } else { Some(type.span) }, false,
+              UnaryExpr("$destructure", value.value))]
+            added = added.concat(destructured_fields(name, pattern.fields))
+            mut sites: [SourceSpan] = []
+            for statement in added { sites = sites.append(site) }
+            if value.next < tokens.len() && (tokens[value.next].text == ";" || tokens[value.next].text == "}") {
+              parse_block_items(tokens, statements.concat(added), spans.concat(sites),
+                if tokens[value.next].text == ";" { value.next + 1 } else { value.next })
+            } else { Error(parse_error("expected statement boundary after destructuring", token_position(tokens, value.next))) }
+          }
+        } }
+      }
+    }
+  }
+}
+
 pure parse_for_statement(
   tokens: [Token],
   statements: [Statement],
@@ -1650,33 +1755,46 @@ pure parse_for_statement(
 ): Result[ParsedBlock, Diagnostic] {
   variable_index: Nat = index + 1
 
-  if variable_index >= tokens.len() || tokens[variable_index].kind != Identifier() {
-    Error(parse_error("expected loop variable", token_position(tokens, variable_index)))
-  } else {
-    in_index: Nat = variable_index + 1
-    if in_index >= tokens.len() || tokens[in_index].text != "in" {
-      Error(parse_error("expected in after loop variable", token_position(tokens, in_index)))
-    } else {
-      match parse_expression(tokens, in_index + 1) {
-        Ok(iterable) => {
-          match parse_block(tokens, iterable.next) {
-            Ok(body) => {
-              next: Nat = if body.next < tokens.len() && tokens[body.next].text == ";" {
-                body.next + 1
-              } else {
-                body.next
+  pattern = if variable_index < tokens.len() && tokens[variable_index].text == "{" {
+    parse_record_pattern(tokens, variable_index + 1, [])
+  } else { Ok(ParsedRecordPattern([], variable_index + 1)) }
+  match pattern {
+    Error(problem) => Error(problem),
+    Ok(parsed_pattern) => {
+      patterned = variable_index < tokens.len() && tokens[variable_index].text == "{"
+      if variable_index >= tokens.len() || (!patterned && tokens[variable_index].kind != Identifier()) {
+        Error(parse_error("expected loop variable", token_position(tokens, variable_index)))
+      } else {
+        in_index: Nat = parsed_pattern.next
+        if in_index >= tokens.len() || tokens[in_index].text != "in" {
+          Error(parse_error("expected in after loop variable", token_position(tokens, in_index)))
+        } else {
+          match parse_expression(tokens, in_index + 1) {
+            Ok(iterable) => {
+              match parse_block(tokens, iterable.next) {
+                Ok(body) => {
+                  next: Nat = if body.next < tokens.len() && tokens[body.next].text == ";" {
+                    body.next + 1
+                  } else {
+                    body.next
+                  }
+                  name = if patterned { "$item${index}" } else { tokens[variable_index].text }
+                  checked_body = if patterned {
+                    destructured_parameters([FunctionParameter(name, "", None(), parsed_pattern.fields)], body.value)
+                  } else { body.value }
+                  statement: Statement = ForStatement(
+                    name,
+                    iterable.value,
+                    checked_body
+                  )
+                  parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, body.next)), next)
+                },
+                Error(error) => Error(error)
               }
-              statement: Statement = ForStatement(
-                tokens[variable_index].text,
-                iterable.value,
-                body.value
-              )
-              parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, body.next)), next)
             },
             Error(error) => Error(error)
           }
-        },
-        Error(error) => Error(error)
+        }
       }
     }
   }
@@ -1860,7 +1978,9 @@ pure parse_block_items(
     if tokens[index].text == "}" {
       Ok(ParsedBlock(Block(statements, NoBlockValue(), None(), spans), index + 1))
     } else {
-      if tokens[index].kind == Identifier() && index + 1 < tokens.len() && tokens[index + 1].text == "<-" {
+      if tokens[index].text == "{" && record_binding_start(tokens, index) {
+        parse_destructured_binding(tokens, statements, spans, index)
+      } else if tokens[index].kind == Identifier() && index + 1 < tokens.len() && tokens[index + 1].text == "<-" {
         parse_checked_binding(tokens, statements, spans, index)
       } else if tokens[index].text == "return" || tokens[index].text == "break" ||
         tokens[index].text == "continue" {
@@ -2290,50 +2410,50 @@ pure parse_enum_declaration(tokens: [Token], index: Nat): Result[ParsedTopLevel,
 }
 
 pure parse_function_parameter_items(
-  tokens: [Token],
-  parameters: [FunctionParameter],
-  type_spans: [SourceSpan],
-  index: Nat
+  tokens: [Token], parameters: [FunctionParameter], type_spans: [SourceSpan], index: Nat
 ): Result[ParsedFunctionParameterList, Diagnostic] {
-  if index >= tokens.len() {
-    Error(parse_error("expected function parameter", token_position(tokens, index)))
-  } else {
-    if tokens[index].kind != Identifier() {
-      Error(parse_error("expected function parameter", tokens[index].position))
-    } else {
-      name: Str = tokens[index].text
-      colon_index: Nat = index + 1
-      if colon_index >= tokens.len() || tokens[colon_index].text != ":" {
-        Error(parse_error(
-          "expected colon after parameter name",
-          token_position(tokens, colon_index)
-        ))
+  pattern = if index < tokens.len() && tokens[index].text == "{" { parse_record_pattern(tokens, index + 1, []) }
+    else { Ok(ParsedRecordPattern([], index + 1)) }
+  match pattern {
+    Error(problem) => Error(problem),
+    Ok(parsed_pattern) => {
+      patterned = index < tokens.len() && tokens[index].text == "{"
+      if index >= tokens.len() || (!patterned && tokens[index].kind != Identifier()) {
+        Error(parse_error("expected function parameter", token_position(tokens, index)))
+      } else if parsed_pattern.next >= tokens.len() || tokens[parsed_pattern.next].text != ":" {
+        Error(parse_error("expected colon after parameter name", token_position(tokens, index + 1)))
       } else {
-        match parse_type_ref(tokens, colon_index + 1) {
+        match parse_type_ref(tokens, parsed_pattern.next + 1) {
+          Error(problem) => Error(problem),
           Ok(type_ref) => {
-            parameter: FunctionParameter = FunctionParameter(name, type_ref.text)
-            values: [FunctionParameter] = parameters.append(parameter)
-            if type_ref.next >= tokens.len() {
-              Error(parse_error(
-                "expected closing function parenthesis",
-                token_position(tokens, type_ref.next)
-              ))
-            } else {
-              if tokens[type_ref.next].text == ")" {
-                Ok(ParsedFunctionParameterList(values, type_spans.append(type_ref.span), type_ref.next + 1))
-              } else {
-                if tokens[type_ref.next].text == "," {
-                  parse_function_parameter_items(tokens, values, type_spans.append(type_ref.span), type_ref.next + 1)
+            has_default = type_ref.next < tokens.len() && tokens[type_ref.next].text == "="
+            value = if has_default { parse_expression(tokens, type_ref.next + 1) }
+              else { Ok(ParsedExpr(NameExpr(""), type_ref.next)) }
+            match value {
+              Error(problem) => Error(problem),
+              Ok(parsed) => {
+                mut missing_default = false
+                for parameter in parameters { missing_default = missing_default || parameter.fallback != None() }
+                if missing_default && !has_default {
+                  Error(parse_error("required parameters must precede defaulted parameters", tokens[index].position))
                 } else {
-                  Error(parse_error(
-                    "expected comma or closing function parenthesis",
-                    tokens[type_ref.next].position
-                  ))
+                  parameter = FunctionParameter(if patterned { "$parameter${index}" } else { tokens[index].text }, type_ref.text,
+                    if has_default { Some(parsed.value) } else { None() }, parsed_pattern.fields)
+                  values = parameters.append(parameter)
+                  spans = type_spans.append(type_ref.span)
+                  if parsed.next >= tokens.len() {
+                    Error(parse_error("expected closing function parenthesis", token_position(tokens, parsed.next)))
+                  } else if tokens[parsed.next].text == ")" {
+                    Ok(ParsedFunctionParameterList(values, spans, parsed.next + 1))
+                  } else if parsed.next < tokens.len() && tokens[parsed.next].text == "," {
+                    parse_function_parameter_items(tokens, values, spans, parsed.next + 1)
+                  } else {
+                    Error(parse_error("expected comma or closing function parenthesis", token_position(tokens, parsed.next)))
+                  }
                 }
               }
             }
-          },
-          Error(error) => Error(error)
+          }
         }
       }
     }
@@ -2394,7 +2514,7 @@ pure parse_function_declaration(tokens: [Token], index: Nat): Result[ParsedTopLe
                           return_type.text,
                           is_pure,
                           is_async,
-                          body.value,
+                          destructured_parameters(parameters.values, body.value),
                           generics.values
                         )
                         Ok(ParsedTopLevel(
@@ -2619,7 +2739,7 @@ pure parse_impl_items(
         FunctionDeclaration(name, parameters, result, pure_flag, async_flag, body, types) => {
           method: TopLevel = FunctionDeclaration(
             owned_method_name(owner, name),
-            [FunctionParameter("self", owner_type)].concat(parameters),
+            [FunctionParameter("self", owner_type, None(), [])].concat(parameters),
             result, pure_flag, async_flag, body, owner_parameters.concat(types)
           )
           metadata: DeclarationSyntax = DeclarationSyntax(
@@ -2747,8 +2867,52 @@ pure parse_module_items(
   }
 }
 
+pub pure parameter_default_name(function: Str, index: Nat): Str {
+  "$default$" + function + "$${index}"
+}
+
+// Pure declaration-owned helpers preserve lexical lookup and check every default,
+// including defaults that no call in this module happens to omit.
+pure module_parameter_defaults(module: ParsedModule): ParsedModule {
+  mut declarations = module.program.declarations
+  mut syntax = module.syntax
+  mut declaration_index: Nat = 0
+  for declaration in module.program.declarations {
+    metadata = module.syntax[declaration_index]
+    match declaration {
+      FunctionDeclaration(name, parameters, output, pure_flag, async_flag, body, types) => {
+        mut earlier: [FunctionParameter] = []
+        mut spans: [SourceSpan] = []
+        mut index: Nat = 0
+        for parameter in parameters {
+          site = if index < metadata.type_spans.len() { metadata.type_spans[index] } else { metadata.span }
+          match parameter.fallback {
+            None() => {},
+            Some(value) => {
+              default_site = expression_span(value).value_or(metadata.span)
+              declarations = declarations.append(FunctionDeclaration(parameter_default_name(name, index),
+                earlier, parameter.type_name, true, false,
+                destructured_parameters(earlier, Block([], TailBlockValue(value), Some(default_site), [])), types))
+              syntax = syntax.append(DeclarationSyntax(default_site, spans.append(site), false, NoImportBinding(), None()))
+            }
+          }
+          earlier = earlier.append(FunctionParameter(parameter.name, parameter.type_name, None(), parameter.fields))
+          spans = spans.append(site)
+          index = index + 1
+        }
+      },
+      ImportDeclaration(path) => {}, TypeDeclaration(name, base, guard, expression) => {},
+      RecordDeclaration(name, types, fields) => {}, EnumDeclaration(name, types, variants) => {}
+    }
+    declaration_index = declaration_index + 1
+  }
+  ParsedModule(indexed_program(declarations), syntax, module.implementations)
+}
+
 pub pure parse_module_complete(tokens: [Token]): Result[ParsedModule, Diagnostic] {
-  parse_module_items(tokens, [], [], 0)
+  match parse_module_items(tokens, [], [], 0) {
+    Error(problem) => Error(problem), Ok(module) => Ok(module_parameter_defaults(module))
+  }
 }
 
 // The standalone parser has no module graph, so callers that need namespace

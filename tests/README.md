@@ -1,5 +1,11 @@
 # Tests
 
+`named_arguments` and `named_arguments_async` exercise declaration labels/defaults,
+record destructuring and evaluation order through source and saved bytecode.
+`named_arguments.sh` checks cache reuse, changed labels/defaults and positional-only
+destructured parameters. Compiler suites cover invalid calls, guards, effects,
+pattern scope and full-versus-cached effect diagnostics.
+
 `ergonomic_values` and `ergonomic_values_async` cover Option defaults, contextual
 records and updates, and direct callable invocation through source and saved
 bytecode. Their diagnostic contracts are in the compiler checker and parser suites.

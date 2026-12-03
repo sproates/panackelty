@@ -412,7 +412,7 @@ pub pure module_declaration_positions(modules: [LoadedModule]): [SourcePos] {
 
 pub pure module_declaration_display(binding: ModuleDeclarationBinding): Str {
   match binding.method {
-    None() => binding.identity.name,
+    None() => if binding.identity.name.starts_with("$default$") { "parameter default" } else { binding.identity.name },
     Some(method) => method_owner_name(method.owner) + "." + method.name
   }
 }

@@ -150,6 +150,15 @@ pub pure prior_index(value: Nat): Nat {
   }
 }
 
+pure starts_record_binding(tokens: [Token], index: Nat): Bool {
+  mut cursor = index + 1
+  if tokens[index].text != "{" { false } else {
+    while cursor < tokens.len() && tokens[cursor].text != "}" && tokens[cursor].text != "{" { cursor = cursor + 1 }
+    cursor + 1 < tokens.len() && tokens[cursor].text == "}" &&
+      (tokens[cursor + 1].text == "=" || tokens[cursor + 1].text == ":")
+  }
+}
+
 pure normalize_line_breaks(tokens: [Token]): [Token] {
   mut result: [Token] = []
   mut soft_depth: Nat = 0
@@ -173,7 +182,7 @@ pure normalize_line_breaks(tokens: [Token]): [Token] {
         (token_can_end_statement(result[prior_index(result.len())]) ||
           (result.len() >= 2 && result[prior_index(result.len())].text == "return" &&
            result[prior_index(prior_index(result.len()))].text == "or")) &&
-        token_can_start_statement(tokens[next_index]) {
+        (token_can_start_statement(tokens[next_index]) || starts_record_binding(tokens, next_index)) {
         result = result.append(
           Token(
           Punctuation(),

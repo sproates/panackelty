@@ -27,6 +27,11 @@ preserves detailed test and integration evidence.
 
 ## Alpha.17 scope
 
+The [named arguments and destructuring batch](roadmap/records/named-arguments-and-destructuring.md)
+has passed full local validation in 866 seconds; hosted acceptance and integration
+remain pending. It follows the delivered values/calls batch and does not
+change the agreed alpha.17 scope; release allocation remains unagreed.
+
 The [first ergonomics implementation batch](roadmap/records/result-control-flow-implementation.md)
 is delivered to `next` when [PR #780](https://github.com/sproates/panackelty/pull/780)
 merges: checked Result handling, conditional patterns and loops, early exits

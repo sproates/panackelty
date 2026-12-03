@@ -1,5 +1,10 @@
 # Roadmap
 
+Development progress, 3 December 2026: [named arguments, defaults and destructuring](docs/roadmap/records/named-arguments-and-destructuring.md)
+are implemented following PR #781. Full local validation passed in 866 seconds;
+hosted acceptance and integration remain pending;
+release allocation is unagreed.
+
 Development progress, 3 December 2026: the [values and calls ergonomics batch](docs/roadmap/records/ergonomic-values-and-calls.md)
 implements lazy Option defaults, direct callable invocation, contextual records
 and record updates. Full local validation passed; delivery to `next` takes effect

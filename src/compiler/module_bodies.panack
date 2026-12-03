@@ -14,7 +14,7 @@ import project/src/compiler/module_resolution::{resolve_owned_method, resolve_bu
 import project/src/compiler/module_signatures::{signature_declaration, signature_type, substitute_signature_type}
 import project/src/compiler/module_bindings::{ModulePackageIdentity.ToolchainModulePackage, ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage, module_internal_primitive, module_reserved_binding}
 import project/src/compiler/module_resolution::{ResolvedModuleTarget.DeclarationTarget, ResolvedModuleTarget.NamespaceTarget, ResolvedDotCall.NamespaceCall, ResolvedDotCall.OwnedDotCall, binding_graph_module, resolve_module_expression_uses, resolve_module_type, module_head_is_namespace, resolve_module_function, resolve_module_path, resolve_module_dot_call_scoped, module_import_shadow_diagnostics}
-import project/src/compiler/parser::{Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, BlockValue.NoBlockValue, BlockValue.TailBlockValue, Block, MatchArm, ParsedTypeRef, AnonymousParameter, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, expression_span, expression_reference_path, reference_head, unlocated_expression, render_expr}
+import project/src/compiler/parser::{Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, BlockValue.NoBlockValue, BlockValue.TailBlockValue, Block, MatchArm, FunctionParameter, parameter_default_name, ParsedTypeRef, AnonymousParameter, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, expression_span, expression_reference_path, reference_head, unlocated_expression, render_expr}
 import project/src/compiler/lexer::{prior_index}
 import project/src/compiler/types::{SourcePos}
 import project/src/compiler/expression_contracts::{decode_string_literal, split_interpolated_string, scalar_arithmetic_result, scalar_compatible_numeric, scalar_numeric}
@@ -468,6 +468,199 @@ pure body_contextual_arguments(
 }
 
 pure body_call_with_receiver(
+  context: BodyContext, target: BodyTarget, arguments: [Expr], types: [Str],
+  type_spans: [SourceSpan], span: SourceSpan, locals: Map[Str, BodyLocal], path: [Nat],
+  receiver: Option[BodyResult], expected: Option[SignatureType]
+): BodyResult {
+  mut parameters: [FunctionParameter] = []
+  mut named = false
+  for argument in arguments {
+    match unlocated_expression(argument) {
+      UnaryExpr(operator, value) => { named = named || operator.starts_with("$argument$") },
+      LocatedExpr(s,v,t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+      NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e,p,r,b) => {}, ArrayExpr(a) => {},
+      BinaryExpr(o,a,b) => {}, CallExpr(n,a,g) => {}, DotCallExpr(t,n,a,g) => {}, OwnedCallExpr(t,n,a,g) => {},
+      FieldExpr(t,n) => {}, IndexExpr(t,i) => {}, IfExpr(c,a,b,e) => {}, BlockExpr(b) => {}, MatchExpr(v,a) => {}
+    }
+  }
+  match target {
+    BodyCore(name) => {},
+    BodyDeclaration(binding) => match signature_declaration(context.modules, binding.identity) {
+      Error(message) => {},
+      Ok(declaration) => match declaration {
+        FunctionDeclaration(n,p,r,e,a,b,t) => { parameters = p },
+        RecordDeclaration(n,t,fields) => {
+          for field in fields { parameters = parameters.append(FunctionParameter(field.name, field.type_name, None(), [])) }
+        },
+        ImportDeclaration(p) => {}, TypeDeclaration(n,b,g,e) => {}, EnumDeclaration(n,t,v) => {}
+      }
+    }
+  }
+  mut defaults = false
+  for parameter in parameters { defaults = defaults || parameter.fallback != None() }
+  if !named && !(defaults && arguments.len() < parameters.len()) {
+    body_call_positional(context, target, arguments, types, type_spans, span, locals, path, receiver, expected)
+  } else if parameters.len() == 0 {
+    body_failure("named arguments require a statically resolved declaration; callable values require all positional arguments", span)
+  } else {
+    body_named_call(context, target, parameters, arguments, types, type_spans, span, locals, path, receiver, expected)
+  }
+}
+
+pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [FunctionParameter],
+  arguments: [Expr], types: [Str], type_spans: [SourceSpan], span: SourceSpan,
+  locals: Map[Str, BodyLocal], path: [Nat], receiver: Option[BodyResult], expected: Option[SignatureType]
+): BodyResult {
+  mut positions: [Nat] = []
+  mut values: [Expr] = []
+  mut supplied: Map[Nat, Nat] = map()
+  mut diagnostics: [Diagnostic] = []
+  mut labelled = false
+  mut index: Nat = 0
+  for argument in arguments {
+    mut label = ""
+    mut value = argument
+    match unlocated_expression(argument) {
+      UnaryExpr(operator, operand) => {
+        if operator.starts_with("$argument$") { label = operator.slice(10, operator.len()); value = operand }
+      },
+      LocatedExpr(s,v,t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {}, BoolExpr(b) => {},
+      NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e,p,r,b) => {}, ArrayExpr(a) => {},
+      BinaryExpr(o,a,b) => {}, CallExpr(n,a,g) => {}, DotCallExpr(t,n,a,g) => {}, OwnedCallExpr(t,n,a,g) => {},
+      FieldExpr(t,n) => {}, IndexExpr(t,i) => {}, IfExpr(c,a,b,e) => {}, BlockExpr(b) => {}, MatchExpr(v,a) => {}
+    }
+    mut position = index
+    if label != "" {
+      labelled = true
+      position = parameters.len()
+      mut slot: Nat = 0
+      for parameter in parameters {
+        if parameter.name == label && parameter.fields.len() == 0 && !parameter.name.starts_with("$") { position = slot }
+        slot = slot + 1
+      }
+    } else if labelled { diagnostics = diagnostics.append(Diagnostic("positional arguments cannot follow named arguments", span.start)) }
+    if position >= parameters.len() { diagnostics = diagnostics.append(Diagnostic("unknown named argument or too many arguments: " + label, span.start)) }
+    else if supplied.has(position) { diagnostics = diagnostics.append(Diagnostic("parameter supplied more than once: " + parameters[position].name, span.start)) }
+    supplied = supplied.put(position, index)
+    positions = positions.append(position)
+    values = values.append(value)
+    index = index + 1
+  }
+  index = 0
+  for parameter in parameters {
+    if !supplied.has(index) && parameter.fallback == None() {
+      position = index + 1
+      label = if parameter.name.starts_with("$parameter") { "positional parameter ${position}" } else { parameter.name }
+      diagnostics = diagnostics.append(Diagnostic("missing required argument: " + label, span.start))
+    }
+    index = index + 1
+  }
+  if diagnostics.len() > 0 {
+    BodyResult(body_result(BodyEmpty(), span, [], None()).body, diagnostics, [])
+  } else {
+    mut explicit: [SignatureType] = []
+    for type in types {
+      match signature_type(context.graph, context.modules, context.owner, context.parameters, type, false, false) {
+        Ok(value) => { explicit = explicit.append(value) }, Error(message) => {}
+      }
+    }
+    mut initial: Map[Nat, BoundBody] = map()
+    index = 0
+    for value in values {
+      checked = if index == 0 && receiver != None() { receiver.value_or(body_result(BodyEmpty(), span, [], None())) }
+        else if body_needs_callable_context(value) { body_result(BodyEmpty(), span, [], None()) }
+        else { bind_body_expression(context, value, span, locals, path.append(index)) }
+      initial = initial.put(positions[index], checked.body)
+      index = index + 1
+    }
+    mut ordered: [BoundBody] = []
+    index = 0
+    for parameter in parameters {
+      ordered = ordered.append(if initial.has(index) { initial.get(index) } else { body_result(BodyEmpty(), span, [], None()).body })
+      index = index + 1
+    }
+    expectations = body_contextual_arguments(context, target, explicit, ordered, path, expected)
+    mut visible = locals
+    mut current = context
+    mut statements: [BoundBody] = []
+    mut spans: [SourceSpan] = []
+    mut names: Map[Nat, Str] = map()
+    mut deferred: [SourceSpan] = []
+    index = 0
+    for value in values {
+      position = positions[index]
+      required = if position < expectations.len() { expectations[position] } else { None() }
+      mut checked = if index == 0 && receiver != None() { receiver.value_or(body_result(BodyEmpty(), span, [], None())) }
+        else { bind_body_expression_expected(current, value, span, locals, path.append(index), required) }
+      mut stored_type = checked.body.type;
+      match required {
+        None() => {}, Some(type) => {
+          accepted = body_require_value(current, checked.body, type, "named argument")
+          diagnostics = diagnostics.concat(accepted.diagnostics)
+          deferred = deferred.concat(accepted.deferred)
+          if body_type_complete(type) {
+            if accepted.diagnostics.len() == 0 && accepted.deferred.len() == 0 { stored_type = Some(type) }
+            else if accepted.deferred.len() > 0 && body_guard_spec(current, type) != None() {
+              diagnostics = diagnostics.append(Diagnostic("named argument requires " + body_type_text(type) +
+                "; guard is not proven; validate the value explicitly", checked.body.span.start))
+            }
+          }
+          checked = body_refine(current, checked, type)
+        }
+      }
+      name = "$argument${index}"
+      identity = BodyLocalIdentity(context.owner, path.concat([index, 0]), name)
+      statements = statements.append(BoundBody(BodyBinding(identity, stored_type, false, None(), None()), span,
+        [checked.body], body_core_type("Void"), [], [], [], [], [], []))
+      spans = spans.append(span)
+      visible = visible.put(name, BodyLocal(identity, stored_type, false))
+      names = names.put(position, name)
+      diagnostics = diagnostics.concat(checked.diagnostics)
+      deferred = deferred.concat(checked.deferred)
+      current = body_context_with_facts(current, body_invalidate_assigned_locals(current.facts, checked.body))
+      if current.facts.has("$domain") {
+        current = body_context_with_facts(current, with_domain_facts(current.facts, body_fact_key(identity), value_domain_facts(current, checked.body)))
+      }
+      index = index + 1
+    }
+    mut ordered_values: [Expr] = []
+    mut slot: Nat = 0
+    for parameter in parameters {
+      if !names.has(slot) {
+        match target {
+          BodyCore(name) => {},
+          BodyDeclaration(binding) => {
+            helper = DeclarationIdentity(binding.identity.module, parameter_default_name(binding.identity.name, slot))
+            match body_signature(context.signatures, helper) {
+              None() => { diagnostics = diagnostics.append(Diagnostic("missing default declaration", span.start)) },
+              Some(signature) => {
+                checked = body_call_positional(current, BodyDeclaration(signature.binding), ordered_values, [], [], span, visible, path.append(index), None(),
+                  if slot < expectations.len() { expectations[slot] } else { None() })
+                name = "$argument${index}"
+                identity = BodyLocalIdentity(context.owner, path.concat([index, 0]), name)
+                statements = statements.append(BoundBody(BodyBinding(identity, checked.body.type, false, None(), None()), span,
+                  [checked.body], body_core_type("Void"), [], [], [], [], [], []))
+                spans = spans.append(span)
+                visible = visible.put(name, BodyLocal(identity, checked.body.type, false))
+                names = names.put(slot, name)
+                diagnostics = diagnostics.concat(checked.diagnostics)
+                deferred = deferred.concat(checked.deferred)
+                index = index + 1
+              }
+            }
+          }
+        }
+      }
+      ordered_values = ordered_values.append(NameExpr(if names.has(slot) { names.get(slot) } else { "$missing" }))
+      slot = slot + 1
+    }
+    call = body_call_positional(current, target, ordered_values, types, type_spans, span, visible, path.append(index), None(), expected)
+    BodyResult(BoundBody(BodyBlock(true, None(), spans), span, statements.append(call.body), call.body.type,
+      [], [], [], [], [], []), diagnostics.concat(call.diagnostics), deferred.concat(call.deferred))
+  }
+}
+
+pure body_call_positional(
   incoming_context: BodyContext,
   target: BodyTarget,
   arguments: [Expr],
@@ -727,6 +920,20 @@ pure body_call_with_receiver(
             }
           }
           index = index + 1
+        }
+        // A generated default helper inherits the already selected parameter
+        // type. This is declaration metadata, not general return-type inference.
+        if contract.owner.name.starts_with("$default$") {
+          match expected_output {
+            None() => {}, Some(type) => {
+              inferred_default = body_infer(context, contract.output, type, contract.owner,
+                inferred, contract.name, contract.parameters, span)
+              match inferred_default.failure {
+                Some(message) => { diagnostics = diagnostics.append(Diagnostic(message, span.start)) },
+                None() => { inferred = inferred_default.arguments }
+              }
+            }
+          }
         }
         if !contract.constructor && types.len() == 0 && receiver == None() {
           index = 0
@@ -1076,7 +1283,8 @@ pure body_needs_callable_context(expression: Expr): Bool {
       for value in values { anonymous = anonymous || body_needs_callable_context(value) }
     },
     UnaryExpr(operator, value) => {
-      anonymous = operator == "$record" || (operator == "$option" && body_needs_callable_context(value))
+      anonymous = operator == "$record" || ((operator == "$option" || operator == "$destructure" ||
+        operator.starts_with("$argument$")) && body_needs_callable_context(value))
     },
     BinaryExpr(operator, left, right) => {},
     CallExpr(name, values, types) => {
@@ -1128,6 +1336,24 @@ pure bind_constructor_expected(
     }
   }
   result
+}
+
+pure check_destructured_value(context: BodyContext, value: BodyResult, origin: SourceSpan): BodyResult {
+  mut valid = false
+  match value.body.type {
+    None() => {}, Some(type) => {
+      shape = if body_guard_spec(context, type) != None() { domain_base_type(context, type).value_or(type) } else { type }
+      match shape.identity {
+        SignatureNominal(owner) => match body_signature(context.signatures, owner) {
+          None() => {}, Some(signature) => { valid = signature.binding.kind == ModuleRecord() }
+        },
+        SignatureCore(n) => {}, SignatureParameter(o,i) => {}, SignatureHole(o,p,i) => {}, SignatureCallable(e) => {}
+      }
+    }
+  }
+  if valid { value } else {
+    BodyResult(value.body, value.diagnostics.append(Diagnostic("destructuring requires a named record value", origin.start)), value.deferred)
+  }
 }
 
 // Literal fields are evaluated in written order into private immutable locals.
@@ -1310,6 +1536,10 @@ pure bind_body_expression_expected(
       if operator == "$record" {
         result = Some(bind_record_value(context, value,
           expression_span(expression).value_or(origin), locals, path, expected))
+      } else if operator == "$destructure" {
+        site = expression_span(expression).value_or(origin)
+        result = Some(check_destructured_value(context,
+          bind_body_expression_expected(context, value, site, locals, path, expected), site))
       }
     },
     BinaryExpr(operator, left, right) => {},
@@ -1756,6 +1986,8 @@ pure bind_body_expression_with_type_argument_spans(
               refined.diagnostics.concat(required.diagnostics), refined.deferred.concat(required.deferred))
           }
         }
+      } else if operator == "$destructure" {
+        result = check_destructured_value(context, bind_body_expression(context, operand, origin, locals, path.append(0)), origin)
       } else if operator == "$callable" {
         value = bind_body_expression(context, operand, origin, locals, path.append(0))
         mut valid = false
@@ -1791,12 +2023,32 @@ pure bind_body_expression_with_type_argument_spans(
           BodyResult(BoundBody(BodyUnary(operator), origin, [value.body],
             body_core_type("$NoCompletion"), [], [], [], [], [], []), value.diagnostics, value.deferred)
         }
-      } else { result = check_body_operation(
-        context,
-        bind_body_children(context, BodyUnary(operator), [operand], origin, locals, path),
-        operator,
-        true
-      ) }
+      } else {
+        checked = check_body_operation(context,
+          bind_body_children(context, BodyUnary(operator), [operand], origin, locals, path), operator, true)
+        result = checked
+        if operator == "await" && checked.body.children.len() == 1 {
+          child = checked.body.children[0]
+          match child.node {
+            BodyBlock(has_value, original, spans) => if has_value && original == None() && child.children.len() > 0 {
+              mut children: [BoundBody] = []
+              mut index: Nat = 0
+              for value in child.children {
+                children = children.append(if index + 1 == child.children.len() {
+                  BoundBody(BodyUnary("await"), origin, [value], value.type, [], [], [], [], [], [])
+                } else { value })
+                index = index + 1
+              }
+              result = BodyResult(BoundBody(child.node, origin, children, child.type, child.constraints,
+                child.guard_conversions, child.type_joins, child.callback_contracts, child.operator_checks, child.type_checks), checked.diagnostics, checked.deferred)
+            },
+            BodyLiteral(v) => {}, BodyInterpolation(p) => {}, BodyLocalUse(i,d) => {}, BodyFunction(b) => {},
+            BodyAnonymousFunction(a) => {}, BodyCall(t,g,a) => {}, BodyArray() => {}, BodyUnary(o) => {},
+            BodyBinary(o) => {}, BodyField(f) => {}, BodyIndex() => {}, BodyIf(v) => {}, BodyMatch(t,l,s) => {},
+            BodyBinding(i,t,m,n,e) => {}, BodyAssignment(i,e) => {}, BodyWhile() => {}, BodyFor(i) => {}, BodyEmpty() => {}
+          }
+        }
+      }
     },
     BinaryExpr(operator, left, right) => {
       result = check_body_operation(
@@ -2529,7 +2781,7 @@ pure check_module_bodies_mode(
                 context,
                 checked.body,
                 expected,
-                "return of " + name
+                if name.starts_with("$default$") { "parameter default" } else { "return of " + name }
               )
               diagnostics = diagnostics.concat(checked.diagnostics.concat(required.diagnostics))
               all_deferred: [SourceSpan] = checked.deferred.concat(required.deferred).concat(

@@ -12,8 +12,9 @@ No implementation weight baseline was previously agreed. These provisional
 weights sum to 100 and estimate relative compiler, testing and adoption scope.
 Control flow/completion and calls carry more weight than bounded syntax lowering.
 They are a new reporting baseline, not a retrospective claim about an earlier
-percentage. Completion below means accepted on `next`; work awaiting integration
-earns no acceptance credit. ER10 spans both the values/calls and named-call batches.
+percentage. The table records acceptance on merge of PR #784 after its hosted checks pass.
+Before that merge, ER14 earns no acceptance credit and the accepted total is
+92/100. ER10 spans both the values/calls and named-call batches.
 
 | Design ID | Outcome | Weight | Accepted | Earned | Evidence |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -30,8 +31,8 @@ earns no acceptance credit. ER10 spans both the values/calls and named-call batc
 | ER11 | Local compound and postfix updates | 5 | 100% | 5 | PR #783 |
 | ER12 | Multiline text | 4 | 100% | 4 | PR #783 |
 | ER13 | Expression interpolation | 7 | 100% | 7 | PR #783 |
-| ER14 | Complete-example adoption | 8 | 0% | 0 | PR #784; accepted on merge after hosted checks |
-| **Total** | | **100** | | **92** | **92/100 before PR #784; 100/100 on its accepted merge** |
+| ER14 | Complete-example adoption | 8 | 100% on merge | 8 on merge | PR #784; accepted on merge after hosted checks |
+| **Total** | | **100** | | **100 on merge** | **92/100 before PR #784; 100/100 on its accepted merge** |
 
 Merged implementation evidence:
 [Result/control flow](result-control-flow-implementation.md),

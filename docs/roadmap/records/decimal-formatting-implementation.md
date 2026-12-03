@@ -7,6 +7,9 @@ This is one coherent compiler, library and runtime delivery. Release allocation
 is unagreed; it does not change the completed ER01–ER14 scope or weights.
 No separate issue is assigned to this batch.
 
+Delivery review: [PR #786](https://github.com/sproates/panackelty/pull/786), targeting
+`next`. Local acceptance is complete; hosted acceptance and merge are pending.
+
 ## Implementation
 
 `stdlib/format.decimal` accepts the four exact numeric types and compatible

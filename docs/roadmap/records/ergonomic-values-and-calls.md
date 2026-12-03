@@ -48,7 +48,8 @@ Full local `make check` passed on 3 December 2026 in 853 seconds: unit 462s,
 bootstrap 111s and functional 274s, followed by quick-start acceptance. Coverage
 collection ran concurrently, so this is not a standalone performance comparison.
 The historical timing warnings are not current acceptance thresholds.
-Hosted integration acceptance remains outstanding.
+Hosted integration acceptance is tracked in [PR #781](https://github.com/sproates/panackelty/pull/781).
+This batch is delivered to `next` when that PR merges after its current-head checks pass.
 
 The live website describes released syntax. Reference and article adoption is
 release-gated; published articles require the owner's explicit review before editing.

@@ -35,7 +35,8 @@ unagreed; it is not an additional alpha.17 commitment.
 
 The [values and calls batch](roadmap/records/ergonomic-values-and-calls.md) has passed
 full local validation: lazy Option defaults, direct callable invocation, contextual record
-literals and guarded record updates. Hosted integration is pending. Named/default arguments and destructuring
+literals and guarded record updates. It is delivered to `next` when
+[PR #781](https://github.com/sproates/panackelty/pull/781) merges after hosted acceptance. Named/default arguments and destructuring
 remain separate work; release allocation is still unagreed.
 
 All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166

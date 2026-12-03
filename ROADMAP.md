@@ -2,7 +2,8 @@
 
 Development progress, 3 December 2026: the [values and calls ergonomics batch](docs/roadmap/records/ergonomic-values-and-calls.md)
 implements lazy Option defaults, direct callable invocation, contextual records
-and record updates. Full local validation passed; hosted integration remains pending. Named/default
+and record updates. Full local validation passed; delivery to `next` takes effect
+when [PR #781](https://github.com/sproates/panackelty/pull/781) merges after hosted acceptance. Named/default
 arguments and destructuring remain subsequent work; release allocation is unagreed.
 
 Panackelty **0.1.0-alpha.16 is released**. Native packages, the default installer,

@@ -83,6 +83,15 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Value ergonomics, 3 December 2026.** The [development batch](ergonomic-values-and-calls.md)
+  adds lazy Option defaults, direct callable invocation, contextual record
+  literals and record updates. The website maintainer must update language
+  examples and references after a native release containing these features.
+  Keep alpha.16 syntax claims unchanged until then. Any adoption in the published
+  HTTP State article or filesystem guide requires the owner's explicit content
+  review and the normal preview/publication checks. This entry does not authorise
+  article edits or publication.
+
 - **API reference consistency, 30 November 2026.** The owner approved removing
   duplicated standard-library index contracts and correcting the child-page
   format gaps. Core HTTP references now give the diagnostic and compatibility

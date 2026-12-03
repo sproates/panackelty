@@ -2,6 +2,15 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+Value ergonomics reuse existing representations. The parser lowers `??` to a
+match with an internal Option check; the binder preserves the original payload
+type for fallback checking. Direct calls validate callable types before using
+owned invocation, with method identity taking precedence over callable fields.
+Contextual record literals carry field labels until binding supplies a nominal
+type. The binder saves fields in source order and constructs in declaration
+order. Guarded-update proof examines the saved values' evidence; emission uses
+only their saved locals. None of these forms requires a new VM instruction.
+
 The [Readable Panackelty compiler batch](../../docs/internals/READABLE_COMPILER.md) records
 the source-wide readability pass, behavioural protection and measurement limits.
 

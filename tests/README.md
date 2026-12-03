@@ -1,5 +1,11 @@
 # Tests
 
+`ergonomic_values` and `ergonomic_values_async` cover Option defaults, contextual
+records and updates, and direct callable invocation through source and saved
+bytecode. Their diagnostic contracts are in the compiler checker and parser suites.
+`ergonomic_values.sh` verifies cold/warm artifact parity, caller rechecking against
+cached imports and invalidation after imported record layout and fallback changes.
+
 Optional [bounded bytecode fuzzing](fuzz/README.md) exercises native decoding and
 verification without executing input programs.
 

@@ -3,7 +3,7 @@
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 Copies on other branches or release tags are snapshots, not current progress.
 
-Updated: 30 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 3 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -32,6 +32,11 @@ is delivered to `next` when [PR #780](https://github.com/sproates/panackelty/pul
 merges: checked Result handling, conditional patterns and loops, early exits
 and explicit-cleanup acceptance. Its release allocation remains
 unagreed; it is not an additional alpha.17 commitment.
+
+The [values and calls batch](roadmap/records/ergonomic-values-and-calls.md) has passed
+full local validation: lazy Option defaults, direct callable invocation, contextual record
+literals and guarded record updates. Hosted integration is pending. Named/default arguments and destructuring
+remain separate work; release allocation is still unagreed.
 
 All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
 Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;

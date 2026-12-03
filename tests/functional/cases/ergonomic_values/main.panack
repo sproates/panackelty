@@ -1,0 +1,58 @@
+import "library.panack" as library
+
+record Operation { apply: PureFn[Nat, Nat] }
+impl Operation { pure apply(value: Nat): Nat { value + 10 } }
+record Callback { run: PureFn[Nat, Nat] }
+record Service { port: Nat, name: Str }
+record Nested { service: Service }
+
+pure increment(value: Nat): Nat { value + 1 }
+pure operation(): PureFn[Nat, Nat] { @increment }
+fallback(): Nat { print("fallback"); 9 }
+present(): Option[Nat] { print("present"); Some(4) }
+field_name(): Str { print("name"); "local" }
+field_port(): Nat { print("port"); 8082 }
+pure describe(service: Service): Str { service.name }
+source(): Service { print("base"); Service(80, "base-name") }
+callee(): PureFn[Nat,Nat] { print("callee"); @increment }
+argument(): Nat { print("argument"); 2 }
+
+main(): Void {
+  print(present() ?? fallback())
+  missing: Option[Nat] = None()
+  print(missing ?? fallback())
+  alternative: Option[Nat] = Some(6)
+  print(missing ?? alternative ?? 8)
+  callback = @increment
+  print(callback(2))
+  print(operation()(3))
+  item = Operation(@increment)
+  print((item.apply)(4))
+  print(item.apply(4))
+  callback_record = Callback(@increment)
+  print((callback_record.run)(5))
+  service: Service = { name: field_name(), port: field_port() }
+  print(service.port)
+  print(describe({ name: "parameter", port: 80 }))
+  nested: Nested = { service: { name: "nested", port: 81 } }
+  print(nested.service.name)
+  name = "updated"
+  changed = { ..service, name }
+  print(changed.name)
+  print(changed.port)
+  print(service.name)
+  imported: library.Item = { label: "context", number: library.choose(None()) }
+  print(imported.number)
+  print(library.item(1).label)
+  print(library.factory()(8))
+  updated = { ..source(), port: field_port(), name: field_name() }
+  print(updated.port)
+  arguments: [Str] = []
+  print((arguments.first() ?? "8082").parse_nat())
+  print(Some(2) ?? 3 + 4 * 5)
+  recovered: Service = None() ?? { name: "inferred", port: 42 }
+  print(recovered.port)
+  print(callee()(argument()))
+  action: PureFn[Service,Str] = @describe
+  print(action({ port: 80, name: "callable-record" }))
+}

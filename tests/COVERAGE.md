@@ -1,5 +1,16 @@
 # Specification coverage
 
+Complete-example acceptance runs both HTTP State handler styles through source
+and saved bytecode, covering absent/valid/invalid port input, startup and request
+clock failures, concurrent counts, uncounted routes and occupied listen ports.
+`ergonomic_examples.cjs` runs fault-injected copies of the temporary-note example
+through every work stage, all four work/cleanup outcomes and failed console
+reporting, asserting output, exit status and execution order. The real filesystem
+success case remains in the functional inventory. `validation_policies` demonstrates
+error conversion, a valid fallback and unchanged typed validation errors.
+Four checker regressions distinguish non-completing guarded recovery arms from
+value-producing arms that must still satisfy the success guard.
+
 The strings/local-updates batch adds source and saved-bytecode fixtures for
 compound/postfix arithmetic, concatenation, expression ordering, nested strings,
 multiline blank lines, tabs and CRLF. Checker cases cover invalid syntax, types,

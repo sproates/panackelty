@@ -134,6 +134,10 @@ pub run_suite(): Void {
     results = results.append(checker_unit_compare("control/" + item[0], checker_sort_contract(item[1]), item[2]))
   }
   string_update_cases: [[Str]] = [
+    ["guarded Result returning recovery", "type Positive=Nat where n=>n>0; pure f(v:Nat): Result[Positive,Str] { n<-validate[Positive](v) or p { return Error(p.render()) }; Ok(n) } main(): Void {}", "ok"],
+    ["guarded Result Void exit", "type Positive=Nat where n=>n>0; f(v:Nat): Void { n<-validate[Positive](v) or p { return print(p.render()) }; print(n) } main(): Void {}", "ok"],
+    ["guarded recovery still checked", "type Positive=Nat where n=>n>0; pure f(v:Nat): Positive { n<-validate[Positive](v) or p { 0 }; n } main(): Void {}", "Positive"],
+    ["guarded Option exiting fallback", "type Positive=Nat where n=>n>0; pure f(v:Option[Positive]): Nat { v ?? if true { return 0 } else { return 1 } } main(): Void {}", "ok"],
     ["compound numeric", "main(): Void { mut n:Nat=4; n+=2; n*=3; n%=5; print(n) }", "ok"],
     ["compound string", "main(): Void { mut s:Str=\"x\"; s+=\"y\"; print(s) }", "ok"],
     ["compound immutable", "main(): Void { n=1; n+=2 }", "immutable"],

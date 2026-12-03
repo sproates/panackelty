@@ -27,30 +27,14 @@ preserves detailed test and integration evidence.
 
 ## Alpha.17 scope
 
-The [strings and local updates batch](roadmap/records/strings-and-local-updates.md)
-implements expression interpolation, multiline text, compound assignments and
-statement-only postfix updates. Full local validation passed in 882 seconds;
-delivery to `next` takes effect when [PR #783](https://github.com/sproates/panackelty/pull/783)
-merges after hosted acceptance. Complete-example adoption remains subsequent work.
-It follows PR #782; release allocation remains unagreed.
-
-The [named arguments and destructuring batch](roadmap/records/named-arguments-and-destructuring.md)
-has passed full local validation in 866 seconds. Delivery to `next` takes effect
-when [PR #782](https://github.com/sproates/panackelty/pull/782) merges after hosted
-acceptance. It follows the delivered values/calls batch and does not
-change the agreed alpha.17 scope; release allocation remains unagreed.
-
-The [first ergonomics implementation batch](roadmap/records/result-control-flow-implementation.md)
-is delivered to `next` when [PR #780](https://github.com/sproates/panackelty/pull/780)
-merges: checked Result handling, conditional patterns and loops, early exits
-and explicit-cleanup acceptance. Its release allocation remains
-unagreed; it is not an additional alpha.17 commitment.
-
-The [values and calls batch](roadmap/records/ergonomic-values-and-calls.md) has passed
-full local validation: lazy Option defaults, direct callable invocation, contextual record
-literals and guarded record updates. It is delivered to `next` when
-[PR #781](https://github.com/sproates/panackelty/pull/781) merges after hosted acceptance. Named/default arguments and destructuring
-remain separate work; release allocation is still unagreed.
+The [language ergonomics implementation register](roadmap/records/language-ergonomics-implementation.md)
+records four merged language batches (PRs #780–#783) and the final complete-example
+adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).
+The implementation programme completes on its merge after hosted acceptance,
+raising the provisional accepted total from 92/100 to 100/100. The examples use flatter Result handling,
+Option defaults, contextual records, destructuring and interpolation while
+preserving explicit cleanup and HTTP failure policies. Release allocation remains
+unagreed; these changes are on the development line, not released alpha.16.
 
 All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
 Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;

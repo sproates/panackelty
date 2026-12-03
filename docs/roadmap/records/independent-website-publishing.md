@@ -83,10 +83,12 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
-- **Value ergonomics, 3 December 2026.** The [development batch](ergonomic-values-and-calls.md)
-  adds lazy Option defaults, direct callable invocation, contextual record
-  literals and record updates. The website maintainer must update language
-  examples and references after a native release containing these features.
+- **Language ergonomics, 3 December 2026.** The [implementation register](language-ergonomics-implementation.md)
+  tracks Result/control flow, lazy Option defaults, contextual records, direct
+  and named calls, destructuring, interpolation, multiline text and local updates.
+  Complete-example adoption covers the temporary-note reference, guarded validation
+  and both HTTP State handlers. The website maintainer must update these examples
+  and language references after a native release containing these features.
   Keep alpha.16 syntax claims unchanged until then. Any adoption in the published
   HTTP State article or filesystem guide requires the owner's explicit content
   review and the normal preview/publication checks. This entry does not authorise

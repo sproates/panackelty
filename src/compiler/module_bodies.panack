@@ -4872,7 +4872,7 @@ pure bind_body_match(
       arm_locals,
       path.concat([index, 1]), if extraction && index == 2 { recovery_type } else { expected_result }
     )
-    if extraction && index == 2 {
+    if extraction && index == 2 && checked.body.type != body_core_type("$NoCompletion") {
       match recovery_type {
         None() => {},
         Some(type) => {

@@ -17,6 +17,17 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+Named/default arguments observation (3 December 2026): compiling the same compiler
+source with the baseline and final candidate produced identical bytecode in
+15.10s and 15.19s respectively. Earlier development pairs measured 14.99s/15.10s
+baseline and 15.83s/15.07s candidate, with the order reversed for the second pair.
+These samples do not establish a consistent
+regression. Omitted defaults use one pure declaration-owned helper call each;
+existing positional calls retain their emitted code. The delivery maintainer
+records this trade-off in the [batch evidence](named-arguments-and-destructuring.md).
+Representative runtime optimisation remains under RM#123; no new timing threshold
+or completed performance milestone is claimed.
+
 GI#518 delivery observation (20 October 2026): the public API migration passed
 canonical `make check` in 509 seconds on the macOS developer checkout, with warm
 build artifacts and the configured three unit workers/one bootstrap worker.

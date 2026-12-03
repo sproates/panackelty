@@ -54,6 +54,12 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   references and patterns through the identity-aware pipeline. The standalone
   raw parser remains available to focused syntax contracts. It preserves dot
   calls for namespace/value classification; value dots enter owned binding.
+  Named arguments retain their labels until declaration binding. Parameter
+  metadata carries default expressions and destructuring fields through module
+  summaries. Private pure default helpers are created in the declaring module;
+  body checking saves supplied arguments in written order and calls only omitted
+  defaults afterwards. Destructuring lowers to one source binding and ordinary
+  field reads. Generated argument blocks preserve explicit-await checks.
   `indexed_program` retains declaration order while
   building separate type/record/enum/function indexes and variant metadata.
   Construct programs through this factory, including synthetic test ASTs.

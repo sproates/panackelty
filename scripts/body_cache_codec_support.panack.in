@@ -82,7 +82,7 @@ pure collect_Bytes(pool: CachePool, value: Bytes): CachePool { pool }
 // GENERATED TYPES
 pub pure encode_checked_bodies(bodies: [BoundFunctionBody]): Bytes {
   pool = collect_Array_BoundFunctionBody(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-BODIES-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-BODIES-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -127,7 +127,7 @@ pure read_type_table(reader: CacheReader): CacheReader {
 }
 
 pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
-  magic = "PANACK-BODIES-2\n".encode_utf8()
+  magic = "PANACK-BODIES-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
@@ -185,7 +185,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
 
 pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
   pool = collect_ModuleSummary(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-SUMMARY-1\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-SUMMARY-2\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -197,7 +197,7 @@ pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
 }
 
 pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
-  magic = "PANACK-SUMMARY-1\n".encode_utf8()
+  magic = "PANACK-SUMMARY-2\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))

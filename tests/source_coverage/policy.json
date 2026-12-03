@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Retain reviewed source coverage scope for value ergonomics.",
-    "basis": "Verified the source hashes of all 112 measured files against the collected candidate and prior accepted baseline. Only declaration positions and identifiers in parser and module_bodies exclusions changed; every excluded source declaration retains its reason and source text. All 79 assertion sessions and 122 executions passed. Compiler and VM hashes match the candidate. No executable exclusion is introduced.",
+    "reason": "Retain reviewed source coverage scope for named arguments, defaults and destructuring.",
+    "basis": "Verified all 112 measured source hashes against the collected candidate and accepted baseline, and matched compiler and VM hashes. Reviewed declaration position changes, the expanded parser import, new prior_index import and ParsedRecordPattern declaration. The generated parameter encoder retains its existing byte_buffer namespace-qualifier exclusion while its executable call chain remains measured and covered. All 79 assertion sessions and 122 executions passed. No executable exclusion is introduced.",
     "scopeChange": "None. Preserve all 112 measured paths, 79 sessions and 122 executions. No coverage threshold or executable exclusion is introduced."
   },
   "manifestHash": "2472549596d6c5fc9ef8bbbc411686db7df6ae07502d3070df6e4643ed80f69d",
-  "exclusionHash": "3a1d0a9d6ee0a4bf8eb04a634edb470bb575ed6c18e5fd50fd7e6b64bae18a25"
+  "exclusionHash": "096ee0a8e770735598c673db347ea5c8f591bbd02d61659fafa620ad3c8ee886"
 }

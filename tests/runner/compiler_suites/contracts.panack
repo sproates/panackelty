@@ -46,7 +46,7 @@ pure indexed_lookup_contracts(): [TestResult] {
     ImportDeclaration("between.panack"),
     RecordDeclaration("Shared", ["S"], [RecordField("last", "S")]),
     EnumDeclaration("Shared", ["T"], [EnumVariant("Repeated", ["T"]), EnumVariant("Repeated", ["Str"])]),
-    FunctionDeclaration("Shared", [FunctionParameter("arg", "Str")], "Bool", false, true, Block([], NoBlockValue(), None(), []), ["F"])
+    FunctionDeclaration("Shared", [FunctionParameter("arg", "Str", None(), [])], "Bool", false, true, Block([], NoBlockValue(), None(), []), ["F"])
   ]
   program: Program = indexed_program(declarations)
   guarded: GuardedTypeLookup = guarded_type(program, "Shared")
@@ -60,7 +60,7 @@ pure indexed_lookup_contracts(): [TestResult] {
     std_testing.expect("indexed type keeps last same-kind declaration", guarded.found && guarded.base == "Int" && guarded.guard == BoolExpr(false), "wrong guarded type"),
     std_testing.expect("indexed record has independent namespace", record.found && record.parameters == ["S"] && record.fields == [RecordField("last", "S")], "wrong record"),
     std_testing.expect("indexed enum keeps complete last declaration", enum_value.found && enum_value.parameters == ["T"] && enum_value.variants == [EnumVariant("Repeated", ["T"]), EnumVariant("Repeated", ["Str"])], "wrong enum"),
-    std_testing.expect("indexed function retains signature and effects", function.found && function.parameters == [FunctionParameter("arg", "Str")] && function.return_type == "Bool" && !function.is_pure && function.is_async && function.type_parameters == ["F"], "wrong function"),
+    std_testing.expect("indexed function retains signature and effects", function.found && function.parameters == [FunctionParameter("arg", "Str", None(), [])] && function.return_type == "Bool" && !function.is_pure && function.is_async && function.type_parameters == ["F"], "wrong function"),
     std_testing.expect("indexed variant keeps last duplicate payload", variant.found && variant.enum_name == "Shared" && variant.parameters == ["T"] && variant.payload == ["Str"], "wrong variant"),
     std_testing.expect("indexed variants retain earlier enum-only names", kept.found && kept.parameters == ["E"] && kept.payload == [], "lost earlier variant"),
     std_testing.expect("indexed duplicates still reach resolver", collect_symbol_diagnostics(program).len() > 0, "index hid duplicate declarations")

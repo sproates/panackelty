@@ -719,7 +719,7 @@ pure module_emission_function(
               } else {
                 parameter.type_name
               }
-              emitted_parameters = emitted_parameters.append(FunctionParameter(parameter.name, parameter_type))
+              emitted_parameters = emitted_parameters.append(FunctionParameter(parameter.name, parameter_type, None(), []))
               parameter_index = parameter_index + 1
             }
             result_type: Str = if body.signature.slots.len() > parameter_index {
@@ -799,7 +799,7 @@ pure module_emission_anonymous(
   mut index: Nat = 0
   for parameter in function.parameters {
     parameters = parameters.append(FunctionParameter(parameter.identity.name,
-      module_emission_signature_type(graph, entry, owner, signature.parameters, signature.slots[index].type)))
+      module_emission_signature_type(graph, entry, owner, signature.parameters, signature.slots[index].type), None(), []))
     index = index + 1
   }
   result = module_emission_signature_type(graph, entry, owner, signature.parameters, signature.slots[index].type)

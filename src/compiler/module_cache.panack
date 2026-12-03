@@ -323,7 +323,7 @@ pub save_module_code(cache: ModuleCache, result: ProjectCodeCheck): Void {
   }
 }
 
-pure summary_magic(): Bytes { "PANACK-MODULE-SUMMARY-1\n".encode_utf8() }
+pure summary_magic(): Bytes { "PANACK-MODULE-SUMMARY-2\n".encode_utf8() }
 
 summary_tool_key(compiler: Str, vm: Str): Option[Bytes] {
   match cache_file(compiler, 16777216) {

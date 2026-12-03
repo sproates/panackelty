@@ -986,6 +986,48 @@ Parenthesise a coalesced receiver: `(value ?? fallback).method()`.
 The existing `value_or` methods remain available; their arguments are evaluated
 normally, unlike this lazy fallback. No general question-mark composition is added.
 
+### Record destructuring
+
+`{ name, port: listen_port } = service` binds selected record fields as fresh,
+immutable locals. The source is evaluated once. Fields may be omitted or renamed;
+duplicate fields, duplicate bindings and unknown fields are errors. Each binding
+retains the field's declared type and guards. This is irrefutable nominal record
+binding; enum variants and scalar values are not destructurable records.
+
+The same pattern is supported in `for { name, port } in services { ... }` and in
+typed parameters such as `describe({ name, port }: Service)`. Loop bindings are
+local to each iteration. A destructured parameter takes one positional argument
+and does not expose its field names as argument labels. Nested patterns and
+mutable destructuring are not supported.
+
+### Named arguments and parameter defaults
+
+Statically resolved declarations accept argument labels from their parameter
+names: `connect(port: 8082, host: "localhost")`. Positional arguments fill leading
+positions and must precede named arguments. Named arguments may appear in any
+order. Unknown labels, duplicate supply and missing required arguments are errors.
+Labels are part of the declaration's calling contract, including imported and
+re-exported functions and known methods.
+
+Defaults follow required parameters, for example:
+
+```panackelty
+pure range_end(start: Nat, count: Nat = 10): Nat { start + count }
+```
+
+Evaluate the callee or receiver once, then supplied arguments once in written
+order. Evaluate omitted defaults afterwards in declaration order. A default is
+pure, is checked against its parameter's type and guards in the declaring scope,
+and may refer to earlier parameters. Private names resolve in the declaring
+module. Defaults are evaluated per call when omitted; an explicit `None()` is
+an ordinary supplied value and does not select a default. Every default is checked
+even when all calls supply that argument explicitly.
+
+Callable values retain their full positional arity. Taking `@range_end` does not
+carry labels or defaults into its `PureFn` type. Supply every positional argument
+at a value call, or expose a shorter callable through a wrapper. Async calls still
+require explicit `await`, including calls using labels or defaults.
+
 ### Tagged unions
 
 Enums are nominal tagged unions. Every variant is a pure constructor, including

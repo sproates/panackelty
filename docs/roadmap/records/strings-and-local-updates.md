@@ -32,8 +32,10 @@ stages 2–4 are byte-identical and the standard-library conformance hash is
 unchanged. Native oracle artifact checks passed. Full local `make check` passed
 in 882 seconds, including public-CLI source/bytecode fixtures, positioned failure
 cases, release smoke and quick start. Coverage collection ran concurrently for
-part of the run, so this is not a standalone timing comparison. Hosted acceptance
-and integration remain pending.
+part of the run, so this is not a standalone timing comparison. Delivery to `next`
+takes effect when [PR #783](https://github.com/sproates/panackelty/pull/783) merges
+after hosted acceptance. The PR records exact-head checks and merge evidence.
+This finishes this batch; no separate issue is closed.
 
 Coverage retains all 112 measured files, 79 sessions and 122 executions. All source
 and toolchain hashes match the candidate. Reviewed exclusion changes are limited

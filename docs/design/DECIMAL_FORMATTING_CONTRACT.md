@@ -10,6 +10,10 @@ The [decision history](LANGUAGE_ERGONOMICS_DISCUSSION.md) records the earlier
 formatting direction. This contract settles its API shape, precision, rounding
 and textual output. Code blocks are design sketches, not compiled fixtures.
 
+The owner authorised hosted checks and publication in
+[PR #785](https://github.com/sproates/panackelty/pull/785). Its accepted merge records
+the contract; it does not implement the API or assign a release.
+
 ## Public surface
 
 The module is `stdlib/format`, conventionally imported as `format`. Its pure

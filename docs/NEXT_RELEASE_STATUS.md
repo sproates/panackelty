@@ -27,6 +27,12 @@ preserves detailed test and integration evidence.
 
 ## Alpha.17 scope
 
+The [strings and local updates batch](roadmap/records/strings-and-local-updates.md)
+implements expression interpolation, multiline text, compound assignments and
+statement-only postfix updates. Full local validation passed in 882 seconds;
+hosted acceptance and integration remain pending. It follows PR #782; release
+allocation remains unagreed.
+
 The [named arguments and destructuring batch](roadmap/records/named-arguments-and-destructuring.md)
 has passed full local validation in 866 seconds. Delivery to `next` takes effect
 when [PR #782](https://github.com/sproates/panackelty/pull/782) merges after hosted

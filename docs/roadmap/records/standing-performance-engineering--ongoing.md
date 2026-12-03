@@ -17,6 +17,14 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+Strings/local updates observation (3 December 2026): final paired compilation
+of the same compiler source produced identical bytecode in 15.39s with the
+baseline and 16.08s with the candidate. The 0.69s increase is a limited observation,
+not an isolated parser-cost measurement. The delivery maintainer recommends
+retaining the semantics and monitoring representative compilation under RM#123;
+plain strings and simple local interpolation retain a fast path. See the
+[batch evidence](strings-and-local-updates.md). No performance milestone is closed.
+
 Named/default arguments observation (3 December 2026): compiling the same compiler
 source with the baseline and final candidate produced identical bytecode in
 15.10s and 15.19s respectively. Earlier development pairs measured 14.99s/15.10s

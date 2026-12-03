@@ -467,7 +467,7 @@ pure module_emission_interpolation(body: BoundBody): Expr {
           BodyFor(identity) => {},
           BodyEmpty() => {}
         }
-        text = text + "${" + local_name + "}"
+        text = text + "$" + "{" + local_name + "}"
         if index + 1 < parts.len() {
           text = text + parts[index + 1]
         } else {}

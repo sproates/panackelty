@@ -1536,6 +1536,19 @@ pure bind_body_expression_expected(
       if operator == "$record" {
         result = Some(bind_record_value(context, value,
           expression_span(expression).value_or(origin), locals, path, expected))
+      } else if operator == "$update" {
+        site = expression_span(expression).value_or(origin)
+        mut checked = bind_body_expression(context, value, site, locals, path)
+        match expected {
+          None() => {}, Some(type) => if body_guard_spec(context, type) != None() {
+            required = body_require_value(context, checked.body, type, "compound assignment")
+            if required.deferred.len() > 0 {
+              checked = BodyResult(checked.body, checked.diagnostics.append(Diagnostic(
+                "compound assignment requires " + body_type_text(type) + "; resulting guard is not proven", site.start)), checked.deferred)
+            }
+          }
+        }
+        result = Some(checked)
       } else if operator == "$destructure" {
         site = expression_span(expression).value_or(origin)
         result = Some(check_destructured_value(context,
@@ -1984,6 +1997,19 @@ pure bind_body_expression_with_type_argument_spans(
             result = BodyResult(BoundBody(BodyUnary(operator), origin, [refined.body],
               body_core_type("$NoCompletion"), [], [], [], [], [], []),
               refined.diagnostics.concat(required.diagnostics), refined.deferred.concat(required.deferred))
+          }
+        }
+      } else if operator == "$update" {
+        result = bind_body_expression(context, operand, origin, locals, path)
+      } else if operator == "$whole_update" {
+        result = bind_body_expression(context, operand, origin, locals, path.append(0))
+        match result.body.type {
+          None() => {}, Some(type) => {
+            base = if body_guard_spec(context, type) != None() { domain_base_type(context, type).value_or(type) } else { type }
+            scalar = body_scalar(base)
+            if scalar != "Nat" && scalar != "Int" {
+              result = BodyResult(result.body, result.diagnostics.append(Diagnostic("postfix update requires Nat or Int", origin.start)), result.deferred)
+            }
           }
         }
       } else if operator == "$destructure" {

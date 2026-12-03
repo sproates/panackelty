@@ -1,1 +1,4 @@
 tests/functional/**/*.stdout whitespace=-blank-at-eof
+# Literal whitespace is the acceptance data in these multiline-string fixtures.
+tests/functional/cases/string_updates/main.panack -whitespace
+tests/functional/cases/string_updates/multiline.panack -text -whitespace

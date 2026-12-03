@@ -1,5 +1,12 @@
 # Specification coverage
 
+The strings/local-updates batch adds source and saved-bytecode fixtures for
+compound/postfix arithmetic, concatenation, expression ordering, nested strings,
+multiline blank lines, tabs and CRLF. Checker cases cover invalid syntax, types,
+guards and effects. The interpolation failure fixture asserts original Unicode/
+escape and dedented coordinates; source-map and cache tests retain exact mapping
+and bytecode parity.
+
 The `named_arguments` and `named_arguments_async` fixtures cover reordered
 arguments, defaults referencing earlier parameters, explicit None, private
 declaration lookup through imports/re-exports, retained closures, known methods,

@@ -31,7 +31,7 @@ main(): Void {
     "modules", "named_arguments", "named_arguments_async", "optional_else", "owned_async_handlers", "owned_callbacks", "owned_core_methods", "owned_generic_methods", "owned_imports", "owned_intrinsics", "owned_method_dispatch", "owned_methods",
     "owned_server_map", "owned_server_map_alias", "owned_server_map_facade",
     "owned_server_map_identity", "owned_server_map_namespace", "rational_unit", "records_and_enums",
-    "semicolonless", "stdlib", "stdlib_module_api", "string_boundaries", "testing_commands",
+    "semicolonless", "stdlib", "stdlib_module_api", "string_boundaries", "string_updates", "string_updates_async", "testing_commands",
     "testing_fixtures", "testing_library",
     "vm_numeric_boundaries"]
   mut expected_text: Str = ""
@@ -90,7 +90,7 @@ main(): Void {
     }
     expected_text = "${expected_text}PASS failure/${name}/no artifact\n"
   }
-  expected = "${expected_text}PASS selected failure count\ntests: 634, failures: 0\n".encode_utf8()
+  expected = "${expected_text}PASS selected failure count\ntests: 640, failures: 0\n".encode_utf8()
   command = TestCommand(runner_path("./bin/panack"),
     ["run", "tests/runner/main.panack"], byte_buffer.empty(), std_path.current(),
     runner_test_environment(),

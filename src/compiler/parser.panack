@@ -1,5 +1,5 @@
-import project/src/compiler/expression_contracts::{decode_string_literal, split_interpolated_string}
-pub import project/src/compiler/lexer::{lex, Token, Diagnostic, SourcePos, SourceSpan, TokenKind, TokenKind.Identifier, TokenKind.Number, TokenKind.DecimalNumber, TokenKind.StringLiteral, TokenKind.Punctuation}
+import project/src/compiler/expression_contracts::{decoded_escape}
+pub import project/src/compiler/lexer::{lex, scan_interpolation, prior_index, Token, Diagnostic, SourcePos, SourceSpan, TokenKind, TokenKind.Identifier, TokenKind.Number, TokenKind.DecimalNumber, TokenKind.StringLiteral, TokenKind.Punctuation}
 
 // Build located syntax and retain module metadata without enabling staged features.
 // Parsing errors refer to the original token stream, including import boundaries.
@@ -338,21 +338,214 @@ record ParsedFunctionParameterList {
   next: Nat
 }
 
-// The splitter reports a decoded character offset. Walk the original token
-// to account for escape pairs and physical newlines in the source location.
-pure interpolation_position(token: Token, offset: Nat): SourcePos {
-  mut raw: Nat = 1
-  mut decoded: Nat = 0
+record PreparedString { text: Str, offsets: [Nat] }
+
+pure string_source_position(token: Token, offset: Nat): SourcePos {
   mut line = token.position.line
-  mut column = token.position.column + 1
-  while decoded < offset {
-    if token.text[raw] == "\\" { raw = raw + 1; column = column + 1 }
-    if token.text[raw] == "\n" { line = line + 1; column = 1 }
+  mut column = token.position.column
+  for index in 0..offset {
+    if token.text[index] == "\n" { line = line + 1; column = 1 }
     else { column = column + 1 }
-    raw = raw + 1
-    decoded = decoded + 1
   }
-  SourcePos(token.position.file, token.position.offset + raw, line, column)
+  SourcePos(token.position.file, token.position.offset + offset, line, column)
+}
+
+pure string_horizontal(character: Str): Bool { character == " " || character == "\t" }
+
+pure prepare_string(token: Token): Result[PreparedString, Diagnostic] {
+  multiline = token.text.starts_with("\"\"\"")
+  width: Nat = if multiline { 3 } else { 1 }
+  finish = if multiline { prior_index(prior_index(prior_index(token.text.len()))) } else { prior_index(token.text.len()) }
+  mut text = ""
+  mut offsets: [Nat] = []
+  mut start = width
+  mut end = finish
+  mut failure: Option[Diagnostic] = None()
+  if multiline {
+    while start < finish && string_horizontal(token.text[start]) { start = start + 1 }
+    if start < finish && token.text[start] == "\r" { start = start + 1 }
+    if start >= finish || token.text[start] != "\n" {
+      failure = Some(Diagnostic("multiline opening delimiter requires its own line", string_source_position(token, start)))
+    } else {
+      start = start + 1
+      while end > start && string_horizontal(token.text[prior_index(end)]) { end = prior_index(end) }
+      if end == start { end = start }
+      else if token.text[prior_index(end)] != "\n" {
+        failure = Some(Diagnostic("multiline closing delimiter requires its own line", string_source_position(token, end)))
+      } else {
+        end = prior_index(end)
+        if end > start && token.text[prior_index(end)] == "\r" { end = prior_index(end) }
+      }
+    }
+  }
+  match failure {
+    Some(problem) => Error(problem),
+    None() => {
+      mut prefix: Option[Str] = None()
+      mut cursor = start
+      if multiline {
+        while cursor < end {
+          line_start = cursor
+          while cursor < end && string_horizontal(token.text[cursor]) { cursor = cursor + 1 }
+          indentation = token.text.slice(line_start, cursor)
+          if cursor < end && token.text[cursor] != "\r" && token.text[cursor] != "\n" {
+            match prefix {
+              None() => { prefix = Some(indentation) },
+              Some(previous) => {
+                mut common: Nat = 0
+                while common < previous.len() && common < indentation.len() && previous[common] == indentation[common] { common = common + 1 }
+                prefix = Some(previous.slice(0, common))
+              }
+            }
+          }
+          while cursor < end && token.text[cursor] != "\n" { cursor = cursor + 1 }
+          if cursor < end { cursor = cursor + 1 }
+        }
+      }
+      cursor = start
+      mut line_start = true
+      while cursor < end {
+        if multiline && line_start {
+          mut whitespace = cursor
+          while whitespace < end && string_horizontal(token.text[whitespace]) { whitespace = whitespace + 1 }
+          blank = whitespace == end || token.text[whitespace] == "\n" || token.text[whitespace] == "\r"
+          cursor = if blank { whitespace } else { cursor + prefix.value_or("").len() }
+        }
+        if cursor < end {
+          if multiline && token.text[cursor] == "\r" && cursor + 1 < end && token.text[cursor + 1] == "\n" { cursor = cursor + 1 }
+          text = text + token.text[cursor]
+          offsets = offsets.append(cursor)
+          line_start = token.text[cursor] == "\n"
+          cursor = cursor + 1
+        }
+      }
+      Ok(PreparedString(text, offsets.append(end)))
+    }
+  }
+}
+
+pure quote_string(value: Str): Str {
+  mut output = "\""
+  for index in 0..value.len() {
+    character = value[index]
+    output = output + if character == "\"" { "\\\"" } else if character == "\\" { "\\\\" }
+      else if character == "\n" { "\\n" } else if character == "\r" { "\\r" }
+      else if character == "\t" { "\\t" } else { character }
+  }
+  output + "\""
+}
+
+pure string_expression_tokens(token: Token, prepared: PreparedString, start: Nat, end: Nat): Result[[Token], Diagnostic] {
+  raw_start = prepared.offsets[start]
+  raw_end = prepared.offsets[end]
+  match lex(token.text.slice(raw_start, raw_end)) {
+    Error(problems) => {
+      problem = problems[0]
+      Error(Diagnostic(problem.message, string_source_position(token, raw_start + problem.position.offset)))
+    },
+    Ok(tokens) => {
+      mut mapped: [Token] = []
+      for item in tokens {
+        first = string_source_position(token, raw_start + item.start)
+        last = string_source_position(token, raw_start + item.end)
+        mapped = mapped.append(Token(item.kind, item.text, first.offset, last.offset, first, last.line, last.column))
+      }
+      Ok(mapped)
+    }
+  }
+}
+
+// Preserve ordinary literal/local interpolation nodes and avoid source-map arrays
+// unless multiline preparation or expression parsing is actually required.
+pure simple_string_token(text: Str): Bool {
+  mut simple = !text.starts_with("\"\"\"")
+  mut cursor: Nat = 1
+  while cursor + 1 < text.len() && simple {
+    if text.starts_with_at("$" + "{", cursor) {
+      mut end = cursor + 2
+      if end + 1 == text.len() { cursor = end }
+      else if end < text.len() && (text[end].is_letter() || text[end] == "_") {
+        while end < text.len() && (text[end].is_letter() || text[end].is_digit() || text[end] == "_") { end = end + 1 }
+        name = text.slice(cursor + 2, end)
+        simple = end < text.len() && text[end] == "}" && name != "true" && name != "false"
+        cursor = end + 1
+      } else { simple = false }
+    } else { cursor = cursor + 1 }
+  }
+  simple
+}
+
+pure parse_string_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
+  if simple_string_token(tokens[index].text) {
+    Ok(ParsedExpr(located_expression(tokens, index, index + 1, StringExpr(tokens[index].text)), index + 1))
+  } else { parse_expanded_string_expression(tokens, index) }
+}
+
+pure parse_expanded_string_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
+  token = tokens[index]
+  match prepare_string(token) {
+    Error(problem) => Error(problem),
+    Ok(prepared) => {
+      mut cursor: Nat = 0
+      mut part = ""
+      mut pieces: [Expr] = []
+      mut failure: Option[Diagnostic] = None()
+      mut simple = !token.text.starts_with("\"\"\"")
+      while cursor < prepared.text.len() && failure == None() {
+        if prepared.text.starts_with_at("$" + "{", cursor) {
+          closing = scan_interpolation(prepared.text, cursor + 2)
+          if !closing.terminated {
+            if cursor + 2 == prepared.text.len() { part = part + "$" + "{"; cursor = cursor + 2 }
+            else { failure = Some(Diagnostic("unterminated string interpolation", string_source_position(token, prepared.offsets[cursor]))) }
+          } else {
+            if part != "" { pieces = pieces.append(StringExpr(quote_string(part))) }
+            part = ""
+            match string_expression_tokens(token, prepared, cursor + 2, closing.end) {
+              Error(problem) => { failure = Some(problem) },
+              Ok(inner) => if inner.len() == 0 {
+                failure = Some(Diagnostic("empty string interpolation", string_source_position(token, prepared.offsets[cursor])))
+              } else {
+                match parse_expression(inner, 0) {
+                  Error(problem) => { failure = Some(problem) },
+                  Ok(value) => if value.next != inner.len() {
+                    failure = Some(Diagnostic("expected one interpolation expression", token_position(inner, value.next)))
+                  } else {
+                    simple = simple && inner.len() == 1 && inner[0].kind == Identifier() &&
+                      prepared.text.slice(cursor + 2, closing.end) == inner[0].text &&
+                      inner[0].text != "true" && inner[0].text != "false"
+                    site = expression_span(value.value).value_or(token_span(tokens, index, index + 1))
+                    name = "$interpolation${cursor}"
+                    rendered = StringExpr(quote_string("$" + "{" + name + "}"))
+                    block = Block([BindingStatement(name, "", None(), false, value.value)],
+                      TailBlockValue(LocatedExpr(site, rendered, [])), Some(site), [site])
+                    pieces = pieces.append(LocatedExpr(site, BlockExpr(block), []))
+                  }
+                }
+              }
+            }
+            cursor = closing.end + 1
+          }
+        } else if prepared.text[cursor] == "\\" && cursor + 1 < prepared.text.len() {
+          if prepared.text[cursor + 1] == "$" { cursor = cursor + 1 }
+          else { part = part + decoded_escape(prepared.text[cursor + 1]); cursor = cursor + 2 }
+        } else { part = part + prepared.text[cursor]; cursor = cursor + 1 }
+      }
+      match failure {
+        Some(problem) => Error(problem),
+        None() => {
+          mut value = StringExpr(quote_string(part))
+          if simple { value = StringExpr(token.text) }
+          else if pieces.len() > 0 {
+            if part != "" { pieces = pieces.append(value) }
+            value = pieces[0]
+            mut item: Nat = 1
+            while item < pieces.len() { value = BinaryExpr("+", value, pieces[item]); item = item + 1 }
+          }
+          Ok(ParsedExpr(located_expression(tokens, index, index + 1, value), index + 1))
+        }
+      }
+    }
+  }
 }
 
 pure parse_error(message: Str, position: SourcePos): Diagnostic {
@@ -1260,16 +1453,7 @@ pure parse_non_anonymous_primary(tokens: [Token], index: Nat): Result[ParsedExpr
               ))
             } else {
               if token.kind == StringLiteral() {
-                match split_interpolated_string(decode_string_literal(token.text)).invalid {
-                  None() => Ok(ParsedExpr(
-                    located_expression(tokens, index, index + 1, StringExpr(token.text)),
-                    index + 1
-                  )),
-                  Some(offset) => Error(parse_error(
-                    "string interpolation requires a local name; assign the expression to a local, then interpolate that name",
-                    interpolation_position(token, offset)
-                  ))
-                }
+                parse_string_expression(tokens, index)
               } else {
                 if token.text == "true" || token.text == "false" {
                   Ok(ParsedExpr(
@@ -2066,11 +2250,22 @@ pure parse_block_items(
           } else {
             if tokens[index].kind == Identifier() &&
               index + 1 < tokens.len() &&
-              tokens[index + 1].text == "=" {
+              (tokens[index + 1].text == "=" || tokens[index + 1].text == "+=" ||
+                tokens[index + 1].text == "-=" || tokens[index + 1].text == "*=" ||
+                tokens[index + 1].text == "/=" || tokens[index + 1].text == "%=" ||
+                tokens[index + 1].text == "++" || tokens[index + 1].text == "--") {
               name: Str = tokens[index].text
-              match parse_expression(tokens, index + 2) {
+              operator = tokens[index + 1].text
+              postfix = operator == "++" || operator == "--"
+              rhs = if postfix { Ok(ParsedExpr(NatExpr(1), index + 2)) } else { parse_expression(tokens, index + 2) }
+              match rhs {
                 Ok(value) => {
-                  statement: Statement = AssignmentStatement(name, value.value)
+                  left = located_expression(tokens, index, index + 1,
+                    if postfix { UnaryExpr("$whole_update", NameExpr(name)) } else { NameExpr(name) })
+                  updated = if operator == "=" { value.value } else {
+                    located_expression(tokens, index, value.next, UnaryExpr("$update", BinaryExpr(operator.slice(0, 1), left, value.value)))
+                  }
+                  statement: Statement = AssignmentStatement(name, updated)
                   if value.next < tokens.len() && tokens[value.next].text == ";" {
                     parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, value.next)), value.next + 1)
                   } else {

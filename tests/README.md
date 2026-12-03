@@ -1,5 +1,11 @@
 # Tests
 
+`string_updates` and `string_updates_async` cover expression interpolation,
+multiline whitespace and local updates in source and saved bytecode. Checker
+cases cover effects, invalid targets, guards and malformed text. Lexer, source-map
+and checked-body cache contracts cover nested strings, original coordinates and
+fresh/restored bytecode parity.
+
 `named_arguments` and `named_arguments_async` exercise declaration labels/defaults,
 record destructuring and evaluation order through source and saved bytecode.
 `named_arguments.sh` checks cache reuse, changed labels/defaults and positional-only

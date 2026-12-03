@@ -395,7 +395,7 @@ pure parser_unit_parses_unary_calls_fields_and_indexes(): [TestResult] {
       "empty()"),
     std_testing.equal_str("parser/parses_unary_calls_fields_and_indexes/4",
       parse_source("--value"),
-      "(-(-value))")
+      "expected expression")
   ]
 }
 

@@ -14,7 +14,7 @@ pub import stdlib/testing::{TestResult}
 
 pub body_cache_tests(): [TestResult] {
   mut results: [TestResult] = shared_type_cache_tests()
-  for fixture in ["collections", "records_and_enums", "callables", "async_await", "domain_constraints", "owned_core_methods", "string_boundaries", "anonymous_functions", "named_arguments", "named_arguments_async"] {
+  for fixture in ["collections", "records_and_enums", "callables", "async_await", "domain_constraints", "owned_core_methods", "string_boundaries", "anonymous_functions", "named_arguments", "named_arguments_async", "string_updates", "string_updates_async"] {
     source = load_project_sources((if fixture == "anonymous_functions" { "tests/fixtures/compiler_contracts/" } else { "tests/functional/cases/" }) + fixture + "/main.panack")
     fresh = check_project_sources(source)
     graph = loaded_binding_graph(fresh.modules, source.context.project_root, source.context.stdlib_root)

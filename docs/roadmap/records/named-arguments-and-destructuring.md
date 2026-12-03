@@ -28,7 +28,9 @@ reaches a byte-identical fixed point across stages 2–4; the standard-library
 conformance hash is unchanged. Full local `make check` passed in 866 seconds, including functional, packaging,
 release-smoke and quick-start checks. Coverage collection ran concurrently for
 part of this run, so its duration is not a standalone comparative benchmark.
-Hosted integration acceptance remains outstanding.
+Delivery to `next` takes effect when [PR #782](https://github.com/sproates/panackelty/pull/782)
+merges after hosted acceptance. The PR records exact-head checks and merge evidence.
+This finishes this batch; no separate issue is closed.
 
 Source coverage preserves 112 measured files, 79 sessions and 122 executions.
 The source and toolchain hashes match the candidate. Reviewed exclusion changes

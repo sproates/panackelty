@@ -30,8 +30,8 @@ earns no acceptance credit. ER10 spans both the values/calls and named-call batc
 | ER11 | Local compound and postfix updates | 5 | 100% | 5 | PR #783 |
 | ER12 | Multiline text | 4 | 100% | 4 | PR #783 |
 | ER13 | Expression interpolation | 7 | 100% | 7 | PR #783 |
-| ER14 | Complete-example adoption | 8 | 0% | 0 | Local validation passed; hosted acceptance and merge pending |
-| **Total** | | **100** | | **92** | **92/100 accepted; ER14 remains pending** |
+| ER14 | Complete-example adoption | 8 | 0% | 0 | PR #784; accepted on merge after hosted checks |
+| **Total** | | **100** | | **92** | **92/100 before PR #784; 100/100 on its accepted merge** |
 
 Merged implementation evidence:
 [Result/control flow](result-control-flow-implementation.md),
@@ -96,8 +96,10 @@ modification. This local working-tree report is not published coverage.
 Full local `make check` passed in 891 seconds, including all 643 functional
 transcript assertions, release smoke and quick start. Coverage ran concurrently
 for part of the run, so this is not a standalone timing comparison. Hosted
-acceptance and integration remain outstanding. No separate issue is closed by
-this batch.
+acceptance is authorised for [PR #784](https://github.com/sproates/panackelty/pull/784).
+Its merge after green checks completes ER14 and the implementation programme
+at 100/100 on the provisional baseline. The PR records exact-head hosted and
+merge evidence. No separate issue is closed by this batch.
 
 Paired compilation of the same compiler sources took 15.46 seconds with the
 baseline seed and 16.06 seconds with the candidate, producing identical bytecode.

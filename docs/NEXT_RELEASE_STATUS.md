@@ -29,7 +29,9 @@ preserves detailed test and integration evidence.
 
 The [language ergonomics implementation register](roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example
-adoption batch now locally validated and awaiting integration. The examples use flatter Result handling,
+adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).
+The implementation programme completes on its merge after hosted acceptance,
+raising the provisional accepted total from 92/100 to 100/100. The examples use flatter Result handling,
 Option defaults, contextual records, destructuring and interpolation while
 preserving explicit cleanup and HTTP failure policies. Release allocation remains
 unagreed; these changes are on the development line, not released alpha.16.

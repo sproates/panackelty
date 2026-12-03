@@ -183,7 +183,51 @@ All start at 0%; weighted progress is **0/100**. Other allocations are unchanged
 
 <a id="rm-173"></a> [RM#173: Programme acceptance and repository health](docs/roadmap/records/engineering-assurance-programme.md#rm-173) (E9, GI#734).
 
-**Next available roadmap identifier: RM#174.**
+## Syntax improvements programme
+
+<a id="rm-181"></a>
+
+**RM#181: Syntax improvements. Selected syntax implemented on next, updated 3 December 2026.**
+The [programme](docs/roadmap/records/syntax-improvement-programme.md) consolidates
+agreed Result handling, conditional blocks/loops, early exits, lazy Option defaults,
+record construction/updates/destructuring, calls/default parameters, local updates
+and multiline/expression-interpolated strings. Callback inference uses existing
+capabilities; formatting functions need separate API design. Grouped imports
+already exist. No finally or automatic cleanup is included.
+
+The [implementation design](docs/design/LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)
+sets out operational rules and acceptance cases, with R1–R6 agreed and design
+review complete. Implementation and behavioural acceptance are complete on `next` through
+PRs #780–#784, ending at `945989a1` on 3 December 2026. The
+[implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
+records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
+These features are unreleased; alpha.16 does not support the new syntax.
+Release allocation remains unagreed. Explicit formatting APIs remain a separate,
+unimplemented design workstream. No finally or automatic cleanup is introduced.
+RM#129/GI#274's assessment is complete and closes on merge of this design record.
+
+<a id="rm-182"></a> [RM#182: Design contract](docs/roadmap/records/syntax-improvement-programme.md#rm-182).
+
+<a id="rm-183"></a> [RM#183: Checked bindings and control flow](docs/roadmap/records/syntax-improvement-programme.md#rm-183).
+
+<a id="rm-184"></a> [RM#184: Optional defaults and absence handling](docs/roadmap/records/syntax-improvement-programme.md#rm-184).
+
+<a id="rm-185"></a> [RM#185: Named construction](docs/roadmap/records/syntax-improvement-programme.md#rm-185).
+
+<a id="rm-186"></a> [RM#186: Direct callable invocation](docs/roadmap/records/syntax-improvement-programme.md#rm-186).
+
+<a id="rm-187"></a> [RM#187: Concise updates](docs/roadmap/records/syntax-improvement-programme.md#rm-187).
+
+<a id="rm-188"></a> [RM#188: Multiple-outcome matching](docs/roadmap/records/syntax-improvement-programme.md#rm-188).
+
+<a id="rm-189"></a> [RM#189: Callback inference adoption](docs/roadmap/records/syntax-improvement-programme.md#rm-189).
+
+<a id="rm-190"></a> [RM#190: Examples and acceptance](docs/roadmap/records/syntax-improvement-programme.md#rm-190).
+
+Identifiers RM#174–RM#180 are already allocated on the integration branch;
+this main-branch planning record preserves those reservations.
+
+**Next available roadmap identifier: RM#191.**
 
 ## Example inventory preflight — 2026-10-20
 

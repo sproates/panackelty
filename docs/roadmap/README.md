@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [RM#164: Engineering assurance programme](records/engineering-assurance-programme.md)
 - [RM#163: Install and run usability](records/install-and-run-usability.md)
+- [RM#181: Syntax improvements](records/syntax-improvement-programme.md)
 - [Roadmap identifiers](records/roadmap-identifiers.md)
 - [Priority review policy — 2026-10-03](records/priority-review-policy--2026-10-03.md)
 - [Next release — agreed scope, 2026-10-06](records/next-release--agreed-scope-2026-10-06.md)

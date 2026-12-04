@@ -1,18 +1,23 @@
 # Roadmap
 
+**Alpha.17 documentation decision, 4 December:** the completed ER01–ER14 ergonomics
+programme and exact decimal formatting ship in alpha.17. The website update belongs
+to that release and covers the whole programme, not only formatting. See the
+[scope and publication requirements](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026).
+
 The [language ergonomics implementation register](docs/roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example
 adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).
 PR #784 merged as `945989a1` after hosted acceptance, completing the
 implementation programme at the provisional accepted total of 100/100. The examples use flatter Result handling,
 Option defaults, contextual records, destructuring and interpolation while
-preserving explicit cleanup and HTTP failure policies. Release allocation remains
-unagreed; these changes are on the development line, not released alpha.16.
+preserving explicit cleanup and HTTP failure policies. Release allocation is alpha.17;
+these changes are on the development line, not released alpha.16.
 
 The [decimal-formatting implementation](docs/roadmap/records/decimal-formatting-implementation.md)
 is complete on the accepted merge of [PR #786](https://github.com/sproates/panackelty/pull/786)
-into `next`, after exact-head hosted checks pass. Its release allocation and website
-promotion remain unagreed.
+into `next`, after exact-head hosted checks pass. Its release allocation is alpha.17,
+with website documentation at that release.
 
 Panackelty **0.1.0-alpha.16 is released**. Native packages, the default installer,
 matching browser playground and website are published and verified. See
@@ -77,7 +82,9 @@ released. See the [current allocation and boundaries](docs/roadmap/records/next-
 - **alpha.16:** delivered VM/compiler optimisations and incremental compilation;
   redesigned ordinary/async stdlib; anonymous functions, closures and State;
   tested combined examples and API/concept/cookbook documentation. Published and verified.
-- **alpha.17:** the unfinished useful-program work: GI#166 typed HTTP exchanges,
+- **alpha.17:** completed ER01–ER14 ergonomics, exact decimal formatting and their
+  coordinated release documentation; the unfinished useful-program work: GI#166
+  typed HTTP exchanges,
   GI#167 file discovery, GI#168 subprocess examples, GI#169 tiny build tool,
   GI#138/GI#310 tested guides/examples, GI#170 inference assessment, remaining
   RM#157 performance review, GI#435 guard alternatives, native-interface/compiler
@@ -87,8 +94,8 @@ released. See the [current allocation and boundaries](docs/roadmap/records/next-
   runtime errors and GI#147 Homebrew installation.
 - **alpha.19:** interactive/connected applications: GI#165 browser event handlers
   and GI#142 service contract testing; Docker images/Linux ARM64 remain optional.
-- **alpha.20:** language ergonomics: GI#274 error propagation and further GI#435
-  guard families, subject to design/evidence.
+- **alpha.20:** further GI#435 guard families and future ergonomics beyond the
+  delivered ER01–ER14 scope, subject to design/evidence.
 
 Existing alpha.17–alpha.19 allocations each move one release later. GI#552 full
 API-reference completion and GI#553 load profiling remain candidates in alpha.17;

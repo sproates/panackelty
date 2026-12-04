@@ -3,7 +3,7 @@
 Updated 3 December 2026. This register consolidates implementation acceptance for
 the [agreed design, PR #779](https://github.com/sproates/panackelty/pull/779).
 PR #779 is published on `main`; its publication is separate from development
-integration. Release allocation remains unagreed. Nothing here claims released
+integration. Release allocation is alpha.17. Nothing here claims released
 alpha.16 support or authorises website or article publication.
 
 ## Acceptance register
@@ -110,9 +110,8 @@ The standing performance programme remains open.
 
 ## Website follow-up
 
-After a matching native release is agreed and published, update the filesystem
-temporary-note reference, validation guidance, HTTP/State examples and ergonomics
-syntax references. The owner must review any proposed changes to the published
-HTTP article separately. The core maintainer owns that release-gated follow-up;
-no website or article content changes in this batch. Keep alpha.16 examples valid
-for their stated released version until that coordinated update.
+Document the complete ER01–ER14 programme with decimal formatting at the alpha.17
+release, after the supporting toolchain is published. The [release record](next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026)
+owns the full scope across syntax, concepts, references, tutorials and complete
+examples. No live website or published article changes are selected before release.
+Review proposed article changes explicitly during release preparation.

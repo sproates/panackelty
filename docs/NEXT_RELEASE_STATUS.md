@@ -3,7 +3,7 @@
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 This main-branch copy is a snapshot. Read the linked next copy for current progress.
 
-Updated: 28 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 4 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -26,6 +26,13 @@ preserves detailed test and integration evidence.
 | Website promotion and live verification | Website PR [#81](https://github.com/sproates/panackelty-website/pull/81) merged as `0ced1655`. Exact-head checks 46125684113 and publication 46126200959 passed. Live bytes/provenance, pages and alpha.16 playground execution are verified; the closure/State example returned `1`, `2`, `2`. The release is complete. |
 
 ## Alpha.17 scope
+
+The owner confirmed on 4 December that completed ER01–ER14 ergonomics and exact
+decimal formatting are included in alpha.17. Document the complete programme on
+the website at release, after the supporting toolchain is published; no early
+website or article update is selected. The [release record](roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026)
+sets out the full reference, guidance and example scope.
+
 
 All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
 Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;
@@ -63,7 +70,7 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. The separate [decimal formatting contract](design/DECIMAL_FORMATTING_CONTRACT.md)
+Release allocation is alpha.17. The separate [decimal formatting contract](design/DECIMAL_FORMATTING_CONTRACT.md)
 is agreed, with implementation and DF01–DF09 acceptance pending. No finally or
 automatic cleanup is introduced.
 The integration-branch release summary remains authoritative for delivered work.

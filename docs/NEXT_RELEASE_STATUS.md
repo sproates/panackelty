@@ -34,10 +34,17 @@ validation passed in 854 seconds; measured coverage passed with 114 files,
 on 4 December. Completion takes effect on the accepted merge of
 [PR #786](https://github.com/sproates/panackelty/pull/786) into `next`; its check
 results and merge record establish integration acceptance.
-Release allocation remains unagreed. This is separate from the
+Release allocation is alpha.17. This is separate from the
 accepted ER01–ER14 programme.
 
 ## Alpha.17 scope
+
+The owner confirmed on 4 December that completed ER01–ER14 ergonomics and exact
+decimal formatting are included in alpha.17. Document the complete programme on
+the website at release, after the supporting toolchain is published; no early
+website or article update is selected. The [release record](roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026)
+sets out the full reference, guidance and example scope.
+
 
 The [language ergonomics implementation register](roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example
@@ -45,8 +52,7 @@ adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).
 PR #784 merged as `945989a1` after hosted acceptance, completing the
 implementation programme at the provisional accepted total of 100/100. The examples use flatter Result handling,
 Option defaults, contextual records, destructuring and interpolation while
-preserving explicit cleanup and HTTP failure policies. Release allocation remains
-unagreed; these changes are on the development line, not released alpha.16.
+preserving explicit cleanup and HTTP failure policies. Release allocation is alpha.17; these changes are on the development line, not released alpha.16.
 
 All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
 Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;

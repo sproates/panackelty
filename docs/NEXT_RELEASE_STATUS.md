@@ -79,3 +79,8 @@ comparison goals against Beautiful Soup and Scrapy. Implementation has not
 started; accepted contribution is 0/100 on its own provisional scope baseline.
 Release allocation is unagreed. This is a separate active design item and does
 not change alpha.17's scope or release progress denominator.
+Package names `html` and `crawl` are agreed. The combined page-handler proposal
+and its typed emission/follow-up interface have received design review, which
+supports the architecture. Bounded scheduling, errors, delivery semantics and
+handle lifetimes remain open. Supporting scheduler/queue work is permitted where
+needed; concrete requirements and capability probes must determine its scope.

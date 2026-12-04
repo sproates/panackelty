@@ -40,12 +40,15 @@ syntax is authorised just because it would shorten an example.
 | Favourable comparison with Beautiful Soup and Scrapy | Owner quality objective; not a present capability or parity claim |
 | Permissive parsing by default; stricter parsing through configuration | Owner direction |
 | Improve Panackelty when real implementation exposes gaps | Owner direction |
+| Supporting scheduler/queue work if needed | Owner explicitly permits a supporting workstream; establish concrete requirements before selecting its implementation |
 | Separate pure document operations from fetching and crawl orchestration | Working design from discussion |
 | Immutable parsed documents; pure searches | Working design from discussion |
 | Tag searches, CSS selectors, Option/Result outcomes and text extraction | Working API sketch; exact signatures remain reviewable |
 | Exact recovery rules, strictness, diagnostics and limits | Open |
 | Crawler API, lifecycle, scheduling and extension model | Open; required part of the overall design |
-| Package names, delivery sequence and release allocation | Open |
+| Package names `html` and `crawl` | Accepted by the owner, 4 December 2026 |
+| One page handler with typed item emission and follow-up scheduling | Proposed direction recorded 4 December; review pending |
+| Delivery sequence and release allocation | Open |
 
 All code below is **proposed API notation**, not executable examples of an
 existing HTML package. Imports and type names are provisional. The concise
@@ -63,10 +66,23 @@ collection example also depends on an unimplemented library operation.
    extractor demonstrate the shared toolkit. They should be useful programs a
    user can install, configure and run, not just language-feature demonstrations.
 
+The package names **`html`** and **`crawl`** are agreed. The parser is a component
+inside `html`, alongside its document model, navigation and query engine.
+`crawl` uses `html`; `html` has no dependency on `crawl`, HTTP fetching or
+scheduling. The crawler also uses HTTP transport and URL handling, and must be
+usable for non-HTML responses without forcing those responses through a parser.
+
 Keep these responsibilities composable. Reading a local file must not require
 a crawler, and a crawler should be able to use the same extraction code as a
-saved-page test. The design must consider standalone packages versus standard
-library placement; neither location is settled.
+saved-page test. Parsed documents must remain usable independently of the HTTP
+response lifecycle. Package placement and distribution remain open; agreeing
+names does not yet select standalone packages versus standard-library placement.
+
+Finding an HTML link never fetches it. The toolkit returns an attribute value;
+URL handling resolves it against the final response URL and applicable document
+base information. The crawler then applies scope, duplicate detection and fetch
+policy. Whether a resolved request is admitted, skipped or rejected needs an
+observable contract.
 
 ## Parsing and configuration
 
@@ -216,7 +232,111 @@ Distinguish standard-library additions, language/compiler changes and internal
 optimisations. Give each selected independent follow-up its own tracked identity;
 do not silently expand a language contract in the HTML implementation.
 
+The owner explicitly confirmed willingness to pursue supporting scheduler or
+queue work if crawling needs it. Treat this as a legitimate design prerequisite,
+not a reason to weaken the public crawler API. First establish the required
+concurrency, supervision, admission, cancellation and backpressure contracts with
+small probes. Then select and track the necessary supporting work; a general
+task runtime, particular queue API or new syntax is not chosen merely by naming
+the gap.
+
 ## Crawling and structured extraction
+
+### Connecting application code to the crawler
+
+Proposal recorded on 4 December 2026: use **one page handler that can produce both
+typed items and requests to follow**, passed explicitly to `crawl.run`. This keeps
+related decisions together, such as extracting article titles and finding the
+next pagination link. It does not require a spider class, dynamic lookup by a
+function name, a new `yield` construct or separate callbacks for extraction and
+navigation. Smaller pure extraction functions remain encouraged and can be
+tested against saved documents without a running crawler.
+
+Proposed API sketch, not executable code or settled signatures:
+
+```text
+record Article { title: Str }
+
+async articles(
+  page: crawl.Page,
+  output: crawl.Output[Article]
+): Result[Unit,crawl.Error] {
+  document <- page.html()
+  entries <- document.select("article")
+
+  for entry in entries {
+    Some(heading) <- entry.find("h2") {
+      await output.emit({ title: heading.text() }) or return
+    }
+  }
+
+  next <- document.select_first("a.next")
+  Some(link) <- next {
+    Some(address) <- link.attribute("href") {
+      await output.follow(address) or return
+    }
+  }
+
+  Ok(())
+}
+
+await crawl.run(
+  starts: ["https://example.com/articles/"],
+  handle: @articles
+)
+```
+
+The run expression illustrates callback registration inside an async caller;
+its result still needs explicit handling in a complete program. Item destination,
+run configuration and error conversion are omitted design work, not hidden
+defaults. In particular, `html.ParseError` and `html.SelectorError` cannot
+automatically propagate as `crawl.Error` under current language rules. Decide
+on explicit mapping, crawler adapters or an appropriate typed error contract
+without making the pure `html` package depend on `crawl`.
+
+| Operation | Intended responsibility | Still to specify |
+| --- | --- | --- |
+| `crawl.run(starts: ..., handle: @articles)` | Start the engine with an explicit page handler | Configuration, output destination, item-type inference, return/report type and failure policy |
+| `page.html()` | Access a parsed document for this response through the `html` toolkit | Bytes/decoding ownership, parser options, eager/lazy parsing, caching, effects and diagnostics |
+| `output.emit(item)` | Deliver an item of the declared type to configured output | Acceptance versus durable delivery, backpressure, ordering, sink failures and cancellation |
+| `output.follow(address)` | Submit a page-relative link for scheduling with the current handler by default | URL/base handling, admission outcome, deduplication and scheduling completion |
+| Follow with an explicit handler | Route another kind of page to different application code | Exact spelling, compatible item/error types, per-request state and callback lifetime |
+
+`follow` schedules work; it does not recursively fetch the target within the
+current callback. The engine owns network concurrency, duplicate detection,
+scope/robots policy, retries and crawl limits. Emitting an item and scheduling a
+request are different operations even though they share the proposed output
+interface. Review whether `Output` is the right name and abstraction for both.
+
+Awaited operations are intended to support backpressure. **Await alone does not
+prove boundedness or deadlock freedom.** Before freezing the interface, define
+the lifetime and ownership of `Page` and `Output`, whether handlers may retain
+or share them, what may suspend, and what the scheduler can drain independently
+of occupied handler slots. Define completion when handlers are suspended,
+requests remain queued, outputs are pending or cancellation starts.
+
+Required design probes and failure cases:
+
+- Every active handler discovers more links than a bounded request queue can
+  accept. Demonstrate progress without requiring one of those same handlers to
+  finish before the queue can drain; otherwise select a different admission model.
+- A slow or failing sink cannot cause unlimited item buffering. Specify what
+  a completed `emit` guarantees, and how cancellation unblocks pending emits.
+- A handler emits items or follow-up requests and then fails. Decide whether
+  retries concern transport only, the handler too, or distinct policies; specify
+  duplicate/partial-output semantics rather than promising exactly-once effects.
+- A follow-up has a different handler, or the same URL is discovered with
+  different handler/context data. Define request identity and explain any skip.
+- Crawl budgets, scope or robots rules reject a link. Distinguish expected skips
+  from errors and from successful admission, and preserve useful diagnostics.
+- User cancellation or sink failure stops a crawl with pending handlers, HTTP
+  resources, queued requests and items. Define the observable partial result.
+
+These are review obligations. No deadlock solution, streaming/generator feature,
+transactional output guarantee or arbitrary callback-type conversion has been
+selected by recording the sketch.
+
+### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.
 The following requirements need concrete APIs and acceptance cases during design:
@@ -297,9 +417,89 @@ implementation outcome has yet met its acceptance criteria. This draft is an
 initial deliverable for iteration, not a completed specification. Scope and
 effort remain uncertain; no delivery date or release slot is inferred.
 
-Next design decisions: first settle the parsing/recovery profile and diagnostic
-access; then the tree/encoding model and options construction; then selector and
-crawler contracts with complete sample programs. Design acceptance requires these
+The 4 December handler proposal has received architectural/API review. The
+overall separation and combined handler are supported; the findings below
+remain decisions and capability probes, not accepted implementation contracts.
+
+## Architectural review checkpoint, 4 December 2026
+
+Review basis: this working draft and source inspection of development revision
+[`d5bbd969`](https://github.com/sproates/panackelty/tree/d5bbd969a344b42727a921492a9ed6766fd80709).
+No implementation or execution tests were performed for this review. The review
+found no unacknowledged contradiction invalidating the proposed architecture.
+The main risks were already listed as open questions; this checkpoint makes
+their consequences and proposed resolutions more concrete.
+
+| Finding | Recommended design direction | Disposition |
+| --- | --- | --- |
+| Request admission can deadlock behind occupied handlers | Separate frontier admission from sink backpressure. `follow` must not wait for descendant processing; define finite-capacity outcomes rather than silently dropping work or waiting indefinitely. A separately progressing fetcher is insufficient if its completed-response queue can also fill. | P1 decision gate; contract and adversarial progress probe required |
+| Concurrency is not available merely by calling async helpers | Current `await` runs a helper within the existing task; general source-level spawning is not exposed. Probe concurrent fetches, independently progressing sinks, admission suspension and stopping, then select supporting scheduler/queue work where needed. | P1 capability investigation; supporting work explicitly permitted by the owner |
+| Retrying a handler can duplicate already emitted items and scheduled requests | Proposed default: retry eligible transport failures before handler invocation, not whole handlers automatically. Define `emit` acknowledgement, sink completion/flush, partial effects and uncertain external writes. Do not promise exactly-once output. | P1 decision gate; recommendation not yet agreed |
+| Terminal cancellation cannot promise a returned partial report | Separate cooperative stopping under a surviving owner from terminal cancellation/destruction. Specify progress observability, handle expiry and cleanup independently. | P1 lifecycle decision and capability probe |
+| One seen-URL set loses routing and discovery information | Distinguish fetch fingerprints, processing keys and discovered-link edges. Use explicit route/context identity rather than closure equality; define base resolution independently of whether `page.html()` was called. | P2 request-model decision and link-checker acceptance cases |
+| The sketch omits important authoring boundaries | Complete a two-handler example with a sink, parser options, explicit error conversion, request context and final report. Consider `Context[Item]` instead of `Output[Item]` for a capability that both emits and follows. | P2 usability review; package names remain `html` and `crawl`, capability name remains proposed |
+
+### Capability evidence and supporting work
+
+The development specification describes native-service-owned concurrent handlers,
+but no general source task-spawning interface. `State` payloads also cannot
+contain callbacks, so a shared request frontier cannot simply store arbitrary
+request-plus-handler closures in `State`. This is not proof that routing needs a
+language extension: data requests with stable route IDs and a separate callable
+registry are an alternative to assess. Do not introduce callback equality as
+request identity.
+
+The current async HTTP client provides bounded GET operations, does not follow
+redirects, and uses fixed diagnostic-request headers. Inventory the requirements
+for redirects, configurable user-agent/headers, URL resolution and encoding as
+library/transport work rather than treating every missing feature as a language
+defect. The review used the
+[development specification](https://github.com/sproates/panackelty/blob/d5bbd969a344b42727a921492a9ed6766fd80709/docs/reference/SPEC.md)
+and [async HTTP client](https://github.com/sproates/panackelty/blob/d5bbd969a344b42727a921492a9ed6766fd80709/packages/http/src/client_async.panack).
+
+Conversely, current callable types, explicit function references, async closures,
+captured State and generic inference provide useful foundations. Keep these
+existing capabilities in the feasibility assessment. A supporting workstream
+should supply demonstrated missing operations without forcing a worse public
+crawler API; its exact primitives and independent tracking follow the probes.
+
+### Proposed behavioural resolutions for discussion
+
+- Bound pending requests, completed responses, active handlers, retries,
+  deduplication state, diagnostics and item buffering, with byte as well as count
+  considerations. On frontier exhaustion, consider an explicit limit/admission
+  outcome and inspectable partial report. A bounded disk-backed frontier still
+  requires a defined full-capacity outcome.
+- Let successful `emit` mean acknowledgement by the configured sink under its
+  documented contract, with durability a separate sink-specific guarantee.
+  Retain prior acknowledged items and admitted requests after a later handler
+  failure. Define final sink flushing and per-handler order; concurrent pages
+  need not have a default global output order. Determine timeout behaviour for
+  stalled sinks and how pending operations unblock on stop.
+- Prefer an immutable page snapshot that may outlive the callback, with parsed
+  documents/elements safely retaining backing data. Give emission/scheduling
+  capabilities a defined invocation or run lifetime, with predictable failure
+  for expired aliases. Current closure/resource rules must be checked against
+  the chosen representation; they do not automatically allow a new capability
+  to be captured or shared.
+- Keep a simple `follow(address)` convenience operation alongside a structured
+  request route for explicit handler and context. Specify when two processing
+  requests may share a fetch and when request properties prevent reuse. Require
+  compatible item types within a run; a user-defined enum can represent different
+  item kinds without dynamic output typing.
+- Establish the effective HTML base consistently or make document-derived base
+  resolution explicit. Fetching the same link must not change merely because
+  application code happened to call `page.html()` first.
+
+These resolutions are recommendations to discuss and test, not silently accepted
+changes to the proposed API. The owner authorised necessary supporting work,
+not a particular scheduler, queue, expanded State payload contract or delivery
+guarantee.
+
+Next crawler decisions: settle admission/progress and delivery/retry contracts,
+then ownership/stopping and request identity, followed by a complete two-handler
+example and capability probes. Parsing/recovery, diagnostic access, tree/encoding
+and options design can proceed alongside those decisions. Design acceptance requires these
 contracts, comparative scenarios, evidence-backed capability gaps and a reviewable
 implementation sequence, with unresolved matters explicitly dispositioned.
 

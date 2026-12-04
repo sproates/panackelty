@@ -247,6 +247,15 @@ genuine Panackelty language or library gaps. Exact API spellings and delivery
 boundaries remain under design; implementation has not started. Release
 allocation is unagreed and alpha.17 scope is unchanged.
 
+The owner accepted package names `html` and `crawl`. The current handler proposal
+passes a page and typed output interface to one async function, which can emit
+items and schedule follow-up requests. Callback registration, dependency direction
+and outstanding scheduling/error/lifetime contracts are now recorded. Design
+review supports the architecture; admission progress, item delivery/retries,
+stopping and request identity need explicit decisions and capability probes.
+The owner permits supporting scheduler/queue work where evidence establishes
+the need. No particular concurrency primitive has been selected.
+
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
 comparative acceptance 10. Accepted contribution is **0/100**: active design

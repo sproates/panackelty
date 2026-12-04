@@ -603,6 +603,76 @@ The review found no architectural contradiction. It is design evidence only;
 runtime acceptance probes remain outstanding. Storage choice, full-frontier
 draining, resumption and a reserved flush interval remain optional policies.
 
+### Proposed delivery and retry contract
+
+This proposal develops the earlier review recommendation. It is not an approved
+API or an implemented guarantee. The aim is to recover from eligible fetch
+failures without silently repeating extraction or external writes.
+
+#### Item acknowledgement and finalisation
+
+`await output.emit(item)` succeeds when the configured sink acknowledges that
+item under its documented contract. Merely placing the item in the crawler's
+internal queue is not sufficient. A buffered sink may acknowledge acceptance
+before durable storage; its documentation must say so and explain what successful
+finalisation adds. Keep item acknowledgement and run-level sink finalisation
+separate in the report. A successful handler does not imply successful output
+finalisation, and successful finalisation does not make a limited crawl complete.
+
+For sequential emissions in one handler, preserve submission order to the sink.
+Do not promise a global order across concurrent handlers or external commit order
+from a sink that processes items concurrently. Any stronger ordering guarantee
+belongs to the sink contract. The framework owns pending delivery until its
+outcome is known or recorded as uncertain; cancellation of the emitting caller
+must not erase that accounting.
+
+Distinguish items rejected before sink submission, acknowledged items, definite
+sink failures with no write, and submissions whose external effect is unknown.
+A timeout or lost acknowledgement can mean the write succeeded but its response
+was lost. Do not automatically replay such items or classify them as unwritten.
+The default framework performs no automatic item replay. A sink may offer an
+explicit idempotent retry contract, using stable application keys where needed;
+that is additional sink behaviour, not an exactly-once crawler guarantee.
+
+#### Retry boundaries
+
+| Operation | Proposed default |
+| --- | --- |
+| Fetch before handler invocation | Permit bounded retries of eligible transient failures for supported safe request methods. Apply explicit attempt/time budgets, backoff and per-origin scheduling on every attempt. |
+| HTTP response | Retry only statuses selected by the configured policy, respecting applicable server retry delays within the remaining budget. Other responses proceed through the response/error contract. |
+| Parsing, selection or application handler | Do not automatically retry. Report the failure and retain already acknowledged items and admitted discoveries. |
+| Item submission | Do not replay automatically, including after uncertain acknowledgement. A configured sink can provide a stronger, explicit contract. |
+| Cooperative stop | Start no further fetch attempts, including retries or redirect targets. Account for delayed retry work as interrupted. |
+
+The first fetch counts towards the attempt budget. Bound elapsed retry time as
+well as attempt count, including waiting/backoff; do not create an unbounded retry
+queue. The exact retryable conditions, status set and numeric defaults remain
+configuration decisions. Do not silently extend this policy to mutating HTTP
+methods. Redirect limits are separate from retry counts, but both consume the
+request's overall time/resource budget and obey the stop boundary.
+
+For this default, invoke a processing handler only after its bounded response is
+available, and at most once per committed processing request within a run.
+Requests with deliberately distinct processing identities may still share a
+fetch or invoke the same handler separately. Streaming response processing, if
+introduced later, needs its own retry boundary once application-visible data has
+been consumed. Persistence/resumption must not be assumed to preserve this
+invocation guarantee without a separate recovery contract.
+
+For example, a handler emits article A and schedules page B, then fails while
+extracting article C. Article A retains its acknowledged status, page B remains
+admitted under the run's normal policies, and the handler failure is reported.
+The engine does not rerun that handler and risk emitting A twice. Whether an
+ordinary handler failure stops the entire run is a separate error-policy decision;
+it does not roll back those prior effects.
+
+Acceptance probes must cover a transient fetch failure followed by success with
+one handler invocation, retry exhaustion, stop during backoff, partial handler
+effects, an external write followed by a lost acknowledgement, caller cancellation
+during emission, and finalisation failure after item acknowledgement. Check both
+reported outcomes and actual attempts/writes. No implementation evidence is
+claimed by this proposal.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

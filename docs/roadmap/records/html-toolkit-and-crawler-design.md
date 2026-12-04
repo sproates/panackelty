@@ -490,6 +490,51 @@ bounded operation through normal bursts, with truthful outcomes when configured
 hard limits are reached. Supporting scheduler/queue work remains available where
 the required progress and resource contracts establish a need.
 
+#### Proposed default for pressure and cooperative stopping
+
+The following makes the next decision concrete; it remains a proposal for owner
+discussion, not an implemented or approved contract.
+
+Use a bounded retained-work frontier separately from the small queue used to
+dispatch fetches. Filling the dispatch queue delays dispatch, not admission into
+available frontier capacity. Admission must still coordinate with the owner
+without relying on descendants completing. This is a capacity model, not a choice
+of in-memory versus disk storage or a scheduler API. A memory-only frontier is a
+valid first implementation if its retained-work and control bounds can be met.
+
+For genuine frontier exhaustion, the recommended default is to close admission
+and stop starting page fetches, while allowing already running operations to
+finish within a configured drain deadline:
+
+| Work at the stop boundary | Proposed treatment |
+| --- | --- |
+| New discoveries | Reject further admission with the latched stop reason; catching that error cannot clear the run's limited status. |
+| Admitted requests whose fetch has not started | Account for them as not processed because the run stopped. Do not silently drop them or imply that they will resume later. |
+| In-flight fetches and completed responses | Allow their handlers to run within already reserved capacity and the drain deadline. Continue enforcing policy and response-size limits. |
+| Active handlers | Allow item emission, but reject further discovery. Ordinary handler control flow decides whether it continues after a rejected `follow`. |
+| Pending item delivery | Continue sink acknowledgement and final flush within the deadline; preserve earlier acknowledgements. |
+| Deadline expiry | Stop remaining work using the selected cancellation mechanism and report unfinished work and uncertain writes. Do not claim successful delivery for unacknowledged output. |
+
+This finishes work already in motion without fetching the entire admitted
+frontier. Draining all admitted pages could substantially delay stopping and
+produce many more rejected discoveries. It may be an optional policy later;
+it is not the proposed default. An explicit cooperative user stop can use the
+same drain mechanics with a distinct report reason. Intentional page/depth limits
+remain separate scope/budget policies, not automatically this failure path.
+
+A sink failure requires different treatment: stop producing further items,
+unblock pending emissions with failure, and stop page work cooperatively. A failed
+sink cannot be assumed to drain successfully. Terminal cancellation of the owner
+still cannot promise a returned report. The drain deadline requires actual
+runtime cancellation and supervision capabilities; arbitrary non-cooperating
+handler code cannot be promised a bounded shutdown without that support.
+
+Before acceptance, demonstrate both a successful crawl through a repeatedly full
+dispatch queue and a hard-limit stop with active fetches, handlers and a slow sink.
+Reconcile all admitted requests and acknowledged items in the final accounting,
+including races at the stop boundary. Define report fields, timeout defaults and
+cancellation capabilities when these behavioural choices are settled.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

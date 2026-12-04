@@ -84,3 +84,6 @@ and its typed emission/follow-up interface have received design review, which
 supports the architecture. Bounded scheduling, errors, delivery semantics and
 handle lifetimes remain open. Supporting scheduler/queue work is permitted where
 needed; concrete requirements and capability probes must determine its scope.
+An admission/backpressure proposal now defines queued/skipped outcomes, explicit
+frontier limits and independent sink progress for discussion. No implementation
+or design-acceptance credit is added by this proposal.

@@ -336,6 +336,97 @@ These are review obligations. No deadlock solution, streaming/generator feature,
 transactional output guarantee or arbitrary callback-type conversion has been
 selected by recording the sketch.
 
+### Admission and backpressure proposal, 4 December 2026
+
+This is the next concrete proposal following architectural review, not an
+owner-approved contract or a verified scheduler implementation. Distinguish
+**discovering more work** from **delivering already produced output**.
+
+#### Request admission: decide without waiting for descendants
+
+`follow` submits a request to the crawl owner. It may suspend briefly for owner
+coordination, but must not wait for a handler slot, a fetched response, descendant
+processing, a rate-limit delay or space released by another page handler. The
+owner's admission service must continue while handlers are suspended.
+
+Proposed result: `Result[FollowOutcome, crawl.Error]`, where a successful outcome
+distinguishes queued work from an expected skip such as a duplicate or a known
+scope/policy exclusion. The existing statement form with `or return` may discard
+that outcome; callers interested in it can bind and inspect it. Successful
+admission does not promise a successful fetch or handler invocation. A queued
+request may still be rejected by later policy checks, fail or be cancelled;
+those outcomes remain visible in the crawl report.
+
+The owner serialises or atomically coordinates deduplication and resource
+reservation. Do not mark a new processing request as queued before reserving
+its capacity, and do not mark a failed admission as successfully visited.
+Duplicate requests can avoid allocating another fetch while still recording
+the referring link within the report's own limits. Fetch and processing identity
+remain separate design decisions.
+
+If admitting new work would exceed the hard frontier budget, return an explicit
+limit failure instead of waiting for downstream capacity. Proposed default:
+close further admission and end with an inspectable, incomplete/limited report;
+do not present a successful complete crawl even if application code catches the
+local error. Precisely which already-admitted work drains versus stops belongs
+to the cooperative stopping contract. Intentional page/depth budgets and
+unexpected frontier exhaustion should have distinct reasons in that report.
+
+A configurable disk-backed frontier could absorb bursts beyond an in-memory
+threshold. It still needs bounded storage, bounded pending writes and an explicit
+hard-limit outcome; it is not an unlimited escape hatch. Storage latency must
+not reintroduce a dependency on occupied handler slots. Whether spilling is
+part of the initial implementation remains open. Any finite design must expose
+what happens when discovered work exceeds available capacity.
+
+Unknown policy decisions, such as a robots policy not yet fetched, become bounded
+pending work owned by the engine rather than blocking a handler on a future fetch.
+Admission must not bypass that policy. Define and bound the control requests
+needed to resolve policy without starving them behind ordinary page requests.
+
+#### Item delivery: wait for an independently progressing sink
+
+`emit` may wait for bounded item capacity and sink acknowledgement. The sink runs
+independently of page-handler slots, so freeing an item buffer must not require a
+handler to finish. When output is slow, backpressure propagates through bounded
+response buffers to new fetch dispatch. Already completed or in-flight responses
+still need reserved byte capacity; stopping new dispatch alone is not a bound.
+
+Proposed success means acknowledgement under the configured sink's delivery
+contract, not universal durability or exactly-once processing. Define how item
+size is accounted for, rejection of oversized items, maximum pending item count
+and bytes, acknowledgement timeout policy, and how failure/stop unblocks waiting
+handlers. A sink that itself waits for the crawl to complete can create a cycle;
+sink extensions must obey an explicit progress contract.
+
+#### Concrete progress case and capability probe
+
+Suppose two handler slots are occupied and the request frontier is full. Both
+handlers discover another link. A capacity-waiting `follow` would suspend both;
+even separate fetching can eventually block on a full completed-response queue.
+Under this proposal, owner admission returns a limit outcome and initiates the
+defined stop path. Neither handler waits for a descendant to release capacity.
+This establishes the intended contract, not proof of an implementation.
+
+Probe the same case with a slow sink, a blocked transport and a stop request.
+The implementation must demonstrate:
+
+1. Fair progress for admission/stop supervision independently of handler slots.
+2. Concurrent, independently progressing fetch and sink operations.
+3. Count/byte reservations across requests, responses, items and diagnostic state,
+   including work currently in flight and suspended submitters.
+4. Exactly one observable outcome per submission and predictable failure for
+   late submissions after admission closes.
+5. Unblocking and completion rules for cooperative stopping, distinct from
+   terminal cancellation of the owner task.
+
+These are requirements for the supporting concurrency investigation. General
+task spawning, cancellation scopes, queues/channels, a specialised engine or
+reuse of existing runtime machinery are implementation options to compare;
+none is selected by this proposal. The next discussion should agree the
+admission/limit policy, then the delivery/retry and stopping contracts, before
+selecting the supporting scheduler work.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

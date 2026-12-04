@@ -255,6 +255,10 @@ review supports the architecture; admission progress, item delivery/retries,
 stopping and request identity need explicit decisions and capability probes.
 The owner permits supporting scheduler/queue work where evidence establishes
 the need. No particular concurrency primitive has been selected.
+The next proposal separates finite request admission from sink backpressure:
+queued/skipped outcomes, explicit frontier-limit reporting and independently
+progressing output. It remains under discussion, with concrete progress probes
+defined before selecting supporting scheduler work.
 
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and

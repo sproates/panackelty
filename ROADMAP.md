@@ -228,7 +228,33 @@ PR #779 published the syntax design and closed RM#129/GI#274's assessment.
 Identifiers RM#174–RM#180 are already allocated on the integration branch;
 this main-branch planning record preserves those reservations.
 
-**Next available roadmap identifier: RM#191.**
+<a id="rm-191"></a>
+
+## HTML toolkit and crawling framework
+
+**RM#191: HTML toolkit and crawling framework. In progress, design phase,
+started 4 December 2026.** Tracked by
+[GI#789: HTML toolkit and crawling framework](https://github.com/sproates/panackelty/issues/789).
+The owner selected this as active work, with a quality ambition favourably
+comparable to Beautiful Soup for document work and Scrapy for crawling and
+extraction. A link checker is a first application, not the limit of the scope.
+
+The [current design draft](docs/roadmap/records/html-toolkit-and-crawler-design.md)
+records permissive-by-default parsing with strict configuration, immutable
+documents, tag/selector queries, extraction, crawler responsibilities, comparative
+acceptance and open decisions. Real implementation should expose and address
+genuine Panackelty language or library gaps. Exact API spellings and delivery
+boundaries remain under design; implementation has not started. Release
+allocation is unagreed and alpha.17 scope is unchanged.
+
+The provisional scope baseline is design/probes 10, parsing/model 25,
+queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
+comparative acceptance 10. Accepted contribution is **0/100**: active design
+does not yet constitute an accepted specification or implemented functionality.
+Next: settle parsing/recovery and diagnostic access, then refine the tree,
+configuration, selectors and crawler through complete examples.
+
+**Next available roadmap identifier: RM#192.**
 
 ## Example inventory preflight — 2026-10-20
 

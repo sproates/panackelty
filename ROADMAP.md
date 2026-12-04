@@ -259,6 +259,10 @@ The next proposal separates finite request admission from sink backpressure:
 queued/skipped outcomes, explicit frontier-limit reporting and independently
 progressing output. It remains under discussion, with concrete progress probes
 defined before selecting supporting scheduler work.
+Admission review requires normal queue pressure to complete successfully within
+the total budget, distinct from hard-limit stopping. Commitment/cancellation
+accounting, reserved control capacity and the stop/drain policy remain acceptance
+gates; no overflow policy or storage implementation is approved yet.
 
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and

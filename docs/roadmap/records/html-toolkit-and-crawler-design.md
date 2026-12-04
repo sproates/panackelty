@@ -344,10 +344,19 @@ owner-approved contract or a verified scheduler implementation. Distinguish
 
 #### Request admission: decide without waiting for descendants
 
-`follow` submits a request to the crawl owner. It may suspend briefly for owner
-coordination, but must not wait for a handler slot, a fetched response, descendant
-processing, a rate-limit delay or space released by another page handler. The
-owner's admission service must continue while handlers are suspended.
+`follow` submits a request to the crawl owner. Its acknowledgement concerns
+admission, not completion of descendant processing. An admission wait must not
+form a dependency cycle through occupied handler slots, response buffers, the
+sink or control work. The owner's admission and stop services must continue
+while handlers are suspended.
+
+Immediate admission, independently progressing storage and a bounded hand-off
+that releases execution capacity are mechanisms to investigate. A safe mechanism
+may suspend a caller, provided retained continuations/payloads are accounted for,
+the resources needed for progress remain available, and failure/stopping has a
+defined outcome. Do not substitute an unmeasurable promise to suspend only
+"briefly" or create unlimited suspended handlers. Select the mechanism through
+successful-pressure probes as well as hard-limit probes.
 
 Proposed result: `Result[FollowOutcome, crawl.Error]`, where a successful outcome
 distinguishes queued work from an expected skip such as a duplicate or a known
@@ -360,17 +369,37 @@ those outcomes remain visible in the crawl report.
 The owner serialises or atomically coordinates deduplication and resource
 reservation. Do not mark a new processing request as queued before reserving
 its capacity, and do not mark a failed admission as successfully visited.
+Define one admission commitment point, coordinated with the point at which
+stopping closes admission. A committed request remains accounted for even if
+its caller is cancelled before receiving acknowledgement. Deliver at most one
+admission result to a surviving caller; do not promise that a terminally cancelled
+caller can observe a result. Admission commitment and eventual fetch/processing
+outcome are separate facts. Decide how bounded reports expose these facts;
+durable per-request history is not assumed.
 Duplicate requests can avoid allocating another fetch while still recording
 the referring link within the report's own limits. Fetch and processing identity
 remain separate design decisions.
 
-If admitting new work would exceed the hard frontier budget, return an explicit
+Distinguish a ready/work queue, an in-memory storage threshold, and the total
+configured admission/retained-work budget. A full working queue or temporarily
+busy spool writer is ordinary pressure and must use the chosen flow-control
+mechanism, not automatically terminate the run. Memory-only configurations are
+valid, but must distinguish their working-queue limits from their total budget.
+
+If admitting new work would exceed the total hard frontier budget, return an explicit
 limit failure instead of waiting for downstream capacity. Proposed default:
 close further admission and end with an inspectable, incomplete/limited report;
 do not present a successful complete crawl even if application code catches the
 local error. Precisely which already-admitted work drains versus stops belongs
 to the cooperative stopping contract. Intentional page/depth budgets and
 unexpected frontier exhaustion should have distinct reasons in that report.
+This default remains awaiting agreement. A bounded cooperative drain is the
+recommended next policy to examine; closing discovery must not implicitly abort
+the sink or discard prior output. Specify separately whether active handlers
+may still emit, whether admitted pages continue fetching, what happens to queued
+requests, and how final output acknowledgement/flush finishes under each stop
+reason. Persistent resumption or best-effort continuation after rejecting work
+are optional policies, not prerequisites for correctness.
 
 A configurable disk-backed frontier could absorb bursts beyond an in-memory
 threshold. It still needs bounded storage, bounded pending writes and an explicit
@@ -383,6 +412,9 @@ Unknown policy decisions, such as a robots policy not yet fetched, become bounde
 pending work owned by the engine rather than blocking a handler on a future fetch.
 Admission must not bypass that policy. Define and bound the control requests
 needed to resolve policy without starving them behind ordinary page requests.
+Reserve finite control capacity for admission, stopping, policy requests and
+error reporting that ordinary page work cannot consume completely. Control
+capacity is itself bounded; an unlimited high-priority queue is not a solution.
 
 #### Item delivery: wait for an independently progressing sink
 
@@ -399,24 +431,38 @@ and bytes, acknowledgement timeout policy, and how failure/stop unblocks waiting
 handlers. A sink that itself waits for the crawl to complete can create a cycle;
 sink extensions must obey an explicit progress contract.
 
+These bounds concern framework-owned resources. They are not a total process
+memory guarantee for arbitrary allocations made or retained by application
+handlers. Account conservatively for retained documents, request context, generic
+item backing data, decompressed bodies and other transformed data; distinguish
+input/serialized size from retained memory. Document exclusions and any stronger
+runtime-level bounds separately.
+
 #### Concrete progress case and capability probe
 
-Suppose two handler slots are occupied and the request frontier is full. Both
-handlers discover another link. A capacity-waiting `follow` would suspend both;
-even separate fetching can eventually block on a full completed-response queue.
-Under this proposal, owner admission returns a limit outcome and initiates the
-defined stop path. Neither handler waits for a descendant to release capacity.
-This establishes the intended contract, not proof of an implementation.
+Use two distinct cases. First, a finite crawl that fits the configured total
+budget repeatedly fills a small working queue. It must complete without lost
+requests using the chosen flow-control mechanism. Stopping merely because the
+working queue fills does not pass this case. Repeat with slow output, constrained
+response capacity, high fan-out from one page and concurrent discoveries of the
+same destination, checking that duplicates do not consume duplicate reservations.
 
-Probe the same case with a slow sink, a blocked transport and a stop request.
-The implementation must demonstrate:
+Second, deliberately exhaust the total configured admission budget while handler
+slots are occupied. The proposed hard-limit policy must produce an inspectable
+limited outcome without hidden buffering or indefinite waits. Add a stop request
+while submissions, sink acknowledgements and robots/control requests are pending,
+and exercise a blocked or failing transport. This tests the proposed contract;
+no implementation has yet demonstrated it.
+
+The implementation must also demonstrate:
 
 1. Fair progress for admission/stop supervision independently of handler slots.
 2. Concurrent, independently progressing fetch and sink operations.
 3. Count/byte reservations across requests, responses, items and diagnostic state,
    including work currently in flight and suspended submitters.
-4. Exactly one observable outcome per submission and predictable failure for
-   late submissions after admission closes.
+4. One admission commitment decision per submission, at most one acknowledgement
+   to a surviving caller, accounting for interrupted acknowledgements, and
+   predictable rejection after admission closes.
 5. Unblocking and completion rules for cooperative stopping, distinct from
    terminal cancellation of the owner task.
 
@@ -426,6 +472,23 @@ reuse of existing runtime machinery are implementation options to compare;
 none is selected by this proposal. The next discussion should agree the
 admission/limit policy, then the delivery/retry and stopping contracts, before
 selecting the supporting scheduler work.
+
+#### Admission review disposition, 4 December 2026
+
+Review of checkpoint `f53a3d0e` supports separating request admission from item
+backpressure, but does not approve the overload/default-stop policy yet. The
+review was read-only, with no implementation tests. Its necessary refinements
+are incorporated above: separate capacity classes, an acyclic-wait invariant
+rather than a blanket ban on safe waiting, successful-pressure probes, precise
+commitment/cancellation accounting, scoped resource guarantees and reserved
+control capacity. It also requires stop/drain semantics before acceptance.
+
+Stopping at a genuine hard limit remains a proposed policy, not an agreed
+response to normal queue pressure. Disk spilling, persistent resumption and
+best-effort continuation are optional design choices. The goal is successful
+bounded operation through normal bursts, with truthful outcomes when configured
+hard limits are reached. Supporting scheduler/queue work remains available where
+the required progress and resource contracts establish a need.
 
 ### Wider crawler requirements
 

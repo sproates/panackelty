@@ -87,3 +87,6 @@ needed; concrete requirements and capability probes must determine its scope.
 An admission/backpressure proposal now defines queued/skipped outcomes, explicit
 frontier limits and independent sink progress for discussion. No implementation
 or design-acceptance credit is added by this proposal.
+The admission review distinguishes temporary working-queue pressure from genuine
+hard limits and requires successful-pressure probes. The default stop/drain
+policy is still awaiting agreement.

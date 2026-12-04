@@ -729,6 +729,77 @@ HTTP-status retries is the proposed default, pending design acceptance. Stronger
 ordering, idempotent sink retries and persistence/resumption remain optional.
 This review supplies no runtime evidence; the acceptance probes remain required.
 
+### Proposed request identity and routing
+
+This proposal separates three things which a single seen-URL set cannot express:
+
+| Identity | Purpose |
+| --- | --- |
+| Fetch key | Identify compatible network work that may share a bounded response. |
+| Processing key | Identify one requested application of a handler to a resource. |
+| Discovery edge | Record where a link was found, including its original address and fragment, even when fetching or processing is skipped as a duplicate. |
+
+For the initial GET-oriented design, a fetch key includes the resolved URL without
+its fragment and all request properties that can change the response, including
+headers and session/credential scope. Sharing also requires compatible transport,
+redirect and retry policies. Do not share merely because two URLs are equal.
+Prefer conservative missed sharing to reusing a response across incompatible
+requests. Sensitive key material must not appear in diagnostics.
+
+Use the URL library's explicitly defined normalisation rules, with tests for
+equivalence and distinction. Do not sort query parameters, remove trailing
+slashes or conflate differently escaped paths as an incidental optimisation.
+Redirects record the relationship between the requested and final addresses;
+they do not automatically establish a permanent deduplication alias. Response
+reuse is bounded run-local behaviour, not an implicit HTTP cache. Define its
+lifetime and eviction separately from the run's processing-deduplication ledger.
+
+A processing key combines fetch identity, a registered handler route and an
+explicit application context key. The simple `follow(address)` form keeps the
+current route and context. Empty context is the default for the simple
+single-handler crawl. Applications that deliberately process the same resource
+for different purposes supply different context keys; repeated discovery with
+the same key produces a visible duplicate outcome.
+
+Context is typed immutable application data, not a closure identity or a hidden
+mutable object. The application supplies its context key when context is present;
+do not infer equality by serialising arbitrary records or comparing callbacks.
+Reusing a key promises equivalent processing intent. A duplicate does not replace
+the context already committed to that processing request. Context payloads and
+keys count towards admission bounds. Exact generic signatures and support for
+routes with different context types need an authoring/capability probe.
+
+Routes are explicit registered references to handlers. The public API should let
+the application pass a typed route handle, while an internal registry can map
+stable run-local route IDs to callbacks. This is explicit registration, not
+invoking functions by their string names. A two-handler example should show a
+listing route following links through a detail route, with typed detail context
+and a compatible item type. The exact registration spelling remains open.
+
+Relative-address resolution must not depend on whether `page.html()` happened
+to run first. Proposed simple default: `follow(address)` resolves against the
+final response URL. Document-derived HTML base handling is explicit through a
+document link-resolution operation, whose result can then be followed. That
+operation must specify HTML base selection and invalid-base fallback; it does
+not silently change the crawl context. Scope and policy checks apply to the
+resolved target, including redirect targets. The original link and fragment
+remain available for link-checking even though fragments do not identify distinct
+network fetches. Fragment-specific application processing requires a distinct
+context key when desired.
+
+Bound processing keys and discovery details as well as fetch storage. Do not
+silently evict deduplication keys and invoke an already processed key again;
+ledger exhaustion must follow an explicit resource-limit policy. Discovery
+details may be truncated with counters and a visible truncation flag, without
+changing request admission or pretending the report contains every link.
+
+Acceptance cases include one URL routed to two handlers, two context keys sharing
+a compatible fetch, duplicate discovery under one processing key, incompatible
+headers/session or retry policies, redirect aliases, fragments, explicit HTML
+base resolution before and after parsing, response eviction with retained
+processing identity, and bounded ledger/report exhaustion. These are design
+requirements, not implemented capabilities or agreed API spellings.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

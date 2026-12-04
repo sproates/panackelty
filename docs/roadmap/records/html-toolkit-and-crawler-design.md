@@ -504,7 +504,16 @@ valid first implementation if its retained-work and control bounds can be met.
 
 For genuine frontier exhaustion, the recommended default is to close admission
 and stop starting page fetches, while allowing already running operations to
-finish within a configured drain deadline:
+finish within a configured drain deadline.
+
+The owner atomically closes admission and page-fetch dispatch at one stop
+boundary. A request waiting in either the frontier or dispatch queue is unstarted;
+moving it between internal queues does not make it eligible to drain. Only
+network attempts already dispatched may finish. Do not start retries, delayed
+attempts or redirect-target fetches after the boundary; report any unfinished
+chain as stopped. Necessary control/cleanup operations and sink writes are
+separate from page-fetch dispatch. This guarantee covers engine-managed fetches,
+not arbitrary I/O initiated by application code.
 
 | Work at the stop boundary | Proposed treatment |
 | --- | --- |
@@ -512,7 +521,7 @@ finish within a configured drain deadline:
 | Admitted requests whose fetch has not started | Account for them as not processed because the run stopped. Do not silently drop them or imply that they will resume later. |
 | In-flight fetches and completed responses | Allow their handlers to run within already reserved capacity and the drain deadline. Continue enforcing policy and response-size limits. |
 | Active handlers | Allow item emission, but reject further discovery. Ordinary handler control flow decides whether it continues after a rejected `follow`. |
-| Pending item delivery | Continue sink acknowledgement and final flush within the deadline; preserve earlier acknowledgements. |
+| Pending item delivery | Continue acknowledgement; finalise the sink only after all eligible producers finish or are cancelled and item submission is closed. Preserve earlier acknowledgements under the sink's contract. |
 | Deadline expiry | Stop remaining work using the selected cancellation mechanism and report unfinished work and uncertain writes. Do not claim successful delivery for unacknowledged output. |
 
 This finishes work already in motion without fetching the entire admitted
@@ -522,18 +531,77 @@ it is not the proposed default. An explicit cooperative user stop can use the
 same drain mechanics with a distinct report reason. Intentional page/depth limits
 remain separate scope/budget policies, not automatically this failure path.
 
+Use one absolute drain deadline measured from the stop boundary. Starting a
+handler or beginning sink finalisation does not restart it; earlier operation
+deadlines still apply. Finish or cancel every eligible output producer, close
+item submission, complete pending acknowledgements and finalise the sink, then
+return the report. An empty item queue alone does not establish that producers
+have finished. At deadline expiry, revoke further submissions so late producers
+cannot reopen output, and report any unfinished finalisation or uncertain writes.
+A reserved flush interval is an optional future policy, not assumed here.
+
 A sink failure requires different treatment: stop producing further items,
 unblock pending emissions with failure, and stop page work cooperatively. A failed
-sink cannot be assumed to drain successfully. Terminal cancellation of the owner
+sink cannot be assumed to drain successfully. This failure path takes precedence
+even when draining has already begun for another reason. Keep the initial stop
+reason, drain completion/timeout and output acknowledgement/finalisation outcome
+as separate report facts. A latched frontier limit must not hide a later sink
+failure. Earlier acknowledgements are not proof of durability if final flush
+fails; their meaning remains the sink's stated contract.
+
+Terminal cancellation of the owner
 still cannot promise a returned report. The drain deadline requires actual
 runtime cancellation and supervision capabilities; arbitrary non-cooperating
 handler code cannot be promised a bounded shutdown without that support.
+The capability probe must show that the surviving owner can stop child work,
+unblock emissions, revoke late submissions and reconcile accounting without
+requiring children to return normally. Document operations or cleanup that cannot
+be interrupted promptly; the deadline is not an unconditional wall-clock promise.
+Logical cancellation cannot resolve an uncertain external write.
+
+Every committed processing request needs one disjoint final status: successfully
+processed, application failure, excluded by later policy, or interrupted by
+stopping. Keep network-attempt counts separate from processing requests and item
+delivery: retries and shared fetches prevent those counts being interchangeable.
+A handler propagating the admission-closed error is interrupted by stopping,
+not counted as an extraction defect. Bounded aggregate accounting is required;
+per-request details may be truncated explicitly rather than retained without limit.
+
+Allowing a handler to finish does not force it to continue. For example,
+`await output.follow(address) or return` exits on closed admission, so extraction
+after that statement does not run. A handler wishing to finish the current page
+can explicitly recover from that outcome:
+
+```text
+match await output.follow(address) {
+  Ok(outcome) => (),
+  Error(AdmissionClosed(reason)) => (),
+  Error(problem) => return Error(problem)
+}
+
+await output.emit({ title: heading.text() }) or return
+```
+
+This is an API design sketch, not executable library code: `AdmissionClosed` is
+a proposed distinguishable error variant, with spelling and qualification still
+to settle. It covers the submission that initiates closure as well as later
+submissions rejected because admission is closed. Other errors still propagate,
+and emission can still fail or be interrupted by the drain deadline. Recovering
+locally does not clear the run's stop reason or make an incomplete crawl complete.
 
 Before acceptance, demonstrate both a successful crawl through a repeatedly full
 dispatch queue and a hard-limit stop with active fetches, handlers and a slow sink.
 Reconcile all admitted requests and acknowledged items in the final accounting,
 including races at the stop boundary. Define report fields, timeout defaults and
 cancellation capabilities when these behavioural choices are settled.
+
+Review of checkpoint `6c2a2119` recommends this default subject to the
+clarifications incorporated here: atomic dispatch cut-off, producer completion
+before sink finalisation, one drain deadline, subsequent failure reporting,
+separate accounting, explicit handler recovery and verified cancellation limits.
+The review found no architectural contradiction. It is design evidence only;
+runtime acceptance probes remain outstanding. Storage choice, full-frontier
+draining, resumption and a reserved flush interval remain optional policies.
 
 ### Wider crawler requirements
 

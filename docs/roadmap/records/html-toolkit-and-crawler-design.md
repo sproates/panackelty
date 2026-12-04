@@ -560,8 +560,11 @@ be interrupted promptly; the deadline is not an unconditional wall-clock promise
 Logical cancellation cannot resolve an uncertain external write.
 
 Every committed processing request needs one disjoint final status: successfully
-processed, application failure, excluded by later policy, or interrupted by
-stopping. Keep network-attempt counts separate from processing requests and item
+processed, fetch failed, application failure, excluded by later policy, or
+interrupted by stopping. Fetch failure includes distinct reasons for transport
+failure and exhausted HTTP-status retries; neither requires a handler to have
+run. Interruption by stopping remains distinct from retry exhaustion. Keep
+network-attempt counts separate from processing requests and item
 delivery: retries and shared fetches prevent those counts being interchangeable.
 A handler propagating the admission-closed error is interrupted by stopping,
 not counted as an extraction defect. Bounded aggregate accounting is required;
@@ -619,12 +622,29 @@ finalisation adds. Keep item acknowledgement and run-level sink finalisation
 separate in the report. A successful handler does not imply successful output
 finalisation, and successful finalisation does not make a limited crawl complete.
 
+Buffered sinks must declare and enforce count/byte capacity, propagating pressure
+when full. Acknowledgement cannot release all resource accounting while accepted
+items accumulate without limit: either framework reservations remain until the
+buffered resources are released, or the sink independently enforces its declared
+bound. Include accepted-but-unfinalised data in the resource model. A sink must
+also acknowledge items progressively before run-level finalisation; deferring
+all acknowledgements until finalisation would deadlock handlers awaiting `emit`
+against finalisation waiting for those handlers to finish.
+
 For sequential emissions in one handler, preserve submission order to the sink.
 Do not promise a global order across concurrent handlers or external commit order
 from a sink that processes items concurrently. Any stronger ordering guarantee
 belongs to the sink contract. The framework owns pending delivery until its
 outcome is known or recorded as uncertain; cancellation of the emitting caller
 must not erase that accounting.
+
+Coordinate cancellation against the sink-submission boundary. Cancellation that
+prevents submission establishes that no sink submission occurred. An
+acknowledgement observed by the owner remains acknowledged even if the caller
+never receives success. Submission without a conclusive acknowledgement can have
+an uncertain external effect. Caller cancellation alone establishes neither
+uncertainty nor absence of a write; use the owner's delivery evidence. Keep this
+acknowledgement status separate from durability and finalisation status.
 
 Distinguish items rejected before sink submission, acknowledged items, definite
 sink failures with no write, and submissions whose external effect is unknown.
@@ -639,7 +659,7 @@ that is additional sink behaviour, not an exactly-once crawler guarantee.
 | Operation | Proposed default |
 | --- | --- |
 | Fetch before handler invocation | Permit bounded retries of eligible transient failures for supported safe request methods. Apply explicit attempt/time budgets, backoff and per-origin scheduling on every attempt. |
-| HTTP response | Retry only statuses selected by the configured policy, respecting applicable server retry delays within the remaining budget. Other responses proceed through the response/error contract. |
+| HTTP response | Retry only statuses selected by the configured policy, respecting applicable server retry delays within the remaining budget. Exhaustion produces a fetch failure by default; other responses proceed through the response/error contract. |
 | Parsing, selection or application handler | Do not automatically retry. Report the failure and retain already acknowledged items and admitted discoveries. |
 | Item submission | Do not replay automatically, including after uncertain acknowledgement. A configured sink can provide a stronger, explicit contract. |
 | Cooperative stop | Start no further fetch attempts, including retries or redirect targets. Account for delayed retry work as interrupted. |
@@ -649,7 +669,28 @@ well as attempt count, including waiting/backoff; do not create an unbounded ret
 queue. The exact retryable conditions, status set and numeric defaults remain
 configuration decisions. Do not silently extend this policy to mutating HTTP
 methods. Redirect limits are separate from retry counts, but both consume the
-request's overall time/resource budget and obey the stop boundary.
+fetch job's overall time/resource budget and obey the stop boundary.
+
+A fetch job owns its attempt budget and absolute deadline. Processing requests
+may join an existing job only under compatible fetch policies; joining does not
+reset or extend that job's budget. Requests with incompatible policies remain
+separate unless a documented compatibility rule is introduced. Exact sharing
+keys and compatibility checks remain part of request-identity design. Any
+stricter per-processing-request deadline applies to that consumer without
+extending the shared job or cancelling it for surviving consumers. Once a
+response is published to a handler, the job must not automatically restart and
+replace that response because another consumer subsequently fails.
+
+Proposed exhaustion default: if the last response still meets the configured
+retry condition and no further attempt is permitted, record a fetch failure and
+do not invoke the normal page handler. Retain bounded diagnostic metadata about
+the last status and exhaustion reason, with explicit truncation of any retained
+response detail. This makes exhaustion visible without treating a retryable
+error page as successful extraction input. A caller wanting to process that
+status can explicitly exclude it from the retry policy; a future deliver-last-
+response override would need an explicit contract. If the server's requested
+retry delay exceeds the remaining budget, end the sequence with that reason;
+do not shorten the delay to squeeze in another attempt.
 
 For this default, invoke a processing handler only after its bounded response is
 available, and at most once per committed processing request within a run.
@@ -672,6 +713,21 @@ effects, an external write followed by a lost acknowledgement, caller cancellati
 during emission, and finalisation failure after item acknowledgement. Check both
 reported outcomes and actual attempts/writes. No implementation evidence is
 claimed by this proposal.
+
+Extend these probes with bounded buffered sinks under sustained emission,
+acknowledgements that progress before finalisation, cancellation on both sides
+of submission and owner acknowledgement, shared-fetch joins without budget reset,
+incompatible retry policies, exhausted HTTP responses with no handler invocation,
+and a server retry delay exceeding the remaining budget. Reconcile fetch-failed
+processing requests separately from network attempts and application failures.
+
+Review of checkpoint `b346f6ce` supports the delivery/retry direction. Its required
+clarifications are incorporated above: fetch-failure accounting, bounded buffered
+acknowledgement, shared-fetch budget ownership, evidence-based cancellation
+accounting and an explicit final-response policy. Fetch failure on exhausted
+HTTP-status retries is the proposed default, pending design acceptance. Stronger
+ordering, idempotent sink retries and persistence/resumption remain optional.
+This review supplies no runtime evidence; the acceptance probes remain required.
 
 ### Wider crawler requirements
 

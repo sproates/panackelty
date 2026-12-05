@@ -933,6 +933,44 @@ handling concrete. Include a wrong-context call rejected before admission and
 the same scenario with slow output and stopped discovery. Do not count this
 walkthrough as satisfying that probe or as selecting new language primitives.
 
+### Initial typed-route capability evidence, 5 December 2026
+
+A focused executable probe against source revision `8c9839e4` used the checkout's
+`bin/panack`, reporting `0.1.0-alpha.16`. The bootstrap compiler SHA-256 was
+`987b93428bd3bb92becfa011c376d9379ebe97dc03ba9037b822cfbecd78331e`;
+the local VM SHA-256 was
+`1a172c666bb7a63b49710fc268fc847924a2d9af84b4422fedcea1f94c49f59d`.
+These identify the tested tools; the version label alone does not establish
+equivalence to a published release binary.
+
+The probe used `Route[C]` containing `AsyncFn[C,Str]`, with distinct
+`CatalogueContext` and `ProductContext` records. A listing async closure captured
+a typed detail route and invoked it with product context. A generic helper
+returned a zero-argument async closure capturing the route and its correctly
+typed context; an array of `AsyncFn[Str]` then held pending calls originating
+from both context types. Source execution and saved-bytecode execution both
+produced `food:milk` followed by `drinks:tea`.
+
+Changing the product submission to pass `CatalogueContext` was rejected before
+execution: the compiler reported incompatible context types and identified
+argument 2 as expecting `ProductContext`. The successful probe required an
+explicit final `()` after its main loop to satisfy `async main(): Unit`.
+
+This establishes a useful existing-language foundation: generic typed callback
+records, capture of one such route in another handler, and a common pending-call
+representation without dynamically matching arbitrary context records. It does
+not prove a heterogeneous ID registry, opaque/unforgeable route handles, run
+ownership or expiry enforcement. The common array is local sequential work;
+it is not a shared State queue, scheduler, bounded concurrent frontier or evidence
+that callbacks can be stored in State. No source-level task API is inferred.
+
+Next, compare this closure-backed representation with a data-request/route-ID
+registry using actual storage, ownership and cancellation requirements. Keep
+context data inspectable for admission accounting; hiding it in a callable does
+not remove the need to bound retained data. The complete crawler authoring probe
+still needs item/error types, sink integration, registration freezing and runtime
+lifetime checks. No compiler or runtime change was made for this probe.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

@@ -1,3 +1,4 @@
+#include "platform.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -6,6 +7,8 @@
 
 #include <assert.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static char *parameters[] = {"value"};
 static Instruction wait_code[] = {{.op = OP_LOAD, .name = "value"},
@@ -91,6 +94,83 @@ static void supervision_retains_outcomes_and_preserves_the_caller(void)
         assert(value->refs == 1);
     }
     release(value);
+}
+
+static void failure_prevents_further_sibling_dispatch(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *value = value_size(19);
+    for (size_t mode = 0; mode < 4; mode++) {
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        assert(group && !error);
+        size_t target = mode == 0 ? 2 : mode == 1 ? 0 : mode == 2 ? 3 : 1;
+        VMTaskId first = vm_worker_group_add(group, &functions[target], &value,
+                                             mode == 2 ? 1 : UINT64_MAX, &error);
+        VMTaskId sibling = vm_worker_group_add(group, &functions[1], &value, UINT64_MAX, &error);
+        assert(first.slot && sibling.slot);
+        assert(vm_worker_group_expect_completion(group, sibling));
+        assert(vm_worker_group_start(group));
+        if (mode == 1) {
+            /* First LOAD, sibling LOAD, first pending print: sibling RETURN is
+             * still runnable when the error completion arrives. */
+            assert(vm_worker_group_pump(group, 0, 3));
+            VMOperationId operation;
+            Value *input;
+            assert(vm_worker_group_pending(group, first, &operation, &input));
+            assert(vm_worker_group_complete(group, operation, "worker failed"));
+        }
+        assert(vm_worker_group_pump(group, 1, 10000));
+        assert(vm_worker_group_failed(group) && vm_worker_group_done(group));
+        VMWorkerOutcome outcome;
+        assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == first.slot);
+        assert(outcome.reason == (mode == 3 ? WORKER_PREMATURE_RETURN : WORKER_FAILED));
+        assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == sibling.slot);
+        assert(outcome.reason == WORKER_STOPPED);
+        assert(vm_worker_group_result(group, sibling) == NULL);
+        vm_worker_group_destroy(group);
+        assert(value->refs == 1);
+    }
+    release(value);
+}
+
+static void failure_and_idle_waits_do_not_consume_the_remaining_budget(void)
+{
+    pid_t child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+        alarm(5);
+        VM vm = {.program = &program};
+        const char *error;
+        Value *value = value_size(9);
+        for (size_t mode = 0; mode < 2; mode++) {
+            VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+            assert(group && !error);
+            VMTaskId first =
+                vm_worker_group_add(group, &functions[mode ? 0 : 2], &value, UINT64_MAX, &error);
+            VMTaskId second =
+                vm_worker_group_add(group, &functions[mode ? 0 : 3], &value, UINT64_MAX, &error);
+            assert(first.slot && second.slot && vm_worker_group_start(group));
+            assert(vm_worker_group_pump(group, 0, SIZE_MAX));
+            if (mode == 0) {
+                assert(vm_worker_group_failed(group) && vm_worker_group_done(group));
+            } else {
+                assert(!vm_worker_group_failed(group) && !vm_worker_group_done(group));
+                VMOperationId operation;
+                Value *input;
+                assert(vm_worker_group_pending(group, first, &operation, &input));
+                assert(vm_worker_group_pending(group, second, &operation, &input));
+            }
+            vm_worker_group_stop(group);
+            vm_worker_group_destroy(group);
+            assert(value->refs == 1);
+        }
+        release(value);
+        _exit(0);
+    }
+    int status;
+    assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
 }
 
 static VMQueueTicket receive_message(VMWorkerQueue *queue)
@@ -249,6 +329,8 @@ static void cancelling_sends_and_received_leases_have_distinct_commit_boundaries
 void worker_execution_contracts(void)
 {
     supervision_retains_outcomes_and_preserves_the_caller();
+    failure_prevents_further_sibling_dispatch();
+    failure_and_idle_waits_do_not_consume_the_remaining_budget();
     queues_preserve_fifo_bytes_and_aliases();
     waiting_receivers_cancel_without_consuming_messages();
     close_drains_committed_messages_and_abort_reconciles_discards();

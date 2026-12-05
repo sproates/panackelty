@@ -136,12 +136,36 @@ bool vm_worker_group_pump(VMWorkerGroup *group, uint64_t now, size_t budget)
     if (!group || !group->started) {
         return false;
     }
-    if (!vm_tasks_pump(group->tasks, now, budget)) {
+    /* Deliver completions and deadlines before dispatching any worker. An error
+     * completion may already have made a root terminal. */
+    if (!vm_tasks_pump(group->tasks, now, 0)) {
         return false;
     }
     collect(group);
     if (group->failed) {
         vm_worker_group_stop(group);
+    }
+    while (budget && !group->stopping) {
+        bool runnable = false;
+        for (size_t i = 0; i < group->count; i++) {
+            if (vm_tasks_status(group->tasks, group->workers[i].task) == TASK_READY) {
+                runnable = true;
+                break;
+            }
+        }
+        if (!runnable) {
+            break;
+        }
+        /* Observe each instruction boundary so an independent root cannot run
+         * another instruction after a sibling's unexpected terminal outcome. */
+        if (!vm_tasks_pump(group->tasks, now, 1)) {
+            return false;
+        }
+        budget--;
+        collect(group);
+        if (group->failed) {
+            vm_worker_group_stop(group);
+        }
     }
     return true;
 }

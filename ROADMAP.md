@@ -6,7 +6,7 @@ RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789): the
 [initial native worker/queue implementation](docs/roadmap/records/owned-worker-implementation.md)
 adds supervised fixed workers and bounded byte-message transport on a development
 branch. It preserves existing task-tree behaviour and has no public source API.
-Full local validation passed in 883 seconds; integration remains pending. Typed crawler dispatch, invocation
+Full local validation passed in 880 seconds; integration remains pending. Typed crawler dispatch, invocation
 authority and combined production acceptance are not delivered. The design remains
 tracked in [PR #790](https://github.com/sproates/panackelty/pull/790), with no
 release allocation or accepted programme contribution implied by this checkpoint.

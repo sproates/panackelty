@@ -15,6 +15,13 @@ stops the group while its service caller survives. Outcomes occupy preallocated
 worker records and do not compete with a full data completion queue. Existing
 parent/child task semantics and bytecode remain unchanged.
 
+Failure observation occurs before dispatching after completion/deadline delivery,
+and after each dispatched instruction. A sibling cannot consume the remaining
+execution budget after an observed terminal failure. When no worker is ready,
+pumping returns without spinning through the unused budget. Regression cases
+cover traps, queued error completions, deadline expiry, premature returns and
+large-budget failure/idle scenarios in a bounded subprocess.
+
 A group is one failure domain: its unexpected terminal failure cancels remaining
 members immediately. An adapter needing the sink to drain after a producer failure
 must keep that sink in a separately owned group or service under the surviving
@@ -63,7 +70,7 @@ Allocation is bounded by configuration. Queue selection scans bounded slot array
 this prioritises explicit lifecycle/accounting over an unmeasured throughput claim.
 There is no production caller yet, so existing programs do not execute this code.
 Measure queue/worker throughput and retained memory when integrating the adapter.
-Full local `make check` passed on 5 December in 883 seconds, including unit,
+Full local `make check` passed on 5 December in 880 seconds, including unit,
 functional, bootstrap, release-smoke and quick-start checks. The focused native
 contracts and documentation/link checks also passed. The historical timing-budget
 warning is not evidence of a regression caused by these new primitives; no matched

@@ -4,9 +4,11 @@ Implementation checkpoint, 5 December 2026. Refs
 [GI#789](https://github.com/sproates/panackelty/issues/789), RM#191, and the
 [supporting design in PR #790](https://github.com/sproates/panackelty/pull/790).
 This is an intermediate native foundation, not a working crawler or a public
-source task/channel API. Integration acceptance is pending.
+source task/channel API. [PR #791](https://github.com/sproates/panackelty/pull/791)
+merged into `next` as `ad555693` on 5 December. The merged tree is identical to
+the locally validated PR head `5ee27189`.
 
-## Delivered scope on this branch
+## Integrated scope
 
 `worker_group` owns a fixed set of independent native tasks. Registration freezes
 before dispatch. Expected completion, premature normal return, unexpected task
@@ -74,7 +76,31 @@ Full local `make check` passed on 5 December in 880 seconds, including unit,
 functional, bootstrap, release-smoke and quick-start checks. The focused native
 contracts and documentation/link checks also passed. The historical timing-budget
 warning is not evidence of a regression caused by these new primitives; no matched
-performance comparison was performed. Hosted integration remains pending.
+performance comparison was performed.
+
+The hosted [integration Check run](https://github.com/sproates/panackelty/actions/runs/47538826524)
+passed on the merge commit. Under the current `next` push route, it runs
+documentation/routing and source-coverage integrity checks; package builds,
+full validation and the PR-only Linux smoke are skipped. Its successful gate
+jobs do not establish fresh package or cross-platform worker validation.
+The full runtime acceptance evidence for this slice remains the local run above.
+The separate [bounded bytecode fuzzing run](https://github.com/sproates/panackelty/actions/runs/47538826633)
+also passed its harness contracts, corpus replay and sanitizer campaign. This is
+bytecode robustness evidence, not a test of a working crawler adapter.
+
+## Next adapter boundary
+
+Connect bounded queue tickets to suspended VM operations, retaining completion
+notifications when the VM event ring is full. Cancellation must reconcile a
+committed message without retrying its effects, and stopped workers must not be
+revived by stale notifications. Keep the sink separately owned so producer
+failure can still finish pending item acknowledgements and drain under a deadline.
+
+Then exercise typed catalogue/detail dispatch with different context records,
+per-invocation ownership and expiry, slow sink acknowledgement and finalisation.
+Simultaneous request, response and output pressure must demonstrate progress with
+bounded retained bytes and reserved control capacity. These are remaining
+implementation gates, not guarantees supplied by the isolated primitives.
 
 Real HTTP cancellation, backend quiescence, per-invocation authority, sink
 finalisation and a complete crawl report are not validated by this delivery.

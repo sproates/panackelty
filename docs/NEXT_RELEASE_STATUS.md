@@ -1,8 +1,9 @@
 # Next release status
 
 The [typed byte service](roadmap/records/typed-worker-service-implementation.md)
-is a further GI#789 development slice, locally validated in 885 seconds and awaiting
-integration. It owns native queues and
+is a further GI#789 development slice, locally validated in 885 seconds.
+Integration takes effect on [PR #794](https://github.com/sproates/panackelty/pull/794)'s
+merge into `next`, with hosted results attached to the merge. It owns native queues and
 enforces cancellation ordering, delivering typed byte results without exposing a
 source task API or crawler. No release allocation is implied.
 

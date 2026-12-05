@@ -5,6 +5,10 @@ Development checkpoint, 5 December 2026. Refs
 [the owned-worker foundation](owned-worker-implementation.md). This is an
 intermediate native service, not a public task API or a working crawler.
 
+Integration takes effect on [PR #794](https://github.com/sproates/panackelty/pull/794)'s
+merge into `next`. Its merge record and attached hosted checks establish the
+integration result; GI#789 remains open for the wider toolkit/crawler work.
+
 ## Delivered on the development branch
 
 `worker_wait` now accepts the existing experimental typed read protocol alongside
@@ -80,7 +84,7 @@ All leases and sender/receiver metadata return to zero in these scenarios.
 Full local `make check` passed in 885 seconds on 5 December, including unit
 (475 seconds), bootstrap (115 seconds), functional, release-smoke and quick-start
 checks. Focused native contracts and documentation/link checks also passed.
-Hosted integration is pending. Historical validation timing warnings are not
+Hosted integration evidence is recorded with PR #794. Historical validation timing warnings are not
 current acceptance criteria; no matched performance comparison was performed.
 There is no compiler, intrinsic, bytecode or
 public source API change, so the new behaviour is tested through the native

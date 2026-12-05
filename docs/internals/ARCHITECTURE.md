@@ -5,9 +5,13 @@ The internal owned-worker foundation is described in the
 `worker_group` wraps independent native task roots without changing ordinary
 parent/child failure propagation. `worker_queue` transports bounded copied byte
 messages with explicit commitment, receipt and release. `worker_wait` binds those
-transfers to the experimental Void host-wait protocol, retaining readiness under
-VM event-ring pressure and reporting leases after an operation ends. It does not
-decode bytes into source values or implement sink acknowledgement. No component exposes
+transfers to experimental Void and `Result[Bytes,Str]` host waits, retaining prepared
+results under VM event-ring pressure and reporting leases after an operation ends.
+`worker_service` owns the queues and bridges and reconciles all groups before
+queue mutation. It supports separately supervised producers and sinks. The
+[typed byte service record](../roadmap/records/typed-worker-service-implementation.md)
+distinguishes this native byte transport from application-record dispatch,
+invocation authority and sink acknowledgement. No component exposes
 a source task API or a crawler; the typed service adapter and invocation authority
 remain separate integration work.
 

@@ -1,11 +1,13 @@
 #include "worker_wait.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     VMWorkerWaitOutcome outcome;
     VMQueueTicket ticket;
-    bool used, done;
+    Value *result;
+    bool used, done, read, prepared;
 } Wait;
 
 struct VMWorkerWaits {
@@ -39,9 +41,10 @@ VMWorkerWaits *vm_worker_waits_create(VMWorkerGroup *group, size_t capacity)
     return waits;
 }
 
-static Wait *reserve(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue)
+static Wait *reserve(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue, bool read)
 {
-    if (!waits || !queue || vm_worker_group_wait(waits->group, operation) != TASK_WAIT_VOID) {
+    if (!waits || !queue ||
+        vm_worker_group_wait(waits->group, operation) != (read ? TASK_WAIT_READ : TASK_WAIT_VOID)) {
         return NULL;
     }
     Wait *available = NULL;
@@ -55,7 +58,8 @@ static Wait *reserve(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueu
         }
     }
     if (available) {
-        *available = (Wait){.used = true, .outcome = {.operation = operation, .queue = queue}};
+        *available =
+            (Wait){.used = true, .read = read, .outcome = {.operation = operation, .queue = queue}};
     }
     return available;
 }
@@ -66,7 +70,7 @@ bool vm_worker_waits_send(VMWorkerWaits *waits, VMOperationId operation, VMWorke
     if (length && !data) {
         return false;
     }
-    Wait *record = reserve(waits, operation, queue);
+    Wait *record = reserve(waits, operation, queue, false);
     if (!record) {
         return false;
     }
@@ -77,7 +81,19 @@ bool vm_worker_waits_send(VMWorkerWaits *waits, VMOperationId operation, VMWorke
 
 bool vm_worker_waits_receive(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue)
 {
-    Wait *record = reserve(waits, operation, queue);
+    Wait *record = reserve(waits, operation, queue, false);
+    if (!record) {
+        return false;
+    }
+    record->outcome.receive = true;
+    record->outcome.status = vm_worker_queue_receive(queue, &record->ticket);
+    return true;
+}
+
+bool vm_worker_waits_receive_read(VMWorkerWaits *waits, VMOperationId operation,
+                                  VMWorkerQueue *queue)
+{
+    Wait *record = reserve(waits, operation, queue, true);
     if (!record) {
         return false;
     }
@@ -118,6 +134,31 @@ static const char *wake_error(VMQueueStatus status)
     }
 }
 
+/* Allocate at most once per wait, retaining the result across event-ring pressure.
+ * NULL is a deliberate OOM completion: the existing typed host protocol traps it. */
+static void prepare_read(Wait *record)
+{
+    record->prepared = true;
+    const uint8_t *bytes;
+    size_t length;
+    bool success = record->outcome.status == QUEUE_RECEIVED;
+    if (success) {
+        if (!vm_worker_queue_data(record->outcome.queue, record->outcome.message, &bytes,
+                                  &length)) {
+            return;
+        }
+    } else {
+        const char *error = wake_error(record->outcome.status);
+        bytes = (const uint8_t *)error;
+        length = strlen(error);
+    }
+    Value *payload = value_data(success ? V_BYTES : V_STR, bytes, length);
+    if (payload) {
+        record->result = named_value(V_VARIANT, success ? "Ok" : "Error", NULL, &payload, 1);
+        release(payload);
+    }
+}
+
 size_t vm_worker_waits_poll(VMWorkerWaits *waits)
 {
     if (!waits) {
@@ -148,12 +189,21 @@ size_t vm_worker_waits_poll(VMWorkerWaits *waits)
                 }
             }
             record->done = true;
+            release(record->result);
+            record->result = NULL;
             advanced++;
-        } else if (!out->wake_enqueued && out->status != QUEUE_PENDING &&
-                   vm_worker_group_complete(waits->group, out->operation,
-                                            wake_error(out->status))) {
-            out->wake_enqueued = true;
-            advanced++;
+        } else if (!out->wake_enqueued && out->status != QUEUE_PENDING) {
+            if (record->read && !record->prepared) {
+                prepare_read(record);
+            }
+            bool queued = record->read ? vm_worker_group_complete_read(waits->group, out->operation,
+                                                                       record->result)
+                                       : vm_worker_group_complete(waits->group, out->operation,
+                                                                  wake_error(out->status));
+            if (queued) {
+                out->wake_enqueued = true;
+                advanced++;
+            }
         }
     }
     return advanced;

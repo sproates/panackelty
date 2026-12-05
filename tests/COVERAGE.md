@@ -1,5 +1,13 @@
 # Specification coverage
 
+`worker_service` native contracts cover binary and empty typed results, event-ring
+pressure, copied-value lifetime after lease release, automatic shared-queue
+cancellation barriers, independent sink draining after producer stop/deadline,
+typed close/abort errors, queued-result cancellation, discard correlation and
+destruction with pending accounting. They run with `worker-execution` and in the
+normal native suite. They do not establish application-record dispatch, invocation
+permissions, sink acknowledgement or real HTTP cancellation.
+
 The native `worker_execution` contracts cover owned-worker terminal outcomes and
 bounded byte-message lifecycle/accounting, plus queue-to-Void-wait bridging under
 event-ring pressure, cancellation on both sides of commitment, retained receive

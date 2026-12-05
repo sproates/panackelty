@@ -4,8 +4,9 @@
 #include "worker_group.h"
 #include "worker_queue.h"
 
-/* Bounded native bridge for the experimental Void host-wait protocol. A wake
- * reports queue readiness, not sink acknowledgement or typed payload delivery.
+/* Bounded native bridge for experimental Void and Result[Bytes,Str] host waits.
+ * Void wakes report readiness; reads deliver copied bytes. Neither acknowledges
+ * an application sink or decodes application records.
  * One service thread owns this bridge and exclusively completes bound operations.
  * The group and all queues must outlive it. No callback runs from queue mutation.
  * Mandatory service barrier: after pumping or stopping groups, poll EVERY affected
@@ -32,6 +33,12 @@ VMWorkerWaits *vm_worker_waits_create(VMWorkerGroup *group, size_t capacity);
 bool vm_worker_waits_send(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue,
                           const uint8_t *data, size_t length);
 bool vm_worker_waits_receive(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue);
+/* Typed read completion: Ok(copied bytes), or Error for terminal queue states.
+ * Prepared once even under event-ring pressure. The queue lease remains charged
+ * until next hands it to the owner for release. The VM's decoded copy has its own
+ * lifetime; queue-byte limits are not a bound on application-owned values. */
+bool vm_worker_waits_receive_read(VMWorkerWaits *waits, VMOperationId operation,
+                                  VMWorkerQueue *queue);
 /* Call after relevant queue transitions, and at the mandatory service barrier
  * above after group pumping/stopping. Do not call in a busy loop.
  * One bounded scan, no VM dispatch. A full event ring retains readiness for retry.

@@ -1,5 +1,11 @@
 # Next release status
 
+The [typed byte service](roadmap/records/typed-worker-service-implementation.md)
+is a further GI#789 development slice, locally validated in 885 seconds and awaiting
+integration. It owns native queues and
+enforces cancellation ordering, delivering typed byte results without exposing a
+source task API or crawler. No release allocation is implied.
+
 The [initial owned worker/queue implementation](roadmap/records/owned-worker-implementation.md)
 is a development-only supporting slice for GI#789. It adds internal native
 primitives, not a public task API or released crawler. Full local validation passed

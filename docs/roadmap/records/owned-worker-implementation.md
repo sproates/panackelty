@@ -161,6 +161,11 @@ bytecode robustness evidence, not a test of a working crawler adapter.
 
 ## Next adapter boundary
 
+The [typed byte service follow-up](typed-worker-service-implementation.md) records
+the next development slice. The paragraphs above preserve the scope and evidence
+of PRs #791 and #793; the follow-up extends byte delivery and centralises service
+ordering without claiming application-record dispatch.
+
 Extend the experimental wake bridge to typed suspended VM operations with explicit
 payload decoding and source-level outcomes. Keep the sink separately owned so producer
 failure can still finish pending item acknowledgements and drain under a deadline.

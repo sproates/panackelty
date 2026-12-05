@@ -228,7 +228,82 @@ PR #779 published the syntax design and closed RM#129/GI#274's assessment.
 Identifiers RM#174–RM#180 are already allocated on the integration branch;
 this main-branch planning record preserves those reservations.
 
-**Next available roadmap identifier: RM#191.**
+<a id="rm-191"></a>
+
+## HTML toolkit and crawling framework
+
+**RM#191: HTML toolkit and crawling framework. In progress, design phase,
+started 4 December 2026.** Tracked by
+[GI#789: HTML toolkit and crawling framework](https://github.com/sproates/panackelty/issues/789).
+The owner selected this as active work, with a quality ambition favourably
+comparable to Beautiful Soup for document work and Scrapy for crawling and
+extraction. A link checker is a first application, not the limit of the scope.
+
+The [current design draft](docs/roadmap/records/html-toolkit-and-crawler-design.md)
+records permissive-by-default parsing with strict configuration, immutable
+documents, tag/selector queries, extraction, crawler responsibilities, comparative
+acceptance and open decisions. Real implementation should expose and address
+genuine Panackelty language or library gaps. Exact API spellings and delivery
+boundaries remain under design; implementation has not started. Release
+allocation is unagreed and alpha.17 scope is unchanged.
+
+The owner accepted package names `html` and `crawl`. The current handler proposal
+passes a page and typed output interface to one async function, which can emit
+items and schedule follow-up requests. Callback registration, dependency direction
+and outstanding scheduling/error/lifetime contracts are now recorded. Design
+review supports the architecture; admission progress, item delivery/retries,
+stopping and request identity need explicit decisions and capability probes.
+The owner permits supporting scheduler/queue work where evidence establishes
+the need. No particular concurrency primitive has been selected.
+The next proposal separates finite request admission from sink backpressure:
+queued/skipped outcomes, explicit frontier-limit reporting and independently
+progressing output. It remains under discussion, with concrete progress probes
+defined before selecting supporting scheduler work.
+Admission review requires normal queue pressure to complete successfully within
+the total budget, distinct from hard-limit stopping. Commitment/cancellation
+accounting, reserved control capacity and the stop/drain policy remain acceptance
+gates; no overflow policy or storage implementation is approved yet.
+
+5 December capability checkpoint: typed callback records and captured route/context
+closures pass source/bytecode probes, with wrong-context submissions rejected.
+Published alpha.16 confirms queued awaits remain sequential. Existing native task
+contracts pass bounded-completion, cancellation, deadline and fairness tests;
+the experimental scheduler retains task slots for the session. Next, probe bounded
+workers and cancellable queues, including slow output and cooperative stopping.
+This evidence does not establish a working concurrent crawler or select a public
+task API; detailed limits and remaining acceptance are in the design record.
+
+The fixed-worker native-host experiment subsequently passed normal slow-sink
+progress (63 jobs on three tasks), frontier exhaustion, cooperative stopping and
+a stalled-sink drain deadline, with bounded queues and reconciled outcomes.
+This supports fixed workers without task-slot reuse. Queue/processing policy
+still lives in the experimental host; source-level ownership, byte bounds,
+real HTTP and sink finalisation remain unverified. Public task/queue versus
+crawler-native service design is the next supporting decision.
+
+Review refinement: the first experiment's processing count denotes output
+enqueueing, not completion after awaited acknowledgement. A follow-up synthetic
+probe verifies suspended handler continuation until acknowledgement, and owner
+completion when independent worker roots are cancelled or fail. The control case
+confirms ordinary child cancellation traps its parent. Initial policy proposes
+stopping the run on unexpected terminal worker failure, with invocation-specific
+capability expiry; source-level supervision and combined production acceptance
+remain outstanding.
+
+The [supporting execution proposal](docs/roadmap/records/owned-worker-execution-design.md)
+recommends a reusable native supervision/queue component with a typed crawler
+adapter first. Public task/channel generalisation remains a separate decision.
+Ownership, transfer commitment, byte accounting and combined authoring/runtime
+acceptance are explicit gates; implementation has not started.
+
+The provisional scope baseline is design/probes 10, parsing/model 25,
+queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
+comparative acceptance 10. Accepted contribution is **0/100**: active design
+does not yet constitute an accepted specification or implemented functionality.
+Next: settle parsing/recovery and diagnostic access, then refine the tree,
+configuration, selectors and crawler through complete examples.
+
+**Next available roadmap identifier: RM#192.**
 
 ## Example inventory preflight — 2026-10-20
 

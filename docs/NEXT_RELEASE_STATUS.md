@@ -68,3 +68,25 @@ is agreed, with implementation and DF01–DF09 acceptance pending. No finally or
 automatic cleanup is introduced.
 The integration-branch release summary remains authoritative for delivered work.
 This record does not expand alpha.17 scope.
+
+## Additional active design, 4 December 2026
+
+[RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
+tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is
+**in progress in the design phase**. The first draft records the HTML/query APIs,
+permissive and strict parser modes, crawler scope, language-gap approach and
+comparison goals against Beautiful Soup and Scrapy. Implementation has not
+started; accepted contribution is 0/100 on its own provisional scope baseline.
+Release allocation is unagreed. This is a separate active design item and does
+not change alpha.17's scope or release progress denominator.
+Package names `html` and `crawl` are agreed. The combined page-handler proposal
+and its typed emission/follow-up interface have received design review, which
+supports the architecture. Bounded scheduling, errors, delivery semantics and
+handle lifetimes remain open. Supporting scheduler/queue work is permitted where
+needed; concrete requirements and capability probes must determine its scope.
+An admission/backpressure proposal now defines queued/skipped outcomes, explicit
+frontier limits and independent sink progress for discussion. No implementation
+or design-acceptance credit is added by this proposal.
+The admission review distinguishes temporary working-queue pressure from genuine
+hard limits and requires successful-pressure probes. The default stop/drain
+policy is still awaiting agreement.

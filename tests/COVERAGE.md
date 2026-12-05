@@ -1,7 +1,9 @@
 # Specification coverage
 
 The native `worker_execution` contracts cover owned-worker terminal outcomes and
-bounded byte-message lifecycle/accounting; see the
+bounded byte-message lifecycle/accounting, plus queue-to-Void-wait bridging under
+event-ring pressure, cancellation on both sides of commitment, retained receive
+leases, terminal errors and repeated generation reuse; see the
 [implementation record](../docs/roadmap/records/owned-worker-implementation.md).
 They do not establish source-level scheduling, typed crawler dispatch, real HTTP
 integration or sink finalisation. The focused entry point is

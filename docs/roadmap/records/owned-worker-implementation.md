@@ -47,11 +47,60 @@ allocator overhead, caller-owned aliases and application allocations are not a
 claimed whole-process memory bound. An oversized message or exhausted waiter/
 retained-message budget returns a limit outcome without partial admission.
 
-Pending tickets represent native wait registration, not thread blocking. A service
-adapter must connect ticket state changes to worker completions without busy
-polling, and distinguish queue commitment from awaited sink acknowledgement. That
-adapter, invocation authority and combined resource/wait-graph validation remain
-work to implement; isolated queue correctness does not establish crawler progress.
+Pending tickets represent native wait registration, not thread blocking. The
+follow-on development slice below connects them to the experimental wake protocol.
+Typed delivery, invocation authority and combined resource/wait-graph validation
+remain work to implement; isolated queue correctness does not establish crawler
+progress.
+
+## Native queue wake bridge: development slice
+
+`worker_wait` reserves a fixed outcome slot before admitting a send or receive.
+It binds only the exact pending Void operation generation; typed reads, already
+queued completions, duplicates and stale/foreign operations are refused before
+queue mutation. This is the existing simulated host protocol, not a source queue
+operation. Queue readiness wakes a worker with Void, or a terminal queue error
+fails it. Payload decoding and graceful source-level end-of-stream handling belong
+to the typed adapter.
+
+The service calls one bounded scan after relevant queue transitions or VM pumping.
+No VM instruction runs in the scan and no callback runs inside queue mutation.
+If the event ring is full, the record retains readiness for a later service turn;
+it does not submit the transfer again. This is an event-driven service contract,
+not an autonomous OS event loop or permission to busy-poll waiting records.
+
+When a bound operation ends, an uncommitted waiter is cancelled. Committed sends
+remain in the queue and received leases are returned to the owner exactly once,
+including when cancellation wins after wake enqueue. A wake being enqueued does
+not prove the worker observed it. Received bytes remain charged until the owner
+releases that lease; no automatic requeue can repeat an effect. Sender/receiver
+ticket metadata is acknowledged independently of the lease. Destroy refuses
+outstanding waits or unreported outcomes. Send outcomes retain the message
+identity so later abort dispositions can be matched to the originating operation;
+that identity does not grant receive/release ownership. The owner must stop/pump
+the group, drain outcomes and release leases before destroying borrowed owners.
+
+The bridge requires one service thread with exclusive completion ownership of
+each bound operation and exclusive ownership of its queue tickets. These are
+internal native preconditions, not enforced source capabilities. The exact-wait
+query added to `tasks` is read-only and does not change existing dispatch or
+parent/child failure semantics.
+
+Focused contracts pass for a one-slot VM event ring, cancellation before transfer,
+after transfer and after wake enqueue, retained receive bytes, close/abort/limit
+errors, fixed wait capacity, duplicate/read rejection and 500 operation-generation
+reuse cycles. Full local `make check` passed in 876 seconds on 5 December,
+including unit (472 seconds), bootstrap (114 seconds), functional, release-smoke
+and quick-start checks. Hosted integration is pending. No new public operation exists,
+so native contracts exercise the added behaviour and the existing source/bytecode
+functional suites provide regression coverage. No compiler seed changes.
+
+Bridge storage is fixed by wait capacity. Each service turn scans that bounded
+array and queries bounded queue/worker tables. There is no production caller yet;
+existing programs do not execute the bridge. End-to-end throughput and retained
+memory, including decoded source values, remain adapter acceptance work. No
+performance improvement, whole-process memory bound or crawler progress is claimed.
+Release allocation and website claims are unchanged.
 
 ## Validation and limits
 
@@ -90,10 +139,8 @@ bytecode robustness evidence, not a test of a working crawler adapter.
 
 ## Next adapter boundary
 
-Connect bounded queue tickets to suspended VM operations, retaining completion
-notifications when the VM event ring is full. Cancellation must reconcile a
-committed message without retrying its effects, and stopped workers must not be
-revived by stale notifications. Keep the sink separately owned so producer
+Extend the experimental wake bridge to typed suspended VM operations with explicit
+payload decoding and source-level outcomes. Keep the sink separately owned so producer
 failure can still finish pending item acknowledgements and drain under a deadline.
 
 Then exercise typed catalogue/detail dispatch with different context records,

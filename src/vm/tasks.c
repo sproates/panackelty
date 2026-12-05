@@ -265,6 +265,15 @@ bool vm_tasks_pending(const VMTasks *tasks, VMTaskId id, VMOperationId *operatio
     return true;
 }
 
+VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation)
+{
+    const Task *task = lookup(tasks, operation.task);
+    if (!task || !task->pending || task->generation != operation.generation) {
+        return TASK_WAIT_NONE;
+    }
+    return task->queued ? TASK_WAIT_QUEUED : task->async_read ? TASK_WAIT_READ : TASK_WAIT_VOID;
+}
+
 static bool complete(VMTasks *tasks, VMOperationId operation, const char *error, Value *result, bool read)
 {
     Task *task = mutable_task(tasks, operation.task);

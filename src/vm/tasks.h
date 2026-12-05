@@ -65,6 +65,10 @@ size_t vm_tasks_exit_status(const VMTasks *tasks, VMTaskId task);
  * rejects stale/wrong-session/duplicate operations and a full queue without
  * changing the wait; retry after pumping. No VM execution occurs inline. */
 bool vm_tasks_pending(const VMTasks *tasks, VMTaskId task, VMOperationId *operation, Value **input);
+/* Inspect the exact generation without submitting an event. A queued completion
+ * is still pending but cannot be claimed by another native adapter. */
+typedef enum { TASK_WAIT_NONE, TASK_WAIT_VOID, TASK_WAIT_READ, TASK_WAIT_QUEUED } VMTaskWait;
+VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation);
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error);
 /* Typed async completion is retained only if enqueued, including invalid data
  * whose delivery must trap. Cancellation discards queued results safely. */

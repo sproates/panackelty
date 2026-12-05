@@ -221,6 +221,13 @@ bool vm_worker_group_pending(const VMWorkerGroup *group, VMTaskId task, VMOperat
            vm_tasks_pending(group->tasks, task, operation, input);
 }
 
+VMTaskWait vm_worker_group_wait(const VMWorkerGroup *group, VMOperationId operation)
+{
+    return group && group->started && find_worker(group, operation.task)
+               ? vm_tasks_wait(group->tasks, operation)
+               : TASK_WAIT_NONE;
+}
+
 bool vm_worker_group_complete(VMWorkerGroup *group, VMOperationId operation, const char *error)
 {
     return group && group->started && !group->stopping && find_worker(group, operation.task) &&

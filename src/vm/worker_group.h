@@ -46,6 +46,7 @@ const char *vm_worker_group_error(const VMWorkerGroup *group, VMTaskId task);
 bool vm_worker_group_pending(const VMWorkerGroup *group, VMTaskId task, VMOperationId *operation,
                              Value **input);
 bool vm_worker_group_complete(VMWorkerGroup *group, VMOperationId operation, const char *error);
+VMTaskWait vm_worker_group_wait(const VMWorkerGroup *group, VMOperationId operation);
 bool vm_worker_group_complete_read(VMWorkerGroup *group, VMOperationId operation, Value *result);
 void vm_worker_group_destroy(VMWorkerGroup *group);
 

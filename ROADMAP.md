@@ -12,6 +12,13 @@ authority and combined production acceptance are not delivered. The design remai
 tracked in [PR #790](https://github.com/sproates/panackelty/pull/790), with no
 release allocation or accepted programme contribution implied by this checkpoint.
 
+The next implementation slice adds a bounded native queue wake bridge on its
+development branch. Focused tests cover completion-ring pressure, stale operation
+generations and cancellation without repeating committed transfers. It uses the
+existing experimental Void host-wait protocol; typed payload delivery, invocation
+authority and sink acknowledgement remain outstanding. Full local validation
+passed in 876 seconds; integration of this slice is pending.
+
 The [language ergonomics implementation register](docs/roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example
 adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).

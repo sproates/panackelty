@@ -4,7 +4,10 @@ The internal owned-worker foundation is described in the
 [implementation record](../roadmap/records/owned-worker-implementation.md).
 `worker_group` wraps independent native task roots without changing ordinary
 parent/child failure propagation. `worker_queue` transports bounded copied byte
-messages with explicit commitment, receipt and release. Neither component exposes
+messages with explicit commitment, receipt and release. `worker_wait` binds those
+transfers to the experimental Void host-wait protocol, retaining readiness under
+VM event-ring pressure and reporting leases after an operation ends. It does not
+decode bytes into source values or implement sink acknowledgement. No component exposes
 a source task API or a crawler; the typed service adapter and invocation authority
 remain separate integration work.
 

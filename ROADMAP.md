@@ -281,6 +281,15 @@ still lives in the experimental host; source-level ownership, byte bounds,
 real HTTP and sink finalisation remain unverified. Public task/queue versus
 crawler-native service design is the next supporting decision.
 
+Review refinement: the first experiment's processing count denotes output
+enqueueing, not completion after awaited acknowledgement. A follow-up synthetic
+probe verifies suspended handler continuation until acknowledgement, and owner
+completion when independent worker roots are cancelled or fail. The control case
+confirms ordinary child cancellation traps its parent. Initial policy proposes
+stopping the run on unexpected terminal worker failure, with invocation-specific
+capability expiry; source-level supervision and combined production acceptance
+remain outstanding.
+
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
 comparative acceptance 10. Accepted contribution is **0/100**: active design

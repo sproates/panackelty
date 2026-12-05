@@ -875,6 +875,12 @@ phase. Passing it to awaited helpers does not extend that lifetime. Proposed
 initial contract: no detached use or transfer to independently running tasks.
 On handler return or cancellation, revoke new operations from any retained alias.
 If aliases cannot be excluded statically, reject their use explicitly at runtime.
+Identify authority by run and handler invocation/generation, not only worker
+task identity. When a worker starts page B, a capability retained from page A
+must remain expired. Coordinate revocation with operation commitment so races
+produce either an accounted committed operation or a rejection. Enforce the
+no-transfer rule during an active invocation too; merely checking that its task
+is alive does not establish that the caller may use its capability.
 Run-level stopping can close discovery earlier while still permitting emission
 during draining; sink failure can close emission earlier too. An operation already
 committed to admission or delivery remains owned and accounted for by the engine,
@@ -1038,6 +1044,14 @@ or performance measurements.
 | Cooperative stop at tick 20 | Five requests admitted, three processed, two interrupted; three items acknowledged and draining finished at tick 33. |
 | Stalled sink and 40-tick drain deadline | Three requests admitted, one processed, two interrupted; one buffered item abandoned without acknowledgement at tick 60. |
 
+In this first experiment, the counter labelled `processed` means simulated
+transformation and output enqueueing, not successful completion of a handler
+awaiting `emit`. The host discovers children immediately after enqueueing. In
+particular, the stalled-sink result does not establish one successfully completed
+application handler. Keep these historical counters distinct from production
+processing-request outcomes; the follow-up below tests acknowledgement-dependent
+continuation separately.
+
 Assertions reconciled admitted requests against processed/interrupted requests
 and emitted items against acknowledged/abandoned items. Queue operations asserted
 their capacities, and output IDs were checked against duplicate acknowledgement.
@@ -1062,6 +1076,61 @@ structured execution/queue interface with a crawler-owned native service against
 the same scenarios, extending them to producer completion, sink finalisation and
 real host operations. The experiment favours fixed workers; it does not settle
 public API spelling or eliminate those implementation acceptance gates.
+
+### Review corrections and supervision probe, 5 December 2026
+
+Review of `753e7879` reproduced the four original outcomes and identified the
+acknowledgement distinction above, parent-failure propagation, terminal worker
+lifetime, invocation-specific authority and the limits of count-only synthetic
+testing. Those findings refine the next contract; they do not establish a working
+crawler or select a general task API.
+
+The existing task scheduler propagates a child's cancellation/trap into its
+parent and cancels siblings. A crawl owner therefore cannot simply parent its
+workers and expect to survive their cancellation. A focused control probe
+confirmed that child cancellation traps the parent and that exhausted session
+task admissions cannot be replaced. Define an owned execution boundary that
+reports worker outcomes to a surviving supervisor. A crawler-owned service can
+own independent task roots; a reusable supervised task group would need an
+explicitly different failure contract. Neither is already supplied as a public
+source interface by the existing parent/child machinery.
+
+The follow-up synthetic-host probe held a handler operation pending for 20 virtual
+ticks while the sink was delayed. It asserted unchanged handler operation
+generation and no continuation during that interval. Three cases then passed:
+
+| Case | Observed result |
+| --- | --- |
+| Sink acknowledgement | The sink resumed first; only explicit delivery of acknowledgement to the handler allowed its next operation. One acknowledgement and one handler continuation were counted. |
+| Handler cancellation before acknowledgement | No handler continuation or acknowledgement; its late completion was rejected. |
+| Sink failure before acknowledgement | The sink trapped, the host cancelled the handler, and no handler continuation or acknowledgement was counted. |
+
+In each case, workers and an owner task were independent roots. The test host
+cancelled remaining workers, then completed the owner's pending operation; that
+owner reached `TASK_COMPLETED`. Registered synthetic operations were released,
+completion queues emptied and the retained payload reference returned to its
+expected count. This proves the narrow native mechanism for isolating owner
+completion from worker termination, with host-controlled joining. It does not
+implement ownership enforcement, return a typed crawl report or show a source
+supervisor observing worker results. The handler's next operation models
+post-`emit` continuation, not a complete real extraction function.
+
+Proposed initial worker policy: ordinary handler `Error` results and transport
+timeouts returned as data follow the job/run error policy without destroying a
+worker. An unexpected task trap or terminal cancellation, including a handler
+deadline that can only be enforced by terminating its task, closes admission and
+stops the run under the surviving supervisor. Expected cancellation during
+shutdown is recorded as interruption, not a new worker defect. Do not promise
+continued service through replacement workers when task slots cannot be reclaimed.
+Per-job interruption with worker reuse or bounded replacement is further runtime
+work, needed only if that stronger recovery policy is selected.
+
+Fixed workers remain the preferred experiment candidate, conditional on this
+failure policy and explicit supervision. Next acceptance must combine actual
+handler payloads, byte reservations, invocation-token checks, cancellation races,
+producer completion and sink finalisation with the bounded queues. The new probe
+still uses synthetic operations and host-side control; real backend quiescence,
+external-write uncertainty and wall-clock shutdown bounds remain unverified.
 
 ### Wider crawler requirements
 

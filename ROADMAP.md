@@ -290,6 +290,12 @@ stopping the run on unexpected terminal worker failure, with invocation-specific
 capability expiry; source-level supervision and combined production acceptance
 remain outstanding.
 
+The [supporting execution proposal](docs/roadmap/records/owned-worker-execution-design.md)
+recommends a reusable native supervision/queue component with a typed crawler
+adapter first. Public task/channel generalisation remains a separate decision.
+Ownership, transfer commitment, byte accounting and combined authoring/runtime
+acceptance are explicit gates; implementation has not started.
+
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
 comparative acceptance 10. Accepted contribution is **0/100**: active design

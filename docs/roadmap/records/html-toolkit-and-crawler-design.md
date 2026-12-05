@@ -1132,6 +1132,17 @@ producer completion and sink finalisation with the bounded queues. The new probe
 still uses synthetic operations and host-side control; real backend quiescence,
 external-write uncertainty and wall-clock shutdown bounds remain unverified.
 
+### Supporting execution interface proposal
+
+The [owned worker execution proposal](owned-worker-execution-design.md) recommends
+a reusable native execution component with a typed crawler adapter as its first
+consumer. It separates supervision and bounded communication from crawl policy,
+and keeps queue acceptance distinct from sink acknowledgement. It specifies
+worker failure, commitment/cancellation, endpoint ownership and implementation
+gates without prematurely committing to a general public task/channel API.
+This is a recommendation for design acceptance, not a selected implementation
+or a new source-language feature.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

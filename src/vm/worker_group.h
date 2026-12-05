@@ -1,0 +1,52 @@
+#ifndef PANACKELTY_WORKER_GROUP_H
+#define PANACKELTY_WORKER_GROUP_H
+
+#include "tasks.h"
+
+/* Internal, single-owner native service boundary. Not a source task API or stable
+ * embedding ABI. Uses the experimental task host protocol; real backends must be
+ * quiesced by the service before destruction. Ordinary task trees are unchanged. */
+typedef struct VMWorkerGroup VMWorkerGroup;
+
+typedef enum {
+    WORKER_EXPECTED,
+    WORKER_PREMATURE_RETURN,
+    WORKER_FAILED,
+    WORKER_STOPPED
+} VMWorkerReason;
+
+typedef struct {
+    VMTaskId task;
+    VMTaskStatus status;
+    VMWorkerReason reason;
+    size_t exit_status; /* Meaningful only for TASK_EXITED. */
+} VMWorkerOutcome;
+
+VMWorkerGroup *vm_worker_group_create(const VM *vm, size_t workers, size_t events,
+                                      const char **error);
+/* Registration is frozen by start. Workers are independent roots owned by the
+ * group, never children of the caller's task. No replacement slots are admitted. */
+VMTaskId vm_worker_group_add(VMWorkerGroup *group, Function *function, Value **arguments,
+                             uint64_t deadline, const char **error);
+bool vm_worker_group_start(VMWorkerGroup *group);
+/* Mark before pumping an operation that may normally terminate this worker.
+ * Only normal completion is expected; a trap/exit/deadline remains a failure. */
+bool vm_worker_group_expect_completion(VMWorkerGroup *group, VMTaskId task);
+bool vm_worker_group_pump(VMWorkerGroup *group, uint64_t now, size_t budget);
+/* Stop is terminal and idempotent. Graceful draining belongs to the adapter and
+ * must happen before this call. Outcomes remain available after stopping. */
+void vm_worker_group_stop(VMWorkerGroup *group);
+bool vm_worker_group_failed(const VMWorkerGroup *group);
+bool vm_worker_group_done(const VMWorkerGroup *group);
+/* Each terminal outcome is returned once, without allocation or a data queue.
+ * Result/error values are borrowed until group destruction. */
+bool vm_worker_group_next(VMWorkerGroup *group, VMWorkerOutcome *outcome);
+Value *vm_worker_group_result(const VMWorkerGroup *group, VMTaskId task);
+const char *vm_worker_group_error(const VMWorkerGroup *group, VMTaskId task);
+bool vm_worker_group_pending(const VMWorkerGroup *group, VMTaskId task, VMOperationId *operation,
+                             Value **input);
+bool vm_worker_group_complete(VMWorkerGroup *group, VMOperationId operation, const char *error);
+bool vm_worker_group_complete_read(VMWorkerGroup *group, VMOperationId operation, Value *result);
+void vm_worker_group_destroy(VMWorkerGroup *group);
+
+#endif

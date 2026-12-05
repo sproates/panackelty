@@ -1,5 +1,10 @@
 # Next release status
 
+The [initial owned worker/queue implementation](roadmap/records/owned-worker-implementation.md)
+is a development-only supporting slice for GI#789. It adds internal native
+primitives, not a public task API or released crawler. Full local validation passed
+in 880 seconds; integration and release allocation remain outstanding.
+
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 Copies on other branches or release tags are snapshots, not current progress.
 

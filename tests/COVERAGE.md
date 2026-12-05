@@ -1,5 +1,12 @@
 # Specification coverage
 
+The native `worker_execution` contracts cover owned-worker terminal outcomes and
+bounded byte-message lifecycle/accounting; see the
+[implementation record](../docs/roadmap/records/owned-worker-implementation.md).
+They do not establish source-level scheduling, typed crawler dispatch, real HTTP
+integration or sink finalisation. The focused entry point is
+`build/vm/test_modules worker-execution` and the normal native suite includes it.
+
 Complete-example acceptance runs both HTTP State handler styles through source
 and saved bytecode, covering absent/valid/invalid port input, startup and request
 clock failures, concurrent counts, uncounted routes and occupied listen ports.

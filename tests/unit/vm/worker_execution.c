@@ -1,0 +1,338 @@
+#include "platform.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "worker_group.h"
+#include "worker_queue.h"
+
+#include <assert.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static char *parameters[] = {"value"};
+static Instruction wait_code[] = {{.op = OP_LOAD, .name = "value"},
+                                  {.op = OP_CALL, .name = "print", .arity = 1},
+                                  {.op = OP_RETURN}};
+static Instruction return_code[] = {{.op = OP_LOAD, .name = "value"}, {.op = OP_RETURN}};
+static Instruction trap_code[] = {{.op = OP_MATCH_FAIL}};
+static Instruction exit_code[] = {{.op = OP_LOAD, .name = "value"},
+                                  {.op = OP_CALL, .name = "process_exit", .arity = 1}};
+static Instruction loop_code[] = {{.op = OP_JUMP, .target = 0}};
+static Function functions[] = {
+    {.name = "waiting", .params = parameters, .param_count = 1, .ins = wait_code, .ins_count = 3},
+    {.name = "returning",
+     .params = parameters,
+     .param_count = 1,
+     .ins = return_code,
+     .ins_count = 2},
+    {.name = "trapping", .params = parameters, .param_count = 1, .ins = trap_code, .ins_count = 1},
+    {.name = "looping", .params = parameters, .param_count = 1, .ins = loop_code, .ins_count = 1},
+    {.name = "exiting", .params = parameters, .param_count = 1, .ins = exit_code, .ins_count = 2}};
+static Program program = {.functions = functions, .count = 5};
+
+static void supervision_retains_outcomes_and_preserves_the_caller(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    assert(!vm_worker_group_create(&vm, 0, 1, &error) && error);
+    assert(!vm_worker_group_create(&vm, SIZE_MAX, 1, &error) && error);
+    assert(!vm_worker_group_create(&vm, 1, 0, &error) && error);
+    Value *value = value_size(42);
+    for (size_t mode = 0; mode < 6; mode++) {
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        assert(group && !error && !vm_worker_group_start(group));
+        size_t target = mode == 0 ? 0 : mode == 1 ? 1 : mode == 2 ? 2 : mode == 5 ? 4 : 3;
+        VMTaskId first = vm_worker_group_add(group, &functions[target], &value,
+                                             mode == 3 ? 2 : UINT64_MAX, &error);
+        VMTaskId second = vm_worker_group_add(group, &functions[0], &value, UINT64_MAX, &error);
+        assert(first.slot && second.slot);
+        assert(!vm_worker_group_pump(group, 0, 100));
+        if (mode == 0) {
+            assert(vm_worker_group_expect_completion(group, first));
+        }
+        assert(vm_worker_group_start(group) && !vm_worker_group_start(group));
+        assert(!vm_worker_group_add(group, &functions[0], &value, UINT64_MAX, &error).slot);
+        assert(vm_worker_group_pump(group, 0, 100));
+        if (mode == 0) {
+            VMOperationId operation;
+            Value *input;
+            assert(vm_worker_group_pending(group, first, &operation, &input) && input == value);
+            assert(vm_worker_group_complete(group, operation, NULL));
+            assert(!vm_worker_group_complete(group, operation, NULL));
+            assert(vm_worker_group_pump(group, 1, 100));
+            VMWorkerOutcome outcome;
+            assert(vm_worker_group_next(group, &outcome) && outcome.reason == WORKER_EXPECTED);
+            assert(vm_worker_group_result(group, first)->kind == V_VOID);
+            assert(!vm_worker_group_failed(group) && !vm_worker_group_done(group));
+            vm_worker_group_stop(group);
+            assert(vm_worker_group_done(group) && !vm_worker_group_failed(group));
+            assert(vm_worker_group_next(group, &outcome) && outcome.reason == WORKER_STOPPED);
+            assert(!vm_worker_group_next(group, &outcome));
+            assert(!vm_worker_group_complete(group, operation, NULL));
+        } else if (mode == 4) {
+            vm_worker_group_stop(group);
+            vm_worker_group_stop(group);
+            assert(vm_worker_group_done(group) && !vm_worker_group_failed(group));
+        } else {
+            if (mode == 3) {
+                assert(vm_worker_group_pump(group, 2, 100));
+            }
+            assert(vm_worker_group_failed(group) && vm_worker_group_done(group));
+            VMWorkerOutcome outcome;
+            assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == first.slot);
+            assert(outcome.reason == (mode == 1 ? WORKER_PREMATURE_RETURN : WORKER_FAILED));
+            if (mode == 5) {
+                assert(outcome.status == TASK_EXITED && outcome.exit_status == 42);
+            }
+            assert(vm_worker_group_next(group, &outcome) && outcome.reason == WORKER_STOPPED);
+            assert(!vm_worker_group_next(group, &outcome));
+        }
+        /* Host caller survives each outcome and retains its original VM/value. */
+        assert(vm.program == &program && !vm.error);
+        vm_worker_group_destroy(group);
+        assert(value->refs == 1);
+    }
+    release(value);
+}
+
+static void failure_prevents_further_sibling_dispatch(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *value = value_size(19);
+    for (size_t mode = 0; mode < 4; mode++) {
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        assert(group && !error);
+        size_t target = mode == 0 ? 2 : mode == 1 ? 0 : mode == 2 ? 3 : 1;
+        VMTaskId first = vm_worker_group_add(group, &functions[target], &value,
+                                             mode == 2 ? 1 : UINT64_MAX, &error);
+        VMTaskId sibling = vm_worker_group_add(group, &functions[1], &value, UINT64_MAX, &error);
+        assert(first.slot && sibling.slot);
+        assert(vm_worker_group_expect_completion(group, sibling));
+        assert(vm_worker_group_start(group));
+        if (mode == 1) {
+            /* First LOAD, sibling LOAD, first pending print: sibling RETURN is
+             * still runnable when the error completion arrives. */
+            assert(vm_worker_group_pump(group, 0, 3));
+            VMOperationId operation;
+            Value *input;
+            assert(vm_worker_group_pending(group, first, &operation, &input));
+            assert(vm_worker_group_complete(group, operation, "worker failed"));
+        }
+        assert(vm_worker_group_pump(group, 1, 10000));
+        assert(vm_worker_group_failed(group) && vm_worker_group_done(group));
+        VMWorkerOutcome outcome;
+        assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == first.slot);
+        assert(outcome.reason == (mode == 3 ? WORKER_PREMATURE_RETURN : WORKER_FAILED));
+        assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == sibling.slot);
+        assert(outcome.reason == WORKER_STOPPED);
+        assert(vm_worker_group_result(group, sibling) == NULL);
+        vm_worker_group_destroy(group);
+        assert(value->refs == 1);
+    }
+    release(value);
+}
+
+static void failure_and_idle_waits_do_not_consume_the_remaining_budget(void)
+{
+    pid_t child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+        alarm(5);
+        VM vm = {.program = &program};
+        const char *error;
+        Value *value = value_size(9);
+        for (size_t mode = 0; mode < 2; mode++) {
+            VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+            assert(group && !error);
+            VMTaskId first =
+                vm_worker_group_add(group, &functions[mode ? 0 : 2], &value, UINT64_MAX, &error);
+            VMTaskId second =
+                vm_worker_group_add(group, &functions[mode ? 0 : 3], &value, UINT64_MAX, &error);
+            assert(first.slot && second.slot && vm_worker_group_start(group));
+            assert(vm_worker_group_pump(group, 0, SIZE_MAX));
+            if (mode == 0) {
+                assert(vm_worker_group_failed(group) && vm_worker_group_done(group));
+            } else {
+                assert(!vm_worker_group_failed(group) && !vm_worker_group_done(group));
+                VMOperationId operation;
+                Value *input;
+                assert(vm_worker_group_pending(group, first, &operation, &input));
+                assert(vm_worker_group_pending(group, second, &operation, &input));
+            }
+            vm_worker_group_stop(group);
+            vm_worker_group_destroy(group);
+            assert(value->refs == 1);
+        }
+        release(value);
+        _exit(0);
+    }
+    int status;
+    assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+}
+
+static VMQueueTicket receive_message(VMWorkerQueue *queue)
+{
+    VMQueueTicket receiver, message;
+    assert(vm_worker_queue_receive(queue, &receiver) == QUEUE_RECEIVED);
+    assert(vm_worker_queue_receive_status(queue, receiver, &message) == QUEUE_RECEIVED);
+    assert(!vm_worker_queue_cancel_receive(queue, receiver));
+    assert(vm_worker_queue_finish_receive(queue, receiver));
+    return message;
+}
+
+static void queues_preserve_fifo_bytes_and_aliases(void)
+{
+    VMWorkerQueue *queue = vm_worker_queue_create(3, 1, 2, 6);
+    assert(queue);
+    uint8_t source[] = {1, 2, 3};
+    VMQueueTicket first, second, third;
+    assert(vm_worker_queue_send(queue, source, 3, &first) == QUEUE_COMMITTED);
+    source[0] = 9;
+    assert(vm_worker_queue_send(queue, source, 3, &second) == QUEUE_PENDING);
+    assert(vm_worker_queue_send(queue, source, 1, &third) == QUEUE_LIMIT && !third.id);
+    assert(!vm_worker_queue_finish_send(queue, second));
+    assert(!vm_worker_queue_cancel_send(queue, first));
+    VMQueueTicket message = receive_message(queue);
+    assert(message.id == first.id);
+    const uint8_t *bytes;
+    size_t length;
+    assert(vm_worker_queue_data(queue, message, &bytes, &length) && length == 3 && bytes[0] == 1);
+    assert(vm_worker_queue_usage(queue).bytes == 6);
+    assert(vm_worker_queue_send_status(queue, second) == QUEUE_COMMITTED);
+    assert(vm_worker_queue_finish_send(queue, first));
+    assert(vm_worker_queue_usage(queue).bytes == 6); /* Sender acknowledgement is not release. */
+    assert(vm_worker_queue_release(queue, message));
+    assert(!vm_worker_queue_release(queue, message));
+    assert(vm_worker_queue_usage(queue).bytes == 3);
+    assert(vm_worker_queue_send_status(queue, first) == QUEUE_INVALID);
+    message = receive_message(queue);
+    assert(message.id == second.id);
+    assert(vm_worker_queue_data(queue, message, &bytes, &length) && bytes[0] == 9);
+    assert(vm_worker_queue_release(queue, message));
+    assert(vm_worker_queue_send_status(queue, second) ==
+           QUEUE_COMMITTED); /* Lost sender ack is retained. */
+    assert(vm_worker_queue_finish_send(queue, second));
+    assert(vm_worker_queue_usage(queue).messages == 0 && vm_worker_queue_usage(queue).bytes == 0);
+    for (size_t i = 0; i < 500; i++) {
+        assert(vm_worker_queue_send(queue, source, 3, &third) == QUEUE_COMMITTED);
+        assert(third.id != first.id && !vm_worker_queue_finish_send(queue, first));
+        message = receive_message(queue);
+        assert(vm_worker_queue_release(queue, message));
+        assert(vm_worker_queue_finish_send(queue, third));
+    }
+    vm_worker_queue_destroy(queue);
+}
+
+static void waiting_receivers_cancel_without_consuming_messages(void)
+{
+    VMWorkerQueue *queue = vm_worker_queue_create(2, 1, 2, 4);
+    VMWorkerQueue *other = vm_worker_queue_create(1, 1, 1, 1);
+    VMQueueTicket cancelled, waiting, full, sent, message;
+    assert(vm_worker_queue_receive(queue, &cancelled) == QUEUE_PENDING);
+    assert(vm_worker_queue_receive(queue, &waiting) == QUEUE_PENDING);
+    assert(vm_worker_queue_receive(queue, &full) == QUEUE_LIMIT);
+    assert(!vm_worker_queue_cancel_receive(other, cancelled));
+    assert(vm_worker_queue_cancel_receive(queue, cancelled));
+    assert(!vm_worker_queue_cancel_receive(queue, cancelled));
+    uint8_t byte = 7;
+    assert(vm_worker_queue_send(queue, &byte, 1, &sent) == QUEUE_COMMITTED);
+    assert(vm_worker_queue_receive_status(queue, waiting, &message) == QUEUE_RECEIVED);
+    assert(message.id == sent.id);
+    assert(vm_worker_queue_receive_status(queue, cancelled, NULL) == QUEUE_CANCELLED);
+    assert(vm_worker_queue_finish_receive(queue, cancelled));
+    assert(vm_worker_queue_finish_receive(queue, waiting));
+    assert(vm_worker_queue_finish_send(queue, sent));
+    assert(vm_worker_queue_release(queue, message));
+    assert(vm_worker_queue_usage(queue).receivers == 0);
+    vm_worker_queue_destroy(queue);
+    vm_worker_queue_destroy(other);
+}
+
+static void close_drains_committed_messages_and_abort_reconciles_discards(void)
+{
+    for (size_t mode = 0; mode < 2; mode++) {
+        VMWorkerQueue *queue = vm_worker_queue_create(3, 1, 2, 8);
+        VMQueueTicket first, pending, discard, receiver, received;
+        uint8_t byte = 3;
+        assert(vm_worker_queue_send(queue, &byte, 1, &first) == QUEUE_COMMITTED);
+        assert(vm_worker_queue_send(queue, &byte, 1, &pending) == QUEUE_PENDING);
+        if (mode == 0) {
+            vm_worker_queue_close(queue);
+            vm_worker_queue_close(queue);
+            assert(vm_worker_queue_send_status(queue, pending) == QUEUE_CLOSED);
+            received = receive_message(queue);
+            assert(received.id == first.id && vm_worker_queue_release(queue, received));
+            assert(vm_worker_queue_receive(queue, &receiver) == QUEUE_CLOSED);
+        } else {
+            vm_worker_queue_abort(queue);
+            vm_worker_queue_abort(queue);
+            assert(vm_worker_queue_send_status(queue, pending) == QUEUE_ABORTED);
+            assert(vm_worker_queue_send_status(queue, first) == QUEUE_COMMITTED);
+            assert(vm_worker_queue_usage(queue).bytes == 1);
+            assert(!vm_worker_queue_release(queue, first));
+            assert(vm_worker_queue_discarded(queue, &discard) && discard.id == first.id);
+            assert(!vm_worker_queue_discarded(queue, &received));
+            const uint8_t *bytes;
+            size_t length;
+            assert(vm_worker_queue_data(queue, discard, &bytes, &length) && length == 1 &&
+                   *bytes == 3);
+            assert(vm_worker_queue_release(queue, discard));
+            assert(vm_worker_queue_receive(queue, &receiver) == QUEUE_ABORTED);
+        }
+        assert(vm_worker_queue_finish_receive(queue, receiver));
+        assert(vm_worker_queue_finish_send(queue, first));
+        assert(vm_worker_queue_finish_send(queue, pending));
+        assert(vm_worker_queue_usage(queue).messages == 0 &&
+               vm_worker_queue_usage(queue).bytes == 0);
+        assert(vm_worker_queue_send(queue, &byte, 1, &first) ==
+               (mode ? QUEUE_ABORTED : QUEUE_CLOSED));
+        vm_worker_queue_destroy(queue);
+    }
+}
+
+static void cancelling_sends_and_received_leases_have_distinct_commit_boundaries(void)
+{
+    VMWorkerQueue *queue = vm_worker_queue_create(2, 1, 1, 4);
+    uint8_t bytes[] = {4, 5};
+    VMQueueTicket first, pending, message, receiver;
+    assert(vm_worker_queue_send(queue, bytes, 2, &first) == QUEUE_COMMITTED);
+    assert(vm_worker_queue_send(queue, bytes, 2, &pending) == QUEUE_PENDING);
+    assert(vm_worker_queue_cancel_send(queue, pending));
+    assert(vm_worker_queue_send_status(queue, pending) == QUEUE_CANCELLED);
+    assert(vm_worker_queue_usage(queue).bytes == 2);
+    assert(vm_worker_queue_finish_send(queue, pending));
+    message = receive_message(queue);
+    vm_worker_queue_abort(queue);
+    const uint8_t *data;
+    size_t length;
+    assert(vm_worker_queue_data(queue, message, &data, &length) && length == 2 && data[1] == 5);
+    assert(!vm_worker_queue_discarded(queue, &receiver)); /* Already transferred. */
+    assert(vm_worker_queue_release(queue, message));
+    assert(vm_worker_queue_finish_send(queue, first));
+    vm_worker_queue_destroy(queue);
+    queue = vm_worker_queue_create(1, 1, 1, 0);
+    assert(queue && vm_worker_queue_send(queue, NULL, 0, &first) == QUEUE_COMMITTED);
+    message = receive_message(queue);
+    assert(vm_worker_queue_data(queue, message, &data, &length) && length == 0);
+    assert(vm_worker_queue_release(queue, message));
+    assert(vm_worker_queue_finish_send(queue, first));
+    vm_worker_queue_destroy(queue);
+    assert(!vm_worker_queue_create(0, 1, 1, 1));
+    assert(!vm_worker_queue_create(1, 2, 1, 1));
+    assert(!vm_worker_queue_create(SIZE_MAX, 1, 1, 1));
+    assert(!vm_worker_queue_create(1, 1, SIZE_MAX, 1));
+}
+
+void worker_execution_contracts(void)
+{
+    supervision_retains_outcomes_and_preserves_the_caller();
+    failure_prevents_further_sibling_dispatch();
+    failure_and_idle_waits_do_not_consume_the_remaining_budget();
+    queues_preserve_fifo_bytes_and_aliases();
+    waiting_receivers_cancel_without_consuming_messages();
+    close_drains_committed_messages_and_abort_reconciles_discards();
+    cancelling_sends_and_received_leases_have_distinct_commit_boundaries();
+}

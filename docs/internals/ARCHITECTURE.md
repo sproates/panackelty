@@ -1,5 +1,13 @@
 # Panackelty architecture
 
+The internal owned-worker foundation is described in the
+[implementation record](../roadmap/records/owned-worker-implementation.md).
+`worker_group` wraps independent native task roots without changing ordinary
+parent/child failure propagation. `worker_queue` transports bounded copied byte
+messages with explicit commitment, receipt and release. Neither component exposes
+a source task API or a crawler; the typed service adapter and invocation authority
+remain separate integration work.
+
 The [website repository](https://github.com/sproates/panackelty-website) owns website source, previews, release promotion
 and publication independently of native validation.
 

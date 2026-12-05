@@ -40,6 +40,7 @@ void async_contracts(void);
 void tcp_contracts(void);
 void tcp_server_contracts(void);
 void task_contracts(void);
+void worker_execution_contracts(void);
 void task_artifact(const char *path);
 void resumable_artifact(const char *path, size_t budget);
 
@@ -1720,6 +1721,11 @@ void state_cell_contracts(void);
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "worker-execution")) {
+        worker_execution_contracts();
+        puts("native worker execution contracts: ok");
+        return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "value-depth"))) {
         value_depth_contracts();
         if (argc == 2) { puts("native value-depth contracts: ok"); return 0; }
@@ -1872,6 +1878,8 @@ int main(int argc, char **argv)
     record_module_progress("tcp_server");
     task_contracts();
     record_module_progress("tasks");
+    worker_execution_contracts();
+    record_module_progress("worker_execution");
     bigint_boundaries();
     record_module_progress("bigint_boundaries");
     values_own_copies_and_retain_children();

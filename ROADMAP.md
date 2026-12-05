@@ -1,5 +1,16 @@
 # Roadmap
 
+## HTML toolkit supporting runtime: initial implementation
+
+RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789): the
+[initial native worker/queue implementation](docs/roadmap/records/owned-worker-implementation.md)
+adds supervised fixed workers and bounded byte-message transport on a development
+branch. It preserves existing task-tree behaviour and has no public source API.
+Full local validation passed in 880 seconds; integration remains pending. Typed crawler dispatch, invocation
+authority and combined production acceptance are not delivered. The design remains
+tracked in [PR #790](https://github.com/sproates/panackelty/pull/790), with no
+release allocation or accepted programme contribution implied by this checkpoint.
+
 The [language ergonomics implementation register](docs/roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example
 adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).

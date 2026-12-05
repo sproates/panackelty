@@ -854,6 +854,85 @@ incompatible policies under otherwise identical keys, immutable session-version
 changes, and provenance through HTML base resolution. Route type/lifetime checks
 remain outstanding capability evidence; no implementation proof is claimed.
 
+### Proposed page and handler-capability lifetimes
+
+Keep response data separate from authority to change a running crawl. A `Page`
+is an immutable bounded response snapshot. A handler capability authorises item
+emission and request admission for one invocation. Retaining data must not keep
+that authority alive after its handler has finished.
+
+Proposed default: documents and elements retain their backing data and remain
+valid while referenced. `page.html()` uses the response's declared parsing
+configuration; repeated access must not silently change parsing mode or URL-base
+behaviour. Whether parsed results are cached is an implementation choice, with
+retained bytes counted while the engine owns them. Application-retained snapshots
+fall under the already stated distinction between framework bounds and arbitrary
+application allocations. The implementation must establish ownership and release
+behaviour rather than assuming current resource types permit this representation.
+
+The handler capability is valid only during its invocation and the run's permitted
+phase. Passing it to awaited helpers does not extend that lifetime. Proposed
+initial contract: no detached use or transfer to independently running tasks.
+On handler return or cancellation, revoke new operations from any retained alias.
+If aliases cannot be excluded statically, reject their use explicitly at runtime.
+Run-level stopping can close discovery earlier while still permitting emission
+during draining; sink failure can close emission earlier too. An operation already
+committed to admission or delivery remains owned and accounted for by the engine,
+even after the originating capability expires.
+
+An immutable page does not itself permit more network work. Route handles can be
+retained for their owning run but cannot schedule without a live handler capability
+or the run's separately defined seed-submission path. Keep route-registration
+ownership distinct from handler-invocation ownership. The public capability name
+(`Output` versus `Context`) remains open; these rules do not depend on the name.
+
+Acceptance probes must cover awaited helper use, retained page/element access
+after handler completion, late capability use, cancellation during committed
+operations, cross-run routes and discovery closing before output closes. Verify
+release of engine-owned backing data and bounded parsing caches. Detached task
+support would require a separate structured ownership contract, not an incidental
+extension of callback lifetime.
+
+### Two-handler walkthrough: catalogue to product records
+
+Use this concrete authoring scenario to test the design before freezing
+signatures. It is a walkthrough, not a runnable example or a claim that the
+proposed route types exist.
+
+The application emits `Product` records containing a catalogue name, product
+title and source URL. It registers a detail route accepting `ProductContext`
+(catalogue name and product reference), then a listing route accepting
+`CatalogueContext` (catalogue name). Both routes emit the same `Product` type.
+The listing handler receives the typed detail-route handle through an explicit
+closure capture at registration; that capability must be tested against current
+callable/resource rules. Route registration finishes before the crawl starts.
+
+| Step | Application behaviour | Engine responsibility |
+| --- | --- | --- |
+| Configure | Choose permissive HTML parsing, crawl bounds and a bounded output sink. Register both routes and submit the catalogue seed with its context/key. | Check route ownership and context types; establish the frozen registry and resource reservations. |
+| Read listing | Parse the page, select product anchors and resolve each through the document resolver using the final response URL. Explicitly map parse, selector and resolution errors into the handler's error type. | Provide bounded response data; preserve original link/base provenance. |
+| Schedule detail | Follow each resolved link through the detail route with `ProductContext` and an explicit context key distinguishing catalogue/product intent. | Deduplicate processing keys and share only compatible fetches. |
+| Read detail | Parse the detail page and select its title. Construct a `Product` using the supplied context and final source URL, then await emission. | Run the selected handler once per processing request; apply sink acknowledgement and backpressure contracts. |
+| Finish | Inspect crawl coverage, processing failures, stop reason, discovery truncation and sink finalisation before treating the export as complete. | Return the reconciled report after producers and sink finish, subject to stopping/cancellation rules. |
+
+If two catalogues reference the same product page, distinct context keys preserve
+both catalogue-specific records while compatible requests may share a fetch.
+Finding the same product twice within one catalogue yields a processing duplicate.
+The context-key encoding must distinguish its component values unambiguously;
+naively concatenating catalogue and product strings is not a sufficient contract.
+
+If discovery closes while a listing handler schedules details, it can propagate
+the stop error. Already running detail handlers can still emit during draining.
+If a detail handler fails, earlier acknowledged products remain recorded and the
+handler is not replayed automatically. Sink failure follows the shared stop path,
+not per-handler retry. No rollback or implicit exception handling is introduced.
+
+The next executable authoring probe must make registration/capture, distinct
+context types, explicit error conversion, sink configuration and final report
+handling concrete. Include a wrong-context call rejected before admission and
+the same scenario with slow output and stopped discovery. Do not count this
+walkthrough as satisfying that probe or as selecting new language primitives.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

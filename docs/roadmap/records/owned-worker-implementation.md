@@ -69,7 +69,16 @@ If the event ring is full, the record retains readiness for a later service turn
 it does not submit the transfer again. This is an event-driven service contract,
 not an autonomous OS event loop or permission to busy-poll waiting records.
 
-When a bound operation ends, an uncommitted waiter is cancelled. Committed sends
+The service must enforce a reconciliation barrier: after pumping or stopping
+groups, poll **every affected bridge before any further mutation of their shared
+queues**, including submission through another bridge. A task ending does not
+itself unregister its queue waiter. Without this ordering, an intervening receive
+can commit an ended sender's pending message, or a send can deliver to an ended
+receiver. Single-thread ownership alone does not prevent either case. The future
+service adapter must centralise this ordering; it is a native caller precondition,
+not an automatic cancellation hook or a source-level guarantee.
+
+At that barrier, polling cancels ended operations' uncommitted waiters. Committed sends
 remain in the queue and received leases are returned to the owner exactly once,
 including when cancellation wins after wake enqueue. A wake being enqueued does
 not prove the worker observed it. Received bytes remain charged until the owner
@@ -94,6 +103,14 @@ including unit (472 seconds), bootstrap (114 seconds), functional, release-smoke
 and quick-start checks. Hosted integration is pending. No new public operation exists,
 so native contracts exercise the added behaviour and the existing source/bytecode
 functional suites provide regression coverage. No compiler seed changes.
+
+The review follow-up makes the service barrier explicit and adds four focused
+regressions: pending send and receive cancellation, each through explicit stop and
+deadline expiry, followed by transfer through another bridge sharing the queue.
+They assert cancellation before matching, delivery to the live worker and zero
+retained queue accounting after cleanup. Production executable code is unchanged
+from the full-validation revision; focused native contracts and documentation
+checks validate this comment/documentation and test-only follow-up.
 
 Bridge storage is fixed by wait capacity. Each service turn scans that bounded
 array and queries bounded queue/worker tables. There is no production caller yet;

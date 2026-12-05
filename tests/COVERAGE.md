@@ -8,6 +8,9 @@ leases, terminal errors and repeated generation reuse; see the
 They do not establish source-level scheduling, typed crawler dispatch, real HTTP
 integration or sink finalisation. The focused entry point is
 `build/vm/test_modules worker-execution` and the normal native suite includes it.
+Shared-queue barrier regressions cover explicit stop and deadline expiry for both
+pending sends and receives before a second bridge submits a transfer. They test
+the required native service ordering, not automatic cancellation notification.
 
 Complete-example acceptance runs both HTTP State handler styles through source
 and saved bytecode, covering absent/valid/invalid port input, startup and request

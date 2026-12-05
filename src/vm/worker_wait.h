@@ -7,7 +7,11 @@
 /* Bounded native bridge for the experimental Void host-wait protocol. A wake
  * reports queue readiness, not sink acknowledgement or typed payload delivery.
  * One service thread owns this bridge and exclusively completes bound operations.
- * The group and all queues must outlive it. No callback runs from queue mutation. */
+ * The group and all queues must outlive it. No callback runs from queue mutation.
+ * Mandatory service barrier: after pumping or stopping groups, poll EVERY affected
+ * bridge before any further mutation of their shared queues, including submission
+ * through another bridge. Task termination alone does not remove queue waiters;
+ * without this barrier a later queue operation can commit an ended task's transfer. */
 typedef struct VMWorkerWaits VMWorkerWaits;
 
 typedef struct {
@@ -28,9 +32,11 @@ VMWorkerWaits *vm_worker_waits_create(VMWorkerGroup *group, size_t capacity);
 bool vm_worker_waits_send(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue,
                           const uint8_t *data, size_t length);
 bool vm_worker_waits_receive(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue);
-/* Call after relevant queue transitions and group pumping, not in a busy loop.
+/* Call after relevant queue transitions, and at the mandatory service barrier
+ * above after group pumping/stopping. Do not call in a busy loop.
  * One bounded scan, no VM dispatch. A full event ring retains readiness for retry.
- * Ended operations cancel uncommitted transfers; committed messages never requeue.
+ * Poll removes ended operations' still-uncommitted transfers. Committed messages
+ * never requeue. Cancellation precedence depends on the service barrier.
  * Returns the number of records whose state advanced. */
 size_t vm_worker_waits_poll(VMWorkerWaits *waits);
 /* Only after the operation ends. wake_enqueued does not mean observed: cancellation

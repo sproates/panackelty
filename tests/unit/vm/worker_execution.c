@@ -586,8 +586,79 @@ static void queue_waits_refuse_typed_and_already_queued_operations(void)
     release(value);
 }
 
+static void reconciliation_barrier_prevents_transfers_to_ended_workers(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *value = value_size(7);
+    for (size_t mode = 0; mode < 4; mode++) {
+        bool receiving = mode % 2 != 0;
+        VMWorkerGroup *ended = vm_worker_group_create(&vm, 1, 1, &error);
+        VMWorkerGroup *live = vm_worker_group_create(&vm, 1, 1, &error);
+        VMTaskId dead_task = vm_worker_group_add(ended, &functions[0], &value, 1, &error);
+        VMTaskId live_task = vm_worker_group_add(live, &functions[0], &value, UINT64_MAX, &error);
+        assert(vm_worker_group_expect_completion(live, live_task));
+        assert(vm_worker_group_start(ended) && vm_worker_group_start(live));
+        assert(vm_worker_group_pump(ended, 0, 100) && vm_worker_group_pump(live, 0, 100));
+        VMOperationId dead_op, live_op;
+        Value *input;
+        assert(vm_worker_group_pending(ended, dead_task, &dead_op, &input));
+        assert(vm_worker_group_pending(live, live_task, &live_op, &input));
+        VMWorkerQueue *queue = vm_worker_queue_create(2, 1, 2, 2);
+        VMWorkerWaits *dead_waits = vm_worker_waits_create(ended, 1);
+        VMWorkerWaits *live_waits = vm_worker_waits_create(live, 1);
+        uint8_t byte = 8;
+        VMQueueTicket existing = {0};
+        if (receiving) {
+            assert(vm_worker_waits_receive(dead_waits, dead_op, queue));
+        } else {
+            assert(vm_worker_queue_send(queue, &byte, 1, &existing) == QUEUE_COMMITTED);
+            assert(vm_worker_waits_send(dead_waits, dead_op, queue, &byte, 1));
+        }
+        if (mode < 2) {
+            vm_worker_group_stop(ended);
+        } else {
+            assert(vm_worker_group_pump(ended, 1, 0)); /* Deadline ends the operation. */
+        }
+        /* Reconcile every affected bridge before another bridge or direct caller
+         * mutates the shared queue. Polling only the live bridge is insufficient. */
+        assert(vm_worker_waits_poll(dead_waits) == 1);
+        assert(vm_worker_waits_poll(live_waits) == 0);
+        VMWorkerWaitOutcome outcome;
+        assert(vm_worker_waits_next(dead_waits, &outcome));
+        assert(outcome.status == QUEUE_CANCELLED && !outcome.wake_enqueued);
+        assert(receiving ? vm_worker_waits_send(live_waits, live_op, queue, &byte, 1)
+                         : vm_worker_waits_receive(live_waits, live_op, queue));
+        assert(vm_worker_waits_poll(live_waits) == 1);
+        assert(vm_worker_group_pump(live, 0, 100));
+        assert(vm_worker_waits_poll(live_waits) == 1);
+        assert(vm_worker_waits_next(live_waits, &outcome) && outcome.wake_enqueued);
+        assert(vm_worker_group_done(live) && !vm_worker_group_failed(live));
+        if (receiving) {
+            assert(outcome.status == QUEUE_COMMITTED);
+            VMQueueTicket message = receive_message(queue);
+            assert(message.id == outcome.message.id);
+            assert(vm_worker_queue_release(queue, message));
+        } else {
+            assert(outcome.status == QUEUE_RECEIVED && outcome.message.id == existing.id);
+            assert(vm_worker_queue_release(queue, outcome.message));
+            assert(vm_worker_queue_finish_send(queue, existing));
+        }
+        /* No cancelled send was admitted, and no cancelled receive stole data. */
+        VMQueueUsage usage = vm_worker_queue_usage(queue);
+        assert(!usage.messages && !usage.receivers && !usage.bytes && !usage.buffered);
+        assert(vm_worker_waits_destroy(dead_waits) && vm_worker_waits_destroy(live_waits));
+        vm_worker_queue_destroy(queue);
+        vm_worker_group_destroy(ended);
+        vm_worker_group_destroy(live);
+        assert(value->refs == 1);
+    }
+    release(value);
+}
+
 void worker_execution_contracts(void)
 {
+    reconciliation_barrier_prevents_transfers_to_ended_workers();
     queue_wait_records_reuse_without_reusing_operation_generations();
     queue_waits_refuse_typed_and_already_queued_operations();
     queue_waits_retry_full_event_rings_without_repeating_transfers();

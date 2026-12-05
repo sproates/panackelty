@@ -1019,6 +1019,50 @@ Do not introduce unscoped spawn or promise a general scheduler merely to expose
 the experiment. Keep the surviving run owner able to supervise workers, close
 admission, drain output and return its report without cancelling itself.
 
+### Fixed-worker native-host experiment, 5 December 2026
+
+A standalone deterministic host experiment linked against the selected checkout's
+native VM objects at `58723f24`. Three long-lived VM tasks repeatedly suspended
+on synthetic host operations; the host coordinated fetch, processing and sink
+roles using fixed-capacity queues. The session admitted exactly three tasks,
+with a one-slot completion ring, one-slot response queue and one-slot output
+queue. The workload was a finite binary discovery tree of 63 integer page IDs.
+Synthetic fetching took three virtual ticks and the slow sink acknowledged only
+on every eleventh tick. These are adversarial test settings, not product defaults
+or performance measurements.
+
+| Scenario | Observed result |
+| --- | --- |
+| Normal crawl with slow sink | All 63 requests processed and all 63 items acknowledged. Output pressure blocked processing on 368 ticks; frontier high-water count was 32 within its capacity of 64. |
+| Frontier capacity of two | Four requests admitted, two processed, two interrupted by stopping; both emitted items acknowledged. No further fetch started after the stop boundary. |
+| Cooperative stop at tick 20 | Five requests admitted, three processed, two interrupted; three items acknowledged and draining finished at tick 33. |
+| Stalled sink and 40-tick drain deadline | Three requests admitted, one processed, two interrupted; one buffered item abandoned without acknowledgement at tick 60. |
+
+Assertions reconciled admitted requests against processed/interrupted requests
+and emitted items against acknowledged/abandoned items. Queue operations asserted
+their capacities, and output IDs were checked against duplicate acknowledgement.
+After worker cancellation, stale completion was rejected, every registered
+synthetic operation was released, no completion remained queued, and retained
+role-value references returned to their expected count. Successful normal
+completion processed substantially more jobs than the fixed task-admission limit.
+
+This supports fixed long-lived workers as a viable direction without task-slot
+reuse. It does not implement source-level workers or a reusable channel. Queue
+storage, admission, simulated processing and stop policy live in the test host;
+the tasks exercise suspension/resumption and cancellation under that protocol.
+The host is the surviving supervisor, not a proved source-level owner scope.
+No real HTTP, arbitrary context payloads, byte accounting, sink external writes,
+sink failure or finalisation protocol was exercised. The abandoned item was known
+to remain in the host buffer, so this case supplies no evidence about uncertain
+external writes. Virtual deadlines do not prove wall-clock cancellation bounds.
+
+Next supporting contract: owned fixed workers with bounded, cancellable queue
+operations and independently progressing supervision. Compare a reusable
+structured execution/queue interface with a crawler-owned native service against
+the same scenarios, extending them to producer completion, sink finalisation and
+real host operations. The experiment favours fixed workers; it does not settle
+public API spelling or eliminate those implementation acceptance gates.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

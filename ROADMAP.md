@@ -273,6 +273,14 @@ workers and cancellable queues, including slow output and cooperative stopping.
 This evidence does not establish a working concurrent crawler or select a public
 task API; detailed limits and remaining acceptance are in the design record.
 
+The fixed-worker native-host experiment subsequently passed normal slow-sink
+progress (63 jobs on three tasks), frontier exhaustion, cooperative stopping and
+a stalled-sink drain deadline, with bounded queues and reconciled outcomes.
+This supports fixed workers without task-slot reuse. Queue/processing policy
+still lives in the experimental host; source-level ownership, byte bounds,
+real HTTP and sink finalisation remain unverified. Public task/queue versus
+crawler-native service design is the next supporting decision.
+
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
 comparative acceptance 10. Accepted contribution is **0/100**: active design

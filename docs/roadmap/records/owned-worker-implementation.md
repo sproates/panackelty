@@ -53,7 +53,11 @@ Typed delivery, invocation authority and combined resource/wait-graph validation
 remain work to implement; isolated queue correctness does not establish crawler
 progress.
 
-## Native queue wake bridge: development slice
+## Native queue wake bridge
+
+Integration takes effect on [PR #793](https://github.com/sproates/panackelty/pull/793)'s
+merge into `next`. Its merge record and attached hosted checks establish the
+integration result. This remains an intermediate native slice of GI#789.
 
 `worker_wait` reserves a fixed outcome slot before admitting a send or receive.
 It binds only the exact pending Void operation generation; typed reads, already
@@ -100,7 +104,8 @@ after transfer and after wake enqueue, retained receive bytes, close/abort/limit
 errors, fixed wait capacity, duplicate/read rejection and 500 operation-generation
 reuse cycles. Full local `make check` passed in 876 seconds on 5 December,
 including unit (472 seconds), bootstrap (114 seconds), functional, release-smoke
-and quick-start checks. Hosted integration is pending. No new public operation exists,
+and quick-start checks. Hosted evidence is recorded with the integration PR.
+No new public operation exists,
 so native contracts exercise the added behaviour and the existing source/bytecode
 functional suites provide regression coverage. No compiler seed changes.
 

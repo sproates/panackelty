@@ -6,7 +6,8 @@ primitives, not a public task API or released crawler. Full local validation pas
 in 880 seconds. [PR #791](https://github.com/sproates/panackelty/pull/791)
 integrated the foundation into `next`; release allocation remains outstanding.
 The subsequent native queue wake bridge passed full local validation in 876
-seconds and awaits integration. It does not expose source queues, typed payload
+seconds. Integration takes effect on [PR #793](https://github.com/sproates/panackelty/pull/793)'s
+merge into `next`, with hosted results attached to that merge. It does not expose source queues, typed payload
 delivery or a working crawler.
 
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.

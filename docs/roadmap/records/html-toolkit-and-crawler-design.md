@@ -971,6 +971,54 @@ not remove the need to bound retained data. The complete crawler authoring probe
 still needs item/error types, sink integration, registration freezing and runtime
 lifetime checks. No compiler or runtime change was made for this probe.
 
+### Initial concurrency evidence, 5 December 2026
+
+The published alpha.16 toolchain ran a source and saved-bytecode probe containing
+two queued async closures. Each printed a start marker, awaited a 10 ms sleep,
+then printed an end marker. Both runs produced `fetch:start`, `fetch:end`,
+`sink:start`, `sink:end`. This confirms that awaiting closures in a loop is
+sequential execution in the current task. Retaining callable work does not supply
+independently progressing fetch and sink workers.
+
+At source revision `1e4b926e`, rebuilding `build/vm/test_modules` and executing
+the native module contracts passed, including the existing
+[task lifecycle contracts](../../../tests/unit/vm/tasks.c). Those contracts
+exercise successful progress after a bounded completion queue fills, stale and
+duplicate completion rejection, parent/child joining, cancellation at multiple
+transitions, deadlines and fairness against a CPU loop. This is useful runtime
+evidence, not a crawler acceptance result: the task harness uses synthetic host
+operations and virtual time. The source API still has no general task spawning.
+
+The [experimental task interface](../../../src/vm/tasks.h) bounds total task
+admissions per session and does not reuse slots; terminal results remain retained
+until session destruction. Consequently, a task-per-page implementation would
+consume lifetime capacity even when active concurrency stays small. Reuse must
+not be assumed merely because a task has completed. The State payload restriction
+on callbacks also rules out directly placing the earlier closure queue in State.
+
+The next bounded experiment should compare a fixed set of long-lived workers
+with a task-slot reclamation design, preferring fixed workers if they meet the
+required lifecycle and fairness contracts. Separate the work queue from the task
+count: process many more jobs than there are workers, with bounded request,
+response and output storage. A queue needs cancellable waiting and wake-up
+semantics; a State-backed array with busy polling is not sufficient evidence.
+Keep admission/control progress independent of workers waiting on output.
+
+Required experiment cases are successful repeated queue saturation, a slow sink,
+genuine retained-work exhaustion, stop while each queue operation is pending,
+late completions after cancellation, and sink finalisation after producers stop.
+Check retained results/payloads as well as counts and reconcile completed,
+failed and interrupted work. Use simulated fetches first, then real host-operation
+integration before claiming the production contract. Existing scheduler tests
+do not establish those combined properties.
+
+Supporting work is now justified for an owned concurrent execution boundary and
+bounded cancellable communication, but its public form remains a design choice:
+a reusable structured task/queue library versus a native service owned by `crawl`.
+Do not introduce unscoped spawn or promise a general scheduler merely to expose
+the experiment. Keep the surviving run owner able to supervise workers, close
+admission, drain output and return its report without cancelling itself.
+
 ### Wider crawler requirements
 
 The framework must support useful crawling, not only fetching an isolated page.

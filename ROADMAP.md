@@ -264,6 +264,15 @@ the total budget, distinct from hard-limit stopping. Commitment/cancellation
 accounting, reserved control capacity and the stop/drain policy remain acceptance
 gates; no overflow policy or storage implementation is approved yet.
 
+5 December capability checkpoint: typed callback records and captured route/context
+closures pass source/bytecode probes, with wrong-context submissions rejected.
+Published alpha.16 confirms queued awaits remain sequential. Existing native task
+contracts pass bounded-completion, cancellation, deadline and fairness tests;
+the experimental scheduler retains task slots for the session. Next, probe bounded
+workers and cancellable queues, including slow output and cooperative stopping.
+This evidence does not establish a working concurrent crawler or select a public
+task API; detailed limits and remaining acceptance are in the design record.
+
 The provisional scope baseline is design/probes 10, parsing/model 25,
 queries/extraction 20, crawling/item delivery 25, applications/docs 10 and
 comparative acceptance 10. Accepted contribution is **0/100**: active design

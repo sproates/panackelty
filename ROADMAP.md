@@ -2,6 +2,15 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The [typed byte service development slice](docs/roadmap/records/typed-worker-service-implementation.md)
+adds `Result[Bytes,Str]` delivery and a queue-owning service that enforces
+cross-group cancellation ordering before queue mutations. Focused native tests
+cover producer cancellation with independent sink draining and typed completion
+pressure. Full local validation passed in 885 seconds. Integration takes effect on
+[PR #794](https://github.com/sproates/panackelty/pull/794)'s merge into `next`;
+its merge record and hosted checks establish the integration result. Typed application records,
+invocation authority and sink acknowledgement remain outstanding.
+
 RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789): the
 [initial native worker/queue implementation](docs/roadmap/records/owned-worker-implementation.md)
 adds supervised fixed workers and bounded byte-message transport, integrated into

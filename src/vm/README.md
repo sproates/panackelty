@@ -195,6 +195,7 @@ belong to `execute.c`. No implementation is included through a header.
 | Task experiment | `tasks.h`, `tasks.c` | Scoped task ownership, fake waits, virtual deadlines, bounded host pumping |
 | Owned service workers | `worker_group.h`, `worker_group.c` | Fixed independent roots, explicit expected completion, supervised failure and bounded outcome records |
 | Native message transport | `worker_queue.h`, `worker_queue.c` | Copied byte messages, cancellable waiter tickets, retained-byte bounds and reconciled abort dispositions |
+| Native queue wake bridge | `worker_wait.h`, `worker_wait.c` | Bounded experimental Void waits, retryable completion admission and owner-visible transfer outcomes; no typed payload delivery |
 | Builtins | `builtins.h`, `builtins.c`, `builtins_internal.h` | Shared arity/purity/handler registry |
 | Builtin domains | `builtins_text.c`, `builtins_collections.c`, `builtins_numeric.c`, `builtins_vm.c` | Operations and nested bytecode execution |
 | Host boundary | `host.*`, `host_types.*`, `host_capabilities.*` | Invocation snapshots, legacy I/O, paths, clocks and typed services |

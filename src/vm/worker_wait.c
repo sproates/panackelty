@@ -1,0 +1,191 @@
+#include "worker_wait.h"
+
+#include <stdlib.h>
+
+typedef struct {
+    VMWorkerWaitOutcome outcome;
+    VMQueueTicket ticket;
+    bool used, done;
+} Wait;
+
+struct VMWorkerWaits {
+    VMWorkerGroup *group;
+    Wait *records;
+    size_t capacity;
+};
+
+static bool same_operation(VMOperationId left, VMOperationId right)
+{
+    return left.task.session == right.task.session && left.task.slot == right.task.slot &&
+           left.generation == right.generation;
+}
+
+VMWorkerWaits *vm_worker_waits_create(VMWorkerGroup *group, size_t capacity)
+{
+    if (!group || !capacity || capacity > SIZE_MAX / sizeof(Wait)) {
+        return NULL;
+    }
+    VMWorkerWaits *waits = calloc(1, sizeof(*waits));
+    if (!waits) {
+        return NULL;
+    }
+    waits->records = calloc(capacity, sizeof(Wait));
+    if (!waits->records) {
+        free(waits);
+        return NULL;
+    }
+    waits->group = group;
+    waits->capacity = capacity;
+    return waits;
+}
+
+static Wait *reserve(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue)
+{
+    if (!waits || !queue || vm_worker_group_wait(waits->group, operation) != TASK_WAIT_VOID) {
+        return NULL;
+    }
+    Wait *available = NULL;
+    for (size_t i = 0; i < waits->capacity; i++) {
+        Wait *record = &waits->records[i];
+        if (record->used && same_operation(record->outcome.operation, operation)) {
+            return NULL;
+        }
+        if (!record->used && !available) {
+            available = record;
+        }
+    }
+    if (available) {
+        *available = (Wait){.used = true, .outcome = {.operation = operation, .queue = queue}};
+    }
+    return available;
+}
+
+bool vm_worker_waits_send(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue,
+                          const uint8_t *data, size_t length)
+{
+    if (length && !data) {
+        return false;
+    }
+    Wait *record = reserve(waits, operation, queue);
+    if (!record) {
+        return false;
+    }
+    record->outcome.status = vm_worker_queue_send(queue, data, length, &record->ticket);
+    record->outcome.message = record->ticket;
+    return true;
+}
+
+bool vm_worker_waits_receive(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue)
+{
+    Wait *record = reserve(waits, operation, queue);
+    if (!record) {
+        return false;
+    }
+    record->outcome.receive = true;
+    record->outcome.status = vm_worker_queue_receive(queue, &record->ticket);
+    return true;
+}
+
+static void refresh(Wait *record)
+{
+    if (!record->ticket.id) {
+        return;
+    }
+    VMWorkerWaitOutcome *out = &record->outcome;
+    out->status = out->receive
+                      ? vm_worker_queue_receive_status(out->queue, record->ticket, &out->message)
+                      : vm_worker_queue_send_status(out->queue, record->ticket);
+}
+
+static const char *wake_error(VMQueueStatus status)
+{
+    switch (status) {
+    case QUEUE_COMMITTED:
+    case QUEUE_RECEIVED:
+        return NULL;
+    case QUEUE_CLOSED:
+        return "worker queue closed";
+    case QUEUE_ABORTED:
+        return "worker queue aborted";
+    case QUEUE_CANCELLED:
+        return "worker queue wait cancelled";
+    case QUEUE_LIMIT:
+        return "worker queue resource limit";
+    case QUEUE_NO_MEMORY:
+        return "worker queue allocation failed";
+    default:
+        return "invalid worker queue wait";
+    }
+}
+
+size_t vm_worker_waits_poll(VMWorkerWaits *waits)
+{
+    if (!waits) {
+        return 0;
+    }
+    size_t advanced = 0;
+    for (size_t i = 0; i < waits->capacity; i++) {
+        Wait *record = &waits->records[i];
+        if (!record->used || record->done) {
+            continue;
+        }
+        VMWorkerWaitOutcome *out = &record->outcome;
+        refresh(record);
+        if (vm_worker_group_wait(waits->group, out->operation) == TASK_WAIT_NONE) {
+            if (out->status == QUEUE_PENDING) {
+                if (out->receive) {
+                    vm_worker_queue_cancel_receive(out->queue, record->ticket);
+                } else {
+                    vm_worker_queue_cancel_send(out->queue, record->ticket);
+                }
+                refresh(record);
+            }
+            if (record->ticket.id) {
+                if (out->receive) {
+                    vm_worker_queue_finish_receive(out->queue, record->ticket);
+                } else {
+                    vm_worker_queue_finish_send(out->queue, record->ticket);
+                }
+            }
+            record->done = true;
+            advanced++;
+        } else if (!out->wake_enqueued && out->status != QUEUE_PENDING &&
+                   vm_worker_group_complete(waits->group, out->operation,
+                                            wake_error(out->status))) {
+            out->wake_enqueued = true;
+            advanced++;
+        }
+    }
+    return advanced;
+}
+
+bool vm_worker_waits_next(VMWorkerWaits *waits, VMWorkerWaitOutcome *outcome)
+{
+    if (!waits || !outcome) {
+        return false;
+    }
+    for (size_t i = 0; i < waits->capacity; i++) {
+        Wait *record = &waits->records[i];
+        if (record->used && record->done) {
+            *outcome = record->outcome;
+            *record = (Wait){0};
+            return true;
+        }
+    }
+    return false;
+}
+
+bool vm_worker_waits_destroy(VMWorkerWaits *waits)
+{
+    if (!waits) {
+        return true;
+    }
+    for (size_t i = 0; i < waits->capacity; i++) {
+        if (waits->records[i].used) {
+            return false;
+        }
+    }
+    free(waits->records);
+    free(waits);
+    return true;
+}

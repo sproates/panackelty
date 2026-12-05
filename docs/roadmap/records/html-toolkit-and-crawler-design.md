@@ -273,7 +273,8 @@ async articles(
   next <- document.select_first("a.next")
   Some(link) <- next {
     Some(address) <- link.attribute("href") {
-      await output.follow(address) or return
+      resolved <- document.resolve_link(address, page.url())
+      await output.follow(resolved) or return
     }
   }
 
@@ -293,6 +294,13 @@ defaults. In particular, `html.ParseError` and `html.SelectorError` cannot
 automatically propagate as `crawl.Error` under current language rules. Decide
 on explicit mapping, crawler adapters or an appropriate typed error contract
 without making the pure `html` package depend on `crawl`.
+
+`document.resolve_link(address, page.url())` is also proposed API spelling. It
+uses the final response URL as the fallback base, applies the document's HTML
+base rules, and retains link provenance for `follow`. Its resolution errors need
+explicit conversion into the handler's error type in the complete example.
+Neither this resolver nor the resolved-link overload of `follow` is implemented
+by this sketch.
 
 | Operation | Intended responsibility | Still to specify |
 | --- | --- | --- |
@@ -745,6 +753,9 @@ headers and session/credential scope. Sharing also requires compatible transport
 redirect and retry policies. Do not share merely because two URLs are equal.
 Prefer conservative missed sharing to reusing a response across incompatible
 requests. Sensitive key material must not appear in diagnostics.
+Where sessions are supported, key the effective request state or a defined
+immutable session version; a mutable session name alone cannot establish that
+two requests will send equivalent state.
 
 Use the URL library's explicitly defined normalisation rules, with tests for
 equivalence and distinction. Do not sort query parameters, remove trailing
@@ -754,8 +765,17 @@ they do not automatically establish a permanent deduplication alias. Response
 reuse is bounded run-local behaviour, not an implicit HTTP cache. Define its
 lifetime and eviction separately from the run's processing-deduplication ledger.
 
-A processing key combines fetch identity, a registered handler route and an
-explicit application context key. The simple `follow(address)` form keeps the
+A processing key combines fetch identity, a stable fetch-policy profile, a
+registered handler route and an explicit application context key. The profile
+identifies immutable transport/redirect/retry settings, not a particular job ID,
+remaining attempts or absolute deadline. Proposed default: incompatible policies
+produce distinct processing keys and separate fetch jobs, even when route and
+context match. Policy compatibility and profile equivalence must be explicit;
+the first submission cannot silently choose the policy of another. Rediscovery
+under the same profile cannot create a fresh identity merely because a response
+was evicted or a job's budget changed.
+
+The simple `follow(address)` form keeps the
 current route and context. Empty context is the default for the simple
 single-handler crawl. Applications that deliberately process the same resource
 for different purposes supply different context keys; repeated discovery with
@@ -776,22 +796,48 @@ invoking functions by their string names. A two-handler example should show a
 listing route following links through a detail route, with typed detail context
 and a compatible item type. The exact registration spelling remains open.
 
+Proposed ownership rule: register routes before execution begins, then freeze
+the registry for that run. Handles belong to that registry/run and expire when
+it ends; reject unregistered, expired or other-run handles before admission.
+The authoring probe must demonstrate two routes with different context types and
+a common item type, passing the detail route into the listing workflow, and
+rejection of a wrong-context call. It must also exercise invalid handle lifetime
+and ownership. These are acceptance requirements, not evidence that current
+callable support already implements a heterogeneous typed registry. Select any
+library/runtime or language support only after that probe exposes a concrete gap.
+
 Relative-address resolution must not depend on whether `page.html()` happened
 to run first. Proposed simple default: `follow(address)` resolves against the
 final response URL. Document-derived HTML base handling is explicit through a
 document link-resolution operation, whose result can then be followed. That
 operation must specify HTML base selection and invalid-base fallback; it does
-not silently change the crawl context. Scope and policy checks apply to the
+not silently change the crawl context. Its resolved-link value preserves the
+original attribute address, resolved target and fragment, together with the
+source/base information needed to explain resolution. `follow` accepts that
+value without re-resolving it against a different base. Keep requested and final
+redirect addresses separate from this discovery provenance. The pagination
+sketch above uses this path so ordinary HTML navigation can honour `<base>`.
+Scope and policy checks apply to the
 resolved target, including redirect targets. The original link and fragment
 remain available for link-checking even though fragments do not identify distinct
 network fetches. Fragment-specific application processing requires a distinct
 context key when desired.
 
-Bound processing keys and discovery details as well as fetch storage. Do not
-silently evict deduplication keys and invoke an already processed key again;
-ledger exhaustion must follow an explicit resource-limit policy. Discovery
+Bound processing keys and discovery details as well as fetch storage. Reserve
+the processing key atomically with admission and retain its state for the run,
+including fetch failure, application failure and interruption before invocation.
+A duplicate identifies an existing processing request; it does not imply that
+processing succeeded. Do not silently evict keys and re-admit them on rediscovery,
+which could bypass retry budgets. Deliberate reprocessing requires an explicit
+new processing identity or a separately designed reprocessing policy.
+
+Ledger exhaustion rejects new keys through the resource-limit contract;
+duplicates need no additional processing reservation. Discovery
 details may be truncated with counters and a visible truncation flag, without
 changing request admission or pretending the report contains every link.
+Truncating discovery details cannot erase deduplication state. Report fetch
+coverage and discovery-detail completeness separately: all intended pages may
+have been fetched while a link-check report lacks some individual edges.
 
 Acceptance cases include one URL routed to two handlers, two context keys sharing
 a compatible fetch, duplicate discovery under one processing key, incompatible
@@ -799,6 +845,14 @@ headers/session or retry policies, redirect aliases, fragments, explicit HTML
 base resolution before and after parsing, response eviction with retained
 processing identity, and bounded ledger/report exhaustion. These are design
 requirements, not implemented capabilities or agreed API spellings.
+
+Review of checkpoint `3ddd9584` supports this separation. Its required refinements
+are incorporated here: policy-sensitive processing identity, retention of failed
+and interrupted keys, preserved HTML-link provenance and typed-route ownership
+probes. Add explicit acceptance cases for rediscovery after retry exhaustion,
+incompatible policies under otherwise identical keys, immutable session-version
+changes, and provenance through HTML base resolution. Route type/lifetime checks
+remain outstanding capability evidence; no implementation proof is claimed.
 
 ### Wider crawler requirements
 

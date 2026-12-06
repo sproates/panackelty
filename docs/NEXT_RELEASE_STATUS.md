@@ -1,5 +1,10 @@
 # Next release status
 
+The [composite worker payload proposal](roadmap/records/composite-worker-payload-contract.md)
+defines the next transport boundary for GI#789. Snapshot accounting and concrete
+queue schemas require a prototype before implementation; no generic source queue
+API or release allocation is introduced.
+
 The [source worker endpoint adapter](roadmap/records/source-worker-endpoints.md)
 implements the internal byte-queue connection specified by the
 [capability contract](roadmap/records/source-worker-capability-contract.md).

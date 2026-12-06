@@ -33,6 +33,12 @@ release. Invalid arity, missing arguments and a synchronous callable are rejecte
 without consuming the only available slot. A named async callable is also covered.
 The fake host-read operation remains unavailable to source programs.
 
+Follow-up regression coverage supplies a non-null argument vector containing a
+null element, forcing rejection after the capture has been retained in a partial
+frame. Reference counts return to their previous values and the one-slot group
+accepts a subsequent valid call. With coverage enabled, the rejected call has a
+closed trap record and the successful call has its own closed completion record.
+
 Focused native and source/bytecode checks pass. Full local `make check` passed
 on 6 December in 942 seconds, including unit (508 seconds), bootstrap
 (126 seconds), functional (301 seconds), release smoke and quick-start checks.
@@ -40,6 +46,11 @@ The subsequent fixture-only formatting pass uses focused source/bytecode and
 native-admission validation; runtime and harness logic are unchanged. Historical
 timing warnings are not current acceptance criteria. No matched performance
 comparison was performed.
+
+The subsequent admission-cleanup regression tests passed under `worker-execution`
+and `coverage-session`, alongside the source/bytecode dispatch check and final
+documentation checks. This follow-up changes tests and informational records
+only; runtime and shared harness logic remain at the fully validated revision.
 
 ## Boundaries and remaining work
 

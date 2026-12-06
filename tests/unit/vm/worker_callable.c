@@ -41,6 +41,10 @@ void worker_callable_contracts(void)
         VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
         assert(!vm_worker_group_add_callable(group, closure, &input, 0, UINT64_MAX, &error).slot);
         assert(!vm_worker_group_add_callable(group, closure, NULL, 1, UINT64_MAX, &error).slot);
+        Value *missing[] = {NULL};
+        assert(!vm_worker_group_add_callable(group, closure, missing, 1, UINT64_MAX, &error).slot);
+        assert(error && !strcmp(error, "VM trap: invalid function argument"));
+        assert(context->refs == 2 && input->refs == 1);
         Value *wrong = value_data(V_STR, (const uint8_t *)"ordinary", 8);
         Value *arguments[] = {context, input};
         assert(!vm_worker_group_add_callable(group, wrong, arguments, 2, UINT64_MAX, &error).slot);

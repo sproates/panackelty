@@ -288,9 +288,11 @@ No website publication or release allocation follows from this internal proposal
 ## Evidence for this proposal
 
 The [executable prototype](../../../tests/experiments/worker_payload/README.md)
-checks alias lifetime and compiler metadata in separate probes. It supports those
-parts of the proposal but does not yet connect exported schemas to saved artifacts
-or source endpoints. Its README records the exact subset, checks and remaining gates.
+checks alias lifetime and connects exported record/Str schemas to saved handlers
+under a trusted-owner artifact pin. Its false-metadata control shows why structural
+verification and matching bytes alone are not type proof. Production schema
+verification and source endpoint integration remain open. Its README records the
+exact subset, checks and remaining gates.
 
 Source review at `7f7e1476` found that the current queue charges copied byte length
 and releases that charge with its message lease (`worker_queue.c`). `value.c`

@@ -296,7 +296,13 @@ static Value *text(const char *s) {
   return value_data(V_STR, (const uint8_t *)s, strlen(s));
 }
 
-int main(void) {
+#include "binding.h"
+
+int main(int argc, char **argv) {
+  if (argc == 4)
+    return binding_probe(argv[1], argv[2], argv[3]);
+  if (argc != 1)
+    return 2;
   Ledger *ledger = calloc(1, sizeof(*ledger));
   assert(ledger);
   *ledger = (Ledger){1, 0, 1024 * 1024, false};

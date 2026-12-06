@@ -1,9 +1,11 @@
 # Specification coverage
 
 The opt-in [worker payload experiment](experiments/worker_payload/README.md) checks
-a snapshot ownership model against real Value release and projects checked compiler
-signatures. It is not default-suite or composite transport coverage; saved schema
-binding, typed endpoint delivery and the full payload whitelist remain outstanding.
+a snapshot ownership model against real Value release and connects compiler-exported
+record/Str descriptors to saved handlers under a trusted-owner pin. It includes a
+false-metadata control showing that the pin is not type proof. This is not
+default-suite or composite transport coverage; production schema verification,
+typed endpoint delivery and the full payload whitelist remain outstanding.
 
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that

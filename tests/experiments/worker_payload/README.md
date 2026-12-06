@@ -30,7 +30,7 @@ responsible for dropping children. The probe demonstrates:
   reject before publication. Failure at each of the nine allocations needed for
   the representative shared-record snapshot returns the charge and references.
 
-The native schemas are handwritten fixtures. The nonempty check is a deliberately
+The standalone lifetime checks use handwritten schemas. The nonempty check is a deliberately
 small example of a refinement obligation, not an implementation of source guards.
 The input is borrowed synchronously; this probe does not exercise the task adapter's
 pre-poll ownership or completion-ring pressure.
@@ -46,28 +46,68 @@ Callable slots are rejected. `run.cjs` checks literal
 expectations, compiles the ordinary fixture and confirms its catalogue/product
 output still runs after source removal. The artifact remains bytecode v9.
 
+## Connected saved-artifact experiment
+
+The compiler probe's `export` mode now serialises descriptors for the two concrete
+context types, including compiler-selected runtime symbols, field names, generic
+arguments and complete nominal identity. Identity carries the package-kind tag,
+manifest package name/version where present, module path and declaration name.
+Separate identity fixtures distinguish standalone, toolchain, two package versions
+and another package with the same module/declaration spelling.
+
+`binding.h` decodes that export into the native snapshot schemas. It bounds file
+size, node count, recursion, string lengths and field counts; rejects malformed
+UTF-8, unknown tags, missing functions and duplicate fields; and requires complete
+input consumption. The owner binds each descriptor to one verified Program and
+its pure one-argument handler and zero-argument factory. A snapshot call cannot
+choose another schema. These are test-only native bindings, not production
+WorkerEndpoints or queue sends.
+
+The runner deletes the fixture source before the native process loads the bytecode
+and descriptor files. Actual VM execution creates Catalogue and Product values;
+each binding rejects the other context, copies its own context using the exported
+schema, and passes the copy to the saved handler. Charges survive the handler's
+returned alias and clear after release. Execution has a 10,000-instruction bound.
+
+The native owner receives an independently retained SHA-256 pin over length-framed
+artifact and descriptor bytes. Stale pins reject changed code, schema or package
+identity before decoding. Pinning malformed inputs still cannot bypass bytecode
+verification or descriptor decoding. This pin is an explicit trust assumption,
+not authentication supplied by the files themselves.
+
+A negative control changes a standalone identity to a coherent but false toolchain
+identity. The old owner pin rejects it, but an owner deliberately pinning the lie
+accepts it. This demonstrates that structural verification and matching bytes do
+not prove metadata describes the source types. The experiment establishes binding
+to trusted-owner-selected bytes, not a production verifier for foreign schemas.
+
 ## Limits and next decision
 
-These are two probes, not a connected typed transport implementation. The compiler
-projection is readable fixture evidence, not a schema wire format: it omits package
-identity, handles only selected records/Str, and has no artifact authentication or
-endpoint binding. The native probe does not consume that projection. Running the
-ordinary saved artifact without source does not prove saved-schema binding.
+The probes are now connected for an acyclic record/Str subset under the explicit
+owner-pin assumption. The experiment encoding is not a selected production schema
+wire format. It leaves bytecode v9 unchanged and does not add a public source API.
+The readable projection handles regular recursive references; binary export does
+not yet encode back-references and rejects recursion at its depth limit. Neither
+mode implements the full data whitelist or arbitrary guarded types.
 
 The native model has fixed limits of 128 physical nodes, 256 node/schema pairs,
 512 traversed edges and 32 children per container. Its fixed working storage and
 external attachment table are experiment overhead, not payload charges. It assumes
-valid native fixture layouts and trusted schemas. This is not a decoder for foreign
-descriptors or arbitrary native memory. It does not cover the full data whitelist,
+valid native fixture layouts. The connected decoder accepts at most 64 KiB of
+descriptor bytes, 128 nodes, 16 descriptor levels, 32 identity levels, 4 KiB per
+identity, 255 UTF-8 bytes per name and 32 fields/arguments per node. Its fixed
+descriptor storage has a separate setup cost, outside payload charges. It does
+not make arbitrary native memory safe to inspect. It does not cover the full data whitelist,
 lookup-cache suppression, generic provenance, arbitrary source refinements, real
 queue leases, scheduler fairness or cancellation. Allocation injection covers this
 probe's reservation and Value constructors, not every VM allocation path.
 
 The results support keeping snapshot ownership independent of queue lifetime and
-validating node/schema pairs separately from copy identity. Next, connect compiler
-schema export to a verified artifact representation and an endpoint-bound native
-descriptor. That work must retain complete nominal/package identity, define guarded
-types and legacy callable handling, and establish the source adapter's input
+validating node/schema pairs separately from copy identity. Compiler exports can
+drive that validation after source removal, provided their provenance is trusted.
+Next, settle the production metadata trust/verification boundary rather than
+treating an owner pin as type proof. Define guarded types and legacy callable
+handling, bind production endpoints and establish the source adapter's input
 ownership before the complete transport batch can be accepted. Choose production
 Value attachment and cache suppression alongside that binding; the external table
 here is an observation technique, not a recommended production representation.
@@ -76,7 +116,7 @@ here is an observation technique, not a recommended production representation.
 
 The experiment target checks both probes. The allocator-byte oracle is independent
 of the planner's charge formula; failed admissions must leave the ledger unchanged.
-The native executable also passes an
+The native executable and connected artifact cases also pass an
 AddressSanitizer/UndefinedBehaviorSanitizer build; allocation failures and final
 ledger/table assertions check the demonstrated rollback paths. No whole-runtime
 leak proof is claimed.

@@ -4,13 +4,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const schema = path.resolve(process.argv[2]);
+const native = path.resolve(process.argv[3]);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'panack-payload-'));
-function run(command, args) {
+function run(command, args, status = 0) {
   const result = spawnSync(command, args, {encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024});
   assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stderr + result.stdout);
-  return result.stdout;
+  assert.equal(result.status, status, result.stderr + result.stdout);
+  return result.stdout + (status ? result.stderr : '');
+}
+function ownerPin(code, descriptor) {
+  const digest = createHash('sha256');
+  for (const bytes of [code, descriptor]) {
+    const length = Buffer.alloc(4); length.writeUInt32BE(bytes.length);
+    digest.update(length); digest.update(bytes);
+  }
+  return digest.digest('hex');
 }
 try {
   const fixture = path.join(work, 'main.panack');
@@ -47,12 +57,61 @@ try {
   // Ordinary saved-bytecode compatibility only, not schema/artifact binding.
   const artifact = path.join(work, 'fixture.bc');
   run('./bin/panack', ['compile', fixture, '-o', artifact]);
+  const exported = run('./panack-vm', ['run', schema, fixture, 'export']).trim();
+  assert.match(exported, /^(?:[0-9a-f]{2})+$/);
+  const descriptor = Buffer.from(exported, 'hex');
+  const identities = run('./panack-vm', ['run', schema, fixture, 'identities']).trim().split('\n');
+  assert.equal(identities.length, 5);
+  assert.equal(new Set(identities).size, 5, 'package kind, name and version distinguish nominal identities');
+  const descriptorPath = path.join(work, 'fixture.schema');
+  fs.writeFileSync(descriptorPath, descriptor);
+  const code = fs.readFileSync(artifact), pin = ownerPin(code, descriptor);
   const before = run('./panack-vm', ['run', artifact]);
   assert.equal(before, 'catalogue\nproduct\n');
   fs.unlinkSync(fixture);
   assert.equal(run('./panack-vm', ['run', artifact]), before);
   assert.equal(fs.readFileSync(artifact).readUInt16BE(9), 9);
+  assert.match(run(native, [artifact, descriptorPath, pin]), /bound descriptor: saved factories/);
+  // Find the first root identity independently of native decoding.
+  let at = 4;
+  for (let i = 0; i < 2; i++) { const size = descriptor.readUInt32BE(at); at += 4 + size; }
+  const identitySize = descriptor.readUInt32BE(at); at += 4;
+  assert(identitySize > 2);
+  assert.equal(descriptor[at], 1); // nominal
+  assert.equal(descriptor[at + 1], 0); // standalone package
+  const changedIdentity = Buffer.from(descriptor);
+  changedIdentity[at + 1] = 2; // a coherent, but false, toolchain identity
+  fs.writeFileSync(descriptorPath, changedIdentity);
+  assert.match(run(native, [artifact, descriptorPath, pin], 2), /owner pin/);
+  // Deliberately pinning the lie demonstrates the limit: the native decoder
+  // checks structure and the external pin, not compiler provenance.
+  assert.match(run(native, [artifact, descriptorPath, ownerPin(code, changedIdentity)]), /bound descriptor/);
+  // Owner retains the original pin independently of the supplied files.
+  const changed = Buffer.from(descriptor); changed[changed.length - 1] ^= 1;
+  fs.writeFileSync(descriptorPath, changed);
+  assert.match(run(native, [artifact, descriptorPath, pin], 2), /owner pin/);
+  const brokenCode = Buffer.from(code); brokenCode[0] ^= 1;
+  fs.writeFileSync(artifact, brokenCode);
+  fs.writeFileSync(descriptorPath, descriptor);
+  assert.match(run(native, [artifact, descriptorPath, pin], 2), /owner pin/);
+  assert.match(run(native, [artifact, descriptorPath, ownerPin(brokenCode, descriptor)], 3), /bytecode/);
+  fs.writeFileSync(artifact, code);
+  // Even explicitly pinned malformed descriptors must fail bounded decoding.
+  const badIdentity = Buffer.from(descriptor); badIdentity[at] = 255;
+  const hugeIdentity = Buffer.from(descriptor); hugeIdentity.writeUInt32BE(4097, at - 4);
+  const badPackage = Buffer.from(descriptor); badPackage[at + 1] = 255;
+  const badUtf8 = Buffer.from(descriptor); badUtf8[8] = 255;
+  const missingHandler = Buffer.from(descriptor); missingHandler[8] = 33;
+  const badTag = Buffer.from(descriptor); badTag[at + identitySize] = 255;
+  for (const bad of [descriptor.subarray(0, descriptor.length - 1),
+    Buffer.concat([descriptor, Buffer.from([0])]), Buffer.from([0, 0, 0, 255]),
+    changed, badIdentity, hugeIdentity, badPackage, badUtf8, missingHandler, badTag]) {
+    fs.writeFileSync(descriptorPath, bad);
+    assert.match(run(native, [artifact, descriptorPath, ownerPin(code, bad)], 4), /descriptor/);
+  }
+  fs.writeFileSync(descriptorPath, descriptor);
   console.log('compiler metadata: concrete nominal/generic fields, recursion and callable rejection passed; ordinary v9 artifact runs without source');
+  console.log('binding: compiler descriptors consumed by native snapshots and saved handlers; stale pins and malformed inputs rejected');
 } finally {
   fs.rmSync(work, {recursive: true, force: true});
 }

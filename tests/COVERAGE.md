@@ -1,5 +1,17 @@
 # Specification coverage
 
+Context-bound worker admission is covered by `worker_callable.c` and
+`worker_dispatch.sh`: captured async suspension, cancellation before/after queued
+completion, deadlines, token expiry, retained-value release and admission failures;
+plus source/saved-bytecode parity, wrong-context rejection and native execution
+of two differently typed bound handlers from that artifact after source removal.
+The compiled handlers do not yet use source queue capabilities. See the
+[checkpoint](../docs/roadmap/records/contextual-worker-dispatch.md).
+Null-element argument tests also force partial captured-frame construction to
+fail, check balanced references and reuse the same one-slot group. The
+`coverage-session` suite verifies separate closed trap/completion records for
+the rejected and successful admissions.
+
 Native invocation-authority contracts cover active cross-worker/service rejection,
 per-queue permission narrowing, revocation on both sides of commitment, typed
 receive cancellation, terminal/deadline expiry, bounded capacity and 200 worker

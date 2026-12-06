@@ -2,6 +2,12 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The [context-bound worker admission checkpoint](docs/roadmap/records/contextual-worker-dispatch.md)
+executes compiler-produced async closures as owned worker roots, retaining typed
+catalogue/product contexts through admission. Focused source, saved-bytecode and
+native lifetime checks pass; full local validation passed in 942 seconds. Source queue capabilities,
+composite transport and sink acknowledgement remain outstanding. GI#789 stays open.
+
 The [native invocation-authority slice](docs/roadmap/records/worker-invocation-authority.md)
 binds permissions to a service, worker and invocation generation, with revocation
 before transfer commitment and rejection of old tokens after worker reuse. Focused

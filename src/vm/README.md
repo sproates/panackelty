@@ -201,6 +201,13 @@ belong to `execute.c`. No implementation is included through a header.
 | Builtin domains | `builtins_text.c`, `builtins_collections.c`, `builtins_numeric.c`, `builtins_vm.c` | Operations and nested bytecode execution |
 | Host boundary | `host.*`, `host_types.*`, `host_capabilities.*` | Invocation snapshots, legacy I/O, paths, clocks and typed services |
 
+`vm_tasks_spawn_callable` and `vm_worker_group_add_callable` admit existing named
+or captured async callable values. Explicit arity excludes captures. Admission
+retains captured values and arguments in the execution frame, so the caller may
+release the callable on success. The program must outlive the worker group.
+Existing capture rules, deadlines and cancellation apply. This native interface
+does not expose source queue capabilities or transport composite contexts.
+
 `program.h` names every opcode with an explicit version-9 wire value. The decoder
 and executor share those names. Numeric operations report through an error pointer
 and do not depend on VM state. The verifier and executor use one builtin registry,

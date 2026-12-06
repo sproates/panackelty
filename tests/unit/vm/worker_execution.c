@@ -657,9 +657,11 @@ static void reconciliation_barrier_prevents_transfers_to_ended_workers(void)
 }
 
 void worker_service_contracts(void);
+void worker_callable_contracts(void);
 
 void worker_execution_contracts(void)
 {
+    worker_callable_contracts();
     worker_service_contracts();
     reconciliation_barrier_prevents_transfers_to_ended_workers();
     queue_wait_records_reuse_without_reusing_operation_generations();

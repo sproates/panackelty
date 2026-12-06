@@ -118,13 +118,15 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
     return tasks;
 }
 
-VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
-                        uint64_t deadline, const char **error)
+static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Value **arguments,
+                      size_t arity, bool captured, uint64_t deadline, const char **error)
 {
     *error = NULL;
+    Function *function = callable.function;
     const Task *ancestor = lookup(tasks, parent);
     bool root = !parent.session && !parent.slot;
-    if (!tasks || tasks->pumping || tasks->count == tasks->capacity ||
+    if (!tasks || !function || (arity && !arguments) || tasks->pumping ||
+        tasks->count == tasks->capacity ||
         (!root &&
          (!ancestor || (ancestor->status != TASK_READY && ancestor->status != TASK_WAITING)))) {
         *error = "task admission rejected";
@@ -140,20 +142,47 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
                    .parent = parent.slot,
                    .deadline = deadline,
                    .status = TASK_READY};
-    task->vm.coverage_run = vm_coverage_child(ancestor ? ancestor->vm.coverage_run : tasks->template_vm.coverage_run,
-        task->vm.program, NULL, 0, "task\n");
+    task->vm.coverage_run =
+        vm_coverage_child(ancestor ? ancestor->vm.coverage_run : tasks->template_vm.coverage_run,
+                          task->vm.program, NULL, 0, "task\n");
     task->vm.coverage = vm_coverage_run_collector(task->vm.coverage_run);
     task->async_read = function->is_async;
-    task->execution = function->is_async
-        ? vm_execution_create_async(&task->vm, function, arguments, register_request, task, error)
-        : vm_execution_create_pending(&task->vm, function, arguments, register_request, task, error);
+    task->execution =
+        captured ? vm_execution_create_callable_async(&task->vm, callable, arguments, arity,
+                                                      register_request, task, error)
+        : function->is_async ? vm_execution_create_async(&task->vm, function, arguments,
+                                                         register_request, task, error)
+                             : vm_execution_create_pending(&task->vm, function, arguments,
+                                                           register_request, task, error);
     if (!task->execution) {
-        if (!vm_coverage_run_close(task->vm.coverage_run)) vm_coverage_gap(tasks->template_vm.coverage);
+        if (!vm_coverage_run_close(task->vm.coverage_run)) {
+            vm_coverage_gap(tasks->template_vm.coverage);
+        }
         *task = (Task){0};
         return (VMTaskId){0};
     }
     tasks->count++;
     return (VMTaskId){tasks->identity, task->slot};
+}
+
+VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
+                        uint64_t deadline, const char **error)
+{
+    return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
+                 function ? function->param_count : 0, false, deadline, error);
+}
+
+VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *value, Value **arguments,
+                                 size_t arity, uint64_t deadline, const char **error)
+{
+    *error = NULL;
+    VMCallable callable =
+        tasks ? vm_resolve_callable(&tasks->template_vm, value, arity) : (VMCallable){0};
+    if (!callable.function || !callable.function->is_async || callable.function->pure) {
+        *error = "invalid async worker callable";
+        return (VMTaskId){0};
+    }
+    return spawn(tasks, parent, callable, arguments, arity, true, deadline, error);
 }
 
 static bool descendant(const VMTasks *tasks, const Task *task, size_t parent)

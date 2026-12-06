@@ -1,5 +1,10 @@
 # Next release status
 
+An [opt-in composite payload experiment](../tests/experiments/worker_payload/README.md)
+now exercises alias accounting and compiler signature projection separately.
+Connecting those probes through verified saved schemas and typed endpoints remains
+outstanding. Existing source worker operations are still byte-only.
+
 The [composite worker payload proposal](roadmap/records/composite-worker-payload-contract.md)
 defines the next transport boundary for GI#789. Snapshot accounting and concrete
 queue schemas require a prototype before implementation; no generic source queue

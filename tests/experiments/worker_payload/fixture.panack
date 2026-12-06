@@ -1,0 +1,18 @@
+record Box[T] { value: T }
+record Catalogue { name: Box[Str] }
+record Product { name: Box[Str] }
+record Chain { next: Chain }
+record Nest[T] { next: Nest[[T]] }
+
+pure payload_catalogue(value: Catalogue): Catalogue { value }
+pure payload_product(value: Product): Product { value }
+pure payload_recursive(value: Chain): Chain { value }
+pure payload_expanding(value: Nest[Str]): Nest[Str] { value }
+pure payload_callable(value: PureFn[Str, Str]): PureFn[Str, Str] { value }
+
+main(): Void {
+  catalogue = payload_catalogue(Catalogue(Box("catalogue")))
+  product = payload_product(Product(Box("product")))
+  print(catalogue.name.value)
+  print(product.name.value)
+}

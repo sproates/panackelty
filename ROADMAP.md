@@ -2,6 +2,12 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The [composite payload experiment](tests/experiments/worker_payload/README.md)
+exercises real Value alias lifetimes and checked compiler signatures. Native
+snapshot accounting and compiler metadata probes pass independently; verified
+artifact schemas, their endpoint binding and source-adapter ownership remain
+prototype gates. This is opt-in evidence, not delivered composite transport.
+
 The next transport design is the [composite payload contract](docs/roadmap/records/composite-worker-payload-contract.md):
 an exact data whitelist, copied snapshots, reservations that survive received
 aliases, and queue-bound type schemas. The schema/ownership prototype is the next

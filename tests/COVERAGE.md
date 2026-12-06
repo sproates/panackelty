@@ -1,5 +1,10 @@
 # Specification coverage
 
+The opt-in [worker payload experiment](experiments/worker_payload/README.md) checks
+a snapshot ownership model against real Value release and projects checked compiler
+signatures. It is not default-suite or composite transport coverage; saved schema
+binding, typed endpoint delivery and the full payload whitelist remain outstanding.
+
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that
 suspend on byte queues, explicit recovery after permission revocation, bounded

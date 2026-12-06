@@ -9,7 +9,7 @@ import project/src/compiler/module_signatures::{
 import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleRecord}
 
 // Worker-payload experiment: checked compiler metadata, not a serialized ABI.
-// This prototype deliberately rejects refinements and expanding recursion.
+// Refinements are unsupported; changing instantiations have a fixed depth bound.
 pure spelling(type: SignatureType, depth: Nat): Str {
   if depth == 0 { "limit" } else {
     base = match type.identity {
@@ -33,9 +33,6 @@ pure describe(type: SignatureType, signatures: [ModuleSignature],
   next_depth = if depth > 0 { depth - 1 } else { 0 }
   for prior in visited {
     if prior == type { return Ok(["reference\t" + spelling(type, 32)]) }
-    if prior.identity == type.identity {
-      return Error("unsupported expanding recursion")
-    }
   }
   match type.identity {
     SignatureCore(name) => {
@@ -76,7 +73,8 @@ main(): Void {
   for signature in project.module_signatures {
     name = signature.binding.identity.name
     if name == "payload_catalogue" || name == "payload_product" ||
-       name == "payload_recursive" || name == "payload_expanding" || name == "payload_callable" {
+       name == "payload_recursive" || name == "payload_expanding" ||
+       name == "payload_nested" || name == "payload_callable" {
       print("root\t" + name)
       match describe(signature.slots[0].type, project.module_signatures, [], 16) {
         Ok(lines) => { for line in lines { print(line) } },

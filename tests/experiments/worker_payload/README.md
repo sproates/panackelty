@@ -15,8 +15,13 @@ responsible for dropping children. The probe demonstrates:
 
 - A physical node shared by plain and nonempty-string fields is checked against
   both schemas, in either field order, but copied and charged once.
+- The ledger's increase equals the independently observed sum of successful
+  allocation requests. Exact-fit admission and one-byte-short rejection are
+  checked both with an empty ledger and with another snapshot still live.
 - Dropping the snapshot root leaves the whole reservation charged while a field,
   derived array or native State payload retains a child.
+  Both container constructions are asserted, and both release orders are checked
+  so that State and the derived array each become the final owner.
 - An independently retained ledger survives simulated owner teardown and rejects
   new admissions after closing. Its charge clears when the last snapshot node dies.
 - Copying seven logical array elements excludes a 1 MiB hidden suffix in the
@@ -33,8 +38,11 @@ pre-poll ownership or completion-ring pressure.
 `tests/runner/worker_payload_schema.panack` loads a complete fixture through the
 real compiler frontend and reads checked module signatures. It substitutes the
 concrete Str argument into Box[T], preserves separate Catalogue and Product
-identities, emits a back-reference for regular recursion, and explicitly rejects
-expanding Nest[T]/Nest[[T]] recursion and callable slots. `run.cjs` checks literal
+identities, accepts finite Box[Box[Str]] nesting and emits a back-reference for
+regular recursion. Changing instantiations, including expanding Nest[T]/Nest[[T]],
+are bounded by a 16-level traversal limit with an explicit depth-limit diagnostic.
+This also limits deeper finite nesting; it is not a general recursion classifier.
+Callable slots are rejected. `run.cjs` checks literal
 expectations, compiles the ordinary fixture and confirms its catalogue/product
 output still runs after source removal. The artifact remains bytecode v9.
 
@@ -66,7 +74,9 @@ here is an observation technique, not a recommended production representation.
 
 ## Validation and performance
 
-The experiment target checks both probes. The native executable also passes an
+The experiment target checks both probes. The allocator-byte oracle is independent
+of the planner's charge formula; failed admissions must leave the ledger unchanged.
+The native executable also passes an
 AddressSanitizer/UndefinedBehaviorSanitizer build; allocation failures and final
 ledger/table assertions check the demonstrated rollback paths. No whole-runtime
 leak proof is claimed.

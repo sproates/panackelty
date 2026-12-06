@@ -6,6 +6,7 @@ record Nest[T] { next: Nest[[T]] }
 
 pure payload_catalogue(value: Catalogue): Catalogue { value }
 pure payload_product(value: Product): Product { value }
+pure payload_nested(value: Box[Box[Str]]): Box[Box[Str]] { value }
 pure payload_recursive(value: Chain): Chain { value }
 pure payload_expanding(value: Nest[Str]): Nest[Str] { value }
 pure payload_callable(value: PureFn[Str, Str]): PureFn[Str, Str] { value }

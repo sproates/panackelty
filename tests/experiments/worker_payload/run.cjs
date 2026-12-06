@@ -21,7 +21,7 @@ try {
     const [name, ...lines] = section.trim().split('\n');
     return [name, lines];
   }));
-  assert.equal(roots.size, 5);
+  assert.equal(roots.size, 6);
   for (const [root, nominal] of [['payload_catalogue', 'Catalogue'], ['payload_product', 'Product']]) {
     const lines = roots.get(root);
     assert.equal(lines.length, 5);
@@ -34,7 +34,14 @@ try {
   const recursive = roots.get('payload_recursive');
   assert.equal(recursive.length, 3);
   assert.match(recursive[2], /^reference\t.*::Chain$/);
-  assert.deepEqual(roots.get('payload_expanding'), ['rejected\tunsupported expanding recursion']);
+  const nested = roots.get('payload_nested');
+  assert.equal(nested.length, 5);
+  assert.match(nested[0], /^record\t.*::Box\[.*::Box\[Str\]\]$/);
+  assert.match(nested[1], /^field\tvalue\t.*::Box\[Str\]$/);
+  assert.match(nested[2], /^record\t.*::Box\[Str\]$/);
+  assert.equal(nested[3], 'field\tvalue\tStr');
+  assert.equal(nested[4], 'scalar\tStr');
+  assert.deepEqual(roots.get('payload_expanding'), ['rejected\tschema depth limit']);
   assert.deepEqual(roots.get('payload_callable'), ['rejected\tcallable payload']);
 
   // Ordinary saved-bytecode compatibility only, not schema/artifact binding.

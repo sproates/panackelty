@@ -22,7 +22,7 @@ static struct {
   void *node;
   Reservation *owner;
 } retained[NODES];
-static size_t fail_at, attempts;
+static size_t fail_at, attempts, allocated_bytes;
 
 static void ledger_drop(Ledger *ledger) {
   if (!--ledger->refs) {
@@ -56,13 +56,24 @@ static void observed_free(void *pointer) {
 static void *observed_malloc(size_t size) {
   if (++attempts == fail_at)
     return NULL;
-  return malloc(size);
+  void *result = malloc(size);
+  if (result) {
+    assert(size <= SIZE_MAX - allocated_bytes);
+    allocated_bytes += size;
+  }
+  return result;
 }
 
 static void *observed_calloc(size_t count, size_t size) {
   if (++attempts == fail_at)
     return NULL;
-  return calloc(count, size);
+  assert(!size || count <= SIZE_MAX / size);
+  void *result = calloc(count, size);
+  if (result) {
+    assert(count * size <= SIZE_MAX - allocated_bytes);
+    allocated_bytes += count * size;
+  }
+  return result;
 }
 
 #define free observed_free
@@ -120,9 +131,9 @@ static bool charge_add(size_t *charge, size_t amount, size_t limit) {
   return true;
 }
 
-static Status snapshot(Ledger *ledger, Value *input, const Schema *schema,
-                       Value **out, size_t *validated_pairs,
-                       size_t *copied_nodes) {
+static Status snapshot_impl(Ledger *ledger, Value *input, const Schema *schema,
+                            Value **out, size_t *validated_pairs,
+                            size_t *copied_nodes) {
   *out = NULL;
   *validated_pairs = *copied_nodes = 0;
   if (ledger->closed)
@@ -263,6 +274,24 @@ static Status snapshot(Ledger *ledger, Value *input, const Schema *schema,
   return status;
 }
 
+/* Independent oracle: count successful allocator requests, not planner terms.
+ * Successful snapshots have no temporary heap allocations in this experiment.
+ * Fixed traversal/observer storage is deliberately outside payload accounting.
+ */
+static Status snapshot(Ledger *ledger, Value *input, const Schema *schema,
+                       Value **out, size_t *pairs, size_t *nodes) {
+  size_t before = ledger->used;
+  allocated_bytes = 0;
+  Status status = snapshot_impl(ledger, input, schema, out, pairs, nodes);
+  if (status == ACCEPTED) {
+    assert(allocated_bytes > sizeof(Reservation));
+    assert(ledger->used >= before && ledger->used - before == allocated_bytes);
+  } else {
+    assert(ledger->used == before && !*out);
+  }
+  return status;
+}
+
 static Value *text(const char *s) {
   return value_data(V_STR, (const uint8_t *)s, strlen(s));
 }
@@ -296,24 +325,49 @@ int main(void) {
   fields[0] = &plain;
   fields[1] = &nonempty;
   Value *second;
+  /* One live snapshot consumes the independently measured allocation total. */
+  ledger->limit = 2 * charge - 1;
+  assert(snapshot(ledger, input, &record, &second, &pairs, &nodes) == LIMIT);
+  assert(!allocated_bytes && ledger->used == charge);
+  ledger->limit = 2 * charge;
   assert(snapshot(ledger, input, &record, &second, &pairs, &nodes) == ACCEPTED);
   assert(pairs == 3 && nodes == 2 && second != copy &&
          ledger->used == 2 * charge);
   release(second);
   assert(ledger->used == charge);
+  ledger->limit = 1024 * 1024;
   Value *field = retain(copy->as.named.values[0]);
   release(copy);
   release(input);
   assert(ledger->used == charge && field->refs == 1);
   Value *derived = value_sequence(V_ARRAY, &field, 1);
   Value *state = value_new(V_STATE);
-  assert(state);
+  assert(derived && state);
   state->as.state.payload = retain(field);
   release(field);
   assert(ledger->used == charge);
   release(derived);
   assert(ledger->used == charge);
   release(state);
+  assert(!ledger->used);
+
+  /* Reverse the release order: the derived array must be the final owner. */
+  shared = text("array last");
+  items[0] = items[1] = shared;
+  input = named_value(V_RECORD, "Context", names, items, 2);
+  release(shared);
+  assert(snapshot(ledger, input, &record, &copy, &pairs, &nodes) == ACCEPTED);
+  charge = ledger->used;
+  field = copy->as.named.values[0];
+  derived = value_sequence(V_ARRAY, &field, 1);
+  state = value_new(V_STATE);
+  assert(derived && state);
+  state->as.state.payload = retain(field);
+  release(copy);
+  release(input);
+  release(state);
+  assert(ledger->used == charge && derived->as.sequence.items[0]->refs == 1);
+  release(derived);
   assert(!ledger->used);
 
   /* Every allocation in real Value constructors is failed in turn. */
@@ -325,7 +379,16 @@ int main(void) {
   fail_at = 0;
   assert(snapshot(ledger, input, &record, &copy, &pairs, &nodes) == ACCEPTED);
   size_t allocations = attempts;
+  size_t exact_bytes = allocated_bytes;
   release(copy);
+  ledger->limit = exact_bytes - 1;
+  assert(snapshot(ledger, input, &record, &copy, &pairs, &nodes) == LIMIT);
+  assert(!allocated_bytes);
+  ledger->limit = exact_bytes;
+  assert(snapshot(ledger, input, &record, &copy, &pairs, &nodes) == ACCEPTED);
+  assert(ledger->used == exact_bytes);
+  release(copy);
+  ledger->limit = 1024 * 1024;
   for (size_t i = 1; i <= allocations; i++) {
     attempts = 0;
     fail_at = i;

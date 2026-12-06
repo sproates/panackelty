@@ -980,7 +980,7 @@ pure body_check_time_core_call(
 }
 
 pure body_intrinsic_type(context: BodyContext, name: Str): SignatureType {
-  if name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "DirectoryStage" || name == "Path" || name == "Duration" || name == "Instant" || name == "Unit" ||
+  if name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "WorkerEndpoint" || name == "DirectoryStage" || name == "Path" || name == "Duration" || name == "Instant" || name == "Unit" ||
     name == "Bool" || name == "Bytes" || name == "Int" || name == "Nat" ||
     name == "Rat" || name == "Str" || name == "Void" {
     SignatureType(SignatureCore(name), [])

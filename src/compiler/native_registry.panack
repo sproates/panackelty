@@ -56,7 +56,7 @@ pure known_type(name: Str): Bool {
   name == "Int" || name == "Rat" || name == "PathError" || name == "DurationError" ||
     name == "Option[Path]" || name == "Str" || name == "Nat" || name == "Bool" || name == "Bytes" ||
     name == "Duration" || name == "HttpStream" || name == "Unit" ||
-    name == "Path" || name == "DirectoryStage" || name == "HostError" ||
+    name == "Path" || name == "WorkerEndpoint" || name == "DirectoryStage" || name == "HostError" ||
     name == "FilesystemRootIdentity" || name == "FilesystemRootRead" ||
     name == "FileMetadata" || name == "ProcessOutput" || name == "Instant" ||
     name == "ClockError" || name == "[Path]" || name == "[Str]" ||
@@ -70,6 +70,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
   for contract in contracts {
     if names.has(contract.name) { message = "duplicate native name" }
     names = names.add(contract.name)
+    worker = contract.name == "worker_send_async" || contract.name == "worker_receive_async"
     staging = contract.name.starts_with("stage_") || contract.name.starts_with("fs_stage_")
     bounded = contract.name.starts_with("fs_read_chunk") ||
       contract.name.starts_with("fs_atomic_write") || contract.name.starts_with("fs_read_link")
@@ -98,7 +99,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
       contract.name.starts_with("digest_") || contract.name.starts_with("gzip_")
     if !identifier(contract.name) ||
       !(contract.name.starts_with("http_stream_") || staging || cpu_resource || bounded || confined ||
-        filesystem || console || process || clock || environment || host || fixed_value) {
+        filesystem || console || process || clock || environment || host || fixed_value || worker) {
       message = "invalid native name"
     }
     valid_result = match contract.result {
@@ -120,7 +121,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
       if owners.has(key) { message = "duplicate native owner" }
       owners = owners.add(key)
     }
-    platform = if fixed_value { if pure_value { "host_value" } else { "legacy_host" } } else if filesystem { "filesystem" } else if console { "console" }
+    platform = if worker { "owned_worker" } else if fixed_value { if pure_value { "host_value" } else { "legacy_host" } } else if filesystem { "filesystem" } else if console { "console" }
       else if process { "process" } else if clock { "time" }
       else if environment { "environment" } else if host { "host" } else if confined { "confined_filesystem" }
       else if bounded { "bounded_filesystem" }
@@ -130,7 +131,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     if contract.platform != platform {
       message = "unknown native platform"
     }
-    if !((fixed_value && (contract.lifecycle == "value" || contract.lifecycle == "write" || contract.lifecycle == "exit")) || contract.lifecycle == "create" || contract.lifecycle == "read" ||
+    if !((worker && (contract.lifecycle == "send" || contract.lifecycle == "receive")) || (fixed_value && (contract.lifecycle == "value" || contract.lifecycle == "write" || contract.lifecycle == "exit")) || contract.lifecycle == "create" || contract.lifecycle == "read" ||
       contract.lifecycle == "close" ||
       (process && contract.lifecycle == "execute") || (clock && contract.lifecycle == "wait") ||
       (host && contract.lifecycle == "exit") || ((staging || bounded || filesystem || console || host) &&
@@ -241,6 +242,11 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
           "filesystem_stage_call"
         } else { "filesystem_stage_resource_call" }) {
         message = "invalid ordinary native dispatch"
+      }
+    } else if worker {
+      expected = if contract.name == "worker_send_async" { "BUILTIN_WORKER_SEND" } else { "BUILTIN_WORKER_RECEIVE" }
+      if !contract.is_async || contract.callback != "async_service_only" || contract.dispatch != expected {
+        message = "invalid worker dispatch"
       }
     } else if contract.is_async {
       if contract.callback != "async_service_only" ||

@@ -70,6 +70,14 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget);
  * registers a wait; false supplies a static error. No synchronous CLI change.
  */
 typedef bool (*VMServiceWait)(void *context, Value *value, const char **error);
+
+/* Internal worker operations, separate from legacy fake reads/Void waits.
+ * Callback borrows both values; native owner identity is never supplied by source. */
+typedef enum { VM_WORKER_NONE, VM_WORKER_SEND, VM_WORKER_RECEIVE } VMWorkerOperation;
+
+typedef bool (*VMWorkerWait)(void *, VMWorkerOperation, Value *, Value *, const char **);
+bool vm_execution_enable_worker(VMExecution *, VMWorkerWait, void *);
+bool vm_execution_complete_worker(VMExecution *, VMWorkerOperation, Value *);
 VMExecution *vm_execution_create_pending(VM *vm, Function *fn, Value **arguments, VMServiceWait wait,
                                          void *context, const char **error);
 /* Deliver a Void acknowledgement or static failure on the owning thread, outside

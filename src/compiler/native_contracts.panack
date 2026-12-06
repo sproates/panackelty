@@ -22,6 +22,12 @@ pub record NativeContract {
 
 pub pure native_contracts(): [NativeContract] {
   [
+    NativeContract("worker_send_async", ["WorkerEndpoint", "Bytes"], NativeFallible("Unit", "Str"), true, false,
+      [NativeOwner("internal/worker/async.panack", "send")],
+      "async_service_only", "BUILTIN_WORKER_SEND", "send", "owned_worker"),
+    NativeContract("worker_receive_async", ["WorkerEndpoint"], NativeFallible("Bytes", "Str"), true, false,
+      [NativeOwner("internal/worker/async.panack", "receive")],
+      "async_service_only", "BUILTIN_WORKER_RECEIVE", "receive", "owned_worker"),
     NativeContract("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], NativeFallible("HttpStream", "Str"), false, false,
       [NativeOwner("network/http_stream.panack", "open")],
       "http_stream_typed_call", "BUILTIN_ORDINARY", "create", "http_transport"),
@@ -416,7 +422,7 @@ pub pure native_contract(name: Str): Option[NativeContract] {
     name.starts_with("console_") || name.starts_with("process_run") ||
     name.starts_with("host_") || name.starts_with("instant_now") ||
     name.starts_with("environment_") || name.starts_with("path_") ||
-    name.starts_with("duration_") || name == "http_bytes_slice" ||
+    name.starts_with("duration_") || name.starts_with("worker_") || name == "http_bytes_slice" ||
     name == "command_args" || name == "process_exit" ||
     name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
     name == "file_exists" {

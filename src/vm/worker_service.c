@@ -10,6 +10,12 @@ typedef struct {
     uint8_t *grants;
 } Invocation;
 
+typedef struct {
+    VMOperationId operation;
+    VMWorkerOperation kind;
+    Value *rejection; /* Borrows one of the service's preallocated errors. */
+} SourceWait;
+
 static uint64_t last_service;
 
 struct VMWorkerService {
@@ -21,6 +27,11 @@ struct VMWorkerService {
     uint64_t identity, generation;
     size_t invocation_capacity;
     size_t group_count, queue_count, outstanding;
+    SourceWait *source_waits;
+    bool *source_groups;
+    size_t *completion_next;
+    size_t source_capacity;
+    Value *rejections[3];
 };
 
 VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t group_count,
@@ -78,6 +89,41 @@ VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t g
     for (size_t i = 0; i < service->invocation_capacity; i++) {
         service->invocations[i].grants = service->grants + i * queue_count;
     }
+    for (size_t i = 0; i < group_count; i++) {
+        size_t workers = vm_worker_group_capacity(groups[i]);
+        if (workers > SIZE_MAX - service->source_capacity) {
+            goto fail;
+        }
+        service->source_capacity += workers;
+    }
+    if (service->source_capacity > SIZE_MAX / sizeof(SourceWait)) {
+        goto fail;
+    }
+    service->source_waits = calloc(service->source_capacity, sizeof(SourceWait));
+    if (!service->source_waits) {
+        goto fail;
+    }
+    service->completion_next = calloc(group_count, sizeof(size_t));
+    if (!service->completion_next) {
+        goto fail;
+    }
+    service->source_groups = calloc(group_count, sizeof(bool));
+    if (!service->source_groups) {
+        goto fail;
+    }
+    const char *errors[] = {"worker endpoint is inactive or belongs to another worker",
+                            "worker endpoint permission revoked", "worker queue resource limit"};
+    for (size_t i = 0; i < 3; i++) {
+        Value *payload = value_data(V_STR, (const uint8_t *)errors[i], strlen(errors[i]));
+        if (!payload) {
+            goto fail;
+        }
+        service->rejections[i] = named_value(V_VARIANT, "Error", NULL, &payload, 1);
+        release(payload);
+        if (!service->rejections[i]) {
+            goto fail;
+        }
+    }
     service->identity = ++last_service;
     return service;
 fail:
@@ -118,7 +164,7 @@ void vm_worker_service_poll(VMWorkerService *service)
     }
     for (size_t i = 0; i < service->invocation_capacity; i++) {
         Invocation *invocation = &service->invocations[i];
-        if (!invocation->generation) {
+        if (!invocation->generation || !invocation->task.slot) {
             continue;
         }
         VMTaskStatus status =
@@ -130,7 +176,31 @@ void vm_worker_service_poll(VMWorkerService *service)
     /* Queue matching reaches a fixed point on each operation. Cancelling pending
      * waits here cannot free a buffered slot or commit another pending waiter. */
     for (size_t i = 0; i < service->group_count; i++) {
-        vm_worker_waits_poll(service->waits[i]);
+        vm_worker_waits_reconcile(service->waits[i]);
+    }
+    /* Arbitrate every ready transfer and rejection in the same task order.
+     * Other service entry points also poll, so none may bypass this cursor. */
+    size_t index = 0;
+    if (service->completion_next) {
+        for (size_t group = 0; group < service->group_count; group++) {
+            VMWorkerGroup *workers = service->groups[group];
+            size_t capacity = vm_worker_group_capacity(workers);
+            size_t start = service->completion_next[group];
+            for (size_t offset = 0; offset < capacity; offset++) {
+                size_t i = offset < capacity - start ? start + offset : offset - (capacity - start);
+                VMTaskId task = vm_worker_group_at(workers, i);
+                bool queued = vm_worker_waits_complete_task(service->waits[group], task);
+                SourceWait *wait = &service->source_waits[index + i];
+                if (!queued && wait->rejection) {
+                    queued = vm_worker_group_complete_worker(workers, wait->operation, wait->kind,
+                                                             wait->rejection);
+                }
+                if (queued) {
+                    service->completion_next[group] = i + 1 == capacity ? 0 : i + 1;
+                }
+            }
+            index += capacity;
+        }
     }
 }
 
@@ -255,6 +325,23 @@ bool vm_worker_service_destroy(VMWorkerService *service)
     if (service->outstanding) {
         return false;
     }
+    if (service->source_groups) {
+        for (size_t group = 0; group < service->group_count; group++) {
+            if (!service->source_groups[group]) {
+                continue;
+            }
+            VMWorkerGroup *workers = service->groups[group];
+            for (size_t i = 0; i < vm_worker_group_capacity(workers); i++) {
+                VMOperationId operation;
+                Value *endpoint, *input;
+                /* Includes requests not yet observed by source_poll and queued wakes. */
+                if (vm_worker_group_request(workers, vm_worker_group_at(workers, i), &operation,
+                                            &endpoint, &input)) {
+                    return false;
+                }
+            }
+        }
+    }
     if (service->invocations) {
         for (size_t i = 0; i < service->invocation_capacity; i++) {
             if (service->invocations[i].generation) {
@@ -269,6 +356,7 @@ bool vm_worker_service_destroy(VMWorkerService *service)
         }
     }
     for (size_t i = 0; i < service->group_count; i++) {
+        vm_worker_group_source_owner(service->groups[i], service->identity, false);
         vm_worker_waits_destroy(service->waits[i]);
     }
     for (size_t i = 0; i < service->queue_count; i++) {
@@ -279,6 +367,12 @@ bool vm_worker_service_destroy(VMWorkerService *service)
     free(service->groups);
     free(service->invocations);
     free(service->grants);
+    free(service->source_waits);
+    free(service->source_groups);
+    free(service->completion_next);
+    for (size_t i = 0; i < 3; i++) {
+        release(service->rejections[i]);
+    }
     free(service);
     return true;
 }
@@ -413,4 +507,124 @@ bool vm_worker_service_receive(VMWorkerService *service, size_t group, size_t qu
     }
     vm_worker_service_poll(service);
     return !task_invocation(service, caller.task) && submit_receive(service, group, queue, caller);
+}
+
+bool vm_worker_service_prepare(VMWorkerService *service, size_t group, const uint8_t *grants,
+                               size_t count, VMServiceInvocation *out)
+{
+    if (out) {
+        *out = (VMServiceInvocation){0};
+    }
+    if (!service || !out || !grants || count != service->queue_count ||
+        group >= service->group_count || service->generation == UINT64_MAX) {
+        return false;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (grants[i] & ~(VM_SERVICE_SEND | VM_SERVICE_RECEIVE)) {
+            return false;
+        }
+    }
+    vm_worker_service_poll(service);
+    for (size_t i = 0; i < service->invocation_capacity; i++) {
+        Invocation *invocation = &service->invocations[i];
+        if (invocation->generation) {
+            continue;
+        }
+        if (!vm_worker_group_source_owner(service->groups[group], service->identity, true)) {
+            return false;
+        }
+        service->source_groups[group] = true;
+        invocation->generation = ++service->generation;
+        invocation->task = (VMTaskId){0};
+        invocation->group = group;
+        memcpy(invocation->grants, grants, count);
+        *out = (VMServiceInvocation){service->identity, invocation->generation};
+        return true;
+    }
+    return false;
+}
+
+bool vm_worker_service_bind(VMWorkerService *service, VMServiceInvocation token, VMTaskId task)
+{
+    vm_worker_service_poll(service);
+    Invocation *invocation = lookup_invocation(service, token);
+    if (!invocation || invocation->task.slot || task_invocation(service, task) ||
+        vm_worker_group_status(service->groups[invocation->group], task) != TASK_READY ||
+        vm_worker_waits_has_task(service->waits[invocation->group], task)) {
+        return false;
+    }
+    invocation->task = task;
+    return true;
+}
+
+Value *vm_worker_service_endpoint(VMWorkerService *service, VMServiceInvocation token, size_t queue)
+{
+    vm_worker_service_poll(service);
+    if (!valid_queue(service, queue) || !lookup_invocation(service, token)) {
+        return NULL;
+    }
+    Value *endpoint = value_new(V_WORKER_ENDPOINT);
+    if (endpoint) {
+        endpoint->as.worker_endpoint.service = token.service;
+        endpoint->as.worker_endpoint.generation = token.generation;
+        endpoint->as.worker_endpoint.queue = queue;
+    }
+    return endpoint;
+}
+
+void vm_worker_service_source_poll(VMWorkerService *service)
+{
+    if (!service) {
+        return;
+    }
+    vm_worker_service_poll(service); /* Reconcile every group before any queue mutation. */
+    size_t index = 0;
+    for (size_t group = 0; group < service->group_count; group++) {
+        VMWorkerGroup *workers = service->groups[group];
+        if (!service->source_groups[group]) {
+            index += vm_worker_group_capacity(workers);
+            continue;
+        }
+        size_t capacity = vm_worker_group_capacity(workers);
+        for (size_t i = 0; i < capacity; i++) {
+            SourceWait *wait = &service->source_waits[index + i];
+            VMTaskId task = vm_worker_group_at(workers, i);
+            VMOperationId operation;
+            Value *endpoint, *input;
+            if (!vm_worker_group_request(workers, task, &operation, &endpoint, &input)) {
+                *wait = (SourceWait){0};
+                continue;
+            }
+            VMTaskWait kind = vm_worker_group_wait(workers, operation);
+            if (!same_task(wait->operation.task, task) ||
+                wait->operation.generation != operation.generation) {
+                if (kind != TASK_WAIT_WORKER_SEND && kind != TASK_WAIT_WORKER_RECEIVE) {
+                    continue;
+                }
+                bool send = kind == TASK_WAIT_WORKER_SEND;
+                *wait = (SourceWait){.operation = operation,
+                                     .kind = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE};
+                VMServiceInvocation token = {endpoint->as.worker_endpoint.service,
+                                             endpoint->as.worker_endpoint.generation};
+                Invocation *invocation = lookup_invocation(service, token);
+                size_t queue = endpoint->as.worker_endpoint.queue;
+                if (!invocation || invocation->group != group ||
+                    !same_task(invocation->task, task) || !valid_queue(service, queue)) {
+                    wait->rejection = service->rejections[0];
+                } else if (!(invocation->grants[queue] &
+                             (send ? VM_SERVICE_SEND : VM_SERVICE_RECEIVE))) {
+                    wait->rejection = service->rejections[1];
+                } else if (!vm_worker_waits_source(service->waits[group], operation,
+                                                   service->queues[queue], send,
+                                                   send ? input->as.bytes.data : NULL,
+                                                   send ? input->as.bytes.length : 0)) {
+                    wait->rejection = service->rejections[2];
+                } else {
+                    service->outstanding++;
+                }
+            }
+        }
+        index += capacity;
+    }
+    vm_worker_service_poll(service); /* Publish newly committed transfer completions. */
 }

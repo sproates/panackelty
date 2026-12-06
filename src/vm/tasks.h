@@ -3,10 +3,10 @@
 
 #include "vm.h"
 
-/* Experimental, single-thread, fake-host lifecycle harness. No stable ABI,
- * source spawning, OS callbacks or network service is implied. Async functions
- * use fixed typed read completions; ordinary functions retain fake print waits. The template
- * VM's verified program and snapshots must outlive the session. */
+/* Experimental, single-thread native task owner. No stable ABI, source spawning,
+ * OS callbacks or network service is implied. Async functions use typed read
+ * completions or owner-enabled worker operations; ordinary functions retain fake print waits. The
+ * template VM's verified program and snapshots must outlive the session. */
 typedef struct VMTasks VMTasks;
 
 typedef struct {
@@ -73,7 +73,20 @@ size_t vm_tasks_exit_status(const VMTasks *tasks, VMTaskId task);
 bool vm_tasks_pending(const VMTasks *tasks, VMTaskId task, VMOperationId *operation, Value **input);
 /* Inspect the exact generation without submitting an event. A queued completion
  * is still pending but cannot be claimed by another native adapter. */
-typedef enum { TASK_WAIT_NONE, TASK_WAIT_VOID, TASK_WAIT_READ, TASK_WAIT_QUEUED } VMTaskWait;
+typedef enum {
+    TASK_WAIT_NONE,
+    TASK_WAIT_VOID,
+    TASK_WAIT_READ,
+    TASK_WAIT_QUEUED,
+    TASK_WAIT_WORKER_SEND,
+    TASK_WAIT_WORKER_RECEIVE
+} VMTaskWait;
+
+bool vm_tasks_worker_request(const VMTasks *, VMTaskId, VMOperationId *, Value **, Value **);
+bool vm_tasks_complete_worker(VMTasks *, VMOperationId, VMWorkerOperation, Value *);
+/* One native source adapter per task session. Nonzero owners cannot replace
+ * another live owner. Clear only the matching owner's grant on teardown. */
+bool vm_tasks_worker_owner(VMTasks *, uint64_t, bool);
 VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation);
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error);
 /* Typed async completion is retained only if enqueued, including invalid data

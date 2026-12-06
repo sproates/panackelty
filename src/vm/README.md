@@ -196,7 +196,7 @@ belong to `execute.c`. No implementation is included through a header.
 | Owned service workers | `worker_group.h`, `worker_group.c` | Fixed independent roots, explicit expected completion, supervised failure and bounded outcome records |
 | Native message transport | `worker_queue.h`, `worker_queue.c` | Copied byte messages, cancellable waiter tickets, retained-byte bounds and reconciled abort dispositions |
 | Native queue wake bridge | `worker_wait.h`, `worker_wait.c` | Bounded Void and typed byte-result waits, retained completions and owner-visible transfer outcomes |
-| Owned native byte service | `worker_service.h`, `worker_service.c` | Queue ownership, cancellation barriers, independent failure domains and native per-invocation queue permissions; no source capability or application-record API |
+| Owned native byte service | `worker_service.h`, `worker_service.c` | Queue ownership, cancellation barriers, invocation permissions and native-minted source endpoints; byte payloads only |
 | Builtins | `builtins.h`, `builtins.c`, `builtins_internal.h` | Shared arity/purity/handler registry |
 | Builtin domains | `builtins_text.c`, `builtins_collections.c`, `builtins_numeric.c`, `builtins_vm.c` | Operations and nested bytecode execution |
 | Host boundary | `host.*`, `host_types.*`, `host_capabilities.*` | Invocation snapshots, legacy I/O, paths, clocks and typed services |
@@ -205,8 +205,16 @@ belong to `execute.c`. No implementation is included through a header.
 or captured async callable values. Explicit arity excludes captures. Admission
 retains captured values and arguments in the execution frame, so the caller may
 release the callable on success. The program must outlive the worker group.
-Existing capture rules, deadlines and cancellation apply. This native interface
-does not expose source queue capabilities or transport composite contexts.
+Existing capture rules, deadlines and cancellation apply. The worker service can
+prepare authority, mint opaque endpoint arguments and bind once to the admitted
+task before execution. `vm_worker_service_source_poll` registers source byte-queue
+operations and retains preallocated rejection results under event-ring pressure.
+Transfer and rejection delivery share a rotating task order within each group. Destruction refuses pending source
+requests, including unpolled requests and queued wakes. Send-copy allocation
+failure traps the worker while preserving its owner-visible transfer outcome.
+The owner must also drain outcomes and release received leases while workers are
+live. Endpoints are not capturable or State-storable; source sends return typed
+queue commitment, not sink acknowledgement. Composite transport remains separate.
 
 `program.h` names every opcode with an explicit version-9 wire value. The decoder
 and executor share those names. Numeric operations report through an error pointer

@@ -37,7 +37,8 @@ typedef enum {
     V_SHA256_CONTEXT,
     V_GZIP_DECODER,
     V_CLOSURE,
-    V_STATE
+    V_STATE,
+    V_WORKER_ENDPOINT
 } ValueKind;
 
 typedef struct Value Value;
@@ -84,7 +85,8 @@ struct Value {
         Value *release_next; /* Worklist link only after the last reference dies. */
     };
     ValueKind kind;
-    bool key_forbidden; /* Logical contents include State or a callable. */
+    bool worker_endpoint_contained;
+    bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
 
     union {
         PnBigInt integer;
@@ -110,6 +112,12 @@ struct Value {
         NamedValues named;
         Iterator iterator;
         struct { Value *payload; const void *reservation; } state;
+
+        /* Identity only: safe to release after the native owner is destroyed. */
+        struct {
+            uint64_t service, generation;
+            size_t queue;
+        } worker_endpoint;
         struct { VMStageOwner *owner; size_t slot; } directory_stage;
         struct { VMHttpStreams *owner; size_t slot; } http_stream;
         struct { VMDigests *owner; size_t slot; } sha256;

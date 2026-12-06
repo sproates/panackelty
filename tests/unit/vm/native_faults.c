@@ -2,26 +2,27 @@
 #undef NDEBUG
 #endif
 #include "builtins.h"
-#include "state.h"
-#include "host_capabilities.h"
 #include "decode.h"
-#include "fault_injection.h"
-#include "http_transport.h"
 #include "digest.h"
+#include "fault_injection.h"
 #include "gzip_stream.h"
+#include "host_capabilities.h"
 #include "http_state.h"
+#include "http_transport.h"
 #include "numeric.h"
 #include "render.h"
+#include "state.h"
 #include "tasks.h"
 #include "tcp.h"
 #include "tcp_server.h"
 #include "verify.h"
 #include "vm.h"
+#include "worker_service.h"
 
 #include <arpa/inet.h>
 #include <assert.h>
-#include <errno.h>
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 
 static Value *operand;
@@ -1392,8 +1393,143 @@ static void depth_allocation_contracts(void)
     fault_reset(0);
 }
 
+static void worker_source_allocations(void)
+{
+    char *params[] = {"endpoint"};
+    Instruction code[] = {{.op = OP_LOAD, .name = "endpoint"},
+                          {.op = OP_AWAIT_CALL, .name = "worker_receive_async", .arity = 1},
+                          {.op = OP_RETURN}};
+    Function function = {.name = "receive",
+                         .is_async = true,
+                         .params = params,
+                         .param_count = 1,
+                         .ins = code,
+                         .ins_count = 3};
+    Program program = {.functions = &function, .count = 1};
+    VM vm = {.program = &program};
+    const char *error;
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+    if (!group) {
+        assert(fault_triggered());
+        return;
+    }
+    VMWorkerQueueLimits limits = {1, 1, 1, 16};
+    VMWorkerService *service = vm_worker_service_create(&group, 1, 1, &limits, 1);
+    if (!service) {
+        assert(fault_triggered());
+        vm_worker_group_destroy(group);
+        return;
+    }
+    uint8_t grants[] = {VM_SERVICE_RECEIVE};
+    VMServiceInvocation token;
+    assert(vm_worker_service_prepare(service, 0, grants, 1, &token));
+    Value *endpoint = vm_worker_service_endpoint(service, token, 0);
+    if (endpoint) {
+        VMTaskId task = vm_worker_group_add(group, &function, &endpoint, UINT64_MAX, &error);
+        if (task.slot) {
+            assert(vm_worker_service_bind(service, token, task));
+            assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+            assert(vm_worker_group_pump(group, 0, 10));
+            vm_worker_service_source_poll(service);
+            assert(vm_worker_service_close(service, 0));
+            vm_worker_service_source_poll(service);
+            assert(vm_worker_group_pump(group, 0, 10));
+        } else {
+            assert(fault_triggered());
+        }
+    } else {
+        assert(fault_triggered());
+    }
+    vm_worker_group_stop(group);
+    vm_worker_service_end(service, token);
+    vm_worker_service_source_poll(service);
+    VMServiceOutcome outcome;
+    while (vm_worker_service_next(service, &outcome)) {
+        if (outcome.receive && outcome.message.id) {
+            assert(vm_worker_service_release(service, outcome.queue, outcome.message));
+        }
+    }
+    assert(vm_worker_service_destroy(service));
+    vm_worker_group_destroy(group);
+    release(endpoint);
+}
+
+static void worker_source_send_allocations(void)
+{
+    size_t sites = 0;
+    for (size_t failure = 0; failure <= sites; failure++) {
+        fault_reset(0);
+        char *params[] = {"endpoint", "data"};
+        Instruction code[] = {{.op = OP_LOAD, .name = "endpoint"},
+                              {.op = OP_LOAD, .name = "data"},
+                              {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                              {.op = OP_RETURN}};
+        Function function = {.name = "send",
+                             .is_async = true,
+                             .params = params,
+                             .param_count = 2,
+                             .ins = code,
+                             .ins_count = 4};
+        Program program = {.functions = &function, .count = 1};
+        VM vm = {.program = &program};
+        const char *error;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+        VMWorkerQueueLimits limits = {1, 1, 1, 16};
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 1, &limits, 1);
+        uint8_t grants[] = {VM_SERVICE_SEND};
+        VMServiceInvocation token;
+        assert(service && vm_worker_service_prepare(service, 0, grants, 1, &token));
+        Value *endpoint = vm_worker_service_endpoint(service, token, 0);
+        Value *bytes = value_data(V_BYTES, (const uint8_t *)"abc", 3);
+        Value *arguments[] = {endpoint, bytes};
+        VMTaskId task = vm_worker_group_add(group, &function, arguments, UINT64_MAX, &error);
+        assert(task.slot && vm_worker_service_bind(service, token, task));
+        release(endpoint);
+        release(bytes);
+        assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+        assert(vm_worker_group_pump(group, 0, 100));
+        /* Sweep payload copy, typed result allocation and completion delivery. */
+        fault_reset(failure);
+        vm_worker_service_source_poll(service);
+        assert(vm_worker_group_pump(group, 0, 100));
+        if (!failure) {
+            sites = fault_attempts();
+            assert(sites && vm_worker_group_status(group, task) == TASK_COMPLETED);
+        } else {
+            assert(fault_triggered() && vm_worker_group_status(group, task) == TASK_TRAPPED);
+        }
+        fault_reset(0);
+        VMServiceOutcome outcome;
+        assert(vm_worker_service_next(service, &outcome));
+        if (failure == 1) {
+            assert(outcome.status == QUEUE_NO_MEMORY);
+            assert(vm_worker_service_usage(service, 0).messages == 0);
+        } else {
+            assert(outcome.status == QUEUE_COMMITTED);
+        }
+        assert(!vm_worker_service_next(service, &outcome));
+        vm_worker_group_stop(group);
+        vm_worker_service_source_poll(service);
+        assert(vm_worker_service_abort(service, 0));
+        VMQueueTicket discarded;
+        while (vm_worker_service_discarded(service, 0, &discarded)) {
+            assert(vm_worker_service_release(service, 0, discarded));
+        }
+        assert(vm_worker_service_destroy(service));
+        vm_worker_group_destroy(group);
+        assert(fault_live() == 0);
+    }
+}
+
 int main(int argc, char **argv)
 {
+    sweep("worker source owner, admission and completion", worker_source_allocations);
+    worker_source_send_allocations();
+    if (argc == 2 && !strcmp(argv[1], "worker-source")) {
+        assert(fault_live() == 0);
+        puts("worker source allocation failures: ok");
+        return 0;
+    }
     sweep("local-effect inference", effect_inference_allocations);
     depth_allocation_contracts();
     if (argc == 2 && !strcmp(argv[1], "value-depth")) {

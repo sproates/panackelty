@@ -8,7 +8,8 @@
  * escape. Every queue mutation first reconciles ALL groups, even if callers
  * pumped or stopped them directly. Do not externally complete bound operations.
  * Group indices identify failure domains; one failing group does not stop another.
- * Invocation guards below are native-only; no source capability API is exposed. */
+ * Source endpoints are opaque arguments minted only by this native owner; no
+ * source constructor, scheduler or stable embedding ABI is exposed. */
 typedef struct VMWorkerService VMWorkerService;
 
 typedef struct {
@@ -28,6 +29,19 @@ typedef struct {
 } VMServiceInvocation;
 
 enum { VM_SERVICE_SEND = 1, VM_SERVICE_RECEIVE = 2 };
+
+/* Prepare consumes bounded authority capacity; bind once before pumping the
+ * newly admitted worker. Failed binding leaves established authority untouched.
+ * End also releases an unbound reservation. Endpoint values contain identities,
+ * never borrowed service pointers, and cannot mint or expand authority. */
+bool vm_worker_service_prepare(VMWorkerService *, size_t, const uint8_t *, size_t,
+                               VMServiceInvocation *);
+bool vm_worker_service_bind(VMWorkerService *, VMServiceInvocation, VMTaskId);
+Value *vm_worker_service_endpoint(VMWorkerService *, VMServiceInvocation, size_t);
+/* Poll source requests/rejections without dispatching bytecode. The owner must
+ * also drain next/release leases fairly while workers remain live. Rejections
+ * reserve no transfer outcome and never retry the rejected transfer. */
+void vm_worker_service_source_poll(VMWorkerService *);
 
 /* Trusted native owner starts one invocation per task at a current, unqueued
  * wait. grants has exactly queue_count entries, each a SEND/RECEIVE bitmask.

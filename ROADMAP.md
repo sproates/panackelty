@@ -2,6 +2,12 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The next transport design is the [composite payload contract](docs/roadmap/records/composite-worker-payload-contract.md):
+an exact data whitelist, copied snapshots, reservations that survive received
+aliases, and queue-bound type schemas. The schema/ownership prototype is the next
+gate before a coherent implementation batch. These are proposals; existing source
+worker operations remain byte-only.
+
 The [source endpoint adapter](docs/roadmap/records/source-worker-endpoints.md)
 connects compiled handlers to native-owned byte queues, with explicit opaque
 endpoints, typed sends/receives and independently bounded rejection delivery.

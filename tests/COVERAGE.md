@@ -10,6 +10,9 @@ for evidence and the remaining crawler/sink acceptance boundaries.
 Review regressions cover competing rejection delivery, teardown before first poll
 and with queued wakes, repeated/recursive generic resource restrictions, and fatal
 send-copy/result/completion allocation failures with balanced ownership.
+The internal worker wrapper is explicitly unmeasured in the published coverage
+manifest: these native embedding executions are outside its collection corpus.
+Existing measured modules and assertion sessions are unchanged.
 
 Context-bound worker admission is covered by `worker_callable.c` and
 `worker_dispatch.sh`: captured async suspension, cancellation before/after queued

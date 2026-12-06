@@ -5,6 +5,9 @@ implements the internal byte-queue connection specified by the
 [capability contract](roadmap/records/source-worker-capability-contract.md).
 Focused checks, seed refresh and artifact checks pass; full local validation after review corrections passed in 907 seconds. It introduces
 no public scheduler, release allocation or website change.
+[PR #798](https://github.com/sproates/panackelty/pull/798) merged into `next`.
+The coverage inventory follow-up explicitly records the native-owner wrapper as
+unmeasured without changing the existing measured corpus.
 
 [Context-bound worker admission](roadmap/records/contextual-worker-dispatch.md)
 adds internal admission of compiler-produced async closures. Focused checks and

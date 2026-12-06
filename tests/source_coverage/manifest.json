@@ -119,6 +119,10 @@
   ],
   "unmeasured": [
     {
+      "path": "src/stdlib/internal/worker/async.panack",
+      "reason": "Native-owner worker adapter exercised by compiled source/bytecode embedding tests and native allocation/lifetime checks outside the bounded source-coverage corpus; no execution coverage percentage is claimed."
+    },
+    {
       "path": "src/stdlib/runtime/bytecode.panack",
       "reason": "Canonical runtime/testing adapter checked by focused source/bytecode and failure tests outside the bounded coverage corpus; no execution coverage percentage is claimed."
     },

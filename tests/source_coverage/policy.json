@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Extend reviewed source coverage to exact decimal formatting.",
-    "basis": "Verified all 114 source hashes and compiler/VM hashes against the collected candidate. All 80 assertion sessions and 123 executions passed. Existing exclusions retain their meaning; module_bodies positions moved. New exclusions are the DecimalPlaces type refinement, explicit import and Rounding enum declaration, using existing inventory classifications. All eight executable formatting lines, both functions and all five branches are covered. No executable exclusion is introduced.",
-    "scopeChange": "Two new measured stdlib modules and one assertion session. Existing scope is preserved."
+    "reason": "Account explicitly for the internal worker adapter outside the bounded source-coverage corpus.",
+    "basis": "PR #798 adds native-owner send/receive wrappers exercised by worker_endpoints.sh and worker_source.c. Those embedding executions are not collected by the published source-coverage corpus. Preserve the existing measured modules, assertion sessions and exclusion hash; this update makes no new measured coverage claim.",
+    "scopeChange": "One newly tracked module is explicitly unmeasured. No previously measured module is removed, and measured scope and executable exclusions are unchanged."
   },
-  "manifestHash": "e109e060975bb0ab8a9ad661a20e49345f5bb35ef367bd0fbe29de737c9cf6e0",
+  "manifestHash": "fb4afd5ac3e2b1fa69c5414d9aa8ae313a1847bfb92b78c94c77ce3d0c0df31f",
   "exclusionHash": "7eb2601b144d6ac63d3441b573d75c049f778df7fc5f8558e1d1e40acbe0b967"
 }

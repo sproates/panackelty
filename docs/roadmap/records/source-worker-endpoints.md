@@ -112,7 +112,15 @@ archive relocation and installed-file inventories include the new module.
 The review corrections above passed focused regressions, allocation sweeps and
 ASan/UBSan checks. Their final full `make check` passed in 907 seconds: unit 490
 seconds, bootstrap 130 seconds in parallel, functional 295 seconds, plus setup,
-package relocation, release smoke and quick-start acceptance. Integration into `next` and hosted acceptance remain pending.
+package relocation, release smoke and quick-start acceptance.
+[PR #798](https://github.com/sproates/panackelty/pull/798) merged into `next` at
+`05371c290622f2937c08951f9859d53c6d31e0e1` after independent re-review found no
+blocking issues. The initial hosted Check found a missing coverage-manifest entry
+for the new wrapper module. The follow-up inventory correction lists that module
+explicitly as unmeasured: its native embedding executions are outside the published
+source-coverage corpus. Existing measured modules, sessions and exclusion policy
+remain unchanged. No measured coverage percentage is claimed for the adapter.
+The follow-up PR and its integration checks record the corrected hosted result.
 The compiler's shared native contract registry remains authoritative; there is no
 bytecode wire-format change. Existing-program artifact parity is part of the
 compiler preflight, not evidence that older VMs support the new operations.

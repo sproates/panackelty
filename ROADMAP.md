@@ -7,6 +7,8 @@ connects compiled handlers to native-owned byte queues, with explicit opaque
 endpoints, typed sends/receives and independently bounded rejection delivery.
 Focused checks, seed refresh and artifact checks pass; full local validation after review corrections passed in 907 seconds. Composite
 transport, sink acknowledgement and crawler acceptance remain outstanding.
+[PR #798](https://github.com/sproates/panackelty/pull/798) merged the adapter into
+`next`; its follow-up accounts for the internal wrapper in the coverage inventory.
 
 The source-handler connection was specified in the
 [source worker capability proposal](docs/roadmap/records/source-worker-capability-contract.md).

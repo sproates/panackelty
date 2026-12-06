@@ -239,3 +239,40 @@ bool vm_worker_waits_destroy(VMWorkerWaits *waits)
     free(waits);
     return true;
 }
+
+bool vm_worker_waits_has_task(const VMWorkerWaits *waits, VMTaskId task)
+{
+    if (!waits) {
+        return false;
+    }
+    for (size_t i = 0; i < waits->capacity; i++) {
+        const Wait *record = &waits->records[i];
+        VMTaskId owner = record->outcome.operation.task;
+        if (record->used && owner.session == task.session && owner.slot == task.slot) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void vm_worker_waits_revoke(VMWorkerWaits *waits, VMTaskId task, VMWorkerQueue *queue, bool sends,
+                            bool receives)
+{
+    if (!waits || !queue) {
+        return;
+    }
+    for (size_t i = 0; i < waits->capacity; i++) {
+        Wait *record = &waits->records[i];
+        VMTaskId owner = record->outcome.operation.task;
+        if (!record->used || record->done || record->outcome.queue != queue ||
+            owner.session != task.session || owner.slot != task.slot) {
+            continue;
+        }
+        if (record->outcome.receive && receives) {
+            vm_worker_queue_cancel_receive(queue, record->ticket);
+        }
+        if (!record->outcome.receive && sends) {
+            vm_worker_queue_cancel_send(queue, record->ticket);
+        }
+    }
+}

@@ -1,5 +1,11 @@
 # Specification coverage
 
+Native invocation-authority contracts cover active cross-worker/service rejection,
+per-queue permission narrowing, revocation on both sides of commitment, typed
+receive cancellation, terminal/deadline expiry, bounded capacity and 200 worker
+reuse generations. They run under `worker-execution` with the service contracts.
+These exercise trusted native operation IDs, not an exposed source capability.
+
 `worker_service` native contracts cover binary and empty typed results, event-ring
 pressure, copied-value lifetime after lease release, automatic shared-queue
 cancellation barriers, independent sink draining after producer stop/deadline,

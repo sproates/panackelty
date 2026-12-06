@@ -38,6 +38,7 @@ bool vm_worker_group_pump(VMWorkerGroup *group, uint64_t now, size_t budget);
 void vm_worker_group_stop(VMWorkerGroup *group);
 bool vm_worker_group_failed(const VMWorkerGroup *group);
 bool vm_worker_group_done(const VMWorkerGroup *group);
+VMTaskStatus vm_worker_group_status(const VMWorkerGroup *group, VMTaskId task);
 /* Each terminal outcome is returned once, without allocation or a data queue.
  * Result/error values are borrowed until group destruction. */
 bool vm_worker_group_next(VMWorkerGroup *group, VMWorkerOutcome *outcome);

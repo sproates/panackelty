@@ -46,6 +46,12 @@ bool vm_worker_waits_receive_read(VMWorkerWaits *waits, VMOperationId operation,
  * never requeue. Cancellation precedence depends on the service barrier.
  * Returns the number of records whose state advanced. */
 size_t vm_worker_waits_poll(VMWorkerWaits *waits);
+/* Native owner revocation: cancel matching transfers only before commitment.
+ * Terminal outcomes still wake/report through the usual path; never retract
+ * an already committed transfer or requeue a received lease. */
+void vm_worker_waits_revoke(VMWorkerWaits *waits, VMTaskId task, VMWorkerQueue *queue, bool sends,
+                            bool receives);
+bool vm_worker_waits_has_task(const VMWorkerWaits *waits, VMTaskId task);
 /* Only after the operation ends. wake_enqueued does not mean observed: cancellation
  * can win after enqueue. Status records the transfer fact independently. Received
  * leases remain charged until the caller releases them, even on cancellation. */

@@ -8,7 +8,7 @@
  * escape. Every queue mutation first reconciles ALL groups, even if callers
  * pumped or stopped them directly. Do not externally complete bound operations.
  * Group indices identify failure domains; one failing group does not stop another.
- * This is experimental byte transport, not crawler invocation authority. */
+ * Invocation guards below are native-only; no source capability API is exposed. */
 typedef struct VMWorkerService VMWorkerService;
 
 typedef struct {
@@ -23,12 +23,39 @@ typedef struct {
     bool receive, wake_enqueued;
 } VMServiceOutcome;
 
+typedef struct {
+    uint64_t service, generation;
+} VMServiceInvocation;
+
+enum { VM_SERVICE_SEND = 1, VM_SERVICE_RECEIVE = 2 };
+
+/* Trusted native owner starts one invocation per task at a current, unqueued
+ * wait. grants has exactly queue_count entries, each a SEND/RECEIVE bitmask.
+ * Capacity is group_count * waits_per_group. Tokens never reuse generations.
+ * Old waits/outcomes must be drained before beginning another invocation.
+ * Caller operation IDs must come from the VM, never untrusted source values. */
+bool vm_worker_service_begin(VMWorkerService *service, size_t group, VMOperationId current,
+                             const uint8_t *grants, size_t count, VMServiceInvocation *invocation);
+/* Only removes permissions; cannot restore them or change the owning task.
+ * Revocation removes uncommitted waiters before any further queue matching.
+ * Committed effects remain observable. End revokes every queue and expires token. */
+bool vm_worker_service_restrict(VMWorkerService *service, VMServiceInvocation invocation,
+                                size_t queue, uint8_t grants);
+bool vm_worker_service_end(VMWorkerService *service, VMServiceInvocation invocation);
+bool vm_worker_service_invoke_send(VMWorkerService *service, VMServiceInvocation invocation,
+                                   VMOperationId caller, size_t queue, const uint8_t *data,
+                                   size_t length);
+bool vm_worker_service_invoke_receive(VMWorkerService *service, VMServiceInvocation invocation,
+                                      VMOperationId caller, size_t queue);
+
 VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t group_count,
                                           size_t waits_per_group, const VMWorkerQueueLimits *queues,
                                           size_t queue_count);
 /* Registration reserves one bounded outcome slot; false has no transfer effect.
- * Send binds Void; receive binds Result[Bytes,Str]. Read errors are values, not
- * exceptions. A closed queue returns Error("worker queue closed") after draining. */
+ * These trusted-owner entry points refuse tasks with an active invocation;
+ * use invoke_send/invoke_receive for those. Send binds Void; receive binds Result[Bytes,Str]. Read
+ * errors are values, not exceptions. A closed queue returns Error("worker queue closed") after
+ * draining. */
 bool vm_worker_service_send(VMWorkerService *service, size_t group, size_t queue,
                             VMOperationId operation, const uint8_t *data, size_t length);
 bool vm_worker_service_receive(VMWorkerService *service, size_t group, size_t queue,
@@ -44,9 +71,9 @@ bool vm_worker_service_data(const VMWorkerService *service, size_t queue, VMQueu
                             const uint8_t **bytes, size_t *length);
 bool vm_worker_service_release(VMWorkerService *service, size_t queue, VMQueueTicket message);
 VMQueueUsage vm_worker_service_usage(const VMWorkerService *service, size_t queue);
-/* Refuses active waits, unreported outcomes, buffered messages and unreleased
- * leases. Stop groups, poll/drain outcomes, abort/drain buffered data, release
- * leases, then destroy. No group or pending effect is silently discarded. */
+/* Refuses active invocations, waits, unreported outcomes, buffered messages and
+ * unreleased leases. End invocations or stop groups, poll/drain outcomes, abort/drain buffered
+ * data, release leases, then destroy. No group or pending effect is silently discarded. */
 bool vm_worker_service_destroy(VMWorkerService *service);
 
 #endif

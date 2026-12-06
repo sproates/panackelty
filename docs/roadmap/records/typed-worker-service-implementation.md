@@ -74,6 +74,10 @@ work; native correctness tests are not performance evidence.
 
 ## Validation and remaining work
 
+The [native invocation-authority follow-up](worker-invocation-authority.md) extends
+the service with task-bound permission guards. This record preserves PR #794's
+byte-transport scope; source capability construction remains unimplemented.
+
 Focused native contracts pass for embedded-NUL/non-UTF-8 and empty byte delivery,
 a one-event completion ring, copy lifetime after queue release, stop/deadline
 cancellation before cross-group transfer, independent sink drain, typed close and

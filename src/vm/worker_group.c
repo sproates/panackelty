@@ -209,6 +209,11 @@ Value *vm_worker_group_result(const VMWorkerGroup *group, VMTaskId task)
     return find_worker(group, task) ? vm_tasks_result(group->tasks, task) : NULL;
 }
 
+VMTaskStatus vm_worker_group_status(const VMWorkerGroup *group, VMTaskId task)
+{
+    return find_worker(group, task) ? vm_tasks_status(group->tasks, task) : TASK_INVALID;
+}
+
 const char *vm_worker_group_error(const VMWorkerGroup *group, VMTaskId task)
 {
     return find_worker(group, task) ? vm_tasks_error(group->tasks, task) : NULL;

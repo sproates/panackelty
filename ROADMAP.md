@@ -2,6 +2,13 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The [native invocation-authority slice](docs/roadmap/records/worker-invocation-authority.md)
+binds permissions to a service, worker and invocation generation, with revocation
+before transfer commitment and rejection of old tokens after worker reuse. Focused
+native contracts and full local validation pass (883 seconds); integration is pending. This is the
+native enforcement layer, not source capability construction or application-record
+dispatch. GI#789 remains in progress.
+
 The [typed byte service development slice](docs/roadmap/records/typed-worker-service-implementation.md)
 adds `Result[Bytes,Str]` delivery and a queue-owning service that enforces
 cross-group cancellation ordering before queue mutations. Focused native tests

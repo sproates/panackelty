@@ -2,11 +2,17 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
-The next source-handler connection is specified in the
+The [source endpoint adapter](docs/roadmap/records/source-worker-endpoints.md)
+connects compiled handlers to native-owned byte queues, with explicit opaque
+endpoints, typed sends/receives and independently bounded rejection delivery.
+Focused checks, seed refresh and artifact checks pass; full local validation passed in 883 seconds. Composite
+transport, sink acknowledgement and crawler acceptance remain outstanding.
+
+The source-handler connection was specified in the
 [source worker capability proposal](docs/roadmap/records/source-worker-capability-contract.md).
 It defines prepared/bound invocation authority, explicit opaque endpoints and
 recoverable typed sends/receives as one implementation batch. The proposal and
-its acceptance cases are recorded; source queue operations are not implemented.
+its acceptance cases are recorded; the implementation checkpoint above tracks delivery.
 
 The [context-bound worker admission checkpoint](docs/roadmap/records/contextual-worker-dispatch.md)
 executes compiler-produced async closures as owned worker roots, retaining typed

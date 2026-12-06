@@ -2031,6 +2031,30 @@ staging publishes one complete directory atomically. See the
 for limits, cleanup and platform restrictions. These modules introduce no
 arbitrary foreign-function interface or new bytecode version.
 
+### Internal worker endpoints in development
+
+`WorkerEndpoint` is an opaque native-owned resource with no source constructor.
+The experimental `stdlib/internal/worker/async` adapter provides
+`send(endpoint: WorkerEndpoint, data: Bytes): Result[Unit, Str]` and
+`receive(endpoint: WorkerEndpoint): Result[Bytes, Str]` as async operations.
+Send success acknowledges queue commitment, not sink processing or durability.
+Receiving from a closed queue drains its buffered messages before returning an error.
+
+Only an enabled native owner supplies endpoints and binds their authority to a
+worker invocation. Source code cannot mint endpoints, inspect their identities,
+select another queue or expand permissions. Active cross-worker use and expired
+authority are rejected. Endpoints may be passed explicitly within the owning
+invocation but cannot be captured, stored in State, compared or used as keys,
+directly or nested in containers. Rendering reveals only `<WorkerEndpoint>`.
+The compiler and runtime enforce these restrictions; byte queues accept only Bytes.
+
+Permission and configured resource-limit failures return ordinary errors through
+a bounded completion path. Cancellation and owner termination remain terminal
+execution outcomes, not exceptions. The native owner must progress queue outcomes
+and lease release independently of handler completion. This adapter exposes no
+source scheduler or stable embedding API and is not a complete crawler. See the
+[development checkpoint](../roadmap/records/source-worker-endpoints.md).
+
 ### Directory staging in alpha.16 development
 
 `DirectoryStage` is an opaque native resource type exposed by the development

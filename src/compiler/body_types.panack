@@ -209,7 +209,7 @@ pub pure anonymous_resource_type(context: BodyContext, type: SignatureType,
   match type.identity {
     SignatureCore(name) => {
       restricted = name == "HttpServerState" || name == "HttpResponseState" ||
-        name == "HttpConnectionState" || name == "DirectoryStage" || name == "HttpStream" ||
+        name == "HttpConnectionState" || name == "WorkerEndpoint" || name == "DirectoryStage" || name == "HttpStream" ||
         name == "Sha256Context" || name == "GzipDecoder" || name == "Task" || name == "Void"
       for argument in type.arguments {
         restricted = restricted || anonymous_resource_type(context, argument, visited)
@@ -227,6 +227,43 @@ pub pure anonymous_resource_type(context: BodyContext, type: SignatureType,
                 Error(message) => {},
                 Ok(field) => {
                   restricted = restricted || anonymous_resource_type(context, field, visited.append(identity))
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    // A callable may accept a resource without retaining it. Its actual
+    // environment is checked when the callable is constructed by the VM.
+    SignatureCallable(effect) => {}, SignatureParameter(owner, index) => {},
+    SignatureHole(owner, path, index) => {}
+  }
+  restricted
+}
+
+pub pure body_worker_endpoint_type(context: BodyContext, type: SignatureType,
+  visited: [DeclarationIdentity]): Bool {
+  mut restricted: Bool = false
+  match type.identity {
+    SignatureCore(name) => {
+      restricted = name == "WorkerEndpoint"
+      for argument in type.arguments {
+        restricted = restricted || body_worker_endpoint_type(context, argument, visited)
+      }
+    },
+    SignatureNominal(identity) => {
+      mut seen: Bool = false
+      for previous in visited { seen = seen || previous == identity }
+      if !seen {
+        match body_signature(context.signatures, identity) {
+          None() => {},
+          Some(signature) => {
+            for slot in signature.slots {
+              match substitute_signature_type(slot.type, identity, type.arguments) {
+                Error(message) => {},
+                Ok(field) => {
+                  restricted = restricted || body_worker_endpoint_type(context, field, visited.append(identity))
                 }
               }
             }
@@ -387,7 +424,7 @@ pub pure body_state_restricted(context: BodyContext, type: SignatureType,
   mut restricted = resources && anonymous_resource_type(context, type, [])
   match type.identity {
     SignatureCallable(effect) => { restricted = true },
-    SignatureCore(name) => { restricted = restricted || name == "State" },
+    SignatureCore(name) => { restricted = restricted || name == "State" || name == "WorkerEndpoint" },
     SignatureNominal(identity) => {
       mut seen = false
       for prior in visited { seen = seen || prior == identity }

@@ -73,6 +73,9 @@ struct VMExecution {
     VMHostCall host_call;
     VMServiceWait print_wait, read_wait;
     bool waiting_read, fake_fail, network_enabled, server_read_enabled;
+    VMWorkerOperation worker_operation;
+    VMWorkerWait worker_wait;
+    void *worker_context;
     VMTcpExchange *tcp;
     VMHttpTransport *http;
     VMHttpStreamRead *http_read;
@@ -877,6 +880,22 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         }
         return NULL;
     }
+    if (entry->dispatch == BUILTIN_WORKER_SEND || entry->dispatch == BUILTIN_WORKER_RECEIVE) {
+        bool send = entry->dispatch == BUILTIN_WORKER_SEND;
+        VMWorkerOperation operation = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
+        if (arguments[0]->kind != V_WORKER_ENDPOINT || (send && arguments[1]->kind != V_BYTES)) {
+            vm->error = "VM trap: invalid worker operation arguments";
+        } else if (!execution->worker_wait) {
+            vm->error = "VM trap: worker service is unavailable";
+        } else if (execution->worker_wait(execution->worker_context, operation, arguments[0],
+                                          send ? arguments[1] : NULL, &vm->error)) {
+            execution->worker_operation = operation;
+            execution->status = VM_WAITING;
+        } else if (!vm->error) {
+            vm->error = "VM trap: worker registration failed";
+        }
+        return NULL;
+    }
     if (entry->dispatch == BUILTIN_ASYNC_FAKE_READ) {
         if (arguments[0]->kind != V_BOOL) {
             vm->error = "VM trap: fake read requires Bool";
@@ -1580,8 +1599,9 @@ VMExecution *vm_execution_create_pending(VM *vm, Function *function, Value **arg
 bool vm_execution_complete_print(VMExecution *execution, const char *error)
 {
     if (execution->running || execution->status != VM_WAITING || execution->waiting_read ||
-        execution->server || execution->http_waiting || execution->console_write || execution->console_read ||
-        execution->root_read || execution->process || execution->sleeping || execution->state_waiting) {
+        execution->worker_operation || execution->server || execution->http_waiting ||
+        execution->console_write || execution->console_read || execution->root_read ||
+        execution->process || execution->sleeping || execution->state_waiting) {
         return false;
     }
     VM *vm = execution->vm;
@@ -1835,6 +1855,49 @@ bool vm_execution_complete_read(VMExecution *execution, Value *result)
     else vm_coverage_terminal(execution->vm->coverage, 2);
     if (execution->vm->error) {
         frames_clear(execution);
+    }
+    return true;
+}
+
+bool vm_execution_enable_worker(VMExecution *execution, VMWorkerWait wait, void *context)
+{
+    if (!execution || execution->running || execution->status != VM_YIELDED ||
+        !execution->embedded) {
+        return false;
+    }
+    execution->worker_wait = wait;
+    execution->worker_context = context;
+    return true;
+}
+
+bool vm_execution_complete_worker(VMExecution *execution, VMWorkerOperation operation,
+                                  Value *result)
+{
+    if (!execution || execution->running || execution->status != VM_WAITING ||
+        operation == VM_WORKER_NONE || execution->worker_operation != operation) {
+        return false;
+    }
+    execution->worker_operation = VM_WORKER_NONE;
+    bool valid = result && result->kind == V_VARIANT && result->as.named.count == 1 &&
+                 result->as.named.values[0];
+    if (valid) {
+        Value *payload = result->as.named.values[0];
+        valid = (!strcmp(result->as.named.name, "Error") && payload->kind == V_STR) ||
+                (!strcmp(result->as.named.name, "Ok") &&
+                 payload->kind == (operation == VM_WORKER_SEND ? V_UNIT : V_BYTES));
+    }
+    if (!valid) {
+        execution->vm->error =
+            result ? "VM trap: invalid worker completion type" : "native VM out of memory";
+    } else if (!stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
+        execution->vm->error = "native VM out of memory";
+    }
+    execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
+    if (execution->vm->error) {
+        vm_coverage_terminal(execution->vm->coverage, 2);
+        frames_clear(execution);
+    } else {
+        coverage_complete_pending(execution);
     }
     return true;
 }

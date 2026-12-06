@@ -40,7 +40,7 @@ pub pure builtin_owner_arity(name: Str): Option[Nat] {
   else if name == "Map" || name == "HttpServerState" || name == "HttpConnectionState" { Some(2) }
   else if name == "Nat" || name == "Int" || name == "Dec" || name == "Rat" ||
       name == "Bool" || name == "Unit" || name == "Str" || name == "Bytes" ||
-      name == "Path" || name == "Duration" || name == "Instant" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "DirectoryStage" { Some(0) }
+      name == "Path" || name == "Duration" || name == "Instant" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "WorkerEndpoint" || name == "DirectoryStage" { Some(0) }
   else { None() }
 }
 
@@ -228,7 +228,7 @@ pub pure module_reserved_binding(name: Str): Bool {
     name == "Str" ||
     name == "Bytes" ||
     name == "Unit" ||
-    name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "DirectoryStage" ||
+    name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "WorkerEndpoint" || name == "DirectoryStage" ||
     name == "Void" || name == "Path" || name == "Duration" || name == "Instant" ||
     name == "Option" || name == "Result" || name == "Map" || name == "Set" ||
     name == "PureFn" || name == "Fn" || name == "AsyncFn" ||

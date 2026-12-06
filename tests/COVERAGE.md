@@ -1,5 +1,13 @@
 # Specification coverage
 
+Source worker endpoints are exercised by `worker_source.c`, the native allocation
+fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that
+suspend on byte queues, explicit recovery after permission revocation, bounded
+rejection under event/bridge pressure, ownership and stale-handle checks, admission
+exclusion, partial setup cleanup and source resource restrictions. See the
+[implementation checkpoint](../docs/roadmap/records/source-worker-endpoints.md)
+for evidence and the remaining crawler/sink acceptance boundaries.
+
 Context-bound worker admission is covered by `worker_callable.c` and
 `worker_dispatch.sh`: captured async suspension, cancellation before/after queued
 completion, deadlines, token expiry, retained-value release and admission failures;

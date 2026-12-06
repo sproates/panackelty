@@ -4,7 +4,8 @@
 #include "worker_group.h"
 #include "worker_queue.h"
 
-/* Bounded native bridge for experimental Void and Result[Bytes,Str] host waits.
+/* Bounded native bridge for experimental Void/Result[Bytes,Str] host waits and
+ * distinct source Result[Unit,Str] sends / Result[Bytes,Str] receives.
  * Void wakes report readiness; reads deliver copied bytes. Neither acknowledges
  * an application sink or decodes application records.
  * One service thread owns this bridge and exclusively completes bound operations.
@@ -39,6 +40,8 @@ bool vm_worker_waits_receive(VMWorkerWaits *waits, VMOperationId operation, VMWo
  * lifetime; queue-byte limits are not a bound on application-owned values. */
 bool vm_worker_waits_receive_read(VMWorkerWaits *waits, VMOperationId operation,
                                   VMWorkerQueue *queue);
+bool vm_worker_waits_source(VMWorkerWaits *, VMOperationId, VMWorkerQueue *, bool, const uint8_t *,
+                            size_t);
 /* Call after relevant queue transitions, and at the mandatory service barrier
  * above after group pumping/stopping. Do not call in a busy loop.
  * One bounded scan, no VM dispatch. A full event ring retains readiness for retry.

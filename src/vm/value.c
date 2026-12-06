@@ -28,7 +28,8 @@ Value *value_new(ValueKind kind)
     if (v) {
         v->refs = 1;
         v->kind = kind;
-        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE;
+        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT;
+        v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT;
     }
     return v;
 }
@@ -288,6 +289,8 @@ Value *value_array_concat(const Value *left, const Value *right)
         return NULL;
     }
     v->key_forbidden = left->key_forbidden || right->key_forbidden;
+    v->worker_endpoint_contained =
+        left->worker_endpoint_contained || right->worker_endpoint_contained;
     v->as.sequence.count = n + m;
     for (size_t i = 0; i < n; i++) {
         v->as.sequence.items[i] = retain(left->as.sequence.items[i]);
@@ -313,6 +316,8 @@ Value *value_sequence(ValueKind kind, Value **items, size_t count)
     for (size_t i = 0; i < count; i++) {
         v->as.sequence.items[i] = retain(items[i]);
         v->key_forbidden = v->key_forbidden || !items[i] || items[i]->key_forbidden;
+        v->worker_endpoint_contained =
+            v->worker_endpoint_contained || !items[i] || items[i]->worker_endpoint_contained;
     }
     return v;
 }
@@ -410,6 +415,8 @@ Value *value_array_append(Value *array, Value *item)
         storage->items[count] = retain(item);
     }
     result->key_forbidden = array->key_forbidden || item->key_forbidden;
+    result->worker_endpoint_contained =
+        array->worker_endpoint_contained || item->worker_endpoint_contained;
     result->as.sequence.count = count + 1;
     result->as.sequence.items = storage->items;
     result->as.sequence.storage = storage;
@@ -539,6 +546,9 @@ typedef struct {
  * no traversal mutates a value or recursively consumes the native stack. */
 ValueEquality value_equal(const Value *a, const Value *b)
 {
+    if ((a && a->worker_endpoint_contained) || (b && b->worker_endpoint_contained)) {
+        return VALUE_EQUALITY_ERROR;
+    }
     EqualityFrame inline_frames[32], *frames = inline_frames;
     size_t used = 0, capacity = 32;
     ValueEquality result = VALUE_EQUAL;
@@ -646,6 +656,8 @@ Value *named_value(ValueKind kind, const char *name, char **names, Value **value
         }
         v->as.named.values[i] = retain(values[i]);
         v->key_forbidden = v->key_forbidden || !values[i] || values[i]->key_forbidden;
+        v->worker_endpoint_contained =
+            v->worker_endpoint_contained || !values[i] || values[i]->worker_endpoint_contained;
     }
     return v;
 }

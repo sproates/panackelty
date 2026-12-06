@@ -13,6 +13,8 @@ typedef struct {
     const char *error;
     size_t exit_status;
     bool pending, queued, async_read;
+    VMWorkerOperation worker_operation;
+    Value *endpoint;
 } Task;
 
 typedef struct {
@@ -29,6 +31,7 @@ struct VMTasks {
     uint64_t identity, now;
     size_t registered, released;
     bool pumping;
+    uint64_t worker_owner;
 };
 
 /* This experiment, including session creation, belongs to one owning thread.
@@ -60,6 +63,9 @@ static void release_request(Task *task)
         task->queued = false;
         release(task->input);
         task->input = NULL;
+        release(task->endpoint);
+        task->endpoint = NULL;
+        task->worker_operation = VM_WORKER_NONE;
         task->owner->released++;
     }
 }
@@ -75,6 +81,22 @@ static bool register_request(void *context, Value *value, const char **error)
     task->input = retain(value);
     task->pending = true;
     task->owner->registered++;
+    return true;
+}
+
+static bool register_worker(void *context, VMWorkerOperation operation, Value *endpoint,
+                            Value *input, const char **error)
+{
+    Task *task = context;
+    if (!task->owner->worker_owner) {
+        *error = "VM trap: worker service is unavailable";
+        return false;
+    }
+    if (!register_request(context, input, error)) {
+        return false;
+    }
+    task->endpoint = retain(endpoint);
+    task->worker_operation = operation;
     return true;
 }
 
@@ -161,6 +183,7 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
         *task = (Task){0};
         return (VMTaskId){0};
     }
+    vm_execution_enable_worker(task->execution, register_worker, task);
     tasks->count++;
     return (VMTaskId){tasks->identity, task->slot};
 }
@@ -300,14 +323,25 @@ VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation)
     if (!task || !task->pending || task->generation != operation.generation) {
         return TASK_WAIT_NONE;
     }
-    return task->queued ? TASK_WAIT_QUEUED : task->async_read ? TASK_WAIT_READ : TASK_WAIT_VOID;
+    if (task->queued) {
+        return TASK_WAIT_QUEUED;
+    }
+    if (task->worker_operation == VM_WORKER_SEND) {
+        return TASK_WAIT_WORKER_SEND;
+    }
+    if (task->worker_operation == VM_WORKER_RECEIVE) {
+        return TASK_WAIT_WORKER_RECEIVE;
+    }
+    return task->async_read ? TASK_WAIT_READ : TASK_WAIT_VOID;
 }
 
-static bool complete(VMTasks *tasks, VMOperationId operation, const char *error, Value *result, bool read)
+static bool complete(VMTasks *tasks, VMOperationId operation, const char *error, Value *result,
+                     VMTaskWait kind)
 {
     Task *task = mutable_task(tasks, operation.task);
-    if (!task || tasks->pumping || task->async_read != read || !task->pending || task->queued ||
-        task->generation != operation.generation || tasks->event_count == tasks->event_capacity) {
+    if (!task || tasks->pumping || vm_tasks_wait(tasks, operation) != kind || !task->pending ||
+        task->queued || task->generation != operation.generation ||
+        tasks->event_count == tasks->event_capacity) {
         return false;
     }
     size_t tail = (tasks->event_head + tasks->event_count) % tasks->event_capacity;
@@ -328,7 +362,9 @@ static void deliver_completions(VMTasks *tasks)
             release(event.result);
             continue;
         }
-        if (task->async_read) {
+        if (task->worker_operation != VM_WORKER_NONE) {
+            vm_execution_complete_worker(task->execution, task->worker_operation, event.result);
+        } else if (task->async_read) {
             vm_execution_complete_read(task->execution, event.result);
         } else {
             vm_execution_complete_print(task->execution, event.error);
@@ -466,10 +502,43 @@ bool vm_tasks_destroy(VMTasks *tasks)
 
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error)
 {
-    return complete(tasks, operation, error, NULL, false);
+    return complete(tasks, operation, error, NULL, TASK_WAIT_VOID);
 }
 
 bool vm_tasks_complete_read(VMTasks *tasks, VMOperationId operation, Value *result)
 {
-    return complete(tasks, operation, NULL, result, true);
+    return complete(tasks, operation, NULL, result, TASK_WAIT_READ);
+}
+
+bool vm_tasks_worker_request(const VMTasks *tasks, VMTaskId id, VMOperationId *operation,
+                             Value **endpoint, Value **input)
+{
+    const Task *task = lookup(tasks, id);
+    if (!task || task->worker_operation == VM_WORKER_NONE || !task->pending) {
+        return false;
+    }
+    *operation = (VMOperationId){id, task->generation};
+    *endpoint = task->endpoint;
+    *input = task->input;
+    return true;
+}
+
+bool vm_tasks_complete_worker(VMTasks *tasks, VMOperationId operation, VMWorkerOperation kind,
+                              Value *result)
+{
+    if (kind != VM_WORKER_SEND && kind != VM_WORKER_RECEIVE) {
+        return false;
+    }
+    return complete(tasks, operation, NULL, result,
+                    kind == VM_WORKER_SEND ? TASK_WAIT_WORKER_SEND : TASK_WAIT_WORKER_RECEIVE);
+}
+
+bool vm_tasks_worker_owner(VMTasks *tasks, uint64_t owner, bool enable)
+{
+    if (!tasks || !owner || tasks->pumping ||
+        (tasks->worker_owner && tasks->worker_owner != owner)) {
+        return false;
+    }
+    tasks->worker_owner = enable ? owner : 0;
+    return true;
 }

@@ -272,3 +272,30 @@ void vm_worker_group_destroy(VMWorkerGroup *group)
     free(group->workers);
     free(group);
 }
+
+size_t vm_worker_group_capacity(const VMWorkerGroup *group)
+{
+    return group ? group->capacity : 0;
+}
+
+bool vm_worker_group_source_owner(VMWorkerGroup *group, uint64_t owner, bool enable)
+{
+    return group && vm_tasks_worker_owner(group->tasks, owner, enable);
+}
+
+VMTaskId vm_worker_group_at(const VMWorkerGroup *group, size_t index)
+{
+    return group && index < group->count ? group->workers[index].task : (VMTaskId){0};
+}
+
+bool vm_worker_group_request(const VMWorkerGroup *group, VMTaskId task, VMOperationId *operation,
+                             Value **endpoint, Value **input)
+{
+    return group && vm_tasks_worker_request(group->tasks, task, operation, endpoint, input);
+}
+
+bool vm_worker_group_complete_worker(VMWorkerGroup *group, VMOperationId operation,
+                                     VMWorkerOperation kind, Value *result)
+{
+    return group && vm_tasks_complete_worker(group->tasks, operation, kind, result);
+}

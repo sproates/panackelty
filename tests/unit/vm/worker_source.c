@@ -1,0 +1,559 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "decode.h"
+#include "verify.h"
+#include "worker_service.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static char *send_params[] = {"endpoint", "data"};
+static char *receive_params[] = {"endpoint"};
+static Instruction send_code[] = {{.op = OP_LOAD, .name = "endpoint"},
+                                  {.op = OP_LOAD, .name = "data"},
+                                  {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                                  {.op = OP_RETURN}};
+static Instruction receive_code[] = {
+    {.op = OP_LOAD, .name = "endpoint"},
+    {.op = OP_AWAIT_CALL, .name = "worker_receive_async", .arity = 1},
+    {.op = OP_RETURN}};
+static char *twice_params[] = {"endpoint", "second", "data"};
+static Instruction twice_code[] = {{.op = OP_LOAD, .name = "endpoint"},
+                                   {.op = OP_LOAD, .name = "data"},
+                                   {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                                   {.op = OP_STORE, .name = "first"},
+                                   {.op = OP_LOAD, .name = "second"},
+                                   {.op = OP_LOAD, .name = "data"},
+                                   {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                                   {.op = OP_RETURN}};
+static Instruction retry_code[] = {{.op = OP_LOAD, .name = "endpoint"},
+                                   {.op = OP_LOAD, .name = "data"},
+                                   {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                                   {.op = OP_STORE, .name = "first"},
+                                   {.op = OP_LOAD, .name = "second"},
+                                   {.op = OP_LOAD, .name = "data"},
+                                   {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                                   {.op = OP_STORE, .name = "rejected"},
+                                   {.op = OP_LOAD, .name = "second"},
+                                   {.op = OP_LOAD, .name = "data"},
+                                   {.op = OP_AWAIT_CALL, .name = "worker_send_async", .arity = 2},
+                                   {.op = OP_RETURN}};
+static Function functions[] = {{.name = "send",
+                                .is_async = true,
+                                .params = send_params,
+                                .param_count = 2,
+                                .ins = send_code,
+                                .ins_count = 4},
+                               {.name = "receive",
+                                .is_async = true,
+                                .params = receive_params,
+                                .param_count = 1,
+                                .ins = receive_code,
+                                .ins_count = 3},
+                               {.name = "twice",
+                                .is_async = true,
+                                .params = twice_params,
+                                .param_count = 3,
+                                .ins = twice_code,
+                                .ins_count = 8},
+                               {.name = "retry",
+                                .is_async = true,
+                                .params = twice_params,
+                                .param_count = 3,
+                                .ins = retry_code,
+                                .ins_count = 12}};
+static Program program = {.functions = functions, .count = 4};
+
+static bool variant(Value *value, const char *name)
+{
+    return value && value->kind == V_VARIANT && !strcmp(value->as.named.name, name) &&
+           value->as.named.count == 1;
+}
+
+static size_t drain(VMWorkerService *service)
+{
+    size_t count = 0;
+    VMServiceOutcome outcome;
+    while (vm_worker_service_next(service, &outcome)) {
+        count++;
+        if (outcome.receive && outcome.message.id) {
+            assert(vm_worker_service_release(service, outcome.queue, outcome.message));
+        }
+    }
+    return count;
+}
+
+static void finish(VMWorkerService *service, VMWorkerGroup *group, size_t queues)
+{
+    vm_worker_group_stop(group);
+    vm_worker_service_source_poll(service);
+    drain(service);
+    for (size_t q = 0; q < queues; q++) {
+        assert(vm_worker_service_abort(service, q));
+        VMQueueTicket message;
+        while (vm_worker_service_discarded(service, q, &message)) {
+            assert(vm_worker_service_release(service, q, message));
+        }
+    }
+    assert(vm_worker_service_destroy(service));
+    vm_worker_group_destroy(group);
+}
+
+static Value *endpoint(VMWorkerService *service, size_t queue, uint8_t *grants, size_t queues,
+                       VMServiceInvocation *token)
+{
+    assert(vm_worker_service_prepare(service, 0, grants, queues, token));
+    Value *value = vm_worker_service_endpoint(service, *token, queue);
+    assert(value && value->kind == V_WORKER_ENDPOINT);
+    return value;
+}
+
+static void binding_exclusion(void)
+{
+    char *params[] = {"fail"};
+    Instruction code[] = {{.op = OP_LOAD, .name = "fail"},
+                          {.op = OP_AWAIT_CALL, .name = "async_fake_read", .arity = 1},
+                          {.op = OP_RETURN}};
+    Function function = {.name = "legacy",
+                         .is_async = true,
+                         .params = params,
+                         .param_count = 1,
+                         .ins = code,
+                         .ins_count = 3};
+    Program program = {.functions = &function, .count = 1};
+    VM vm = {.program = &program};
+    for (size_t mode = 0; mode < 2; mode++) {
+        const char *error;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+        VMWorkerQueueLimits limits = {1, 1, 1, 16};
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 2, &limits, 1);
+        uint8_t grants[] = {VM_SERVICE_RECEIVE};
+        VMServiceInvocation prepared, active, competing;
+        assert(service && vm_worker_service_prepare(service, 0, grants, 1, &prepared));
+        Value *argument = value_bool(false);
+        VMTaskId task = vm_worker_group_add(group, &function, &argument, UINT64_MAX, &error);
+        release(argument);
+        assert(task.slot);
+        if (!mode) {
+            assert(vm_worker_service_bind(service, prepared, task));
+        }
+        assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+        assert(vm_worker_group_pump(group, 0, 100));
+        VMOperationId operation;
+        Value *input;
+        assert(vm_worker_group_pending(group, task, &operation, &input));
+        if (!mode) {
+            assert(!vm_worker_service_begin(service, 0, operation, grants, 1, &competing));
+            active = prepared;
+        } else {
+            assert(vm_worker_service_begin(service, 0, operation, grants, 1, &active));
+            assert(!vm_worker_service_bind(service, prepared, task));
+            assert(vm_worker_service_end(service, prepared));
+        }
+        assert(vm_worker_service_prepare(service, 0, grants, 1, &competing));
+        assert(!vm_worker_service_bind(service, competing, task));
+        assert(vm_worker_service_invoke_receive(service, active, operation, 0));
+        assert(vm_worker_service_close(service, 0));
+        vm_worker_service_poll(service);
+        assert(vm_worker_group_pump(group, 0, 0));
+        assert(vm_worker_group_status(group, task) == TASK_READY);
+        assert(vm_worker_service_end(service, active));
+        /* Same task is ready, but its old transfer outcome must still be drained. */
+        assert(!vm_worker_service_bind(service, competing, task));
+        assert(drain(service) == 1);
+        assert(vm_worker_service_bind(service, competing, task));
+        assert(!vm_worker_service_bind(service, competing, task));
+        finish(service, group, 1);
+    }
+}
+
+static void stale_and_unbound_endpoints(Value *bytes)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    VMWorkerQueueLimits limits = {1, 1, 1, 16};
+    uint8_t grants[] = {VM_SERVICE_SEND};
+    VMWorkerGroup *old_group = vm_worker_group_create(&vm, 1, 1, &error);
+    VMWorkerService *old_service = vm_worker_service_create(&old_group, 1, 1, &limits, 1);
+    VMServiceInvocation old_token;
+    Value *stale = endpoint(old_service, 0, grants, 1, &old_token);
+    assert(!vm_worker_service_destroy(old_service));
+    assert(vm_worker_service_end(old_service, old_token));
+    assert(vm_worker_service_destroy(old_service));
+    vm_worker_group_destroy(old_group);
+    for (size_t mode = 0; mode < 2; mode++) {
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 1, &limits, 1);
+        VMServiceInvocation token;
+        Value *current = endpoint(service, 0, grants, 1, &token);
+        Value *arguments[] = {mode ? stale : current, bytes};
+        VMTaskId task = vm_worker_group_add(group, &functions[0], arguments, UINT64_MAX, &error);
+        assert(task.slot);
+        if (mode) {
+            assert(vm_worker_service_bind(service, token, task));
+        }
+        assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+        assert(vm_worker_group_pump(group, 0, 100));
+        vm_worker_service_source_poll(service);
+        assert(vm_worker_group_pump(group, 0, 100) && vm_worker_group_done(group));
+        assert(variant(vm_worker_group_result(group, task), "Error"));
+        assert(vm_worker_service_usage(service, 0).messages == 0 && drain(service) == 0);
+        if (!mode) {
+            assert(vm_worker_service_end(service, token));
+        }
+        finish(service, group, 1);
+        release(current);
+    }
+    release(stale);
+    /* No native owner means a terminal unavailable-service diagnostic, not a stranded wait. */
+    VMTasks *tasks = vm_tasks_create(&vm, 1, 1, &error);
+    Value *fake = value_new(V_WORKER_ENDPOINT);
+    Value *arguments[] = {fake, bytes};
+    VMTaskId task =
+        vm_tasks_spawn(tasks, (VMTaskId){0}, &functions[0], arguments, UINT64_MAX, &error);
+    assert(task.slot && vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_status(tasks, task) == TASK_TRAPPED);
+    assert(!strcmp(vm_tasks_error(tasks, task), "VM trap: worker service is unavailable"));
+    assert(vm_tasks_destroy(tasks));
+    release(fake);
+}
+
+static void blocked_send_progress(Value *bytes)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    VMWorkerGroup *producers = vm_worker_group_create(&vm, 2, 1, &error);
+    VMWorkerGroup *consumer = vm_worker_group_create(&vm, 1, 1, &error);
+    VMWorkerGroup *groups[] = {producers, consumer};
+    VMWorkerQueueLimits limits = {2, 1, 1, 32};
+    VMWorkerService *service = vm_worker_service_create(groups, 2, 2, &limits, 1);
+    VMTaskId tasks[3];
+    uint8_t grants[] = {VM_SERVICE_SEND};
+    for (size_t i = 0; i < 2; i++) {
+        VMServiceInvocation token;
+        Value *cap = endpoint(service, 0, grants, 1, &token);
+        Value *arguments[] = {cap, bytes};
+        tasks[i] = vm_worker_group_add(producers, &functions[0], arguments, UINT64_MAX, &error);
+        assert(tasks[i].slot && vm_worker_service_bind(service, token, tasks[i]));
+        assert(vm_worker_group_expect_completion(producers, tasks[i]));
+        release(cap);
+    }
+    VMServiceInvocation token;
+    grants[0] = VM_SERVICE_RECEIVE;
+    assert(vm_worker_service_prepare(service, 1, grants, 1, &token));
+    Value *cap = vm_worker_service_endpoint(service, token, 0);
+    tasks[2] = vm_worker_group_add(consumer, &functions[1], &cap, UINT64_MAX, &error);
+    release(cap);
+    assert(tasks[2].slot && vm_worker_service_bind(service, token, tasks[2]));
+    assert(vm_worker_group_expect_completion(consumer, tasks[2]));
+    assert(vm_worker_group_start(producers) && vm_worker_group_pump(producers, 0, 100));
+    vm_worker_service_source_poll(service);
+    assert(vm_worker_group_pump(producers, 0, 100));
+    assert(vm_worker_group_status(producers, tasks[0]) == TASK_COMPLETED);
+    assert(vm_worker_group_status(producers, tasks[1]) == TASK_WAITING);
+    assert(vm_worker_group_start(consumer) && vm_worker_group_pump(consumer, 0, 100));
+    vm_worker_service_source_poll(service);
+    assert(vm_worker_group_pump(producers, 0, 100) && vm_worker_group_done(producers));
+    assert(vm_worker_group_pump(consumer, 0, 100) && vm_worker_group_done(consumer));
+    assert(variant(vm_worker_group_result(producers, tasks[1]), "Ok"));
+    assert(drain(service) == 3);
+    finish(service, producers, 1);
+    vm_worker_group_destroy(consumer);
+}
+
+void worker_source_contracts(void)
+{
+    binding_exclusion();
+    VM vm = {.program = &program};
+    Value *bytes = value_data(V_BYTES, (const uint8_t *)"payload", 7);
+    assert(bytes);
+    stale_and_unbound_endpoints(bytes);
+    blocked_send_progress(bytes);
+    /* Event-ring and bridge capacity are deliberately independent. */
+    for (size_t mode = 0; mode < 8; mode++) {
+        const char *error;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        VMWorkerQueueLimits limits = {2, 1, 2, 32};
+        VMWorkerGroup *extra = vm_worker_group_create(&vm, 1, 1, &error);
+        VMWorkerGroup *groups[] = {group, extra};
+        VMWorkerService *service =
+            vm_worker_service_create(groups, 2, mode == 1 || mode == 4 ? 1 : 2, &limits, 1);
+        assert(service);
+        VMServiceInvocation tokens[2];
+        uint8_t grants[] = {VM_SERVICE_SEND | VM_SERVICE_RECEIVE};
+        Value *first = endpoint(service, 0, grants, 1, &tokens[0]);
+        Value *second;
+        second = endpoint(service, 0, grants, 1, &tokens[1]);
+        Value *arguments[] = {first, bytes};
+        VMTaskId sender = vm_worker_group_add(group, &functions[0], arguments,
+                                              mode == 5 ? 1 : UINT64_MAX, &error);
+        assert(sender.slot && vm_worker_service_bind(service, tokens[0], sender));
+        assert(!vm_worker_service_bind(service, tokens[0], sender));
+        Value *receive_endpoint = mode == 2 ? first : second;
+        VMTaskId receiver =
+            vm_worker_group_add(group, &functions[1], &receive_endpoint, UINT64_MAX, &error);
+        assert(receiver.slot);
+        assert(vm_worker_service_bind(service, tokens[1], receiver));
+        assert(vm_worker_group_expect_completion(group, sender) &&
+               vm_worker_group_expect_completion(group, receiver));
+        assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+        if (mode == 3) {
+            assert(vm_worker_service_restrict(service, tokens[0], 0, 0));
+        }
+        if (mode == 7) {
+            assert(vm_worker_service_end(service, tokens[0]));
+        }
+        if (mode == 6) {
+            vm_worker_group_stop(group);
+        }
+        vm_worker_service_source_poll(service);
+        if (mode == 3 || mode == 7) {
+            assert(vm_worker_service_close(service, 0));
+        }
+        if (mode == 4) {
+            vm_worker_group_stop(group); /* Retained rejection cannot revive cancelled task. */
+        }
+        for (size_t turn = 0; !vm_worker_group_done(group); turn++) {
+            assert(turn < 30 && vm_worker_group_pump(group, mode == 5 ? 1 : 0, 100));
+            vm_worker_service_source_poll(service);
+            drain(service);
+        }
+        assert(vm_worker_group_failed(group) == (mode == 5));
+        if (mode != 4 && mode != 5 && mode != 6) {
+            assert(variant(vm_worker_group_result(group, sender),
+                           mode == 3 || mode == 7 ? "Error" : "Ok"));
+            assert(variant(vm_worker_group_result(group, receiver), mode == 0 ? "Ok" : "Error"));
+        }
+        /* No capturing or State storage, including a resource nested in a record. */
+        CaptureCheck check;
+        assert(!value_closure("send", &first, 1, &check) && check == CAPTURE_REJECTED);
+        char *fields[] = {"endpoint"};
+        Value *nested = named_value(V_RECORD, "Box", fields, &first, 1);
+        assert(nested && value_capture_check(&nested, 1) == CAPTURE_REJECTED &&
+               value_state_payload_check(nested) == CAPTURE_REJECTED && nested->key_forbidden);
+        assert(value_equal(nested, nested) == VALUE_EQUALITY_ERROR);
+        release(nested);
+        finish(service, group, 1);
+        vm_worker_group_destroy(extra);
+        release(first);
+        release(second); /* Aliases safely outlive the owner. */
+    }
+    /* Recover from a fresh call on a revoked endpoint and send to a different queue. */
+    for (size_t mode = 0; mode < 3; mode++) {
+        const char *error;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+        VMWorkerQueueLimits limits[] = {{2, 2, 1, 32}, {2, 2, 1, 32}};
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 1, limits, 2);
+        uint8_t grants[] = {VM_SERVICE_SEND, VM_SERVICE_SEND};
+        VMServiceInvocation token;
+        Value *first = endpoint(service, 0, grants, 2, &token);
+        Value *second = vm_worker_service_endpoint(service, token, 1);
+        Value *arguments[] = {first, second, bytes};
+        VMTaskId task = vm_worker_group_add(group, &functions[mode == 2 ? 3 : 2], arguments,
+                                            UINT64_MAX, &error);
+        assert(task.slot && vm_worker_service_bind(service, token, task));
+        assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+        if (!mode) {
+            assert(vm_worker_service_restrict(service, token, 0, 0));
+        }
+        assert(vm_worker_group_pump(group, 0, 100));
+        vm_worker_service_source_poll(service);
+        assert(vm_worker_group_pump(group, 0, 100));
+        /* The first transfer outcome intentionally remains undrained in mode 1. */
+        vm_worker_service_source_poll(service);
+        if (mode == 2) {
+            /* Deliver rejection, drain the old outcome, then permit an explicit new send. */
+            assert(vm_worker_group_pump(group, 0, 0));
+            assert(drain(service) == 1);
+            assert(vm_worker_group_pump(group, 0, 100));
+            vm_worker_service_source_poll(service);
+        }
+        assert(vm_worker_group_pump(group, 0, 100) && vm_worker_group_done(group));
+        assert(variant(vm_worker_group_result(group, task), mode == 1 ? "Error" : "Ok"));
+        assert(vm_worker_service_usage(service, 1).messages == (mode == 1 ? 0 : 1));
+        finish(service, group, 2);
+        release(first);
+        release(second);
+    }
+    /* Malformed typed completion cannot be delivered through a legacy API. */
+    for (size_t mode = 0; mode < 2; mode++) {
+        const char *error;
+        VMTasks *tasks = vm_tasks_create(&vm, 1, 1, &error);
+        assert(vm_tasks_worker_owner(tasks, UINT64_MAX, true));
+        Value *fake = value_new(V_WORKER_ENDPOINT);
+        Value *arguments[] = {fake, bytes};
+        VMTaskId task =
+            vm_tasks_spawn(tasks, (VMTaskId){0}, &functions[mode], arguments, UINT64_MAX, &error);
+        assert(task.slot && vm_tasks_pump(tasks, 0, 100));
+        VMOperationId operation;
+        Value *input;
+        assert(vm_tasks_pending(tasks, task, &operation, &input));
+        assert(!vm_tasks_complete(tasks, operation, NULL) &&
+               !vm_tasks_complete_read(tasks, operation, bytes));
+        assert(!vm_tasks_complete_worker(tasks, operation,
+                                         mode ? VM_WORKER_SEND : VM_WORKER_RECEIVE, bytes));
+        assert(vm_tasks_complete_worker(tasks, operation, mode ? VM_WORKER_RECEIVE : VM_WORKER_SEND,
+                                        bytes));
+        assert(vm_tasks_pump(tasks, 0, 100) && vm_tasks_status(tasks, task) == TASK_TRAPPED);
+        assert(vm_tasks_destroy(tasks));
+        release(fake);
+    }
+    assert(bytes->refs == 1);
+    release(bytes);
+}
+
+static Function *find_function(Program *loaded, const char *suffix)
+{
+    Function *found = NULL;
+    size_t length = strlen(suffix);
+    for (size_t i = 0; i < loaded->count; i++) {
+        const char *name = loaded->functions[i].name;
+        size_t size = strlen(name);
+        if (size > length && name[size - length - 1] == '_' &&
+            !strcmp(name + size - length, suffix)) {
+            assert(!found);
+            found = &loaded->functions[i];
+        }
+    }
+    assert(found);
+    return found;
+}
+
+void worker_source_artifact(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    assert(file && !fseek(file, 0, SEEK_END));
+    long length = ftell(file);
+    assert(length > 0 && length < 1048576 && !fseek(file, 0, SEEK_SET));
+    uint8_t *bytes = malloc((size_t)length);
+    assert(bytes && fread(bytes, 1, (size_t)length, file) == (size_t)length && !fclose(file));
+    const char *error;
+    Program loaded = {0};
+    assert(decode(bytes, (size_t)length, &loaded, &error) && verify(&loaded, &error));
+    free(bytes);
+    VM vm = {.program = &loaded};
+    Value *jobs = execute(&vm, find_function(&loaded, "jobs"), NULL);
+    assert(jobs && jobs->kind == V_ARRAY && jobs->as.sequence.count == 2);
+    VMWorkerGroup *groups[] = {vm_worker_group_create(&vm, 1, 1, &error),
+                               vm_worker_group_create(&vm, 2, 1, &error),
+                               vm_worker_group_create(&vm, 1, 1, &error)};
+    assert(groups[0] && groups[1] && groups[2]);
+    VMWorkerQueueLimits limits[] = {{3, 1, 2, 256}, {3, 1, 2, 256}};
+    VMWorkerService *service = vm_worker_service_create(groups, 3, 2, limits, 2);
+    assert(service);
+    VMTaskId tasks[4];
+    Value *endpoints[6];
+    VMServiceInvocation token;
+    uint8_t supply_grants[] = {VM_SERVICE_SEND, 0};
+    assert(vm_worker_service_prepare(service, 0, supply_grants, 2, &token));
+    endpoints[0] = vm_worker_service_endpoint(service, token, 0);
+    tasks[0] = vm_worker_group_add(groups[0], find_function(&loaded, "supply"), &endpoints[0],
+                                   UINT64_MAX, &error);
+    assert(tasks[0].slot && vm_worker_service_bind(service, token, tasks[0]));
+    assert(vm_worker_group_expect_completion(groups[0], tasks[0]));
+    for (size_t i = 0; i < 2; i++) {
+        uint8_t grants[] = {VM_SERVICE_RECEIVE, VM_SERVICE_SEND};
+        assert(vm_worker_service_prepare(service, 1, grants, 2, &token));
+        endpoints[1 + i * 2] = vm_worker_service_endpoint(service, token, 0);
+        endpoints[2 + i * 2] = vm_worker_service_endpoint(service, token, 1);
+        tasks[1 + i] = vm_worker_group_add_callable(groups[1], jobs->as.sequence.items[i],
+                                                    &endpoints[1 + i * 2], 2, UINT64_MAX, &error);
+        assert(tasks[1 + i].slot && vm_worker_service_bind(service, token, tasks[1 + i]));
+        assert(vm_worker_group_expect_completion(groups[1], tasks[1 + i]));
+    }
+    uint8_t sink_grants[] = {0, VM_SERVICE_RECEIVE};
+    assert(vm_worker_service_prepare(service, 2, sink_grants, 2, &token));
+    endpoints[5] = vm_worker_service_endpoint(service, token, 1);
+    tasks[3] = vm_worker_group_add(groups[2], find_function(&loaded, "consume"), &endpoints[5],
+                                   UINT64_MAX, &error);
+    assert(tasks[3].slot && vm_worker_service_bind(service, token, tasks[3]));
+    assert(vm_worker_group_expect_completion(groups[2], tasks[3]));
+    /* A valid opaque endpoint does not enable the service in an unrelated VM. */
+    VM isolated = {.program = &loaded};
+    VMCallable call = {find_function(&loaded, "supply"), NULL};
+    VMExecution *execution =
+        vm_execution_create_callable_async(&isolated, call, &endpoints[0], 1, NULL, NULL, &error);
+    assert(execution && vm_execution_advance(execution, 10000) == VM_TRAPPED);
+    assert(isolated.error && !strcmp(isolated.error, "VM trap: worker service is unavailable"));
+    vm_execution_destroy(execution);
+    release(jobs);
+    for (size_t i = 0; i < 6; i++) {
+        release(endpoints[i]);
+    }
+    for (size_t i = 0; i < 3; i++) {
+        assert(vm_worker_group_start(groups[i]));
+    }
+    /* Start with an empty output queue: the compiled consumer really suspends. */
+    assert(vm_worker_group_pump(groups[2], 0, 1000));
+    VMOperationId operation;
+    Value *endpoint_value, *input;
+    assert(vm_worker_group_request(groups[2], tasks[3], &operation, &endpoint_value, &input));
+    assert(vm_worker_group_wait(groups[2], operation) == TASK_WAIT_WORKER_RECEIVE);
+    size_t outcomes = 0;
+    for (size_t turn = 0;; turn++) {
+        assert(turn < 10000);
+        vm_worker_service_source_poll(service);
+        outcomes += drain(service);
+        bool done = true;
+        for (size_t i = 0; i < 3; i++) {
+            assert(vm_worker_group_pump(groups[i], 0, 1) && !vm_worker_group_failed(groups[i]));
+            done = done && vm_worker_group_done(groups[i]);
+        }
+        if (done) {
+            break;
+        }
+    }
+    vm_worker_service_source_poll(service);
+    outcomes += drain(service);
+    assert(outcomes == 8);
+    assert(variant(vm_worker_group_result(groups[0], tasks[0]), "Ok"));
+    for (size_t i = 0; i < 2; i++) {
+        assert(variant(vm_worker_group_result(groups[1], tasks[i + 1]), "Ok"));
+    }
+    Value *result = vm_worker_group_result(groups[2], tasks[3]);
+    assert(variant(result, "Ok"));
+    Value *items = result->as.named.values[0];
+    assert(items->kind == V_ARRAY && items->as.sequence.count == 2);
+    const char *expected[] = {"food:page", "drinks:tea:page"};
+    for (size_t i = 0; i < 2; i++) {
+        bool found = false;
+        for (size_t j = 0; j < 2; j++) {
+            Value *item = items->as.sequence.items[j];
+            found = found || (item->kind == V_STR && item->as.bytes.length == strlen(expected[i]) &&
+                              !memcmp(item->as.bytes.data, expected[i], strlen(expected[i])));
+        }
+        assert(found);
+    }
+    assert(vm_worker_service_destroy(service));
+    for (size_t i = 0; i < 3; i++) {
+        vm_worker_group_destroy(groups[i]);
+    }
+    /* Compiled source recovery keeps output live after discovery permission closes. */
+    VMWorkerGroup *recovery = vm_worker_group_create(&vm, 1, 1, &error);
+    service = vm_worker_service_create(&recovery, 1, 1, limits, 2);
+    uint8_t grants[] = {VM_SERVICE_SEND, VM_SERVICE_SEND};
+    assert(vm_worker_service_prepare(service, 0, grants, 2, &token));
+    Value *caps[] = {vm_worker_service_endpoint(service, token, 0),
+                     vm_worker_service_endpoint(service, token, 1)};
+    VMTaskId task =
+        vm_worker_group_add(recovery, find_function(&loaded, "recover"), caps, UINT64_MAX, &error);
+    assert(task.slot && vm_worker_service_bind(service, token, task));
+    assert(vm_worker_group_expect_completion(recovery, task) && vm_worker_group_start(recovery));
+    assert(vm_worker_service_restrict(service, token, 0, 0));
+    for (size_t turn = 0; !vm_worker_group_done(recovery); turn++) {
+        assert(turn < 100 && vm_worker_group_pump(recovery, 0, 1000));
+        vm_worker_service_source_poll(service);
+        drain(service);
+    }
+    assert(variant(vm_worker_group_result(recovery, task), "Ok"));
+    assert(vm_worker_service_usage(service, 0).messages == 0 &&
+           vm_worker_service_usage(service, 1).messages == 1);
+    finish(service, recovery, 2);
+    release(caps[0]);
+    release(caps[1]);
+    free_program(&loaded);
+    puts("compiled source worker send/receive: ok");
+}

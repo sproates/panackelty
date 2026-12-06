@@ -52,5 +52,10 @@ bool vm_worker_group_complete(VMWorkerGroup *group, VMOperationId operation, con
 VMTaskWait vm_worker_group_wait(const VMWorkerGroup *group, VMOperationId operation);
 bool vm_worker_group_complete_read(VMWorkerGroup *group, VMOperationId operation, Value *result);
 void vm_worker_group_destroy(VMWorkerGroup *group);
+size_t vm_worker_group_capacity(const VMWorkerGroup *);
+VMTaskId vm_worker_group_at(const VMWorkerGroup *, size_t);
+bool vm_worker_group_request(const VMWorkerGroup *, VMTaskId, VMOperationId *, Value **, Value **);
+bool vm_worker_group_complete_worker(VMWorkerGroup *, VMOperationId, VMWorkerOperation, Value *);
+bool vm_worker_group_source_owner(VMWorkerGroup *, uint64_t, bool);
 
 #endif

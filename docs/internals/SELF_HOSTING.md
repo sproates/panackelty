@@ -1,5 +1,11 @@
 # Self-hosting status and milestone history
 
+The source-worker endpoint development checkpoint refreshes the v9 compiler seed
+for the opaque type, trusted wrappers and resource restrictions. Regeneration
+reached the compiler fixed point and reproduced the standard-library artifact;
+there is no bytecode wire-format change. Full checkpoint validation is recorded
+in the [implementation record](../roadmap/records/source-worker-endpoints.md).
+
 The published alpha.16 toolchain is self-hosted. Its compiler, standard-library
 redesign, closures and State support are released; see
 [alpha.16 acceptance](../releases/ALPHA16_RELEASE_ACCEPTANCE.md).

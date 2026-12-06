@@ -16,10 +16,12 @@ source invocation authority and sink acknowledgement. Native service
 one worker and a monotonic service generation, with per-queue permissions and
 pre-commit revocation. [Context-bound worker admission](../roadmap/records/contextual-worker-dispatch.md)
 uses the existing captured async frame path to retain compiler-produced handlers
-and their contexts as worker roots. Source capability construction and composite
-queue transport remain separate work. No component exposes
-a source task API or a crawler; the typed service adapter and invocation authority
-remain separate integration work.
+and their contexts as worker roots. The [source endpoint adapter](../roadmap/records/source-worker-endpoints.md)
+adds native-minted opaque endpoint arguments, separate typed send/receive waits
+and preallocated rejection completions. Its owner must poll and drain outcomes
+independently of worker completion. Composite queue transport and sink
+acknowledgement remain separate work. No component exposes a source task API or
+a completed crawler.
 
 The [website repository](https://github.com/sproates/panackelty-website) owns website source, previews, release promotion
 and publication independently of native validation.

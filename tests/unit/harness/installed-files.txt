@@ -83,6 +83,7 @@ share/panackelty/stdlib/host/async.panack
 share/panackelty/stdlib/http_runtime.panack
 share/panackelty/stdlib/http_stream.panack
 share/panackelty/stdlib/http_transport.panack
+share/panackelty/stdlib/internal/worker/async.panack
 share/panackelty/stdlib/network/http_stream.panack
 share/panackelty/stdlib/network/http_stream/async.panack
 share/panackelty/stdlib/network/http_stream/errors.panack

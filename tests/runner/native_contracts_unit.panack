@@ -23,6 +23,8 @@ pure replacement(c: NativeContract, name: Str, inputs: [Str], owner: Str,
 main(): Void {
   // Independent expected interfaces, not produced by the emitter or its input.
   cases = [
+    Expected("worker_send_async", ["WorkerEndpoint", "Bytes"], "Result[Unit,Str]", [NativeOwner("internal/worker/async.panack", "send")], true, false),
+    Expected("worker_receive_async", ["WorkerEndpoint"], "Result[Bytes,Str]", [NativeOwner("internal/worker/async.panack", "receive")], true, false),
     Expected("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], "Result[Nat,Str]", [NativeOwner("http_stream.panack", "open")], false, false),
     Expected("http_stream_read", ["Nat"], "Result[Bytes,Str]", [NativeOwner("http_stream.panack", "read")], false, false),
     Expected("http_stream_close", ["Nat"], "Result[Unit,Str]", [NativeOwner("http_stream.panack", "close")], false, false),
@@ -198,10 +200,10 @@ main(): Void {
     results = results.append(testing.expect(expected.name, matches, "native contract drift"))
   }
   contracts = native_contracts()
-  first = contracts[0]
-  results = results.append(testing.expect("closed inventory", contracts.len() == 127 &&
+  first = native_contract("http_stream_open_typed").value_or(contracts[0])
+  results = results.append(testing.expect("closed inventory", contracts.len() == 129 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
-    !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
+    !native_known("worker_unknown") && !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
   results = results.append(testing.expect("duplicate rejected", validate_contracts([first, first]) == "duplicate native name", "duplicate accepted"))
   bad_type = replacement(first, first.name, ["Unknown"], first.owners[0].module_path, false, first.dispatch)
@@ -219,43 +221,43 @@ main(): Void {
   results = results.append(testing.expect("unknown callback rejected", validate_contracts([bad_callback]) == "invalid ordinary native dispatch", "unknown callback accepted"))
   bad_platform = NativeContract(first.name, first.inputs, first.result, false, false, [NativeOwner(first.owners[0].module_path, first.owners[0].function_name)], first.callback, first.dispatch, first.lifecycle, "unknown")
   results = results.append(testing.expect("unknown platform rejected", validate_contracts([bad_platform]) == "unknown native platform", "unknown platform accepted"))
-  stage = contracts[9]
+  stage = native_contract("stage_create_async").value_or(contracts[0])
   wrong_family = NativeContract(stage.name, stage.inputs, stage.result, true, false, [NativeOwner(stage.owners[0].module_path, stage.owners[0].function_name)], stage.callback, "BUILTIN_HTTP_STREAM_OPEN", stage.lifecycle, stage.platform)
   results = results.append(testing.expect("staging cannot dispatch HTTP", validate_contracts([wrong_family]) == "invalid async native dispatch", "cross-family dispatch accepted"))
-  legacy = contracts[23]
+  legacy = native_contract("fs_stage_begin").value_or(contracts[0])
   wrong_handle_callback = NativeContract(legacy.name, legacy.inputs, legacy.result, false, false, [NativeOwner(legacy.owners[0].module_path, legacy.owners[0].function_name)], "filesystem_stage_resource_call", legacy.dispatch, legacy.lifecycle, legacy.platform)
   results = results.append(testing.expect("legacy staging cannot use typed callback", validate_contracts([wrong_handle_callback]) == "invalid ordinary native dispatch", "legacy callback mismatch accepted"))
-  digest = contracts[30]
-  digest_async = contracts[34]
+  digest = native_contract("sha256_create").value_or(contracts[0])
+  digest_async = native_contract("sha256_create_async").value_or(contracts[0])
   wrong_scheduler = replacement(digest_async, digest_async.name, digest_async.inputs, digest_async.owners[0].module_path, true, "BUILTIN_FILESYSTEM_ASYNC")
   results = results.append(testing.expect("CPU resource cannot dispatch filesystem", validate_contracts([wrong_scheduler]) == "invalid async native dispatch", "cross-family scheduler accepted"))
-  decoder = contracts[42]
+  decoder = native_contract("gzip_decoder_create").value_or(contracts[0])
   wrong_resource = NativeContract(decoder.name, decoder.inputs, decoder.result, false, false, [NativeOwner(decoder.owners[0].module_path, decoder.owners[0].function_name)], "digest_resource_call", decoder.dispatch, decoder.lifecycle, decoder.platform)
   results = results.append(testing.expect("gzip cannot use digest callback", validate_contracts([wrong_resource]) == "invalid ordinary native dispatch", "resource callback mismatch accepted"))
-  bounded = contracts[51]
+  bounded = native_contract("fs_read_chunk").value_or(contracts[0])
   bad_filesystem_callback = NativeContract(bounded.name, bounded.inputs, bounded.result, false, false, [NativeOwner(bounded.owners[0].module_path, bounded.owners[0].function_name)], "host_capability_call", bounded.dispatch, bounded.lifecycle, bounded.platform)
   results = results.append(testing.expect("bounded filesystem callback preserved",
     validate_contracts([bad_filesystem_callback]) == "invalid ordinary native dispatch",
     "wrong filesystem implementation accepted"))
-  bounded_async = contracts[52]
+  bounded_async = native_contract("fs_read_chunk_async").value_or(contracts[0])
   bad_filesystem_scheduler = replacement(bounded_async, bounded_async.name,
     bounded_async.inputs, bounded_async.owners[0].module_path, true, "BUILTIN_CPU_RESOURCE_ASYNC")
   results = results.append(testing.expect("bounded filesystem scheduler preserved",
     validate_contracts([bad_filesystem_scheduler]) == "invalid async native dispatch",
     "wrong filesystem scheduler accepted"))
-  root_async = contracts[58]
+  root_async = native_contract("fs_root_identity_async").value_or(contracts[0])
   wrong_root_dispatch = replacement(root_async, root_async.name, root_async.inputs,
     root_async.owners[0].module_path, true, "BUILTIN_FS_READ_BENEATH_ASYNC")
   results = results.append(testing.expect("root identity cannot dispatch confined read",
     validate_contracts([wrong_root_dispatch]) == "invalid async native dispatch",
     "confined scheduler substitution accepted"))
-  read_async = contracts[60]
+  read_async = native_contract("fs_read_beneath_async").value_or(contracts[0])
   wrong_read_dispatch = replacement(read_async, read_async.name, read_async.inputs,
     read_async.owners[0].module_path, true, "BUILTIN_FILESYSTEM_ASYNC")
   results = results.append(testing.expect("confined read cannot dispatch general filesystem",
     validate_contracts([wrong_read_dispatch]) == "invalid async native dispatch",
     "general filesystem dispatch accepted"))
-  root = contracts[57]
+  root = native_contract("fs_root_identity").value_or(contracts[0])
   wrong_root_callback = NativeContract(root.name, root.inputs, root.result, false, false, [NativeOwner(root.owners[0].module_path, root.owners[0].function_name)], "filesystem_stage_call", root.dispatch, root.lifecycle, root.platform)
   results = results.append(testing.expect("confined ordinary callback preserved",
     validate_contracts([wrong_root_callback]) == "invalid ordinary native dispatch",
@@ -282,7 +284,7 @@ main(): Void {
   for contract in contracts {
     if contract.platform == "filesystem" || contract.platform == "console" ||
       contract.platform == "process" || contract.platform == "time" ||
-      contract.platform == "environment" || contract.platform == "host" {
+      contract.platform == "environment" || contract.platform == "host" || contract.platform == "owned_worker" {
       invalid = NativeContract(contract.name, contract.inputs, contract.result, contract.is_async, false, contract.owners, contract.callback, "BUILTIN_HTTP_STREAM_OPEN", contract.lifecycle, contract.platform)
       results = results.append(testing.expect(contract.name + " rejects wrong dispatch",
         validate_contracts([invalid]) != "", "scheduler substitution accepted"))

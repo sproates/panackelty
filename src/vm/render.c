@@ -56,6 +56,8 @@ static bool render_scalar(Buffer *b, const Value *v, bool display)
     switch (v->kind) {
     case V_STATE:
         return buffer_text(b, "<State>");
+    case V_WORKER_ENDPOINT:
+        return buffer_text(b, "<WorkerEndpoint>");
     case V_CLOSURE:
         return buffer_text(b, "<closure>");
     case V_SHA256_CONTEXT:

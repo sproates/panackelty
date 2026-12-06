@@ -1,5 +1,12 @@
 # Panackelty standard library
 
+The development-only `internal/worker/async` module exposes byte send/receive
+operations for native-owned workers. `WorkerEndpoint` values can only be supplied
+by the native owner; ordinary source programs cannot construct an owner or start
+workers. Queue commitment is not sink acknowledgement. See the
+[implementation record](../../docs/roadmap/records/source-worker-endpoints.md)
+for lifecycle, resource restrictions and acceptance limits.
+
 Every source program receives the core `Option[T]` and `Result[T,E]` types,
 their constructors, and standard text and collection methods. Other library
 APIs are explicit modules. Import a module with a short alias and call a concise

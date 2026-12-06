@@ -25,7 +25,7 @@ pub import project/src/compiler/parser::{Expr, Expr.LocatedExpr, Expr.NatExpr, E
 pub import project/src/compiler/types::{SourceSpan, Diagnostic}
 pub import project/src/compiler/checker::{Bounds, SubtractionEvidence}
 pub import project/src/compiler/expression_contracts::{InterpolatedString}
-import project/src/compiler/body_types::{body_core_type, body_is_guarded, body_require, anonymous_resource_type, body_scalar, body_join, body_is_hole, body_callable, body_solutions, body_state_restricted}
+import project/src/compiler/body_types::{body_core_type, body_is_guarded, body_require, anonymous_resource_type, body_worker_endpoint_type, body_scalar, body_join, body_is_hole, body_callable, body_solutions, body_state_restricted}
 pub import project/src/compiler/body_types::{body_signature, body_type_text, body_compatibility, body_core_owner}
 pub import project/src/compiler/body_evidence::{body_evidence_children, body_call_argument_evidence, body_binding_type_evidence, body_assignment_type_evidence, body_type_join_evidence, body_collection_callback_evidence, body_operator_type_evidence, body_type_check_evidence, body_subtraction_evidence_entries, body_anonymous_functions, body_functions_with_anonymous}
 import project/src/compiler/body_domains::{body_fact_key, captured_domain_facts, with_domain_facts, record_guard, domain_initial_flow, body_guard_spec, domain_base_type, value_domain_facts, body_guard_conversion, body_require_value, body_return_value_span, body_operation_scalar, body_subtraction_evidence, body_proves_nat_subtraction, body_context_with_facts, body_condition_facts, body_facts_after_expression, body_facts_after_statement, body_invalidate_assigned_locals}
@@ -3038,6 +3038,8 @@ pure check_body_operation(
                         }
                       }
                     }
+                    valid = valid && !body_worker_endpoint_type(context, left, []) &&
+                      !body_worker_endpoint_type(context, right, [])
                     output = body_core_type("Bool")
                   } else {
                     if operator == "+" && a == "Str" && b == "Str" {

@@ -56,6 +56,14 @@ argument eligibility while terminating, using the same lessons as the endpoint
 capture correction. Runtime validation remains mandatory for values produced by
 saved bytecode.
 
+Legacy artifacts can represent callable names as strings. Runtime kind alone
+therefore cannot establish data eligibility. Preserve ordinary Str values even
+when their contents name a function; reject callable-typed slots regardless of
+whether their runtime representation is a string or closure. The typed adapter
+must not convert received text into callback authority. Saved-artifact validation
+and invocation checks must enforce this boundary; if an artifact cannot establish
+it, reject its typed adapter binding explicitly rather than guessing from text.
+
 Language-created immutable data graphs are acyclic once State is excluded. The
 native snapshot boundary must reject cycles and malformed container layouts
 rather than recurse indefinitely. Shared acyclic subgraphs are allowed. A trusted
@@ -63,6 +71,21 @@ C embedder remains responsible for passing valid pointers; this contract does no
 make arbitrary native memory safe to inspect.
 
 ## Snapshot construction and limits
+
+The source adapter owns any input reference it retains, including before the first
+service poll. A bounded task count does not bound the storage those references
+retain: a tiny array prefix can pin a large backing allocation. Do not classify
+an adapter-held reference as caller-owned memory merely because copying has not
+started.
+
+The prototype must establish either admission before the source operation
+suspends, borrowing its input only during that call, or a separately budgeted
+pre-admission hold covering the full physical storage retained by the input.
+Prefer admission before suspension, avoiding a second retained-graph accountant.
+Do not carry an uncharged original reference into the pending-operation state.
+Any alternative must bound hidden backing storage and possible cache growth as
+well as visible contents. This is an adapter implementation gate, not permission
+to reuse the current byte adapter's input lifetime unchanged.
 
 Admission has three stages, all on the owning service thread:
 
@@ -76,6 +99,14 @@ Admission has three stages, all on the owning service thread:
    one snapshot through a bounded memo table. On allocation failure, release all
    partial state, return every reservation and preserve fatal VM semantics.
 
+At the admission decision, release every adapter-owned reference to the original
+input on success, ordinary rejection and fatal failure. A pending send retains
+only its charged snapshot and bounded control state. Delayed completion delivery
+must not retain the original input or require it for retry. Cancellation before
+admission and service teardown must release any pre-admission hold and its charge
+without waiting for an event-ring slot. References independently retained by the
+application remain outside the adapter's accounting.
+
 The owner cannot interleave VM execution between planning and copying. State and
 other mutable payloads are already disallowed. The planner and copier must agree
 on layout and validate their resulting charge before publication.
@@ -85,6 +116,15 @@ record/variant names and field names, child-pointer arrays and reservation metad
 Include terminators and required allocation capacity, with checked arithmetic.
 Each distinct node copied within one message is charged once. Sending the same
 source value twice creates two snapshots and two charges initially.
+
+Keep schema-validation memoisation separate from physical copy deduplication.
+Validate every distinct pair of value node and expected instantiated schema,
+including refinement obligations. A node already checked as Str still needs its
+nonblank refinement checked when reached through another field. Bound schema
+pairs and refinement work as well as physical nodes and edges; rejection must
+not depend on traversal order. Only copying and allocation charging use physical
+node identity alone. Do not reuse the capture check's pointer-only visited set
+as proof of schema conformance.
 
 Copy only logical array contents into exact-capacity storage. Do not retain the
 source array's backing allocation or hidden elements. Omit collection lookup
@@ -127,6 +167,9 @@ Before receive commitment, the queue owns the snapshot. After commitment, the
 receiver's completion and eventual value aliases retain it. The owner keeps the
 existing received-message lease until its transfer outcome is reconciled. Releasing
 that lease drops the queue's reference; it does not forcibly clear the reservation.
+Once its outcome is reconciled, releasing the lease frees its message slot even
+when a received field keeps the payload charge active. Slot availability and byte
+availability must therefore be reported and enforced independently.
 Abort dispositions and cancellation must each release only their own reference.
 Late result cleanup is safe after the service stops.
 
@@ -151,6 +194,15 @@ validated or represented through an explicit checked construction path; silently
 erasing them is not acceptable. The bytecode verifier must validate any new
 descriptor section before native code uses it.
 
+Concrete back-references alone do not cover expanding recursion, such as a
+Nest[T] field containing Nest[[T]]. The prototype must use a bounded parameterised
+schema representation with bounded instantiation/validation work, or explicitly
+reject unsupported expanding forms during schema export or adapter binding.
+It must not expand until memory is exhausted, erase the changing argument, or
+accept a partial descriptor. State the supported forms and limits in diagnostics
+and saved-artifact checks. The existing resource-eligibility traversal answers a
+narrower question and is not evidence that concrete schema expansion terminates.
+
 These descriptors are not present in the current endpoint implementation. Before
 committing to generic source signatures, prototype how the compiler exports and
 binds a concrete schema, and how a saved artifact obtains the same schema without
@@ -158,6 +210,9 @@ source files. Native owner registration selects from those schemas; a source
 caller cannot choose a replacement schema or return type for an existing endpoint.
 The runtime validates the actual value against the selected schema and whitelist
 before accepting it. Descriptor mismatch must not become a later handler trap.
+A structurally well-formed descriptor for another payload type is still a
+mismatch: verify its identity against the endpoint's bound schema before queue
+commitment, independently of bytecode descriptor well-formedness.
 
 Keep the current Bytes operations unchanged while resolving this adapter. Do not
 add an unrestricted `receive[T]` whose caller can select T independently of the
@@ -195,11 +250,28 @@ Acceptance must cover:
   Execute compiled handlers after removing their source files.
 - Every excluded kind directly and inside repeated generic/recursive containers;
   phantom parameters remain legal. Check both source diagnostics and runtime data.
+- Legacy string-callable artifacts and ordinary text naming an existing function.
+  Preserve the text, reject callable-typed payload slots, and prove received text
+  cannot acquire callback authority, including execution without source files.
+- Shared values reached through both plain and refined schemas, with valid and
+  invalid refinements in both traversal orders. Charge each copied physical node
+  once while checking every schema obligation. Reject a well-formed but mismatched
+  endpoint descriptor before commitment.
+- Regular recursive schemas and expanding Nest[T]/Nest[[T]] forms. Demonstrate
+  bounded handling or explicit unsupported-form rejection, including saved
+  artifacts, descriptor limits and schema-pair/refinement work limits.
 - Hidden array backing storage, lookup-cache growth, large names and integers,
   arithmetic overflow, graph limits, cycles and malformed descriptors.
+- Original inputs whose small logical prefixes retain large backing allocations.
+  Drop the caller's last reference and exercise rejection, a blocked send, delayed
+  completion, cancellation before the first poll and service teardown. Verify
+  that pre-admission ownership is bounded and the original reference is released
+  at the admission decision, independently of completion delivery.
 - Sender aliases, received subvalues, State retention and derived containers.
   Drop each reference in different orders and verify the charge disappears only
   after the final snapshot reference, including after queue/service destruction.
+  Demonstrate that releasing a reconciled receive lease frees its message slot
+  while a surviving field keeps the byte charge active across service teardown.
 - A saturated one-event ring with mixed successful transfers and rejections;
   full message, byte and traversal budgets; cancellation on both sides of
   commitment; abort while received leases survive; exactly one disposition.

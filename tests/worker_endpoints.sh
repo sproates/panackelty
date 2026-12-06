@@ -58,6 +58,66 @@ pure compare(left: Box, right: Box): Bool { left == right }
 pure main(): Unit { () }
 SOURCE
 reject equality 'operator'
+cat > "$work/generic_capture.panack" <<'SOURCE'
+record Box[T] { value: T }
+pure capture(value: Box[Box[WorkerEndpoint]]): PureFn[Box[Box[WorkerEndpoint]]] {
+  pure (): Box[Box[WorkerEndpoint]] => value
+}
+pure main(): Unit { () }
+SOURCE
+reject generic_capture 'capture'
+cat > "$work/generic_equality.panack" <<'SOURCE'
+record Box[T] { value: T }
+pure compare(left: Box[Box[Box[WorkerEndpoint]]], right: Box[Box[Box[WorkerEndpoint]]]): Bool {
+  left == right
+}
+pure main(): Unit { () }
+SOURCE
+reject generic_equality 'operator'
+cat > "$work/recursive_capture.panack" <<'SOURCE'
+enum Chain[T] { End, Link(T, Chain[T]) }
+pure capture(value: Chain[Chain[WorkerEndpoint]]): PureFn[Chain[Chain[WorkerEndpoint]]] {
+  pure (): Chain[Chain[WorkerEndpoint]] => value
+}
+pure main(): Unit { () }
+SOURCE
+reject recursive_capture 'capture'
+cat > "$work/recursive_argument.panack" <<'SOURCE'
+record Recursive[T] { next: Option[Recursive[WorkerEndpoint]], value: T }
+pure capture(value: Recursive[Nat]): PureFn[Recursive[Nat]] {
+  pure (): Recursive[Nat] => value
+}
+pure main(): Unit { () }
+SOURCE
+reject recursive_argument 'capture'
+cat > "$work/generic_resources.panack" <<'SOURCE'
+record Box[T] { value: T }
+pure capture(value: Box[Box[HttpStream]]): PureFn[Box[Box[HttpStream]]] {
+  pure (): Box[Box[HttpStream]] => value
+}
+pure main(): Unit { () }
+SOURCE
+reject generic_resources 'capture'
+cat > "$work/generic_allowed.panack" <<'SOURCE'
+record Box[T] { value: T }
+enum Chain[T] { End, Link(T, Chain[T]) }
+// Expanding recursion must terminate; an unused parameter stores no endpoint.
+record Ghost[T] { next: Option[Ghost[[T]]] }
+record Callback[T] { invoke: PureFn[T] }
+pure capture(value: Box[Box[Nat]]): PureFn[Box[Box[Nat]]] {
+  pure (): Box[Box[Nat]] => value
+}
+pure chain(value: Chain[Nat]): PureFn[Chain[Nat]] { pure (): Chain[Nat] => value }
+pure ghost(value: Ghost[WorkerEndpoint]): PureFn[Ghost[WorkerEndpoint]] {
+  pure (): Ghost[WorkerEndpoint] => value
+}
+pure compare(left: Ghost[WorkerEndpoint], right: Ghost[WorkerEndpoint]): Bool { left == right }
+pure callback(value: Callback[WorkerEndpoint]): PureFn[Callback[WorkerEndpoint]] {
+  pure (): Callback[WorkerEndpoint] => value
+}
+pure main(): Unit { () }
+SOURCE
+panack check "$work/generic_allowed.panack" > /dev/null
 cat > "$work/key.panack" <<'SOURCE'
 pure keys(endpoint: WorkerEndpoint): Set[WorkerEndpoint] { set([endpoint]) }
 pure main(): Unit { () }

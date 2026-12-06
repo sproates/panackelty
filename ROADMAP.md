@@ -5,7 +5,7 @@
 The [source endpoint adapter](docs/roadmap/records/source-worker-endpoints.md)
 connects compiled handlers to native-owned byte queues, with explicit opaque
 endpoints, typed sends/receives and independently bounded rejection delivery.
-Focused checks, seed refresh and artifact checks pass; full local validation passed in 883 seconds. Composite
+Focused checks, seed refresh and artifact checks pass; full local validation after review corrections passed in 907 seconds. Composite
 transport, sink acknowledgement and crawler acceptance remain outstanding.
 
 The source-handler connection was specified in the

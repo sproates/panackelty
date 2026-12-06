@@ -1176,7 +1176,7 @@ pure anonymous_capture_diagnostics(context: BodyContext, body: BoundBody, owner:
         match body.type {
           None() => {},
           Some(type) => {
-            if anonymous_resource_type(context, type, []) {
+            if anonymous_resource_type(context, type) {
               diagnostics = diagnostics.append(Diagnostic(
                 "anonymous function cannot capture " + identity.name + " because " + body_type_text(type) +
                 " contains a native resource; pass the value as a call argument instead", body.span.start))
@@ -1754,7 +1754,7 @@ pure bind_anonymous_body(
             mut capture_checks: [BodyTypeCheckEvidence] = []
             if context.retain_guard_conversions {
               restricted = match capture.type {
-                None() => false, Some(type) => anonymous_resource_type(context, type, [])
+                None() => false, Some(type) => anonymous_resource_type(context, type)
               }
               allowed = !local.mutable && !restricted
               reason = if local.mutable {
@@ -3038,8 +3038,8 @@ pure check_body_operation(
                         }
                       }
                     }
-                    valid = valid && !body_worker_endpoint_type(context, left, []) &&
-                      !body_worker_endpoint_type(context, right, [])
+                    valid = valid && !body_worker_endpoint_type(context, left) &&
+                      !body_worker_endpoint_type(context, right)
                     output = body_core_type("Bool")
                   } else {
                     if operator == "+" && a == "Str" && b == "Str" {

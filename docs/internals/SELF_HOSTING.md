@@ -1,7 +1,7 @@
 # Self-hosting status and milestone history
 
 The source-worker endpoint development checkpoint refreshes the v9 compiler seed
-for the opaque type, trusted wrappers and resource restrictions. Regeneration
+for the opaque type, trusted wrappers and resource restrictions, including\nargument-aware recursive generic traversal after review. Regeneration
 reached the compiler fixed point and reproduced the standard-library artifact;
 there is no bytecode wire-format change. Full checkpoint validation is recorded
 in the [implementation record](../roadmap/records/source-worker-endpoints.md).

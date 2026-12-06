@@ -32,6 +32,9 @@ uses the actual pending task and operation generation, rejecting active cross-ta
 use as well as stale authority. Permissions can shrink while another queue remains
 usable. Group termination expires bound authority at the reconciliation barrier.
 Prepared reservations remain explicit owner responsibilities.
+Destruction also checks pending source requests directly in each owned task group,
+including requests not yet observed by the first source poll and queued wakes.
+The owner must complete or cancel those requests before destroying the service.
 
 Endpoints cannot be captured, stored in State, compared or used as collection
 keys, including inside containers. The compiler recognises the opaque type and
@@ -39,6 +42,9 @@ rejects these uses; runtime value checks enforce the same resource restrictions.
 Rendering reveals only `<WorkerEndpoint>`, never authority fields. The byte-only
 queue boundary excludes endpoints and other non-byte payloads. Existing legal
 captures and State sharing are unchanged.
+Compiler traversal distinguishes the resource contents of generic arguments when
+revisiting a declaration. Recursive declarations use a finite set of argument
+resource flags; unused parameters and callable signatures do not imply capture.
 
 ## Completion and owner progress
 
@@ -52,6 +58,11 @@ The service reserves one source-operation record per configured worker plus thre
 shared immutable rejection results during construction. Rejection requires no
 new allocation and no bridge/outcome slot. It never mutates the queue or retries
 the rejected transfer. Cancellation drops readiness for the old generation.
+Each group rotates delivery priority across transfer completions and rejections
+after a successful enqueue, so repeated operations cannot monopolise a draining
+event ring. Standalone bridge polling also rotates ready wait records.
+Actual allocation failure remains fatal, including failure to copy a send payload;
+the owner still drains the associated transfer outcome.
 Normal transfer outcomes and received leases remain the native owner's separate
 accounting responsibility.
 
@@ -66,6 +77,11 @@ owner loops make progress.
 
 Focused checks cover:
 
+- Competing rejected senders, mixed successful transfers and rejection, repeated
+  closed-queue operations and standalone bridge slot reuse with one event slot.
+  Destruction before the first source poll and while wakes are queued, repeated
+  generic nesting and recursive
+  argument changes, plus send-copy/result/completion allocation-failure sweeps.
 - Compiled catalogue/product handlers with distinct context types, a supplier
   and consumer, two bounded queues and one-instruction dispatch. The same saved
   artifact runs after source removal. The consumer demonstrably suspends on a
@@ -88,17 +104,22 @@ Focused checks cover:
 Focused tests pass, including AddressSanitizer and UndefinedBehaviorSanitizer
 execution. LeakSanitizer is unavailable on this Mac; allocation-failure counters
 and explicit reference checks provide the focused leak evidence. Seed refresh
-reached a fixed point and native-oracle artifact checks passed. Full local
+reached a fixed point and native-oracle artifact checks passed. The initial full local
 `make check` passed in 883 seconds: unit 473 seconds, bootstrap 126 seconds
 (in parallel with unit), and functional 298 seconds, followed by package, release
 smoke and quick-start acceptance. Registry coverage has 758 passing assertions;
 archive relocation and installed-file inventories include the new module.
-Integration into `next` and hosted acceptance remain pending. The compiler's shared native contract registry remains authoritative; there is no
+The review corrections above passed focused regressions, allocation sweeps and
+ASan/UBSan checks. Their final full `make check` passed in 907 seconds: unit 490
+seconds, bootstrap 130 seconds in parallel, functional 295 seconds, plus setup,
+package relocation, release smoke and quick-start acceptance. Integration into `next` and hosted acceptance remain pending.
+The compiler's shared native contract registry remains authoritative; there is no
 bytecode wire-format change. Existing-program artifact parity is part of the
 compiler preflight, not evidence that older VMs support the new operations.
 
 The change adds bounded per-worker metadata and preallocated rejection values to
-the native service. Source polling scans configured workers and invocation records;
+the native service. Source polling scans configured workers and invocation records; completion
+arbitration scans the bounded bridge records for each worker;
 value containers track endpoint presence for comparison/key rejection. Correctness
 checks do not establish crawler throughput or a whole-process memory bound. Queue
 reservations and decoded copies have distinct lifetimes, as in the existing byte

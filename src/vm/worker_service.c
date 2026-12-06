@@ -29,6 +29,7 @@ struct VMWorkerService {
     size_t group_count, queue_count, outstanding;
     SourceWait *source_waits;
     bool *source_groups;
+    size_t *completion_next;
     size_t source_capacity;
     Value *rejections[3];
 };
@@ -102,6 +103,10 @@ VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t g
     if (!service->source_waits) {
         goto fail;
     }
+    service->completion_next = calloc(group_count, sizeof(size_t));
+    if (!service->completion_next) {
+        goto fail;
+    }
     service->source_groups = calloc(group_count, sizeof(bool));
     if (!service->source_groups) {
         goto fail;
@@ -171,7 +176,31 @@ void vm_worker_service_poll(VMWorkerService *service)
     /* Queue matching reaches a fixed point on each operation. Cancelling pending
      * waits here cannot free a buffered slot or commit another pending waiter. */
     for (size_t i = 0; i < service->group_count; i++) {
-        vm_worker_waits_poll(service->waits[i]);
+        vm_worker_waits_reconcile(service->waits[i]);
+    }
+    /* Arbitrate every ready transfer and rejection in the same task order.
+     * Other service entry points also poll, so none may bypass this cursor. */
+    size_t index = 0;
+    if (service->completion_next) {
+        for (size_t group = 0; group < service->group_count; group++) {
+            VMWorkerGroup *workers = service->groups[group];
+            size_t capacity = vm_worker_group_capacity(workers);
+            size_t start = service->completion_next[group];
+            for (size_t offset = 0; offset < capacity; offset++) {
+                size_t i = offset < capacity - start ? start + offset : offset - (capacity - start);
+                VMTaskId task = vm_worker_group_at(workers, i);
+                bool queued = vm_worker_waits_complete_task(service->waits[group], task);
+                SourceWait *wait = &service->source_waits[index + i];
+                if (!queued && wait->rejection) {
+                    queued = vm_worker_group_complete_worker(workers, wait->operation, wait->kind,
+                                                             wait->rejection);
+                }
+                if (queued) {
+                    service->completion_next[group] = i + 1 == capacity ? 0 : i + 1;
+                }
+            }
+            index += capacity;
+        }
     }
 }
 
@@ -296,13 +325,18 @@ bool vm_worker_service_destroy(VMWorkerService *service)
     if (service->outstanding) {
         return false;
     }
-    if (service->source_waits) {
-        size_t index = 0;
+    if (service->source_groups) {
         for (size_t group = 0; group < service->group_count; group++) {
-            for (size_t i = 0; i < vm_worker_group_capacity(service->groups[group]); i++, index++) {
-                SourceWait *wait = &service->source_waits[index];
-                if (wait->rejection && vm_worker_group_wait(service->groups[group],
-                                                            wait->operation) != TASK_WAIT_NONE) {
+            if (!service->source_groups[group]) {
+                continue;
+            }
+            VMWorkerGroup *workers = service->groups[group];
+            for (size_t i = 0; i < vm_worker_group_capacity(workers); i++) {
+                VMOperationId operation;
+                Value *endpoint, *input;
+                /* Includes requests not yet observed by source_poll and queued wakes. */
+                if (vm_worker_group_request(workers, vm_worker_group_at(workers, i), &operation,
+                                            &endpoint, &input)) {
                     return false;
                 }
             }
@@ -335,6 +369,7 @@ bool vm_worker_service_destroy(VMWorkerService *service)
     free(service->grants);
     free(service->source_waits);
     free(service->source_groups);
+    free(service->completion_next);
     for (size_t i = 0; i < 3; i++) {
         release(service->rejections[i]);
     }
@@ -550,8 +585,9 @@ void vm_worker_service_source_poll(VMWorkerService *service)
             index += vm_worker_group_capacity(workers);
             continue;
         }
-        for (size_t i = 0; i < vm_worker_group_capacity(workers); i++, index++) {
-            SourceWait *wait = &service->source_waits[index];
+        size_t capacity = vm_worker_group_capacity(workers);
+        for (size_t i = 0; i < capacity; i++) {
+            SourceWait *wait = &service->source_waits[index + i];
             VMTaskId task = vm_worker_group_at(workers, i);
             VMOperationId operation;
             Value *endpoint, *input;
@@ -587,10 +623,8 @@ void vm_worker_service_source_poll(VMWorkerService *service)
                     service->outstanding++;
                 }
             }
-            if (wait->rejection && kind != TASK_WAIT_QUEUED) {
-                vm_worker_group_complete_worker(workers, operation, wait->kind, wait->rejection);
-            }
         }
+        index += capacity;
     }
     vm_worker_service_poll(service); /* Publish newly committed transfer completions. */
 }

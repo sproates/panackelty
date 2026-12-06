@@ -14,7 +14,7 @@ typedef struct {
 struct VMWorkerWaits {
     VMWorkerGroup *group;
     Wait *records;
-    size_t capacity;
+    size_t capacity, next;
 };
 
 static bool same_operation(VMOperationId left, VMOperationId right)
@@ -167,6 +167,9 @@ static const char *wake_error(VMQueueStatus status)
 static void prepare_read(Wait *record)
 {
     record->prepared = true;
+    if (record->source && record->outcome.status == QUEUE_NO_MEMORY) {
+        return; /* Fatal typed completion; the owner still drains this outcome. */
+    }
     const uint8_t *bytes;
     size_t length;
     bool unit = record->source == VM_WORKER_SEND;
@@ -193,7 +196,7 @@ static void prepare_read(Wait *record)
     }
 }
 
-size_t vm_worker_waits_poll(VMWorkerWaits *waits)
+size_t vm_worker_waits_reconcile(VMWorkerWaits *waits)
 {
     if (!waits) {
         return 0;
@@ -226,21 +229,60 @@ size_t vm_worker_waits_poll(VMWorkerWaits *waits)
             release(record->result);
             record->result = NULL;
             advanced++;
-        } else if (!out->wake_enqueued && out->status != QUEUE_PENDING) {
-            if ((record->read || record->source) && !record->prepared) {
-                prepare_read(record);
-            }
-            bool queued =
-                record->source ? vm_worker_group_complete_worker(waits->group, out->operation,
-                                                                 record->source, record->result)
-                : record->read
-                    ? vm_worker_group_complete_read(waits->group, out->operation, record->result)
-                    : vm_worker_group_complete(waits->group, out->operation,
-                                               wake_error(out->status));
-            if (queued) {
-                out->wake_enqueued = true;
-                advanced++;
-            }
+        }
+    }
+    return advanced;
+}
+
+static bool deliver(VMWorkerWaits *waits, Wait *record)
+{
+    VMWorkerWaitOutcome *out = &record->outcome;
+    if (!record->used || record->done || out->wake_enqueued || out->status == QUEUE_PENDING) {
+        return false;
+    }
+    if ((record->read || record->source) && !record->prepared) {
+        prepare_read(record);
+    }
+    bool queued =
+        record->source ? vm_worker_group_complete_worker(waits->group, out->operation,
+                                                         record->source, record->result)
+        : record->read
+            ? vm_worker_group_complete_read(waits->group, out->operation, record->result)
+            : vm_worker_group_complete(waits->group, out->operation, wake_error(out->status));
+    if (queued) {
+        out->wake_enqueued = true;
+    }
+    return queued;
+}
+
+bool vm_worker_waits_complete_task(VMWorkerWaits *waits, VMTaskId task)
+{
+    if (!waits || !task.slot) {
+        return false;
+    }
+    for (size_t i = 0; i < waits->capacity; i++) {
+        Wait *record = &waits->records[i];
+        if (record->outcome.operation.task.session == task.session &&
+            record->outcome.operation.task.slot == task.slot && deliver(waits, record)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+size_t vm_worker_waits_poll(VMWorkerWaits *waits)
+{
+    size_t advanced = vm_worker_waits_reconcile(waits);
+    if (!waits) {
+        return advanced;
+    }
+    size_t start = waits->next;
+    for (size_t offset = 0; offset < waits->capacity; offset++) {
+        size_t i =
+            offset < waits->capacity - start ? start + offset : offset - (waits->capacity - start);
+        if (deliver(waits, &waits->records[i])) {
+            waits->next = i + 1 == waits->capacity ? 0 : i + 1;
+            advanced++;
         }
     }
     return advanced;

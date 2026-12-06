@@ -209,6 +209,9 @@ Existing capture rules, deadlines and cancellation apply. The worker service can
 prepare authority, mint opaque endpoint arguments and bind once to the admitted
 task before execution. `vm_worker_service_source_poll` registers source byte-queue
 operations and retains preallocated rejection results under event-ring pressure.
+Transfer and rejection delivery share a rotating task order within each group. Destruction refuses pending source
+requests, including unpolled requests and queued wakes. Send-copy allocation
+failure traps the worker while preserving its owner-visible transfer outcome.
 The owner must also drain outcomes and release received leases while workers are
 live. Endpoints are not capturable or State-storable; source sends return typed
 queue commitment, not sink acknowledgement. Composite transport remains separate.

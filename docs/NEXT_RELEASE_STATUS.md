@@ -3,7 +3,7 @@
 The [source worker endpoint adapter](roadmap/records/source-worker-endpoints.md)
 implements the internal byte-queue connection specified by the
 [capability contract](roadmap/records/source-worker-capability-contract.md).
-Focused checks, seed refresh and artifact checks pass; full local validation passed in 883 seconds. It introduces
+Focused checks, seed refresh and artifact checks pass; full local validation after review corrections passed in 907 seconds. It introduces
 no public scheduler, release allocation or website change.
 
 [Context-bound worker admission](roadmap/records/contextual-worker-dispatch.md)

@@ -7,6 +7,9 @@ rejection under event/bridge pressure, ownership and stale-handle checks, admiss
 exclusion, partial setup cleanup and source resource restrictions. See the
 [implementation checkpoint](../docs/roadmap/records/source-worker-endpoints.md)
 for evidence and the remaining crawler/sink acceptance boundaries.
+Review regressions cover competing rejection delivery, teardown before first poll
+and with queued wakes, repeated/recursive generic resource restrictions, and fatal
+send-copy/result/completion allocation failures with balanced ownership.
 
 Context-bound worker admission is covered by `worker_callable.c` and
 `worker_dispatch.sh`: captured async suspension, cancellation before/after queued

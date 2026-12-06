@@ -2049,7 +2049,10 @@ directly or nested in containers. Rendering reveals only `<WorkerEndpoint>`.
 The compiler and runtime enforce these restrictions; byte queues accept only Bytes.
 
 Permission and configured resource-limit failures return ordinary errors through
-a bounded completion path. Cancellation and owner termination remain terminal
+a bounded completion path sharing rotating delivery priority with transfers within each
+task group. Actual allocation failure is fatal, including send-payload copying.
+Service destruction refuses pending source requests until completion or cancellation.
+Cancellation and owner termination remain terminal
 execution outcomes, not exceptions. The native owner must progress queue outcomes
 and lease release independently of handler completion. This adapter exposes no
 source scheduler or stable embedding API and is not a complete crawler. See the

@@ -18,7 +18,9 @@ pre-commit revocation. [Context-bound worker admission](../roadmap/records/conte
 uses the existing captured async frame path to retain compiler-produced handlers
 and their contexts as worker roots. The [source endpoint adapter](../roadmap/records/source-worker-endpoints.md)
 adds native-minted opaque endpoint arguments, separate typed send/receive waits
-and preallocated rejection completions. Its owner must poll and drain outcomes
+and preallocated rejection completions. Per-group cursors rotate delivery across transfers and rejections;
+destruction checks task-level pending requests, including those not yet polled.
+Its owner must poll and drain outcomes
 independently of worker completion. Composite queue transport and sink
 acknowledgement remain separate work. No component exposes a source task API or
 a completed crawler.

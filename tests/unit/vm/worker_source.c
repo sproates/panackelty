@@ -264,8 +264,196 @@ static void blocked_send_progress(Value *bytes)
     vm_worker_group_destroy(consumer);
 }
 
+static void source_rejection_progress(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    VMWorkerQueueLimits limits = {2, 1, 2, 32};
+    Value *bytes = value_data(V_BYTES, (const uint8_t *)"abc", 3);
+    Instruction code[] = {
+        send_code[0], send_code[1], send_code[2], {.op = OP_POP}, {.op = OP_JUMP, .target = 0}};
+    Function loop = functions[0];
+    loop.ins = code;
+    loop.ins_count = 5;
+    for (size_t mode = 0; mode < 2; mode++) {
+        uint8_t grants[] = {mode ? VM_SERVICE_SEND : 0};
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 2, &limits, 1);
+        VMTaskId tasks[2];
+        VMServiceInvocation tokens[2];
+        for (size_t i = 0; i < 2; i++) {
+            Value *cap = endpoint(service, 0, grants, 1, &tokens[i]);
+            Value *args[] = {cap, bytes};
+            tasks[i] = vm_worker_group_add(group, !mode && !i ? &loop : &functions[0], args,
+                                           UINT64_MAX, &error);
+            assert(tasks[i].slot && vm_worker_service_bind(service, tokens[i], tasks[i]));
+            assert(vm_worker_group_expect_completion(group, tasks[i]));
+            release(cap);
+        }
+        assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+        if (!mode) {
+            /* The looping first caller must not monopolise a one-event ring. */
+            for (size_t i = 0; i < 2; i++) {
+                vm_worker_service_source_poll(service);
+                assert(drain(service) == 0);
+                assert(vm_worker_group_pump(group, 0, 100));
+            }
+            assert(vm_worker_group_status(group, tasks[1]) == TASK_COMPLETED);
+            assert(variant(vm_worker_group_result(group, tasks[1]), "Error"));
+            vm_worker_service_source_poll(service);
+            assert(vm_worker_group_pump(group, 0, 100));
+            VMOperationId operation;
+            Value *cap, *input;
+            assert(vm_worker_group_request(group, tasks[0], &operation, &cap, &input));
+            assert(operation.generation >= 3);
+        } else {
+            /* Requests exist before source_poll creates any records. */
+            assert(vm_worker_service_end(service, tokens[0]));
+            assert(vm_worker_service_end(service, tokens[1]));
+            assert(!vm_worker_service_destroy(service));
+            vm_worker_service_source_poll(service);
+            assert(!vm_worker_service_destroy(service)); /* Includes queued wakes. */
+            assert(vm_worker_group_pump(group, 0, 100));
+            assert(!vm_worker_service_destroy(service)); /* Second request remains. */
+            vm_worker_service_source_poll(service);
+            assert(vm_worker_group_pump(group, 0, 100) && vm_worker_group_done(group));
+            for (size_t i = 0; i < 2; i++) {
+                assert(variant(vm_worker_group_result(group, tasks[i]), "Error"));
+            }
+            assert(drain(service) == 0);
+        }
+        finish(service, group, 1);
+    }
+    release(bytes);
+}
+
+static void mixed_completion_progress(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *bytes = value_data(V_BYTES, (const uint8_t *)"abc", 3);
+    Instruction send_loop[] = {
+        send_code[0], send_code[1], send_code[2], {.op = OP_POP}, {.op = OP_JUMP, .target = 0}};
+    Instruction receive_loop[] = {
+        receive_code[0], receive_code[1], {.op = OP_POP}, {.op = OP_JUMP, .target = 0}};
+    Function sender = functions[0], receiver = functions[1];
+    sender.ins = send_loop;
+    sender.ins_count = 5;
+    receiver.ins = receive_loop;
+    receiver.ins_count = 4;
+    for (size_t closed = 0; closed < 2; closed++) {
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 3, 1, &error);
+        VMWorkerQueueLimits limits = {2, 1, 2, 32};
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 4, &limits, 1);
+        VMTaskId tasks[3];
+        for (size_t i = 0; i < 3; i++) {
+            uint8_t grants[] = {closed || !i ? VM_SERVICE_SEND : i == 1 ? VM_SERVICE_RECEIVE : 0};
+            VMServiceInvocation token;
+            Value *cap = endpoint(service, 0, grants, 1, &token);
+            Value *arguments[] = {cap, bytes};
+            tasks[i] = vm_worker_group_add(group, !closed && i == 1 ? &receiver : &sender,
+                                           arguments, UINT64_MAX, &error);
+            assert(tasks[i].slot && vm_worker_service_bind(service, token, tasks[i]));
+            assert(vm_worker_group_expect_completion(group, tasks[i]));
+            release(cap);
+        }
+        if (closed) {
+            assert(vm_worker_service_close(service, 0));
+        }
+        assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+        size_t transfers[3] = {0};
+        for (size_t step = 0; step < 60; step++) {
+            vm_worker_service_source_poll(service);
+            VMServiceOutcome outcome;
+            while (vm_worker_service_next(service, &outcome)) {
+                assert(outcome.status == (closed            ? QUEUE_CLOSED
+                                          : outcome.receive ? QUEUE_RECEIVED
+                                                            : QUEUE_COMMITTED));
+                for (size_t i = 0; i < 3; i++) {
+                    if (outcome.operation.task.slot == tasks[i].slot) {
+                        transfers[i]++;
+                    }
+                }
+                if (outcome.receive && outcome.message.id) {
+                    assert(vm_worker_service_release(service, outcome.queue, outcome.message));
+                }
+            }
+            assert(vm_worker_group_pump(group, 0, 100));
+        }
+        for (size_t i = 0; i < 3; i++) {
+            VMOperationId operation;
+            Value *cap, *input;
+            assert(vm_worker_group_request(group, tasks[i], &operation, &cap, &input));
+            assert(operation.generation >= 10);
+            assert(closed || i != 2 ? transfers[i] >= 10 : transfers[i] == 0);
+        }
+        finish(service, group, 1);
+    }
+    release(bytes);
+}
+
+static void standalone_bridge_progress(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Instruction code[] = {
+        send_code[0], send_code[1], send_code[2], {.op = OP_POP}, {.op = OP_JUMP, .target = 0}};
+    Function loop = functions[0];
+    loop.ins = code;
+    loop.ins_count = 5;
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+    assert(vm_worker_group_source_owner(group, UINT64_MAX, true));
+    VMWorkerWaits *waits = vm_worker_waits_create(group, 2);
+    VMWorkerQueue *queue = vm_worker_queue_create(2, 1, 1, 16);
+    assert(waits && queue);
+    vm_worker_queue_close(queue);
+    Value *endpoint = value_new(V_WORKER_ENDPOINT);
+    Value *bytes = value_data(V_BYTES, (const uint8_t *)"abc", 3);
+    Value *arguments[] = {endpoint, bytes};
+    VMTaskId tasks[2];
+    for (size_t i = 0; i < 2; i++) {
+        tasks[i] =
+            vm_worker_group_add(group, i ? &functions[0] : &loop, arguments, UINT64_MAX, &error);
+        assert(tasks[i].slot && vm_worker_group_expect_completion(group, tasks[i]));
+    }
+    assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+    for (size_t step = 0; step < 4; step++) {
+        for (size_t i = 0; i < 2; i++) {
+            VMOperationId operation;
+            Value *cap, *input;
+            if (vm_worker_group_request(group, tasks[i], &operation, &cap, &input) &&
+                !vm_worker_waits_has_task(waits, tasks[i])) {
+                assert(vm_worker_waits_source(waits, operation, queue, true, input->as.bytes.data,
+                                              input->as.bytes.length));
+            }
+        }
+        vm_worker_waits_poll(waits);
+        assert(vm_worker_group_pump(group, 0, 100));
+        vm_worker_waits_reconcile(waits);
+        VMWorkerWaitOutcome outcome;
+        while (vm_worker_waits_next(waits, &outcome)) {
+            assert(outcome.status == QUEUE_CLOSED);
+        }
+    }
+    assert(vm_worker_group_status(group, tasks[1]) == TASK_COMPLETED);
+    vm_worker_group_stop(group);
+    vm_worker_waits_poll(waits);
+    VMWorkerWaitOutcome outcome;
+    while (vm_worker_waits_next(waits, &outcome)) {
+        assert(outcome.status == QUEUE_CLOSED);
+    }
+    assert(vm_worker_waits_destroy(waits));
+    vm_worker_queue_destroy(queue);
+    vm_worker_group_destroy(group);
+    release(endpoint);
+    release(bytes);
+}
+
 void worker_source_contracts(void)
 {
+    source_rejection_progress();
+    mixed_completion_progress();
+    standalone_bridge_progress();
     binding_exclusion();
     VM vm = {.program = &program};
     Value *bytes = value_data(V_BYTES, (const uint8_t *)"payload", 7);

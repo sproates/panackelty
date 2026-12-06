@@ -1,5 +1,12 @@
 # Next release status
 
+The [native invocation guards](roadmap/records/worker-invocation-authority.md) are a
+GI#789 development slice, locally validated in 883 seconds. Integration takes effect
+on [PR #795](https://github.com/sproates/panackelty/pull/795)'s merge into `next`,
+with hosted results attached to that merge.
+Source capability construction and typed
+application dispatch remain outstanding; no release allocation is implied.
+
 The [typed byte service](roadmap/records/typed-worker-service-implementation.md)
 is a further GI#789 development slice, locally validated in 885 seconds.
 Integration takes effect on [PR #794](https://github.com/sproates/panackelty/pull/794)'s

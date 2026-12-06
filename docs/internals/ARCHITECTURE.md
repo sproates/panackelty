@@ -11,7 +11,11 @@ results under VM event-ring pressure and reporting leases after an operation end
 queue mutation. It supports separately supervised producers and sinks. The
 [typed byte service record](../roadmap/records/typed-worker-service-implementation.md)
 distinguishes this native byte transport from application-record dispatch,
-invocation authority and sink acknowledgement. No component exposes
+source invocation authority and sink acknowledgement. Native service
+[invocation guards](../roadmap/records/worker-invocation-authority.md) bind tokens to
+one worker and a monotonic service generation, with per-queue permissions and
+pre-commit revocation. Source capability construction and typed application
+dispatch remain separate work. No component exposes
 a source task API or a crawler; the typed service adapter and invocation authority
 remain separate integration work.
 

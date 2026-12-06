@@ -306,8 +306,272 @@ static void service_limits_abort_and_cancelled_typed_completions_are_accounted(v
     release(input);
 }
 
+static void invocation_permissions_are_task_bound_and_can_only_shrink(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *input = read_input();
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+    VMTaskId first = add(group, false, input, UINT64_MAX);
+    VMTaskId second = add(group, false, input, UINT64_MAX);
+    assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+    VMOperationId first_op = pending(group, first), second_op = pending(group, second);
+    VMWorkerQueueLimits limits[] = {{1, 1, 1, 1}, {1, 1, 1, 1}};
+    VMWorkerService *service = vm_worker_service_create(&group, 1, 1, limits, 2);
+    VMWorkerService *foreign = vm_worker_service_create(&group, 1, 1, limits, 2);
+    uint8_t grants[] = {VM_SERVICE_SEND, VM_SERVICE_SEND};
+    VMServiceInvocation token, refused;
+    assert(!vm_worker_service_begin(service, 0, first_op, grants, 1, &refused));
+    uint8_t invalid[] = {4, VM_SERVICE_SEND};
+    assert(!vm_worker_service_begin(service, 0, first_op, invalid, 2, &refused));
+    assert(vm_worker_service_begin(service, 0, first_op, grants, 2, &token));
+    assert(
+        !vm_worker_service_begin(service, 0, second_op, grants, 2, &refused)); /* fixed capacity */
+    uint8_t byte = 6;
+    assert(!vm_worker_service_invoke_send(service, token, second_op, 0, &byte, 1));
+    assert(!vm_worker_service_invoke_send(foreign, token, first_op, 0, &byte, 1));
+    assert(!vm_worker_service_send(service, 0, 0, first_op, &byte, 1)); /* no accidental bypass */
+    assert(!vm_worker_service_invoke_receive(service, token, first_op, 0));
+    assert(!vm_worker_service_restrict(service, token, 0, VM_SERVICE_SEND | VM_SERVICE_RECEIVE));
+    assert(vm_worker_service_restrict(service, token, 0, 0));
+    assert(!vm_worker_service_restrict(service, token, 0, VM_SERVICE_SEND));
+    assert(!vm_worker_service_invoke_send(service, token, first_op, 0, &byte, 1));
+    assert(!vm_worker_service_usage(service, 0).messages);
+    /* Closing discovery permission leaves a separately granted output queue usable. */
+    assert(vm_worker_service_invoke_send(service, token, first_op, 1, &byte, 1));
+    assert(vm_worker_service_end(service, token));
+    assert(!vm_worker_service_end(service, token));
+    assert(!vm_worker_service_begin(service, 0, first_op, grants, 2,
+                                    &refused)); /* old wait retained */
+    assert(!vm_worker_service_invoke_send(service, token, second_op, 1, &byte, 1));
+    assert(vm_worker_service_destroy(foreign));
+    vm_worker_group_stop(group);
+    VMServiceOutcome outcome;
+    assert(vm_worker_service_next(service, &outcome) && outcome.status == QUEUE_COMMITTED);
+    assert(!vm_worker_service_destroy(service));
+    assert(vm_worker_service_abort(service, 1));
+    VMQueueTicket discard;
+    assert(vm_worker_service_discarded(service, 1, &discard));
+    assert(discard.id == outcome.message.id);
+    assert(vm_worker_service_release(service, 1, discard));
+    assert(vm_worker_service_destroy(service));
+    vm_worker_group_destroy(group);
+    assert(input->refs == 1);
+    release(input);
+}
+
+static void ending_invocations_cancels_only_uncommitted_transfers(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *input = read_input();
+    VMWorkerGroup *groups[] = {vm_worker_group_create(&vm, 2, 1, &error),
+                               vm_worker_group_create(&vm, 2, 1, &error)};
+    VMTaskId first = add(groups[0], false, input, UINT64_MAX);
+    VMTaskId second = add(groups[0], false, input, UINT64_MAX);
+    VMTaskId reader = add(groups[1], true, input, UINT64_MAX);
+    VMTaskId end = add(groups[1], true, input, UINT64_MAX);
+    for (size_t i = 0; i < 2; i++) {
+        assert(vm_worker_group_start(groups[i]) && vm_worker_group_pump(groups[i], 0, 100));
+    }
+    VMWorkerQueueLimits limits = {2, 1, 2, 2};
+    VMWorkerService *service = vm_worker_service_create(groups, 2, 2, &limits, 1);
+    uint8_t grants[] = {VM_SERVICE_SEND}, byte = 8;
+    VMServiceInvocation a, b;
+    VMOperationId first_op = pending(groups[0], first), second_op = pending(groups[0], second);
+    assert(vm_worker_service_begin(service, 0, first_op, grants, 1, &a));
+    assert(vm_worker_service_begin(service, 0, second_op, grants, 1, &b));
+    assert(vm_worker_service_invoke_send(service, a, first_op, 0, &byte, 1));
+    assert(vm_worker_service_invoke_send(service, b, second_op, 0, &byte, 1));
+    assert(vm_worker_service_end(service, b));
+    assert(vm_worker_service_end(service, a));
+    /* Matching after revocation must not admit b, but a's committed data survives. */
+    assert(vm_worker_service_receive(service, 1, 0, pending(groups[1], reader)));
+    assert(vm_worker_service_close(service, 0));
+    assert(vm_worker_service_receive(service, 1, 0, pending(groups[1], end)));
+    for (size_t turn = 0; turn < 3; turn++) {
+        vm_worker_service_poll(service);
+        for (size_t i = 0; i < 2; i++) {
+            assert(vm_worker_group_pump(groups[i], 0, 100));
+        }
+    }
+    result_is(groups[1], reader, true, &byte, 1);
+    const char *closed = "worker queue closed";
+    result_is(groups[1], end, false, (const uint8_t *)closed, strlen(closed));
+    VMServiceOutcome outcome;
+    size_t cancelled = 0, committed = 0, received = 0;
+    while (vm_worker_service_next(service, &outcome)) {
+        if (outcome.status == QUEUE_CANCELLED) {
+            cancelled++;
+        }
+        if (outcome.status == QUEUE_COMMITTED) {
+            committed++;
+        }
+        if (outcome.status == QUEUE_RECEIVED) {
+            received++;
+            assert(vm_worker_service_release(service, 0, outcome.message));
+        }
+    }
+    assert(cancelled == 1 && committed == 1 && received == 1);
+    assert(vm_worker_service_destroy(service));
+    for (size_t i = 0; i < 2; i++) {
+        vm_worker_group_destroy(groups[i]);
+    }
+    assert(input->refs == 1);
+    release(input);
+}
+
+static void revoked_receive_does_not_consume_later_data(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *input = read_input();
+    VMWorkerGroup *groups[] = {vm_worker_group_create(&vm, 1, 1, &error),
+                               vm_worker_group_create(&vm, 1, 1, &error)};
+    VMTaskId reader = add(groups[0], true, input, UINT64_MAX);
+    VMTaskId sender = add(groups[1], false, input, UINT64_MAX);
+    for (size_t i = 0; i < 2; i++) {
+        assert(vm_worker_group_start(groups[i]) && vm_worker_group_pump(groups[i], 0, 100));
+    }
+    VMWorkerQueueLimits limits = {1, 1, 1, 1};
+    VMWorkerService *service = vm_worker_service_create(groups, 2, 1, &limits, 1);
+    uint8_t grants[] = {VM_SERVICE_RECEIVE}, byte = 9;
+    VMServiceInvocation token;
+    VMOperationId read_op = pending(groups[0], reader);
+    assert(vm_worker_service_begin(service, 0, read_op, grants, 1, &token));
+    assert(vm_worker_service_invoke_receive(service, token, read_op, 0));
+    assert(vm_worker_service_restrict(service, token, 0, 0));
+    assert(vm_worker_service_send(service, 1, 0, pending(groups[1], sender), &byte, 1));
+    vm_worker_service_poll(service);
+    for (size_t i = 0; i < 2; i++) {
+        assert(vm_worker_group_pump(groups[i], 0, 100));
+    }
+    const char *cancelled = "worker queue wait cancelled";
+    result_is(groups[0], reader, false, (const uint8_t *)cancelled, strlen(cancelled));
+    assert(!vm_worker_group_failed(groups[0]));
+    vm_worker_service_poll(service); /* Terminal completion automatically expires token. */
+    assert(!vm_worker_service_end(service, token));
+    VMServiceOutcome outcome;
+    size_t received = 0;
+    while (vm_worker_service_next(service, &outcome)) {
+        if (outcome.status == QUEUE_RECEIVED) {
+            received++;
+        }
+    }
+    assert(!received && vm_worker_service_usage(service, 0).buffered == 1);
+    assert(vm_worker_service_abort(service, 0));
+    VMQueueTicket discard;
+    assert(vm_worker_service_discarded(service, 0, &discard));
+    assert(vm_worker_service_release(service, 0, discard));
+    assert(vm_worker_service_destroy(service));
+    for (size_t i = 0; i < 2; i++) {
+        vm_worker_group_destroy(groups[i]);
+    }
+    assert(input->refs == 1);
+    release(input);
+}
+
+static void invocation_generations_expire_across_worker_reuse(void)
+{
+    Instruction loop[] = {{.op = OP_LOAD, .name = "value"},
+                          {.op = OP_CALL, .name = "print", .arity = 1},
+                          {.op = OP_STORE, .name = "ignored"},
+                          {.op = OP_JUMP, .target = 0}};
+    Function function = {
+        .name = "loop", .params = parameters, .param_count = 1, .ins = loop, .ins_count = 4};
+    Program repeated = {.functions = &function, .count = 1};
+    VM vm = {.program = &repeated};
+    const char *error;
+    Value *input = read_input();
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+    VMTaskId task = vm_worker_group_add(group, &function, &input, UINT64_MAX, &error);
+    assert(task.slot && vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+    VMWorkerQueueLimits limits = {1, 1, 1, 0};
+    VMWorkerService *service = vm_worker_service_create(&group, 1, 1, &limits, 1);
+    uint8_t grants[] = {VM_SERVICE_SEND};
+    VMServiceInvocation previous = {0};
+    for (size_t i = 0; i < 200; i++) {
+        VMOperationId operation = pending(group, task);
+        VMServiceInvocation token;
+        assert(vm_worker_service_begin(service, 0, operation, grants, 1, &token));
+        assert(token.generation > previous.generation);
+        assert(!vm_worker_service_invoke_send(service, previous, operation, 0, NULL, 0));
+        assert(!vm_worker_service_destroy(service));
+        assert(vm_worker_service_end(service, token));
+        assert(!vm_worker_service_invoke_send(service, token, operation, 0, NULL, 0));
+        /* Trusted owner advances to the next native invocation without a transfer. */
+        assert(vm_worker_group_complete(group, operation, NULL));
+        assert(vm_worker_group_pump(group, 0, 100));
+        previous = token;
+    }
+    VMServiceInvocation active;
+    assert(vm_worker_service_begin(service, 0, pending(group, task), grants, 1, &active));
+    vm_worker_group_stop(group);
+    vm_worker_service_poll(service);
+    assert(!vm_worker_service_restrict(service, active, 0, 0));
+    assert(vm_worker_service_destroy(service));
+    vm_worker_group_destroy(group);
+    assert(input->refs == 1);
+    release(input);
+}
+
+static void invocation_expiry_preserves_committed_receive_and_rejects_deadlines(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *input = read_input();
+    for (size_t mode = 0; mode < 2; mode++) {
+        VMWorkerGroup *groups[] = {vm_worker_group_create(&vm, 1, 1, &error),
+                                   vm_worker_group_create(&vm, 1, 1, &error)};
+        VMTaskId reader = add(groups[0], true, input, 1);
+        VMTaskId sender = add(groups[1], false, input, UINT64_MAX);
+        for (size_t i = 0; i < 2; i++) {
+            assert(vm_worker_group_start(groups[i]) && vm_worker_group_pump(groups[i], 0, 100));
+        }
+        VMWorkerQueueLimits limits = {1, 1, 1, 1};
+        VMWorkerService *service = vm_worker_service_create(groups, 2, 1, &limits, 1);
+        uint8_t grants[] = {VM_SERVICE_RECEIVE}, byte = 2;
+        VMServiceInvocation token;
+        VMOperationId operation = pending(groups[0], reader);
+        assert(vm_worker_service_begin(service, 0, operation, grants, 1, &token));
+        if (mode == 0) {
+            assert(vm_worker_service_send(service, 1, 0, pending(groups[1], sender), &byte, 1));
+            assert(vm_worker_service_invoke_receive(service, token, operation, 0));
+            assert(vm_worker_service_end(service, token));
+            assert(vm_worker_group_pump(groups[0], 0, 100));
+            result_is(groups[0], reader, true, &byte, 1);
+        } else {
+            assert(vm_worker_group_pump(groups[0], 1, 0));
+        }
+        assert(!vm_worker_service_invoke_receive(service, token, operation, 0));
+        for (size_t i = 0; i < 2; i++) {
+            vm_worker_group_stop(groups[i]);
+        }
+        VMServiceOutcome outcome;
+        size_t received = 0;
+        while (vm_worker_service_next(service, &outcome)) {
+            if (outcome.status == QUEUE_RECEIVED) {
+                received++;
+                assert(vm_worker_service_release(service, 0, outcome.message));
+            }
+        }
+        assert(received == (mode == 0 ? 1 : 0));
+        assert(vm_worker_service_destroy(service));
+        for (size_t i = 0; i < 2; i++) {
+            vm_worker_group_destroy(groups[i]);
+        }
+        assert(input->refs == 1);
+    }
+    release(input);
+}
+
 void worker_service_contracts(void)
 {
+    invocation_expiry_preserves_committed_receive_and_rejects_deadlines();
+    invocation_permissions_are_task_bound_and_can_only_shrink();
+    ending_invocations_cancels_only_uncommitted_transfers();
+    revoked_receive_does_not_consume_later_data();
+    invocation_generations_expire_across_worker_reuse();
     service_limits_abort_and_cancelled_typed_completions_are_accounted();
     typed_delivery_survives_event_pressure_and_lease_release();
     stopped_producer_does_not_prevent_sink_drain();

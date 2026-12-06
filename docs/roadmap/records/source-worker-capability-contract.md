@@ -92,6 +92,14 @@ admitted task's slot. If binding fails after admission, cancel that task and fai
 owner setup; do not promise a retry in the same exhausted task session. Failure
 before successful task admission must preserve its available slot.
 
+Prepared binding and legacy wait-based admission share one authority invariant:
+a task cannot have overlapping active invocations, and a new invocation cannot
+bind while previous bridge waits or owner outcomes for that task remain undrained.
+Binding checks this before changing authority. Rejecting a competing binding must
+leave the established invocation, its worker and its accounting unchanged. Rollback
+expires only the new prepared record; setup cancellation applies only to the
+task newly admitted by that failed transaction.
+
 The endpoint's representation must not hold a dereferenceable pointer to a freed
 service. Use opaque runtime identity backed by the live owner registry, or an
 equivalent lifetime-safe handle. The live adapter validates service identity,
@@ -132,6 +140,43 @@ and decoded result copies remain separately accounted. Owner-visible transfer
 outcomes must remain drainable after caller cancellation. There is no automatic
 resubmission after commitment.
 
+### Rejection before bridge admission
+
+The native service can refuse registration before creating a bridge wait or owner
+outcome, for example when a grant is revoked or bridge/outcome capacity is full.
+Its `false` return is not a source completion. The adapter must distinguish this
+rejection from an admitted operation and deliver the promised typed `Error`
+without mutating the queue. It must neither trap solely because a configured
+capacity was reached nor leave a pending operation without a completion path.
+
+Reserve bounded rejection-completion capacity independently of queue and bridge
+outcome capacity. Every admitted worker must be able to retain one rejection for
+its current pending operation, even when those shared capacities are exhausted.
+Reserve the necessary storage during owner/worker setup, or fail setup before
+starting handlers. The representation is an implementation choice; it must not
+depend on allocating another unbounded waiter or admitting a transfer just to
+report that admission failed. Configured resource-limit errors are distinct from
+unrecoverable runtime allocation failures, which retain the VM's fatal semantics.
+
+A full VM event ring retains rejection readiness for later delivery. Retry only
+that completion for the same operation generation, never the rejected send or
+receive. Terminal cancellation discards the pending rejection safely; no stale
+completion may resume the task. Rejections create no message ticket, receive
+lease or transfer/discard outcome. Any rejection diagnostics must have their own
+bounded accounting and must not consume the exhausted transfer-outcome capacity.
+
+The native owner must drain transfer outcomes and release reconciled leases while
+workers remain live or suspended. This progress cannot depend on the worker
+finishing, on an empty data queue, or on source code consuming an owner record.
+Schedule bounded owner draining fairly alongside worker dispatch and completion
+delivery. A resumed worker can issue its next operation before the previous owner
+outcome has been drained; that operation must either be admitted with available
+capacity or receive a bounded resource-limit rejection. It must not overwrite the
+previous outcome or strand either operation. This adapter-level progress duty
+does not establish the wider crawler's admission/sink/control progress guarantees.
+
+### Opaque value enforcement
+
 Add the opaque resource to the compiler's type recognition and resource checks,
 and to native value handling. Reject direct and nested endpoint capture and State
 storage, including paths through records, variants and collections. Runtime
@@ -160,14 +205,27 @@ Acceptance must include:
 - Use a one-message queue and constrained event ring. Show a blocked sender
   resuming after capacity becomes available, with typed success and error results
   in both source handlers and native owner accounting.
+- Exhaust bridge/outcome records independently of queue capacity, then issue a
+  fresh operation with the VM event ring full. Verify rejection delivery when the
+  ring drains, unchanged queue/transfer accounting and no unbounded retained
+  records. Repeat with cancellation before delivery to reject stale completion.
+- Run consecutive operations from one live worker while its previous owner
+  outcome is deliberately undrained. Verify bounded rejection or valid admission,
+  independent owner draining/lease release and successful later admission after
+  capacity is recovered, without waiting for the worker to terminate.
 - Exercise discovery revocation followed by explicit recovery and a successful
   send through the still-authorised output endpoint. Verify that this demonstrates
-  queue acceptance only, not sink acknowledgement.
+  queue acceptance only, not sink acknowledgement. Include a fresh operation on
+  an already-revoked endpoint, not just revocation of an existing bridge wait.
 - Reject fabricated resource values, unsupported operation/result shapes,
   wrong-direction permissions, cross-service and active cross-task use. Reject
   expired aliases after cancellation, task completion and owner destruction.
 - Check failures at each preparation/admission/binding boundary, including
   allocation and coverage setup, with balanced references and bounded slot use.
+- Attempt overlapping invocation admission through prepared binding and legacy
+  wait-based admission in both orders. Reject active overlap and undrained prior
+  waits/outcomes without disturbing existing authority. Exercise failed binding
+  rollback, then allow a fresh invocation only after expiry and complete draining.
 - Cover cancellation before commitment, after commitment and after completion
   enqueue; close/abort with pending sends and receives; and retained leases after
   the source caller ends. No transfer or disposition may be reported twice.

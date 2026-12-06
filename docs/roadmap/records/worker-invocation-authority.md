@@ -6,6 +6,10 @@ Development checkpoint, 6 December 2026. Refs
 native enforcement needed by the crawler adapter. It does not expose a source
 capability type, start typed application dispatch or complete the crawler.
 
+Integration takes effect on [PR #795](https://github.com/sproates/panackelty/pull/795)'s
+merge into `next`. Its merge record and attached hosted checks establish the
+integration result; GI#789 remains open for the wider toolkit/crawler work.
+
 ## Ownership and permissions
 
 A trusted native owner begins an invocation at a worker's current unqueued wait.
@@ -74,8 +78,8 @@ stop and deadline expiry, destruction refusal and 200 generations on one reusabl
 worker. Stale tokens remain invalid and transfer accounting returns to zero.
 Full local `make check` passed in 883 seconds on 6 December, including unit
 (475 seconds), bootstrap (114 seconds), functional, release-smoke and quick-start
-checks. Documentation/link and whitespace checks passed. Hosted integration is
-pending. Historical timing warnings are not current acceptance criteria; no
+checks. Documentation/link and whitespace checks passed. Hosted integration
+evidence is recorded with PR #795. Historical timing warnings are not current acceptance criteria; no
 matched performance comparison was performed.
 
 The change adds fixed native metadata and bounded scans proportional to configured

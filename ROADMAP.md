@@ -5,7 +5,9 @@
 The [native invocation-authority slice](docs/roadmap/records/worker-invocation-authority.md)
 binds permissions to a service, worker and invocation generation, with revocation
 before transfer commitment and rejection of old tokens after worker reuse. Focused
-native contracts and full local validation pass (883 seconds); integration is pending. This is the
+native contracts and full local validation pass (883 seconds). Integration takes
+effect on [PR #795](https://github.com/sproates/panackelty/pull/795)'s merge into
+`next`; its merge record and hosted checks establish the integration result. This is the
 native enforcement layer, not source capability construction or application-record
 dispatch. GI#789 remains in progress.
 

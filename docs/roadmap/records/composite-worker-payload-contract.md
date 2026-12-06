@@ -287,6 +287,11 @@ No website publication or release allocation follows from this internal proposal
 
 ## Evidence for this proposal
 
+The [executable prototype](../../../tests/experiments/worker_payload/README.md)
+checks alias lifetime and compiler metadata in separate probes. It supports those
+parts of the proposal but does not yet connect exported schemas to saved artifacts
+or source endpoints. Its README records the exact subset, checks and remaining gates.
+
 Source review at `7f7e1476` found that the current queue charges copied byte length
 and releases that charge with its message lease (`worker_queue.c`). `value.c`
 shares append backing storage, may build collection lookup indexes, and already

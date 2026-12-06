@@ -1,0 +1,85 @@
+import stdlib/host as host
+import project/src/compiler/loader::{load_project}
+import project/src/compiler/module_signatures::{
+  ModuleSignature, SignatureType, substitute_signature_type,
+  SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
+  SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
+  SignatureTypeIdentity.SignatureHole
+}
+import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleRecord}
+
+// Worker-payload experiment: checked compiler metadata, not a serialized ABI.
+// Refinements are unsupported; changing instantiations have a fixed depth bound.
+pure spelling(type: SignatureType, depth: Nat): Str {
+  if depth == 0 { "limit" } else {
+    base = match type.identity {
+      SignatureCore(name) => name,
+      SignatureNominal(identity) => identity.module.path + "::" + identity.name,
+      SignatureParameter(owner, index) => "parameter",
+      SignatureCallable(effect) => "callable",
+      SignatureHole(owner, path, index) => "hole"
+    }
+    mut result = base
+    for argument in type.arguments {
+      result = result + "[" + spelling(argument, depth - 1) + "]"
+    }
+    result
+  }
+}
+
+pure describe(type: SignatureType, signatures: [ModuleSignature],
+    visited: [SignatureType], depth: Nat): Result[[Str], Str] {
+  if depth == 0 { return Error("schema depth limit") }
+  next_depth = if depth > 0 { depth - 1 } else { 0 }
+  for prior in visited {
+    if prior == type { return Ok(["reference\t" + spelling(type, 32)]) }
+  }
+  match type.identity {
+    SignatureCore(name) => {
+      if name == "Str" && type.arguments.len() == 0 { Ok(["scalar\tStr"]) }
+      else { Error("unsupported core type " + name) }
+    },
+    SignatureNominal(identity) => {
+      mut selected: Option[ModuleSignature] = None()
+      for signature in signatures {
+        if signature.binding.identity == identity { selected = Some(signature) }
+      }
+      signature = match selected {
+        Some(value) => value,
+        None() => { return Error("missing nominal declaration") }
+      }
+      if signature.binding.kind != ModuleRecord() { return Error("unsupported nominal kind") }
+      if signature.parameters.len() != type.arguments.len() { return Error("argument count") }
+      mut lines = ["record\t" + spelling(type, 32)]
+      for slot in signature.slots {
+        concrete <- substitute_signature_type(slot.type, identity, type.arguments)
+        nested <- describe(concrete, signatures, visited.append(type), next_depth)
+        lines = lines.append("field\t" + slot.name + "\t" + spelling(concrete, 32)).concat(nested)
+        if lines.len() > 128 { return Error("schema entry limit") }
+      }
+      Ok(lines)
+    },
+    SignatureParameter(owner, index) => Error("unbound parameter"),
+    SignatureCallable(effect) => Error("callable payload"),
+    SignatureHole(owner, path, index) => Error("unresolved type")
+  }
+}
+
+main(): Void {
+  args = host.arguments()
+  if args.len() != 1 { host.exit(2) }
+  project = load_project(args[0])
+  if project.diagnostics.len() != 0 { print("fixture rejected"); host.exit(3) }
+  for signature in project.module_signatures {
+    name = signature.binding.identity.name
+    if name == "payload_catalogue" || name == "payload_product" ||
+       name == "payload_recursive" || name == "payload_expanding" ||
+       name == "payload_nested" || name == "payload_callable" {
+      print("root\t" + name)
+      match describe(signature.slots[0].type, project.module_signatures, [], 16) {
+        Ok(lines) => { for line in lines { print(line) } },
+        Error(problem) => print("rejected\t" + problem)
+      }
+    }
+  }
+}

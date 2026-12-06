@@ -1,5 +1,9 @@
 # Next release status
 
+The [source worker capability proposal](roadmap/records/source-worker-capability-contract.md)
+specifies the next GI#789 adapter batch. It introduces no implemented source API,
+release allocation or website change.
+
 [Context-bound worker admission](roadmap/records/contextual-worker-dispatch.md)
 adds internal admission of compiler-produced async closures. Focused checks and
 full local validation (942 seconds) pass. This is a GI#789 development checkpoint, with source

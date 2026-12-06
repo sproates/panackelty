@@ -2,6 +2,12 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The next source-handler connection is specified in the
+[source worker capability proposal](docs/roadmap/records/source-worker-capability-contract.md).
+It defines prepared/bound invocation authority, explicit opaque endpoints and
+recoverable typed sends/receives as one implementation batch. The proposal and
+its acceptance cases are recorded; source queue operations are not implemented.
+
 The [context-bound worker admission checkpoint](docs/roadmap/records/contextual-worker-dispatch.md)
 executes compiler-produced async closures as owned worker roots, retaining typed
 catalogue/product contexts through admission. Focused source, saved-bytecode and

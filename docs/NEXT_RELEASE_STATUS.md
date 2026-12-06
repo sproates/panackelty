@@ -1,11 +1,16 @@
 # Next release status
 
+[Context-bound worker admission](roadmap/records/contextual-worker-dispatch.md)
+adds internal admission of compiler-produced async closures. Focused checks and
+full local validation (942 seconds) pass. This is a GI#789 development checkpoint, with source
+queue capabilities and sink integration still outstanding and no release allocation.
+
 The [native invocation guards](roadmap/records/worker-invocation-authority.md) are a
 GI#789 development slice, locally validated in 883 seconds. Integration takes effect
 on [PR #795](https://github.com/sproates/panackelty/pull/795)'s merge into `next`,
 with hosted results attached to that merge.
-Source capability construction and typed
-application dispatch remain outstanding; no release allocation is implied.
+Source capability construction remains outstanding; the subsequent context-bound
+admission checkpoint covers typed callbacks only. No release allocation is implied.
 
 The [typed byte service](roadmap/records/typed-worker-service-implementation.md)
 is a further GI#789 development slice, locally validated in 885 seconds.

@@ -28,6 +28,8 @@ VMWorkerGroup *vm_worker_group_create(const VM *vm, size_t workers, size_t event
  * group, never children of the caller's task. No replacement slots are admitted. */
 VMTaskId vm_worker_group_add(VMWorkerGroup *group, Function *function, Value **arguments,
                              uint64_t deadline, const char **error);
+VMTaskId vm_worker_group_add_callable(VMWorkerGroup *group, Value *callable, Value **arguments,
+                                      size_t arity, uint64_t deadline, const char **error);
 bool vm_worker_group_start(VMWorkerGroup *group);
 /* Mark before pumping an operation that may normally terminate this worker.
  * Only normal completion is expected; a trap/exit/deadline remains a failure. */

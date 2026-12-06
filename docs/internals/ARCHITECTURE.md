@@ -14,8 +14,10 @@ distinguishes this native byte transport from application-record dispatch,
 source invocation authority and sink acknowledgement. Native service
 [invocation guards](../roadmap/records/worker-invocation-authority.md) bind tokens to
 one worker and a monotonic service generation, with per-queue permissions and
-pre-commit revocation. Source capability construction and typed application
-dispatch remain separate work. No component exposes
+pre-commit revocation. [Context-bound worker admission](../roadmap/records/contextual-worker-dispatch.md)
+uses the existing captured async frame path to retain compiler-produced handlers
+and their contexts as worker roots. Source capability construction and composite
+queue transport remain separate work. No component exposes
 a source task API or a crawler; the typed service adapter and invocation authority
 remain separate integration work.
 

@@ -42,6 +42,7 @@ void tcp_server_contracts(void);
 void task_contracts(void);
 void worker_execution_contracts(void);
 void task_artifact(const char *path);
+void worker_dispatch_artifact(const char *path);
 void resumable_artifact(const char *path, size_t budget);
 
 /* Persist an opt-in checkpoint so timeout reporting survives child termination. */
@@ -1721,6 +1722,10 @@ void state_cell_contracts(void);
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "worker-dispatch")) {
+        worker_dispatch_artifact(argv[2]);
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "worker-execution")) {
         worker_execution_contracts();
         puts("native worker execution contracts: ok");

@@ -1,0 +1,178 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "decode.h"
+#include "verify.h"
+#include "worker_service.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static char *params[] = {"context", "fail"};
+static Instruction code[] = {{.op = OP_LOAD, .name = "fail"},
+                             {.op = OP_AWAIT_CALL, .name = "async_fake_read", .arity = 1},
+                             {.op = OP_STORE, .name = "data"},
+                             {.op = OP_LOAD, .name = "context"},
+                             {.op = OP_RETURN}};
+static Function functions[] = {
+    {.name = "captured",
+     .is_async = true,
+     .params = params,
+     .param_count = 2,
+     .ins = code,
+     .ins_count = 5},
+    {.name = "ordinary", .params = params, .param_count = 2, .ins = code, .ins_count = 5}};
+static Program program = {.functions = functions, .count = 2};
+
+void worker_callable_contracts(void)
+{
+    VM vm = {.program = &program};
+    Value *context = value_data(V_STR, (const uint8_t *)"retained context", 16);
+    Value *input = value_new(V_BOOL);
+    assert(context && input);
+    input->as.boolean = false;
+    for (size_t mode = 0; mode < 4; mode++) {
+        const char *error;
+        CaptureCheck status;
+        Value *closure = value_closure("captured", &context, 1, &status);
+        assert(closure && status == CAPTURE_ALLOWED);
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+        assert(!vm_worker_group_add_callable(group, closure, &input, 0, UINT64_MAX, &error).slot);
+        assert(!vm_worker_group_add_callable(group, closure, NULL, 1, UINT64_MAX, &error).slot);
+        Value *wrong = value_data(V_STR, (const uint8_t *)"ordinary", 8);
+        Value *arguments[] = {context, input};
+        assert(!vm_worker_group_add_callable(group, wrong, arguments, 2, UINT64_MAX, &error).slot);
+        release(wrong);
+        VMTaskId task = vm_worker_group_add_callable(group, closure, &input, 1,
+                                                     mode == 2 ? 1 : UINT64_MAX, &error);
+        assert(task.slot && !error);
+        release(closure); /* Admission must own the environment, not borrow its shell. */
+        assert(context->refs == 2);
+        assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+        assert(vm_worker_group_pump(group, 0, 100));
+        VMOperationId operation;
+        Value *borrowed;
+        assert(vm_worker_group_pending(group, task, &operation, &borrowed) && borrowed == input);
+        VMWorkerQueueLimits limits = {1, 1, 1, 1};
+        VMWorkerService *service = vm_worker_service_create(&group, 1, 1, &limits, 1);
+        uint8_t grants[] = {VM_SERVICE_RECEIVE};
+        VMServiceInvocation token;
+        assert(vm_worker_service_begin(service, 0, operation, grants, 1, &token));
+        assert(vm_worker_service_invoke_receive(service, token, operation, 0));
+        if (mode == 0) {
+            /* Typed error delivery still resumes the captured async function. */
+            assert(vm_worker_service_close(service, 0));
+            vm_worker_service_poll(service);
+            assert(vm_worker_group_pump(group, 0, 100));
+            assert(vm_worker_group_result(group, task) == context);
+        } else if (mode == 2) {
+            assert(vm_worker_group_pump(group, 1, 100));
+            assert(vm_worker_group_failed(group));
+        } else {
+            if (mode == 3) {
+                assert(vm_worker_service_close(service, 0));
+                vm_worker_service_poll(service); /* Cancellation after completion enqueue. */
+            }
+            vm_worker_group_stop(group);
+        }
+        vm_worker_service_poll(service);
+        assert(!vm_worker_service_invoke_receive(service, token, operation, 0));
+        VMServiceOutcome outcome;
+        assert(vm_worker_service_next(service, &outcome));
+        assert(!vm_worker_service_next(service, &outcome));
+        assert(vm_worker_service_destroy(service));
+        vm_worker_group_destroy(group);
+        assert(context->refs == 1 && input->refs == 1);
+    }
+    /* Named async values use the same checked path without captures. */
+    const char *error;
+    VMTasks *tasks = vm_tasks_create(&vm, 1, 1, &error);
+    Value *name = value_data(V_STR, (const uint8_t *)"captured", 8);
+    Value *arguments[] = {context, input};
+    VMTaskId task =
+        vm_tasks_spawn_callable(tasks, (VMTaskId){0}, name, arguments, 2, UINT64_MAX, &error);
+    assert(task.slot && !error);
+    release(name);
+    assert(vm_tasks_cancel(tasks, task) && vm_tasks_destroy(tasks));
+    assert(context->refs == 1 && input->refs == 1);
+    release(input);
+    release(context);
+}
+
+static Value *field(Value *record, const char *name)
+{
+    assert(record && record->kind == V_RECORD);
+    for (size_t i = 0; i < record->as.named.count; i++) {
+        if (!strcmp(record->as.named.names[i], name)) {
+            return record->as.named.values[i];
+        }
+    }
+    assert(false);
+    return NULL;
+}
+
+static void text_is(Value *value, const char *text)
+{
+    assert(value && value->kind == V_STR && value->as.bytes.length == strlen(text));
+    assert(!memcmp(value->as.bytes.data, text, strlen(text)));
+}
+
+void worker_dispatch_artifact(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    assert(file && !fseek(file, 0, SEEK_END));
+    long length = ftell(file);
+    assert(length > 0 && length < 1048576 && !fseek(file, 0, SEEK_SET));
+    uint8_t *bytes = malloc((size_t)length);
+    assert(bytes && fread(bytes, 1, (size_t)length, file) == (size_t)length && !fclose(file));
+    Program loaded = {0};
+    const char *error;
+    assert(decode(bytes, (size_t)length, &loaded, &error) && verify(&loaded, &error));
+    free(bytes);
+    VM vm = {.program = &loaded};
+    /* Module numbering is compiler-owned; this fixture has one jobs factory. */
+    Function *factory = NULL;
+    for (size_t i = 0; i < loaded.count; i++) {
+        const char *name = loaded.functions[i].name;
+        size_t size = strlen(name);
+        if (size >= 5 && !strcmp(name + size - 5, "_jobs")) {
+            assert(!factory);
+            factory = &loaded.functions[i];
+        }
+    }
+    assert(factory);
+    Value *jobs = execute(&vm, factory, NULL);
+    assert(jobs && !vm.error && jobs->kind == V_ARRAY && jobs->as.sequence.count == 2);
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+    VMTaskId tasks[2];
+    for (size_t i = 0; i < 2; i++) {
+        assert(jobs->as.sequence.items[i]->kind == V_CLOSURE);
+        tasks[i] = vm_worker_group_add_callable(group, jobs->as.sequence.items[i], NULL, 0,
+                                                UINT64_MAX, &error);
+        assert(tasks[i].slot && !error && vm_worker_group_expect_completion(group, tasks[i]));
+        assert(vm_worker_group_status(group, tasks[i]) == TASK_READY);
+    }
+    release(jobs); /* Includes Route callbacks and both differently typed contexts. */
+    assert(vm_worker_group_start(group));
+    size_t turns = 0;
+    while (!vm_worker_group_done(group)) {
+        assert(++turns < 10000 && vm_worker_group_pump(group, 0, 1));
+    }
+    assert(!vm_worker_group_failed(group));
+    const char *keys[] = {"food", "drinks:tea"}, *kinds[] = {"catalogue", "product"};
+    for (size_t i = 0; i < 2; i++) {
+        Value *result = vm_worker_group_result(group, tasks[i]);
+        assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, "Ok") &&
+               result->as.named.count == 1);
+        Value *item = result->as.named.values[0];
+        text_is(field(item, "kind"), kinds[i]);
+        text_is(field(item, "key"), keys[i]);
+        VMWorkerOutcome outcome;
+        assert(vm_worker_group_next(group, &outcome) && outcome.reason == WORKER_EXPECTED);
+    }
+    vm_worker_group_destroy(group);
+    free_program(&loaded);
+    puts("compiled contextual worker dispatch: ok");
+}

@@ -44,6 +44,12 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
  */
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
                         uint64_t deadline, const char **error);
+/* Admit a named/closure async callable from this verified program. Explicit arity
+ * excludes captures. Successful admission retains captures/arguments in the frame;
+ * the caller may release the callable immediately. No capture/State rules change. */
+VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *callable,
+                                 Value **arguments, size_t arity, uint64_t deadline,
+                                 const char **error);
 /* FIFO completions, expired deadlines and nonblocking service polls, then
  * round-robin bytecode dispatch.
  * Zero budget still processes events/deadlines. Time may not move backwards.

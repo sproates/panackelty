@@ -72,6 +72,22 @@ VMTaskId vm_worker_group_add(VMWorkerGroup *group, Function *function, Value **a
     return task;
 }
 
+VMTaskId vm_worker_group_add_callable(VMWorkerGroup *group, Value *callable, Value **arguments,
+                                      size_t arity, uint64_t deadline, const char **error)
+{
+    *error = NULL;
+    if (!group || group->started || group->stopping || group->count == group->capacity) {
+        *error = "worker registration closed";
+        return (VMTaskId){0};
+    }
+    VMTaskId task = vm_tasks_spawn_callable(group->tasks, (VMTaskId){0}, callable, arguments, arity,
+                                            deadline, error);
+    if (task.slot) {
+        group->workers[group->count++].task = task;
+    }
+    return task;
+}
+
 bool vm_worker_group_start(VMWorkerGroup *group)
 {
     if (!group || !group->count || group->started || group->stopping) {

@@ -2,6 +2,12 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The coordinated production batch is in progress on `feature/typed-worker-transport`.
+Its first native component provides owned schema metadata and closed generic handles,
+including bounded validation/comparison, independent retention and allocation rollback.
+It is not wired into the decoder or execution yet. Focused native checks apply during
+development; seed refresh, complete validation and integration remain batch-end gates.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

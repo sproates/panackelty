@@ -1,5 +1,12 @@
 # Next release status
 
+GI#789 production implementation is in progress on `feature/typed-worker-transport`.
+The native schema ownership/closed-handle foundation now has focused tests for
+binder validation, phantom identity, retained budgets, limits and allocation rollback.
+It remains unmerged and is not connected to bytecode decoding, typed execution or
+queue admission. The coordinated batch still requires its final seed/full-validation
+cycle; this checkpoint does not complete production typed transport.
+
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated
 implementation gates. Internal schema handles replace the experiment's forgeable

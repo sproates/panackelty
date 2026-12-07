@@ -185,6 +185,7 @@ belong to `execute.c`. No implementation is included through a header.
 | Component | Files | Responsibility |
 | --- | --- | --- |
 | Program model | `program.h`, `program.c` | Decoded constants, named functions, instructions, cleanup |
+| Schema ownership | `schema.h`, `schema.c` | Bounded record/type-expression metadata, closed generic handles and independently retained budgets; not yet populated by bytecode decoding |
 | Loader | `decode.h`, `decode.c` | Bounded version-9 decoding and format checks |
 | Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity |
 | Values | `value.h`, `value.c` | Tagged values, constructors, equality, reference counting |

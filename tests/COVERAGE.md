@@ -1,5 +1,14 @@
 # Specification coverage
 
+The in-progress native schema module is exercised by `test_modules schemas` and
+`test_faults schemas`, also included in the corresponding default native runs.
+Coverage includes copied metadata ownership, regular declaration recursion, generic
+binder scopes, foreign environments, phantom argument distinctions, closed-handle
+substitution, depth/work limits, exact/exhausted budgets and retained handles after
+Program/host teardown. Allocation injection covers budget, owner and partial handle
+resolution. These checks do not establish bytecode/schema decoding, typed execution,
+guard handling or composite queue coverage; those remain part of the open batch.
+
 The opt-in [worker payload experiment](experiments/worker_payload/README.md) checks
 a snapshot ownership model against real Value release and connects compiler-exported
 record/Str descriptors to saved handlers under a trusted-owner pin. It includes a

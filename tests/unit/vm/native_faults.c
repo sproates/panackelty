@@ -12,6 +12,7 @@
 #include "numeric.h"
 #include "render.h"
 #include "state.h"
+#include "schema.h"
 #include "tasks.h"
 #include "tcp.h"
 #include "tcp_server.h"
@@ -29,6 +30,44 @@ static Value *operand;
 static uint8_t operation;
 static Value *left, *right;
 static size_t sweeps;
+
+static void schema_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(65536);
+    if (!budget) { assert(fault_triggered()); return; }
+    uint32_t binder = 1, argument = 0;
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1}};
+    VMSchemaField field = {"name", 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Item", 0, 0, 1};
+    VMSchemaInput input = {&record, 1, types, 2, &argument, 1, &field, 1, &binder, 1};
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+    if (!owner) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+        return;
+    }
+    assert(status == SCHEMA_OK && vm_schema_budget_used(budget) == vm_schema_owner_charge(owner));
+    VMSchemaHandle *handle = NULL;
+    status = vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &handle);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !handle);
+        assert(vm_schema_budget_used(budget) == vm_schema_owner_charge(owner));
+        vm_schema_owner_release(owner);
+        vm_schema_budget_release(budget);
+        return;
+    }
+    assert(vm_schema_owner_retain(owner));
+    Program program = {.schema_owner = owner};
+    free_program(&program);
+    vm_schema_budget_close(budget);
+    vm_schema_budget_release(budget);
+    assert(!strcmp(vm_schema_record(owner, 0)->name, "Item"));
+    vm_schema_owner_release(owner);
+    assert(vm_schema_handle_target(vm_schema_handle_argument(handle, 0)) == SCHEMA_STR);
+    vm_schema_handle_release(handle);
+}
 static Value *index_fixture;
 static uint8_t argument_count;
 static bool argument_indirect, argument_underflow;
@@ -1523,6 +1562,10 @@ static void worker_source_send_allocations(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
+        sweep("schema ownership", schema_allocations);
+        if (argc == 2) { puts("schema allocation failures: ok"); return 0; }
+    }
     sweep("worker source owner, admission and completion", worker_source_allocations);
     worker_source_send_allocations();
     if (argc == 2 && !strcmp(argv[1], "worker-source")) {

@@ -449,6 +449,17 @@ compilers and require byte-identical artifacts.
 
 ## VM model
 
+The in-progress typed transport branch adds a native schema owner (`schema.c`)
+independent of Program lifetime. It copies bounded record declarations and type
+expressions, validates names, generic arities and binder scopes, and resolves
+internal closed handles under an explicitly supplied environment. Owner and handle
+allocations remain charged until their final references disappear; iterative release
+does not need the original Program. Comparisons distinguish foreign universes and
+phantom arguments and have a separate work bound. The v9 decoder does not populate
+this metadata, and execution does not yet use it for typed values or calls. It is
+the ownership foundation for the coordinated typed-artifact implementation, not
+delivered composite transport or a new bytecode format.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

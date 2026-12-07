@@ -1,0 +1,605 @@
+#include "schema.h"
+
+#include "utf8.h"
+
+#include <stdalign.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct VMSchemaBudget {
+    size_t refs, used, limit;
+    bool closed;
+};
+
+struct VMSchemaOwner {
+    size_t refs, charge;
+    VMSchemaBudget *budget;
+    VMSchemaInput tables;
+};
+
+typedef struct {
+    size_t size, records, types, arguments, fields, binders, text;
+} Layout;
+
+VMSchemaBudget *vm_schema_budget_create(size_t limit)
+{
+    VMSchemaBudget *budget = calloc(1, sizeof(*budget));
+    if (budget) {
+        budget->refs = 1;
+        budget->limit = limit;
+    }
+    return budget;
+}
+
+void vm_schema_budget_close(VMSchemaBudget *budget)
+{
+    if (budget) {
+        budget->closed = true;
+    }
+}
+
+void vm_schema_budget_release(VMSchemaBudget *budget)
+{
+    if (budget && !--budget->refs) {
+        free(budget);
+    }
+}
+
+size_t vm_schema_budget_used(const VMSchemaBudget *budget)
+{
+    return budget ? budget->used : 0;
+}
+
+static bool slice(size_t start, size_t count, size_t total)
+{
+    return start <= total && count <= total - start;
+}
+
+static VMSchemaStatus name_size(const char *name, bool empty, size_t *total)
+{
+    if (!name) {
+        return SCHEMA_INVALID;
+    }
+    size_t length = 0;
+    while (length <= VM_SCHEMA_MAX_NAME && name[length]) {
+        length++;
+    }
+    if (length > VM_SCHEMA_MAX_NAME) {
+        return SCHEMA_LIMIT;
+    }
+    if ((!empty && !length) || !utf8((const uint8_t *)name, length)) {
+        return SCHEMA_INVALID;
+    }
+    if (length + 1 > VM_SCHEMA_MAX_TEXT - *total) {
+        return SCHEMA_LIMIT;
+    }
+    *total += length + 1;
+    return SCHEMA_OK;
+}
+
+static bool same_declaration(const VMSchemaRecord *a, const VMSchemaRecord *b)
+{
+    return a->package == b->package && !strcmp(a->package_name, b->package_name) &&
+           !strcmp(a->package_version, b->package_version) && !strcmp(a->module, b->module) &&
+           !strcmp(a->name, b->name);
+}
+
+static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size)
+{
+    if (!in) {
+        return SCHEMA_INVALID;
+    }
+    if (in->record_count > VM_SCHEMA_MAX_DECLARATIONS || in->type_count > VM_SCHEMA_MAX_TYPES ||
+        in->argument_count > VM_SCHEMA_MAX_ARGUMENTS || in->field_count > VM_SCHEMA_MAX_FIELDS ||
+        in->binder_count > VM_SCHEMA_MAX_BINDERS) {
+        return SCHEMA_LIMIT;
+    }
+    if ((in->record_count && !in->records) || (in->type_count && !in->types) ||
+        (in->argument_count && !in->arguments) || (in->field_count && !in->fields) ||
+        (in->binder_count && !in->binders)) {
+        return SCHEMA_INVALID;
+    }
+    for (size_t i = 0; i < in->binder_count; i++) {
+        if (in->binders[i] > VM_SCHEMA_MAX_ARITY) {
+            return SCHEMA_LIMIT;
+        }
+    }
+    *text_size = 0;
+    for (size_t i = 0; i < in->record_count; i++) {
+        const VMSchemaRecord *record = &in->records[i];
+        if (record->package < SCHEMA_STANDALONE || record->package > SCHEMA_TOOLCHAIN ||
+            record->binder >= in->binder_count ||
+            !slice(record->field_start, record->field_count, in->field_count)) {
+            return SCHEMA_INVALID;
+        }
+        if (record->field_count > VM_SCHEMA_MAX_ARITY) {
+            return SCHEMA_LIMIT;
+        }
+        const char *names[] = {record->package_name, record->package_version, record->module,
+                               record->name};
+        for (size_t j = 0; j < 4; j++) {
+            VMSchemaStatus status =
+                name_size(names[j], j < 2 && record->package != SCHEMA_MANIFEST, text_size);
+            if (status != SCHEMA_OK) {
+                return status;
+            }
+        }
+        if (record->package != SCHEMA_MANIFEST &&
+            (*record->package_name || *record->package_version)) {
+            return SCHEMA_INVALID;
+        }
+        for (size_t j = 0; j < i; j++) {
+            if (same_declaration(record, &in->records[j]) ||
+                record->binder == in->records[j].binder) {
+                return SCHEMA_INVALID;
+            }
+        }
+    }
+    for (size_t i = 0; i < in->field_count; i++) {
+        VMSchemaStatus status = name_size(in->fields[i].name, false, text_size);
+        if (status != SCHEMA_OK) {
+            return status;
+        }
+        if (in->fields[i].type >= in->type_count) {
+            return SCHEMA_INVALID;
+        }
+    }
+    for (size_t i = 0; i < in->argument_count; i++) {
+        if (in->arguments[i] >= in->type_count) {
+            return SCHEMA_INVALID;
+        }
+    }
+    /* Fixed, bounded validation workspace. Expression edges point backwards;
+     * declaration recursion is represented by nominal targets, not cyclic edges. */
+    uint32_t scopes[VM_SCHEMA_MAX_TYPES];
+    uint8_t depths[VM_SCHEMA_MAX_TYPES];
+    for (size_t i = 0; i < in->type_count; i++) {
+        const VMSchemaType *type = &in->types[i];
+        scopes[i] = VM_SCHEMA_CLOSED;
+        depths[i] = 1;
+        if (type->kind == SCHEMA_PARAMETER) {
+            if (type->binder >= in->binder_count || type->target >= in->binders[type->binder] ||
+                type->argument_start || type->argument_count) {
+                return SCHEMA_INVALID;
+            }
+            scopes[i] = type->binder;
+        } else if (type->kind == SCHEMA_CORE) {
+            if (type->binder != VM_SCHEMA_CLOSED || type->target > SCHEMA_INSTANT ||
+                type->argument_start || type->argument_count) {
+                return SCHEMA_INVALID;
+            }
+        } else if (type->kind == SCHEMA_NOMINAL) {
+            if (type->binder != VM_SCHEMA_CLOSED || type->target >= in->record_count ||
+                !slice(type->argument_start, type->argument_count, in->argument_count) ||
+                type->argument_count != in->binders[in->records[type->target].binder]) {
+                return SCHEMA_INVALID;
+            }
+            for (size_t j = 0; j < type->argument_count; j++) {
+                uint32_t argument = in->arguments[type->argument_start + j];
+                if (argument >= i) {
+                    return SCHEMA_INVALID;
+                }
+                if (depths[argument] >= VM_SCHEMA_MAX_DEPTH) {
+                    return SCHEMA_LIMIT;
+                }
+                if (depths[i] <= depths[argument]) {
+                    depths[i] = depths[argument] + 1;
+                }
+                uint32_t scope = scopes[argument];
+                if (scope != VM_SCHEMA_CLOSED) {
+                    if (scopes[i] != VM_SCHEMA_CLOSED && scopes[i] != scope) {
+                        return SCHEMA_INVALID;
+                    }
+                    scopes[i] = scope;
+                }
+            }
+        } else {
+            return SCHEMA_INVALID;
+        }
+    }
+    for (size_t i = 0; i < in->record_count; i++) {
+        const VMSchemaRecord *record = &in->records[i];
+        for (size_t j = 0; j < record->field_count; j++) {
+            const VMSchemaField *field = &in->fields[record->field_start + j];
+            uint32_t scope = scopes[field->type];
+            if (scope != VM_SCHEMA_CLOSED && scope != record->binder) {
+                return SCHEMA_INVALID;
+            }
+            for (size_t k = 0; k < j; k++) {
+                if (!strcmp(field->name, in->fields[record->field_start + k].name)) {
+                    return SCHEMA_INVALID;
+                }
+            }
+        }
+    }
+    return SCHEMA_OK;
+}
+
+static bool area(Layout *layout, size_t count, size_t item, size_t alignment, size_t *offset)
+{
+    size_t padding = (alignment - layout->size % alignment) % alignment;
+    if (padding > SIZE_MAX - layout->size) {
+        return false;
+    }
+    size_t start = layout->size + padding;
+    if (count > (SIZE_MAX - start) / item) {
+        return false;
+    }
+    *offset = start;
+    layout->size = start + count * item;
+    return true;
+}
+
+static char *copy_name(char **cursor, const char *name)
+{
+    size_t size = strlen(name) + 1;
+    char *result = *cursor;
+    memcpy(result, name, size);
+    *cursor += size;
+    return result;
+}
+
+VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInput *input,
+                                      VMSchemaStatus *status)
+{
+    if (!status) {
+        return NULL;
+    }
+    *status = SCHEMA_INVALID;
+    if (!budget) {
+        return NULL;
+    }
+    if (budget->closed) {
+        *status = SCHEMA_CLOSED;
+        return NULL;
+    }
+    size_t text_size;
+    *status = validate(input, &text_size);
+    if (*status != SCHEMA_OK) {
+        return NULL;
+    }
+    Layout layout = {.size = sizeof(VMSchemaOwner)};
+    if (!area(&layout, input->record_count, sizeof(VMSchemaRecord), alignof(VMSchemaRecord),
+              &layout.records) ||
+        !area(&layout, input->type_count, sizeof(VMSchemaType), alignof(VMSchemaType),
+              &layout.types) ||
+        !area(&layout, input->argument_count, sizeof(uint32_t), alignof(uint32_t),
+              &layout.arguments) ||
+        !area(&layout, input->field_count, sizeof(VMSchemaField), alignof(VMSchemaField),
+              &layout.fields) ||
+        !area(&layout, input->binder_count, sizeof(uint32_t), alignof(uint32_t), &layout.binders) ||
+        !area(&layout, text_size, 1, 1, &layout.text) || budget->refs == SIZE_MAX ||
+        layout.size > budget->limit - budget->used) {
+        *status = SCHEMA_LIMIT;
+        return NULL;
+    }
+    VMSchemaOwner *owner = malloc(layout.size);
+    if (!owner) {
+        *status = SCHEMA_NO_MEMORY;
+        return NULL;
+    }
+    uint8_t *bytes = (uint8_t *)owner;
+    *owner = (VMSchemaOwner){.refs = 1, .charge = layout.size, .budget = budget, .tables = *input};
+    VMSchemaRecord *records = (VMSchemaRecord *)(bytes + layout.records);
+    VMSchemaField *fields = (VMSchemaField *)(bytes + layout.fields);
+    owner->tables.records = records;
+    owner->tables.fields = fields;
+    owner->tables.types = (VMSchemaType *)(bytes + layout.types);
+    owner->tables.arguments = (uint32_t *)(bytes + layout.arguments);
+    owner->tables.binders = (uint32_t *)(bytes + layout.binders);
+    if (input->type_count) {
+        memcpy(bytes + layout.types, input->types, input->type_count * sizeof(VMSchemaType));
+    }
+    if (input->argument_count) {
+        memcpy(bytes + layout.arguments, input->arguments,
+               input->argument_count * sizeof(uint32_t));
+    }
+    if (input->binder_count) {
+        memcpy(bytes + layout.binders, input->binders, input->binder_count * sizeof(uint32_t));
+    }
+    char *text = (char *)(bytes + layout.text);
+    for (size_t i = 0; i < input->record_count; i++) {
+        records[i] = input->records[i];
+        records[i].package_name = copy_name(&text, input->records[i].package_name);
+        records[i].package_version = copy_name(&text, input->records[i].package_version);
+        records[i].module = copy_name(&text, input->records[i].module);
+        records[i].name = copy_name(&text, input->records[i].name);
+    }
+    for (size_t i = 0; i < input->field_count; i++) {
+        fields[i] = input->fields[i];
+        fields[i].name = copy_name(&text, input->fields[i].name);
+    }
+    budget->used += layout.size;
+    budget->refs++;
+    return owner;
+}
+
+bool vm_schema_owner_retain(VMSchemaOwner *owner)
+{
+    if (!owner || owner->refs == SIZE_MAX) {
+        return false;
+    }
+    owner->refs++;
+    return true;
+}
+
+void vm_schema_owner_release(VMSchemaOwner *owner)
+{
+    if (!owner || --owner->refs) {
+        return;
+    }
+    VMSchemaBudget *budget = owner->budget;
+    budget->used -= owner->charge;
+    free(owner);
+    vm_schema_budget_release(budget);
+}
+
+size_t vm_schema_owner_charge(const VMSchemaOwner *owner)
+{
+    return owner ? owner->charge : 0;
+}
+
+const VMSchemaRecord *vm_schema_record(const VMSchemaOwner *owner, size_t index)
+{
+    return owner && index < owner->tables.record_count ? &owner->tables.records[index] : NULL;
+}
+
+const VMSchemaType *vm_schema_type(const VMSchemaOwner *owner, size_t index)
+{
+    return owner && index < owner->tables.type_count ? &owner->tables.types[index] : NULL;
+}
+
+const VMSchemaField *vm_schema_field(const VMSchemaOwner *owner, size_t index)
+{
+    return owner && index < owner->tables.field_count ? &owner->tables.fields[index] : NULL;
+}
+
+bool vm_schema_argument(const VMSchemaOwner *owner, size_t index, uint32_t *type)
+{
+    if (!owner || !type || index >= owner->tables.argument_count) {
+        return false;
+    }
+    *type = owner->tables.arguments[index];
+    return true;
+}
+
+struct VMSchemaHandle {
+    size_t refs, charge, count, depth;
+    VMSchemaOwner *owner;
+    VMSchemaTypeKind kind;
+    uint32_t target;
+    struct VMSchemaHandle *release_next;
+    struct VMSchemaHandle *arguments[];
+};
+
+bool vm_schema_handle_retain(VMSchemaHandle *handle)
+{
+    if (!handle || handle->refs == SIZE_MAX) {
+        return false;
+    }
+    handle->refs++;
+    return true;
+}
+
+void vm_schema_handle_release(VMSchemaHandle *handle)
+{
+    if (!handle || --handle->refs) {
+        return;
+    }
+    handle->release_next = NULL;
+    while (handle) {
+        VMSchemaHandle *next = handle->release_next;
+        for (size_t i = 0; i < handle->count; i++) {
+            VMSchemaHandle *child = handle->arguments[i];
+            if (!--child->refs) {
+                child->release_next = next;
+                next = child;
+            }
+        }
+        VMSchemaOwner *owner = handle->owner;
+        owner->budget->used -= handle->charge;
+        free(handle);
+        vm_schema_owner_release(owner);
+        handle = next;
+    }
+}
+
+static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, uint32_t target,
+                                 VMSchemaHandle *const *arguments, size_t count,
+                                 VMSchemaHandle **out)
+{
+    size_t depth = 1;
+    for (size_t i = 0; i < count; i++) {
+        if (arguments[i]->depth >= VM_SCHEMA_MAX_DEPTH) {
+            return SCHEMA_LIMIT;
+        }
+        if (depth <= arguments[i]->depth) {
+            depth = arguments[i]->depth + 1;
+        }
+    }
+    size_t charge = sizeof(VMSchemaHandle) + count * sizeof(VMSchemaHandle *);
+    VMSchemaBudget *budget = owner->budget;
+    if (budget->closed) {
+        return SCHEMA_CLOSED;
+    }
+    if (charge > budget->limit - budget->used || owner->refs == SIZE_MAX) {
+        return SCHEMA_LIMIT;
+    }
+    VMSchemaHandle *handle = malloc(charge);
+    if (!handle) {
+        return SCHEMA_NO_MEMORY;
+    }
+    *handle = (VMSchemaHandle){.refs = 1,
+                               .charge = charge,
+                               .depth = depth,
+                               .owner = owner,
+                               .kind = kind,
+                               .target = target};
+    owner->refs++;
+    budget->used += charge;
+    for (size_t i = 0; i < count; i++) {
+        if (!vm_schema_handle_retain(arguments[i])) {
+            vm_schema_handle_release(handle);
+            return SCHEMA_LIMIT;
+        }
+        handle->arguments[handle->count++] = arguments[i];
+    }
+    *out = handle;
+    return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,
+                                 VMSchemaHandle *const *arguments, size_t count,
+                                 VMSchemaHandle **out)
+{
+    if (!out) {
+        return SCHEMA_INVALID;
+    }
+    *out = NULL;
+    if (!owner || expression >= owner->tables.type_count || (count && !arguments)) {
+        return SCHEMA_INVALID;
+    }
+    if (owner->budget->closed) {
+        return SCHEMA_CLOSED;
+    }
+    if (binder == VM_SCHEMA_CLOSED) {
+        if (count) {
+            return SCHEMA_INVALID;
+        }
+    } else if (binder >= owner->tables.binder_count || count != owner->tables.binders[binder]) {
+        return SCHEMA_INVALID;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (!arguments[i] || arguments[i]->owner != owner) {
+            return SCHEMA_INVALID;
+        }
+    }
+    bool needed[VM_SCHEMA_MAX_TYPES] = {false};
+    VMSchemaHandle *resolved[VM_SCHEMA_MAX_TYPES] = {NULL};
+    needed[expression] = true;
+    for (size_t end = (size_t)expression + 1; end > 0; end--) {
+        size_t i = end - 1;
+        if (!needed[i]) {
+            continue;
+        }
+        const VMSchemaType *type = &owner->tables.types[i];
+        for (size_t j = 0; j < type->argument_count; j++) {
+            needed[owner->tables.arguments[type->argument_start + j]] = true;
+        }
+    }
+    VMSchemaStatus status = SCHEMA_OK;
+    for (size_t i = 0; i <= expression; i++) {
+        if (!needed[i]) {
+            continue;
+        }
+        const VMSchemaType *type = &owner->tables.types[i];
+        if (type->kind == SCHEMA_PARAMETER) {
+            if (type->binder != binder || type->target >= count) {
+                status = SCHEMA_INVALID;
+                break;
+            }
+            if (!vm_schema_handle_retain(arguments[type->target])) {
+                status = SCHEMA_LIMIT;
+                break;
+            }
+            resolved[i] = arguments[type->target];
+        } else {
+            VMSchemaHandle *children[VM_SCHEMA_MAX_ARITY];
+            for (size_t j = 0; j < type->argument_count; j++) {
+                children[j] = resolved[owner->tables.arguments[type->argument_start + j]];
+            }
+            status = new_handle(owner, type->kind, type->target, children, type->argument_count,
+                                &resolved[i]);
+            if (status != SCHEMA_OK) {
+                break;
+            }
+        }
+    }
+    if (status == SCHEMA_OK) {
+        *out = resolved[expression];
+        resolved[expression] = NULL;
+    }
+    for (size_t i = 0; i <= expression; i++) {
+        vm_schema_handle_release(resolved[i]);
+    }
+    return status;
+}
+
+VMSchemaOwner *vm_schema_handle_owner(const VMSchemaHandle *handle)
+{
+    return handle ? handle->owner : NULL;
+}
+
+VMSchemaTypeKind vm_schema_handle_kind(const VMSchemaHandle *handle)
+{
+    return handle ? handle->kind : SCHEMA_PARAMETER; /* Closed handles never have this kind. */
+}
+
+uint32_t vm_schema_handle_target(const VMSchemaHandle *handle)
+{
+    return handle ? handle->target : UINT32_MAX;
+}
+
+size_t vm_schema_handle_arity(const VMSchemaHandle *handle)
+{
+    return handle ? handle->count : 0;
+}
+
+VMSchemaHandle *vm_schema_handle_argument(const VMSchemaHandle *handle, size_t index)
+{
+    return handle && index < handle->count ? handle->arguments[index] : NULL;
+}
+
+VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchemaHandle *right,
+                                      bool *equal)
+{
+    if (!equal) {
+        return SCHEMA_INVALID;
+    }
+    *equal = false;
+    if (!left || !right) {
+        return SCHEMA_INVALID;
+    }
+
+    typedef struct {
+        const VMSchemaHandle *left, *right;
+    } Pair;
+
+    Pair pairs[VM_SCHEMA_MAX_TYPES];
+    size_t count = 1, work = 0;
+    pairs[0] = (Pair){left, right};
+    for (size_t i = 0; i < count; i++) {
+        const VMSchemaHandle *a = pairs[i].left, *b = pairs[i].right;
+        if (a == b) {
+            continue;
+        }
+        if (a->owner != b->owner || a->kind != b->kind || a->target != b->target ||
+            a->count != b->count) {
+            return SCHEMA_OK;
+        }
+        for (size_t j = 0; j < a->count; j++) {
+            const VMSchemaHandle *x = a->arguments[j], *y = b->arguments[j];
+            if (x == y) {
+                continue;
+            }
+            bool seen = false;
+            for (size_t k = 0; k < count; k++) {
+                if (++work > VM_SCHEMA_MAX_COMPARE_WORK) {
+                    return SCHEMA_LIMIT;
+                }
+                if (pairs[k].left == x && pairs[k].right == y) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                if (count == VM_SCHEMA_MAX_TYPES) {
+                    return SCHEMA_LIMIT;
+                }
+                pairs[count++] = (Pair){x, y};
+            }
+        }
+    }
+    *equal = true;
+    return SCHEMA_OK;
+}

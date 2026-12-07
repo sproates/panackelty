@@ -51,6 +51,9 @@ typedef struct Function {
 typedef struct {
     size_t count;
     Function *functions;
+    /* Independently retained metadata; current v9 decoding leaves this NULL.
+     * A future typed decoder transfers one owner reference to the Program. */
+    struct VMSchemaOwner *schema_owner;
     /* Verification proves immutable function names are in canonical order. */
     bool verified_function_order;
     bool resolved_calls; /* Published only after successful verification. */

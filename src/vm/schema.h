@@ -1,0 +1,132 @@
+#ifndef PANACKELTY_SCHEMA_H
+#define PANACKELTY_SCHEMA_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* Internal native schema metadata. This is not a wire format or source API.
+ * All operations use the owning VM/service thread. Native inputs must supply
+ * valid readable arrays and NUL-terminated strings; validation is not a C memory
+ * safety boundary. Owners copy every input and expose only borrowed const data. */
+typedef struct VMSchemaBudget VMSchemaBudget;
+typedef struct VMSchemaOwner VMSchemaOwner;
+typedef struct VMSchemaHandle VMSchemaHandle;
+
+enum {
+    VM_SCHEMA_MAX_DECLARATIONS = 256,
+    VM_SCHEMA_MAX_TYPES = 4096,
+    VM_SCHEMA_MAX_ARGUMENTS = 16384,
+    VM_SCHEMA_MAX_FIELDS = 4096,
+    VM_SCHEMA_MAX_BINDERS = 1024,
+    VM_SCHEMA_MAX_ARITY = 64,
+    VM_SCHEMA_MAX_DEPTH = 32,
+    VM_SCHEMA_MAX_NAME = 1024,
+    VM_SCHEMA_MAX_TEXT = 65536,
+    VM_SCHEMA_MAX_COMPARE_WORK = 65536
+};
+
+#define VM_SCHEMA_CLOSED UINT32_MAX
+
+typedef enum {
+    SCHEMA_OK,
+    SCHEMA_INVALID,
+    SCHEMA_LIMIT,
+    SCHEMA_CLOSED,
+    SCHEMA_NO_MEMORY
+} VMSchemaStatus;
+
+typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
+
+typedef enum { SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER } VMSchemaTypeKind;
+
+typedef enum {
+    SCHEMA_NAT,
+    SCHEMA_INT,
+    SCHEMA_DEC,
+    SCHEMA_RAT,
+    SCHEMA_BOOL,
+    SCHEMA_STR,
+    SCHEMA_BYTES,
+    SCHEMA_PATH,
+    SCHEMA_UNIT,
+    SCHEMA_DURATION,
+    SCHEMA_INSTANT
+} VMSchemaCore;
+
+/* Core target is a VMSchemaCore; nominal target is a declaration index;
+ * parameter target is an index in binder. Only parameters may name a binder.
+ * Nominal argument references must precede this expression in the type table.
+ * This bounds expression traversal without prohibiting recursive declarations. */
+typedef struct {
+    VMSchemaTypeKind kind;
+    uint32_t target, binder, argument_start, argument_count;
+} VMSchemaType;
+
+typedef struct {
+    const char *name;
+    uint32_t type;
+} VMSchemaField;
+
+typedef struct {
+    VMSchemaPackage package;
+    const char *package_name, *package_version, *module, *name;
+    uint32_t binder, field_start, field_count;
+} VMSchemaRecord;
+
+typedef struct {
+    const VMSchemaRecord *records;
+    size_t record_count;
+    const VMSchemaType *types;
+    size_t type_count;
+    const uint32_t *arguments;
+    size_t argument_count;
+    const VMSchemaField *fields;
+    size_t field_count;
+    const uint32_t *binders; /* Ordered generic arities, including zero. */
+    size_t binder_count;
+} VMSchemaInput;
+
+/* One fixed-size budget controller, retained by every live schema owner.
+ * used counts the exact requested owner allocation sizes, including all names,
+ * arrays and alignment padding. The controller itself is fixed host overhead.
+ * Closing rejects new owners while preserving existing owners and charges. */
+VMSchemaBudget *vm_schema_budget_create(size_t limit);
+void vm_schema_budget_close(VMSchemaBudget *budget);
+void vm_schema_budget_release(VMSchemaBudget *budget);
+size_t vm_schema_budget_used(const VMSchemaBudget *budget);
+
+/* Validate declaration identity, expression shape/arity/binders, record field
+ * scopes, UTF-8, depth and limits. This does not establish data eligibility,
+ * runtime value validity, function contracts or guard obligations. */
+VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInput *input,
+                                      VMSchemaStatus *status);
+bool vm_schema_owner_retain(VMSchemaOwner *owner);
+void vm_schema_owner_release(VMSchemaOwner *owner);
+size_t vm_schema_owner_charge(const VMSchemaOwner *owner);
+const VMSchemaRecord *vm_schema_record(const VMSchemaOwner *owner, size_t index);
+const VMSchemaType *vm_schema_type(const VMSchemaOwner *owner, size_t index);
+const VMSchemaField *vm_schema_field(const VMSchemaOwner *owner, size_t index);
+bool vm_schema_argument(const VMSchemaOwner *owner, size_t index, uint32_t *type);
+
+/* Resolve an expression into a closed internal type handle. A hidden environment
+ * belongs to one binder and this owner; foreign handles or missing arguments
+ * reject. Handles retain their owner and children, including after Program and
+ * host-budget release. Instantiations are charged to the same closed budget.
+ * There is no cache: separately resolved equivalent handles need not be pointer
+ * identical. Failure releases all partial instantiations and leaves out NULL. */
+VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,
+                                 VMSchemaHandle *const *arguments, size_t count,
+                                 VMSchemaHandle **out);
+bool vm_schema_handle_retain(VMSchemaHandle *handle);
+void vm_schema_handle_release(VMSchemaHandle *handle);
+VMSchemaOwner *vm_schema_handle_owner(const VMSchemaHandle *handle);
+VMSchemaTypeKind vm_schema_handle_kind(const VMSchemaHandle *handle);
+uint32_t vm_schema_handle_target(const VMSchemaHandle *handle);
+size_t vm_schema_handle_arity(const VMSchemaHandle *handle);
+VMSchemaHandle *vm_schema_handle_argument(const VMSchemaHandle *handle, size_t index);
+/* Bounded structural comparison, scoped to this artifact universe. */
+VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchemaHandle *right,
+                                      bool *equal);
+
+#endif

@@ -1,0 +1,391 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "schema.h"
+#include "program.h"
+
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+  char box_name[8];
+  VMSchemaRecord records[2];
+  VMSchemaType types[5];
+  VMSchemaField fields[2];
+  uint32_t arguments[2], binders[2];
+  VMSchemaInput input;
+} Fixture;
+
+static void fixture(Fixture *f) {
+  memset(f, 0, sizeof(*f));
+  strcpy(f->box_name, "Box");
+  f->records[0] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main.panack",
+                                   f->box_name,       0,  0,  1};
+  f->records[1] = (VMSchemaRecord){
+      SCHEMA_STANDALONE, "", "", "main.panack", "Node", 1, 1, 1};
+  f->types[0] = (VMSchemaType){SCHEMA_PARAMETER, 0, 0, 0, 0};
+  f->types[1] = (VMSchemaType){SCHEMA_PARAMETER, 0, 1, 0, 0};
+  f->types[2] = (VMSchemaType){SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 1};
+  f->types[3] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+  f->types[4] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1};
+  f->fields[0] = (VMSchemaField){"value", 0};
+  f->fields[1] = (VMSchemaField){"next", 2};
+  f->arguments[0] = 1;
+  f->arguments[1] = 3;
+  f->binders[0] = f->binders[1] = 1;
+  f->input = (VMSchemaInput){f->records, 2, f->types,   5, f->arguments, 2,
+                             f->fields,  2, f->binders, 2};
+}
+static void rejected(VMSchemaBudget *budget, const VMSchemaInput *input,
+                     VMSchemaStatus expected) {
+  size_t before = vm_schema_budget_used(budget);
+  VMSchemaStatus status = SCHEMA_OK;
+  assert(!vm_schema_owner_create(budget, input, &status));
+  assert(status == expected && vm_schema_budget_used(budget) == before);
+}
+static void lifetime_and_budget(void) {
+  Fixture f;
+  fixture(&f);
+  VMSchemaStatus status;
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &f.input, &status);
+  assert(owner && status == SCHEMA_OK);
+  size_t charge = vm_schema_owner_charge(owner);
+  assert(charge > sizeof(f.types) + sizeof(f.records) &&
+         vm_schema_budget_used(budget) == charge);
+  VMSchemaOwner *second = vm_schema_owner_create(budget, &f.input, &status);
+  assert(second && second != owner &&
+         vm_schema_budget_used(budget) == charge * 2);
+  vm_schema_owner_release(second);
+  assert(vm_schema_budget_used(budget) == charge);
+  assert(vm_schema_owner_retain(owner));
+  Program program = {.schema_owner = owner};
+  memset(&f, 0, sizeof(f)); /* All input storage can disappear immediately. */
+  free_program(&program);
+  assert(!program.schema_owner && vm_schema_budget_used(budget) == charge);
+  assert(!strcmp(vm_schema_record(owner, 0)->name, "Box"));
+  assert(!strcmp(vm_schema_field(owner, 0)->name, "value"));
+  assert(vm_schema_type(owner, 2)->target == 1);
+  uint32_t argument;
+  assert(vm_schema_argument(owner, 0, &argument) && argument == 1);
+  assert(!vm_schema_argument(owner, 2, &argument));
+  assert(!vm_schema_argument(owner, 0, NULL));
+  assert(!vm_schema_record(owner, 2) && !vm_schema_field(owner, 2) &&
+         !vm_schema_type(owner, 5));
+  vm_schema_budget_close(budget);
+  fixture(&f);
+  rejected(budget, &f.input, SCHEMA_CLOSED);
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+
+  budget = vm_schema_budget_create(charge - 1);
+  assert(budget);
+  rejected(budget, &f.input, SCHEMA_LIMIT);
+  vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge);
+  assert(budget);
+  owner = vm_schema_owner_create(budget, &f.input, &status);
+  assert(owner && vm_schema_budget_used(budget) == charge);
+  assert(vm_schema_owner_retain(owner));
+  program.schema_owner = owner;
+  free_program(&program);
+  rejected(budget, &f.input, SCHEMA_LIMIT); /* Retired owner blocks reload. */
+  vm_schema_owner_release(owner);
+  owner = vm_schema_owner_create(budget, &f.input, &status);
+  assert(owner);
+  vm_schema_budget_close(budget);
+  vm_schema_budget_release(
+      budget); /* Host teardown before last schema alias. */
+  assert(!strcmp(vm_schema_record(owner, 1)->name, "Node"));
+  vm_schema_owner_release(owner);
+}
+static void invalid_tables(void) {
+  Fixture f;
+  fixture(&f);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  rejected(budget, NULL, SCHEMA_INVALID);
+  f.input.types = NULL;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.input.type_count = SIZE_MAX;
+  rejected(budget, &f.input, SCHEMA_LIMIT);
+  fixture(&f);
+  f.records[1].name = "Box";
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.records[1].binder = 0;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.records[0].package_name = "forged";
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.records[0].package = SCHEMA_MANIFEST;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.records[0].module = "\xff";
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.records[0].field_start = UINT32_MAX;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.fields[1].type = 0; /* Foreign binder hidden inside a field. */
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.fields[1] = f.fields[0];
+  f.records[0].field_count = 2;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.fields[0].type = 99;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.types[0].target = 1;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.types[0].binder = 99;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.types[3].target = UINT32_MAX;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.types[3].binder = 0;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.types[2].argument_count = 0;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.arguments[0] = 2; /* Expression cycle, not declaration recursion. */
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.arguments[0] = 4; /* Forward reference. */
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.binders[0] = VM_SCHEMA_MAX_ARITY + 1;
+  rejected(budget, &f.input, SCHEMA_LIMIT);
+  vm_schema_budget_release(budget);
+}
+static void depth_and_names(void) {
+  uint32_t arity = 1, arguments[VM_SCHEMA_MAX_DEPTH];
+  VMSchemaType types[VM_SCHEMA_MAX_DEPTH + 1];
+  types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+  for (size_t i = 1; i <= VM_SCHEMA_MAX_DEPTH; i++) {
+    arguments[i - 1] = (uint32_t)(i - 1);
+    types[i] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED,
+                              (uint32_t)(i - 1), 1};
+  }
+  VMSchemaRecord record = {SCHEMA_MANIFEST, "package", "1", "main.panack",
+                           "Box",           0,         0,   0};
+  VMSchemaInput input = {&record,   1,
+                         types,     VM_SCHEMA_MAX_DEPTH,
+                         arguments, VM_SCHEMA_MAX_DEPTH - 1,
+                         NULL,      0,
+                         &arity,    1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  VMSchemaStatus status;
+  assert(budget);
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+  assert(owner && status == SCHEMA_OK);
+  vm_schema_owner_release(owner);
+  input.type_count++;
+  input.argument_count++;
+  rejected(budget, &input, SCHEMA_LIMIT);
+  input.type_count--;
+  input.argument_count--;
+  char name[VM_SCHEMA_MAX_NAME + 2];
+  memset(name, 'a', sizeof(name));
+  name[sizeof(name) - 1] = 0;
+  record.name = name;
+  rejected(budget, &input, SCHEMA_LIMIT);
+  name[VM_SCHEMA_MAX_NAME] = 0;
+  owner = vm_schema_owner_create(budget, &input, &status);
+  assert(owner);
+  vm_schema_owner_release(owner);
+  vm_schema_budget_release(budget);
+}
+static void closed_handles(void) {
+  Fixture f;
+  fixture(&f);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  VMSchemaStatus status;
+  assert(budget);
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &f.input, &status);
+  VMSchemaOwner *foreign = vm_schema_owner_create(budget, &f.input, &status);
+  assert(owner && foreign);
+  size_t before = vm_schema_budget_used(budget);
+  VMSchemaHandle *text = NULL, *box = NULL, *again = NULL, *other = NULL;
+  assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &text) ==
+         SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &box) ==
+         SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &again) ==
+         SCHEMA_OK);
+  assert(box != again && vm_schema_handle_owner(box) == owner);
+  assert(vm_schema_handle_kind(box) == SCHEMA_NOMINAL &&
+         vm_schema_handle_target(box) == 0);
+  assert(vm_schema_handle_arity(box) == 1 &&
+         !vm_schema_handle_argument(box, 1));
+  bool equal;
+  assert(vm_schema_handle_equal(box, again, &equal) == SCHEMA_OK && equal);
+  assert(vm_schema_handle_equal(text, vm_schema_handle_argument(box, 0),
+                                &equal) == SCHEMA_OK &&
+         equal);
+  assert(vm_schema_handle_equal(text, box, &equal) == SCHEMA_OK && !equal);
+  assert(vm_schema_resolve(foreign, 3, VM_SCHEMA_CLOSED, NULL, 0, &other) ==
+         SCHEMA_OK);
+  assert(vm_schema_handle_equal(text, other, &equal) == SCHEMA_OK && !equal);
+  VMSchemaHandle *result = NULL;
+  size_t used = vm_schema_budget_used(budget);
+  assert(vm_schema_resolve(owner, 0, 0, &other, 1, &result) == SCHEMA_INVALID &&
+         !result);
+  assert(vm_schema_resolve(owner, 0, 1, &text, 1, &result) == SCHEMA_INVALID &&
+         !result);
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &result) ==
+             SCHEMA_INVALID &&
+         !result);
+  assert(vm_schema_budget_used(budget) == used);
+  assert(vm_schema_resolve(owner, 0, 0, &text, 1, &result) == SCHEMA_OK &&
+         result == text);
+  vm_schema_handle_release(result);
+  /* Substitute a closed nested argument; the resulting graph retains it. */
+  assert(vm_schema_resolve(owner, 2, 1, &box, 1, &result) == SCHEMA_OK);
+  assert(vm_schema_handle_target(result) == 1 &&
+         vm_schema_handle_argument(result, 0) == box);
+  vm_schema_handle_release(box);
+  vm_schema_handle_release(again);
+  vm_schema_handle_release(other);
+  vm_schema_handle_release(text);
+  vm_schema_owner_release(foreign);
+  Program program = {.schema_owner = owner};
+  free_program(&program);
+  assert(!strcmp(vm_schema_record(vm_schema_handle_owner(result), 1)->name,
+                 "Node"));
+  vm_schema_budget_close(budget);
+  VMSchemaHandle *rejected = NULL;
+  assert(vm_schema_resolve(vm_schema_handle_owner(result), 3, VM_SCHEMA_CLOSED,
+                           NULL, 0, &rejected) == SCHEMA_CLOSED);
+  vm_schema_handle_release(result);
+  assert(before > 0 && !vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+}
+static void instantiation_depth_and_budget(void) {
+  Fixture f;
+  fixture(&f);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &f.input, &status);
+  assert(budget && owner);
+  size_t owner_charge = vm_schema_owner_charge(owner);
+  VMSchemaHandle *handle = NULL, *next = NULL;
+  assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &handle) ==
+         SCHEMA_OK);
+  size_t scalar_charge = vm_schema_budget_used(budget) - owner_charge;
+  for (size_t depth = 1; depth < VM_SCHEMA_MAX_DEPTH; depth++) {
+    assert(vm_schema_resolve(owner, 2, 1, &handle, 1, &next) == SCHEMA_OK);
+    vm_schema_handle_release(handle);
+    handle = next;
+  }
+  size_t used = vm_schema_budget_used(budget);
+  assert(vm_schema_resolve(owner, 2, 1, &handle, 1, &next) == SCHEMA_LIMIT &&
+         !next);
+  assert(vm_schema_budget_used(budget) == used);
+  vm_schema_handle_release(handle);
+  assert(vm_schema_budget_used(budget) == owner_charge);
+  vm_schema_owner_release(owner);
+  vm_schema_budget_release(budget);
+
+  budget = vm_schema_budget_create(owner_charge + scalar_charge);
+  owner = vm_schema_owner_create(budget, &f.input, &status);
+  assert(owner);
+  /* A scalar fits exactly, but the enclosing Box fails after partial work. */
+  assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &handle) ==
+             SCHEMA_LIMIT &&
+         !handle);
+  assert(vm_schema_budget_used(budget) == owner_charge);
+  assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &handle) ==
+         SCHEMA_OK);
+  vm_schema_owner_release(owner);
+  vm_schema_budget_release(budget);
+  assert(vm_schema_handle_target(handle) == SCHEMA_STR);
+  vm_schema_handle_release(handle);
+}
+
+static void phantom_identity_and_comparison_work(void) {
+  uint32_t arity = 1, arguments[] = {0, 1};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack",
+                           "Catalogue",       0,  0,  1};
+  VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                          {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+                          {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+                          {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1},
+                          {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1}};
+  VMSchemaField field = {"name", 2};
+  VMSchemaInput input = {&record, 1,      types, 5,      arguments,
+                         2,       &field, 1,     &arity, 1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+  VMSchemaHandle *nat = NULL, *integer = NULL;
+  assert(owner && vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0,
+                                    &nat) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &integer) ==
+         SCHEMA_OK);
+  bool equal;
+  assert(vm_schema_handle_equal(nat, integer, &equal) == SCHEMA_OK && !equal);
+  vm_schema_handle_release(nat);
+  vm_schema_handle_release(integer);
+  vm_schema_owner_release(owner);
+
+  /* Many distinct but equivalent leaves exercise the comparison work cap,
+   * independently of its depth and queue-size bounds. */
+  enum { LEAVES = 512, GROUPS = 8, WIDTH = 64, ROOT = LEAVES + GROUPS };
+  VMSchemaType wide_types[ROOT + 1];
+  uint32_t wide_arguments[LEAVES + WIDTH];
+  arity = WIDTH;
+  record.field_count = 0;
+  for (size_t i = 0; i < LEAVES; i++) {
+    wide_types[i] =
+        (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+    wide_arguments[i] = (uint32_t)i;
+  }
+  for (size_t i = 0; i < GROUPS; i++)
+    wide_types[LEAVES + i] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED,
+                                            (uint32_t)(i * WIDTH), WIDTH};
+  for (size_t i = 0; i < WIDTH; i++)
+    wide_arguments[LEAVES + i] = (uint32_t)(LEAVES + i % GROUPS);
+  wide_types[ROOT] =
+      (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, LEAVES, WIDTH};
+  input = (VMSchemaInput){
+      &record,        1,    wide_types, ROOT + 1, wide_arguments,
+      LEAVES + WIDTH, NULL, 0,          &arity,   1};
+  owner = vm_schema_owner_create(budget, &input, &status);
+  assert(owner);
+  assert(vm_schema_resolve(owner, ROOT, VM_SCHEMA_CLOSED, NULL, 0, &nat) ==
+         SCHEMA_OK);
+  assert(vm_schema_resolve(owner, ROOT, VM_SCHEMA_CLOSED, NULL, 0, &integer) ==
+         SCHEMA_OK);
+  assert(vm_schema_handle_equal(nat, integer, &equal) == SCHEMA_LIMIT &&
+         !equal);
+  assert(vm_schema_handle_equal(nat, nat, &equal) == SCHEMA_OK && equal);
+  vm_schema_handle_release(nat);
+  vm_schema_handle_release(integer);
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+}
+
+void schema_contracts(void) {
+  phantom_identity_and_comparison_work();
+  closed_handles();
+  instantiation_depth_and_budget();
+  lifetime_and_budget();
+  invalid_tables();
+  depth_and_names();
+  assert(!vm_schema_owner_retain(NULL));
+  vm_schema_owner_release(NULL);
+  vm_schema_budget_close(NULL);
+  vm_schema_budget_release(NULL);
+  assert(!vm_schema_budget_used(NULL) && !vm_schema_owner_charge(NULL));
+}

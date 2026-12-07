@@ -1,4 +1,5 @@
 #include "program.h"
+#include "schema.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +32,7 @@ void free_program(Program *p)
         free(f->ins);
     }
     free(p->functions);
+    vm_schema_owner_release(p->schema_owner);
     memset(p, 0, sizeof(*p));
 }
 

@@ -4,16 +4,20 @@ record Product { name: Box[Str] }
 record Chain { next: Chain }
 record Nest[T] { next: Nest[[T]] }
 
-pure payload_catalogue(value: Catalogue): Catalogue { value }
-pure payload_product(value: Product): Product { value }
+record CatalogueHandled { tag: Str, payload: Catalogue }
+record ProductHandled { tag: Str, payload: Product }
+pure payload_catalogue(value: Catalogue): CatalogueHandled { CatalogueHandled("catalogue-handler", value) }
+pure payload_product(value: Product): ProductHandled { ProductHandled("product-handler", value) }
 pure payload_nested(value: Box[Box[Str]]): Box[Box[Str]] { value }
 pure payload_recursive(value: Chain): Chain { value }
 pure payload_expanding(value: Nest[Str]): Nest[Str] { value }
 pure payload_callable(value: PureFn[Str, Str]): PureFn[Str, Str] { value }
+pure make_catalogue(): Catalogue { Catalogue(Box("catalogue")) }
+pure make_product(): Product { Product(Box("product")) }
 
 main(): Void {
   catalogue = payload_catalogue(Catalogue(Box("catalogue")))
   product = payload_product(Product(Box("product")))
-  print(catalogue.name.value)
-  print(product.name.value)
+  print(catalogue.payload.name.value)
+  print(product.payload.name.value)
 }

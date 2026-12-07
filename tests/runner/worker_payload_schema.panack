@@ -1,12 +1,89 @@
 import stdlib/host as host
-import project/src/compiler/loader::{load_project}
+import project/src/compiler/loader::{load_project, loaded_package_binding_graph}
+import project/src/compiler/module_emission::{module_emission_symbol, ModuleBindingGraph, ModuleIdentity}
+import project/src/bytecode/codec::{encode_u32, encode_text}
+import stdlib/bytes as byte_buffer
 import project/src/compiler/module_signatures::{
-  ModuleSignature, SignatureType, substitute_signature_type,
+  ModuleSignature, SignatureType, substitute_signature_type, SignatureEffect.SignaturePure,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole
 }
-import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleRecord}
+import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction, DeclarationIdentity,
+  ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
+  ModulePackageIdentity.ToolchainModulePackage}
+
+pure identity_bytes(type: SignatureType, depth: Nat): Result[Bytes, Str] {
+  if depth == 0 { return Error("identity depth limit") }
+  next_depth = if depth > 0 { depth - 1 } else { 0 }
+  base <- match type.identity {
+    SignatureCore(name) => Ok(byte_buffer.empty().push(0).join(encode_text(name))),
+    SignatureNominal(identity) => {
+      package = match identity.module.package {
+        StandaloneModulePackage() => byte_buffer.empty().push(0),
+        ManifestModulePackage(name, version) => byte_buffer.empty().push(1).join(encode_text(name)).join(encode_text(version)),
+        ToolchainModulePackage() => byte_buffer.empty().push(2)
+      }
+      Ok(byte_buffer.empty().push(1).join(package).join(encode_text(identity.module.path)).join(encode_text(identity.name)))
+    },
+    SignatureParameter(owner, index) => Error("unbound parameter"),
+    SignatureCallable(effect) => Error("callable payload"),
+    SignatureHole(owner, path, index) => Error("unresolved type")
+  }
+  mut result = base.join(encode_u32(type.arguments.len()))
+  for argument in type.arguments {
+    nested <- identity_bytes(argument, next_depth)
+    result = result.join(nested)
+    if result.length() > 4096 { return Error("identity byte limit") }
+  }
+  Ok(result)
+}
+
+pure descriptor(type: SignatureType, signatures: [ModuleSignature], graph: ModuleBindingGraph,
+    entry: ModuleIdentity, depth: Nat): Result[Bytes, Str] {
+  if depth == 0 { return Error("descriptor depth limit") }
+  next_depth = if depth > 0 { depth - 1 } else { 0 }
+  identity <- identity_bytes(type, 32)
+  prefix = encode_u32(identity.length()).join(identity)
+  match type.identity {
+    SignatureCore(name) => if name == "Str" && type.arguments.len() == 0 {
+      Ok(prefix.join(byte_buffer.empty().push(0)))
+    } else { Error("unsupported core descriptor") },
+    SignatureNominal(nominal) => {
+      mut selected: Option[ModuleSignature] = None()
+      for signature in signatures {
+        if signature.binding.identity == nominal { selected = Some(signature) }
+      }
+      signature = match selected { Some(value) => value, None() => { return Error("missing declaration") } }
+      if signature.binding.kind != ModuleRecord() || signature.parameters.len() != type.arguments.len() {
+        return Error("unsupported nominal descriptor")
+      }
+      mut result = prefix.join(byte_buffer.empty().push(1)).join(encode_text(module_emission_symbol(graph, entry, nominal)))
+        .join(encode_u32(signature.slots.len()))
+      for slot in signature.slots {
+        concrete <- substitute_signature_type(slot.type, nominal, type.arguments)
+        nested <- descriptor(concrete, signatures, graph, entry, next_depth)
+        result = result.join(encode_text(slot.name)).join(nested)
+        if result.length() > 65536 { return Error("descriptor byte limit") }
+      }
+      Ok(result)
+    },
+    SignatureParameter(owner, index) => Error("unbound parameter"),
+    SignatureCallable(effect) => Error("callable payload"),
+    SignatureHole(owner, path, index) => Error("unresolved type")
+  }
+}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    output = output + alphabet.slice(byte.divide(16), byte.divide(16) + 1) +
+      alphabet.slice(byte % 16, byte % 16 + 1)
+  }
+  output
+}
 
 // Worker-payload experiment: checked compiler metadata, not a serialized ABI.
 // Refinements are unsupported; changing instantiations have a fixed depth bound.
@@ -65,11 +142,65 @@ pure describe(type: SignatureType, signatures: [ModuleSignature],
   }
 }
 
+pure binding_signature(signatures: [ModuleSignature], entry: ModuleIdentity, name: Str): Result[ModuleSignature, Str] {
+  mut matches: [ModuleSignature] = []
+  for signature in signatures {
+    if signature.binding.identity.module == entry && signature.binding.identity.name == name {
+      matches = matches.append(signature)
+    }
+  }
+  if matches.len() != 1 { return Error("expected exactly one binding declaration: " + name) }
+  signature = matches[0]
+  if signature.binding.kind != ModuleFunction() || signature.effect != Some(SignaturePure()) ||
+      signature.parameters.len() != 0 { return Error("binding requires a concrete pure function: " + name) }
+  Ok(signature)
+}
+
 main(): Void {
   args = host.arguments()
-  if args.len() != 1 { host.exit(2) }
+  if args.len() != 1 && args.len() != 2 { host.exit(2) }
+  if args.len() == 2 && args[1] != "export" && args[1] != "identities" { return host.exit(2) }
+  if args.len() == 2 && args[1] == "identities" {
+    for package in [StandaloneModulePackage(), ToolchainModulePackage(),
+        ManifestModulePackage("sample", "1"), ManifestModulePackage("sample", "2"),
+        ManifestModulePackage("other", "1")] {
+      type = SignatureType(SignatureNominal(DeclarationIdentity(ModuleIdentity(package, "main.panack"), "Context")), [])
+      bytes <- identity_bytes(type, 32) or problem { print(problem); return host.exit(4) }
+      print(hex(bytes))
+    }
+    return host.exit(0)
+  }
   project = load_project(args[0])
   if project.diagnostics.len() != 0 { print("fixture rejected"); host.exit(3) }
+  if args.len() == 2 {
+    context = match project.preparation { Some(value) => value, None() => { return host.exit(3) } }
+    graph = loaded_package_binding_graph(project.modules, context.project_root, context.stdlib_root,
+      context.package_confined, context.package_root_identity, context.dependencies)
+    mut entries: [Bytes] = []
+    for wanted in ["payload_catalogue", "payload_product"] {
+      signature <- binding_signature(project.module_signatures, context.entry, wanted) or problem {
+        print(problem); return host.exit(5)
+      }
+      factory_name = if wanted == "payload_catalogue" { "make_catalogue" } else { "make_product" }
+      factory <- binding_signature(project.module_signatures, context.entry, factory_name) or problem {
+        print(problem); return host.exit(5)
+      }
+      if signature.slots.len() != 2 || factory.slots.len() != 1 {
+        print("binding arity mismatch"); return host.exit(5)
+      }
+      if factory.slots[0].type != signature.slots[0].type {
+        print("factory result does not match handler input"); return host.exit(5)
+      }
+      data <- descriptor(signature.slots[0].type, project.module_signatures, graph, context.entry, 16) or problem {
+        print(problem); return host.exit(4)
+      }
+      entries = entries.append(encode_text(module_emission_symbol(graph, context.entry, signature.binding.identity))
+        .join(encode_text(module_emission_symbol(graph, context.entry, factory.binding.identity))).join(data))
+    }
+    mut output = encode_u32(entries.len())
+    for entry in entries { output = output.join(entry) }
+    return print(hex(output))
+  }
   for signature in project.module_signatures {
     name = signature.binding.identity.name
     if name == "payload_catalogue" || name == "payload_product" ||

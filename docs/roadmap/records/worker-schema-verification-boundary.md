@@ -5,6 +5,9 @@ This develops the [composite payload contract](composite-worker-payload-contract
 using the [executable prototype](../../../tests/experiments/worker_payload/README.md).
 It recommends a production boundary; it does not implement a bytecode change or
 select a public concurrency API.
+The [typed artifact execution contract](typed-artifact-execution-contract.md)
+develops the resulting compiler, verifier and runtime obligations into a proposed
+coordinated implementation batch.
 
 ## Recommendation and evidence
 

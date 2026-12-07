@@ -7,6 +7,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Composite worker payload contract](records/composite-worker-payload-contract.md)
 - [Worker schema verification boundary](records/worker-schema-verification-boundary.md)
+- [Typed artifact execution contract](records/typed-artifact-execution-contract.md)
 - [RM#175: Engineering quality follow-up](records/engineering-quality-follow-up.md)
 - [RM#174: Native-interface contracts](records/native-contract-inventory.md)
 - [RM#164: Engineering assurance programme](records/engineering-assurance-programme.md)

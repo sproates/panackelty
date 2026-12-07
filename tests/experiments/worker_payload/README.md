@@ -113,6 +113,39 @@ This preserves existing v9 behaviour; it does not demonstrate runtime type tags 
 typed conversion machinery. The next prototype must accommodate that lawful
 conversion without changing the original alias or weakening unrelated-type rejection.
 
+## Native typed-view representation experiment
+
+`typed_view.h` tests immutable typed views over real VM values. A fixed native
+fixture defines Catalogue[Nat], Catalogue[Int] and Catalogue[Product], all with
+one Str field and no guards. Explicit native construction validates and copies
+the stored data. Its only non-identity conversion is phantom Nat-to-Int widening;
+that creates a new view sharing the existing immutable value. Both views retain
+their original identities and ordinary Value equality remains unchanged.
+
+Admission requires the exact view type and schema-owner identity before copying.
+It rejects an unwidened Nat view at an Int boundary, unrelated phantom arguments,
+and a different universe with identical declarations. Accepted snapshots retain
+the requested identity on their new views. This is a native admission model, not
+a production worker endpoint or an implicit conversion at send.
+
+A separately retained owner stores the complete fixed schema, including its names
+and field tables. A host-owned ledger charges each owner and view allocation;
+payload allocations retain the existing independent snapshot charges. Exact-fit,
+one-byte-short, closed-budget and allocation-failure checks cover setup, conversion
+and rollback of a copied payload when its view cannot be allocated. Simulated
+Program teardown drops the initial owner reference; a surviving view retains the
+schema and its charge, preventing a new schema load from evading the budget.
+The last view releases both ledgers' remaining charges.
+
+These three handwritten identities and their conversion rule are deliberately
+bounded fixture policy. They do not parse arbitrary schemas, run source guards,
+carry hidden generic arguments or specialise source functions. The views are
+native wrappers, not production Value fields, and cannot yet travel through
+ordinary source collections or function calls. Generic construction, assignment,
+argument and return conversion in saved code remain the next compiler-facing gate.
+This experiment supports the feasibility of shared immutable storage with distinct
+typed views; it does not select that representation for production.
+
 ## Limits and next decision
 
 The probes are now connected for an acyclic record/Str subset under the explicit
@@ -137,8 +170,11 @@ probe's reservation and Value constructors, not every VM allocation path.
 The results support keeping snapshot ownership independent of queue lifetime and
 validating node/schema pairs separately from copy identity. Compiler exports can
 drive that validation after source removal, provided their provenance is trusted.
-Next, settle the production metadata trust/verification boundary rather than
-treating an owner pin as type proof. Define guarded types and legacy callable
+The production boundary proposal records the required explicit artifact identities;
+the native view experiment covers a bounded part of their representation and lifetime.
+Next, demonstrate compiler-emitted generic construction and conversions in saved
+execution rather than treating an owner pin or native fixture as type proof.
+Define guarded types and legacy callable
 handling, bind production endpoints and establish the source adapter's input
 ownership before the complete transport batch can be accepted. Choose production
 Value attachment and cache suppression alongside that binding; the external table

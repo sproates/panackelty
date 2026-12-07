@@ -671,7 +671,7 @@ worker-payload-experiment: native $(BUILD_DIR)/experiments/worker-payload
 	@$(PROBE) --compile tests/runner/worker_payload_schema.panack "$(BUILD_DIR)/experiments/worker-payload-schema.bc"
 	@node tests/experiments/worker_payload/run.cjs "$(BUILD_DIR)/experiments/worker-payload-schema.bc" "$(BUILD_DIR)/experiments/worker-payload"
 
-$(BUILD_DIR)/experiments/worker-payload: tests/experiments/worker_payload/probe.c tests/experiments/worker_payload/binding.h src/vm/value.c $(VM_LIBRARY_OBJECTS)
+$(BUILD_DIR)/experiments/worker-payload: tests/experiments/worker_payload/probe.c tests/experiments/worker_payload/binding.h tests/experiments/worker_payload/typed_view.h src/vm/value.c $(VM_LIBRARY_OBJECTS)
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(filter-out $(BUILD_DIR)/vm/value.o,$(VM_LIBRARY_OBJECTS)) -o "$@" $(LDLIBS)
 

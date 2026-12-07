@@ -8,6 +8,9 @@ transparent value behaviour and independently retained schema budgets. It define
 the next coordinated production batch; encoding, version allocation and the proposed
 dual-reader transition still require implementation acceptance. No product change
 or composite source API is delivered by this contract.
+Its reviewed gates include invariant typed State payloads, numeric/key compatibility,
+all-route frame admission and the bootstrap transition; existing untyped v9
+behaviour is not silently redefined.
 
 The [schema verification proposal](docs/roadmap/records/worker-schema-verification-boundary.md)
 recommends explicit artifact schemas and runtime concrete nominal identities.

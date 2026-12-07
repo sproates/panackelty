@@ -62,6 +62,7 @@ The following are semantic operations, not assigned opcode names or wire values.
 | --- | --- | --- |
 | Typed record/variant construction | Valid declaration/type expression, legal constructor, exact field/variant arity and compatible instruction effect. | Resolve the closed schema; validate each stored value and enforce supported guards; publish an immutable typed value only after success. |
 | Typed direct call | Valid function and type-expression references; exact ordinary and generic arities; legal effect edge. | Resolve hidden arguments into a fresh callee environment; validate actual parameter values against instantiated contracts before entering the body. |
+| Any other entry to a typed function | Reject statically identifiable entry paths without a supported contract/environment bridge. | Before creating a typed frame, establish the verified callee, effect, instantiated parameter contracts and complete hidden environment, or reject without entering the body. |
 | Typed return | Return belongs to the enclosing function contract. | Validate the actual result against its instantiated declared type before giving it to the caller. |
 | Explicit conversion | Both type expressions are valid in the current binder; statically decidable incompatible requests reject. | Check the actual source identity, resolve both schemas, establish compatibility and validate any data/refinement obligations; create the target view/value atomically. |
 | Typed field/variant extraction | Valid member/variant reference where statically known. | Preserve the member's instantiated type and relevant schema owners, including when the root is released. |
@@ -105,10 +106,32 @@ an explicit bridge validates its ordinary arguments and supplies a complete lega
 type environment. Received ordinary text never gains callback authority from its
 contents. Closure/task frames and bridge failures need bounded rollback tests.
 
+Apply one typed-frame admission rule to every invocation route, not only the new
+typed-call instruction. The inventory includes ordinary CALL and AWAIT_CALL,
+indirect calls, State transformation callbacks, retained HTTP callbacks, worker/task
+dispatch and native host execution creation. No route may push a typed frame with
+unchecked parameters, a missing environment or caller-selected schema handles.
+Validate retained contracts and environments again as required at invocation;
+registration alone does not prove that later actual arguments are valid.
+
+Prevent callback authority from being recovered through an untyped helper as well.
+For the initial typed eligibility profile, exclude legacy string-to-callable
+resolution throughout the reachable call graph, including helpers whose eventual
+callback target is untyped. Unresolved indirect edges cannot certify that exclusion.
+Permit such mixed paths only after an explicit bridge carries callable authority
+independently of received text and enforces the applicable contract. This is a
+restriction on typed eligibility, not a change to ordinary v9 programs outside it.
+Acceptance must cover received text passed through one or more ordinary helpers,
+every entry route above, missing/foreign hidden environments and wrong actual
+arguments. Include positive ordinary-program cases to detect accidental global
+restrictions on existing callback behaviour.
+
 ## Compatibility, conversion and ordinary operations
 
-Preserve the existing source compatibility relation. Do not introduce arbitrary
-structural casts, new covariance rules or a second type system for worker messages.
+Use the existing source compatibility relation for supported immutable conversions.
+Do not infer safety for mutable aliases from its recursive generic compatibility
+rule. Do not introduce arbitrary structural casts or new covariance rules for
+worker messages; unsupported cases must reject at the typed boundary.
 For the demonstrated phantom Catalogue[Nat] to Catalogue[Int] case, the target view
 may share the immutable Str field and payload; the original Nat view remains intact.
 The reverse conversion and Catalogue[Product] substitution are not implied.
@@ -127,6 +150,50 @@ and widened payloads cannot become unequal solely because transport identities
 differ. Equal keys must hash equally. Field access, matching, persistent updates,
 State retention and closure capture must preserve appropriate member identities;
 transparent access cannot discard a stamp that a later typed send needs.
+
+Preserve the representation-sensitive numeric baseline as well as equality between
+aliases. At the reviewed v9 baseline, widening `Box(1)` from Box[Nat] to Box[Int]
+leaves it equal to the original, but unequal to `Box(-(-1))`. A Map[Nat, Str]
+containing key `1`, widened to Map[Int, Str], finds `1` but not `-(-1)`; inserting
+the latter produces a second entry. Runtime equality distinguishes numeric kinds,
+and hashing includes the kind. A target Int view must therefore not silently
+materialise every retained Nat as a different runtime kind.
+
+Capture these as differential source and saved-artifact cases before changing
+representation. Compare original/widened values, independently constructed Nat/Int
+values, lookup, replacement, insertion, cardinality and iteration. Exercise both
+indexed and uncached map/set paths, with equal keys required to hash equally.
+Numeric normalisation or correction of these existing behaviours requires a
+separate explicit semantic decision and compatibility evidence; it is not an
+incidental part of transport identity or stored-member conversion.
+
+### Mutable State aliases
+
+The reviewed compiler also permits State[Box[Nat]] to widen to State[Box[Int]].
+An update through the Int alias can store Box(-1), after which a read through the
+original Nat alias returns that negative value. This is existing source and saved-v9
+behaviour, not evidence that immutable typed views can make writable covariance
+safe. State's current data-eligibility check is not a cell payload-type contract.
+
+The initial typed boundary must exclude this mutable payload widening. If typed
+State retention is supported, each cell has one invariant closed payload contract
+established at creation, retained independently of Program lifetime. All aliases
+and every update path must respect that contract; a new alias cannot widen it.
+An immutable snapshot read may undergo a supported conversion without changing the
+cell or granting broader write access. State itself remains outside the transferable
+payload whitelist.
+
+Before committing an update, validate the proposed payload against the cell's
+invariant contract, data eligibility and supported refinement obligations. A
+rejection or allocation failure leaves the previous payload, identities and charges
+intact and releases the rejected proposal. No untyped/native callback path may bypass
+the check. Test both aliases and both release orders, reads before/after a rejected
+negative update, successful compatible updates and teardown with retained cells.
+Do not silently repair or redefine untyped v9 State compatibility in this delivery;
+record that behaviour as a separate compatibility concern. Typed execution must
+reject the unsound conversion rather than treating the old behaviour as its guarantee.
+
+### General value and guard acceptance
 
 The small experiment checks Catalogue equality only. Its explicit payload unwrap
 is not a general implementation strategy for every Value consumer. Audit those
@@ -180,6 +247,15 @@ a typed identity occurs at a cross-version call or worker boundary. Confirm and
 freeze this dual-reader policy with format vectors before implementation acceptance;
 it is proposed compatibility behaviour, not a claim about today's reader.
 
+Exercise the bootstrap transition explicitly. Run the retained v9 seed on the new
+reader to build a compiler containing the new writer, execute that compiler to
+produce a new-version compiler artifact, then require successive new-version
+self-builds to reach the canonical byte-identical fixed point. Check the paired
+VM/compiler tools at each stage, old-reader rejection of the new format and
+unchanged v9 execution vectors. Keep the prior seed and toolchain available for
+rollback until the transition and fixed point pass; do not infer bootstrap readiness
+from decoder vectors or one successful new-format program.
+
 Implement as one coordinated compiler/artifact/runtime delivery branch, using focused
 checks while the mechanism develops. Do not split production type tags from their
 constructor, extraction, call, equality and lifetime obligations. The acceptance
@@ -188,14 +264,17 @@ sequence is:
 1. Freeze the versioned tables, canonical encodings, numeric resource limits and
    typed eligibility profile; add independent decoder/verifier vectors.
 2. Carry checked generic arguments through production emission into internal frame
-   environments; implement checked construction, calls, returns and conversion.
+   environments; implement checked construction, calls, returns and conversion,
+   including the common entry rule for all invocation routes.
 3. Integrate transparent value/member behaviour and ownership, then bind snapshot
-   admission to the same schemas. Exercise unsupported forms and rollback explicitly.
+   admission to the same schemas. Exercise numeric representation compatibility,
+   invariant typed State updates, unsupported forms and rollback explicitly.
 4. Validate the full promised data whitelist, guards and callable boundaries before
    enabling general composite source transport. Keep broader queue/adapter/sink
    acceptance visible in GI#789; this contract alone does not complete it.
 5. Refresh the seed after product edits settle; run artifact/oracle comparisons,
-   full local validation and applicable hosted acceptance once for the settled batch.
+   the old-seed/new-writer transition and new-version fixed point, full local
+   validation and applicable hosted acceptance once for the settled batch.
 
 Required negative evidence includes fabricated wrapper records, missing/foreign
 hidden arguments, wrong phantom instantiations with equal data, invalid fields under

@@ -6,6 +6,9 @@ implementation gates. Internal schema handles replace the experiment's forgeable
 labels; actual values remain checked at construction, call, return and conversion.
 This is a design proposal. Version/encoding, production behaviour and the proposed
 v9/new-format reader transition remain unimplemented.
+Review requirements now explicitly exclude mutable State payload widening at typed
+boundaries, preserve representation-sensitive numeric/key behaviour, cover every
+typed invocation route and require an old-seed/new-writer bootstrap fixed point.
 
 The [production schema verification proposal](roadmap/records/worker-schema-verification-boundary.md)
 records the next GI#789 boundary: explicit artifact schemas and runtime nominal

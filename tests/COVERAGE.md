@@ -9,6 +9,10 @@ typed endpoint delivery and the full payload whitelist remain outstanding.
 An erasure regression also checks that two valid phantom-type contracts can
 produce identical v9 bytes but different descriptors, documenting the limit of
 recovering source types from saved code alone.
+The same experiment asserts the exact exported generic arguments and preserves a
+legal Nat-to-Int phantom widening baseline with both aliases, ordinary equality
+and source-free factory/handler execution. Runtime typed conversion remains a
+future gate, not existing coverage.
 
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that

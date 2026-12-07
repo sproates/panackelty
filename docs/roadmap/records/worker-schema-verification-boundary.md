@@ -20,8 +20,11 @@ between concrete nominal instantiations, including phantom arguments. Do not
 silently turn send admission into a structural cast of an untagged value.
 
 The prototype currently binds exact bytecode/descriptor pairs selected by a trusted
-native owner. Its exporter checks complete factory/handler signatures; runtime
-checks validate record/Str contents and use distinct tags to establish dispatch.
+native owner. Its exporter checks declaration kind, purity, generic-function
+parameters, arity and exact equality of factory return and handler input types.
+It does not validate the handler result type against an exported output schema.
+Runtime checks validate record/Str contents; native fixture assertions check the
+distinct result-wrapper tags and retained payload aliases used to establish dispatch.
 The owner pin remains a trust assumption, not type proof.
 
 The new erasure regression compiles two honestly checked programs whose factory
@@ -58,7 +61,8 @@ compatibility nor authority.
 Before publishing a binding, reject conflicting declarations, unresolved references,
 wrong generic arities, duplicate fields/variants, unsupported stored kinds and
 invalid function contracts. Check factory output, handler input and queue payload
-identity exactly. Keep generic-function parameters distinct from concrete
+identity exactly at the binding boundary, after any legal source conversion has
+established the declared factory result type. Keep generic-function parameters distinct from concrete
 generic-record arguments. A source caller cannot replace a queue schema or choose
 an independent receive return type.
 
@@ -74,10 +78,35 @@ if needed later, requires an explicit checked import/binding rule.
 
 ## Runtime identity and lifetime
 
-Transferable records and variants need a runtime identity including concrete
-generic arguments. Snapshot copying, shared fields, State retention and ordinary
-immutable aliases must preserve it. Equal stored fields do not make
-Catalogue[Str] and Catalogue[Product] interchangeable.
+Each transport-facing typed value or view needs an identity including concrete
+generic arguments. Snapshot copying and retention must preserve that view's
+identity. Compatible views may share immutable storage; a single permanent
+constructor tag on that storage is not sufficient. Equal stored fields alone
+do not make Catalogue[Str] and Catalogue[Product] interchangeable.
+
+Existing source compatibility permits widening Catalogue[Nat] to Catalogue[Int],
+including phantom arguments. Both aliases remain usable, and ordinary equality
+between them currently returns true. A factory declared to return Catalogue[Int]
+may return its Catalogue[Nat] local. Preserve these behaviours. The new v9 baseline
+regression checks both aliases, their equality and fields, and source-free execution
+of that factory through the existing binding. It does not claim that v9 carries
+separate runtime identities for the aliases.
+
+The compiler must represent a legal conversion at the source assignment, argument
+or return boundary where compatibility is established, before transport admission.
+The converted value/view has the target identity without mutating the original
+alias's identity. The verifier/runtime must validate the conversion against the
+existing compatibility rules, including any stored-data and refinement obligations;
+a source/target label alone is insufficient. Conversion must not introduce new
+casts or infer permission from equal fields.
+
+An immutable typed view or a newly validated value is a representation choice for
+the next prototype. Account for its allocation and retained storage. Do not retag
+shared storage in place or redefine ordinary equality to compare transport tags.
+After conversion, queue admission still requires the exact bound transport type.
+An endpoint expecting Catalogue[Int] cannot itself relabel a Catalogue[Nat] input;
+the lawful conversion must already have occurred. An unrelated Catalogue[Product]
+remains incompatible despite sharing the same stored layout.
 
 Typed construction must validate its concrete schema and stored fields. Untagged
 legacy values cannot acquire identity merely because a send names a schema. An
@@ -98,6 +127,15 @@ Schema ownership must outlive retained values. Prefer an independently retained
 immutable schema owner to borrowed Program pointers in snapshots. Service or
 Program destruction must not leave dangling type references. Preserve the separate
 payload-accounting owner and allocation-free iterative destruction.
+Give retained schema storage an explicit host-owned budget independent of payload
+bytes: count schema owners, nodes, references, generic argument tables, identity and
+field/variant names, allocated capacity and any caches. Deduplicate charges only
+for genuinely shared allocations. Keep traversal workspace separately bounded.
+Charge a schema graph while any typed value/view retains it, even after Program or
+service destruction; releasing those owners must not reset the charge. Bound the
+aggregate of active and retired schema owners so repeated loading cannot evade
+the budget. Test exact-fit and exhausted-budget admission, release ordering, and
+failure of a new schema load while old aliases retain the remaining allowance.
 
 ## Data, guards and callables
 
@@ -125,9 +163,14 @@ reinterpret v9 as carrying stronger contracts or promote the prototype sidecar
 silently into a production API.
 
 The next gate spans compiler export, saved typed construction, generic passage and
-native admission. It must reject a wrong phantom instantiation despite equal stored
-data, retain identity across aliases and demonstrate schema lifetime after Program
-release. Resolve guards and callables before accepting the full whitelist. Then
+native admission. It must demonstrate simultaneous Catalogue[Nat] and legally
+widened Catalogue[Int] aliases, preserve their ordinary equality, and establish
+the target identity at conversion without changing the original. Send each through
+its matching typed boundary and reject unrelated phantom instantiations despite
+equal stored data. Cover assignment, argument and factory-return conversions,
+snapshot identity and bounded schema lifetime after Program release. The existing
+v9 widening regression is a compatibility baseline, not completion of this gate.
+Resolve guards and callables before accepting the full whitelist. Then
 deliver snapshot accounting, adapter ownership, queue integration and typed source
 operations as the agreed coherent batch, with focused development checks and one
 final seed/full-validation cycle.

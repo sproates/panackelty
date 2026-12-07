@@ -5,7 +5,7 @@
 The [schema verification proposal](docs/roadmap/records/worker-schema-verification-boundary.md)
 recommends explicit artifact schemas and runtime concrete nominal identities.
 A regression confirms that distinct checked phantom types can erase to identical
-v9 code. Typed construction and generic passage are the next proof points; no new
+v9 code. Typed construction, legal widening and generic passage are the next proof points; no new
 artifact format or source API is implemented by this proposal.
 
 The [composite payload experiment](tests/experiments/worker_payload/README.md)

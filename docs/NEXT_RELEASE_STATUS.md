@@ -1,5 +1,12 @@
 # Next release status
 
+The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
+now specifies the proposed compiler/verifier/runtime boundary and coordinated
+implementation gates. Internal schema handles replace the experiment's forgeable
+labels; actual values remain checked at construction, call, return and conversion.
+This is a design proposal. Version/encoding, production behaviour and the proposed
+v9/new-format reader transition remain unimplemented.
+
 The [production schema verification proposal](roadmap/records/worker-schema-verification-boundary.md)
 records the next GI#789 boundary: explicit artifact schemas and runtime nominal
 identity, supported by v9 erasure and legal-widening regressions. The production

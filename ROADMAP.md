@@ -2,6 +2,13 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
+proposes internal hidden schema arguments, checked construction/calls/conversion,
+transparent value behaviour and independently retained schema budgets. It defines
+the next coordinated production batch; encoding, version allocation and the proposed
+dual-reader transition still require implementation acceptance. No product change
+or composite source API is delivered by this contract.
+
 The [schema verification proposal](docs/roadmap/records/worker-schema-verification-boundary.md)
 recommends explicit artifact schemas and runtime concrete nominal identities.
 A regression confirms that distinct checked phantom types can erase to identical

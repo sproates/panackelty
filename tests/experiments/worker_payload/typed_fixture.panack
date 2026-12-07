@@ -1,0 +1,23 @@
+record Catalogue[T] { name: Str }
+record Product { name: Str }
+pure make[T](name: Str): Catalogue[T] { { name: name } }
+pure pass[T](value: T): T { value }
+pure inferred[T](value: T): T { pass(value) }
+pure forwarded[T](): Catalogue[T] { pass[Catalogue[T]](inferred(make[T]("catalogue"))) }
+pure make_nat(): Catalogue[Nat] { forwarded[Nat]() }
+pure make_int(): Catalogue[Int] { forwarded[Int]() }
+pure make_product(): Catalogue[Product] { forwarded[Product]() }
+pure via_binding(): Catalogue[Int] {
+  original = make_nat()
+  widened: Catalogue[Int] = original
+  widened
+}
+pure take_int(value: Catalogue[Int]): Catalogue[Int] { value }
+pure via_argument(): Catalogue[Int] { take_int(make_nat()) }
+pure via_return(): Catalogue[Int] { make_nat() }
+pure aliases_equal(): Bool {
+  original = make_nat()
+  widened: Catalogue[Int] = original
+  original == widened
+}
+main(): Void {}

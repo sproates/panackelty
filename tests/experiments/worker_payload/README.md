@@ -141,10 +141,46 @@ These three handwritten identities and their conversion rule are deliberately
 bounded fixture policy. They do not parse arbitrary schemas, run source guards,
 carry hidden generic arguments or specialise source functions. The views are
 native wrappers, not production Value fields, and cannot yet travel through
-ordinary source collections or function calls. Generic construction, assignment,
-argument and return conversion in saved code remain the next compiler-facing gate.
+ordinary source collections or function calls. The following checked-body experiment
+addresses generic construction and conversion separately for a bounded subset.
 This experiment supports the feasibility of shared immutable storage with distinct
 typed views; it does not select that representation for production.
+
+## Checked-body hidden-argument experiment
+
+`tests/runner/worker_typed_lowering.panack` loads the fixture with the real compiler
+frontend and lowers its checked bodies to ordinary v9 instructions. Generic calls
+carry their resolved type arguments as additional runtime parameters, including
+inferred arguments and a nested Catalogue[T] argument. One saved generic factory
+constructs the three phantom instantiations; generic identity functions preserve
+the resulting view. No source text is needed when the native probe executes it.
+
+The experimental view is an ordinary `$Typed` record containing an identity string
+and payload. Checked construction supplies the identity; local binding, argument
+and return widening call an explicit helper that checks Catalogue[Nat] and creates
+a Catalogue[Int] wrapper over the same payload. Catalogue equality compares the
+payloads, preserving equality between the original and widened aliases. The native
+probe checks all six factory paths, hidden parameter arities, identity-function
+alias preservation, unchanged original identity, rejection of a wrong widening
+input, exact native admission and snapshot lifetime after actual Program release.
+
+The lowerer accepts only pure entry-module functions, immutable locals, Str literals,
+the fixed single-Str-field Catalogue constructor, supported generic calls, Catalogue
+equality and the single phantom widening. Other bodies, effects, layouts and
+conversions reject. It substitutes checked call signatures to determine argument
+conversions; optional diagnostic evidence is not required. The fixture's main is
+replaced by an empty entry point; the native harness invokes the saved factories.
+Negative controls distinguish frontend rejection from unsupported lowering forms.
+
+This demonstrates a compiler-facing hidden-argument path, not a production ABI or
+verifier. Ordinary v9 strings and records can be forged. The native owner selects
+this experiment's output, checks the expected fixture identities and explicitly
+constructs native views; it does not recover trustworthy types from arbitrary v9
+artifacts. The same identity strings in another Program confer no compatibility.
+General stored generic fields, collections, callbacks, guards, recursive schemas,
+source endpoints and production equality/key handling remain outside the subset.
+Hidden arguments are now an executable representation option; no production
+specialisation-versus-hidden-arguments choice or bytecode version is selected.
 
 ## Limits and next decision
 
@@ -172,8 +208,10 @@ validating node/schema pairs separately from copy identity. Compiler exports can
 drive that validation after source removal, provided their provenance is trusted.
 The production boundary proposal records the required explicit artifact identities;
 the native view experiment covers a bounded part of their representation and lifetime.
-Next, demonstrate compiler-emitted generic construction and conversions in saved
-execution rather than treating an owner pin or native fixture as type proof.
+The checked-body experiment demonstrates generic construction and conversions in
+saved execution for the fixed phantom subset. Next, connect a versioned artifact
+contract to verifier-enforced construction and conversion rather than treating
+ordinary v9 wrappers or a native fixture as type proof.
 Define guarded types and legacy callable
 handling, bind production endpoints and establish the source adapter's input
 ownership before the complete transport batch can be accepted. Choose production

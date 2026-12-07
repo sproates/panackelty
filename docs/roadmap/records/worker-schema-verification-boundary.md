@@ -196,6 +196,25 @@ Allocation and budget failures leave no published view or leaked payload charge.
 
 This establishes a native representation option, not the complete executable gate
 above. The fixture's hard-coded conversion policy has no stored numeric fields or
-guards. Compiler-emitted construction, generic passage, source conversion sites,
-saved typed execution and arbitrary schema loading remain unimplemented. No
+guards. This native fixture alone does not establish compiler-emitted construction,
+generic passage, source conversion sites, saved typed execution or arbitrary schema loading. No
 production layout, encoding or representation choice follows from this experiment.
+
+## Checked-body execution evidence
+
+A subsequent opt-in lowerer consumes the real frontend's checked bodies and resolved
+generic arguments, then emits hidden runtime type parameters into ordinary v9 code.
+The saved factory constructs Catalogue[Nat], Catalogue[Int] and Catalogue[Product]
+through the same generic body. Explicit and inferred generic identity calls preserve
+the wrapper. Local binding, argument and return widening use an explicit checked
+helper; source Catalogue equality compares payloads. Native admission and retained
+snapshot lifetime are exercised after source removal and Program release.
+
+This resolves the narrow question of whether hidden arguments can carry the erased
+phantom information through saved generic execution. It does not establish trusted
+runtime identity: the experiment uses forgeable ordinary record/string wrappers
+selected by its native owner. It accepts only a fixed pure-function/body/layout
+subset and rejects other forms. General generic storage, guards, collections and
+verifier-enforced construction/conversion remain gates. The next production design
+must make these obligations explicit in a versioned artifact rather than adopting
+the v9 wrapper encoding as an authenticated type system.

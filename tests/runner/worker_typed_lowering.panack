@@ -1,0 +1,222 @@
+// Opt-in checked-body lowering experiment. Hidden type strings are ordinary v9
+// values, not unforgeable identities or a production artifact contract.
+import stdlib/host as host
+import project/src/compiler/loader::{load_project}
+import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyTarget,
+  BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyCheckStatus.BodyIdentityChecked}
+import project/src/compiler/module_signatures::{SignatureType, ModuleSignature, substitute_signature_type,
+  SignatureEffect.SignaturePure, SignatureTypeIdentity.SignatureCore,
+  SignatureTypeIdentity.SignatureNominal, SignatureTypeIdentity.SignatureParameter,
+  SignatureTypeIdentity.SignatureCallable, SignatureTypeIdentity.SignatureHole}
+import project/src/compiler/module_bindings::{DeclarationIdentity, ModuleIdentity,
+  ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction}
+import project/src/compiler/parser::{indexed_program}
+import project/src/compiler/emitter::{Instruction, FunctionCode, BytecodeProgram, emit_expression,
+  Instruction.ConstInstruction, Instruction.LoadInstruction, Instruction.StoreInstruction,
+  Instruction.PopInstruction, Instruction.MakeRecordInstruction, Instruction.FieldGetInstruction,
+  Instruction.CallInstruction, Instruction.ReturnInstruction, Instruction.BinaryInstruction,
+  Instruction.JumpFalseInstruction, Instruction.MatchFailInstruction,
+  ConstantValue.StringConstant, ConstantValue.VoidConstant}
+import project/src/bytecode/codec::{encode_functions, serialize_encoded_functions}
+
+pure constant(text: Str): [Instruction] { [ConstInstruction(StringConstant(text))] }
+pure core(name: Str): SignatureType { SignatureType(SignatureCore(name), []) }
+pure hidden(index: Nat): Str { "$type${index}" }
+pure type_code(type: SignatureType, owner: DeclarationIdentity, parameters: Nat,
+    entry: ModuleIdentity, depth: Nat): Result[[Instruction], Str] {
+  if depth == 0 { return Error("type depth limit") }
+  next_depth = if depth > 0 { depth - 1 } else { 0 }
+  match type.identity {
+    SignatureCore(name) => {
+      if type.arguments.len() != 0 || (name != "Nat" && name != "Int" && name != "Str") {
+        return Error("unsupported core type")
+      }
+      Ok(constant(name))
+    },
+    SignatureParameter(binder, index) => {
+      if binder != owner || index >= parameters || type.arguments.len() != 0 {
+        return Error("unbound hidden argument")
+      }
+      Ok([LoadInstruction(hidden(index))])
+    },
+    SignatureNominal(identity) => {
+      if identity.module != entry { return Error("foreign nominal") }
+      if identity.name == "Product" && type.arguments.len() == 0 { return Ok(constant("Product")) }
+      if identity.name != "Catalogue" || type.arguments.len() != 1 { return Error("unsupported nominal") }
+      argument <- type_code(type.arguments[0], owner, parameters, entry, next_depth)
+      Ok(constant("Catalogue[").concat(argument).append(BinaryInstruction("+"))
+        .concat(constant("]")).append(BinaryInstruction("+")))
+    },
+    SignatureCallable(effect) => Error("callable type"),
+    SignatureHole(binder, path, index) => Error("unresolved type")
+  }
+}
+pure convert(actual: SignatureType, expected: SignatureType, entry: ModuleIdentity): Result[[Instruction], Str] {
+  if actual == expected { return Ok([]) }
+  catalogue = DeclarationIdentity(entry, "Catalogue")
+  nat = SignatureType(SignatureNominal(catalogue), [core("Nat")])
+  integer = SignatureType(SignatureNominal(catalogue), [core("Int")])
+  if actual == nat && expected == integer { Ok([CallInstruction("$widen", 1)]) }
+  else { Error("unsupported conversion") }
+}
+pure signature_for(signatures: [ModuleSignature], identity: DeclarationIdentity): Result[ModuleSignature, Str] {
+  for signature in signatures { if signature.binding.identity == identity { return Ok(signature) } }
+  Error("missing signature")
+}
+pure lower(body: BoundBody, function: BoundFunctionBody, signatures: [ModuleSignature],
+    entry: ModuleIdentity, depth: Nat): Result[[Instruction], Str] {
+  if depth == 0 { return Error("body depth limit") }
+  next_depth = if depth > 0 { depth - 1 } else { 0 }
+  owner = function.signature.binding.identity
+  parameters = function.signature.parameters.len()
+  match body.node {
+    BodyNode.BodyLiteral(value) => {
+      if body.type != Some(core("Str")) { return Error("unsupported literal") }
+      Ok(emit_expression(value, indexed_program([]), 0, 0, false).instructions)
+    },
+    BodyNode.BodyLocalUse(identity, facts) => Ok([LoadInstruction(identity.name)]),
+    BodyNode.BodyBlock(has_tail, span, spans) => {
+      mut output: [Instruction] = []
+      mut index: Nat = 0
+      for child in body.children {
+        code <- lower(child, function, signatures, entry, next_depth)
+        output = output.concat(code)
+        if index + 1 < body.children.len() || !has_tail {
+          binding = match child.node { BodyNode.BodyBinding(local, type, mutable, inferred, evidence) => true,
+            BodyNode.BodyLiteral(value) => false, BodyNode.BodyLocalUse(local, facts) => false,
+            BodyNode.BodyCall(target, types, evidence) => false, BodyNode.BodyBlock(tail, start, origins) => false,
+            BodyNode.BodyInterpolation(parts) => false, BodyNode.BodyFunction(value) => false,
+            BodyNode.BodyAnonymousFunction(value) => false, BodyNode.BodyArray() => false,
+            BodyNode.BodyUnary(op) => false, BodyNode.BodyBinary(op) => false,
+            BodyNode.BodyField(name) => false, BodyNode.BodyIndex() => false, BodyNode.BodyIf(other) => false,
+            BodyNode.BodyMatch(targets, bindings, pattern_spans) => false, BodyNode.BodyAssignment(local, evidence) => false,
+            BodyNode.BodyWhile() => false, BodyNode.BodyFor(local) => false, BodyNode.BodyEmpty() => false }
+          if !binding { output = output.append(PopInstruction()) }
+        }
+        index += 1
+      }
+      if !has_tail { output = output.append(ConstInstruction(VoidConstant())) }
+      Ok(output)
+    },
+    BodyNode.BodyBinding(local, type, mutable, inferred, evidence) => {
+      if mutable || body.children.len() != 1 { return Error("unsupported binding") }
+      expected = match type { Some(value) => value, None() => { return Error("missing local type") } }
+      actual = match body.children[0].type { Some(value) => value, None() => { return Error("missing initializer type") } }
+      code <- lower(body.children[0], function, signatures, entry, next_depth)
+      conversion <- convert(actual, expected, entry)
+      Ok(code.concat(conversion).append(StoreInstruction(local.name)))
+    },
+    BodyNode.BodyCall(target, types, evidence) => match target {
+      BodyCore(name) => Error("unsupported core call: " + name),
+      BodyDeclaration(binding) => {
+        if binding.identity.module != entry { return Error("foreign call") }
+        signature <- signature_for(signatures, binding.identity)
+        mut code: [Instruction] = []
+        if binding.kind == ModuleRecord() {
+          if binding.identity.name != "Catalogue" || signature.slots.len() != 1 ||
+             signature.slots[0].name != "name" || signature.slots[0].type != core("Str") ||
+             body.children.len() != 1 { return Error("unsupported record layout") }
+          type = match body.type { Some(value) => value, None() => { return Error("missing constructor type") } }
+          identity_code <- type_code(type, owner, parameters, entry, 16)
+          code = identity_code
+          field <- lower(body.children[0], function, signatures, entry, next_depth)
+          return Ok(code.concat(field).append(MakeRecordInstruction("Catalogue", ["name"]))
+            .append(MakeRecordInstruction("$Typed", ["identity", "payload"])))
+        }
+        if binding.kind != ModuleFunction() || signature.effect != Some(SignaturePure()) ||
+           types.len() != signature.parameters.len() || signature.slots.len() != body.children.len() + 1 {
+          return Error("unsupported function call")
+        }
+        mut index: Nat = 0
+        for child in body.children {
+          argument <- lower(child, function, signatures, entry, next_depth)
+          actual = match child.type { Some(value) => value, None() => { return Error("missing argument type") } }
+          expected <- substitute_signature_type(signature.slots[index].type, binding.identity, types)
+          conversion <- convert(actual, expected, entry)
+          code = code.concat(argument).concat(conversion)
+          index += 1
+        }
+        for type in types {
+          hidden_code <- type_code(type, owner, parameters, entry, 16)
+          code = code.concat(hidden_code)
+        }
+        Ok(code.append(CallInstruction(binding.identity.name, body.children.len() + types.len())))
+      }
+    },
+    BodyNode.BodyEmpty() => Ok([ConstInstruction(VoidConstant())]),
+    BodyNode.BodyInterpolation(parts) => Error("unsupported interpolation"),
+    BodyNode.BodyFunction(value) => Error("unsupported function value"),
+    BodyNode.BodyAnonymousFunction(value) => Error("unsupported closure"),
+    BodyNode.BodyArray() => Error("unsupported array"),
+    BodyNode.BodyUnary(op) => Error("unsupported unary"),
+    BodyNode.BodyBinary(op) => {
+      if op != "==" || body.children.len() != 2 { return Error("unsupported binary") }
+      mut code: [Instruction] = []
+      for child in body.children {
+        type = match child.type { Some(value) => value, None() => { return Error("missing equality type") } }
+        supported = match type.identity {
+          SignatureNominal(identity) => identity == DeclarationIdentity(entry, "Catalogue"),
+          SignatureCore(name) => false, SignatureParameter(binder, index) => false,
+          SignatureCallable(effect) => false, SignatureHole(binder, path, index) => false
+        }
+        if !supported { return Error("unsupported equality type") }
+        argument <- lower(child, function, signatures, entry, next_depth)
+        code = code.concat(argument).append(FieldGetInstruction("payload"))
+      }
+      Ok(code.append(BinaryInstruction("==")))
+    },
+    BodyNode.BodyField(name) => Error("unsupported field"),
+    BodyNode.BodyIndex() => Error("unsupported index"),
+    BodyNode.BodyIf(other) => Error("unsupported branch"),
+    BodyNode.BodyMatch(targets, bindings, spans) => Error("unsupported match"),
+    BodyNode.BodyAssignment(local, evidence) => Error("unsupported assignment"),
+    BodyNode.BodyWhile() => Error("unsupported loop"),
+    BodyNode.BodyFor(local) => Error("unsupported loop")
+  }
+}
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    output += alphabet.slice(byte.divide(16), byte.divide(16) + 1) + alphabet.slice(byte % 16, byte % 16 + 1)
+  }
+  output
+}
+main(): Void {
+  args = host.arguments()
+  if args.len() != 1 { return host.exit(2) }
+  project = load_project(args[0])
+  if project.diagnostics.len() != 0 || !project.identity_ready { print("fixture rejected"); return host.exit(3) }
+  context = match project.preparation { Some(value) => value, None() => { return host.exit(3) } }
+  mut functions: [FunctionCode] = []
+  for function in project.module_bodies {
+    signature = function.signature
+    if signature.binding.identity.module == context.entry && signature.binding.identity.name != "main" {
+      if function.status != BodyIdentityChecked() || signature.effect != Some(SignaturePure()) {
+        print("unsupported function"); return host.exit(4)
+      }
+      mut parameters: [Str] = []
+      for parameter in function.parameters { parameters = parameters.append(parameter.identity.name) }
+      for index in 0..signature.parameters.len() { parameters = parameters.append(hidden(index)) }
+      code <- lower(function.body, function, project.module_signatures, context.entry, 64) or problem {
+        print(problem); return host.exit(4)
+      }
+      actual = match function.body.type { Some(value) => value, None() => { print("missing return type"); return host.exit(4) } }
+      conversion <- convert(actual, signature.slots[function.parameters.len()].type, context.entry) or problem {
+        print(problem); return host.exit(4)
+      }
+      functions = functions.append(FunctionCode(signature.binding.identity.name, parameters, true, false,
+        code.concat(conversion).append(ReturnInstruction())))
+    }
+  }
+  // The guard rejects a wrong concrete identity before a lawful conversion.
+  functions = functions.append(FunctionCode("$widen", ["value"], true, false, [
+    LoadInstruction("value"), FieldGetInstruction("identity"), ConstInstruction(StringConstant("Catalogue[Nat]")),
+    BinaryInstruction("=="), JumpFalseInstruction(10),
+    ConstInstruction(StringConstant("Catalogue[Int]")), LoadInstruction("value"), FieldGetInstruction("payload"),
+    MakeRecordInstruction("$Typed", ["identity", "payload"]), ReturnInstruction(), MatchFailInstruction()
+  ]))
+  functions = functions.append(FunctionCode("main", [], false, false, [ConstInstruction(VoidConstant()), ReturnInstruction()]))
+  print(hex(serialize_encoded_functions(encode_functions(BytecodeProgram(functions)))))
+}

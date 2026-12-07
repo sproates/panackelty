@@ -5,6 +5,11 @@ records the next GI#789 boundary: explicit artifact schemas and runtime nominal
 identity, supported by v9 erasure and legal-widening regressions. The format,
 generic construction/conversion path and typed source delivery remain unimplemented.
 
+A native typed-view experiment now checks simultaneous phantom Nat/Int identities
+over shared immutable storage, exact admission, copied-view identity, allocation
+rollback and schema-budget retention after simulated Program teardown. This is a
+fixed native fixture, not compiler-emitted generic construction or source transport.
+
 An [opt-in composite payload experiment](../tests/experiments/worker_payload/README.md)
 now connects compiler-exported descriptors to native snapshots and saved handlers
 under a trusted-owner pin. Production schema provenance/verification, typed source

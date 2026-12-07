@@ -13,6 +13,11 @@ The same experiment asserts the exact exported generic arguments and preserves a
 legal Nat-to-Int phantom widening baseline with both aliases, ordinary equality
 and source-free factory/handler execution. Runtime typed conversion remains a
 future gate, not existing coverage.
+The native typed-view fixture separately checks shared-storage widening, exact
+type/universe admission, snapshot identities, schema-owner lifetime and bounded
+metadata allocations, including rollback and reload while retired owners survive.
+It uses three handwritten phantom identities and is not compiler-emitted typed
+conversion coverage.
 
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that

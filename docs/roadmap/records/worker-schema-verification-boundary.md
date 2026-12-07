@@ -183,3 +183,19 @@ valid identity; and endpoint authority/lifetime rejection independent of types.
 No website publication, release allocation or public task/channel API is selected.
 This belongs in reusable runtime infrastructure; crawler routing and extraction
 policy remain consumers above it.
+
+## Native representation evidence
+
+The opt-in experiment now includes immutable typed views over real VM values for
+three handwritten Catalogue instantiations. It checks shared-storage phantom
+Nat-to-Int widening without retagging the original view, unchanged Value equality,
+exact type/universe admission and copied snapshot identities. A separately retained
+fixed schema owner and view allocations remain budgeted after simulated Program
+teardown; exhausted budgets prevent reloading until retained views are released.
+Allocation and budget failures leave no published view or leaked payload charge.
+
+This establishes a native representation option, not the complete executable gate
+above. The fixture's hard-coded conversion policy has no stored numeric fields or
+guards. Compiler-emitted construction, generic passage, source conversion sites,
+saved typed execution and arbitrary schema loading remain unimplemented. No
+production layout, encoding or representation choice follows from this experiment.

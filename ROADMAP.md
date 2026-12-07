@@ -7,6 +7,9 @@ recommends explicit artifact schemas and runtime concrete nominal identities.
 A regression confirms that distinct checked phantom types can erase to identical
 v9 code. Typed construction, legal widening and generic passage are the next proof points; no new
 artifact format or source API is implemented by this proposal.
+The native typed-view experiment demonstrates shared immutable storage with separate
+phantom Nat/Int identities, exact admission and retained schema budgets. Its fixed
+fixture does not yet establish the compiler-facing generic construction/conversion gate.
 
 The [composite payload experiment](tests/experiments/worker_payload/README.md)
 exercises real Value alias lifetimes and checked compiler signatures. Exported

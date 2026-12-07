@@ -6,6 +6,9 @@ record/Str descriptors to saved handlers under a trusted-owner pin. It includes 
 false-metadata control showing that the pin is not type proof. This is not
 default-suite or composite transport coverage; production schema verification,
 typed endpoint delivery and the full payload whitelist remain outstanding.
+An erasure regression also checks that two valid phantom-type contracts can
+produce identical v9 bytes but different descriptors, documenting the limit of
+recovering source types from saved code alone.
 
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that

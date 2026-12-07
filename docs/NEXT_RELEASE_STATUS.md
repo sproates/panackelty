@@ -1,5 +1,10 @@
 # Next release status
 
+The [production schema verification proposal](roadmap/records/worker-schema-verification-boundary.md)
+records the next GI#789 boundary: explicit artifact schemas and runtime nominal
+identity, supported by a v9 phantom-type erasure regression. The format, generic
+construction path and typed source delivery remain unimplemented.
+
 An [opt-in composite payload experiment](../tests/experiments/worker_payload/README.md)
 now connects compiler-exported descriptors to native snapshots and saved handlers
 under a trusted-owner pin. Production schema provenance/verification, typed source

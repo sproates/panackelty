@@ -94,6 +94,14 @@ accepts it. This demonstrates that structural verification and matching bytes do
 not prove metadata describes the source types. The experiment establishes binding
 to trusted-owner-selected bytes, not a production verifier for foreign schemas.
 
+Another regression compiles honestly checked programs with matching factory/handler
+contracts using Catalogue[Str] and Catalogue[Product], where the argument is phantom.
+Their v9 bytes and output are identical, while exported schemas differ. Both run
+through native bindings under their own pins after source removal. V9 bytecode
+cannot uniquely recover that source distinction. The [production boundary proposal](../../../docs/roadmap/records/worker-schema-verification-boundary.md)
+recommends preserving concrete nominal identities explicitly rather than inferring
+them from erased code or stored fields.
+
 ## Limits and next decision
 
 The probes are now connected for an acyclic record/Str subset under the explicit

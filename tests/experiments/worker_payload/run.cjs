@@ -155,8 +155,42 @@ main(): Void {}
     assert.match(run(native, [artifact, descriptorPath, ownerPin(code, bad)], 4), /descriptor/);
   }
   fs.writeFileSync(descriptorPath, descriptor);
+  // Two honestly checked source contracts can erase to identical v9 code.
+  // A verifier cannot recover the missing generic distinction from those bytes.
+  const erasedSource = `record Catalogue[T] { name: Str }
+record Product { name: Str }
+record CatalogueHandled { tag: Str, payload: Catalogue[Str] }
+record ProductHandled { tag: Str, payload: Product }
+pure payload_catalogue(value: Catalogue[Str]): CatalogueHandled { CatalogueHandled("catalogue-handler", value) }
+pure payload_product(value: Product): ProductHandled { ProductHandled("product-handler", value) }
+pure make_catalogue(): Catalogue[Str] { { name: "catalogue" } }
+pure make_product(): Product { Product("product") }
+main(): Void { print(payload_catalogue(make_catalogue()).payload.name) }
+`;
+  const erasedFile = path.join(work, 'erased.panack');
+  const erasedBuilds = [];
+  for (const argument of ['Str', 'Product']) {
+    fs.writeFileSync(erasedFile, erasedSource.replaceAll('Catalogue[Str]', `Catalogue[${argument}]`));
+    const artifactPath = path.join(work, `erased-${argument}.bc`);
+    run('./bin/panack', ['compile', erasedFile, '-o', artifactPath]);
+    const bytes = fs.readFileSync(artifactPath);
+    const exportedHex = run('./panack-vm', ['run', schema, erasedFile, 'export']).trim();
+    assert.match(exportedHex, /^(?:[0-9a-f]{2})+$/);
+    const schemas = Buffer.from(exportedHex, 'hex');
+    const schemaPath = path.join(work, `erased-${argument}.schema`);
+    fs.writeFileSync(schemaPath, schemas);
+    erasedBuilds.push({artifactPath, schemaPath, bytes, schemas});
+  }
+  fs.unlinkSync(erasedFile);
+  assert(erasedBuilds[0].bytes.equals(erasedBuilds[1].bytes), 'phantom arguments erase from v9');
+  assert(!erasedBuilds[0].schemas.equals(erasedBuilds[1].schemas), 'checked descriptors retain phantom arguments');
+  for (const build of erasedBuilds) {
+    assert.equal(run('./panack-vm', ['run', build.artifactPath]), 'catalogue\n');
+    assert.match(run(native, [build.artifactPath, build.schemaPath, ownerPin(build.bytes, build.schemas)]), /bound descriptor/);
+  }
   console.log('compiler metadata: concrete nominal/generic fields, recursion and callable rejection passed; ordinary v9 artifact runs without source');
   console.log('binding: compiler descriptors consumed by native snapshots and saved handlers; stale pins and malformed inputs rejected');
+  console.log('erasure: distinct honestly checked phantom contracts produce identical v9 code and distinct descriptors');
 } finally {
   fs.rmSync(work, {recursive: true, force: true});
 }

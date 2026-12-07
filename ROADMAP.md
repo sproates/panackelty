@@ -2,6 +2,12 @@
 
 ## HTML toolkit supporting runtime: initial implementation
 
+The [schema verification proposal](docs/roadmap/records/worker-schema-verification-boundary.md)
+recommends explicit artifact schemas and runtime concrete nominal identities.
+A regression confirms that distinct checked phantom types can erase to identical
+v9 code. Typed construction and generic passage are the next proof points; no new
+artifact format or source API is implemented by this proposal.
+
 The [composite payload experiment](tests/experiments/worker_payload/README.md)
 exercises real Value alias lifetimes and checked compiler signatures. Exported
 record/Str descriptors now drive native snapshots and saved handlers after source

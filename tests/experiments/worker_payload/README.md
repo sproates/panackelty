@@ -94,6 +94,25 @@ accepts it. This demonstrates that structural verification and matching bytes do
 not prove metadata describes the source types. The experiment establishes binding
 to trusted-owner-selected bytes, not a production verifier for foreign schemas.
 
+Another regression compiles honestly checked programs with matching factory/handler
+contracts using Catalogue[Str] and Catalogue[Product], where the argument is phantom.
+Their v9 bytes and output are identical, while exported schemas differ. Both run
+through native bindings under their own pins after source removal. V9 bytecode
+cannot uniquely recover that source distinction. The [production boundary proposal](../../../docs/roadmap/records/worker-schema-verification-boundary.md)
+recommends preserving concrete nominal identities explicitly rather than inferring
+them from erased code or stored fields.
+The regression also decodes each exported Catalogue identity and asserts its exact
+package, module, declaration and concrete Str or Product argument; an unrelated
+descriptor difference cannot satisfy it.
+
+A widening baseline keeps Catalogue[Nat] and Catalogue[Int] aliases live together,
+checks their existing equality and field access, and executes a factory declared
+to return Catalogue[Int] that returns its Catalogue[Nat] local. Its exported input
+identity is checked as Catalogue[Int], and saved handlers run after source removal.
+This preserves existing v9 behaviour; it does not demonstrate runtime type tags or
+typed conversion machinery. The next prototype must accommodate that lawful
+conversion without changing the original alias or weakening unrelated-type rejection.
+
 ## Limits and next decision
 
 The probes are now connected for an acyclic record/Str subset under the explicit

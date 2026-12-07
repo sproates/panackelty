@@ -22,6 +22,39 @@ function ownerPin(code, descriptor) {
   }
   return digest.digest('hex');
 }
+// Independent assertion reader for the first exported concrete identity.
+// This consumes compiler test output, not production/untrusted descriptors.
+function catalogueIdentity(bytes) {
+  let cursor = 0;
+  const byte = () => { assert(cursor < bytes.length); return bytes[cursor++]; };
+  const count = () => { assert(cursor + 4 <= bytes.length); const n = bytes.readUInt32BE(cursor); cursor += 4; return n; };
+  const text = () => { const n = count(); assert(cursor + n <= bytes.length); const result = new TextDecoder('utf-8', {fatal:true}).decode(bytes.subarray(cursor, cursor + n)); cursor += n; return result; };
+  assert.equal(count(), 2);
+  assert.match(text(), /_payload_catalogue$/);
+  assert.match(text(), /_make_catalogue$/);
+  const size = count(), end = cursor + size;
+  assert(end <= bytes.length);
+  function type(depth) {
+    assert(depth > 0);
+    const tag = byte();
+    let result;
+    if (tag === 0) result = {kind:'core', name:text()};
+    else {
+      assert.equal(tag, 1);
+      const packageTag = byte();
+      assert(packageTag <= 2);
+      const packageIdentity = packageTag === 1 ? {kind:'manifest', name:text(), version:text()} :
+        {kind:packageTag === 0 ? 'standalone' : 'toolchain'};
+      result = {kind:'nominal', package:packageIdentity, path:text(), name:text()};
+    }
+    const length = count(); assert(length <= 32);
+    result.arguments = Array.from({length}, () => type(depth - 1));
+    return result;
+  }
+  const result = type(32);
+  assert.equal(cursor, end);
+  return result;
+}
 try {
   const fixture = path.join(work, 'main.panack');
   fs.copyFileSync(path.join(__dirname, 'fixture.panack'), fixture);
@@ -155,8 +188,77 @@ main(): Void {}
     assert.match(run(native, [artifact, descriptorPath, ownerPin(code, bad)], 4), /descriptor/);
   }
   fs.writeFileSync(descriptorPath, descriptor);
+  // Two honestly checked source contracts can erase to identical v9 code.
+  // A verifier cannot recover the missing generic distinction from those bytes.
+  const erasedSource = `record Catalogue[T] { name: Str }
+record Product { name: Str }
+record CatalogueHandled { tag: Str, payload: Catalogue[Str] }
+record ProductHandled { tag: Str, payload: Product }
+pure payload_catalogue(value: Catalogue[Str]): CatalogueHandled { CatalogueHandled("catalogue-handler", value) }
+pure payload_product(value: Product): ProductHandled { ProductHandled("product-handler", value) }
+pure make_catalogue(): Catalogue[Str] { { name: "catalogue" } }
+pure make_product(): Product { Product("product") }
+main(): Void { print(payload_catalogue(make_catalogue()).payload.name) }
+`;
+  const erasedFile = path.join(work, 'erased.panack');
+  const erasedBuilds = [];
+  for (const argument of ['Str', 'Product']) {
+    fs.writeFileSync(erasedFile, erasedSource.replaceAll('Catalogue[Str]', `Catalogue[${argument}]`));
+    const artifactPath = path.join(work, `erased-${argument}.bc`);
+    run('./bin/panack', ['compile', erasedFile, '-o', artifactPath]);
+    const bytes = fs.readFileSync(artifactPath);
+    const exportedHex = run('./panack-vm', ['run', schema, erasedFile, 'export']).trim();
+    assert.match(exportedHex, /^(?:[0-9a-f]{2})+$/);
+    const schemas = Buffer.from(exportedHex, 'hex');
+    const concreteArgument = argument === 'Str' ? {kind:'core', name:'Str', arguments:[]} :
+      {kind:'nominal', package:{kind:'standalone'}, path:'erased.panack', name:'Product', arguments:[]};
+    assert.deepEqual(catalogueIdentity(schemas), {
+      kind:'nominal', package:{kind:'standalone'}, path:'erased.panack', name:'Catalogue', arguments:[concreteArgument]
+    });
+    const schemaPath = path.join(work, `erased-${argument}.schema`);
+    fs.writeFileSync(schemaPath, schemas);
+    erasedBuilds.push({artifactPath, schemaPath, bytes, schemas});
+  }
+  fs.unlinkSync(erasedFile);
+  assert(erasedBuilds[0].bytes.equals(erasedBuilds[1].bytes), 'phantom arguments erase from v9');
+  assert(!erasedBuilds[0].schemas.equals(erasedBuilds[1].schemas), 'checked descriptors retain phantom arguments');
+  for (const build of erasedBuilds) {
+    assert.equal(run('./panack-vm', ['run', build.artifactPath]), 'catalogue\n');
+    assert.match(run(native, [build.artifactPath, build.schemaPath, ownerPin(build.bytes, build.schemas)]), /bound descriptor/);
+  }
+  // Preserve the existing legal widening and equality baseline. Runtime tags
+  // must accommodate this conversion without changing the original alias.
+  const widenedFile = path.join(work, 'widened.panack');
+  const widenedSource = erasedSource.replaceAll('Catalogue[Str]', 'Catalogue[Int]')
+    .replace('pure make_catalogue(): Catalogue[Int] { { name: "catalogue" } }',
+      'pure make_catalogue(): Catalogue[Int] { original: Catalogue[Nat] = { name: "catalogue" }\n original }')
+    .replace('main(): Void { print(payload_catalogue(make_catalogue()).payload.name) }',
+      `main(): Void {
+  original: Catalogue[Nat] = { name: "catalogue" }
+  widened: Catalogue[Int] = original
+  print(original == widened)
+  print(original.name)
+  print(widened.name)
+  print(payload_catalogue(make_catalogue()).payload.name)
+}`);
+  fs.writeFileSync(widenedFile, widenedSource);
+  const widenedArtifact = path.join(work, 'widened.bc'), widenedSchema = path.join(work, 'widened.schema');
+  run('./bin/panack', ['compile', widenedFile, '-o', widenedArtifact]);
+  const widenedHex = run('./panack-vm', ['run', schema, widenedFile, 'export']).trim();
+  assert.match(widenedHex, /^(?:[0-9a-f]{2})+$/);
+  const widenedBytes = Buffer.from(widenedHex, 'hex');
+  assert.deepEqual(catalogueIdentity(widenedBytes), {
+    kind:'nominal', package:{kind:'standalone'}, path:'widened.panack', name:'Catalogue',
+    arguments:[{kind:'core', name:'Int', arguments:[]}]
+  });
+  fs.writeFileSync(widenedSchema, widenedBytes);
+  fs.unlinkSync(widenedFile);
+  assert.equal(run('./panack-vm', ['run', widenedArtifact]), 'true\ncatalogue\ncatalogue\ncatalogue\n');
+  assert.match(run(native, [widenedArtifact, widenedSchema, ownerPin(fs.readFileSync(widenedArtifact), widenedBytes)]), /bound descriptor/);
   console.log('compiler metadata: concrete nominal/generic fields, recursion and callable rejection passed; ordinary v9 artifact runs without source');
   console.log('binding: compiler descriptors consumed by native snapshots and saved handlers; stale pins and malformed inputs rejected');
+  console.log('erasure: distinct honestly checked phantom contracts produce identical v9 code and distinct descriptors');
+  console.log('widening: Nat-to-Int phantom aliases retain existing equality and source-free factory/handler behaviour');
 } finally {
   fs.rmSync(work, {recursive: true, force: true});
 }

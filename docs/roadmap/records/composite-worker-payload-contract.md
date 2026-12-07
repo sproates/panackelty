@@ -181,6 +181,12 @@ while waiting for space that only those workers can release.
 
 ## Type identity and the source adapter
 
+The [production verification proposal](worker-schema-verification-boundary.md)
+recommends explicit artifact schemas and runtime concrete nominal identities.
+An executable erasure regression shows why v9 code alone cannot recover phantom
+arguments. The representation and compatibility work remain gates; the proposal
+does not change the existing byte-only API.
+
 Data eligibility and queue type identity are separate checks. An admissible
 ProductContext cannot enter a queue declared for CatalogueContext merely because
 both are records. A runtime record name alone does not identify its generic

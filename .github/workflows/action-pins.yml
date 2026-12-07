@@ -15,17 +15,17 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Validate direct pins and maintenance configuration
         run: |
           ruby scripts/check_action_pins.rb
           ruby tests/action_pins.rb
-      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Expected Node 24+');
@@ -35,7 +35,7 @@ jobs:
           mkdir -p pin-payload pin-cache
           printf 'pinned action round trip\n' > pin-payload/expected.txt
           cp pin-payload/expected.txt pin-cache/expected.txt
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pins-v6
           path: pin-payload/expected.txt
@@ -47,7 +47,7 @@ jobs:
           path: pin-payload/expected.txt
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pins-v6
           path: downloaded-v6
@@ -55,13 +55,13 @@ jobs:
         with:
           name: pins-v7
           path: downloaded-v7
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: pin-cache
           key: action-pins-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Remove cached fixture before restore
         run: rm pin-cache/expected.txt
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: pin-cache
           key: action-pins-${{ github.run_id }}-${{ github.run_attempt }}

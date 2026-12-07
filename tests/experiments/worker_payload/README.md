@@ -54,6 +54,13 @@ arguments and complete nominal identity. Identity carries the package-kind tag,
 manifest package name/version where present, module path and declaration name.
 Separate identity fixtures distinguish standalone, toolchain, two package versions
 and another package with the same module/declaration spelling.
+Before export, both factory/handler pairs must exist exactly once as concrete pure
+functions with the required arities. The factory's complete checked return type
+must equal the handler's input type, including unused generic arguments. All pairs
+are validated before any descriptor bytes are printed; the encoded count comes
+from the collected entries. Checked-source negative fixtures exercise missing
+declarations, wrong kinds/effects/arities, generic functions and phantom-argument
+mismatch, with a matching phantom-argument positive control.
 
 `binding.h` decodes that export into the native snapshot schemas. It bounds file
 size, node count, recursion, string lengths and field counts; rejects malformed
@@ -66,14 +73,20 @@ WorkerEndpoints or queue sends.
 The runner deletes the fixture source before the native process loads the bytecode
 and descriptor files. Actual VM execution creates Catalogue and Product values;
 each binding rejects the other context, copies its own context using the exported
-schema, and passes the copy to the saved handler. Charges survive the handler's
-returned alias and clear after release. Execution has a 10,000-instruction bound.
+schema, and passes the copy to the saved handler. Each handler returns a different
+tagged wrapper containing the original snapshot. The native probe checks the
+expected tag and exact alias, making a swapped dispatch observable. Charges survive
+the handler's returned alias and clear after release. Execution has a
+10,000-instruction bound.
 
 The native owner receives an independently retained SHA-256 pin over length-framed
 artifact and descriptor bytes. Stale pins reject changed code, schema or package
 identity before decoding. Pinning malformed inputs still cannot bypass bytecode
 verification or descriptor decoding. This pin is an explicit trust assumption,
 not authentication supplied by the files themselves.
+Negative cases include a decodable v9 program with an invalid stack operation,
+which must reach and fail semantic verification, and malformed UTF-8 in identity
+text that is independent of runtime symbol lookup.
 
 A negative control changes a standalone identity to a coherent but false toolchain
 identity. The old owner pin rejects it, but an owner deliberately pinning the lie

@@ -240,11 +240,13 @@ static int binding_probe(const char *artifact, const char *schema_path,
   }
   Program program = {0};
   const char *error = NULL;
-  if (!decode(code, code_size, &program, &error) || !verify(&program, &error)) {
+  bool decoded = decode(code, code_size, &program, &error);
+  if (!decoded || !verify(&program, &error)) {
     free(code);
     free(bytes);
     free_program(&program);
-    fprintf(stderr, "binding rejected: bytecode\n");
+    fprintf(stderr, "binding rejected: bytecode %s\n",
+            decoded ? "verification" : "decoding");
     return 3;
   }
   free(code);
@@ -294,7 +296,16 @@ static int binding_probe(const char *artifact, const char *schema_path,
     assert(binding_copy(&bindings[i], &program, ledger, inputs[i], &copy) ==
            ACCEPTED);
     Value *result = bounded_call(&vm, bindings[i].handler, &copy);
-    assert(result && value_equal(result, inputs[i]) == VALUE_EQUAL);
+    assert(result && result->kind == V_RECORD && result->as.named.count == 2);
+    assert(!strcmp(result->as.named.names[0], "tag") &&
+           !strcmp(result->as.named.names[1], "payload"));
+    Value *tag = result->as.named.values[0],
+          *payload = result->as.named.values[1];
+    const char *expected = i == 0 ? "catalogue-handler" : "product-handler";
+    assert(tag && tag->kind == V_STR &&
+           tag->as.bytes.length == strlen(expected) &&
+           !memcmp(tag->as.bytes.data, expected, strlen(expected)));
+    assert(payload == copy && value_equal(payload, inputs[i]) == VALUE_EQUAL);
     release(copy);
     assert(ledger->used);
     release(result);

@@ -25,6 +25,41 @@ function ownerPin(code, descriptor) {
 try {
   const fixture = path.join(work, 'main.panack');
   fs.copyFileSync(path.join(__dirname, 'fixture.panack'), fixture);
+  const originalSource = fs.readFileSync(fixture, 'utf8');
+  const declarations = originalSource.slice(0, originalSource.indexOf('main(): Void')) + 'main(): Void {}\n';
+  const exportCases = [
+    ['missing-handler', declarations.replaceAll('payload_product', 'other_product'), /exactly one binding declaration/],
+    ['missing-factory', declarations.replaceAll('make_product', 'other_factory'), /exactly one binding declaration/],
+    ['ordinary-handler', declarations.replace('pure payload_product', 'payload_product'), /concrete pure function/],
+    ['ordinary-factory', declarations.replace('pure make_product', 'make_product'), /concrete pure function/],
+    ['handler-arity', declarations.replace('payload_product(value: Product)', 'payload_product(value: Product, extra: Str)'), /arity mismatch/],
+    ['factory-arity', declarations.replace('make_product()', 'make_product(extra: Str)'), /arity mismatch/],
+    ['generic-function', declarations.replace('payload_product(value:', 'payload_product[T](value:'), /concrete pure function/],
+    ['wrong-kind', declarations.replace(/pure payload_product[^\n]+/, 'record payload_product { name: Str }'), /concrete pure function/],
+    ['phantom-mismatch', `record Catalogue[T] { name: Str }
+record Product { name: Str }
+pure payload_catalogue(value: Catalogue[Str]): Catalogue[Str] { value }
+pure payload_product(value: Product): Product { value }
+pure make_catalogue(): Catalogue[Product] { { name: "catalogue" } }
+pure make_product(): Product { Product("product") }
+main(): Void {}
+`, /factory result does not match handler input/]
+  ];
+  for (const [name, source, expected] of exportCases) {
+    const candidate = path.join(work, name + '.panack');
+    fs.writeFileSync(candidate, source);
+    run('./bin/panack', ['check', candidate]); // Valid source, inconsistent binding contract.
+    const rejection = run('./panack-vm', ['run', schema, candidate, 'export'], 5);
+    assert.match(rejection, expected);
+    assert(!/^(?:[0-9a-f]{2})+$/m.test(rejection), 'rejection emitted no partial descriptor');
+  }
+  const matchingPhantom = path.join(work, 'phantom-match.panack');
+  fs.writeFileSync(matchingPhantom, exportCases.find(([name]) => name === 'phantom-mismatch')[1]
+    .replace('make_catalogue(): Catalogue[Product]', 'make_catalogue(): Catalogue[Str]'));
+  run('./bin/panack', ['check', matchingPhantom]);
+  const matchingExport = run('./panack-vm', ['run', schema, matchingPhantom, 'export']).trim();
+  assert.match(matchingExport, /^(?:[0-9a-f]{2})+$/);
+  assert.equal(Buffer.from(matchingExport, 'hex').readUInt32BE(0), 2);
   const report = run('./panack-vm', ['run', schema, fixture]);
   process.stdout.write(report);
   const roots = new Map(report.trim().split('root\t').filter(Boolean).map(section => {
@@ -95,17 +130,27 @@ try {
   fs.writeFileSync(descriptorPath, descriptor);
   assert.match(run(native, [artifact, descriptorPath, pin], 2), /owner pin/);
   assert.match(run(native, [artifact, descriptorPath, ownerPin(brokenCode, descriptor)], 3), /bytecode/);
+  // Valid v9 encoding, but main pops an empty stack: decoding must succeed and
+  // semantic verification must reject it before descriptor lookup or execution.
+  const invalidProgram = Buffer.concat([Buffer.from('PANACKBC\0'),
+    Buffer.from([0, 9, 0, 1, 0, 4]), Buffer.from('main'),
+    Buffer.from([1, 0, 0, 0, 0, 1, 3])]);
+  fs.writeFileSync(artifact, invalidProgram);
+  assert.match(run(native, [artifact, descriptorPath, ownerPin(invalidProgram, descriptor)], 3), /bytecode verification/);
   fs.writeFileSync(artifact, code);
   // Even explicitly pinned malformed descriptors must fail bounded decoding.
   const badIdentity = Buffer.from(descriptor); badIdentity[at] = 255;
   const hugeIdentity = Buffer.from(descriptor); hugeIdentity.writeUInt32BE(4097, at - 4);
   const badPackage = Buffer.from(descriptor); badPackage[at + 1] = 255;
   const badUtf8 = Buffer.from(descriptor); badUtf8[8] = 255;
+  // Identity module path is decoded structurally but never used for symbol
+  // lookup. Removing UTF-8 validation would therefore accept this mutation.
+  const badIdentityUtf8 = Buffer.from(descriptor); badIdentityUtf8[at + 2 + 4] = 255;
   const missingHandler = Buffer.from(descriptor); missingHandler[8] = 33;
   const badTag = Buffer.from(descriptor); badTag[at + identitySize] = 255;
   for (const bad of [descriptor.subarray(0, descriptor.length - 1),
     Buffer.concat([descriptor, Buffer.from([0])]), Buffer.from([0, 0, 0, 255]),
-    changed, badIdentity, hugeIdentity, badPackage, badUtf8, missingHandler, badTag]) {
+    changed, badIdentity, hugeIdentity, badPackage, badUtf8, badIdentityUtf8, missingHandler, badTag]) {
     fs.writeFileSync(descriptorPath, bad);
     assert.match(run(native, [artifact, descriptorPath, ownerPin(code, bad)], 4), /descriptor/);
   }

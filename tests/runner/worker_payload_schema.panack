@@ -4,12 +4,12 @@ import project/src/compiler/module_emission::{module_emission_symbol, ModuleBind
 import project/src/bytecode/codec::{encode_u32, encode_text}
 import stdlib/bytes as byte_buffer
 import project/src/compiler/module_signatures::{
-  ModuleSignature, SignatureType, substitute_signature_type,
+  ModuleSignature, SignatureType, substitute_signature_type, SignatureEffect.SignaturePure,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole
 }
-import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleRecord, DeclarationIdentity,
+import project/src/compiler/module_bindings::{ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction, DeclarationIdentity,
   ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
   ModulePackageIdentity.ToolchainModulePackage}
 
@@ -142,6 +142,20 @@ pure describe(type: SignatureType, signatures: [ModuleSignature],
   }
 }
 
+pure binding_signature(signatures: [ModuleSignature], entry: ModuleIdentity, name: Str): Result[ModuleSignature, Str] {
+  mut matches: [ModuleSignature] = []
+  for signature in signatures {
+    if signature.binding.identity.module == entry && signature.binding.identity.name == name {
+      matches = matches.append(signature)
+    }
+  }
+  if matches.len() != 1 { return Error("expected exactly one binding declaration: " + name) }
+  signature = matches[0]
+  if signature.binding.kind != ModuleFunction() || signature.effect != Some(SignaturePure()) ||
+      signature.parameters.len() != 0 { return Error("binding requires a concrete pure function: " + name) }
+  Ok(signature)
+}
+
 main(): Void {
   args = host.arguments()
   if args.len() != 1 && args.len() != 2 { host.exit(2) }
@@ -162,26 +176,29 @@ main(): Void {
     context = match project.preparation { Some(value) => value, None() => { return host.exit(3) } }
     graph = loaded_package_binding_graph(project.modules, context.project_root, context.stdlib_root,
       context.package_confined, context.package_root_identity, context.dependencies)
-    mut output = encode_u32(2)
+    mut entries: [Bytes] = []
     for wanted in ["payload_catalogue", "payload_product"] {
-      for signature in project.module_signatures {
-        if signature.binding.identity.name == wanted && signature.binding.identity.module == context.entry {
-          data <- descriptor(signature.slots[0].type, project.module_signatures, graph, context.entry, 16) or problem {
-            print(problem); return host.exit(4)
-          }
-          factory_name = if wanted == "payload_catalogue" { "make_catalogue" } else { "make_product" }
-          mut factory = ""
-          for candidate in project.module_signatures {
-            if candidate.binding.identity.name == factory_name && candidate.binding.identity.module == context.entry {
-              factory = module_emission_symbol(graph, context.entry, candidate.binding.identity)
-            }
-          }
-          if factory == "" { return host.exit(5) }
-          output = output.join(encode_text(module_emission_symbol(graph, context.entry, signature.binding.identity)))
-            .join(encode_text(factory)).join(data)
-        }
+      signature <- binding_signature(project.module_signatures, context.entry, wanted) or problem {
+        print(problem); return host.exit(5)
       }
+      factory_name = if wanted == "payload_catalogue" { "make_catalogue" } else { "make_product" }
+      factory <- binding_signature(project.module_signatures, context.entry, factory_name) or problem {
+        print(problem); return host.exit(5)
+      }
+      if signature.slots.len() != 2 || factory.slots.len() != 1 {
+        print("binding arity mismatch"); return host.exit(5)
+      }
+      if factory.slots[0].type != signature.slots[0].type {
+        print("factory result does not match handler input"); return host.exit(5)
+      }
+      data <- descriptor(signature.slots[0].type, project.module_signatures, graph, context.entry, 16) or problem {
+        print(problem); return host.exit(4)
+      }
+      entries = entries.append(encode_text(module_emission_symbol(graph, context.entry, signature.binding.identity))
+        .join(encode_text(module_emission_symbol(graph, context.entry, factory.binding.identity))).join(data))
     }
+    mut output = encode_u32(entries.len())
+    for entry in entries { output = output.join(entry) }
     return print(hex(output))
   }
   for signature in project.module_signatures {

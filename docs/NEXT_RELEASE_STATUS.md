@@ -2,8 +2,12 @@
 
 The [production schema verification proposal](roadmap/records/worker-schema-verification-boundary.md)
 records the next GI#789 boundary: explicit artifact schemas and runtime nominal
-identity, supported by v9 erasure and legal-widening regressions. The format,
-generic construction/conversion path and typed source delivery remain unimplemented.
+identity, supported by v9 erasure and legal-widening regressions. The production
+format, verifier-enforced construction/conversion and typed source delivery remain
+unimplemented. A checked-body experiment now emits hidden generic arguments and
+explicit phantom conversions into saved v9 code, exercising construction, generic
+passage, equality and native admission after source removal. Its ordinary record
+wrappers are forgeable; this is bounded prototype evidence, not production typing.
 
 A native typed-view experiment now checks simultaneous phantom Nat/Int identities
 over shared immutable storage, exact admission, copied-view identity, allocation

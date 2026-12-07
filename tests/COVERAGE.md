@@ -18,6 +18,12 @@ type/universe admission, snapshot identities, schema-owner lifetime and bounded
 metadata allocations, including rollback and reload while retired owners survive.
 It uses three handwritten phantom identities and is not compiler-emitted typed
 conversion coverage.
+The opt-in checked-body lowerer additionally exercises explicit/inferred hidden
+generic arguments, one saved generic factory, identity-function passage, local
+binding/argument/return widening, source-level Catalogue equality and native
+admission after source removal. Source-invalid and unsupported-subset controls
+reject separately. Its v9 wrappers are forgeable; production typed-artifact
+verification and general stored-generic/guard/collection behaviour remain uncovered.
 
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that

@@ -298,8 +298,11 @@ static Value *text(const char *s) {
 
 #include "binding.h"
 #include "typed_view.h"
+#include "typed_saved.h"
 
 int main(int argc, char **argv) {
+  if (argc == 3 && !strcmp(argv[1], "typed"))
+    return typed_saved_probe(argv[2]);
   if (argc == 4)
     return binding_probe(argv[1], argv[2], argv[3]);
   if (argc != 1)

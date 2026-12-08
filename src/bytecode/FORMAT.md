@@ -371,20 +371,30 @@ parameter-dependent compatibility is checked after runtime substitution. Runtime
 conversion validates the actual source identity before producing any target value.
 
 Supported conversions are core identity, Nat-to-Int, and recursive widening of
-arguments of the same immutable record declaration in the same loaded universe.
+arguments of the same immutable record declaration or collection kind in the same
+loaded universe. Array and Set convert their element contracts; Map converts ordered
+key/value contracts. Collections retain their ordinary representation and are checked
+recursively at argument, return and record-member boundaries. Stored nominal children
+must already carry the exact checked identity. Empty collections still require a
+supported schema. The structural-only native predicate remains structural-only.
 Widening creates new records, recursively converting stored nominal fields and
 sharing unchanged scalar values. Original aliases retain their identities. Nat
 representation remains unchanged, preserving equality and numeric key hashing.
 Conversions do not adopt untyped lookalikes, cross universes, narrow Int to Nat,
-or support variants, collections, guards or mutable State.
+or support variants, guards or mutable State.
 
 One 65,536-step work allowance and a 32-level stored-value depth limit cover each
 conversion. New record headers and retained schemas use the existing schema quota;
-record names and ordinary payload storage remain outside that quota, as with
+record names, collection storage and ordinary payload storage remain outside that quota, as with
 construction. Converted record graphs are materialised without alias memoisation;
 repeated paths consume the shared allowance. Failure releases partial values and
 handles without changing source references or charges. This is not queue snapshot
-accounting or completion of the broader transport conversion contract.
+accounting or completion of the broader transport conversion contract. Changed
+collections copy their logical sequence, recursively converting elements without
+copying hidden backing storage or lookup caches. A single temporary pointer array
+is bounded by the remaining work allowance before allocation; all partial elements
+are released on failure. Existing ordering, cardinality and numeric representation
+are preserved, so lookup indexes can be rebuilt by the existing value layer.
 
 Each decoded typed call owns at most 256 bytes of type-expression indexes; these
 share the existing instruction operand union, so ordinary instruction storage does
@@ -395,28 +405,28 @@ The runtime costs of generic resolution still require measurement as part of fin
 typed-transport performance acceptance; this checkpoint claims correctness, not a
 completed performance assessment.
 
-The native profile supports generic record and core contracts, non-async
+The native profile supports generic record, collection and core contracts, non-async
 functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
-TYPED_CALL, TYPED_CONVERT, RETURN and TYPED_RECORD. Every function must have exactly one matching
+TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN and TYPED_RECORD. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
 source writer lowers checked module bodies, retaining inferred and explicit generic
 arguments, declaration identities and lexical local identities. Generic and
 non-generic functions share that path. It supports literals, local bindings,
-record construction, direct calls, field access and returns, with at most 64 body
+record construction, array literals, indexing, direct calls, field access and returns, with at most 64 body
 levels and 32 schema levels. It emits conversions at annotated local, argument,
-record-field and return boundaries, rejecting unsupported conversions before emission;
+record-field, array-element and return boundaries, rejecting unsupported conversions before emission;
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
-builtin calls, indirect calls, async instructions, collections and
+builtin calls (including map/set source operations), indirect calls, async instructions and
 other opcodes reject during verification. All frame-entry routes require verified
 typed eligibility and matching actual arguments. Results are checked before return.
 There is no implicit adoption of an untyped record, same-spelled foreign universe,
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
 
-Field extraction preserves retained typed children. Equality/rendering continue to
+Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify guards, collection/variant conversions, mutable State, callback bridges,
+does not yet certify guards, variant conversions, mutable State, callback bridges,
 worker binding or composite queue admission. Version 9 retains its original format
 and execution semantics; a v9 artifact cannot contain opcodes 24, 25 or 26.

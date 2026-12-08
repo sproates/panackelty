@@ -302,8 +302,14 @@ frame environment. The verifier rejects statically incompatible relations; runti
 checks actual identity and remaining parameter-dependent compatibility. Same-record
 immutable widening materialises target records and nested member views, retains
 unchanged scalars and leaves source aliases intact. Depth, work and schema quotas
-bound the operation, with partial-value rollback. Collection, variant and mutable
-conversions remain outside this profile.
+bound the operation, with partial-value rollback. Array/Map/Set contracts validate
+logical contents, including checked nominal children, under the same work allowance.
+Same-kind collection widening copies the logical sequence and converts each child;
+source storage, key equality and numeric representation remain intact. Collection
+payload storage is ordinary value memory, separate from retained schema quotas and
+future snapshot accounting. Array literals and indexing use the existing instructions
+and preserve child handles. Map/set source operations still need a checked native-call
+path; variant and mutable conversions remain outside this profile.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

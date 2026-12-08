@@ -46,7 +46,11 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       for index in 0..core_names().len() {
         if core_names()[index] == name { target = index; found = true }
       }
-      if !found || type.arguments.len() != 0 { return Error("unsupported typed core type") }
+      if name == "Array" || name == "Map" || name == "Set" {
+        kind = 3
+        target = if name == "Array" { 0 } else if name == "Map" { 1 } else { 2 }
+        if type.arguments.len() != (if name == "Map" { 2 } else { 1 }) { return Error("typed collection arity") }
+      } else if !found || type.arguments.len() != 0 { return Error("unsupported typed core type") }
     },
     SignatureNominal(identity) => {
       selected <- declaration_index(context, identity)
@@ -78,7 +82,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
     return Error("typed type table limit")
   }
   encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
-    .join(encode_u32(if kind == 1 { current.argument_count } else { 0 })).join(encode_u32(type.arguments.len()))
+    .join(encode_u32(if kind == 1 || kind == 3 { current.argument_count } else { 0 })).join(encode_u32(type.arguments.len()))
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
     current.arguments.join(arguments), current.argument_count + type.arguments.len()), current.types.len()))
 }
@@ -104,7 +108,15 @@ pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Boo
       }
       true
     },
-    SignatureCore(name) => false, SignatureParameter(owner, index) => false,
+    SignatureCore(name) => {
+      if (name != "Array" && name != "Map" && name != "Set") || expected.identity != actual.identity ||
+        actual.arguments.len() != expected.arguments.len() { return false }
+      for index in 0..actual.arguments.len() {
+        if !compatible(actual.arguments[index], expected.arguments[index], depth + 1) { return false }
+      }
+      true
+    },
+    SignatureParameter(owner, index) => false,
     SignatureCallable(effect) => false, SignatureHole(owner, path, index) => false
   }
 }
@@ -254,9 +266,33 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
     BodyNode.BodyInterpolation(parts) => Error("unsupported typed interpolation"),
     BodyNode.BodyFunction(value) => Error("unsupported typed function value"),
     BodyNode.BodyAnonymousFunction(value) => Error("unsupported typed closure"),
-    BodyNode.BodyArray() => Error("unsupported typed array"),
+    BodyNode.BodyArray() => {
+      if body.children.len() > 65535 { return Error("typed array literal limit") }
+      result <- body_type(body)
+      if result.identity != SignatureCore("Array") || result.arguments.len() != 1 { return Error("unsupported typed array") }
+      mut output = empty
+      for child in body.children {
+        actual <- body_type(child)
+        part <- lower(context, function, output.table, child, depth + 1)
+        if !part.pushes || part.terminal { return Error("unsupported typed array item") }
+        converted <- convert(context, part, actual, result.arguments[0])
+        joined <- append_code(output, converted)
+        output = joined
+      }
+      append_code(output, instruction(output.table, encode_instruction(Instruction.MakeArrayInstruction(body.children.len())), true, false))
+    },
     BodyNode.BodyBinary(operator) => Error("unsupported typed binary instruction"),
-    BodyNode.BodyIndex() => Error("unsupported typed index"),
+    BodyNode.BodyIndex() => {
+      if body.children.len() != 2 { return Error("unsupported typed index") }
+      mut output = empty
+      for child in body.children {
+        part <- lower(context, function, output.table, child, depth + 1)
+        if !part.pushes || part.terminal { return Error("unsupported typed index operand") }
+        joined <- append_code(output, part)
+        output = joined
+      }
+      append_code(output, instruction(output.table, buffers.empty().push(8), true, false))
+    },
     BodyNode.BodyIf(other) => Error("unsupported typed branch"),
     BodyNode.BodyMatch(targets, locals, spans) => Error("unsupported typed match"),
     BodyNode.BodyAssignment(local, evidence) => Error("unsupported typed assignment"),

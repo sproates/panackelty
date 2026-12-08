@@ -73,6 +73,27 @@ static void conversion_contracts(Program *program, const uint8_t *bytes, size_t 
     puts("typed conversions: aliases, nested identity, numeric representation, lookup and lifetime passed");
 }
 
+static void array_contracts(Program *program)
+{
+    VM vm = {.program = program};
+    Value *root = execute(&vm, program_function(program, "main"), NULL);
+    assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 3);
+    Value *original = root->as.named.values[0], *converted = root->as.named.values[1];
+    Value *child = root->as.named.values[2];
+    assert(original->kind == V_ARRAY && converted->kind == V_ARRAY && original != converted);
+    assert(original->as.sequence.count == 2 && converted->as.sequence.count == 2);
+    assert(value_equal(original, converted) == VALUE_EQUAL);
+    Value *old = original->as.sequence.items[0], *next = converted->as.sequence.items[0];
+    bool same = true;
+    assert(vm_schema_handle_equal(old->schema_type, next->schema_type, &same) == SCHEMA_OK && !same);
+    assert(vm_schema_handle_equal(child->schema_type, next->schema_type, &same) == SCHEMA_OK && same);
+    assert(old->as.named.values[0] == next->as.named.values[0] && next->as.named.values[0]->kind == V_NAT);
+    retain(child); free_program(program); release(root);
+    assert(vm_schema_runtime_check(child->schema_type, child, &same) == SCHEMA_OK && same);
+    release(child);
+    puts("typed arrays: aliases, conversion, extraction and retained identity passed");
+}
+
 int main(int argc, char **argv)
 {
     /* An incomplete typed marker must not fall through to legacy native entry. */
@@ -105,7 +126,11 @@ int main(int argc, char **argv)
     Program program = {0}; const char *error = NULL;
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
-    if (argc == 3) { conversion_contracts(&program, bytes, (size_t)size); free(bytes); return 0; }
+    if (argc == 3) {
+        if (!strcmp(argv[2], "arrays")) array_contracts(&program);
+        else conversion_contracts(&program, bytes, (size_t)size);
+        free(bytes); return 0;
+    }
     program.verified_typed = false;
     VM denied = {.program = &program};
     assert(!execute(&denied, program_function(&program, "main"), NULL) && denied.error);

@@ -3036,3 +3036,12 @@ identity. Direct native cases check exact quota/closed budgets, aggregate work
 exhaustion after partial DAG conversion and 32/33-level stored-value depth, with
 unchanged source references and charges after rejection. This does not establish
 typed collection transport, mutable conversion or the full snapshot budget.
+
+`tests/typed_collections.cjs` compiles array literals, generic passage, element and
+whole-array widening, nested/empty arrays and indexing, then executes saved artifacts
+after source deletion. Native assertions check original/converted child identities,
+numeric representation, equality and extracted children surviving Program teardown.
+Allocation sweeps cover those saved programs. Schema tests cover Array/Map/Set
+conversion, nominal key lookup, empty values, untyped lookalike rejection, reverse
+conversion, shared-work exhaustion and closed-budget cleanup. Map/set source
+operations, variant conversion and snapshot admission remain outside this profile.

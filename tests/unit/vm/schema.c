@@ -1808,7 +1808,8 @@ static void nominal_member_values(void) {
   assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_INVALID && !matches);
   release(raw); vm_schema_handle_release(nested);
   assert(vm_schema_budget_used(budget) == before);
-  /* A mismatch in the first member must not hide the unsupported second one. */
+  /* Nominal collection schemas are supported even when empty. The first field
+   * still determines whether the proposed record members match. */
   fields[0].type = 1;
   VMSchemaOwner *unsupported_owner = vm_schema_owner_create_full(budget, &input, NULL, &table, &status);
   assert(unsupported_owner);
@@ -1817,9 +1818,9 @@ static void nominal_member_values(void) {
   assert(vm_schema_resolve(unsupported_owner, 9, 0, &inner, 1, &nested) == SCHEMA_OK);
   Value *empty = value_sequence(V_ARRAY, NULL, 0); assert(empty);
   values[0] = text; values[1] = empty;
-  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_OK && !matches);
   values[0] = nat;
-  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_OK && matches);
   release(empty); vm_schema_handle_release(nested); vm_schema_handle_release(inner);
   vm_schema_owner_release(unsupported_owner); fields[0].type = 2;
   assert(vm_schema_budget_used(budget) == before);
@@ -2022,7 +2023,81 @@ static void conversion_stored_depth(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void typed_collection_values(void) {
+  uint32_t binder = 1, args[] = {0,1,3,4,3,0,4,1,3,4};
+  VMSchemaRecord record = {SCHEMA_STANDALONE,"","","m","Box",0,0,1};
+  VMSchemaField field = {"value",2};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+    {SCHEMA_CORE,SCHEMA_INT,VM_SCHEMA_CLOSED,0,0},
+    {SCHEMA_PARAMETER,0,0,0,0},
+    {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,1},
+    {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,1,1},
+    {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,2,1},
+    {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,3,1},
+    {SCHEMA_COLLECTION,SCHEMA_MAP,VM_SCHEMA_CLOSED,4,2},
+    {SCHEMA_COLLECTION,SCHEMA_MAP,VM_SCHEMA_CLOSED,6,2},
+    {SCHEMA_COLLECTION,SCHEMA_SET,VM_SCHEMA_CLOSED,8,1},
+    {SCHEMA_COLLECTION,SCHEMA_SET,VM_SCHEMA_CLOSED,9,1}
+  };
+  VMSchemaInput input = {&record,1,types,11,args,10,&field,1,&binder,1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget,&input,&status); assert(owner);
+  VMSchemaHandle *handles[11] = {0};
+  for (size_t i = 0; i < 11; i++) if (i != 2)
+    assert(vm_schema_resolve(owner,(uint32_t)i,VM_SCHEMA_CLOSED,NULL,0,&handles[i]) == SCHEMA_OK);
+  Value *number = value_size(7), *box = NULL; assert(number);
+  assert(vm_schema_record_create(handles[3],&number,1,&box) == SCHEMA_OK);
+  char *names[] = {"value"};
+  Value *raw = named_value(V_RECORD,"Box",names,&number,1); assert(raw);
+  Value *items[] = {box,number};
+  for (size_t i = 5; i < 11; i += 2) {
+    ValueKind kind = i == 5 ? V_ARRAY : i == 7 ? V_MAP : V_SET;
+    size_t count = kind == V_MAP ? 2 : 1;
+    Value *value = value_sequence(kind,items,count), *converted = NULL; assert(value);
+    bool matches = false;
+    size_t before = vm_schema_budget_used(budget);
+    assert(vm_schema_runtime_check(handles[i],value,&matches) == SCHEMA_OK && matches);
+    assert(vm_schema_convert(handles[i],handles[i+1],value,&converted) == SCHEMA_OK && converted != value);
+    assert(value_equal(value,converted) == VALUE_EQUAL);
+    Value *child = converted->as.sequence.items[0];
+    assert(child != box && child->as.named.values[0] == number && number->kind == V_NAT);
+    assert(vm_schema_runtime_check(handles[4],child,&matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(handles[i+1],converted,&matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(handles[i],converted,&matches) == SCHEMA_OK && !matches);
+    if (kind != V_ARRAY) assert(value_collection_find(converted,box) == 0);
+    Value *out = NULL;
+    assert(vm_schema_convert(handles[i+1],handles[i],converted,&out) == SCHEMA_INVALID && !out);
+    release(converted); assert(vm_schema_budget_used(budget) == before);
+    Value *bad_items[] = {raw,number}, *bad = value_sequence(kind,bad_items,count); assert(bad);
+    assert(vm_schema_runtime_check(handles[i],bad,&matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_convert(handles[i],handles[i+1],bad,&out) == SCHEMA_INVALID && !out);
+    release(bad);
+    Value *empty = value_sequence(kind,NULL,0); assert(empty);
+    assert(vm_schema_runtime_check(handles[i],empty,&matches) == SCHEMA_OK && matches);
+    assert(vm_schema_convert(handles[i],handles[i+1],empty,&out) == SCHEMA_OK);
+    assert(out && !out->as.sequence.count); release(out); release(empty); release(value);
+  }
+  /* Repeated aliases count as repeated visits even though the data is shared. */
+  Value **many = calloc(VM_SCHEMA_MAX_VALUE_WORK,sizeof(*many)); assert(many);
+  for (size_t i = 0; i < VM_SCHEMA_MAX_VALUE_WORK; i++) many[i] = box;
+  Value *large = value_sequence(V_ARRAY,many,VM_SCHEMA_MAX_VALUE_WORK), *out = NULL; assert(large); free(many);
+  size_t before = vm_schema_budget_used(budget); bool matches = true;
+  assert(vm_schema_runtime_check(handles[5],large,&matches) == SCHEMA_LIMIT && !matches);
+  assert(vm_schema_convert(handles[5],handles[6],large,&out) == SCHEMA_LIMIT && !out);
+  assert(vm_schema_budget_used(budget) == before); release(large);
+  vm_schema_budget_close(budget);
+  Value *array = value_sequence(V_ARRAY,&box,1); assert(array);
+  assert(vm_schema_runtime_check(handles[5],array,&matches) == SCHEMA_OK && matches);
+  assert(vm_schema_convert(handles[5],handles[6],array,&out) == SCHEMA_CLOSED && !out);
+  release(array); release(raw); release(box); release(number);
+  for (size_t i = 0; i < 11; i++) vm_schema_handle_release(handles[i]);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  typed_collection_values();
   conversion_limits();
   conversion_stored_depth();
   nominal_member_aggregate_work();

@@ -11,7 +11,9 @@ rechecked with no remaining findings.
 Compatible immutable record widening now preserves original aliases while creating
 target records and nested member identities. Source conversion sites, static/runtime
 checks, resource limits and rollback are tested; review findings are fixed and
-rechecked. Collections, variants and the broader transport boundary remain pending.
+rechecked. Collection runtime contracts and widening now preserve checked record
+children, with source array construction/indexing. Map/set source operations,
+variants and the broader transport boundary remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 
 ## HTML toolkit supporting runtime: initial implementation

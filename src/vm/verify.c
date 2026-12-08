@@ -225,7 +225,8 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     if (from->kind != to->kind) return false;
     if (from->kind == SCHEMA_CORE)
         return from->target == to->target || (from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
-    if (from->kind != SCHEMA_NOMINAL || from->target != to->target || from->argument_count != to->argument_count)
+    if ((from->kind != SCHEMA_NOMINAL && from->kind != SCHEMA_COLLECTION) ||
+        from->target != to->target || from->argument_count != to->argument_count)
         return false;
     for (size_t i = 0; i < from->argument_count; i++) {
         uint32_t a, b;
@@ -255,7 +256,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
     for (size_t i = 0;; i++) {
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
-        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER) continue;
+        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION) continue;
         if (type->kind != SCHEMA_NOMINAL ||
             vm_schema_enum(p->schema_owner, type->target)) goto invalid;
     }
@@ -278,6 +279,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             }
             case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
             case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
+            case OP_MAKE_ARRAY: case OP_INDEX_GET: break;
             case OP_TYPED_CALL:
             case OP_CALL: {
                 if (!in->name || builtin(in->name)) goto invalid;

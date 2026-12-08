@@ -201,7 +201,7 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
                                          const Value *value, bool *matches);
 /* Check ordered construction inputs against a record/variant's member contracts.
  * Exact arity is required. Core/collection members and directly stored checked
- * records are supported; nominal types inside collections remain unsupported.
+ * records are supported, including checked records nested inside collections.
  * Ordinary records cannot acquire identity through this check. Temporary resolved
  * schemas share the owner's quota and are released on every path; a closed
  * budget rejects even empty inputs. One traversal-work limit covers all members,
@@ -212,13 +212,15 @@ VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const 
                                             size_t count, bool *matches);
 VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
                                                Value *const *payloads, size_t count, bool *matches);
-/* Initial typed execution profile: core values and checked record identities.
+/* Typed execution profile: core values, checked record identities and recursively
+ * checked Array/Map/Set contents, with bounded depth and shared traversal work.
  * No implicit nominal conversion or structural adoption of ordinary records. */
 VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches);
 VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
                                      size_t count, Value **out);
-/* Immutable core/record conversion within one owner. Only Nat-to-Int and recursive
- * same-declaration generic widening are supported. New record views retain target
+/* Immutable core/record/collection conversion within one owner. Only Nat-to-Int,
+ * same-declaration generic widening and same-kind collection widening are supported.
+ * New record views retain target
  * identities; source aliases and numeric representation remain unchanged. One work
  * allowance and a 32-level stored-value depth bound cover the whole conversion.
  * Failure clears out and releases partial values/handles; inputs are borrowed. */

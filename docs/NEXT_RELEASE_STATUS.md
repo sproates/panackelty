@@ -29,8 +29,20 @@ The correction was independently rechecked with no remaining findings.
 This remains an unmerged development checkpoint, with focused
 validation rather than the final seed/full-validation cycle.
 
-The restricted profile excludes async/indirect/native calls, collections, variants,
-guarded types, collection/variant/mutable conversions and worker binding. Ordinary compiler output
+Array/Map/Set runtime contracts and compatible conversions now preserve checked
+record children, source aliases and numeric representation. Source array literals,
+generic passage and indexing are supported. Collection storage is still ordinary
+payload storage, not snapshot accounting; traversal and conversion share bounded
+work and depth. The separate structural-only predicate keeps its earlier contract.
+Independent read-only review found no actionable issues. Focused saved-artifact tests,
+allocation sweeps, the native regression suite and collection sanitizer checks pass.
+The default v9 path gains no collection traversal; opt-in conversion copies logical
+contents within its work bound. Final transport performance measurements and the
+seed/full-validation cycle remain batch-end acceptance. There is no website impact
+because this development profile is not published or enabled by default.
+
+The restricted profile excludes async/indirect/native calls, map/set source operations, variants,
+guarded types, variant/mutable conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final
 bootstrap/full acceptance remain outstanding. No default writer, stable installation,

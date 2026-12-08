@@ -635,8 +635,11 @@ bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value)
     }
 }
 
+static VMSchemaStatus handle_equal_work(const VMSchemaHandle *left, const VMSchemaHandle *right,
+                                         bool *equal, size_t *work, size_t limit);
+
 static VMSchemaStatus structural_check(const VMSchemaHandle *type,
-                                       const Value *value, bool *matches, size_t *work)
+                                       const Value *value, bool *matches, size_t *work, bool nominal)
 {
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
@@ -647,9 +650,10 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
     size_t count = 1;
     pending[0] = type;
     while (count) {
-        if ((*work)++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+        if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
         const VMSchemaHandle *next = pending[--count];
         if (next->kind == SCHEMA_CORE) continue;
+        if (nominal && next->kind == SCHEMA_NOMINAL && !vm_schema_enum(next->owner, next->target)) continue;
         if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
         for (size_t i = 0; i < next->count; i++) {
             if (count == VM_SCHEMA_MAX_DEPTH + 1) return SCHEMA_LIMIT;
@@ -664,10 +668,19 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
         const VMSchemaHandle *expected = frames[top].type;
         const Value *actual = frames[top].value;
         if (!frames[top].next) {
-            if ((*work)++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+            if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
             if (!actual) return SCHEMA_OK;
             if (expected->kind == SCHEMA_CORE) {
                 if (!vm_schema_scalar_accepts(expected, actual)) return SCHEMA_OK;
+                depth--;
+                continue;
+            }
+            if (expected->kind == SCHEMA_NOMINAL) {
+                if (actual->kind != V_RECORD || !actual->schema_type) return SCHEMA_OK;
+                bool equal = false;
+                VMSchemaStatus status = handle_equal_work(expected, actual->schema_type, &equal,
+                                                          work, VM_SCHEMA_MAX_VALUE_WORK);
+                if (status != SCHEMA_OK || !equal) return status;
                 depth--;
                 continue;
             }
@@ -692,13 +705,11 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
                                          const Value *value, bool *matches)
 {
     size_t work = 0;
-    return structural_check(type, value, matches, &work);
+    return structural_check(type, value, matches, &work, false);
 }
 
 static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value *value,
                                          bool *matches, size_t *work);
-static VMSchemaStatus handle_equal_work(const VMSchemaHandle *left, const VMSchemaHandle *right,
-                                         bool *equal, size_t *work, size_t limit);
 
 static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_t variant,
                                     Value *const *values, size_t count, bool *matches)
@@ -726,9 +737,9 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
                                             vm_schema_record_field(type, i, &member);
         if (status != SCHEMA_OK) return status;
         bool accepted = false;
-        if (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type)
+        if (member->kind == SCHEMA_COLLECTION || (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type))
             status = runtime_check_work(member, values[i], &accepted, &work);
-        else status = structural_check(member, values[i], &accepted, &work);
+        else status = structural_check(member, values[i], &accepted, &work, false);
         vm_schema_handle_release(member);
         if (status != SCHEMA_OK) return status;
         all_accepted = all_accepted && accepted;
@@ -755,6 +766,8 @@ static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
     if (!type || !value) return SCHEMA_INVALID;
+    if (type->kind == SCHEMA_COLLECTION) return structural_check(type, value, matches, work, true);
+    if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
     if (type->kind == SCHEMA_CORE) {
         *matches = vm_schema_scalar_accepts(type, value);
         return SCHEMA_OK;
@@ -808,8 +821,9 @@ static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSch
     if (source->kind == SCHEMA_CORE)
         return source->target == target->target || (source->target == SCHEMA_NAT && target->target == SCHEMA_INT)
             ? SCHEMA_OK : SCHEMA_INVALID;
-    if (source->kind != SCHEMA_NOMINAL || source->target != target->target ||
-        source->count != target->count || vm_schema_enum(source->owner, source->target)) return SCHEMA_INVALID;
+    if ((source->kind != SCHEMA_NOMINAL && source->kind != SCHEMA_COLLECTION) || source->target != target->target ||
+        source->count != target->count ||
+        (source->kind == SCHEMA_NOMINAL && vm_schema_enum(source->owner, source->target))) return SCHEMA_INVALID;
     for (size_t i = 0; i < source->count; i++) {
         VMSchemaStatus status = conversion_types(source->arguments[i], target->arguments[i], depth + 1, work);
         if (status != SCHEMA_OK) return status;
@@ -833,6 +847,27 @@ static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *targ
     if (equal || source->kind == SCHEMA_CORE) {
         *out = retain((Value *)value); /* Nat stays Nat even through an Int contract. */
         return SCHEMA_OK;
+    }
+    if (source->kind == SCHEMA_COLLECTION) {
+        size_t count = value->as.sequence.count;
+        /* Bound allocation before copying. Every item consumes at least one
+         * remaining work unit; sequence storage is payload, not schema storage. */
+        if (count > VM_SCHEMA_MAX_VALUE_WORK - *work || count > SIZE_MAX / sizeof(Value *)) return SCHEMA_LIMIT;
+        Value **items = count ? calloc(count, sizeof(*items)) : NULL;
+        if (count && !items) return SCHEMA_NO_MEMORY;
+        for (size_t i = 0; i < count; i++) {
+            size_t argument = source->target == SCHEMA_MAP ? i % 2 : 0;
+            status = convert_value(source->arguments[argument], target->arguments[argument],
+                                   value->as.sequence.items[i], &items[i], depth + 1, work);
+            if (status != SCHEMA_OK) break;
+        }
+        if (status == SCHEMA_OK) {
+            *out = value_sequence(value->kind, items, count);
+            if (!*out) status = SCHEMA_NO_MEMORY;
+        }
+        for (size_t i = 0; i < count; i++) release(items[i]);
+        free(items);
+        return status;
     }
     const VMSchemaRecord *record = vm_schema_record(source->owner, source->target);
     if (value->as.named.count != record->field_count) return SCHEMA_INVALID;

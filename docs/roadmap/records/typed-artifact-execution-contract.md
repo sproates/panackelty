@@ -95,15 +95,16 @@ There are no new allocations or operations on the v9 decode/execution path.
 Independent literal vectors cover decoding and resolution, every truncated prefix,
 invalid tags/names/references, trailing bytes, count/text limits, exact owner quota,
 retained owners, closed budgets and failure at every decoding allocation site. These
-checks establish the section boundary only; function-contract decoding, typed instructions,
+checks establish the section boundary only; typed instructions,
 the artifact envelope and compiler emission remain outstanding.
 
 ### Development function-contract metadata
 
 The native owner now accepts an optional function-contract table and a separate
 parameter-type index table through `vm_schema_owner_create_with_functions`. This
-extends the native representation; it does not extend the section encoding above.
-The basic constructor and section reader still create owners without contracts.
+extends the native representation. The basic constructor and `decode_schema` still
+create owners without contracts; `decode_schema_with_functions` reads the separate
+contract section below and validates both sections into one owner.
 
 Each contract contains an executable function index, binder index, parameter slice,
 result type-expression index and effect (impure, pure or async). Entries must be in
@@ -125,7 +126,39 @@ matches the declared ordinary arity and effect. This structural check does not
 verify typed entry paths, instruction operands, hidden environments or actual values.
 The main verifier rejects schema-bearing programs even when signature matching
 succeeds; the execution boundary cannot be enabled until those remaining checks are
-implemented. Contract serialization and compiler emission are still outstanding.
+implemented. The compiler writer, artifact envelope and typed execution are still
+outstanding.
+
+### Development function-contract section
+
+`decode_schema_with_functions` accepts the declaration/type section and a separate
+function-contract section, each with an explicit byte length. Both use unsigned
+big-endian integers. The contract section begins with two `u32` counts: contracts,
+then parameter-type indexes. Contracts follow, each containing five `u32` values
+(executable function index, binder, parameter start, parameter count, result type)
+and one `u8` effect (impure=0, pure=1, async=2). The parameter indexes then follow as
+`u32` values. An empty section still has the eight-byte header. There is no implicit
+absence marker or ignored trailing data.
+
+The section is bounded by 160 KiB, 4,096 contracts and 16,384 parameter indexes.
+Count bounds and exact encoded length are checked before contract allocation.
+Unknown effects reject. Cross-section indexes, binder scopes and signatures are
+validated by the existing owner constructor; neither section alone certifies a
+contract. The sections must produce one owner atomically or no owner at all.
+On failure all temporary storage is freed and existing budget charges are unchanged.
+
+Temporary contract arrays request at most 160 KiB on the current 64-bit layout,
+in addition to the schema reader's maximum 290 KiB. These separately bounded
+temporary arrays are outside the retained-owner quota and are released before return.
+The final copied contract and schema tables share one charged allocation. No new
+decoding or allocation occurs on the v9 artifact path. This remains a provisional
+internal section encoding, without an executable artifact version or compiler writer.
+
+Independent byte vectors cover a sparse async generic signature, discarded source
+buffers, resolution and structural verifier matching, every truncated prefix of
+both sections, invalid indexes/scopes/effects, exact sizes, limits, empty contracts,
+quota and closed-budget rejection. Allocation injection covers successful combined
+decoding and rollback when the schema section is malformed after contract allocation.
 
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed

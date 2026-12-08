@@ -24,6 +24,12 @@ Function-contract review regressions use sparse executable indexes with an
 incompatible intervening function, isolate index and binder bounds from ordering
 and scope failures, and require structural mismatch diagnostics and cleared derived
 state through the main verifier itself.
+Combined schema/function decoding uses independent byte vectors with a sparse,
+generic async signature, copied inputs, closed-handle resolution and structural
+signature matching. Tests reject every truncated prefix of either section, trailing
+bytes, invalid effects, references and scopes, and exhausted/closed budgets. Fault
+injection covers both added contract allocations and malformed schema rollback;
+fixed-width count/length preflight is checked before any allocation attempt.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

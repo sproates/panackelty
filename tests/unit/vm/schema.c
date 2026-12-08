@@ -822,7 +822,123 @@ static void function_metadata(void) {
   vm_schema_owner_release(owner);
 }
 
+static void function_wire_rejected(VMSchemaBudget *budget, const uint8_t *schema,
+    size_t length, const uint8_t *functions, size_t function_length, VMSchemaStatus expected) {
+  size_t before = vm_schema_budget_used(budget);
+  VMSchemaOwner *owner = (VMSchemaOwner *)budget;
+  assert(decode_schema_with_functions(schema, length, functions, function_length, budget,
+                                     &owner) == expected);
+  assert(!owner && vm_schema_budget_used(budget) == before);
+}
+
+static void function_section_decoding(void) {
+  uint8_t schema[SCHEMA_FUNCTION_FIXTURE_SIZE], functions[sizeof(schema_function_bytes) + 1];
+  schema_function_fixture(schema);
+  memcpy(functions, schema_function_bytes, sizeof(schema_function_bytes));
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaOwner *owner = NULL;
+  assert(decode_schema_with_functions(schema, sizeof(schema), functions,
+      sizeof(schema_function_bytes), budget, &owner) == SCHEMA_OK);
+  size_t charge = vm_schema_owner_charge(owner);
+  memset(schema, 0, sizeof(schema)); memset(functions, 0, sizeof(functions));
+  const VMSchemaFunction *contract = vm_schema_function(owner, 0);
+  assert(contract && contract->function == 7 && contract->binder == 1 &&
+         contract->parameter_start == 0 && contract->parameter_count == 2 &&
+         contract->result == 4 && contract->effect == SCHEMA_ASYNC);
+  uint32_t type;
+  assert(vm_schema_parameter(owner, 0, &type) && type == 3);
+  assert(vm_schema_parameter(owner, 1, &type) && type == 2);
+  VMSchemaHandle *text = NULL, *parameter = NULL;
+  assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 3, contract->binder, &text, 1, &parameter) == SCHEMA_OK);
+  assert(parameter == text);
+  vm_schema_handle_release(parameter); vm_schema_handle_release(text);
+  Function executable[8] = {0};
+  executable[7] = (Function){.name = "typed", .is_async = true, .param_count = 2};
+  Program program = {.count = 8, .functions = executable, .schema_owner = owner};
+  const char *error = NULL;
+  assert(verify_schema_functions(&program, &error));
+  assert(!verify(&program, &error) && !strcmp(error, "typed artifact execution is not implemented"));
+
+  schema_function_fixture(schema);
+  for (size_t n = 0; n < sizeof(schema_function_bytes); n++)
+    function_wire_rejected(budget, schema, sizeof(schema), schema_function_bytes, n, SCHEMA_INVALID);
+  for (size_t n = 0; n < sizeof(schema); n++)
+    function_wire_rejected(budget, schema, n, schema_function_bytes,
+                           sizeof(schema_function_bytes), SCHEMA_INVALID);
+  memcpy(functions, schema_function_bytes, sizeof(schema_function_bytes));
+  functions[sizeof(schema_function_bytes)] = 0;
+  function_wire_rejected(budget, schema, sizeof(schema), functions, sizeof(functions), SCHEMA_INVALID);
+  function_wire_rejected(budget, schema, sizeof(schema), NULL, 0, SCHEMA_INVALID);
+  function_wire_rejected(budget, NULL, 0, schema_function_bytes,
+                         sizeof(schema_function_bytes), SCHEMA_INVALID);
+  function_wire_rejected(budget, schema, MAX_SCHEMA_SECTION + 1u, schema_function_bytes,
+                         sizeof(schema_function_bytes), SCHEMA_LIMIT);
+  function_wire_rejected(budget, schema, sizeof(schema), schema_function_bytes,
+                         MAX_SCHEMA_FUNCTION_SECTION + 1u, SCHEMA_LIMIT);
+  assert(decode_schema_with_functions(schema, sizeof(schema), schema_function_bytes,
+      sizeof(schema_function_bytes), budget, NULL) == SCHEMA_INVALID);
+  VMSchemaOwner *out = owner;
+  assert(decode_schema_with_functions(schema, sizeof(schema), schema_function_bytes,
+      sizeof(schema_function_bytes), NULL, &out) == SCHEMA_INVALID && !out);
+  for (size_t count = 0; count < 2; count++) {
+    memcpy(functions, schema_function_bytes, sizeof(schema_function_bytes));
+    memset(functions + count * 4, 255, 4);
+    function_wire_rejected(budget, schema, sizeof(schema), functions,
+                           sizeof(schema_function_bytes), SCHEMA_LIMIT);
+  }
+  const struct { size_t offset; uint8_t value; } mutations[] = {
+    {10, 16}, /* Executable index beyond bound. */
+    {15, 0}, {15, 2}, /* Declaration binder collision / absent binder. */
+    {19, 1}, {23, 3}, /* Invalid parameter slice. */
+    {27, 5}, {27, 0}, /* Absent result / foreign scoped result. */
+    {28, 3}, /* Unknown effect. */
+    {32, 0}, {36, 5} /* Foreign parameter / absent type expression. */
+  };
+  for (size_t i = 0; i < sizeof(mutations) / sizeof(*mutations); i++) {
+    memcpy(functions, schema_function_bytes, sizeof(schema_function_bytes));
+    functions[mutations[i].offset] = mutations[i].value;
+    function_wire_rejected(budget, schema, sizeof(schema), functions,
+                           sizeof(schema_function_bytes), SCHEMA_INVALID);
+  }
+  /* Matching wire counts are insufficient: schema-side scope changes reject. */
+  schema[107] = 0; /* Generic expression now belongs to the record binder. */
+  function_wire_rejected(budget, schema, sizeof(schema), schema_function_bytes,
+                         sizeof(schema_function_bytes), SCHEMA_INVALID);
+  schema_function_fixture(schema);
+  uint8_t empty[8] = {0};
+  assert(decode_schema_with_functions(schema, sizeof(schema), empty, sizeof(empty),
+                                     budget, &out) == SCHEMA_OK);
+  assert(!vm_schema_function(out, 0));
+  vm_schema_owner_release(out);
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge - 1);
+  assert(budget);
+  function_wire_rejected(budget, schema, sizeof(schema), schema_function_bytes,
+                         sizeof(schema_function_bytes), SCHEMA_LIMIT);
+  vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge);
+  assert(budget);
+  assert(decode_schema_with_functions(schema, sizeof(schema), schema_function_bytes,
+      sizeof(schema_function_bytes), budget, &owner) == SCHEMA_OK);
+  assert(vm_schema_owner_retain(owner));
+  Program owned = {.schema_owner = owner};
+  free_program(&owned);
+  function_wire_rejected(budget, schema, sizeof(schema), schema_function_bytes,
+                         sizeof(schema_function_bytes), SCHEMA_LIMIT);
+  vm_schema_budget_close(budget);
+  function_wire_rejected(budget, schema, sizeof(schema), schema_function_bytes,
+                         sizeof(schema_function_bytes), SCHEMA_CLOSED);
+  vm_schema_budget_release(budget);
+  assert(vm_schema_function(owner, 0)->function == 7);
+  vm_schema_owner_release(owner);
+}
+
 void schema_contracts(void) {
+  function_section_decoding();
   function_metadata();
   schema_name_decoding();
   schema_artifact_boundary();

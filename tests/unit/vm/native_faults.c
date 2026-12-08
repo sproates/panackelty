@@ -31,6 +31,7 @@ static Value *operand;
 static uint8_t operation;
 static Value *left, *right;
 static size_t sweeps;
+static bool schema_decode_contracts, schema_decode_bad_schema;
 
 static void schema_decode_preflight(void)
 {
@@ -48,6 +49,16 @@ static void schema_decode_preflight(void)
         assert(!owner && !fault_attempts() && !fault_triggered());
         assert(fault_live() == baseline && !vm_schema_budget_used(budget));
     }
+    for (size_t table = 0; table < 2; table++) {
+        uint8_t bytes[8] = {0};
+        bytes[table * 4 + 3] = 1;
+        VMSchemaOwner *owner = (VMSchemaOwner *)budget;
+        fault_reset(1);
+        assert(decode_schema_with_functions(schema_bytes, sizeof(schema_bytes), bytes,
+            sizeof(bytes), budget, &owner) == SCHEMA_INVALID);
+        assert(!owner && !fault_attempts() && !fault_triggered());
+        assert(fault_live() == baseline && !vm_schema_budget_used(budget));
+    }
     fault_reset(0);
     vm_schema_budget_release(budget);
 }
@@ -57,13 +68,22 @@ static void schema_decode_allocations(void)
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
     if (!budget) { assert(fault_triggered()); return; }
     VMSchemaOwner *owner = NULL;
-    VMSchemaStatus status = decode_schema(schema_bytes, sizeof(schema_bytes), budget, &owner);
+    uint8_t bytes[SCHEMA_FUNCTION_FIXTURE_SIZE];
+    schema_function_fixture(bytes);
+    if (schema_decode_bad_schema) bytes[34] = 0;
+    VMSchemaStatus status = schema_decode_contracts ?
+        decode_schema_with_functions(bytes, sizeof(bytes), schema_function_bytes,
+            sizeof(schema_function_bytes), budget, &owner) :
+        decode_schema(schema_bytes, sizeof(schema_bytes), budget, &owner);
     if (status != SCHEMA_OK) {
-        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !owner);
+        assert(!owner);
+        if (fault_triggered()) assert(status == SCHEMA_NO_MEMORY);
+        else assert(schema_decode_bad_schema && status == SCHEMA_INVALID);
         assert(!vm_schema_budget_used(budget));
     } else {
         assert(!fault_triggered() && owner);
         assert(!strcmp(vm_schema_record(owner, 0)->name, "Box"));
+        if (schema_decode_contracts) assert(vm_schema_function(owner, 0)->function == 7);
         vm_schema_owner_release(owner);
         assert(!vm_schema_budget_used(budget));
     }
@@ -1609,6 +1629,11 @@ int main(int argc, char **argv)
         schema_decode_preflight();
         sweep("schema ownership", schema_allocations);
         sweep("schema decoding", schema_decode_allocations);
+        schema_decode_contracts = true;
+        sweep("schema and function decoding", schema_decode_allocations);
+        schema_decode_bad_schema = true;
+        sweep("schema and function malformed rollback", schema_decode_allocations);
+        schema_decode_contracts = schema_decode_bad_schema = false;
         if (argc == 2) { puts("schema allocation failures: ok"); return 0; }
     }
     sweep("worker source owner, admission and completion", worker_source_allocations);

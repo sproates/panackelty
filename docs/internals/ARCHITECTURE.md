@@ -485,6 +485,14 @@ table. It establishes no typed-entry authority. The main verifier explicitly rej
 schema-bearing programs until typed instructions, hidden environments and runtime
 validation are implemented. Ordinary v9 programs have no schema owner.
 
+`decode_schema_with_functions` combines the declaration/type section with a separate
+fixed-width function-contract section. It checks counts and exact contract-section
+length before allocating, then validates cross-section type and binder references
+before publishing one copied owner. Contract scratch adds at most 160 KiB to the
+schema reader's 290 KiB on the current 64-bit layout. All temporary arrays are freed
+on success and failure. The compiler writer and executable artifact envelope remain
+unconnected; the existing v9 reader does not call this API.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

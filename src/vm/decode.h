@@ -24,4 +24,12 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error);
 VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
                              VMSchemaOwner **out);
 
+/* Decode the two bounded sections atomically into one owner. The contract
+ * section has its own counts and must be present, even when empty. Neither
+ * section grants execution authority. Both input buffers may be discarded. */
+#define MAX_SCHEMA_FUNCTION_SECTION (160u * 1024u)
+VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, VMSchemaBudget *budget,
+    VMSchemaOwner **out);
+
 #endif

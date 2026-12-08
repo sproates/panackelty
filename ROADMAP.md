@@ -10,7 +10,8 @@ copied metadata into budgeted owners. The artifact envelope, compiler and execut
 are not connected yet. Focused native checks apply during
 development; seed refresh, complete validation and integration remain batch-end gates.
 Owned function contracts and structural signature matching are now implemented;
-typed-entry checks, serialization and runtime enforcement remain pending. Schema-bearing
+the combined schema/function section reader now populates these tables atomically.
+Typed-entry checks, compiler emission and runtime enforcement remain pending. Schema-bearing
 programs reject execution while those obligations are incomplete.
 
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)

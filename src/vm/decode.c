@@ -97,8 +97,8 @@ static char *schema_text(Reader *r, char *arena, size_t capacity, size_t *used,
     return name;
 }
 
-VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
-                             VMSchemaOwner **out)
+static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
+    const VMSchemaFunctions *functions, VMSchemaBudget *budget, VMSchemaOwner **out)
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
@@ -164,7 +164,7 @@ VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget 
     if (r.error || r.at != r.len) goto cleanup;
     VMSchemaInput input = {record, records, type, types, argument, arguments,
                             field, fields, binder, binders};
-    *out = vm_schema_owner_create(budget, &input, &status);
+    *out = vm_schema_owner_create_with_functions(budget, &input, functions, &status);
 cleanup:
     free(record);
     free(type);
@@ -172,6 +172,56 @@ cleanup:
     free(field);
     free(binder);
     free(arena);
+    return status;
+}
+
+VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
+                             VMSchemaOwner **out)
+{
+    return decode_schema_tables(data, length, NULL, budget, out);
+}
+
+VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, VMSchemaBudget *budget,
+    VMSchemaOwner **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (length > MAX_SCHEMA_SECTION || function_length > MAX_SCHEMA_FUNCTION_SECTION)
+        return SCHEMA_LIMIT;
+    if (!data || !functions || !budget) return SCHEMA_INVALID;
+    Reader r = {functions, function_length, 0, NULL};
+    uint32_t count, parameters;
+    if (!u32(&r, &count) || !u32(&r, &parameters)) return SCHEMA_INVALID;
+    if (count > VM_SCHEMA_MAX_FUNCTIONS || parameters > VM_SCHEMA_MAX_PARAMETERS)
+        return SCHEMA_LIMIT;
+    /* Count bounds make both products safe on supported 32/64-bit hosts. The
+     * section has fixed-width entries, so check the exact size before allocation. */
+    size_t size = (size_t)count * 21 + (size_t)parameters * 4;
+    if (size != r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaFunction *contracts = count ? calloc(count, sizeof(*contracts)) : NULL;
+    uint32_t *types = parameters ? calloc(parameters, sizeof(*types)) : NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    if ((count && !contracts) || (parameters && !types)) {
+        status = SCHEMA_NO_MEMORY;
+        goto cleanup;
+    }
+    for (size_t i = 0; i < count && !r.error; i++) {
+        VMSchemaFunction *f = &contracts[i];
+        uint8_t effect;
+        if (!u32(&r, &f->function) || !u32(&r, &f->binder) ||
+            !u32(&r, &f->parameter_start) || !u32(&r, &f->parameter_count) ||
+            !u32(&r, &f->result) || !u8(&r, &effect)) break;
+        if (effect > SCHEMA_ASYNC) { fail(&r, "unknown schema function effect"); break; }
+        f->effect = (VMSchemaEffect)effect;
+    }
+    for (size_t i = 0; i < parameters && !r.error; i++) u32(&r, &types[i]);
+    if (r.error) goto cleanup;
+    VMSchemaFunctions input = {contracts, count, types, parameters};
+    status = decode_schema_tables(data, length, &input, budget, out);
+cleanup:
+    free(contracts);
+    free(types);
     return status;
 }
 

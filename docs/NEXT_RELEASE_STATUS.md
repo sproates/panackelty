@@ -30,6 +30,9 @@ function-contract section reader now validates both sections atomically into one
 owner; its byte vectors and allocation-failure checks include malformed cross-section
 references and cleanup after contract allocation. The executable artifact envelope
 and compiler writer are not yet connected.
+Combined-reader review regressions cover multiple contracts, pure/impure effects,
+an executable index above 255, nonzero parameter slices, malformed-contract cleanup
+and exact count limits before allocation. These are coverage improvements only.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

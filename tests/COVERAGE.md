@@ -30,6 +30,11 @@ signature matching. Tests reject every truncated prefix of either section, trail
 bytes, invalid effects, references and scopes, and exhausted/closed budgets. Fault
 injection covers both added contract allocations and malformed schema rollback;
 fixed-width count/length preflight is checked before any allocation attempt.
+Combined-reader review tests decode multiple independent contracts with pure and
+impure effects, an executable index above 255 and a nonzero parameter slice.
+They check copied fields and executable signatures, sweep allocation failures for
+malformed contract effects, and distinguish exact count limits from one beyond
+without allocating scratch storage.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

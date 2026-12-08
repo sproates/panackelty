@@ -937,7 +937,56 @@ static void function_section_decoding(void) {
   vm_schema_owner_release(owner);
 }
 
+static void multiple_function_sections(void) {
+  uint8_t schema[SCHEMA_FUNCTION_FIXTURE_SIZE + 4];
+  schema_function_fixture(schema);
+  schema[19] = 3; /* Separate zero-arity binder for the second function. */
+  memset(schema + SCHEMA_FUNCTION_FIXTURE_SIZE, 0, 4);
+  uint8_t contracts[] = {
+    0,0,0,2, 0,0,0,3,
+    /* Generic impure function 7: (T, Box[Str]) -> Nat. */
+    0,0,0,7, 0,0,0,1, 0,0,0,0, 0,0,0,2, 0,0,0,4, 0,
+    /* Pure function 257: (Nat) -> Str, with a nonzero parameter start. */
+    0,0,1,1, 0,0,0,2, 0,0,0,2, 0,0,0,1, 0,0,0,1, 1,
+    0,0,0,3, 0,0,0,2, 0,0,0,4
+  };
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaOwner *owner = NULL;
+  assert(decode_schema_with_functions(schema, sizeof(schema), contracts, sizeof(contracts),
+      budget, &owner) == SCHEMA_OK);
+  memset(schema, 0, sizeof(schema)); memset(contracts, 0, sizeof(contracts));
+  const VMSchemaFunction *first = vm_schema_function(owner, 0);
+  const VMSchemaFunction *second = vm_schema_function(owner, 1);
+  assert(first && first->function == 7 && first->binder == 1 && first->parameter_start == 0 &&
+         first->parameter_count == 2 && first->result == 4 && first->effect == SCHEMA_IMPURE);
+  assert(second && second->function == 257 && second->binder == 2 && second->parameter_start == 2 &&
+         second->parameter_count == 1 && second->result == 1 && second->effect == SCHEMA_PURE);
+  assert(!vm_schema_function(owner, 2));
+  uint32_t type;
+  assert(vm_schema_parameter(owner, 0, &type) && type == 3);
+  assert(vm_schema_parameter(owner, 1, &type) && type == 2);
+  assert(vm_schema_parameter(owner, 2, &type) && type == 4);
+  Function *functions = calloc(258, sizeof(*functions));
+  assert(functions);
+  functions[7].param_count = 2;
+  functions[257].param_count = 1;
+  functions[257].pure = true;
+  Program program = {.count = 258, .functions = functions, .schema_owner = owner};
+  const char *error = NULL;
+  assert(verify_schema_functions(&program, &error));
+  functions[7].is_async = true;
+  assert(!verify_schema_functions(&program, &error));
+  functions[7].is_async = false;
+  functions[257].pure = false;
+  assert(!verify_schema_functions(&program, &error));
+  free_program(&program);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  multiple_function_sections();
   function_section_decoding();
   function_metadata();
   schema_name_decoding();

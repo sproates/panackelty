@@ -460,6 +460,13 @@ this metadata, and execution does not yet use it for typed values or calls. It i
 the ownership foundation for the coordinated typed-artifact implementation, not
 delivered composite transport or a new bytecode format.
 
+Validation, resolution and comparison share one reusable heap workspace per schema
+budget, instead of large automatic arrays on execution stacks. On 64-bit hosts it
+occupies 64 KiB, plus the small controller header, as fixed host overhead outside
+the schema allocation quota. It remains resident while that controller is retained.
+These synchronous operations use the owning thread, are not reentrant and invoke
+no user callbacks. The browser-runtime source bundle includes the schema module.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

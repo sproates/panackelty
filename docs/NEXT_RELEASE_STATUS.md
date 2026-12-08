@@ -6,6 +6,8 @@ binder validation, phantom identity, retained budgets, limits and allocation rol
 It remains unmerged and is not connected to bytecode decoding, typed execution or
 queue admission. The coordinated batch still requires its final seed/full-validation
 cycle; this checkpoint does not complete production typed transport.
+Review corrections include browser bundle integration, isolated binder/duplicate
+validation regressions and a reusable heap workspace replacing large stack arrays.
 
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated

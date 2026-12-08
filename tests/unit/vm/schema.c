@@ -135,8 +135,25 @@ static void invalid_tables(void) {
   f.fields[1].type = 0; /* Foreign binder hidden inside a field. */
   rejected(budget, &f.input, SCHEMA_INVALID);
   fixture(&f);
-  f.fields[1] = f.fields[0];
+  f.arguments[1] = 0; /* Box[parameter from binder 0] in binder 1's field. */
+  f.fields[1].type = 4;
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.binders[0] = 2;
+  f.types[4].argument_start = 0;
+  f.types[4].argument_count = 2;
+  f.arguments[1] = 0; /* Application combines binder 1 and binder 0. */
+  rejected(budget, &f.input, SCHEMA_INVALID);
+  fixture(&f);
+  f.fields[0].type = f.fields[1].type =
+      3; /* Closed Str fields: no scope error. */
   f.records[0].field_count = 2;
+  f.records[1].field_count = 0;
+  VMSchemaStatus status;
+  VMSchemaOwner *valid = vm_schema_owner_create(budget, &f.input, &status);
+  assert(valid && status == SCHEMA_OK);
+  vm_schema_owner_release(valid);
+  f.fields[1].name = f.fields[0].name; /* Change only the name. */
   rejected(budget, &f.input, SCHEMA_INVALID);
   fixture(&f);
   f.fields[0].type = 99;

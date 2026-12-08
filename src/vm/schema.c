@@ -6,9 +6,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    const VMSchemaHandle *left, *right;
+} SchemaPair;
+
+/* Reused synchronously on the budget's owning thread, with no callbacks or
+ * nested schema operations. Keep bounded scratch space off execution stacks. */
+typedef union {
+    struct {
+        uint32_t scopes[VM_SCHEMA_MAX_TYPES];
+        uint8_t depths[VM_SCHEMA_MAX_TYPES];
+    } validation;
+
+    struct {
+        bool needed[VM_SCHEMA_MAX_TYPES];
+        VMSchemaHandle *resolved[VM_SCHEMA_MAX_TYPES];
+    } resolution;
+
+    SchemaPair pairs[VM_SCHEMA_MAX_TYPES];
+} SchemaWorkspace;
+
 struct VMSchemaBudget {
     size_t refs, used, limit;
     bool closed;
+    SchemaWorkspace workspace;
 };
 
 struct VMSchemaOwner {
@@ -84,7 +105,8 @@ static bool same_declaration(const VMSchemaRecord *a, const VMSchemaRecord *b)
            !strcmp(a->name, b->name);
 }
 
-static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size)
+static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
+                               SchemaWorkspace *workspace)
 {
     if (!in) {
         return SCHEMA_INVALID;
@@ -149,10 +171,10 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size)
             return SCHEMA_INVALID;
         }
     }
-    /* Fixed, bounded validation workspace. Expression edges point backwards;
+    /* Reusable, bounded validation workspace. Expression edges point backwards;
      * declaration recursion is represented by nominal targets, not cyclic edges. */
-    uint32_t scopes[VM_SCHEMA_MAX_TYPES];
-    uint8_t depths[VM_SCHEMA_MAX_TYPES];
+    uint32_t *scopes = workspace->validation.scopes;
+    uint8_t *depths = workspace->validation.depths;
     for (size_t i = 0; i < in->type_count; i++) {
         const VMSchemaType *type = &in->types[i];
         scopes[i] = VM_SCHEMA_CLOSED;
@@ -254,7 +276,7 @@ VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInpu
         return NULL;
     }
     size_t text_size;
-    *status = validate(input, &text_size);
+    *status = validate(input, &text_size, &budget->workspace);
     if (*status != SCHEMA_OK) {
         return NULL;
     }
@@ -474,8 +496,10 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
             return SCHEMA_INVALID;
         }
     }
-    bool needed[VM_SCHEMA_MAX_TYPES] = {false};
-    VMSchemaHandle *resolved[VM_SCHEMA_MAX_TYPES] = {NULL};
+    SchemaWorkspace *workspace = &owner->budget->workspace;
+    memset(&workspace->resolution, 0, sizeof(workspace->resolution));
+    bool *needed = workspace->resolution.needed;
+    VMSchemaHandle **resolved = workspace->resolution.resolved;
     needed[expression] = true;
     for (size_t end = (size_t)expression + 1; end > 0; end--) {
         size_t i = end - 1;
@@ -521,6 +545,7 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
     }
     for (size_t i = 0; i <= expression; i++) {
         vm_schema_handle_release(resolved[i]);
+        resolved[i] = NULL;
     }
     return status;
 }
@@ -561,13 +586,9 @@ VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchema
         return SCHEMA_INVALID;
     }
 
-    typedef struct {
-        const VMSchemaHandle *left, *right;
-    } Pair;
-
-    Pair pairs[VM_SCHEMA_MAX_TYPES];
+    SchemaPair *pairs = left->owner->budget->workspace.pairs;
     size_t count = 1, work = 0;
-    pairs[0] = (Pair){left, right};
+    pairs[0] = (SchemaPair){left, right};
     for (size_t i = 0; i < count; i++) {
         const VMSchemaHandle *a = pairs[i].left, *b = pairs[i].right;
         if (a == b) {
@@ -596,7 +617,7 @@ VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchema
                 if (count == VM_SCHEMA_MAX_TYPES) {
                     return SCHEMA_LIMIT;
                 }
-                pairs[count++] = (Pair){x, y};
+                pairs[count++] = (SchemaPair){x, y};
             }
         }
     }

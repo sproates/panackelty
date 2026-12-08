@@ -8,6 +8,11 @@ substitution, depth/work limits, exact/exhausted budgets and retained handles af
 Program/host teardown. Allocation injection covers budget, owner and partial handle
 resolution. These checks do not establish bytecode/schema decoding, typed execution,
 guard handling or composite queue coverage; those remain part of the open batch.
+Review regressions independently reject foreign parameters nested in nominal
+applications, applications mixing binders and duplicate field names. The duplicate
+case first accepts the otherwise identical valid declaration. Mutation checks
+confirm that removing the corresponding validation is detected. The browser-runtime
+bundle target verifies inclusion of the new module and its header dependencies.
 
 The opt-in [worker payload experiment](experiments/worker_payload/README.md) checks
 a snapshot ownership model against real Value release and connects compiler-exported

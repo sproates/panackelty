@@ -89,7 +89,10 @@ typedef struct {
 
 /* One fixed-size budget controller, retained by every live schema owner.
  * used counts the exact requested owner allocation sizes, including all names,
- * arrays and alignment padding. The controller itself is fixed host overhead.
+ * arrays and alignment padding. The controller includes one reusable heap
+ * workspace (64 KiB on 64-bit hosts), outside used as fixed host overhead.
+ * Validation, resolution and comparison reuse it synchronously on the owning
+ * thread; these operations are not reentrant. There are no user callbacks.
  * Closing rejects new owners while preserving existing owners and charges. */
 VMSchemaBudget *vm_schema_budget_create(size_t limit);
 void vm_schema_budget_close(VMSchemaBudget *budget);

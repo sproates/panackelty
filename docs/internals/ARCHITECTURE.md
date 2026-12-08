@@ -308,8 +308,12 @@ Same-kind collection widening copies the logical sequence and converts each chil
 source storage, key equality and numeric representation remain intact. Collection
 payload storage is ordinary value memory, separate from retained schema quotas and
 future snapshot accounting. Array literals and indexing use the existing instructions
-and preserve child handles. Map/set source operations still need a checked native-call
-path; variant and mutable conversions remain outside this profile.
+and preserve child handles. Seven pure map/set native operations are admitted through
+ordinary CALL, with normal arity/effect checks. They preserve child values and cannot
+construct nominal identity or invoke callbacks. Source methods resolve through the
+canonical compiler-owned intrinsic registry; the writer converts key/value operands
+to the receiver contracts. No core source bodies or general native calls are enabled.
+Variant and mutable conversions remain outside this profile.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

@@ -3044,4 +3044,16 @@ numeric representation, equality and extracted children surviving Program teardo
 Allocation sweeps cover those saved programs. Schema tests cover Array/Map/Set
 conversion, nominal key lookup, empty values, untyped lookalike rejection, reverse
 conversion, shared-work exhaustion and closed-budget cleanup. Map/set source
-operations, variant conversion and snapshot admission remain outside this profile.
+operations are covered separately below; variant conversion and snapshot admission
+remain outside this profile.
+
+`tests/typed_map_set.cjs` covers source map/set construction and owned methods with
+checked record keys and values. Saved execution verifies widening, persistent
+replacement, duplicate set insertion, membership, extraction and Program-independent
+child lifetime. Allocation injection covers construction and each operation. Wire
+mutations reject an unapproved pure native call and wrong arity; permitted calls
+with wrong collection kinds or wrong nominal results fail at runtime. Invalid source
+key/value types and other native operations reject before emission. These operations
+preserve structural values and cannot manufacture a nominal stamp or invoke a callback.
+Native-name collision regressions require an explicit writer rejection for local
+`map_get` and `map_has` declarations. Missing-key saved lookup retains its native trap.

@@ -4,10 +4,11 @@ import project/src/compiler/parser::{lex, parse_module_complete, module_executio
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects}
 import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity, LoadedModule,
-  ModulePackageIdentity.StandaloneModulePackage, ModuleBodyAvailability.CompleteModuleBodies,
+  ModulePackageIdentity.StandaloneModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
   ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction,
   collect_module_bindings, module_binding_diagnostics, loaded_module_declaration_index}
 import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering}
 import project/src/compiler/module_signatures::{SignatureType, ModuleSignature,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
@@ -28,6 +29,10 @@ record Context { declarations: [ModuleSignature], records: Nat }
 
 pure core_names(): [Str] {
   ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range"]
+}
+pure collection_native_name(name: Str): Bool {
+  name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
+    name == "map_has" || name == "set_add" || name == "set_has"
 }
 pure declaration_index(context: Context, identity: DeclarationIdentity): Result[Nat, Str] {
   for index in 0..context.declarations.len() {
@@ -213,44 +218,79 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       if !part.pushes || part.terminal { return Error("unsupported typed field target") }
       append_code(part, instruction(part.table, buffers.empty().push(13).join(encode_name(name)), true, false))
     },
-    BodyNode.BodyCall(target, types, evidence) => match target {
-      BodyCore(name) => Error("unsupported typed native call"),
-      BodyDeclaration(binding) => {
-        selected <- declaration_index(context, binding.identity)
-        signature = context.declarations[selected]
-        is_record = binding.kind == ModuleRecord()
-        if !is_record && binding.kind != ModuleFunction() { return Error("unsupported typed call") }
-        if types.len() != signature.parameters.len() || signature.slots.len() != body.children.len() + (if is_record { 0 } else { 1 }) {
-          return Error("typed call signature mismatch")
+    BodyNode.BodyCall(target, types, evidence) => {
+      selected_target = match target {
+        BodyCore(name) => target,
+        BodyDeclaration(binding) => match binding.intrinsic {
+          Some(id) => BodyCore(owned_intrinsic_lowering(id)),
+          None() => target
         }
-        mut output = empty
-        mut index: Nat = 0
-        for child in body.children {
-          expected <- substitute_signature_type(signature.slots[index].type, binding.identity, types)
-          actual <- body_type(child)
-          part <- lower(context, function, output.table, child, depth + 1)
-          if !part.pushes || part.terminal { return Error("unsupported typed argument") }
-          converted <- convert(context, part, actual, expected)
-          joined <- append_code(output, converted)
-          output = joined
-          index += 1
-        }
-        if is_record {
-          result <- body_type(body)
-          entry <- intern_type(context, output.table, result, 0)
-          append_code(output, instruction(entry.table, buffers.empty().push(24).join(encode_u32(entry.index))
-            .join(encode_u16(body.children.len())), true, false))
-        } else {
-          mut current = output.table
-          mut arguments = buffers.empty()
-          for type in types {
-            entry <- intern_type(context, current, type, 0)
-            current = entry.table; arguments = arguments.join(encode_u32(entry.index))
+      }
+      match selected_target {
+        BodyCore(name) => {
+          empty_collection = name == "map" || name == "set"
+          is_map = name == "map_put" || name == "map_get" || name == "map_has"
+          if !collection_native_name(name) {
+            return Error("unsupported typed native call")
           }
-          opcode = if types.len() == 0 { 17 } else { 25 }
-          mut encoded = buffers.empty().push(opcode).join(encode_name(binding.identity.name)).push(body.children.len())
-          if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
-          append_code(output, instruction(current, encoded, true, false))
+          arity = if empty_collection { 0 } else if name == "map_put" { 3 } else { 2 }
+          if body.children.len() != arity { return Error("typed collection call arity") }
+          mut output = empty
+          if !empty_collection {
+            receiver <- body_type(body.children[0])
+            if receiver.identity != SignatureCore(if is_map { "Map" } else { "Set" }) ||
+              receiver.arguments.len() != (if is_map { 2 } else { 1 }) { return Error("typed collection receiver") }
+            for index in 0..body.children.len() {
+              child = body.children[index]
+              actual <- body_type(child)
+              expected = if index == 0 { receiver } else { receiver.arguments[index - 1] }
+              part <- lower(context, function, output.table, child, depth + 1)
+              if !part.pushes || part.terminal { return Error("unsupported typed collection argument") }
+              converted <- convert(context, part, actual, expected)
+              joined <- append_code(output, converted)
+              output = joined
+            }
+          }
+          append_code(output, instruction(output.table, buffers.empty().push(17)
+            .join(encode_name(name)).push(arity), true, false))
+        },
+        BodyDeclaration(binding) => {
+          selected <- declaration_index(context, binding.identity)
+          signature = context.declarations[selected]
+          is_record = binding.kind == ModuleRecord()
+          if !is_record && binding.kind != ModuleFunction() { return Error("unsupported typed call") }
+          if types.len() != signature.parameters.len() || signature.slots.len() != body.children.len() + (if is_record { 0 } else { 1 }) {
+            return Error("typed call signature mismatch")
+          }
+          mut output = empty
+          mut index: Nat = 0
+          for child in body.children {
+            expected <- substitute_signature_type(signature.slots[index].type, binding.identity, types)
+            actual <- body_type(child)
+            part <- lower(context, function, output.table, child, depth + 1)
+            if !part.pushes || part.terminal { return Error("unsupported typed argument") }
+            converted <- convert(context, part, actual, expected)
+            joined <- append_code(output, converted)
+            output = joined
+            index += 1
+          }
+          if is_record {
+            result <- body_type(body)
+            entry <- intern_type(context, output.table, result, 0)
+            append_code(output, instruction(entry.table, buffers.empty().push(24).join(encode_u32(entry.index))
+              .join(encode_u16(body.children.len())), true, false))
+          } else {
+            mut current = output.table
+            mut arguments = buffers.empty()
+            for type in types {
+              entry <- intern_type(context, current, type, 0)
+              current = entry.table; arguments = arguments.join(encode_u32(entry.index))
+            }
+            opcode = if types.len() == 0 { 17 } else { 25 }
+            mut encoded = buffers.empty().push(opcode).join(encode_name(binding.identity.name)).push(body.children.len())
+            if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
+            append_code(output, instruction(current, encoded, true, false))
+          }
         }
       }
     },
@@ -313,6 +353,9 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
         if parameters.len() > 64 || fields.len() > 64 { return Error("typed record limit") }
       },
       FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {
+        // Native CALL names take precedence in the VM. Until executable names are
+        // separated, reject collisions rather than emit a different operation.
+        if collection_native_name(name) { return Error("typed function name collides with native operation: " + name) }
         if async_flag || inputs.len() > 64 || generics.len() > 64 { return Error("unsupported typed function") }
         for input in inputs {
           if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") }
@@ -328,12 +371,23 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   bindings = collect_module_bindings(identity, parsed)
   if module_binding_diagnostics(bindings).len() != 0 { return Error("typed binding checking failed") }
   module = LoadedModule("main", parsed, program, bindings, loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
-  graph = ModuleBindingGraph([bindings], [])
-  signatures = check_module_signatures(graph, [module], module)
+  // Register the compiler-owned method declarations using the canonical registry.
+  // This profile supplies no source core bodies or general import support.
+  core_tokens <- lex("") or errors { return Error("typed core registry lexing failed") }
+  core_parsed <- parse_module_complete(core_tokens) or problem { return Error("typed core registry parsing failed") }
+  core_bindings = collect_module_bindings(builtin_owner_module(), core_parsed)
+  core_module = LoadedModule("core.panack", core_parsed, core_parsed.program, core_bindings,
+    loaded_module_declaration_index(core_parsed), CompleteModuleBodies(), false)
+  modules = [module, core_module]
+  graph = ModuleBindingGraph([bindings, core_bindings], [])
+  signatures = check_module_signatures(graph, modules, module)
   if signatures.diagnostics.len() != 0 { return Error("typed signature checking failed") }
-  checked = check_module_bodies(graph, [module], signatures.declarations, module)
-  if checked.diagnostics.len() != 0 { return Error("typed body checking failed") }
-  if check_module_effects(graph, [module], signatures.declarations, checked.functions, false).diagnostics.len() != 0 {
+  core_signatures = check_module_signatures(graph, modules, core_module)
+  if core_signatures.diagnostics.len() != 0 { return Error("typed core registry signatures failed") }
+  all_signatures = signatures.declarations.concat(core_signatures.declarations)
+  checked = check_module_bodies(graph, modules, all_signatures, module)
+  if checked.diagnostics.len() != 0 { return Error("typed body checking failed: " + checked.diagnostics[0].message) }
+  if check_module_effects(graph, modules, all_signatures, checked.functions, false).diagnostics.len() != 0 {
     return Error("typed effect checking failed")
   }
   mut records: [ModuleSignature] = []

@@ -94,6 +94,33 @@ static void array_contracts(Program *program)
     puts("typed arrays: aliases, conversion, extraction and retained identity passed");
 }
 
+static void map_set_contracts(Program *program)
+{
+    VM vm = {.program = program};
+    Value *root = execute(&vm, program_function(program, "main"), NULL);
+    assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 8);
+    Value **v = root->as.named.values;
+    assert(v[0]->kind == V_MAP && v[1]->kind == V_MAP && v[2]->kind == V_MAP);
+    assert(v[3]->kind == V_SET && v[4]->kind == V_SET);
+    assert(v[0]->as.sequence.count == 2 && v[1]->as.sequence.count == 2 && v[2]->as.sequence.count == 2);
+    assert(v[3]->as.sequence.count == 1 && v[4]->as.sequence.count == 1);
+    assert(value_equal(v[0], v[1]) == VALUE_EQUAL && value_equal(v[3], v[4]) == VALUE_EQUAL);
+    assert(value_equal(v[1], v[2]) == VALUE_UNEQUAL);
+    Value *old_key = v[0]->as.sequence.items[0], *new_key = v[1]->as.sequence.items[0];
+    bool equal = true;
+    assert(vm_schema_handle_equal(old_key->schema_type, new_key->schema_type, &equal) == SCHEMA_OK && !equal);
+    assert(old_key->as.named.values[0] == new_key->as.named.values[0]);
+    assert(v[5] == v[2]->as.sequence.items[1] && v[5]->schema_type);
+    assert(vm_schema_handle_equal(new_key->schema_type, v[5]->schema_type, &equal) == SCHEMA_OK && equal);
+    Value *three = value_size(3); assert(three);
+    assert(value_equal(v[5]->as.named.values[0], three) == VALUE_EQUAL); release(three);
+    assert(v[6]->kind == V_BOOL && v[6]->as.boolean && v[7]->kind == V_BOOL && !v[7]->as.boolean);
+    Value *child = retain(v[5]); free_program(program); release(root);
+    assert(vm_schema_runtime_check(child->schema_type, child, &equal) == SCHEMA_OK && equal);
+    release(child);
+    puts("typed map/set: retained aliases, replacement, lookup, identity and lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
     /* An incomplete typed marker must not fall through to legacy native entry. */
@@ -128,6 +155,7 @@ int main(int argc, char **argv)
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
         if (!strcmp(argv[2], "arrays")) array_contracts(&program);
+        else if (!strcmp(argv[2], "map-set")) map_set_contracts(&program);
         else conversion_contracts(&program, bytes, (size_t)size);
         free(bytes); return 0;
     }

@@ -41,7 +41,21 @@ contents within its work bound. Final transport performance measurements and the
 seed/full-validation cycle remain batch-end acceptance. There is no website impact
 because this development profile is not published or enabled by default.
 
-The restricted profile excludes async/indirect/native calls, map/set source operations, variants,
+Map/set source construction, insertion/replacement and lookup now use the canonical
+compiler-owned method registry and seven approved pure native operations. Keys and
+values convert to the receiver contract before use. The native calls retain child
+identity without stamping values or invoking callbacks; all typed boundaries keep
+their actual-value checks. Saved-source tests cover persistent aliases, duplicate
+insertion, replacement, membership and extracted-value lifetime. Independent artifact
+mutations check the native allowlist, arity, collection-kind and nominal-result gates.
+Review found a collision between local function names and native CALL names. The
+opt-in writer now explicitly rejects declarations using those seven native names;
+regressions and independent recheck confirm the fix, with no remaining findings.
+Focused artifact/native/sanitizer checks pass. Ordinary v9 execution is unchanged;
+these operations reuse existing persistent storage and lookup costs. Final transport
+performance and bootstrap acceptance remain pending, with no release or website change.
+
+The restricted profile excludes async/indirect/unapproved native calls, variants,
 guarded types, variant/mutable conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

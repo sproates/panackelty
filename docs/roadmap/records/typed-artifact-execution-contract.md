@@ -36,9 +36,12 @@ vectors cover static verifier rejection and actual-value checks; native tests co
 aliases, lookup, lifetime and resource boundaries. Array/Map/Set runtime contracts
 now validate checked nominal children and support recursive same-kind widening.
 The source writer emits array literals and indexing, with conversions at element
-boundaries. Map/set source operations still require a checked native-call path.
+boundaries. Map/set construction, persistent insertion/replacement and lookup now
+compile through the canonical owned-intrinsic registry and a seven-operation native
+allowlist. Typed boundaries still validate nominal contents; the native calls retain
+children without creating identities or invoking callbacks.
 Variant, guarded and mutable conversion rules remain unimplemented.
-The profile excludes async, indirect/builtin calls,
+The profile excludes async, indirect and other builtin calls,
 variants, guards and their conversions. It is one executable subset of the broader
 contract below. Ordinary compiler output and the Panackelty artifact decoder remain
 v9; the coordinated default-writer/bootstrap transition is still pending. Earlier

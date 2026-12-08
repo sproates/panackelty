@@ -417,12 +417,32 @@ record construction, array literals, indexing, direct calls, field access and re
 levels and 32 schema levels. It emits conversions at annotated local, argument,
 record-field, array-element and return boundaries, rejecting unsupported conversions before emission;
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
-builtin calls (including map/set source operations), indirect calls, async instructions and
+unapproved builtin calls, indirect calls, async instructions and
 other opcodes reject during verification. All frame-entry routes require verified
 typed eligibility and matching actual arguments. Results are checked before return.
 There is no implicit adoption of an untyped record, same-spelled foreign universe,
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
+
+The approved ordinary native CALL targets are `map`, `set`, `map_put`, `map_get`,
+`map_has`, `set_add` and `set_has`. Common verification still checks their exact
+arity and effect. TYPED_CALL cannot target a native operation. These operations
+create structural collections, retain stored children or return Bool; none creates
+nominal identity or invokes a callback. Incorrect collection kinds trap in the
+existing native implementation. Wrong nominal contents cannot pass a later typed
+argument, record construction or return boundary. Collections carry no nominal
+stamp of their own, and native calls do not infer or attach one.
+
+The standalone writer obtains owned map/set methods from the compiler's canonical
+intrinsic registry under its real core identity. It supplies no source core bodies
+or general import support. Checked intrinsic IDs select the native spelling; a
+source method name alone cannot select one. The writer converts key/value operands
+to the checked receiver contracts before insertion or lookup. Persistent updates,
+duplicate set insertion and missing-key traps retain ordinary language behaviour.
+The opt-in source writer rejects user function declarations with any of these seven
+native names, because the current executable CALL namespace gives native names
+precedence. This explicit subset restriction prevents a user call from silently
+executing a native operation; the ordinary compiler's naming behaviour is unchanged.
 
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.

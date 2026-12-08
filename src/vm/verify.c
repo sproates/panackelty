@@ -237,6 +237,16 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     return true;
 }
 
+/* These pure operations only create structural collections, retain existing
+ * children or return Bool. None constructs nominal identity or invokes a callback.
+ * Actual nominal contracts remain enforced at construction, entry and return. */
+static bool typed_collection_builtin(const char *name)
+{
+    return !strcmp(name, "map") || !strcmp(name, "set") ||
+           !strcmp(name, "map_put") || !strcmp(name, "map_get") || !strcmp(name, "map_has") ||
+           !strcmp(name, "set_add") || !strcmp(name, "set_has");
+}
+
 static bool verify_typed_profile(const Program *p, const char **error)
 {
     if (p->typed_version != 10 || !p->schema_owner) goto invalid;
@@ -282,7 +292,11 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_MAKE_ARRAY: case OP_INDEX_GET: break;
             case OP_TYPED_CALL:
             case OP_CALL: {
-                if (!in->name || builtin(in->name)) goto invalid;
+                if (!in->name) goto invalid;
+                if (builtin(in->name)) {
+                    if (in->op != OP_CALL || !typed_collection_builtin(in->name)) goto invalid;
+                    break; /* Common verification still checks arity and effect. */
+                }
                 Function *target = program_function(&ordered, in->name);
                 const VMSchemaFunction *callee = target ? vm_schema_function(p->schema_owner,
                     (size_t)(target - p->functions)) : NULL;

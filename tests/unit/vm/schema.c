@@ -4,6 +4,7 @@
 #include "schema.h"
 #include "program.h"
 #include "decode.h"
+#include "verify.h"
 #include "schema_bytes.h"
 
 #include <assert.h>
@@ -604,7 +605,196 @@ static void schema_name_decoding(void) {
   vm_schema_budget_release(budget);
 }
 
+typedef struct {
+  VMSchemaRecord record;
+  VMSchemaField field;
+  VMSchemaType types[5];
+  uint32_t arguments[2], binders[3], parameters[65];
+  VMSchemaFunction functions[2];
+  VMSchemaInput input;
+  VMSchemaFunctions contracts;
+} FunctionFixture;
+
+static void function_fixture(FunctionFixture *f) {
+  memset(f, 0, sizeof(*f));
+  f->record = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main", "Box", 0, 0, 1};
+  f->field = (VMSchemaField){"value", 0};
+  f->types[0] = (VMSchemaType){SCHEMA_PARAMETER, 0, 0, 0, 0};
+  f->types[1] = (VMSchemaType){SCHEMA_PARAMETER, 0, 1, 0, 0};
+  f->types[2] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+  f->types[3] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1};
+  f->types[4] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1};
+  f->arguments[0] = 1; f->arguments[1] = 2;
+  f->binders[0] = 1; f->binders[1] = 1;
+  for (size_t i = 0; i < 65; i++) f->parameters[i] = 3;
+  f->parameters[1] = 4;
+  f->functions[0] = (VMSchemaFunction){0, 1, 0, 1, 3, SCHEMA_PURE};
+  f->functions[1] = (VMSchemaFunction){1, 2, 1, 1, 2, SCHEMA_ASYNC};
+  f->input = (VMSchemaInput){&f->record, 1, f->types, 5, f->arguments, 2,
+                            &f->field, 1, f->binders, 3};
+  f->contracts = (VMSchemaFunctions){f->functions, 2, f->parameters, 2};
+}
+
+static void function_rejected(VMSchemaBudget *budget, FunctionFixture *f,
+                               VMSchemaStatus expected) {
+  size_t before = vm_schema_budget_used(budget);
+  VMSchemaStatus status;
+  assert(!vm_schema_owner_create_with_functions(budget, &f->input, &f->contracts, &status));
+  assert(status == expected && vm_schema_budget_used(budget) == before);
+}
+
+static void function_metadata(void) {
+  FunctionFixture f;
+  function_fixture(&f);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(owner && status == SCHEMA_OK);
+  size_t charge = vm_schema_owner_charge(owner);
+  memset(f.functions, 0, sizeof(f.functions));
+  memset(f.parameters, 0, sizeof(f.parameters));
+  const VMSchemaFunction *contract = vm_schema_function(owner, 0);
+  assert(contract && contract->function == 0 && contract->binder == 1 &&
+         contract->parameter_count == 1 && contract->result == 3 && contract->effect == SCHEMA_PURE);
+  assert(vm_schema_function(owner, 1)->effect == SCHEMA_ASYNC);
+  assert(!vm_schema_function(owner, 2) && !vm_schema_function(NULL, 0));
+  uint32_t parameter;
+  assert(vm_schema_parameter(owner, 0, &parameter) && parameter == 3);
+  assert(vm_schema_parameter(owner, 1, &parameter) && parameter == 4);
+  assert(!vm_schema_parameter(owner, 2, &parameter) && !vm_schema_parameter(owner, 0, NULL));
+  assert(!vm_schema_parameter(NULL, 0, &parameter));
+  VMSchemaHandle *text = NULL, *result = NULL;
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, contract->result, contract->binder, &text, 1, &result) == SCHEMA_OK);
+  assert(vm_schema_handle_argument(result, 0) == text);
+  vm_schema_handle_release(text);
+  vm_schema_handle_release(result);
+
+  Function functions[] = {{.name = "first", .pure = true, .param_count = 1},
+                          {.name = "second", .is_async = true, .param_count = 1}};
+  Program program = {.count = 2, .functions = functions, .schema_owner = owner};
+  const char *error = NULL;
+  assert(verify_schema_functions(&program, &error));
+  for (size_t i = 0; i < 2; i++) {
+    functions[i].param_count++;
+    assert(!verify_schema_functions(&program, &error));
+    functions[i].param_count--;
+    functions[i].pure = !functions[i].pure;
+    assert(!verify_schema_functions(&program, &error));
+    functions[i].pure = !functions[i].pure;
+    functions[i].is_async = !functions[i].is_async;
+    assert(!verify_schema_functions(&program, &error));
+    functions[i].is_async = !functions[i].is_async;
+  }
+  program.count = 1;
+  assert(!verify_schema_functions(&program, &error));
+  program.count = VM_SCHEMA_MAX_FUNCTIONS + 1u;
+  assert(!verify_schema_functions(&program, &error));
+  program.count = 2;
+  program.functions = NULL;
+  assert(!verify_schema_functions(&program, &error));
+  program.functions = functions;
+  program.verified_function_order = program.resolved_calls = program.resolved_locals =
+    program.resolved_constants = true;
+  program.constant_count = 10;
+  functions[0].local_effect = functions[1].local_effect = true;
+  assert(!verify(&program, &error) && !strcmp(error, "typed artifact execution is not implemented"));
+  assert(!program.verified_function_order && !program.resolved_calls && !program.resolved_locals &&
+         !program.resolved_constants && !program.constant_count);
+  assert(!functions[0].local_effect && !functions[1].local_effect);
+  program.schema_owner = NULL;
+  assert(verify_schema_functions(&program, &error));
+
+  function_fixture(&f);
+  f.functions[0].effect = SCHEMA_IMPURE;
+  VMSchemaOwner *impure = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(impure && status == SCHEMA_OK);
+  functions[0].pure = false;
+  program.schema_owner = impure;
+  assert(verify_schema_functions(&program, &error));
+  vm_schema_owner_release(impure);
+  function_fixture(&f);
+  f.functions[0].parameter_count = 64;
+  f.functions[1].parameter_start = 64;
+  f.parameters[64] = 4;
+  f.contracts.parameter_count = 65;
+  f.functions[1].function = VM_SCHEMA_MAX_FUNCTIONS - 1;
+  VMSchemaOwner *boundary = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(boundary && status == SCHEMA_OK);
+  assert(vm_schema_function(boundary, 0)->parameter_count == 64);
+  assert(vm_schema_function(boundary, 1)->function == VM_SCHEMA_MAX_FUNCTIONS - 1);
+  vm_schema_owner_release(boundary);
+
+  /* Reject malformed tables independently, retaining the existing owner. */
+  function_fixture(&f); f.contracts.functions = NULL;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.contracts.parameters = NULL;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.contracts.function_count = VM_SCHEMA_MAX_FUNCTIONS + 1u;
+  function_rejected(budget, &f, SCHEMA_LIMIT);
+  function_fixture(&f); f.contracts.parameter_count = VM_SCHEMA_MAX_PARAMETERS + 1u;
+  function_rejected(budget, &f, SCHEMA_LIMIT);
+  function_fixture(&f); f.functions[0].function = VM_SCHEMA_MAX_FUNCTIONS;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].effect = (VMSchemaEffect)99;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].effect = (VMSchemaEffect)-1;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].result = 5;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.parameters[0] = 5;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].binder = 3;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].parameter_start = UINT32_MAX;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].parameter_count = UINT32_MAX;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].parameter_count = 65; f.contracts.parameter_count = 65;
+  function_rejected(budget, &f, SCHEMA_LIMIT);
+  function_fixture(&f); f.functions[1].function = 0;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].function = 2;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[1].binder = 1; /* Otherwise closed signature. */
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[1].binder = 0; /* Record binder collision. */
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[0].result = 0; /* Foreign parameter in result. */
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.parameters[0] = 0; /* Foreign parameter in input. */
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.functions[1].result = 3; /* Foreign nested parameter. */
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  function_fixture(&f); f.parameters[1] = 3;
+  function_rejected(budget, &f, SCHEMA_INVALID);
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+
+  function_fixture(&f);
+  budget = vm_schema_budget_create(charge - 1);
+  assert(budget);
+  function_rejected(budget, &f, SCHEMA_LIMIT);
+  vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge);
+  assert(budget);
+  owner = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(owner && status == SCHEMA_OK && vm_schema_budget_used(budget) == charge);
+  assert(vm_schema_owner_retain(owner));
+  Program owned = {.schema_owner = owner};
+  free_program(&owned);
+  function_rejected(budget, &f, SCHEMA_LIMIT);
+  vm_schema_budget_close(budget);
+  function_rejected(budget, &f, SCHEMA_CLOSED);
+  vm_schema_budget_release(budget);
+  assert(vm_schema_function(owner, 1)->result == 2);
+  vm_schema_owner_release(owner);
+}
+
 void schema_contracts(void) {
+  function_metadata();
   schema_name_decoding();
   schema_artifact_boundary();
   schema_section_boundaries();

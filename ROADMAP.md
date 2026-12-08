@@ -9,6 +9,9 @@ An internal schema-section reader now validates bounded byte tables and transfer
 copied metadata into budgeted owners. The artifact envelope, compiler and execution
 are not connected yet. Focused native checks apply during
 development; seed refresh, complete validation and integration remain batch-end gates.
+Owned function contracts and structural signature matching are now implemented;
+typed-entry checks, serialization and runtime enforcement remain pending. Schema-bearing
+programs reject execution while those obligations are incomplete.
 
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,

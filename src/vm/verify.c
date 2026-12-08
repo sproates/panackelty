@@ -2,6 +2,7 @@
 
 #include "builtins.h"
 #include "program.h"
+#include "schema.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -174,6 +175,30 @@ static bool prepare_locals(Function *function)
     return true;
 }
 
+bool verify_schema_functions(const Program *p, const char **error)
+{
+    if (!p->schema_owner) return true;
+    if (p->count > VM_SCHEMA_MAX_FUNCTIONS || (p->count && !p->functions)) {
+        *error = "invalid schema function table";
+        return false;
+    }
+    for (size_t i = 0;; i++) {
+        const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
+        if (!contract) return true;
+        if (contract->function >= p->count) {
+            *error = "schema function index out of range";
+            return false;
+        }
+        const Function *function = &p->functions[contract->function];
+        if (function->param_count != contract->parameter_count ||
+            function->pure != (contract->effect == SCHEMA_PURE) ||
+            function->is_async != (contract->effect == SCHEMA_ASYNC)) {
+            *error = "schema function signature mismatch";
+            return false;
+        }
+    }
+}
+
 bool verify(Program *p, const char **error)
 {
     p->verified_function_order = false;
@@ -181,6 +206,14 @@ bool verify(Program *p, const char **error)
     p->resolved_locals = false;
     p->resolved_constants = false;
     p->constant_count = 0;
+    if (p->schema_owner) {
+        if (p->functions && p->count <= VM_SCHEMA_MAX_FUNCTIONS) {
+            for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
+        }
+        if (!verify_schema_functions(p, error)) return false;
+        *error = "typed artifact execution is not implemented";
+        return false;
+    }
     for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
     Function *main = program_function(p, "main");
     if (!main) {

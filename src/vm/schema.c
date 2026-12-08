@@ -36,10 +36,11 @@ struct VMSchemaOwner {
     size_t refs, charge;
     VMSchemaBudget *budget;
     VMSchemaInput tables;
+    VMSchemaFunctions functions;
 };
 
 typedef struct {
-    size_t size, records, types, arguments, fields, binders, text;
+    size_t size, records, types, arguments, fields, binders, text, functions, parameters;
 } Layout;
 
 VMSchemaBudget *vm_schema_budget_create(size_t limit)
@@ -237,6 +238,40 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
     return SCHEMA_OK;
 }
 
+static VMSchemaStatus validate_functions(const VMSchemaInput *in,
+    const VMSchemaFunctions *functions, const uint32_t *scopes)
+{
+    if (functions->function_count > VM_SCHEMA_MAX_FUNCTIONS ||
+        functions->parameter_count > VM_SCHEMA_MAX_PARAMETERS) return SCHEMA_LIMIT;
+    if ((functions->function_count && !functions->functions) ||
+        (functions->parameter_count && !functions->parameters)) return SCHEMA_INVALID;
+    for (size_t i = 0; i < functions->parameter_count; i++) {
+        if (functions->parameters[i] >= in->type_count) return SCHEMA_INVALID;
+    }
+    for (size_t i = 0; i < functions->function_count; i++) {
+        const VMSchemaFunction *f = &functions->functions[i];
+        if (f->function >= VM_SCHEMA_MAX_FUNCTIONS || f->binder >= in->binder_count ||
+            f->effect < SCHEMA_IMPURE || f->effect > SCHEMA_ASYNC ||
+            f->result >= in->type_count ||
+            !slice(f->parameter_start, f->parameter_count, functions->parameter_count) ||
+            (i && functions->functions[i - 1].function >= f->function)) return SCHEMA_INVALID;
+        if (f->parameter_count > VM_SCHEMA_MAX_ARITY) return SCHEMA_LIMIT;
+        for (size_t j = 0; j < in->record_count; j++) {
+            if (in->records[j].binder == f->binder) return SCHEMA_INVALID;
+        }
+        for (size_t j = 0; j < i; j++) {
+            if (functions->functions[j].binder == f->binder) return SCHEMA_INVALID;
+        }
+        uint32_t scope = scopes[f->result];
+        if (scope != VM_SCHEMA_CLOSED && scope != f->binder) return SCHEMA_INVALID;
+        for (size_t j = 0; j < f->parameter_count; j++) {
+            scope = scopes[functions->parameters[f->parameter_start + j]];
+            if (scope != VM_SCHEMA_CLOSED && scope != f->binder) return SCHEMA_INVALID;
+        }
+    }
+    return SCHEMA_OK;
+}
+
 static bool area(Layout *layout, size_t count, size_t item, size_t alignment, size_t *offset)
 {
     size_t padding = (alignment - layout->size % alignment) % alignment;
@@ -264,6 +299,12 @@ static char *copy_name(char **cursor, const char *name)
 VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInput *input,
                                       VMSchemaStatus *status)
 {
+    return vm_schema_owner_create_with_functions(budget, input, NULL, status);
+}
+
+VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
+    const VMSchemaInput *input, const VMSchemaFunctions *functions, VMSchemaStatus *status)
+{
     if (!status) {
         return NULL;
     }
@@ -280,6 +321,10 @@ VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInpu
     if (*status != SCHEMA_OK) {
         return NULL;
     }
+    VMSchemaFunctions empty = {0};
+    if (!functions) functions = &empty;
+    *status = validate_functions(input, functions, budget->workspace.validation.scopes);
+    if (*status != SCHEMA_OK) return NULL;
     Layout layout = {.size = sizeof(VMSchemaOwner)};
     if (!area(&layout, input->record_count, sizeof(VMSchemaRecord), alignof(VMSchemaRecord),
               &layout.records) ||
@@ -290,6 +335,10 @@ VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInpu
         !area(&layout, input->field_count, sizeof(VMSchemaField), alignof(VMSchemaField),
               &layout.fields) ||
         !area(&layout, input->binder_count, sizeof(uint32_t), alignof(uint32_t), &layout.binders) ||
+        !area(&layout, functions->function_count, sizeof(VMSchemaFunction),
+              alignof(VMSchemaFunction), &layout.functions) ||
+        !area(&layout, functions->parameter_count, sizeof(uint32_t), alignof(uint32_t),
+              &layout.parameters) ||
         !area(&layout, text_size, 1, 1, &layout.text) || budget->refs == SIZE_MAX ||
         layout.size > budget->limit - budget->used) {
         *status = SCHEMA_LIMIT;
@@ -309,6 +358,17 @@ VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInpu
     owner->tables.types = (VMSchemaType *)(bytes + layout.types);
     owner->tables.arguments = (uint32_t *)(bytes + layout.arguments);
     owner->tables.binders = (uint32_t *)(bytes + layout.binders);
+    owner->functions = (VMSchemaFunctions){
+        (VMSchemaFunction *)(bytes + layout.functions), functions->function_count,
+        (uint32_t *)(bytes + layout.parameters), functions->parameter_count};
+    if (functions->function_count) {
+        memcpy(bytes + layout.functions, functions->functions,
+               functions->function_count * sizeof(VMSchemaFunction));
+    }
+    if (functions->parameter_count) {
+        memcpy(bytes + layout.parameters, functions->parameters,
+               functions->parameter_count * sizeof(uint32_t));
+    }
     if (input->type_count) {
         memcpy(bytes + layout.types, input->types, input->type_count * sizeof(VMSchemaType));
     }
@@ -374,6 +434,19 @@ const VMSchemaType *vm_schema_type(const VMSchemaOwner *owner, size_t index)
 const VMSchemaField *vm_schema_field(const VMSchemaOwner *owner, size_t index)
 {
     return owner && index < owner->tables.field_count ? &owner->tables.fields[index] : NULL;
+}
+
+const VMSchemaFunction *vm_schema_function(const VMSchemaOwner *owner, size_t index)
+{
+    return owner && index < owner->functions.function_count ?
+        &owner->functions.functions[index] : NULL;
+}
+
+bool vm_schema_parameter(const VMSchemaOwner *owner, size_t index, uint32_t *type)
+{
+    if (!owner || !type || index >= owner->functions.parameter_count) return false;
+    *type = owner->functions.parameters[index];
+    return true;
 }
 
 bool vm_schema_argument(const VMSchemaOwner *owner, size_t index, uint32_t *type)

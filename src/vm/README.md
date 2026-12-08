@@ -191,9 +191,9 @@ belong to `execute.c`. No implementation is included through a header.
 | Component | Files | Responsibility |
 | --- | --- | --- |
 | Program model | `program.h`, `program.c` | Decoded constants, named functions, instructions, cleanup |
-| Schema ownership | `schema.h`, `schema.c` | Bounded record/type-expression metadata, closed generic handles and independently retained budgets; not yet populated by bytecode decoding |
+| Schema ownership | `schema.h`, `schema.c` | Bounded declaration/type/function metadata, closed generic handles and independently retained budgets; executable artifacts do not yet populate these tables |
 | Loader | `decode.h`, `decode.c` | Bounded version-9 decoding and format checks |
-| Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity |
+| Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity; structural schema signature matching, with typed execution still disabled |
 | Values | `value.h`, `value.c` | Tagged values, constructors, equality, reference counting |
 | Numerics | `numeric.h`, `numeric.c`, `bigint.h`, `bigint.c` | Exact arithmetic and checked conversions |
 | Text support | `buffer.*`, `render.*`, `utf8.*` | Byte buffers, value formatting, UTF-8 traversal |

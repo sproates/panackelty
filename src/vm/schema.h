@@ -19,6 +19,8 @@ enum {
     VM_SCHEMA_MAX_ARGUMENTS = 16384,
     VM_SCHEMA_MAX_FIELDS = 4096,
     VM_SCHEMA_MAX_BINDERS = 1024,
+    VM_SCHEMA_MAX_FUNCTIONS = 4096,
+    VM_SCHEMA_MAX_PARAMETERS = 16384,
     VM_SCHEMA_MAX_ARITY = 64,
     VM_SCHEMA_MAX_DEPTH = 32,
     VM_SCHEMA_MAX_NAME = 1024,
@@ -87,6 +89,24 @@ typedef struct {
     size_t binder_count;
 } VMSchemaInput;
 
+typedef enum { SCHEMA_IMPURE, SCHEMA_PURE, SCHEMA_ASYNC } VMSchemaEffect;
+
+/* Contracts are ordered by executable function index. Each owns a distinct
+ * binder, including non-generic functions, separate from declaration binders.
+ * Parameter/result indexes refer to this owner's type-expression table.
+ * A contract describes a signature; it does not grant typed entry permission. */
+typedef struct {
+    uint32_t function, binder, parameter_start, parameter_count, result;
+    VMSchemaEffect effect;
+} VMSchemaFunction;
+
+typedef struct {
+    const VMSchemaFunction *functions;
+    size_t function_count;
+    const uint32_t *parameters;
+    size_t parameter_count;
+} VMSchemaFunctions;
+
 /* One fixed-size budget controller, retained by every live schema owner.
  * used counts the exact requested owner allocation sizes, including all names,
  * arrays and alignment padding. The controller includes one reusable heap
@@ -101,9 +121,15 @@ size_t vm_schema_budget_used(const VMSchemaBudget *budget);
 
 /* Validate declaration identity, expression shape/arity/binders, record field
  * scopes, UTF-8, depth and limits. This does not establish data eligibility,
- * runtime value validity, function contracts or guard obligations. */
+ * runtime value validity or guard obligations. The basic constructor supplies no
+ * function contracts; use the extended constructor to validate those together. */
 VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInput *input,
                                       VMSchemaStatus *status);
+/* Atomically validate and copy schema and function metadata into one allocation.
+ * NULL functions means no contracts. Function indexes/effects are structurally
+ * checked here; matching the actual executable table is a separate verifier step. */
+VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
+    const VMSchemaInput *input, const VMSchemaFunctions *functions, VMSchemaStatus *status);
 bool vm_schema_owner_retain(VMSchemaOwner *owner);
 void vm_schema_owner_release(VMSchemaOwner *owner);
 size_t vm_schema_owner_charge(const VMSchemaOwner *owner);
@@ -111,6 +137,9 @@ const VMSchemaRecord *vm_schema_record(const VMSchemaOwner *owner, size_t index)
 const VMSchemaType *vm_schema_type(const VMSchemaOwner *owner, size_t index);
 const VMSchemaField *vm_schema_field(const VMSchemaOwner *owner, size_t index);
 bool vm_schema_argument(const VMSchemaOwner *owner, size_t index, uint32_t *type);
+/* Borrowed entry by contract-table position, not by executable function index. */
+const VMSchemaFunction *vm_schema_function(const VMSchemaOwner *owner, size_t index);
+bool vm_schema_parameter(const VMSchemaOwner *owner, size_t index, uint32_t *type);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

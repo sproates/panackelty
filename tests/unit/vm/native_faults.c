@@ -74,20 +74,24 @@ static void schema_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(65536);
     if (!budget) { assert(fault_triggered()); return; }
-    uint32_t binder = 1, argument = 0;
+    uint32_t binders[] = {1, 0}, argument = 0;
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
                             {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1}};
     VMSchemaField field = {"name", 0};
     VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Item", 0, 0, 1};
-    VMSchemaInput input = {&record, 1, types, 2, &argument, 1, &field, 1, &binder, 1};
+    VMSchemaInput input = {&record, 1, types, 2, &argument, 1, &field, 1, binders, 2};
+    uint32_t parameter = 1;
+    VMSchemaFunction function = {0, 1, 0, 1, 0, SCHEMA_PURE};
+    VMSchemaFunctions functions = {&function, 1, &parameter, 1};
     VMSchemaStatus status;
-    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
     if (!owner) {
         assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !vm_schema_budget_used(budget));
         vm_schema_budget_release(budget);
         return;
     }
     assert(status == SCHEMA_OK && vm_schema_budget_used(budget) == vm_schema_owner_charge(owner));
+    assert(vm_schema_function(owner, 0)->effect == SCHEMA_PURE);
     VMSchemaHandle *handle = NULL;
     status = vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &handle);
     if (status != SCHEMA_OK) {

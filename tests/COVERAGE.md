@@ -14,6 +14,12 @@ reject embedded NUL after a nonempty prefix, preserve distinct manifest name/ver
 fields after input teardown and assert zero allocation attempts for impossible
 table counts within the configured limits. Independent mutations of all four
 behaviours are detected by these regressions.
+Function-contract checks cover copied ownership, parameter/result references,
+nested binder scopes, separate declaration/function binders, canonical function
+ordering, limits, exact quota and allocation rollback. Structural verifier tests
+check function existence, ordinary arity, pure/async effects and rejection of typed
+execution with derived verification flags cleared. These are metadata tests, not
+typed call or return execution coverage.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

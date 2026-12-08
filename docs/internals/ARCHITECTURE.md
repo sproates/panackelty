@@ -475,6 +475,16 @@ quota. The [development section layout](../roadmap/records/typed-artifact-execut
 is provisional; it is not an executable artifact format. The v9 artifact reader
 does not call it, and no typed execution or worker authority follows from decoding.
 
+`vm_schema_owner_create_with_functions` validates and copies function contracts and
+their parameter-type indexes into the same allocation as the declaration/type tables.
+Contracts use unique binders, separate from record binders, and ordered executable
+function indexes. Result and parameter types must be closed or belong to the
+function's binder, including parameters nested in nominal applications.
+`verify_schema_functions` checks ordinary arity and effect against the executable
+table. It establishes no typed-entry authority. The main verifier explicitly rejects
+schema-bearing programs until typed instructions, hidden environments and runtime
+validation are implemented. Ordinary v9 programs have no schema owner.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

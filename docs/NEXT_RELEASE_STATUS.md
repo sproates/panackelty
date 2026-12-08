@@ -12,7 +12,7 @@ Review corrections include browser bundle integration, isolated binder/duplicate
 validation regressions and a reusable heap workspace replacing large stack arrays.
 The section-reader checkpoint passed the native module suite, focused schema
 ASan/UBSan and allocation-failure checks, documentation checks and browser bundling.
-It has no new work on the v9 execution path; transient section-decoding allocations
+It adds no allocations on the v9 execution path; transient section-decoding allocations
 are bounded separately from retained metadata. There is no released source feature
 or website update at this checkpoint.
 Section-reader review corrections distinguish truncated names from configured text
@@ -20,6 +20,12 @@ exhaustion. Regressions cover long-name truncation, NUL after a nonempty prefix,
 distinct manifest identity fields and rejection before any scratch allocation when
 table entries cannot fit in the input. Mutation checks confirm that each regression
 detects its corresponding defect.
+Function contracts now share the schema owner's allocation and quota, with scoped
+parameter/result types, distinct generic binders and canonical function indexes.
+A structural verifier matches ordinary arity and effect against executable functions.
+This is not typed-entry verification: programs carrying schema metadata remain
+explicitly non-executable until the runtime obligations are implemented. Contract
+serialization, compiler emission and hidden call environments remain outstanding.
 
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated

@@ -95,8 +95,37 @@ There are no new allocations or operations on the v9 decode/execution path.
 Independent literal vectors cover decoding and resolution, every truncated prefix,
 invalid tags/names/references, trailing bytes, count/text limits, exact owner quota,
 retained owners, closed budgets and failure at every decoding allocation site. These
-checks establish the section boundary only; function contracts, typed instructions,
+checks establish the section boundary only; function-contract decoding, typed instructions,
 the artifact envelope and compiler emission remain outstanding.
+
+### Development function-contract metadata
+
+The native owner now accepts an optional function-contract table and a separate
+parameter-type index table through `vm_schema_owner_create_with_functions`. This
+extends the native representation; it does not extend the section encoding above.
+The basic constructor and section reader still create owners without contracts.
+
+Each contract contains an executable function index, binder index, parameter slice,
+result type-expression index and effect (impure, pure or async). Entries must be in
+strictly increasing function-index order; gaps permit functions without contracts.
+Every contract has its own binder, including zero-arity generic environments, and
+cannot reuse a declaration binder. Parameter and result expressions must be closed
+or scoped to that function, including generic parameters nested in nominal types.
+The limits are 4,096 contracts/function indexes, 16,384 parameter indexes and 64
+ordinary parameters per contract, subject also to the shared 1,024-binder limit.
+These are development bounds for typed contracts; v9 function limits are unchanged.
+
+Validation and copying are atomic with the schema tables. Both new arrays contribute
+to the same retained allocation charge, with no additional allocation sites or
+per-call work. They survive input teardown and remain charged until the last owner
+reference is released. Function/type matching and guards do not run during copying.
+
+`verify_schema_functions` checks that each indexed executable function exists and
+matches the declared ordinary arity and effect. This structural check does not
+verify typed entry paths, instruction operands, hidden environments or actual values.
+The main verifier rejects schema-bearing programs even when signature matching
+succeeds; the execution boundary cannot be enabled until those remaining checks are
+implemented. Contract serialization and compiler emission are still outstanding.
 
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed

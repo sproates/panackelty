@@ -37,6 +37,9 @@ Hidden call environments now retain exact generic arguments and resolve ordinary
 parameter/result contracts atomically under the schema budget. They support sparse
 function indexes and survive Program/host teardown. They describe expected types;
 actual value validation and execution-frame integration remain unimplemented.
+The common frame-entry path now also rejects schema-bearing programs, covering
+native execution APIs that can bypass the verifier. Synchronous, resumable, pending,
+async and closure entry tests confirm rejection and recovery to ordinary v9 execution.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

@@ -43,6 +43,9 @@ allocation injection covers call construction and every resolved handle allocati
 Review regressions distinguish generic slots using `(U, T) -> U`, isolate the call's
 own budget charge from handle allocations, and reject an exhausted initial budget
 before any allocation attempt. Mutations of copying, getters and accounting are caught.
+Frame-entry tests reject schema-bearing programs through synchronous, resumable,
+pending, async and named/closure callable entry APIs even when the caller bypasses
+verification. A v9 control executes successfully before and after rejection.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

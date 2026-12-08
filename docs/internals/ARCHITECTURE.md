@@ -501,6 +501,10 @@ share the schema budget; failure rolls back partial resolution. Calls and extrac
 handles can independently outlive Program and host-budget teardown. This is metadata
 preparation only, without value checking or execution permission; frames do not yet
 use these environments.
+The shared `frame_push` path rejects schema-bearing programs until typed value
+validation exists. This also covers trusted native callers that invoke execution
+without the verifier; synchronous, resumable and captured/async entries converge
+on the same gate. It is a temporary refusal, not a typed admission bridge.
 
 Each function call creates a frame containing:
 

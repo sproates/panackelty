@@ -265,6 +265,12 @@ static void constants_clear(VMExecution *execution)
  */
 static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
 {
+    /* All invocation routes converge here. Native embedding may bypass verify;
+     * metadata alone must not authorize a frame before typed value checks exist. */
+    if (execution->vm->program && execution->vm->program->schema_owner) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
     if (!function || (function->param_count && !arguments)) {
         execution->vm->error = "VM trap: invalid function invocation";
         return false;

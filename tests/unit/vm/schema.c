@@ -5,6 +5,7 @@
 #include "program.h"
 #include "decode.h"
 #include "verify.h"
+#include "vm.h"
 #include "schema_bytes.h"
 
 #include <assert.h>
@@ -1194,7 +1195,121 @@ static void distinct_call_arguments_and_charge(void) {
   }
 }
 
+static void schema_frame_admission(void) {
+  Instruction instructions[] = {
+    {.op = OP_CONST, .constant = {.tag = 4, .boolean = true}}, {.op = OP_RETURN}
+  };
+  Function function = {.name = "main",
+                       .ins = instructions, .ins_count = 2};
+  Program program = {.count = 1, .functions = &function};
+  const char *error = NULL;
+  assert(verify(&program, &error));
+  VM vm = {.program = &program};
+  Value *value = execute(&vm, &function, NULL);
+  assert(value && value->kind == V_BOOL && value->as.boolean && !vm.error);
+  release(value);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaInput empty = {0};
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &empty, &status);
+  assert(owner && status == SCHEMA_OK);
+  VMCoverage *coverage = vm_coverage_create(&program, 2, UINT64_MAX);
+  assert(coverage);
+  const char *expected = "VM trap: typed artifact execution is not implemented";
+  program.schema_owner = owner;
+  assert(program.verified_function_order && !function.is_async);
+  vm.coverage = coverage;
+  assert(!execute(&vm, &function, NULL) && !strcmp(vm.error, expected) && !vm.execution);
+  assert(vm_coverage_entries(coverage, 0) == 0);
+  assert(!vm_coverage_cell(coverage, 0, 0)->attempted);
+  assert(!vm_coverage_cell(coverage, 0, 1)->attempted);
+  vm.coverage = NULL;
+  vm_coverage_destroy(coverage);
+  assert(!vm_execution_create(&vm, &function, NULL, NULL, NULL, &error));
+  assert(!strcmp(error, expected) && !vm.execution);
+  function.is_async = true;
+  assert(!verify(&program, &error));
+  assert(!execute(&vm, &function, NULL) && !strcmp(vm.error, expected) && !vm.execution);
+  assert(!vm_execution_create(&vm, &function, NULL, NULL, NULL, &error));
+  assert(!strcmp(error, expected) && !vm.execution);
+  assert(!vm_execution_create_async(&vm, &function, NULL, NULL, NULL, &error));
+  assert(!strcmp(error, expected) && !vm.execution);
+  assert(!vm_execution_create_pending(&vm, &function, NULL, NULL, NULL, &error));
+  assert(!strcmp(error, expected) && !vm.execution);
+  VMCallable callable = {.function = &function};
+  assert(vm_callable_valid(&vm, callable, 0));
+  assert(!vm_execution_create_callable_async(&vm, callable, NULL, 0, NULL, NULL, &error));
+  assert(!strcmp(error, expected) && !vm.execution);
+  CaptureCheck capture_status;
+  Value *closure = value_closure("main", NULL, 0, &capture_status);
+  assert(closure && capture_status == CAPTURE_ALLOWED);
+  callable.closure = closure;
+  assert(vm_callable_valid(&vm, callable, 0));
+  assert(!vm_execution_create_callable_async(&vm, callable, NULL, 0, NULL, NULL, &error));
+  assert(!strcmp(error, expected) && !vm.execution && closure->refs == 1);
+  release(closure);
+  program.schema_owner = NULL;
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  vm.error = NULL;
+  function.is_async = false;
+  assert(verify(&program, &error));
+  VMExecution *run = vm_execution_create(&vm, &function, NULL, NULL, NULL, &error);
+  assert(run && !error && vm_execution_advance(run, 10) == VM_COMPLETED);
+  assert(vm_execution_result(run)->kind == V_BOOL && vm_execution_result(run)->as.boolean);
+  assert(vm_execution_destroy(run));
+}
+
+static void schema_captured_frame_admission(void) {
+  char *names[] = {"capture", "argument"};
+  Instruction instructions[] = {{.op = OP_LOAD, .name = "argument"}, {.op = OP_RETURN}};
+  Function function = {.name = "typed", .is_async = true, .params = names,
+                       .param_count = 2, .ins = instructions, .ins_count = 2};
+  Program program = {.count = 1, .functions = &function};
+  VM vm = {.program = &program};
+  Value *capture = value_data(V_STR, (const uint8_t *)"capture", 7);
+  Value *argument = value_data(V_STR, (const uint8_t *)"argument", 8);
+  assert(capture && argument);
+  CaptureCheck capture_status;
+  Value *closure = value_closure("typed", &capture, 1, &capture_status);
+  assert(closure && capture_status == CAPTURE_ALLOWED);
+  VMCallable callable = {&function, closure};
+  assert(vm_callable_valid(&vm, callable, 1));
+  const char *error = NULL;
+  VMExecution *run = vm_execution_create_callable_async(&vm, callable, &argument, 1, NULL, NULL, &error);
+  assert(run && vm_execution_advance(run, 10) == VM_COMPLETED);
+  assert(vm_execution_result(run) == argument && vm_execution_destroy(run));
+
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaType type = {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+  uint32_t binder = 0, parameters[] = {0, 0};
+  VMSchemaInput input = {.types = &type, .type_count = 1, .binders = &binder, .binder_count = 1};
+  VMSchemaFunction contract = {0, 0, 0, 2, 0, SCHEMA_ASYNC};
+  VMSchemaFunctions contracts = {&contract, 1, parameters, 2};
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &contracts, &status);
+  assert(owner && status == SCHEMA_OK);
+  program.schema_owner = owner;
+  assert(verify_schema_functions(&program, &error));
+  size_t capture_refs = capture->refs, argument_refs = argument->refs, closure_refs = closure->refs;
+  assert(!vm_execution_create_callable_async(&vm, callable, &argument, 1, NULL, NULL, &error));
+  assert(!strcmp(error, "VM trap: typed artifact execution is not implemented") && !vm.execution);
+  assert(capture->refs == capture_refs && argument->refs == argument_refs && closure->refs == closure_refs);
+  Value *ordinary[] = {capture, argument};
+  assert(!vm_execution_create(&vm, &function, ordinary, NULL, NULL, &error));
+  assert(!strcmp(error, "VM trap: typed artifact execution is not implemented") && !vm.execution);
+  assert(capture->refs == capture_refs && argument->refs == argument_refs && closure->refs == closure_refs);
+  release(closure); release(capture); release(argument);
+  program.schema_owner = NULL;
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  schema_captured_frame_admission();
+  schema_frame_admission();
   distinct_call_arguments_and_charge();
   call_environments();
   call_environment_rollback();

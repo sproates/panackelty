@@ -15,6 +15,11 @@ ASan/UBSan and allocation-failure checks, documentation checks and browser bundl
 It has no new work on the v9 execution path; transient section-decoding allocations
 are bounded separately from retained metadata. There is no released source feature
 or website update at this checkpoint.
+Section-reader review corrections distinguish truncated names from configured text
+exhaustion. Regressions cover long-name truncation, NUL after a nonempty prefix,
+distinct manifest identity fields and rejection before any scratch allocation when
+table entries cannot fit in the input. Mutation checks confirm that each regression
+detects its corresponding defect.
 
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated

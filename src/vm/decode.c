@@ -74,12 +74,18 @@ static char *schema_text(Reader *r, char *arena, size_t capacity, size_t *used,
     uint16_t length;
     const uint8_t *bytes;
     if (!u16(r, &length)) return NULL;
-    if (length > VM_SCHEMA_MAX_NAME || (size_t)length + 1 > capacity - *used) {
+    if (length > VM_SCHEMA_MAX_NAME || (size_t)length + 1 > VM_SCHEMA_MAX_TEXT - *used) {
         *status = SCHEMA_LIMIT;
         fail(r, "schema text exceeds limit");
         return NULL;
     }
     if (!take(r, length, &bytes)) return NULL;
+    /* A shortened input buffer is malformed, not exhaustion of the configured
+     * text quota. Check wire availability before the transient arena bound. */
+    if ((size_t)length + 1 > capacity - *used) {
+        fail(r, "invalid schema text storage");
+        return NULL;
+    }
     if (memchr(bytes, 0, length) || !utf8(bytes, length)) {
         fail(r, "invalid schema text");
         return NULL;

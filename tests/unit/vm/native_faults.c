@@ -32,6 +32,26 @@ static uint8_t operation;
 static Value *left, *right;
 static size_t sweeps;
 
+static void schema_decode_preflight(void)
+{
+    fault_reset(0);
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    size_t baseline = fault_live();
+    for (size_t table = 0; table < 5; table++) {
+        /* Every count is in range, but not even one entry fits after the header. */
+        uint8_t bytes[20] = {0};
+        bytes[table * 4 + 3] = 1;
+        VMSchemaOwner *owner = (VMSchemaOwner *)budget;
+        fault_reset(1);
+        assert(decode_schema(bytes, sizeof(bytes), budget, &owner) == SCHEMA_INVALID);
+        assert(!owner && !fault_attempts() && !fault_triggered());
+        assert(fault_live() == baseline && !vm_schema_budget_used(budget));
+    }
+    fault_reset(0);
+    vm_schema_budget_release(budget);
+}
+
 static void schema_decode_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -1582,6 +1602,7 @@ static void worker_source_send_allocations(void)
 int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
+        schema_decode_preflight();
         sweep("schema ownership", schema_allocations);
         sweep("schema decoding", schema_decode_allocations);
         if (argc == 2) { puts("schema allocation failures: ok"); return 0; }

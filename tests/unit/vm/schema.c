@@ -495,7 +495,9 @@ static void schema_decoding(void) {
     {20, 255, SCHEMA_INVALID}, /* Unknown package. */
     {48, 255, SCHEMA_INVALID}, /* Unknown type kind. */
     {33, 0, SCHEMA_INVALID}, {33, 0xff, SCHEMA_INVALID}, /* NUL / malformed UTF-8. */
+    {34, 0, SCHEMA_INVALID}, /* Nonempty prefix must not hide an embedded NUL. */
     {105, 0, SCHEMA_INVALID}, {105, 0xc0, SCHEMA_INVALID},
+    {107, 0, SCHEMA_INVALID},
     {31, 5, SCHEMA_LIMIT}, /* Name length > 1024. */
     {39, 1, SCHEMA_INVALID}, /* Record refers to absent binder. */
     {56, 1, SCHEMA_INVALID}, /* Parameter refers to absent binder. */
@@ -568,7 +570,42 @@ static void schema_artifact_boundary(void) {
   assert(!strcmp(error, "unsupported bytecode version") && !program.schema_owner);
 }
 
+static void schema_name_decoding(void) {
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  /* A valid long name makes the input-length-sized arena shorter than the name
+   * in many truncated prefixes. Those are malformed input, not text exhaustion. */
+  uint8_t long_name[sizeof(schema_bytes) - 3 + 300];
+  memcpy(long_name, schema_bytes, 31);
+  long_name[31] = 1; long_name[32] = 44;
+  memset(long_name + 33, 'x', 300);
+  memcpy(long_name + 333, schema_bytes + 36, sizeof(schema_bytes) - 36);
+  VMSchemaOwner *owner = NULL;
+  assert(decode_schema(long_name, sizeof(long_name), budget, &owner) == SCHEMA_OK);
+  assert(strlen(vm_schema_record(owner, 0)->name) == 300);
+  vm_schema_owner_release(owner);
+  for (size_t n = 0; n < sizeof(long_name); n++)
+    wire_rejected(budget, long_name, n, SCHEMA_INVALID);
+
+  /* Literal, distinct package identity fields catch field swaps. */
+  uint8_t manifest[sizeof(schema_bytes) + 8];
+  const uint8_t identity[] = {1, 0,3,'p','k','g', 0,5,'1','.','2','.','3'};
+  memcpy(manifest, schema_bytes, 20);
+  memcpy(manifest + 20, identity, sizeof(identity));
+  memcpy(manifest + 20 + sizeof(identity), schema_bytes + 25, sizeof(schema_bytes) - 25);
+  assert(decode_schema(manifest, sizeof(manifest), budget, &owner) == SCHEMA_OK);
+  memset(manifest, 0, sizeof(manifest));
+  const VMSchemaRecord *record = vm_schema_record(owner, 0);
+  assert(record->package == SCHEMA_MANIFEST);
+  assert(!strcmp(record->package_name, "pkg") && !strcmp(record->package_version, "1.2.3"));
+  assert(!strcmp(record->module, "main") && !strcmp(record->name, "Box"));
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  schema_name_decoding();
   schema_artifact_boundary();
   schema_section_boundaries();
   schema_decoding();

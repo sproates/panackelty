@@ -9,6 +9,11 @@ Program/host teardown. Allocation injection covers budget, owner and partial han
 resolution. Schema-section decoding has independent literal byte vectors, every
 truncated prefix, invalid tags/UTF-8/NUL/references, trailing bytes, count/name/text
 limits, exact quota, retained owners, closed budgets and allocation-failure sweeps.
+Review regressions distinguish long-name truncation from text-limit exhaustion,
+reject embedded NUL after a nonempty prefix, preserve distinct manifest name/version
+fields after input teardown and assert zero allocation attempts for impossible
+table counts within the configured limits. Independent mutations of all four
+behaviours are detected by these regressions.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

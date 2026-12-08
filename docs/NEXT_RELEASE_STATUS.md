@@ -26,6 +26,10 @@ A structural verifier matches ordinary arity and effect against executable funct
 This is not typed-entry verification: programs carrying schema metadata remain
 explicitly non-executable until the runtime obligations are implemented. Contract
 serialization, compiler emission and hidden call environments remain outstanding.
+Review regressions now exercise sparse executable indexes, independently invalid
+function indexes and binders, and structural mismatch diagnostics through the main
+verifier with derived state cleared. These strengthen coverage without changing
+runtime behaviour.
 
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated

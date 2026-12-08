@@ -699,6 +699,16 @@ static void function_metadata(void) {
     program.resolved_constants = true;
   program.constant_count = 10;
   functions[0].local_effect = functions[1].local_effect = true;
+  functions[1].param_count++;
+  assert(!verify(&program, &error) && !strcmp(error, "schema function signature mismatch"));
+  assert(!program.verified_function_order && !program.resolved_calls && !program.resolved_locals &&
+         !program.resolved_constants && !program.constant_count);
+  assert(!functions[0].local_effect && !functions[1].local_effect);
+  functions[1].param_count--;
+  program.verified_function_order = program.resolved_calls = program.resolved_locals =
+    program.resolved_constants = true;
+  program.constant_count = 10;
+  functions[0].local_effect = functions[1].local_effect = true;
   assert(!verify(&program, &error) && !strcmp(error, "typed artifact execution is not implemented"));
   assert(!program.verified_function_order && !program.resolved_calls && !program.resolved_locals &&
          !program.resolved_constants && !program.constant_count);
@@ -714,6 +724,23 @@ static void function_metadata(void) {
   program.schema_owner = impure;
   assert(verify_schema_functions(&program, &error));
   vm_schema_owner_release(impure);
+  function_fixture(&f);
+  f.functions[1].function = 2;
+  VMSchemaOwner *sparse = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(sparse && status == SCHEMA_OK);
+  Function sparse_functions[] = {
+    {.name = "first", .pure = true, .param_count = 1},
+    {.name = "gap", .param_count = 0},
+    {.name = "second", .is_async = true, .param_count = 1}
+  };
+  Program sparse_program = {.count = 3, .functions = sparse_functions, .schema_owner = sparse};
+  /* The unmatched slot deliberately differs: contract position is not the
+   * executable index. Both the positive and negative checks use slot 2. */
+  assert(verify_schema_functions(&sparse_program, &error));
+  sparse_functions[2].param_count++;
+  assert(!verify_schema_functions(&sparse_program, &error) &&
+         !strcmp(error, "schema function signature mismatch"));
+  vm_schema_owner_release(sparse);
   function_fixture(&f);
   f.functions[0].parameter_count = 64;
   f.functions[1].parameter_start = 64;
@@ -735,7 +762,8 @@ static void function_metadata(void) {
   function_rejected(budget, &f, SCHEMA_LIMIT);
   function_fixture(&f); f.contracts.parameter_count = VM_SCHEMA_MAX_PARAMETERS + 1u;
   function_rejected(budget, &f, SCHEMA_LIMIT);
-  function_fixture(&f); f.functions[0].function = VM_SCHEMA_MAX_FUNCTIONS;
+  /* The last entry keeps ordering valid, isolating the executable index bound. */
+  function_fixture(&f); f.functions[1].function = VM_SCHEMA_MAX_FUNCTIONS;
   function_rejected(budget, &f, SCHEMA_INVALID);
   function_fixture(&f); f.functions[0].effect = (VMSchemaEffect)99;
   function_rejected(budget, &f, SCHEMA_INVALID);
@@ -745,7 +773,8 @@ static void function_metadata(void) {
   function_rejected(budget, &f, SCHEMA_INVALID);
   function_fixture(&f); f.parameters[0] = 5;
   function_rejected(budget, &f, SCHEMA_INVALID);
-  function_fixture(&f); f.functions[0].binder = 3;
+  /* A closed signature isolates the binder bound from parameter scope checks. */
+  function_fixture(&f); f.functions[1].binder = 3;
   function_rejected(budget, &f, SCHEMA_INVALID);
   function_fixture(&f); f.functions[0].parameter_start = UINT32_MAX;
   function_rejected(budget, &f, SCHEMA_INVALID);

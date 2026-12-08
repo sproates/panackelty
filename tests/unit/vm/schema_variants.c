@@ -3,6 +3,7 @@
 #endif
 #include "decode.h"
 #include "schema.h"
+#include "value.h"
 #include "schema_variant_bytes.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -87,6 +88,11 @@ static void native_variants(void)
     assert(vm_schema_variant_payload(result, 0, 0, &ok) == SCHEMA_OK);
     assert(vm_schema_variant_payload(result, 1, 0, &error) == SCHEMA_OK);
     assert(vm_schema_handle_target(ok) == SCHEMA_STR && vm_schema_handle_target(error) == SCHEMA_INT);
+    Value *text = value_data(V_STR, (const uint8_t *)"x", 1); assert(text);
+    bool matches = false;
+    assert(vm_schema_variant_payloads_check(result, 0, &text, 1, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_variant_payloads_check(result, 0, NULL, 0, &matches) == SCHEMA_INVALID && !matches);
+    release(text);
     assert(vm_schema_resolve(owner, 9, VM_SCHEMA_CLOSED, NULL, 0, &tree) == SCHEMA_OK);
     assert(vm_schema_variant_payload(tree, 2, 0, &branch) == SCHEMA_OK);
     assert(vm_schema_handle_kind(branch) == SCHEMA_COLLECTION && vm_schema_handle_target(branch) == SCHEMA_ARRAY);

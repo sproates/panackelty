@@ -198,6 +198,17 @@ bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value);
  * allocation, conversion or identity stamp. Valid native Value invariants apply. */
 VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
                                          const Value *value, bool *matches);
+/* Check ordered construction inputs against a record/variant's member contracts.
+ * Exact arity is required. Only core/collection member schemas are supported;
+ * nominal members reject until typed value identity exists. Temporary resolved
+ * schemas share the owner's quota and are released on every path; a closed
+ * budget rejects even empty inputs. One traversal-work limit covers all members.
+ * Values are borrowed, never retagged. Success grants no nominal authority and
+ * does not validate an existing record/variant's identity or guards. */
+VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const *fields,
+                                            size_t count, bool *matches);
+VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
+                                               Value *const *payloads, size_t count, bool *matches);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

@@ -628,8 +628,8 @@ bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value)
     }
 }
 
-VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
-                                         const Value *value, bool *matches)
+static VMSchemaStatus structural_check(const VMSchemaHandle *type,
+                                       const Value *value, bool *matches, size_t *work)
 {
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
@@ -637,10 +637,10 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
     /* Validate the whole schema first: an empty value cannot hide an unsupported
      * element contract. Collection arity is at most two and handle depth <=32. */
     const VMSchemaHandle *pending[VM_SCHEMA_MAX_DEPTH + 1];
-    size_t count = 1, work = 0;
+    size_t count = 1;
     pending[0] = type;
     while (count) {
-        if (work++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+        if ((*work)++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
         const VMSchemaHandle *next = pending[--count];
         if (next->kind == SCHEMA_CORE) continue;
         if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
@@ -657,7 +657,7 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
         const VMSchemaHandle *expected = frames[top].type;
         const Value *actual = frames[top].value;
         if (!frames[top].next) {
-            if (work++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+            if ((*work)++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
             if (!actual) return SCHEMA_OK;
             if (expected->kind == SCHEMA_CORE) {
                 if (!vm_schema_scalar_accepts(expected, actual)) return SCHEMA_OK;
@@ -679,6 +679,60 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
     }
     *matches = true;
     return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
+                                         const Value *value, bool *matches)
+{
+    size_t work = 0;
+    return structural_check(type, value, matches, &work);
+}
+
+static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_t variant,
+                                    Value *const *values, size_t count, bool *matches)
+{
+    if (!matches) return SCHEMA_INVALID;
+    *matches = false;
+    if (!type || type->kind != SCHEMA_NOMINAL || (count && !values)) return SCHEMA_INVALID;
+    VMSchemaOwner *owner = type->owner;
+    const VMSchemaEnum *group = vm_schema_enum(owner, type->target);
+    size_t expected;
+    if (is_variant) {
+        if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
+        expected = owner->variants.variants[group->variant_start + variant].payload_count;
+    } else {
+        if (group) return SCHEMA_INVALID;
+        expected = owner->tables.records[type->target].field_count;
+    }
+    if (count != expected) return SCHEMA_INVALID;
+    if (owner->budget->closed) return SCHEMA_CLOSED;
+    size_t work = 0;
+    bool all_accepted = true;
+    for (size_t i = 0; i < count; i++) {
+        VMSchemaHandle *member = NULL;
+        VMSchemaStatus status = is_variant ? vm_schema_variant_payload(type, variant, i, &member) :
+                                            vm_schema_record_field(type, i, &member);
+        if (status != SCHEMA_OK) return status;
+        bool accepted = false;
+        status = structural_check(member, values[i], &accepted, &work);
+        vm_schema_handle_release(member);
+        if (status != SCHEMA_OK) return status;
+        all_accepted = all_accepted && accepted;
+    }
+    *matches = all_accepted;
+    return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const *fields,
+                                            size_t count, bool *matches)
+{
+    return members_check(type, false, 0, fields, count, matches);
+}
+
+VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
+                                               Value *const *payloads, size_t count, bool *matches)
+{
+    return members_check(type, true, variant, payloads, count, matches);
 }
 
 bool vm_schema_call_retain(VMSchemaCall *call)

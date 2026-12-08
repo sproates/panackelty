@@ -2983,3 +2983,9 @@ map key/value mismatches, nested scalar mismatch, unsupported empty nominal elem
 schemas, exact work exhaustion and retained schemas after budget closure. Repeated
 aliases count as visits. These read-only checks do not certify nominal identity or
 snapshot backing-storage accounting.
+
+Nominal member-input checks cover distinct generic instantiations, ordered scalar
+and array members, wrong counts/categories/variants, unsupported stored nominal
+values, closed budgets and a work limit shared across members. Allocation failure
+sweeps check temporary field-contract cleanup. Success does not certify existing
+record identity or guarded construction.

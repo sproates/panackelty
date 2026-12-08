@@ -54,7 +54,10 @@ under Int without changing representation. Composite checks and call/return
 integration remain pending. A bounded structural validator now checks core and
 Array/Map/Set contents without allocation or representation changes. It rejects
 unsupported nominal schemas before inspecting contents, including empty containers.
-It grants no typed identity or execution permission.
+It grants no typed identity or execution permission. Record-field and variant-payload
+input checks now resolve member contracts, enforce exact arity and share one work
+limit across all members. Temporary schemas are released on success and failure.
+Nominal stored members, guarded construction and runtime identity remain pending.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

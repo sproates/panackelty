@@ -277,6 +277,26 @@ storage. Existing native Value invariants remain required. Retained schemas rema
 usable after budget closure. Checking does not stamp values, infer nominal identity,
 perform conversion, establish snapshot accounting or grant queue/execution authority.
 
+### Development nominal construction-input checks
+
+`vm_schema_record_fields_check` and `vm_schema_variant_payloads_check` validate
+ordered candidate construction inputs against a closed nominal handle. They require
+the correct record/enum category, an existing local variant and exact member count.
+Each contract resolves in that handle's generic environment; temporary schemas use
+the owner's quota and are released on every exit. Closed budgets reject these
+operations, including zero-member variants. Values remain borrowed and unchanged.
+
+All members share one structural traversal-work budget. Supported members are core
+and collection schemas; a stored nominal member is rejected until checked runtime
+identity exists. Wrong arity, category, null inputs or unsupported member schemas
+return INVALID, supported value mismatches return OK/false, and quota/work exhaustion
+returns LIMIT. Resolution allocation failures return NO_MEMORY. Every unsuccessful
+check clears its result and preserves the pre-existing schema charge.
+
+These are checks of proposed member values, not evidence that an ordinary record
+or variant already has the requested identity. They do not construct or stamp a
+value, validate refinement guards, implement conversion or enable typed execution.
+
 ## Instruction and runtime obligations
 
 The following are semantic operations, not assigned opcode names or wire values.

@@ -1740,7 +1740,129 @@ static void structural_depth_contracts(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void nominal_member_values(void) {
+  uint32_t binders[] = {1, 1}, args[] = {2, 3, 1, 0, 0}, payloads[] = {3, 5};
+  VMSchemaRecord records[] = {
+    {SCHEMA_STANDALONE, "", "", "m", "R", 0, 0, 2},
+    {SCHEMA_STANDALONE, "", "", "m", "E", 1, 0, 0}
+  };
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_PARAMETER, 0, 0, 0, 0}, {SCHEMA_PARAMETER, 0, 1, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 1},
+    {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 3, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 4, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1}
+  };
+  VMSchemaField fields[] = {{"first", 2}, {"rest", 4}};
+  VMSchemaEnum group = {1, 0, 2};
+  VMSchemaVariant variants[] = {{"Empty", 0, 0}, {"Pair", 0, 2}};
+  VMSchemaVariants table = {&group, 1, variants, 2, payloads, 2};
+  VMSchemaInput input = {records, 2, types, 10, args, 5, fields, 2, binders, 2};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, NULL, &table, &status); assert(owner);
+  VMSchemaHandle *record = NULL, *choice = NULL, *other = NULL;
+  assert(vm_schema_resolve(owner, 6, VM_SCHEMA_CLOSED, NULL, 0, &record) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &choice) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 8, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_OK);
+  Value *nat = value_size(1), *text = value_data(V_STR, (const uint8_t *)"x", 1); assert(nat && text);
+  Value *numbers = value_sequence(V_ARRAY, &nat, 1), *strings = value_sequence(V_ARRAY, &text, 1);
+  assert(numbers && strings);
+  Value *values[] = {nat, numbers};
+  size_t before = vm_schema_budget_used(budget);
+  bool matches = false;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_OK && matches);
+  values[0] = text;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_OK && !matches);
+  values[1] = NULL;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  values[0] = nat; values[1] = numbers;
+  assert(vm_schema_record_fields_check(other, values, 2, &matches) == SCHEMA_OK && !matches);
+  values[1] = strings;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_OK && !matches);
+  values[0] = text;
+  assert(vm_schema_variant_payloads_check(choice, 1, values, 2, &matches) == SCHEMA_OK && matches);
+  values[1] = numbers;
+  assert(vm_schema_variant_payloads_check(choice, 1, values, 2, &matches) == SCHEMA_OK && !matches);
+  assert(vm_schema_variant_payloads_check(choice, 0, NULL, 0, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_variant_payloads_check(choice, 2, NULL, 0, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_record_fields_check(record, values, 1, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_variant_payloads_check(choice, 1, values, 1, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_record_fields_check(choice, NULL, 0, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_variant_payloads_check(record, 0, NULL, 0, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_record_fields_check(record, NULL, 2, &matches) == SCHEMA_INVALID && !matches);
+  values[0] = NULL;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_record_fields_check(NULL, NULL, 0, NULL) == SCHEMA_INVALID);
+  assert(vm_schema_budget_used(budget) == before);
+  VMSchemaHandle *nested = NULL;
+  assert(vm_schema_resolve(owner, 9, 0, &record, 1, &nested) == SCHEMA_OK);
+  Value *raw_values[] = {nat, numbers}; char *names[] = {"first", "rest"};
+  Value *raw = named_value(V_RECORD, "R", names, raw_values, 2); assert(raw);
+  values[0] = raw; values[1] = numbers;
+  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  release(raw); vm_schema_handle_release(nested);
+  assert(vm_schema_budget_used(budget) == before);
+  /* A mismatch in the first member must not hide the unsupported second one. */
+  fields[0].type = 1;
+  VMSchemaOwner *unsupported_owner = vm_schema_owner_create_full(budget, &input, NULL, &table, &status);
+  assert(unsupported_owner);
+  VMSchemaHandle *inner = NULL;
+  assert(vm_schema_resolve(unsupported_owner, 6, VM_SCHEMA_CLOSED, NULL, 0, &inner) == SCHEMA_OK);
+  assert(vm_schema_resolve(unsupported_owner, 9, 0, &inner, 1, &nested) == SCHEMA_OK);
+  Value *empty = value_sequence(V_ARRAY, NULL, 0); assert(empty);
+  values[0] = text; values[1] = empty;
+  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  values[0] = nat;
+  assert(vm_schema_record_fields_check(nested, values, 2, &matches) == SCHEMA_INVALID && !matches);
+  release(empty); vm_schema_handle_release(nested); vm_schema_handle_release(inner);
+  vm_schema_owner_release(unsupported_owner); fields[0].type = 2;
+  assert(vm_schema_budget_used(budget) == before);
+  size_t length = VM_SCHEMA_MAX_VALUE_WORK - 5;
+  Value **items = calloc(length + 1, sizeof(*items)); assert(items);
+  for (size_t i = 0; i <= length; i++) items[i] = nat;
+  values[0] = nat; values[1] = value_sequence(V_ARRAY, items, length); assert(values[1]);
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_OK && matches);
+  release(values[1]); values[1] = value_sequence(V_ARRAY, items, length + 1); assert(values[1]);
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_LIMIT && !matches);
+  assert(vm_schema_budget_used(budget) == before);
+  release(values[1]); free(items);
+  vm_schema_budget_close(budget);
+  assert(vm_schema_variant_payloads_check(choice, 0, NULL, 0, &matches) == SCHEMA_CLOSED && !matches);
+  values[1] = numbers;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_CLOSED && !matches);
+  assert(vm_schema_budget_used(budget) == before && nat->kind == V_NAT);
+  release(numbers); release(strings); release(nat); release(text);
+  vm_schema_handle_release(record); vm_schema_handle_release(choice); vm_schema_handle_release(other);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  /* The roots fit exactly; resolving a later Array member must roll back after
+   * the earlier parameter member was accepted without allocating. */
+  budget = vm_schema_budget_create(before); assert(budget);
+  owner = vm_schema_owner_create_full(budget, &input, NULL, &table, &status); assert(owner);
+  assert(vm_schema_resolve(owner, 6, VM_SCHEMA_CLOSED, NULL, 0, &record) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &choice) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 8, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_OK);
+  assert(vm_schema_budget_used(budget) == before);
+  nat = value_size(1); text = value_data(V_STR, (const uint8_t *)"x", 1); assert(nat && text);
+  numbers = value_sequence(V_ARRAY, &nat, 1); strings = value_sequence(V_ARRAY, &text, 1);
+  assert(numbers && strings);
+  values[0] = nat; values[1] = numbers;
+  matches = true;
+  assert(vm_schema_record_fields_check(record, values, 2, &matches) == SCHEMA_LIMIT && !matches);
+  values[0] = text; values[1] = strings;
+  assert(vm_schema_variant_payloads_check(choice, 1, values, 2, &matches) == SCHEMA_LIMIT && !matches);
+  assert(vm_schema_budget_used(budget) == before);
+  release(numbers); release(strings); release(nat); release(text);
+  vm_schema_handle_release(record); vm_schema_handle_release(choice); vm_schema_handle_release(other);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  nominal_member_values();
   structural_depth_contracts();
   structural_value_contracts();
   scalar_value_contracts();

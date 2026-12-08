@@ -5,7 +5,9 @@
 The coordinated production batch is in progress on `feature/typed-worker-transport`.
 Its first native component provides owned schema metadata and closed generic handles,
 including bounded validation/comparison, independent retention and allocation rollback.
-It is not wired into the decoder or execution yet. Focused native checks apply during
+An internal schema-section reader now validates bounded byte tables and transfers
+copied metadata into budgeted owners. The artifact envelope, compiler and execution
+are not connected yet. Focused native checks apply during
 development; seed refresh, complete validation and integration remain batch-end gates.
 
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)

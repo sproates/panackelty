@@ -25,6 +25,12 @@ runtime corpus exercises indirect-call validation, `Nat` underflow, zero
 division, invalid byte and UTF-8 values, missing map keys, and single- and
 multi-value stack underflow against both VM implementations.
 
+The in-progress typed transport implementation includes an internal bounded
+schema-section reader, `decode_schema`. It produces copied, budgeted metadata;
+it is not an executable artifact entry point. The compiler and artifact decoder
+remain on v9. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+for its provisional encoding, limits and ownership rules.
+
 The native representation, ownership, allocation, and reclamation rules are
 specified in [`VALUE_MODEL.md`](VALUE_MODEL.md).
 

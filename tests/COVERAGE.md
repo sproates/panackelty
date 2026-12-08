@@ -6,8 +6,11 @@ Coverage includes copied metadata ownership, regular declaration recursion, gene
 binder scopes, foreign environments, phantom argument distinctions, closed-handle
 substitution, depth/work limits, exact/exhausted budgets and retained handles after
 Program/host teardown. Allocation injection covers budget, owner and partial handle
-resolution. These checks do not establish bytecode/schema decoding, typed execution,
-guard handling or composite queue coverage; those remain part of the open batch.
+resolution. Schema-section decoding has independent literal byte vectors, every
+truncated prefix, invalid tags/UTF-8/NUL/references, trailing bytes, count/name/text
+limits, exact quota, retained owners, closed budgets and allocation-failure sweeps.
+These checks do not establish full artifact decoding, typed execution, guard handling
+or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal
 applications, applications mixing binders and duplicate field names. The duplicate
 case first accepts the otherwise identical valid declaration. Mutation checks

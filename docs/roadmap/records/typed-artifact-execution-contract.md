@@ -48,6 +48,56 @@ before publication. A failed verification must invalidate all derived links and
 publish no executable typed binding. Decoding, verification and host registration
 remain separate failure stages.
 
+### Development schema-section reader
+
+The development branch implements `decode_schema` in the native decoder. It reads
+one bounded declaration/type section into an owned schema. This internal section
+layout is provisional until the complete artifact tables are frozen together in
+FORMAT.md. It has no artifact version or independent file magic, is not accepted
+by `decode`, and does not permit execution or worker registration. The compiler
+and both executable artifact readers remain on v9.
+
+All integers are unsigned big-endian. Five `u32` counts precede the tables, in
+the order declarations, type expressions, argument indexes, fields and binders.
+Entries follow in that same order:
+
+| Entry | Encoding |
+| --- | --- |
+| Declaration | `u8` package kind; four names (package name/version, module, declaration); `u32` binder, field start and field count. |
+| Type expression | `u8` kind; `u32` target, binder, argument start and argument count. |
+| Argument | `u32` type-expression index. |
+| Field | Name, then `u32` type-expression index. |
+| Binder | `u32` generic arity. |
+
+A name is a `u16` byte length followed by UTF-8 bytes, without an encoded terminator.
+Embedded NUL and malformed UTF-8 reject. Package tags are standalone=0, manifest=1
+and toolchain=2; type tags are core=0, nominal=1 and parameter=2. Core targets are
+Nat=0, Int=1, Dec=2, Rat=3, Bool=4, Str=5, Bytes=6, Path=7, Unit=8, Duration=9 and
+Instant=10. The closed-binder sentinel is `0xffffffff`. Unknown tags reject.
+The owner validator checks identities, references, arities, scopes and expression
+depth after decoding; reading bytes alone does not establish a valid schema.
+
+The section limit is 256 KiB. Table limits are 256 declarations, 4,096 expressions,
+16,384 arguments, 4,096 fields and 1,024 binders. Names permit at most 1,024 bytes;
+the aggregate copied text limit is 65,536 bytes including added NUL terminators.
+Generic/field arities are bounded by 64 and expression depth by 32. Every byte must
+be consumed. Counts and minimum encoded sizes are checked before allocation.
+
+Transient decoding memory is separate from the retained schema quota: five arrays
+bounded by those counts, plus a text arena bounded by the smaller of the section
+length and 65,536 bytes. Their total allocation requests are at most 290 KiB on the
+current 64-bit layout, excluding allocator overhead. They are freed before return,
+on success and failure. The resulting owner copies the decoded metadata, is charged
+to the caller's budget, and outlives both the input bytes and scratch storage. Failure
+publishes no owner and preserves existing charges. A closed budget refuses new owners.
+There are no new allocations or operations on the v9 decode/execution path.
+
+Independent literal vectors cover decoding and resolution, every truncated prefix,
+invalid tags/names/references, trailing bytes, count/text limits, exact owner quota,
+retained owners, closed budgets and failure at every decoding allocation site. These
+checks establish the section boundary only; function contracts, typed instructions,
+the artifact envelope and compiler emission remain outstanding.
+
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed
 schema or fail before construction/admission. Recursive references preserve the

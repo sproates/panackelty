@@ -467,6 +467,14 @@ the schema allocation quota. It remains resident while that controller is retain
 These synchronous operations use the owning thread, are not reentrant and invoke
 no user callbacks. The browser-runtime source bundle includes the schema module.
 
+The native decoder also provides an internal `decode_schema` section reader. It
+checks byte/count/text bounds before producing an independently copied owner, with
+all transient arrays released on success or failure. Scratch allocation requests
+are bounded by 290 KiB on the current 64-bit layout, outside the retained-owner
+quota. The [development section layout](../roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+is provisional; it is not an executable artifact format. The v9 artifact reader
+does not call it, and no typed execution or worker authority follows from decoding.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

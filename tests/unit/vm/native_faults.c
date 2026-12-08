@@ -13,6 +13,7 @@
 #include "render.h"
 #include "state.h"
 #include "schema.h"
+#include "schema_bytes.h"
 #include "tasks.h"
 #include "tcp.h"
 #include "tcp_server.h"
@@ -30,6 +31,24 @@ static Value *operand;
 static uint8_t operation;
 static Value *left, *right;
 static size_t sweeps;
+
+static void schema_decode_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    if (!budget) { assert(fault_triggered()); return; }
+    VMSchemaOwner *owner = NULL;
+    VMSchemaStatus status = decode_schema(schema_bytes, sizeof(schema_bytes), budget, &owner);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !owner);
+        assert(!vm_schema_budget_used(budget));
+    } else {
+        assert(!fault_triggered() && owner);
+        assert(!strcmp(vm_schema_record(owner, 0)->name, "Box"));
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+    }
+    vm_schema_budget_release(budget);
+}
 
 static void schema_allocations(void)
 {
@@ -1564,6 +1583,7 @@ int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         sweep("schema ownership", schema_allocations);
+        sweep("schema decoding", schema_decode_allocations);
         if (argc == 2) { puts("schema allocation failures: ok"); return 0; }
     }
     sweep("worker source owner, admission and completion", worker_source_allocations);

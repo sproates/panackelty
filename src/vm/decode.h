@@ -2,15 +2,26 @@
 #define PANACKELTY_DECODE_H
 
 #include "program.h"
+#include "schema.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-/* Bounded version-8 decoding. No runtime values or host operations are created here. */
+/* Bounded version-9 decoding. No runtime values or host operations are created here. */
 
 #define MAX_ARTIFACT (16u * 1024u * 1024u)
 
 bool decode(const uint8_t *data, size_t length, Program *p, const char **error);
+
+/* Internal schema-section reader for the in-progress typed artifact format.
+ * Not an artifact entry point: decode still accepts only v9, without schemas.
+ * Consumes the whole section, validates it and copies it into a budgeted owner.
+ * Failure leaves *out NULL and the budget unchanged. The caller owns the returned
+ * reference. Transient decoding arrays/text are separately bounded, outside the
+ * retained-owner quota. See the typed artifact execution contract for layout. */
+#define MAX_SCHEMA_SECTION (256u * 1024u)
+VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
+                             VMSchemaOwner **out);
 
 #endif

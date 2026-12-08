@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Bounded version-8 decoding. No runtime values or host operations are created here. */
+/* Bounded version-9 decoding. No runtime values or host operations are created here. */
 
 #define MAX_FUNCTIONS 4096u
 #define MAX_INSTRUCTIONS 4000000u
@@ -66,6 +66,107 @@ static bool u32(Reader *r, uint32_t *out)
     }
     *out = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
     return true;
+}
+
+static char *schema_text(Reader *r, char *arena, size_t capacity, size_t *used,
+                         VMSchemaStatus *status)
+{
+    uint16_t length;
+    const uint8_t *bytes;
+    if (!u16(r, &length)) return NULL;
+    if (length > VM_SCHEMA_MAX_NAME || (size_t)length + 1 > capacity - *used) {
+        *status = SCHEMA_LIMIT;
+        fail(r, "schema text exceeds limit");
+        return NULL;
+    }
+    if (!take(r, length, &bytes)) return NULL;
+    if (memchr(bytes, 0, length) || !utf8(bytes, length)) {
+        fail(r, "invalid schema text");
+        return NULL;
+    }
+    char *name = arena + *used;
+    memcpy(name, bytes, length);
+    name[length] = 0;
+    *used += (size_t)length + 1;
+    return name;
+}
+
+VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
+                             VMSchemaOwner **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (length > MAX_SCHEMA_SECTION) return SCHEMA_LIMIT;
+    if (!data || !budget) return SCHEMA_INVALID;
+    Reader r = {data, length, 0, NULL};
+    uint32_t records, types, arguments, fields, binders;
+    if (!u32(&r, &records) || !u32(&r, &types) || !u32(&r, &arguments) ||
+        !u32(&r, &fields) || !u32(&r, &binders)) return SCHEMA_INVALID;
+    if (records > VM_SCHEMA_MAX_DECLARATIONS || types > VM_SCHEMA_MAX_TYPES ||
+        arguments > VM_SCHEMA_MAX_ARGUMENTS || fields > VM_SCHEMA_MAX_FIELDS ||
+        binders > VM_SCHEMA_MAX_BINDERS) return SCHEMA_LIMIT;
+    /* Counts are capped before multiplication/allocation. Even empty names need
+     * their length prefix; reject impossible counts before allocating scratch. */
+    size_t minimum = (size_t)records * 21 + (size_t)types * 17 +
+                     (size_t)arguments * 4 + (size_t)fields * 6 + (size_t)binders * 4;
+    if (minimum > r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaRecord *record = records ? calloc(records, sizeof(*record)) : NULL;
+    VMSchemaType *type = types ? calloc(types, sizeof(*type)) : NULL;
+    uint32_t *argument = arguments ? calloc(arguments, sizeof(*argument)) : NULL;
+    VMSchemaField *field = fields ? calloc(fields, sizeof(*field)) : NULL;
+    uint32_t *binder = binders ? calloc(binders, sizeof(*binder)) : NULL;
+    /* Wire text has a two-byte length prefix, whereas copied text needs only a
+     * one-byte terminator. The section length therefore bounds arena storage. */
+    size_t capacity = length < VM_SCHEMA_MAX_TEXT ? length : VM_SCHEMA_MAX_TEXT;
+    char *arena = records || fields ? malloc(capacity) : NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    if ((records && !record) || (types && !type) || (arguments && !argument) ||
+        (fields && !field) || (binders && !binder) || ((records || fields) && !arena)) {
+        status = SCHEMA_NO_MEMORY;
+        goto cleanup;
+    }
+    size_t used = 0;
+    for (size_t i = 0; i < records && !r.error; i++) {
+        uint8_t package;
+        if (!u8(&r, &package)) break;
+        if (package > SCHEMA_TOOLCHAIN) { fail(&r, "unknown schema package"); break; }
+        record[i].package = (VMSchemaPackage)package;
+        record[i].package_name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error) break;
+        record[i].package_version = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error) break;
+        record[i].module = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error) break;
+        record[i].name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error || !u32(&r, &record[i].binder) || !u32(&r, &record[i].field_start) ||
+            !u32(&r, &record[i].field_count)) break;
+    }
+    for (size_t i = 0; i < types && !r.error; i++) {
+        uint8_t kind;
+        if (!u8(&r, &kind)) break;
+        if (kind > SCHEMA_PARAMETER) { fail(&r, "unknown schema type"); break; }
+        type[i].kind = (VMSchemaTypeKind)kind;
+        if (!u32(&r, &type[i].target) || !u32(&r, &type[i].binder) ||
+            !u32(&r, &type[i].argument_start) || !u32(&r, &type[i].argument_count)) break;
+    }
+    for (size_t i = 0; i < arguments && !r.error; i++) u32(&r, &argument[i]);
+    for (size_t i = 0; i < fields && !r.error; i++) {
+        field[i].name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error || !u32(&r, &field[i].type)) break;
+    }
+    for (size_t i = 0; i < binders && !r.error; i++) u32(&r, &binder[i]);
+    if (r.error || r.at != r.len) goto cleanup;
+    VMSchemaInput input = {record, records, type, types, argument, arguments,
+                            field, fields, binder, binders};
+    *out = vm_schema_owner_create(budget, &input, &status);
+cleanup:
+    free(record);
+    free(type);
+    free(argument);
+    free(field);
+    free(binder);
+    free(arena);
+    return status;
 }
 
 static char *text(Reader *r, bool name)

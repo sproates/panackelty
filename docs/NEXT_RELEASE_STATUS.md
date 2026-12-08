@@ -3,18 +3,26 @@
 GI#789 production implementation is in progress on `feature/typed-worker-transport`.
 The native schema ownership/closed-handle foundation now has focused tests for
 binder validation, phantom identity, retained budgets, limits and allocation rollback.
-It remains unmerged and is not connected to bytecode decoding, typed execution or
-queue admission. The coordinated batch still requires its final seed/full-validation
+An internal bounded schema-section reader now copies validated byte tables into
+those owners, with truncation, malformed-input, quota and allocation-failure coverage.
+It remains unmerged; the artifact envelope, compiler emission, typed execution and
+queue admission are not connected. The coordinated batch still requires its final seed/full-validation
 cycle; this checkpoint does not complete production typed transport.
 Review corrections include browser bundle integration, isolated binder/duplicate
 validation regressions and a reusable heap workspace replacing large stack arrays.
+The section-reader checkpoint passed the native module suite, focused schema
+ASan/UBSan and allocation-failure checks, documentation checks and browser bundling.
+It has no new work on the v9 execution path; transient section-decoding allocations
+are bounded separately from retained metadata. There is no released source feature
+or website update at this checkpoint.
 
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated
 implementation gates. Internal schema handles replace the experiment's forgeable
 labels; actual values remain checked at construction, call, return and conversion.
-This is a design proposal. Version/encoding, production behaviour and the proposed
-v9/new-format reader transition remain unimplemented.
+This is a design proposal with native ownership and section-decoding foundations.
+The complete versioned encoding, production behaviour and proposed v9/new-format
+reader transition remain unimplemented.
 Review requirements now explicitly exclude mutable State payload widening at typed
 boundaries, preserve representation-sensitive numeric/key behaviour, cover every
 typed invocation route and require an old-seed/new-writer bootstrap fixed point.

@@ -3,6 +3,8 @@
 #endif
 #include "schema.h"
 #include "program.h"
+#include "decode.h"
+#include "schema_bytes.h"
 
 #include <assert.h>
 #include <stdlib.h>
@@ -393,7 +395,183 @@ static void phantom_identity_and_comparison_work(void) {
   vm_schema_budget_release(budget);
 }
 
+static void wire_rejected(VMSchemaBudget *budget, const uint8_t *bytes, size_t length,
+                          VMSchemaStatus expected) {
+  size_t before = vm_schema_budget_used(budget);
+  VMSchemaOwner *out = (VMSchemaOwner *)budget; /* Failure must clear a non-NULL slot. */
+  assert(decode_schema(bytes, length, budget, &out) == expected && !out);
+  assert(vm_schema_budget_used(budget) == before);
+}
+
+static void wire_u32(uint8_t *bytes, size_t *at, uint32_t value) {
+  bytes[(*at)++] = (uint8_t)(value >> 24);
+  bytes[(*at)++] = (uint8_t)(value >> 16);
+  bytes[(*at)++] = (uint8_t)(value >> 8);
+  bytes[(*at)++] = (uint8_t)value;
+}
+
+static void schema_section_boundaries(void) {
+  uint8_t *bytes = calloc(MAX_SCHEMA_SECTION, 1);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(bytes && budget);
+  /* Unreferenced field entries are legal metadata. This isolates aggregate text
+   * limits from declaration identities, field arities and binder scopes. */
+  const struct { uint32_t fields; size_t name; VMSchemaStatus status; } cases[] = {
+    {1, 1024, SCHEMA_OK}, {1, 1025, SCHEMA_LIMIT},
+    {64, 1023, SCHEMA_OK}, {64, 1024, SCHEMA_LIMIT}
+  };
+  for (size_t c = 0; c < sizeof(cases) / sizeof(*cases); c++) {
+    size_t at = 0;
+    wire_u32(bytes, &at, 0);
+    wire_u32(bytes, &at, 1);
+    wire_u32(bytes, &at, 0);
+    wire_u32(bytes, &at, cases[c].fields);
+    wire_u32(bytes, &at, 0);
+    bytes[at++] = SCHEMA_CORE;
+    wire_u32(bytes, &at, SCHEMA_STR);
+    wire_u32(bytes, &at, VM_SCHEMA_CLOSED);
+    wire_u32(bytes, &at, 0);
+    wire_u32(bytes, &at, 0);
+    for (size_t i = 0; i < cases[c].fields; i++) {
+      bytes[at++] = (uint8_t)(cases[c].name >> 8);
+      bytes[at++] = (uint8_t)cases[c].name;
+      memset(bytes + at, 'x', cases[c].name);
+      at += cases[c].name;
+      wire_u32(bytes, &at, 0);
+    }
+    VMSchemaOwner *owner = NULL;
+    assert(decode_schema(bytes, at, budget, &owner) == cases[c].status);
+    if (cases[c].status == SCHEMA_OK) {
+      assert(strlen(vm_schema_field(owner, cases[c].fields - 1)->name) == cases[c].name);
+      vm_schema_owner_release(owner);
+    } else assert(!owner);
+    assert(!vm_schema_budget_used(budget));
+  }
+  memset(bytes, 0, MAX_SCHEMA_SECTION);
+  VMSchemaOwner *owner = NULL;
+  assert(decode_schema(bytes, 20, budget, &owner) == SCHEMA_OK);
+  assert(owner && !vm_schema_record(owner, 0) && !vm_schema_type(owner, 0));
+  vm_schema_owner_release(owner);
+  wire_rejected(budget, bytes, MAX_SCHEMA_SECTION, SCHEMA_INVALID); /* Trailing bytes. */
+  vm_schema_budget_release(budget);
+  free(bytes);
+}
+
+static void schema_decoding(void) {
+  assert(sizeof(schema_bytes) == 118);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  uint8_t bytes[sizeof(schema_bytes) + 1];
+  memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+  VMSchemaOwner *owner = NULL;
+  assert(decode_schema(bytes, sizeof(schema_bytes), budget, &owner) == SCHEMA_OK);
+  size_t charge = vm_schema_owner_charge(owner);
+  memset(bytes, 0, sizeof(bytes));
+  assert(!strcmp(vm_schema_record(owner, 0)->module, "main"));
+  assert(!strcmp(vm_schema_record(owner, 0)->name, "Box"));
+  assert(!strcmp(vm_schema_field(owner, 0)->name, "value"));
+  VMSchemaHandle *handle = NULL;
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(handle, 0)) == SCHEMA_STR);
+  vm_schema_handle_release(handle);
+  /* Every prefix rejects while an unrelated retained owner remains charged. */
+  for (size_t n = 0; n < sizeof(schema_bytes); n++)
+    wire_rejected(budget, schema_bytes, n, SCHEMA_INVALID);
+  memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+  bytes[sizeof(schema_bytes)] = 0;
+  wire_rejected(budget, bytes, sizeof(bytes), SCHEMA_INVALID);
+  wire_rejected(budget, NULL, 0, SCHEMA_INVALID);
+  wire_rejected(budget, schema_bytes, MAX_SCHEMA_SECTION + 1u, SCHEMA_LIMIT);
+  assert(decode_schema(schema_bytes, sizeof(schema_bytes), budget, NULL) == SCHEMA_INVALID);
+  VMSchemaOwner *out = owner;
+  assert(decode_schema(schema_bytes, sizeof(schema_bytes), NULL, &out) == SCHEMA_INVALID && !out);
+  /* Each independent table count rejects before allocation or multiplication. */
+  for (size_t count = 0; count < 5; count++) {
+    memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+    memset(bytes + count * 4, 255, 4);
+    wire_rejected(budget, bytes, sizeof(schema_bytes), SCHEMA_LIMIT);
+  }
+  const struct { size_t offset; uint8_t value; VMSchemaStatus status; } mutations[] = {
+    {20, 255, SCHEMA_INVALID}, /* Unknown package. */
+    {48, 255, SCHEMA_INVALID}, /* Unknown type kind. */
+    {33, 0, SCHEMA_INVALID}, {33, 0xff, SCHEMA_INVALID}, /* NUL / malformed UTF-8. */
+    {105, 0, SCHEMA_INVALID}, {105, 0xc0, SCHEMA_INVALID},
+    {31, 5, SCHEMA_LIMIT}, /* Name length > 1024. */
+    {39, 1, SCHEMA_INVALID}, /* Record refers to absent binder. */
+    {56, 1, SCHEMA_INVALID}, /* Parameter refers to absent binder. */
+    {69, 255, SCHEMA_INVALID}, /* Unknown core type. */
+    {86, 1, SCHEMA_INVALID}, /* Missing nominal declaration. */
+    {98, 0, SCHEMA_INVALID}, /* Wrong application arity. */
+    {102, 2, SCHEMA_INVALID}, /* Application refers to itself. */
+    {113, 3, SCHEMA_INVALID}, /* Field refers to missing type. */
+    {117, 65, SCHEMA_LIMIT} /* Generic arity above bound. */
+  };
+  for (size_t i = 0; i < sizeof(mutations) / sizeof(*mutations); i++) {
+    memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+    bytes[mutations[i].offset] = mutations[i].value;
+    wire_rejected(budget, bytes, sizeof(schema_bytes), mutations[i].status);
+  }
+  memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+  bytes[33] = 0xc3; bytes[34] = 0xa9; /* Valid multibyte UTF-8, same byte length. */
+  assert(decode_schema(bytes, sizeof(schema_bytes), budget, &out) == SCHEMA_OK);
+  assert(!strcmp(vm_schema_record(out, 0)->name, "\xc3\xa9x"));
+  vm_schema_owner_release(out);
+  /* Mutation smoke: accepted changes must still clean up; rejected changes must
+   * leave neither an output nor new charges. Covers every encoded byte. */
+  for (size_t i = 0; i < sizeof(schema_bytes); i++) {
+    for (size_t bit = 0; bit < 8; bit++) {
+      memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+      bytes[i] ^= (uint8_t)(1u << bit);
+      out = NULL;
+      VMSchemaStatus status = decode_schema(bytes, sizeof(schema_bytes), budget, &out);
+      assert((status == SCHEMA_OK) == (out != NULL));
+      vm_schema_owner_release(out);
+      assert(vm_schema_budget_used(budget) == charge);
+    }
+  }
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge - 1);
+  assert(budget);
+  wire_rejected(budget, schema_bytes, sizeof(schema_bytes), SCHEMA_LIMIT);
+  vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge);
+  assert(budget);
+  assert(decode_schema(schema_bytes, sizeof(schema_bytes), budget, &owner) == SCHEMA_OK);
+  Program program = {.schema_owner = owner};
+  assert(vm_schema_owner_retain(owner));
+  free_program(&program);
+  wire_rejected(budget, schema_bytes, sizeof(schema_bytes), SCHEMA_LIMIT);
+  vm_schema_owner_release(owner);
+  assert(decode_schema(schema_bytes, sizeof(schema_bytes), budget, &owner) == SCHEMA_OK);
+  vm_schema_budget_close(budget);
+  wire_rejected(budget, schema_bytes, sizeof(schema_bytes), SCHEMA_CLOSED);
+  vm_schema_budget_release(budget);
+  assert(!strcmp(vm_schema_record(owner, 0)->name, "Box"));
+  vm_schema_owner_release(owner);
+}
+
+static void schema_artifact_boundary(void) {
+  uint8_t artifact[13 + sizeof(schema_bytes)] = {
+    'P','A','N','A','C','K','B','C',0, 0,9, 0,0
+  };
+  Program program;
+  const char *error = NULL;
+  assert(decode(artifact, 13, &program, &error) && !program.schema_owner);
+  free_program(&program);
+  memcpy(artifact + 13, schema_bytes, sizeof(schema_bytes));
+  assert(!decode(artifact, sizeof(artifact), &program, &error));
+  assert(!strcmp(error, "trailing data") && !program.schema_owner);
+  artifact[10] = 10;
+  assert(!decode(artifact, sizeof(artifact), &program, &error));
+  assert(!strcmp(error, "unsupported bytecode version") && !program.schema_owner);
+}
+
 void schema_contracts(void) {
+  schema_artifact_boundary();
+  schema_section_boundaries();
+  schema_decoding();
   phantom_identity_and_comparison_work();
   closed_handles();
   instantiation_depth_and_budget();

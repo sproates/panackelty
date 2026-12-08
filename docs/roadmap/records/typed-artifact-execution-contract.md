@@ -261,6 +261,22 @@ callable name or confer call authority. This predicate does not create a nominal
 contents, perform explicit conversions or enable typed execution. The common
 execution gate remains in place until construction and all entry checks exist.
 
+### Development structural collection checks
+
+`vm_schema_structural_check` extends scalar checking to nested Array, Map and Set
+contents. A preliminary walk rejects unsupported nominal schemas even when a
+container is empty. Map entries use ordered key/value contracts. A supported value
+mismatch returns OK with a false result; an unsupported schema returns INVALID,
+and exhausted work returns LIMIT. Every failure clears the result.
+
+The check allocates nothing and uses bounded iterative stacks: at most 33 pending
+schema pointers and 32 value frames. A single 65536-visit budget covers both schema
+and value traversal, counting repeated aliases rather than trusting shared storage.
+It reads logical collection contents only and does not copy or charge hidden backing
+storage. Existing native Value invariants remain required. Retained schemas remain
+usable after budget closure. Checking does not stamp values, infer nominal identity,
+perform conversion, establish snapshot accounting or grant queue/execution authority.
+
 ## Instruction and runtime obligations
 
 The following are semantic operations, not assigned opcode names or wire values.

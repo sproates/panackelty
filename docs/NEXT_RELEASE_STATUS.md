@@ -51,7 +51,10 @@ resolution, retained lifetimes and allocation/quota rollback coverage. This does
 not yet validate stored field values. An internal scalar contract predicate now
 checks existing VM value kinds against the twelve core schema types, allowing Nat
 under Int without changing representation. Composite checks and call/return
-integration remain pending.
+integration remain pending. A bounded structural validator now checks core and
+Array/Map/Set contents without allocation or representation changes. It rejects
+unsupported nominal schemas before inspecting contents, including empty containers.
+It grants no typed identity or execution permission.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

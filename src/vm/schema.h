@@ -29,7 +29,8 @@ enum {
     VM_SCHEMA_MAX_DEPTH = 32,
     VM_SCHEMA_MAX_NAME = 1024,
     VM_SCHEMA_MAX_TEXT = 65536,
-    VM_SCHEMA_MAX_COMPARE_WORK = 65536
+    VM_SCHEMA_MAX_COMPARE_WORK = 65536,
+    VM_SCHEMA_MAX_VALUE_WORK = 65536
 };
 
 #define VM_SCHEMA_CLOSED UINT32_MAX
@@ -190,6 +191,13 @@ VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
  * NULL and non-core schemas reject. No allocation, retention, conversion or
  * nominal authority is created. Native callers must uphold Value invariants. */
 bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value);
+/* Read-only structural check of core types and Array/Map/Set combinations.
+ * Unsupported schemas (including nominal types inside empty collections) return
+ * INVALID; supported value mismatches return OK with matches=false. Work counts
+ * schema and value visits, including repeated aliases, and is bounded. No
+ * allocation, conversion or identity stamp. Valid native Value invariants apply. */
+VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
+                                         const Value *value, bool *matches);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

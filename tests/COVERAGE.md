@@ -2977,3 +2977,9 @@ coincide. Real Nat/Int values preserve representation-sensitive inequality and
 reference counts through acceptance. Retained handles remain readable after budget
 closure without changing the schema charge. Composite/value-entry checks remain
 outside this predicate's coverage.
+
+Structural collection schema checks cover nested Array/Map/Set contents, independent
+map key/value mismatches, nested scalar mismatch, unsupported empty nominal element
+schemas, exact work exhaustion and retained schemas after budget closure. Repeated
+aliases count as visits. These read-only checks do not certify nominal identity or
+snapshot backing-storage accounting.

@@ -126,21 +126,31 @@ static void schema_scalar_preflight(void)
 {
     fault_reset(0);
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
-    VMSchemaType type = {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0};
-    VMSchemaInput input = {.types = &type, .type_count = 1};
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+                           {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t argument = 0;
+    VMSchemaInput input = {.types = types, .type_count = 2, .arguments = &argument, .argument_count = 1};
     VMSchemaStatus status;
     VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
     VMSchemaHandle *handle = NULL;
     assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
     Value *nat = value_size(1); assert(nat);
+    VMSchemaHandle *array_type = NULL;
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &array_type) == SCHEMA_OK);
+    Value *array = value_sequence(V_ARRAY, &nat, 1); assert(array);
     size_t before = vm_schema_budget_used(budget), live = fault_live();
     fault_reset(1);
     assert(vm_schema_scalar_accepts(handle, nat));
     assert(!vm_schema_scalar_accepts(handle, value_void()));
+    bool matches = false;
+    assert(vm_schema_structural_check(handle, nat, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_structural_check(handle, value_void(), &matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_structural_check(array_type, array, &matches) == SCHEMA_OK && matches);
     assert(!fault_attempts() && !fault_triggered());
-    assert(vm_schema_budget_used(budget) == before && fault_live() == live && nat->refs == 1);
+    assert(vm_schema_budget_used(budget) == before && fault_live() == live && nat->refs == 2);
     fault_reset(0);
-    release(nat); vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+    release(array); release(nat); vm_schema_handle_release(array_type);
+    vm_schema_handle_release(handle); vm_schema_owner_release(owner);
     assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 

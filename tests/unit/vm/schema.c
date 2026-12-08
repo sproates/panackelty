@@ -1609,7 +1609,140 @@ static void scalar_value_contracts(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void structural_value_contracts(void) {
+  uint32_t args[] = {0, 1, 2, 0, 3, 4, 1, 4}, binder = 0;
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Item", 0, 0, 0};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 1, 2},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_SET, VM_SCHEMA_CLOSED, 3, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 4, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 5, 1},
+    {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 6, 2}
+  };
+  VMSchemaInput input = {&record, 1, types, 9, args, 8, NULL, 0, &binder, 1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  VMSchemaHandle *handles[9];
+  for (size_t i = 0; i < 9; i++) assert(vm_schema_resolve(owner, (uint32_t)i,
+      VM_SCHEMA_CLOSED, NULL, 0, &handles[i]) == SCHEMA_OK);
+  Value *nat = value_size(1), *str = value_data(V_STR, (const uint8_t *)"key", 3);
+  assert(nat && str);
+  Value *array = value_sequence(V_ARRAY, &nat, 1); assert(array);
+  Value *entries[] = {str, array};
+  Value *map = value_sequence(V_MAP, entries, 2); assert(map);
+  Value *outer = value_sequence(V_ARRAY, &map, 1); assert(outer);
+  Value *set = value_sequence(V_SET, &nat, 1); assert(set);
+  bool matches = false;
+  assert(vm_schema_structural_check(handles[6], outer, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_structural_check(handles[5], set, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_structural_check(handles[2], set, &matches) == SCHEMA_OK && !matches);
+  entries[0] = nat;
+  Value *wrong_key = value_sequence(V_MAP, entries, 2); assert(wrong_key);
+  assert(vm_schema_structural_check(handles[3], wrong_key, &matches) == SCHEMA_OK && !matches);
+  entries[0] = str; entries[1] = str;
+  Value *wrong_value = value_sequence(V_MAP, entries, 2); assert(wrong_value);
+  assert(vm_schema_structural_check(handles[3], wrong_value, &matches) == SCHEMA_OK && !matches);
+  Value *bad_array = value_sequence(V_ARRAY, &str, 1); assert(bad_array);
+  entries[1] = bad_array;
+  Value *nested_bad = value_sequence(V_MAP, entries, 2); assert(nested_bad);
+  assert(vm_schema_structural_check(handles[3], nested_bad, &matches) == SCHEMA_OK && !matches);
+  Value *empty = value_sequence(V_ARRAY, NULL, 0); assert(empty);
+  assert(vm_schema_structural_check(handles[2], empty, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_structural_check(handles[7], empty, &matches) == SCHEMA_INVALID && !matches);
+  Value *empty_map = value_sequence(V_MAP, NULL, 0); assert(empty_map);
+  assert(vm_schema_structural_check(handles[8], empty_map, &matches) == SCHEMA_INVALID && !matches);
+  release(empty_map);
+  Value *late_items[] = {nat, str};
+  Value *late_array = value_sequence(V_ARRAY, late_items, 2); assert(late_array);
+  Value *late_set = value_sequence(V_SET, late_items, 2); assert(late_set);
+  assert(vm_schema_structural_check(handles[2], late_array, &matches) == SCHEMA_OK && !matches);
+  assert(vm_schema_structural_check(handles[5], late_set, &matches) == SCHEMA_OK && !matches);
+  Value *late_entries[] = {str, array, nat, array};
+  Value *late_map = value_sequence(V_MAP, late_entries, 4); assert(late_map);
+  assert(vm_schema_structural_check(handles[3], late_map, &matches) == SCHEMA_OK && !matches);
+  release(late_map);
+  late_entries[2] = str; late_entries[3] = bad_array;
+  late_map = value_sequence(V_MAP, late_entries, 4); assert(late_map);
+  assert(vm_schema_structural_check(handles[3], late_map, &matches) == SCHEMA_OK && !matches);
+  release(late_map); release(late_set); release(late_array);
+  Value *odd = value_sequence(V_MAP, &str, 1); assert(odd);
+  assert(vm_schema_structural_check(handles[3], odd, &matches) == SCHEMA_OK && !matches);
+  Value *null_item = NULL;
+  Value *null_array = value_sequence(V_ARRAY, &null_item, 1); assert(null_array);
+  assert(vm_schema_structural_check(handles[2], null_array, &matches) == SCHEMA_OK && !matches);
+  release(odd); release(null_array);
+  assert(vm_schema_structural_check(NULL, nat, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_structural_check(handles[0], NULL, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_structural_check(handles[0], nat, NULL) == SCHEMA_INVALID);
+  /* Two schema visits and one container visit leave this many leaf visits. */
+  size_t length = VM_SCHEMA_MAX_VALUE_WORK - 3;
+  Value **items = calloc(length + 1, sizeof(*items)); assert(items);
+  for (size_t i = 0; i <= length; i++) items[i] = nat;
+  Value *large = value_sequence(V_ARRAY, items, length); assert(large);
+  assert(vm_schema_structural_check(handles[2], large, &matches) == SCHEMA_OK && matches);
+  release(large);
+  large = value_sequence(V_ARRAY, items, length + 1); assert(large);
+  matches = true;
+  assert(vm_schema_structural_check(handles[2], large, &matches) == SCHEMA_LIMIT && !matches);
+  release(large); free(items);
+  size_t before = vm_schema_budget_used(budget);
+  vm_schema_owner_release(owner); vm_schema_budget_close(budget);
+  assert(vm_schema_structural_check(handles[6], outer, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_budget_used(budget) == before && nat->kind == V_NAT);
+  release(empty); release(nested_bad); release(bad_array); release(wrong_value); release(wrong_key);
+  release(outer); release(map); release(set); release(array); release(str); release(nat);
+  for (size_t i = 0; i < 9; i++) vm_schema_handle_release(handles[i]);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void structural_depth_contracts(void) {
+  VMSchemaType types[VM_SCHEMA_MAX_DEPTH];
+  uint32_t args[VM_SCHEMA_MAX_DEPTH * 2];
+  types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+  for (uint32_t i = 1; i < VM_SCHEMA_MAX_DEPTH; i++) {
+    args[(i - 1) * 2] = args[(i - 1) * 2 + 1] = i - 1;
+    types[i] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, (i - 1) * 2, 1};
+  }
+  VMSchemaInput input = {.types = types, .type_count = VM_SCHEMA_MAX_DEPTH,
+                         .arguments = args, .argument_count = (VM_SCHEMA_MAX_DEPTH - 1) * 2};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  VMSchemaHandle *handle = NULL;
+  assert(vm_schema_resolve(owner, VM_SCHEMA_MAX_DEPTH - 1, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+  Value *value = value_data(V_STR, (const uint8_t *)"x", 1); assert(value);
+  for (size_t i = 1; i < VM_SCHEMA_MAX_DEPTH; i++) {
+    Value *next = value_sequence(V_ARRAY, &value, 1); assert(next);
+    release(value); value = next;
+  }
+  bool matches = false;
+  assert(vm_schema_structural_check(handle, value, &matches) == SCHEMA_OK && matches);
+  release(value); vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+  /* A compact shared schema DAG would expand exponentially if visits were
+   * unbounded, even though the actual map has no entries to inspect. */
+  for (size_t i = 1; i < VM_SCHEMA_MAX_DEPTH; i++) {
+    types[i].target = SCHEMA_MAP; types[i].argument_count = 2;
+  }
+  input.type_count = 17; input.argument_count = 32;
+  owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  value = value_sequence(V_MAP, NULL, 0); assert(value);
+  assert(vm_schema_resolve(owner, 15, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+  assert(vm_schema_structural_check(handle, value, &matches) == SCHEMA_OK && matches);
+  vm_schema_handle_release(handle);
+  assert(vm_schema_resolve(owner, 16, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+  assert(vm_schema_structural_check(handle, value, &matches) == SCHEMA_LIMIT && !matches);
+  release(value); vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  structural_depth_contracts();
+  structural_value_contracts();
   scalar_value_contracts();
   record_member_schemas();
   collection_schemas();

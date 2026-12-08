@@ -628,6 +628,59 @@ bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value)
     }
 }
 
+VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
+                                         const Value *value, bool *matches)
+{
+    if (!matches) return SCHEMA_INVALID;
+    *matches = false;
+    if (!type || !value) return SCHEMA_INVALID;
+    /* Validate the whole schema first: an empty value cannot hide an unsupported
+     * element contract. Collection arity is at most two and handle depth <=32. */
+    const VMSchemaHandle *pending[VM_SCHEMA_MAX_DEPTH + 1];
+    size_t count = 1, work = 0;
+    pending[0] = type;
+    while (count) {
+        if (work++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+        const VMSchemaHandle *next = pending[--count];
+        if (next->kind == SCHEMA_CORE) continue;
+        if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
+        for (size_t i = 0; i < next->count; i++) {
+            if (count == VM_SCHEMA_MAX_DEPTH + 1) return SCHEMA_LIMIT;
+            pending[count++] = next->arguments[i];
+        }
+    }
+    struct { const VMSchemaHandle *type; const Value *value; size_t next; } frames[VM_SCHEMA_MAX_DEPTH];
+    size_t depth = 1;
+    frames[0].type = type; frames[0].value = value; frames[0].next = 0;
+    while (depth) {
+        size_t top = depth - 1;
+        const VMSchemaHandle *expected = frames[top].type;
+        const Value *actual = frames[top].value;
+        if (!frames[top].next) {
+            if (work++ == VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+            if (!actual) return SCHEMA_OK;
+            if (expected->kind == SCHEMA_CORE) {
+                if (!vm_schema_scalar_accepts(expected, actual)) return SCHEMA_OK;
+                depth--;
+                continue;
+            }
+            ValueKind kind = expected->target == SCHEMA_ARRAY ? V_ARRAY :
+                             expected->target == SCHEMA_MAP ? V_MAP : V_SET;
+            if (actual->kind != kind) return SCHEMA_OK;
+            if (kind == V_MAP && actual->as.sequence.count % 2) return SCHEMA_OK;
+        }
+        if (frames[top].next == actual->as.sequence.count) { depth--; continue; }
+        if (depth == VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
+        size_t index = frames[top].next++;
+        frames[depth].type = expected->arguments[expected->target == SCHEMA_MAP ? index % 2 : 0];
+        frames[depth].value = actual->as.sequence.items[index];
+        frames[depth].next = 0;
+        depth++;
+    }
+    *matches = true;
+    return SCHEMA_OK;
+}
+
 bool vm_schema_call_retain(VMSchemaCall *call)
 {
     if (!call || call->refs == SIZE_MAX) return false;

@@ -172,6 +172,7 @@ bool vm_schema_argument(const VMSchemaOwner *owner, size_t index, uint32_t *type
 /* Borrowed entry by contract-table position, not by executable function index. */
 const VMSchemaFunction *vm_schema_function(const VMSchemaOwner *owner, size_t index);
 bool vm_schema_parameter(const VMSchemaOwner *owner, size_t index, uint32_t *type);
+bool vm_schema_binder(const VMSchemaOwner *owner, size_t index, uint32_t *arity);
 /* Enum lookup uses a nominal declaration index. Variant/payload lookups use
  * positions in their respective tables. All returned metadata is borrowed. */
 const VMSchemaEnum *vm_schema_enum(const VMSchemaOwner *owner, uint32_t declaration);
@@ -209,6 +210,13 @@ VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const 
                                             size_t count, bool *matches);
 VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
                                                Value *const *payloads, size_t count, bool *matches);
+/* Initial typed execution profile: core values and checked record identities.
+ * No implicit nominal conversion or structural adoption of ordinary records. */
+VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches);
+VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
+                                     size_t count, Value **out);
+/* Value destruction only: drops its charged header and retained type. */
+void vm_schema_value_release(VMSchemaHandle *type);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

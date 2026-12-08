@@ -158,6 +158,7 @@ check-bytecode-impl:
 	@$(PROFILE) probe/bytecode_native_unit $(PROBE) tests/runner/bytecode_native_unit.panack
 	@$(PROFILE) functional/case/cli_check_disasm $(PROBE) tests/runner/main.panack --case cli_check_disasm
 	@$(PROFILE) functional/case/cli_commands $(PROBE) tests/runner/main.panack --case cli_commands
+	@$(MAKE) --no-print-directory typed-execution-check
 
 check-vm: native native-module-build native-fault-build package-tool
 	@$(TIMED) check-vm $(INCREMENTAL_BUDGET_SECONDS) $(MAKE) --no-print-directory check-vm-impl
@@ -186,7 +187,7 @@ unit-runtime: native native-module-build native-fault-build $(STAGE2_COMPILER) p
 	@sh tests/run_suites.sh $(MAKE) unit-runtime-native unit-runtime-probes
 
 .PHONY: unit-runtime-native unit-runtime-probes
-unit-runtime-native: $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build
+unit-runtime-native: $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build typed-execution-check
 	@$(BUILD_DIR)/experiments/runtime-provenance-vm --self-test
 	@$(PROFILE) compiler-watchdog sh tests/compiler_watchdog/check.sh
 	@$(PROFILE) native-contracts $(MAKE) --no-print-directory native-vm-contracts native-oracle-contracts
@@ -764,3 +765,12 @@ native-registry-write: native
 .PHONY: native-contract-proof
 native-contract-proof: native
 	sh tests/native_contract_extension.sh
+
+# Opt-in typed artifact execution profile; the default compiler remains v9.
+.PHONY: typed-execution-check
+$(BUILD_DIR)/vm/test_typed_execution: tests/unit/vm/typed_execution.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DIR)/fault/test_faults
+	$(PROBE) --compile tests/runner/typed_execution.panack "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_execution.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"

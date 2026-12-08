@@ -25,6 +25,7 @@
 #include "state.h"
 #include "verify.h"
 #include "vm.h"
+#include "schema.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +49,7 @@ enum { INLINE_CALL_ARGUMENTS = 8 };
 
 typedef struct {
     Function *function;
+    VMSchemaCall *schema_call;
 #ifdef PANACK_VM_TEST_OBSERVER
     VM_TEST_FRAME_FIELDS
 #endif
@@ -200,6 +202,7 @@ static void frame_free(Frame *frame)
     free(frame->stack);
     free(frame->locals);
     free(frame->local_slots);
+    vm_schema_call_release(frame->schema_call);
 }
 
 static Value *constant_value(const Constant *c)
@@ -263,11 +266,11 @@ static void constants_clear(VMExecution *execution)
 /* Borrow arguments; each successfully installed local owns a retained reference.
  * Register partial frames before initialization so every failure is destroyable.
  */
-static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
+static bool frame_push_raw(VMExecution *execution, Function *function, Value **arguments, VMSchemaCall *call)
 {
     /* All invocation routes converge here. Native embedding may bypass verify;
      * metadata alone must not authorize a frame before typed value checks exist. */
-    if (execution->vm->program && execution->vm->program->schema_owner) {
+    if (execution->vm->program && execution->vm->program->schema_owner && !call) {
         execution->vm->error = "VM trap: typed artifact execution is not implemented";
         return false;
     }
@@ -291,6 +294,10 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
     }
     Frame *frame = &execution->frames[execution->frame_count++];
     *frame = (Frame){.function = function};
+    if (call) {
+        if (!vm_schema_call_retain(call)) { execution->vm->error = "VM trap: typed call reference limit"; return false; }
+        frame->schema_call = call;
+    }
 #ifdef PANACK_VM_TEST_OBSERVER
     VM_TEST_FRAME_ENTER(frame, function, arguments);
 #endif
@@ -320,6 +327,38 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
         vm_coverage_enter(execution->vm->coverage, frame->coverage_function);
     }
     return true;
+}
+
+static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
+{
+    Program *program = execution->vm->program;
+    if (!program || (!program->schema_owner && !program->typed_version && !program->verified_typed))
+        return frame_push_raw(execution, function, arguments, NULL);
+    if (program->typed_version != 10 || !program->schema_owner || !program->verified_typed ||
+        !function || (function->param_count && !arguments)) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
+    size_t index = 0;
+    while (index < program->count && &program->functions[index] != function) index++;
+    VMSchemaCall *call = NULL;
+    VMSchemaStatus status = index == program->count ? SCHEMA_INVALID :
+        vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call);
+    if (status != SCHEMA_OK) {
+        execution->vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
+        return false;
+    }
+    for (size_t i = 0; i < function->param_count; i++) {
+        bool matches = false;
+        if (vm_schema_runtime_check(vm_schema_call_parameter(call, i), arguments[i], &matches) != SCHEMA_OK || !matches) {
+            vm_schema_call_release(call);
+            execution->vm->error = "VM trap: typed argument mismatch";
+            return false;
+        }
+    }
+    bool result = frame_push_raw(execution, function, arguments, call);
+    vm_schema_call_release(call);
+    return result;
 }
 
 /* A generated closure body receives captures before its explicit parameters.
@@ -1262,6 +1301,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 goto oom;
             }
             break;
+        case OP_TYPED_RECORD:
         case OP_MAKE_RECORD: {
             Value **values = calloc(instruction->count, sizeof(Value *));
             if (instruction->count && !values) {
@@ -1270,12 +1310,21 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             for (size_t i = instruction->count; i-- > 0;) {
                 values[i] = stack_pop(frame, vm);
             }
-            v = named_value(V_RECORD, instruction->name, instruction->items, values,
-                            instruction->count);
+            if (instruction->op == OP_TYPED_RECORD) {
+                VMSchemaHandle *type = NULL;
+                VMSchemaStatus status = frame->schema_call ? vm_schema_call_resolve(frame->schema_call,
+                    instruction->target, &type) : SCHEMA_INVALID;
+                if (status == SCHEMA_OK && !vm->error)
+                    status = vm_schema_record_create(type, values, instruction->count, &v);
+                vm_schema_handle_release(type);
+                if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
+                    "native VM out of memory" : "VM trap: invalid typed record construction";
+            } else v = named_value(V_RECORD, instruction->name, instruction->items, values, instruction->count);
             for (size_t i = 0; i < instruction->count; i++) {
                 release(values[i]);
             }
             free(values);
+            if (vm->error) { release(v); break; }
             if (!v || !stack_push(frame, v)) {
                 goto oom;
             }
@@ -1286,7 +1335,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if (!a) {
                 break;
             }
-            if (a->kind != V_RECORD) {
+            if (a->kind != V_RECORD || (frame->schema_call && !a->schema_type)) {
                 vm->error = "VM trap: field access requires a record";
             } else {
                 for (size_t i = 0; i < a->as.named.count; i++) {
@@ -1412,6 +1461,14 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             v = stack_pop(frame, vm);
             if (!v) {
                 break;
+            }
+            if (frame->schema_call) {
+                bool matches = false;
+                if (vm_schema_runtime_check(vm_schema_call_result(frame->schema_call), v, &matches) != SCHEMA_OK || !matches) {
+                    release(v);
+                    vm->error = "VM trap: typed return mismatch";
+                    break;
+                }
             }
             if (function->is_async && !strcmp(function->name, "main") && v->kind != V_UNIT) {
                 release(v);

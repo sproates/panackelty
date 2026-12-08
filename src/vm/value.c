@@ -3,6 +3,7 @@
 #include "digest.h"
 #include "gzip_stream.h"
 #include "value.h"
+#include "schema.h"
 
 #include "numeric.h"
 #include "http_state.h"
@@ -64,6 +65,7 @@ void release(Value *v)
         Value *dead = release_pending;
         release_pending = dead->release_next;
         release_contents(dead);
+        vm_schema_value_release(dead->schema_type);
         free(dead);
     }
     release_draining = false;

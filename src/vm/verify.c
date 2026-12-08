@@ -199,6 +199,53 @@ bool verify_schema_functions(const Program *p, const char **error)
     }
 }
 
+static bool verify_typed_profile(const Program *p, const char **error)
+{
+    if (p->typed_version != 10 || !p->schema_owner) goto invalid;
+    for (size_t i = 0;; i++) {
+        const VMSchemaRecord *record = vm_schema_record(p->schema_owner, i);
+        if (!record) break;
+        uint32_t arity;
+        if (vm_schema_enum(p->schema_owner, (uint32_t)i) ||
+            !vm_schema_binder(p->schema_owner, record->binder, &arity) || arity) goto invalid;
+    }
+    for (size_t i = 0;; i++) {
+        const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
+        if (!type) break;
+        if (type->kind == SCHEMA_CORE) continue;
+        if (type->kind != SCHEMA_NOMINAL || type->argument_count ||
+            vm_schema_enum(p->schema_owner, type->target)) goto invalid;
+    }
+    for (size_t i = 0; i < p->count; i++) {
+        const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
+        uint32_t arity;
+        if (!contract || contract->function != i || p->functions[i].is_async ||
+            !vm_schema_binder(p->schema_owner, contract->binder, &arity) || arity) goto invalid;
+        for (size_t j = 0; j < p->functions[i].ins_count; j++) {
+            const Instruction *in = &p->functions[i].ins[j];
+            switch (in->op) {
+            case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
+            case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
+            case OP_CALL: if (builtin(in->name)) goto invalid; break;
+            case OP_TYPED_RECORD: {
+                const VMSchemaType *type = vm_schema_type(p->schema_owner, in->target);
+                if (!type || type->kind != SCHEMA_NOMINAL || type->argument_count ||
+                    vm_schema_enum(p->schema_owner, type->target)) goto invalid;
+                const VMSchemaRecord *record = vm_schema_record(p->schema_owner, type->target);
+                if (!record || in->count != record->field_count) goto invalid;
+                break;
+            }
+            default: goto invalid;
+            }
+        }
+    }
+    if (vm_schema_function(p->schema_owner, p->count)) goto invalid;
+    return true;
+invalid:
+    *error = "unsupported typed execution profile";
+    return false;
+}
+
 bool verify(Program *p, const char **error)
 {
     p->verified_function_order = false;
@@ -206,14 +253,19 @@ bool verify(Program *p, const char **error)
     p->resolved_locals = false;
     p->resolved_constants = false;
     p->constant_count = 0;
+    p->verified_typed = false;
     if (p->schema_owner) {
         if (p->functions && p->count <= VM_SCHEMA_MAX_FUNCTIONS) {
             for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
         }
         if (!verify_schema_functions(p, error)) return false;
-        *error = "typed artifact execution is not implemented";
-        return false;
+        if (p->typed_version != 10) {
+            *error = "typed artifact execution is not implemented";
+            return false;
+        }
+        if (!verify_typed_profile(p, error)) return false;
     }
+    if (p->typed_version && !p->schema_owner) { *error = "typed schemas missing"; return false; }
     for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
     Function *main = program_function(p, "main");
     if (!main) {
@@ -273,7 +325,7 @@ bool verify(Program *p, const char **error)
                 *error = "invalid jump target";
                 return false;
             }
-            if (instruction->op > OP_AWAIT_VALUE ||
+            if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 && instruction->op == OP_TYPED_RECORD)) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;
@@ -328,5 +380,6 @@ bool verify(Program *p, const char **error)
     p->verified_function_order = true;
     p->resolved_calls = true;
     p->resolved_locals = true;
+    p->verified_typed = p->typed_version == 10;
     return true;
 }

@@ -326,3 +326,48 @@ apply to forged inputs. Host-retained HTTP/TCP callbacks use the same checked
 capture prefix. Each loop over a captured iterable creates a fresh cursor; raw
 internal iterator cursors remain ineligible. Bootstrap refresh and full local
 validation passed; CS2 integration acceptance remains pending.
+
+## Version 10: opt-in checked record profile
+
+Version 10 is an in-development native execution profile. The normal compiler
+continues to emit v9; `bytecode/typed_codec.compile_typed_source` is the explicit
+standalone writer. The Panackelty bytecode interpreter/decoder remains v9-only and
+rejects v10. This is not yet the default writer/reader or bootstrap transition.
+
+The magic remains `PANACKBC` followed by NUL. After the big-endian u16 version (10)
+and u16 function count, three sections appear, each prefixed by its big-endian u32
+byte length: declaration/type schemas, function contracts, and variant metadata.
+Their exact tables are documented in the [typed execution contract](../../docs/roadmap/records/typed-artifact-execution-contract.md).
+The respective wire limits are 256 KiB, 160 KiB and 192 KiB. A decoded artifact owns
+an independent 8 MiB schema budget, retained by live call environments, concrete
+types and typed values. Existing artifact, function, instruction and name limits
+continue to apply. V10 executable names must be nonempty UTF-8 without NUL; string
+literals retain embedded NUL. No trailing bytes are permitted. The per-artifact
+budget is not a shared service budget across independently loaded Programs; that
+host integration remains part of composite transport delivery.
+
+After the sections, functions retain their v9 encoding. Opcode 24 is
+`TYPED_RECORD`: u32 type-expression index, then u16 field count. Values are popped
+in declaration field order. Names come from the verified declaration, not from
+instruction operands. Checked construction validates every field before publishing
+an ordinary immutable record with an internal retained type handle. The record
+header is charged to the schema budget; copied record names and payload storage
+remain ordinary value allocations, not queue snapshot accounting.
+
+The initial profile supports non-generic record and core contracts, non-async
+functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL, RETURN
+and TYPED_RECORD. Every function must have exactly one matching contract at its
+executable index and a zero-arity binder. Ordinary record/variant construction,
+builtin calls, indirect calls, async instructions, collections, conversions and
+other opcodes reject during verification. All frame-entry routes require verified
+typed eligibility and matching actual arguments. Results are checked before return.
+There is no implicit adoption of an untyped record, same-spelled foreign universe,
+or structurally similar nominal type. Nat remains compatible with Int without
+changing the stored numeric representation.
+
+Field extraction preserves retained typed children. Equality/rendering continue to
+use the existing value representation and ignore the internal schema handle.
+Nested checked records and extracted fields can outlive their Program. This profile
+does not yet certify guards, generic conversions, mutable State, callback bridges,
+worker binding or composite queue admission. Version 9 retains its original format
+and execution semantics; a v9 artifact cannot contain opcode 24.

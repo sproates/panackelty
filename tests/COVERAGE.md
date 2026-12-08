@@ -2989,3 +2989,12 @@ and array members, wrong counts/categories/variants, unsupported stored nominal
 values, closed budgets and a work limit shared across members. Allocation failure
 sweeps check temporary field-contract cleanup. Success does not certify existing
 record identity or guarded construction.
+
+`make typed-execution-check` compiles the opt-in Panackelty writer, emits a v10
+artifact, deletes its source and executes nested checked records through direct
+calls/returns/field extraction. The native probe rejects an untyped lookalike and
+a separately loaded universe, verifies retained child identity after Program
+teardown, and rejects every truncated artifact prefix. Independent contract-byte
+mutations exercise wrong argument/return contracts; an allocation sweep covers
+loading, verification, construction, calls and escaped-value cleanup. This is the
+restricted non-generic record profile, not full typed transport acceptance.

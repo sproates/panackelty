@@ -22,8 +22,8 @@ void free_program(Program *p)
             Instruction *in = &f->ins[j];
             free(in->name);
             free(in->name2);
-            for (size_t k = 0; k < in->count; k++) {
-                free(in->items ? in->items[k] : NULL);
+            for (size_t k = 0; in->items && k < in->count; k++) {
+                free(in->items[k]);
             }
             free(in->items);
             pn_big_free(&in->constant.number);

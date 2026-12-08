@@ -545,6 +545,13 @@ bool vm_schema_payload(const VMSchemaOwner *owner, size_t index, uint32_t *type)
     return true;
 }
 
+bool vm_schema_binder(const VMSchemaOwner *owner, size_t index, uint32_t *arity)
+{
+    if (!owner || !arity || index >= owner->tables.binder_count) return false;
+    *arity = owner->tables.binders[index];
+    return true;
+}
+
 bool vm_schema_parameter(const VMSchemaOwner *owner, size_t index, uint32_t *type)
 {
     if (!owner || !type || index >= owner->functions.parameter_count) return false;
@@ -714,7 +721,9 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
                                             vm_schema_record_field(type, i, &member);
         if (status != SCHEMA_OK) return status;
         bool accepted = false;
-        status = structural_check(member, values[i], &accepted, &work);
+        if (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type)
+            status = vm_schema_runtime_check(member, values[i], &accepted);
+        else status = structural_check(member, values[i], &accepted, &work);
         vm_schema_handle_release(member);
         if (status != SCHEMA_OK) return status;
         all_accepted = all_accepted && accepted;
@@ -733,6 +742,50 @@ VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t var
                                                Value *const *payloads, size_t count, bool *matches)
 {
     return members_check(type, true, variant, payloads, count, matches);
+}
+
+VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches)
+{
+    if (!matches) return SCHEMA_INVALID;
+    *matches = false;
+    if (!type || !value) return SCHEMA_INVALID;
+    if (type->kind == SCHEMA_CORE) {
+        *matches = vm_schema_scalar_accepts(type, value);
+        return SCHEMA_OK;
+    }
+    if (type->kind != SCHEMA_NOMINAL || vm_schema_enum(type->owner, type->target)) return SCHEMA_INVALID;
+    if (value->kind != V_RECORD || !value->schema_type) return SCHEMA_OK;
+    return vm_schema_handle_equal(type, value->schema_type, matches);
+}
+
+VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
+                                     size_t count, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    bool matches = false;
+    VMSchemaStatus status = vm_schema_record_fields_check(type, fields, count, &matches);
+    if (status != SCHEMA_OK) return status;
+    if (!matches) return SCHEMA_INVALID;
+    VMSchemaBudget *budget = type->owner->budget;
+    if (sizeof(Value) > budget->limit - budget->used) return SCHEMA_LIMIT;
+    if (!vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    const VMSchemaRecord *record = vm_schema_record(type->owner, type->target);
+    char *names[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < count; i++) names[i] = (char *)vm_schema_field(type->owner, record->field_start + i)->name;
+    Value *value = named_value(V_RECORD, record->name, names, (Value **)fields, count);
+    if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
+    budget->used += sizeof(Value);
+    value->schema_type = type;
+    *out = value;
+    return SCHEMA_OK;
+}
+
+void vm_schema_value_release(VMSchemaHandle *type)
+{
+    if (!type) return;
+    type->owner->budget->used -= sizeof(Value);
+    vm_schema_handle_release(type);
 }
 
 bool vm_schema_call_retain(VMSchemaCall *call)

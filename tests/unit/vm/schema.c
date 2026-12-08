@@ -567,7 +567,7 @@ static void schema_artifact_boundary(void) {
   memcpy(artifact + 13, schema_bytes, sizeof(schema_bytes));
   assert(!decode(artifact, sizeof(artifact), &program, &error));
   assert(!strcmp(error, "trailing data") && !program.schema_owner);
-  artifact[10] = 10;
+  artifact[10] = 11;
   assert(!decode(artifact, sizeof(artifact), &program, &error));
   assert(!strcmp(error, "unsupported bytecode version") && !program.schema_owner);
 }

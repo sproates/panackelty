@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Bounded version-9 decoding. No runtime values or host operations are created here. */
+/* Bounded v9 and opt-in v10 decoding. No runtime values or host operations are created here. */
 
 #define MAX_FUNCTIONS 4096u
 #define MAX_INSTRUCTIONS 4000000u
@@ -18,6 +18,7 @@ typedef struct {
     const uint8_t *data;
     size_t len, at;
     const char *error;
+    bool typed_names;
 } Reader;
 
 static void fail(Reader *r, const char *message)
@@ -105,7 +106,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     *out = NULL;
     if (length > MAX_SCHEMA_SECTION) return SCHEMA_LIMIT;
     if (!data || !budget) return SCHEMA_INVALID;
-    Reader r = {data, length, 0, NULL};
+    Reader r = {data, length, 0, NULL, false};
     uint32_t records, types, arguments, fields, binders;
     if (!u32(&r, &records) || !u32(&r, &types) || !u32(&r, &arguments) ||
         !u32(&r, &fields) || !u32(&r, &binders)) return SCHEMA_INVALID;
@@ -191,7 +192,7 @@ static VMSchemaStatus decode_schema_function_tables(const uint8_t *data, size_t 
     if (length > MAX_SCHEMA_SECTION || function_length > MAX_SCHEMA_FUNCTION_SECTION)
         return SCHEMA_LIMIT;
     if (!data || !functions || !budget) return SCHEMA_INVALID;
-    Reader r = {functions, function_length, 0, NULL};
+    Reader r = {functions, function_length, 0, NULL, false};
     uint32_t count, parameters;
     if (!u32(&r, &count) || !u32(&r, &parameters)) return SCHEMA_INVALID;
     if (count > VM_SCHEMA_MAX_FUNCTIONS || parameters > VM_SCHEMA_MAX_PARAMETERS)
@@ -242,7 +243,7 @@ VMSchemaStatus decode_schema_full(const uint8_t *data, size_t length,
     if (length > MAX_SCHEMA_SECTION || function_length > MAX_SCHEMA_FUNCTION_SECTION ||
         variant_length > MAX_SCHEMA_VARIANT_SECTION) return SCHEMA_LIMIT;
     if (!data || !functions || !variants || !budget) return SCHEMA_INVALID;
-    Reader r = {variants, variant_length, 0, NULL};
+    Reader r = {variants, variant_length, 0, NULL, false};
     uint32_t enums, choices, payloads;
     if (!u32(&r, &enums) || !u32(&r, &choices) || !u32(&r, &payloads)) return SCHEMA_INVALID;
     if (enums > VM_SCHEMA_MAX_DECLARATIONS || choices > VM_SCHEMA_MAX_VARIANTS ||
@@ -303,6 +304,10 @@ static char *text(Reader *r, bool name)
     }
     const uint8_t *p;
     if (!take(r, n, &p)) {
+        return NULL;
+    }
+    if (r->typed_names && name && (!n || memchr(p, 0, n))) {
+        fail(r, "invalid executable name");
         return NULL;
     }
     if (!utf8(p, n)) {
@@ -478,7 +483,7 @@ static char **strings(Reader *r, uint16_t count, bool names)
     return items;
 }
 
-static bool instruction(Reader *r, Instruction *in)
+static bool instruction(Reader *r, Instruction *in, bool typed)
 {
     uint16_t count;
     uint32_t ignored;
@@ -487,6 +492,12 @@ static bool instruction(Reader *r, Instruction *in)
         return false;
     }
     switch (in->op) {
+    case OP_TYPED_RECORD:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &in->target) || !u16(r, &count)) return false;
+        if (count > VM_SCHEMA_MAX_ARITY) { fail(r, "typed constructor arity exceeds limit"); return false; }
+        in->count = count;
+        return true;
     case OP_CONST:
         return read_constant(r, &in->constant);
     case OP_LOAD:
@@ -569,7 +580,7 @@ static bool instruction(Reader *r, Instruction *in)
 bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
 {
     memset(p, 0, sizeof(*p));
-    Reader r = {data, length, 0, NULL};
+    Reader r = {data, length, 0, NULL, false};
     const uint8_t *magic;
     uint16_t version, count;
     if (length > MAX_ARTIFACT) {
@@ -584,10 +595,11 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         *error = r.error;
         return false;
     }
-    if (version != 9) {
+    if (version != 9 && version != 10) {
         *error = "unsupported bytecode version";
         return false;
     }
+    r.typed_names = version == 10;
     if (!u16(&r, &count)) {
         *error = r.error;
         return false;
@@ -603,6 +615,28 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         return false;
     }
     size_t total = 0;
+    if (version == 10) {
+        const uint8_t *sections[3] = {0};
+        uint32_t lengths[3] = {0};
+        const size_t limits[] = {MAX_SCHEMA_SECTION, MAX_SCHEMA_FUNCTION_SECTION, MAX_SCHEMA_VARIANT_SECTION};
+        for (size_t i = 0; i < 3 && !r.error; i++) {
+            if (!u32(&r, &lengths[i])) break;
+            if (lengths[i] > limits[i]) { fail(&r, "typed section exceeds limit"); break; }
+            take(&r, lengths[i], &sections[i]);
+        }
+        VMSchemaBudget *budget = NULL;
+        if (!r.error) {
+            budget = vm_schema_budget_create(8u * 1024u * 1024u);
+            if (!budget) fail(&r, "out of memory");
+        }
+        if (!r.error) {
+            VMSchemaStatus status = decode_schema_full(sections[0], lengths[0], sections[1], lengths[1],
+                sections[2], lengths[2], budget, &p->schema_owner);
+            if (status != SCHEMA_OK) fail(&r, status == SCHEMA_NO_MEMORY ? "out of memory" : "invalid typed schemas");
+        }
+        vm_schema_budget_release(budget);
+        p->typed_version = 10;
+    }
     for (size_t i = 0; i < count && !r.error; i++) {
         Function *f = &p->functions[i];
         uint8_t flags, params;
@@ -640,7 +674,7 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
             break;
         }
         for (size_t j = 0; j < ins && !r.error; j++) {
-            instruction(&r, &f->ins[j]);
+            instruction(&r, &f->ins[j], version == 10);
         }
     }
     if (!r.error && r.at != r.len) {

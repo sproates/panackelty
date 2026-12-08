@@ -1,0 +1,24 @@
+import stdlib/host as host
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import project/src/bytecode/typed_codec::{compile_typed_source}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    output += alphabet.slice(byte.divide(16), byte.divide(16) + 1) + alphabet.slice(byte % 16, byte % 16 + 1)
+  }
+  output
+}
+main(): Void {
+  args = host.arguments()
+  if args.len() != 1 { return host.exit(2) }
+  path <- paths.from_text(args[0]) or problem { print("invalid input path"); return host.exit(3) }
+  data <- files.read(path, 1048576) or problem { print(problem.render()); return host.exit(3) }
+  source <- utf8.decode(data) or problem { print(problem.render()); return host.exit(3) }
+  bytes <- compile_typed_source(source) or problem { print(problem); return host.exit(4) }
+  print(hex(bytes))
+}

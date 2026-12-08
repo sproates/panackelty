@@ -1,5 +1,12 @@
 # Roadmap
 
+An opt-in v10 record execution checkpoint now connects a Panackelty writer,
+native verification, checked construction/calls/returns and retained field identity
+in source-free saved execution. It remains a restricted, non-generic development
+profile; default output is v9 and composite transport is unfinished. Integrated
+review corrections are tested, but the independent final recheck is pending after
+review-tool errors. See [current status](docs/NEXT_RELEASE_STATUS.md).
+
 ## HTML toolkit supporting runtime: initial implementation
 
 The coordinated production batch is in progress on `feature/typed-worker-transport`.

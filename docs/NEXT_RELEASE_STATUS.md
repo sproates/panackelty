@@ -1,5 +1,28 @@
 # Next release status
 
+GI#789 now has an opt-in end-to-end typed record execution profile on
+`feature/typed-worker-transport`. A Panackelty compiler writer emits v10 schema
+sections and checked constructors; the native decoder/verifier and VM execute
+nested record construction, direct calls, returns and field extraction after source
+removal. Arguments require exact loaded-universe nominal identity; untyped
+lookalikes and independently loaded same-spelled types reject. Typed children retain
+their schema ownership after Program destruction.
+
+The integrated review found native-entry consistency, decoder cleanup/count/name
+and writer-boundary issues. Corrections have regression coverage; the independent
+final recheck is pending because the review tool repeatedly returned an automated
+content-filter error. This checkpoint is unmerged.
+
+This initial profile is deliberately non-generic and excludes async/indirect/native
+calls, collections, variants, guarded types, conversions and worker binding. Ordinary
+compiler output and the Panackelty bytecode decoder remain v9. The new profile is
+not the default toolchain transition, a completed composite transport delivery or a
+release. Generic execution, the full data whitelist, snapshot/accounting integration,
+sink acknowledgement and final bootstrap/full acceptance remain outstanding.
+
+Earlier implementation checkpoints below record the foundation leading to this
+profile; statements about unconnected execution describe those earlier checkpoints.
+
 GI#789 production implementation is in progress on `feature/typed-worker-transport`.
 The native schema ownership/closed-handle foundation now has focused tests for
 binder validation, phantom identity, retained budgets, limits and allocation rollback.

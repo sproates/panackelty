@@ -8,14 +8,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Bounded version-9 decoding. No runtime values or host operations are created here. */
+/* Bounded v9 and opt-in v10 decoding. No runtime values or host operations are created here. */
 
 #define MAX_ARTIFACT (16u * 1024u * 1024u)
 
 bool decode(const uint8_t *data, size_t length, Program *p, const char **error);
 
 /* Internal schema-section reader for the in-progress typed artifact format.
- * Not an artifact entry point: decode still accepts only v9, without schemas.
+ * Standalone section API; v10 decode embeds these sections before functions.
  * Consumes the whole section, validates it and copies it into a budgeted owner.
  * Failure leaves *out NULL and the budget unchanged. The caller owns the returned
  * reference. Transient decoding arrays/text are separately bounded, outside the

@@ -1858,8 +1858,39 @@ static void worker_source_send_allocations(void)
     }
 }
 
+static uint8_t *typed_artifact;
+static size_t typed_artifact_length;
+static void typed_execution_allocations(void)
+{
+    Program program = {0}; const char *error = NULL;
+    if (decode(typed_artifact, typed_artifact_length, &program, &error) && verify(&program, &error)) {
+        VM vm = {.program = &program};
+        Value *result = execute(&vm, program_function(&program, "main"), NULL);
+        if (result) {
+            assert(result->kind == V_RECORD && result->schema_type);
+            free_program(&program); /* Escaped typed values retain schemas. */
+            release(result);
+        } else {
+            assert(fault_triggered() && vm.error && strstr(vm.error, "out of memory"));
+        }
+    } else assert(fault_triggered() && error);
+    free_program(&program);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "typed-artifact")) {
+        fault_reset(0);
+        FILE *file = fopen(argv[2], "rb"); assert(file);
+        assert(!fseek(file, 0, SEEK_END)); long length = ftell(file); assert(length > 0 && length < MAX_ARTIFACT);
+        rewind(file); typed_artifact_length = (size_t)length;
+        typed_artifact = malloc(typed_artifact_length); assert(typed_artifact);
+        assert(fread(typed_artifact, 1, typed_artifact_length, file) == typed_artifact_length); fclose(file);
+        sweep("typed saved execution", typed_execution_allocations);
+        free(typed_artifact); assert(!fault_live());
+        puts("typed saved execution allocation failures: ok");
+        return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
         schema_scalar_preflight();

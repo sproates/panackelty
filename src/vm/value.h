@@ -85,6 +85,7 @@ struct Value {
         Value *release_next; /* Worklist link only after the last reference dies. */
     };
     ValueKind kind;
+    struct VMSchemaHandle *schema_type; /* Owned only by checked typed construction. */
     bool worker_endpoint_contained;
     bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
 

@@ -52,8 +52,10 @@ typedef struct {
     size_t count;
     Function *functions;
     /* Independently retained metadata; current v9 decoding leaves this NULL.
-     * A future typed decoder transfers one owner reference to the Program. */
+     * The v10 decoder transfers one owner reference to the Program. */
     struct VMSchemaOwner *schema_owner;
+    uint16_t typed_version;
+    bool verified_typed;
     /* Verification proves immutable function names are in canonical order. */
     bool verified_function_order;
     bool resolved_calls; /* Published only after successful verification. */
@@ -88,6 +90,7 @@ typedef enum {
     OP_CALL_VALUE = 21,
     OP_AWAIT_CALL = 22,
     OP_AWAIT_VALUE = 23,
+    OP_TYPED_RECORD = 24,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

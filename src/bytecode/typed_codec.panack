@@ -1,0 +1,239 @@
+import stdlib/bytes as buffers
+import project/src/compiler/parser::{lex, parse_program_complete, Program, TopLevel,
+  TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
+  TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
+import project/src/compiler/purity::{check_program_frontend}
+import project/src/compiler/emitter::{compile_program, ConstantValue, ConstantValue.VoidConstant, ConstantValue.NatConstant, ConstantValue.IntConstant, ConstantValue.DecimalConstant, ConstantValue.DecimalPartsConstant, ConstantValue.StringConstant, ConstantValue.BoolConstant, Instruction,
+  Instruction.ConstInstruction, Instruction.LoadInstruction, Instruction.StoreInstruction,
+  Instruction.PopInstruction, Instruction.FieldGetInstruction, Instruction.ReturnInstruction,
+  Instruction.CallInstruction, Instruction.MakeRecordInstruction, Instruction.UnaryInstruction,
+  Instruction.BinaryInstruction, Instruction.MakeRangeInstruction, Instruction.MakeArrayInstruction,
+  Instruction.IndexGetInstruction, Instruction.InterpolateInstruction,
+  Instruction.IterInitInstruction, Instruction.IterNextInstruction,
+  Instruction.MakeVariantInstruction, Instruction.MatchVariantInstruction,
+  Instruction.MatchFailInstruction, Instruction.CallValueInstruction,
+  Instruction.AwaitCallInstruction, Instruction.AwaitValueInstruction,
+  Instruction.JumpFalseInstruction, Instruction.JumpInstruction,
+  Instruction.PendingEndJumpInstruction}
+import project/src/bytecode/codec::{encode_u8, encode_u16, encode_u32, encode_name,
+  encode_instruction, sort_functions}
+
+// Opt-in v10 profile. Ordinary compiler output remains v9 during the transition.
+pure find_type(names: [Str], name: Str): Result[Nat, Str] {
+  mut index: Nat = 0
+  for candidate in names {
+    if candidate == name { return Ok(index) }
+    index = index + 1
+  }
+  Error("unsupported typed type: " + name)
+}
+
+pure typed_constant_valid(value: ConstantValue): Bool {
+  match value {
+    NatConstant(number) => { text = "${number}"; text.len() <= 4096 },
+    IntConstant(negative, magnitude) => { text = "${magnitude}"; text.len() <= 4096 && !(negative && magnitude == 0) },
+    StringConstant(text) => text.encode_utf8().length() <= 1048576,
+    BoolConstant(flag) => true,
+    VoidConstant() => false,
+    DecimalPartsConstant(negative, digits, exponent_negative, exponent_magnitude) => {
+      if digits.len() == 0 || digits.len() > 4096 || exponent_magnitude > 4096 { return false }
+      for digit in digits { if digit > 9 { return false } }
+      digits.len() == 1 || digits[0] != 0
+    },
+    DecimalConstant(text) => {
+      mut significant: Nat = 0
+      mut fractional: Nat = 0
+      mut after_point: Bool = false
+      mut seen: Bool = false
+      for index in 0..text.len() {
+        character = text[index]
+        if character == "." { after_point = true } else if character != "-" {
+          if after_point { fractional += 1 }
+          if seen || character != "0" { seen = true; significant += 1 }
+        }
+      }
+      significant <= 4096 && fractional <= 4096
+    }
+  }
+}
+
+pub pure compile_typed_source(source: Str): Result[Bytes, Str] {
+  tokens <- lex(source) or errors { return Error("typed lexing failed") }
+  program <- parse_program_complete(tokens) or problem { return Error("typed parsing failed") }
+  if check_program_frontend(program).len() != 0 { return Error("typed source checking failed") }
+  mut names: [Str] = ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range"]
+  mut records: [TopLevel] = []
+  for declaration in program.declarations {
+    match declaration {
+      RecordDeclaration(name, parameters, fields) => {
+        if parameters.len() != 0 { return Error("generic typed records are not supported yet") }
+        records = records.append(declaration)
+        names = names.append(name)
+      },
+      FunctionDeclaration(name, parameters, result, pure_flag, async_flag, body, generics) => {
+        if generics.len() != 0 || async_flag { return Error("unsupported typed function") }
+      },
+      EnumDeclaration(name, parameters, variants) => { return Error("typed enums are not supported yet") },
+      TypeDeclaration(name, base, guard_name, guard) => { return Error("typed guards are not supported yet") },
+      ImportDeclaration(path) => { return Error("typed imports are not supported yet") }
+    }
+  }
+  functions = sort_functions(compile_program(program).functions)
+  if records.len() > 256 || records.len() + functions.len() > 1024 { return Error("typed declaration limit") }
+  mut declaration_bytes = buffers.empty()
+  mut field_bytes = buffers.empty()
+  mut field_count: Nat = 0
+  mut schema_text: Nat = 0
+  mut record_index: Nat = 0
+  for declaration in records {
+    match declaration {
+      RecordDeclaration(name, parameters, fields) => {
+        if fields.len() > 64 || name.encode_utf8().length() > 1024 { return Error("typed record limit") }
+        schema_text += name.encode_utf8().length() + 8
+        if schema_text > 65536 { return Error("typed metadata text limit") }
+        declaration_bytes = declaration_bytes.push(0).join(encode_name("")).join(encode_name(""))
+          .join(encode_name("main")).join(encode_name(name)).join(encode_u32(record_index))
+          .join(encode_u32(field_count)).join(encode_u32(fields.len()))
+        for field in fields {
+          if field.name.encode_utf8().length() > 1024 { return Error("typed field name limit") }
+          schema_text += field.name.encode_utf8().length() + 1
+          if schema_text > 65536 || field_count >= 4096 { return Error("typed field metadata limit") }
+          index <- find_type(names, field.type_name)
+          field_bytes = field_bytes.join(encode_name(field.name)).join(encode_u32(index))
+          field_count = field_count + 1
+        }
+      },
+      FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => { return Error("invalid typed declaration") },
+      EnumDeclaration(name, generics, variants) => { return Error("invalid typed declaration") },
+      TypeDeclaration(name, base, guard_name, guard) => { return Error("invalid typed declaration") },
+      ImportDeclaration(path) => { return Error("invalid typed declaration") }
+    }
+    record_index = record_index + 1
+  }
+  if field_count > 4096 || schema_text > 65536 { return Error("typed field metadata limit") }
+  mut type_bytes = buffers.empty()
+  mut index: Nat = 0
+  for name in names {
+    type_bytes = type_bytes.push(if index < 12 { 0 } else { 1 })
+      .join(encode_u32(if index < 12 { index } else { index - 12 }))
+      .join(encode_u32(4294967295)).join(encode_u32(0)).join(encode_u32(0))
+    index = index + 1
+  }
+  mut binders = buffers.empty()
+  mut binder_index: Nat = 0
+  while binder_index < records.len() + functions.len() {
+    binders = binders.join(encode_u32(0))
+    binder_index = binder_index + 1
+  }
+  schemas = encode_u32(records.len()).join(encode_u32(names.len())).join(encode_u32(0))
+    .join(encode_u32(field_count)).join(encode_u32(records.len() + functions.len()))
+    .join(declaration_bytes).join(type_bytes).join(field_bytes).join(binders)
+  mut contracts = buffers.empty()
+  mut parameters = buffers.empty()
+  mut parameter_count: Nat = 0
+  mut function_index: Nat = 0
+  mut instruction_count: Nat = 0
+  mut code = buffers.empty()
+  mut has_main: Bool = false
+  for function in functions {
+    if function.name == "main" {
+      if function.parameters.len() != 0 { return Error("typed main must have no parameters") }
+      has_main = true
+    }
+    instruction_count += function.instructions.len()
+    if function.instructions.len() > 1000000 || instruction_count > 4000000 { return Error("typed instruction limit") }
+    if function.parameters.len() > 64 || function.name.encode_utf8().length() > 1024 { return Error("typed function limit") }
+    for parameter in function.parameters { if parameter.encode_utf8().length() > 1024 { return Error("typed parameter name limit") } }
+    mut found: Bool = false
+    for declaration in program.declarations {
+      match declaration {
+        FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {
+          if name == function.name {
+            if inputs.len() != function.parameters.len() { return Error("unsupported typed parameter lowering") }
+            for input in inputs { if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") } }
+            found = true
+            result_index <- find_type(names, result)
+            contracts = contracts.join(encode_u32(function_index))
+              .join(encode_u32(records.len() + function_index)).join(encode_u32(parameter_count))
+              .join(encode_u32(inputs.len())).join(encode_u32(result_index)).push(if pure_flag { 1 } else { 0 })
+            for input in inputs {
+              if parameter_count >= 16384 { return Error("typed parameter table limit") }
+              input_index <- find_type(names, input.type_name)
+              parameters = parameters.join(encode_u32(input_index))
+              parameter_count = parameter_count + 1
+            }
+          }
+        },
+        RecordDeclaration(name, generics, fields) => {},
+        EnumDeclaration(name, generics, variants) => {},
+        TypeDeclaration(name, base, guard_name, guard) => {},
+        ImportDeclaration(path) => {}
+      }
+    }
+    if !found { return Error("typed function signature unavailable") }
+    code = code.join(encode_name(function.name)).push(if function.is_pure { 1 } else { 0 })
+      .push(function.parameters.len())
+    for name in function.parameters { code = code.join(encode_name(name)) }
+    code = code.join(encode_u32(function.instructions.len()))
+    for instruction in function.instructions {
+      match instruction {
+        MakeRecordInstruction(name, fields) => {
+          type_index <- find_type(names, name)
+          if type_index < 12 { return Error("typed constructor requires record") }
+          mut expected: [Str] = []
+          match records[if type_index >= 12 { type_index - 12 } else { 0 }] {
+            RecordDeclaration(record_name, generics, declared) => {
+              for field in declared { expected = expected.append(field.name) }
+            },
+            FunctionDeclaration(unused_name, inputs, result, pure_flag, async_flag, body, generics) => { return Error("invalid typed constructor") },
+            EnumDeclaration(unused_name, generics, variants) => { return Error("invalid typed constructor") },
+            TypeDeclaration(unused_name, base, guard_name, guard) => { return Error("invalid typed constructor") },
+            ImportDeclaration(path) => { return Error("invalid typed constructor") }
+          }
+          if fields != expected { return Error("typed constructor field order mismatch") }
+          code = code.push(24).join(encode_u32(type_index)).join(encode_u16(fields.len()))
+        },
+        CallInstruction(name, arity) => {
+          mut known: Bool = false
+          for target in functions { if target.name == name { known = true } }
+          if !known { return Error("unsupported typed native call") }
+          code = code.join(encode_instruction(instruction))
+        },
+        ConstInstruction(value) => { if !typed_constant_valid(value) { return Error("unsupported typed constant or limit") }; code = code.join(encode_instruction(instruction)) },
+        LoadInstruction(name) => { if name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }; code = code.join(encode_instruction(instruction)) },
+        StoreInstruction(name) => { if name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }; code = code.join(encode_instruction(instruction)) },
+        PopInstruction() => { code = code.join(encode_instruction(instruction)) },
+        FieldGetInstruction(name) => { if name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }; code = code.join(encode_instruction(instruction)) },
+        ReturnInstruction() => { code = code.join(encode_instruction(instruction)) },
+        UnaryInstruction(operator) => { return Error("unsupported typed instruction") },
+        BinaryInstruction(operator) => { return Error("unsupported typed instruction") },
+        MakeRangeInstruction() => { return Error("unsupported typed instruction") },
+        MakeArrayInstruction(count) => { return Error("unsupported typed instruction") },
+        IndexGetInstruction() => { return Error("unsupported typed instruction") },
+        InterpolateInstruction(parts) => { return Error("unsupported typed instruction") },
+        IterInitInstruction(name) => { return Error("unsupported typed instruction") },
+        IterNextInstruction(iterator, name, end) => { return Error("unsupported typed instruction") },
+        MakeVariantInstruction(name, variant, count) => { return Error("unsupported typed instruction") },
+        MatchVariantInstruction(name, target) => { return Error("unsupported typed instruction") },
+        MatchFailInstruction() => { return Error("unsupported typed instruction") },
+        CallValueInstruction(arity) => { return Error("unsupported typed instruction") },
+        AwaitCallInstruction(name, arity) => { return Error("unsupported typed instruction") },
+        AwaitValueInstruction(arity) => { return Error("unsupported typed instruction") },
+        JumpFalseInstruction(target) => { return Error("unsupported typed instruction") },
+        JumpInstruction(target) => { return Error("unsupported typed instruction") },
+        PendingEndJumpInstruction() => { return Error("unsupported typed instruction") }
+      }
+    }
+    function_index = function_index + 1
+  }
+  if !has_main { return Error("typed main missing") }
+  if parameter_count > 16384 { return Error("typed parameter table limit") }
+  function_schemas = encode_u32(functions.len()).join(encode_u32(parameter_count)).join(contracts).join(parameters)
+  variants = encode_u32(0).join(encode_u32(0)).join(encode_u32(0))
+  output = "PANACKBC".encode_utf8().push(0).join(encode_u16(10)).join(encode_u16(functions.len()))
+    .join(encode_u32(schemas.length())).join(schemas)
+    .join(encode_u32(function_schemas.length())).join(function_schemas)
+    .join(encode_u32(variants.length())).join(variants).join(code)
+  if output.length() > 16777216 { return Error("typed artifact limit") }
+  Ok(output)
+}

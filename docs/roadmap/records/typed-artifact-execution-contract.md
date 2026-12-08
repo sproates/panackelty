@@ -7,6 +7,24 @@ and the [composite payload contract](composite-worker-payload-contract.md), usin
 It specifies the proposed semantic boundary. It is not the current bytecode format,
 a completed implementation, or a release allocation.
 
+## Current development execution checkpoint
+
+An opt-in standalone writer now emits the bounded v10 record profile frozen in
+[FORMAT.md](../../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
+The native VM executes checked nested records, direct calls, checked returns and
+field extraction from saved artifacts without source. Each typed record retains a
+closed schema handle; its header is charged to that schema budget. The existing
+record payload representation keeps rendering/equality unchanged, while nominal
+argument checks distinguish untyped lookalikes and separately loaded universes.
+Member checks now accept a stored nominal value only when its checked record
+identity matches; ordinary untyped records remain ineligible.
+
+The profile is non-generic and excludes async, indirect/builtin calls, collections,
+variants, guards and conversions. It is one executable subset of the broader
+contract below. Ordinary compiler output and the Panackelty artifact decoder remain
+v9; the coordinated default-writer/bootstrap transition is still pending. Earlier
+section-level checkpoints below retain their historical development limitations.
+
 ## Recommended execution model
 
 Use hidden runtime type arguments for generic typed construction and calls. The

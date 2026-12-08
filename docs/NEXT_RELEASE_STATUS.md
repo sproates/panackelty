@@ -1,34 +1,31 @@
 # Next release status
 
-The native v10 record profile now executes direct generic calls with hidden schema
-environments, including forwarding parameters, checked generic construction,
-generic argument/return checking and phantom identity. Independent saved-artifact
-vectors exercise that path through synchronous and resumable execution, with
-allocation-failure cleanup. The standalone source writer still supports only
-non-generic programs; the next compiler step is checked-body emission preserving
-the generic information erased by ordinary v9 lowering. No default writer, seed,
-release or composite worker boundary has changed. Independent review remains
-pending following review-tool errors; this is a development checkpoint.
+GI#789 now connects generic source compilation to saved v10 record execution on
+`feature/typed-worker-transport`. The opt-in writer uses checked module signatures
+and bodies, preserving declaration identity, inferred/explicit type arguments and
+lexical local identities. Generic forwarding, contextual record construction,
+nested stored types, direct calls and returns execute after source removal.
+Inferred and explicit generic calls produce identical artifacts.
 
-GI#789 now has an opt-in end-to-end typed record execution profile on
-`feature/typed-worker-transport`. A Panackelty compiler writer emits v10 schema
-sections and checked constructors; the native decoder/verifier and VM execute
-nested record construction, direct calls, returns and field extraction after source
-removal. Arguments require exact loaded-universe nominal identity; untyped
-lookalikes and independently loaded same-spelled types reject. Typed children retain
-their schema ownership after Program destruction.
+The native VM carries hidden schema environments separately from source values.
+Arguments require exact loaded-universe nominal identity; untyped lookalikes and
+independently loaded same-spelled types reject. Typed children retain their schema
+ownership after Program destruction. Independent wire vectors and compiled-source
+artifacts exercise synchronous/resumable execution and allocation-failure cleanup.
 
-The integrated review found native-entry consistency, decoder cleanup/count/name
-and writer-boundary issues. Corrections have regression coverage; the independent
-final recheck is pending because the review tool repeatedly returned an automated
-content-filter error. This checkpoint is unmerged.
+Source-writer and native review are complete. The native review found that nominal
+member comparisons reset the work allowance for each field; the corrected path
+shares the allowance across all fields/payloads, with boundary and cleanup tests.
+The correction was independently rechecked with no remaining findings.
+This remains an unmerged development checkpoint, with focused
+validation rather than the final seed/full-validation cycle.
 
-The source-writer profile is deliberately non-generic and excludes async/indirect/native
-calls, collections, variants, guarded types, conversions and worker binding. Ordinary
-compiler output and the Panackelty bytecode decoder remain v9. The new profile is
-not the default toolchain transition, a completed composite transport delivery or a
-release. Generic compiler emission, the full data whitelist, snapshot/accounting integration,
-sink acknowledgement and final bootstrap/full acceptance remain outstanding.
+The restricted profile excludes async/indirect/native calls, collections, variants,
+guarded types, nominal conversions and worker binding. Ordinary compiler output
+and the Panackelty bytecode decoder remain v9. The full data whitelist,
+conversion support, snapshot/accounting integration, sink acknowledgement and final
+bootstrap/full acceptance remain outstanding. No default writer, stable installation,
+release or website publication has changed.
 
 Earlier implementation checkpoints below record the foundation leading to this
 profile; statements about unconnected execution describe those earlier checkpoints.

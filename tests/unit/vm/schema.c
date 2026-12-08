@@ -9,6 +9,7 @@
 #include "schema_bytes.h"
 
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1861,7 +1862,71 @@ static void nominal_member_values(void) {
   vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void nominal_member_aggregate_work(void) {
+  /* Each independently resolved 64-argument identity fits the comparison limit.
+   * Repeating it across fields must consume one shared construction allowance,
+   * even when every field borrows the same immutable value. */
+  enum { WIDTH = 64, FIELDS = 31 };
+  uint32_t binders[] = {WIDTH, 0, 0, 0}, arguments[WIDTH], payloads[61];
+  VMSchemaRecord records[] = {
+    {SCHEMA_STANDALONE, "", "", "m", "Leaf", 0, 0, 0},
+    {SCHEMA_STANDALONE, "", "", "m", "Fits", 1, 0, FIELDS - 1},
+    {SCHEMA_STANDALONE, "", "", "m", "Exceeds", 2, 0, FIELDS},
+    {SCHEMA_STANDALONE, "", "", "m", "Choice", 3, 0, 0}
+  };
+  VMSchemaType types[WIDTH + 4];
+  VMSchemaField fields[FIELDS]; char names[FIELDS][12];
+  for (size_t i = 0; i < WIDTH; i++) {
+    types[i] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+    arguments[i] = (uint32_t)i;
+  }
+  types[WIDTH] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, WIDTH};
+  for (size_t i = 1; i < 4; i++)
+    types[WIDTH + i] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)i, VM_SCHEMA_CLOSED, 0, 0};
+  for (size_t i = 0; i < FIELDS; i++) {
+    snprintf(names[i], sizeof(names[i]), "field%zu", i);
+    fields[i] = (VMSchemaField){names[i], WIDTH};
+  }
+  for (size_t i = 0; i < 61; i++) payloads[i] = WIDTH;
+  VMSchemaInput input = {records, 4, types, WIDTH + 4, arguments, WIDTH, fields, FIELDS, binders, 4};
+  VMSchemaEnum group = {3, 0, 2};
+  VMSchemaVariant variants[] = {{"Fits", 0, FIELDS - 1}, {"Exceeds", FIELDS - 1, FIELDS}};
+  VMSchemaVariants choices = {&group, 1, variants, 2, payloads, 61};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, NULL, &choices, &status); assert(owner);
+  VMSchemaHandle *leaf = NULL, *fits = NULL, *exceeds = NULL, *choice = NULL;
+  assert(vm_schema_resolve(owner, WIDTH, VM_SCHEMA_CLOSED, NULL, 0, &leaf) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, WIDTH + 1, VM_SCHEMA_CLOSED, NULL, 0, &fits) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, WIDTH + 2, VM_SCHEMA_CLOSED, NULL, 0, &exceeds) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, WIDTH + 3, VM_SCHEMA_CLOSED, NULL, 0, &choice) == SCHEMA_OK);
+  Value *value = NULL, *output = NULL, *values[FIELDS];
+  assert(vm_schema_record_create(leaf, NULL, 0, &value) == SCHEMA_OK);
+  for (size_t i = 0; i < FIELDS; i++) values[i] = value;
+  bool matches = false;
+  size_t before = vm_schema_budget_used(budget);
+  for (size_t i = 0; i < FIELDS; i++) {
+    VMSchemaHandle *member = NULL;
+    assert(vm_schema_record_field(exceeds, i, &member) == SCHEMA_OK);
+    assert(vm_schema_runtime_check(member, value, &matches) == SCHEMA_OK && matches);
+    vm_schema_handle_release(member);
+  }
+  assert(vm_schema_record_fields_check(fits, values, FIELDS - 1, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_record_fields_check(exceeds, values, FIELDS, &matches) == SCHEMA_LIMIT && !matches);
+  assert(vm_schema_variant_payloads_check(choice, 0, values, FIELDS - 1, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_variant_payloads_check(choice, 1, values, FIELDS, &matches) == SCHEMA_LIMIT && !matches);
+  assert(vm_schema_record_create(exceeds, values, FIELDS, &output) == SCHEMA_LIMIT && !output);
+  assert(vm_schema_budget_used(budget) == before && value->refs == 1);
+  assert(vm_schema_record_create(fits, values, FIELDS - 1, &output) == SCHEMA_OK);
+  release(output); assert(vm_schema_budget_used(budget) == before && value->refs == 1);
+  release(value);
+  vm_schema_handle_release(leaf); vm_schema_handle_release(fits);
+  vm_schema_handle_release(exceeds); vm_schema_handle_release(choice);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  nominal_member_aggregate_work();
   nominal_member_values();
   structural_depth_contracts();
   structural_value_contracts();

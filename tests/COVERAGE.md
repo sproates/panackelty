@@ -2997,7 +2997,7 @@ a separately loaded universe, verifies retained child identity after Program
 teardown, and rejects every truncated artifact prefix. Independent contract-byte
 mutations exercise wrong argument/return contracts; an allocation sweep covers
 loading, verification, construction, calls and escaped-value cleanup. This is the
-source writer's restricted non-generic record profile, not full typed transport acceptance.
+source writer's restricted record profile, not full typed transport acceptance.
 
 The same target runs independent v10 generic-call vectors. A factory constructs
 a phantom-generic record through a forwarding function, then a two-parameter
@@ -3006,4 +3006,20 @@ arity, caller/declaration binder scope, wrong phantom results and stored members
 missing native-entry environments, ordinary-call exclusion, v9 rejection and
 one-instruction resumable execution. Every truncated prefix and every allocation
 failure is exercised through the native probes. This establishes native generic
-execution, not generic source emission or the default-writer/bootstrap transition.
+execution independently of compiler emission.
+
+`tests/typed_source_generics.cjs` compiles generic source through checked module
+signatures/bodies and verifies identical artifacts for inferred and explicit type
+arguments. The same saved-execution, retained-identity, truncation and allocation
+probes run after deleting the source. Additional cases cover generic locals,
+explicit returns, nested stored types, two independent type parameters, contextual
+record construction, Nat/Int representation compatibility, unsupported nominal
+conversions, effect errors, generic main rejection and the 64/65-parameter and
+32/33-type-level boundaries. These checks do not establish the default-writer or
+bootstrap transition, broader conversion support or composite queue acceptance.
+
+Native schema checks also exercise the aggregate construction-work limit across
+nominal members. Each comparison fits alone, thirty repeated fields/payloads fit
+together, and the thirty-first exhausts the shared allowance. Rejection preserves
+charges and references and publishes no record; record and variant input checks
+use the same allowance as structural members.

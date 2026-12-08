@@ -204,7 +204,8 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
  * records are supported; nominal types inside collections remain unsupported.
  * Ordinary records cannot acquire identity through this check. Temporary resolved
  * schemas share the owner's quota and are released on every path; a closed
- * budget rejects even empty inputs. One traversal-work limit covers all members.
+ * budget rejects even empty inputs. One traversal-work limit covers all members,
+ * including nominal handle-pair visits and comparison-workspace lookups.
  * Values are borrowed, never retagged. Success grants no nominal authority and
  * does not validate an existing record/variant's identity or guards. */
 VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const *fields,

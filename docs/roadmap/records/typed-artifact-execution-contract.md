@@ -24,7 +24,11 @@ The native profile now supports generic records and direct calls through opcode
 Ordinary calls and native entry cannot supply missing generic arguments. Independent
 saved vectors exercise phantom types, nested nominal arguments, multiple hidden
 arguments, synchronous/resumable passage and allocation cleanup. The source writer
-remains non-generic; production checked-body emission is the next compiler step.
+now uses checked signatures and bodies for generic and non-generic programs,
+preserving inferred/explicit arguments and lexical local identities. Source tests
+cover contextual record literals, generic forwarding, nested stored records,
+explicit returns, 64 generic parameters and the 32-level type boundary. Implicit
+nominal widening still rejects; core Nat-to-Int compatibility preserves its value.
 The profile excludes async, indirect/builtin calls, collections,
 variants, guards and conversions. It is one executable subset of the broader
 contract below. Ordinary compiler output and the Panackelty artifact decoder remain

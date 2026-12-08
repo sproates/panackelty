@@ -3,11 +3,12 @@
 An opt-in v10 record execution checkpoint now connects a Panackelty writer,
 native verification, checked construction/calls/returns and retained field identity
 in source-free saved execution. The native profile now supports generic direct
-calls and record construction with hidden schema environments; the source writer
-remains non-generic pending checked-body emission. Default output is v9 and
-composite transport is unfinished. Integrated
-review corrections are tested, but the independent final recheck is pending after
-review-tool errors. See [current status](docs/NEXT_RELEASE_STATUS.md).
+calls and record construction with hidden schema environments. Checked-body source
+emission preserves inferred and explicit generic arguments through that same path.
+Default output is v9 and composite transport is unfinished. Source-writer and native
+review are complete; the aggregate nominal-member work-limit finding is fixed and
+rechecked with no remaining findings.
+See [current status](docs/NEXT_RELEASE_STATUS.md).
 
 ## HTML toolkit supporting runtime: initial implementation
 

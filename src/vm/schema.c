@@ -695,6 +695,11 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
     return structural_check(type, value, matches, &work);
 }
 
+static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value *value,
+                                         bool *matches, size_t *work);
+static VMSchemaStatus handle_equal_work(const VMSchemaHandle *left, const VMSchemaHandle *right,
+                                         bool *equal, size_t *work, size_t limit);
+
 static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_t variant,
                                     Value *const *values, size_t count, bool *matches)
 {
@@ -722,7 +727,7 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
         if (status != SCHEMA_OK) return status;
         bool accepted = false;
         if (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type)
-            status = vm_schema_runtime_check(member, values[i], &accepted);
+            status = runtime_check_work(member, values[i], &accepted, &work);
         else status = structural_check(member, values[i], &accepted, &work);
         vm_schema_handle_release(member);
         if (status != SCHEMA_OK) return status;
@@ -744,7 +749,8 @@ VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t var
     return members_check(type, true, variant, payloads, count, matches);
 }
 
-VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches)
+static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value *value,
+                                         bool *matches, size_t *work)
 {
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
@@ -755,7 +761,13 @@ VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *
     }
     if (type->kind != SCHEMA_NOMINAL || vm_schema_enum(type->owner, type->target)) return SCHEMA_INVALID;
     if (value->kind != V_RECORD || !value->schema_type) return SCHEMA_OK;
-    return vm_schema_handle_equal(type, value->schema_type, matches);
+    return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
+}
+
+VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches)
+{
+    size_t work = 0;
+    return runtime_check_work(type, value, matches, &work);
 }
 
 VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
@@ -1072,8 +1084,8 @@ VMSchemaHandle *vm_schema_handle_argument(const VMSchemaHandle *handle, size_t i
     return handle && index < handle->count ? handle->arguments[index] : NULL;
 }
 
-VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchemaHandle *right,
-                                      bool *equal)
+static VMSchemaStatus handle_equal_work(const VMSchemaHandle *left, const VMSchemaHandle *right,
+                                         bool *equal, size_t *work, size_t limit)
 {
     if (!equal) {
         return SCHEMA_INVALID;
@@ -1084,9 +1096,11 @@ VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchema
     }
 
     SchemaPair *pairs = left->owner->budget->workspace.pairs;
-    size_t count = 1, work = 0;
+    size_t count = 1;
     pairs[0] = (SchemaPair){left, right};
     for (size_t i = 0; i < count; i++) {
+        if (*work >= limit) return SCHEMA_LIMIT;
+        (*work)++;
         const VMSchemaHandle *a = pairs[i].left, *b = pairs[i].right;
         if (a == b) {
             continue;
@@ -1102,9 +1116,10 @@ VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchema
             }
             bool seen = false;
             for (size_t k = 0; k < count; k++) {
-                if (++work > VM_SCHEMA_MAX_COMPARE_WORK) {
+                if (*work >= limit) {
                     return SCHEMA_LIMIT;
                 }
+                (*work)++;
                 if (pairs[k].left == x && pairs[k].right == y) {
                     seen = true;
                     break;
@@ -1120,4 +1135,11 @@ VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchema
     }
     *equal = true;
     return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchemaHandle *right,
+                                      bool *equal)
+{
+    size_t work = 0;
+    return handle_equal_work(left, right, equal, &work, VM_SCHEMA_MAX_COMPARE_WORK);
 }

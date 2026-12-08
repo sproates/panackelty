@@ -290,8 +290,13 @@ supports generic record construction and direct calls with hidden type arguments
 opcode operands refer to caller-scoped schema expressions, which resolve into a
 separate callee environment rather than ordinary source values. Actual arguments,
 constructed fields and returned values are checked against those instantiated
-contracts. Ordinary v9 emission and the Panackelty decoder remain unchanged;
-generic source emission, full typed execution and worker admission are pending.
+contracts. The writer delegates to `typed_body_codec.panack`, which consumes checked
+module signatures and bodies rather than the ordinary emitter's erased calls.
+Binder-scoped type expressions preserve inferred and explicit generic arguments;
+structural local identities determine emitted names. `typed_constants.panack`
+checks literal encoding bounds. Generic and non-generic source share the same
+restricted lowering path. Ordinary v9 emission and the Panackelty decoder remain
+unchanged; full typed execution and worker admission are pending.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

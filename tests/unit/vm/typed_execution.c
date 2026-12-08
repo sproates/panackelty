@@ -61,7 +61,16 @@ int main(int argc, char **argv)
         assert(!execute(&vm, generic, &text));
         assert(vm.error && strstr(vm.error, "typed call environment")); vm.error = NULL;
         VMSchemaHandle *wrong = NULL; bool equal = true;
-        assert(vm_schema_resolve(program.schema_owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &wrong) == SCHEMA_OK);
+        size_t expression = 0;
+        for (;; expression++) {
+            const VMSchemaType *candidate = vm_schema_type(program.schema_owner, expression); assert(candidate);
+            uint32_t argument;
+            if (candidate->kind != SCHEMA_NOMINAL || candidate->target != vm_schema_handle_target(inner->schema_type) ||
+                candidate->argument_count != 1 || !vm_schema_argument(program.schema_owner, candidate->argument_start, &argument)) continue;
+            const VMSchemaType *child = vm_schema_type(program.schema_owner, argument);
+            if (child && child->kind == SCHEMA_CORE && child->target == SCHEMA_NAT) break;
+        }
+        assert(vm_schema_resolve(program.schema_owner, (uint32_t)expression, VM_SCHEMA_CLOSED, NULL, 0, &wrong) == SCHEMA_OK);
         assert(vm_schema_handle_equal(inner->schema_type, wrong, &equal) == SCHEMA_OK && !equal);
         vm_schema_handle_release(wrong);
     }

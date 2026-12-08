@@ -377,8 +377,12 @@ functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
 TYPED_CALL, RETURN and TYPED_RECORD. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
-source writer still emits only the non-generic subset: checked-body emission of
-generic calls is pending. Ordinary record/variant construction,
+source writer lowers checked module bodies, retaining inferred and explicit generic
+arguments, declaration identities and lexical local identities. Generic and
+non-generic functions share that path. It supports literals, local bindings,
+record construction, direct calls, field access and returns, with at most 64 body
+levels and 32 schema levels. It rejects unsupported conversions before emission;
+Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
 builtin calls, indirect calls, async instructions, collections, conversions and
 other opcodes reject during verification. All frame-entry routes require verified
 typed eligibility and matching actual arguments. Results are checked before return.

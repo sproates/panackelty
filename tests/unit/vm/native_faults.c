@@ -184,6 +184,18 @@ static void schema_allocations(void)
         vm_schema_budget_release(budget);
         return;
     }
+    size_t before_field = vm_schema_budget_used(budget);
+    VMSchemaHandle *member = NULL;
+    status = vm_schema_record_field(handle, 0, &member);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !member);
+        assert(vm_schema_budget_used(budget) == before_field);
+        vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+        vm_schema_budget_release(budget);
+        return;
+    }
+    assert(!fault_triggered() && vm_schema_handle_target(member) == SCHEMA_STR);
+    vm_schema_handle_release(member);
     assert(vm_schema_owner_retain(owner));
     Program program = {.schema_owner = owner};
     free_program(&program);

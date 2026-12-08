@@ -593,6 +593,20 @@ VMSchemaStatus vm_schema_variant_payload(VMSchemaHandle *type, size_t variant,
     return vm_schema_resolve(owner, expression, binder, type->arguments, type->count, out);
 }
 
+VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
+                                    VMSchemaHandle **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
+    VMSchemaOwner *owner = type->owner;
+    if (vm_schema_enum(owner, type->target)) return SCHEMA_INVALID;
+    const VMSchemaRecord *record = &owner->tables.records[type->target];
+    if (field >= record->field_count) return SCHEMA_INVALID;
+    uint32_t expression = owner->tables.fields[record->field_start + field].type;
+    return vm_schema_resolve(owner, expression, record->binder, type->arguments, type->count, out);
+}
+
 bool vm_schema_call_retain(VMSchemaCall *call)
 {
     if (!call || call->refs == SIZE_MAX) return false;

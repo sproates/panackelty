@@ -231,9 +231,13 @@ section is capped at 192 KiB; combined reader scratch is bounded at 645 KiB on
 
 Payload lookup takes a closed nominal handle and local variant/payload indexes.
 It resolves the payload through that handle's own generic arguments, returning an
-owned handle which can outlive its parent. This describes expected types only:
-variant construction, stored-value checks, guards, compiler emission and typed
-artifact execution remain pending. No artifact version or v9 behaviour changes.
+owned handle which can outlive its parent. Record-field lookup uses the same
+owner-bound substitution and rejects enum handles.
+Recursive field contracts resolve on demand, with existing depth and budget limits;
+returned member handles retain their own ownership after the parent is released.
+These operations describe expected types only. Record and variant construction,
+stored-value checks, guards, compiler emission and typed artifact execution remain
+pending. No artifact version or v9 behaviour changes.
 
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed

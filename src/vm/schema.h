@@ -180,6 +180,10 @@ bool vm_schema_payload(const VMSchemaOwner *owner, size_t index, uint32_t *type)
  * Returns an owned handle, or clears out on failure. Does not validate a value. */
 VMSchemaStatus vm_schema_variant_payload(VMSchemaHandle *type, size_t variant,
                                        size_t payload, VMSchemaHandle **out);
+/* Resolve a record-local field in the closed record's own generic environment.
+ * Enum handles are not records. Returns an owned handle; failure clears out. */
+VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
+                                    VMSchemaHandle **out);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

@@ -99,6 +99,8 @@ static void native_variants(void)
     assert(vm_schema_variant_payload(ok, 0, 0, &out) == SCHEMA_INVALID && !out);
     assert(vm_schema_variant_payload(NULL, 0, 0, &out) == SCHEMA_INVALID && !out);
     assert(vm_schema_variant_payload(tree, 1, 0, NULL) == SCHEMA_INVALID);
+    out = tree;
+    assert(vm_schema_record_field(tree, 0, &out) == SCHEMA_INVALID && !out);
 
     fixture(&f); f.table.enums = NULL; reject(budget, &f, SCHEMA_INVALID);
     fixture(&f); f.table.variants = NULL; reject(budget, &f, SCHEMA_INVALID);

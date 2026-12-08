@@ -2964,3 +2964,9 @@ foreign binder rejection, exact text/arity/quota limits and retained payload han
 Literal three-section fixtures cover decoding and every truncated section prefix;
 allocation-failure sweeps include malformed variant, function and base sections,
 with no published owner or surviving budget charge on rejection.
+
+Native record-field schema tests cover permuted declaration/binder positions, a
+nonzero field slice, distinct generic fields, recursive collection fields, empty
+records, closed budgets, retained member lifetimes and partial quota rollback.
+Allocation-failure sweeps also exercise member resolution. These tests validate
+expected member contracts, not actual stored values.

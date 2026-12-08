@@ -45,7 +45,10 @@ retain their identity, key/value order, scope and depth limits through decoding 
 call substitution. Nominal enum declarations now retain named variants and generic
 payload contracts, including Option/Result and empty enums. The combined reader
 validates all three metadata sections before publishing their owner. Stored-value/key
-validation and transport admission remain pending.
+validation and transport admission remain pending. Record-field contracts now resolve
+through the enclosing closed record's generic arguments, with recursive member
+resolution, retained lifetimes and allocation/quota rollback coverage. This does
+not yet validate stored field values.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

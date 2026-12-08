@@ -1448,7 +1448,105 @@ static void collection_schema_bytes_and_depth(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void record_member_schemas(void) {
+  uint32_t binders[] = {0, 2}, arguments[] = {0, 1, 2, 3, 5};
+  VMSchemaRecord records[] = {
+    {SCHEMA_STANDALONE, "", "", "m", "Pair", 1, 1, 3},
+    {SCHEMA_STANDALONE, "", "", "m", "Empty", 0, 0, 0}
+  };
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_PARAMETER, 0, 1, 0, 0},
+    {SCHEMA_PARAMETER, 1, 1, 0, 0},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 2},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 2},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 4, 1},
+    {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0}
+  };
+  VMSchemaField fields[] = {{"unused", 1}, {"first", 2}, {"second", 3}, {"children", 6}};
+  VMSchemaInput input = {records, 2, types, 8, arguments, 5, fields, 4, binders, 2};
+  size_t limit = SIZE_MAX;
+  for (size_t pass = 0; pass < 2; pass++) {
+    VMSchemaBudget *budget = vm_schema_budget_create(limit); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+    VMSchemaHandle *pair = NULL, *first = NULL, *second = NULL, *children = NULL;
+    assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &pair) == SCHEMA_OK);
+    size_t before = vm_schema_budget_used(budget);
+    assert(vm_schema_record_field(pair, 0, &first) == SCHEMA_OK &&
+           first == vm_schema_handle_argument(pair, 0) && vm_schema_handle_target(first) == SCHEMA_STR);
+    assert(vm_schema_record_field(pair, 1, &second) == SCHEMA_OK &&
+           second == vm_schema_handle_argument(pair, 1) && vm_schema_handle_target(second) == SCHEMA_INT);
+    assert(vm_schema_budget_used(budget) == before);
+    if (pass == 0) {
+      assert(vm_schema_record_field(pair, 2, &children) == SCHEMA_OK);
+      limit = vm_schema_budget_used(budget) - 1; /* Fail after the recursive Pair allocation. */
+      assert(vm_schema_handle_kind(children) == SCHEMA_COLLECTION && vm_schema_handle_target(children) == SCHEMA_ARRAY);
+      bool equal;
+      assert(vm_schema_handle_equal(pair, vm_schema_handle_argument(children, 0), &equal) == SCHEMA_OK && equal);
+    } else {
+      children = pair;
+      assert(vm_schema_record_field(pair, 2, &children) == SCHEMA_LIMIT && !children);
+      assert(vm_schema_budget_used(budget) == before);
+    }
+    VMSchemaHandle *bad = pair;
+    assert(vm_schema_record_field(pair, 3, &bad) == SCHEMA_INVALID && !bad);
+    assert(vm_schema_record_field(pair, SIZE_MAX, &bad) == SCHEMA_INVALID && !bad);
+    assert(vm_schema_record_field(first, 0, &bad) == SCHEMA_INVALID && !bad);
+    assert(vm_schema_record_field(NULL, 0, &bad) == SCHEMA_INVALID && !bad);
+    assert(vm_schema_record_field(pair, 0, NULL) == SCHEMA_INVALID);
+    vm_schema_owner_release(owner);
+    vm_schema_budget_close(budget);
+    bad = pair;
+    assert(vm_schema_record_field(pair, 0, &bad) == SCHEMA_CLOSED && !bad);
+    vm_schema_handle_release(pair); vm_schema_handle_release(second);
+    vm_schema_budget_release(budget);
+    assert(vm_schema_handle_target(first) == SCHEMA_STR);
+    vm_schema_handle_release(first); vm_schema_handle_release(children);
+  }
+  /* A zero-field record is valid metadata but has no field to resolve. */
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  VMSchemaHandle *empty = NULL, *out = NULL;
+  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &empty) == SCHEMA_OK);
+  assert(vm_schema_record_field(empty, 0, &out) == SCHEMA_INVALID && !out);
+  vm_schema_handle_release(empty);
+  VMSchemaHandle *text = NULL, *deep = NULL;
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+  deep = text; assert(vm_schema_handle_retain(deep));
+  for (size_t depth = 2; depth <= VM_SCHEMA_MAX_DEPTH; depth++) {
+    VMSchemaHandle *args[] = {text, deep}, *next = NULL;
+    assert(vm_schema_resolve(owner, 5, 1, args, 2, &next) == SCHEMA_OK);
+    vm_schema_handle_release(deep); deep = next;
+    if (depth == VM_SCHEMA_MAX_DEPTH - 1) {
+      assert(vm_schema_record_field(deep, 2, &out) == SCHEMA_OK);
+      vm_schema_handle_release(out);
+    }
+  }
+  size_t before = vm_schema_budget_used(budget);
+  out = deep;
+  assert(vm_schema_record_field(deep, 2, &out) == SCHEMA_LIMIT && !out);
+  assert(vm_schema_budget_used(budget) == before);
+  vm_schema_handle_release(deep); vm_schema_handle_release(text);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  /* Declaration 1 is now a nongeneric record with one Int field. Its numeric
+   * target and arity deliberately coincide with the returned core Int handle. */
+  records[1].field_count = 1;
+  budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &empty) == SCHEMA_OK);
+  assert(vm_schema_record_field(empty, 0, &out) == SCHEMA_OK);
+  assert(vm_schema_handle_kind(out) == SCHEMA_CORE && vm_schema_handle_target(out) == SCHEMA_INT);
+  VMSchemaHandle *bad = empty;
+  assert(vm_schema_record_field(out, 0, &bad) == SCHEMA_INVALID && !bad);
+  vm_schema_handle_release(out); vm_schema_handle_release(empty);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  record_member_schemas();
   collection_schemas();
   collection_schema_bytes_and_depth();
   schema_captured_frame_admission();

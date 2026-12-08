@@ -187,14 +187,21 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
             }
             scopes[i] = type->binder;
         } else if (type->kind == SCHEMA_CORE) {
-            if (type->binder != VM_SCHEMA_CLOSED || type->target > SCHEMA_INSTANT ||
+            if (type->binder != VM_SCHEMA_CLOSED || type->target > SCHEMA_RANGE ||
                 type->argument_start || type->argument_count) {
                 return SCHEMA_INVALID;
             }
-        } else if (type->kind == SCHEMA_NOMINAL) {
-            if (type->binder != VM_SCHEMA_CLOSED || type->target >= in->record_count ||
-                !slice(type->argument_start, type->argument_count, in->argument_count) ||
-                type->argument_count != in->binders[in->records[type->target].binder]) {
+        } else if (type->kind == SCHEMA_NOMINAL || type->kind == SCHEMA_COLLECTION) {
+            if (type->binder != VM_SCHEMA_CLOSED ||
+                !slice(type->argument_start, type->argument_count, in->argument_count)) {
+                return SCHEMA_INVALID;
+            }
+            if (type->kind == SCHEMA_NOMINAL) {
+                if (type->target >= in->record_count ||
+                    type->argument_count != in->binders[in->records[type->target].binder])
+                    return SCHEMA_INVALID;
+            } else if (type->target > SCHEMA_SET ||
+                       type->argument_count != (type->target == SCHEMA_MAP ? 2u : 1u)) {
                 return SCHEMA_INVALID;
             }
             for (size_t j = 0; j < type->argument_count; j++) {

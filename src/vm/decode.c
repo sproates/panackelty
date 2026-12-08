@@ -150,7 +150,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     for (size_t i = 0; i < types && !r.error; i++) {
         uint8_t kind;
         if (!u8(&r, &kind)) break;
-        if (kind > SCHEMA_PARAMETER) { fail(&r, "unknown schema type"); break; }
+        if (kind > SCHEMA_COLLECTION) { fail(&r, "unknown schema type"); break; }
         type[i].kind = (VMSchemaTypeKind)kind;
         if (!u32(&r, &type[i].target) || !u32(&r, &type[i].binder) ||
             !u32(&r, &type[i].argument_start) || !u32(&r, &type[i].argument_count)) break;

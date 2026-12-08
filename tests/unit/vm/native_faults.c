@@ -150,6 +150,42 @@ static void schema_allocations(void)
     vm_schema_handle_release(handle);
 }
 
+static void schema_collection_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    if (!budget) { assert(fault_triggered()); return; }
+    VMSchemaType types[] = {
+        {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 1, 2}
+    };
+    uint32_t arguments[] = {0, 0, 1};
+    VMSchemaInput input = {.types = types, .type_count = 3, .arguments = arguments, .argument_count = 3};
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+    if (!owner) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+        return;
+    }
+    VMSchemaHandle *map = NULL;
+    status = vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &map);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !map);
+        assert(vm_schema_budget_used(budget) == vm_schema_owner_charge(owner));
+        vm_schema_owner_release(owner); vm_schema_budget_release(budget);
+        return;
+    }
+    assert(!fault_triggered());
+    VMSchemaHandle *array = vm_schema_handle_argument(map, 1);
+    assert(vm_schema_handle_retain(array));
+    vm_schema_owner_release(owner); vm_schema_budget_close(budget); vm_schema_budget_release(budget);
+    vm_schema_handle_release(map);
+    assert(vm_schema_handle_kind(array) == SCHEMA_COLLECTION && vm_schema_handle_target(array) == SCHEMA_ARRAY);
+    assert(vm_schema_handle_target(vm_schema_handle_argument(array, 0)) == SCHEMA_STR);
+    vm_schema_handle_release(array);
+}
+
 static void schema_call_preflight(void)
 {
     size_t limit = SIZE_MAX;
@@ -1726,6 +1762,7 @@ int main(int argc, char **argv)
         schema_decode_preflight();
         schema_call_preflight();
         sweep("schema ownership", schema_allocations);
+        sweep("schema collections", schema_collection_allocations);
         sweep("schema call environments", schema_call_allocations);
         sweep("schema decoding", schema_decode_allocations);
         schema_decode_contracts = true;

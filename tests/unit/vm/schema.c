@@ -1307,7 +1307,150 @@ static void schema_captured_frame_admission(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void collection_schemas(void) {
+  uint32_t binders[] = {1, 1, 1};
+  /* The last backing slot is padding, outside the logical argument count. */
+  uint32_t arguments[] = {3, 3, 0, 3, 7, 3, 0, 0, 0, 0, 1, 1, 0, 12, 0};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_CORE, SCHEMA_RANGE, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_PARAMETER, 0, 0, 0, 0}, {SCHEMA_PARAMETER, 0, 1, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_SET, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 2, 2},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 4, 1},
+    {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 5, 2},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 7, 1},
+    {SCHEMA_COLLECTION, SCHEMA_SET, VM_SCHEMA_CLOSED, 8, 1},
+    {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 9, 2},
+    {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 11, 2},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 13, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 7, 1}
+  };
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main", "Box", 2, 0, 1};
+  VMSchemaField field = {"label", 0};
+  VMSchemaInput input = {&record, 1, types, 16, arguments, 14, &field, 1, binders, 3};
+  uint32_t parameter = 8;
+  VMSchemaFunction function = {0, 0, 0, 1, 7, SCHEMA_PURE};
+  VMSchemaFunctions functions = {&function, 1, &parameter, 1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+  assert(owner && status == SCHEMA_OK);
+  VMSchemaHandle *nat = NULL, *expected = NULL, *map = NULL, *reverse = NULL;
+  VMSchemaHandle *array = NULL, *set = NULL, *box = NULL, *range = NULL;
+  assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &range) == SCHEMA_OK);
+  assert(vm_schema_handle_kind(range) == SCHEMA_CORE && vm_schema_handle_target(range) == SCHEMA_RANGE);
+  assert(vm_schema_resolve(owner, 10, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 11, VM_SCHEMA_CLOSED, NULL, 0, &set) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 12, VM_SCHEMA_CLOSED, NULL, 0, &map) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 13, VM_SCHEMA_CLOSED, NULL, 0, &reverse) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 14, VM_SCHEMA_CLOSED, NULL, 0, &expected) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 15, VM_SCHEMA_CLOSED, NULL, 0, &box) == SCHEMA_OK);
+  bool equal;
+  assert(vm_schema_handle_equal(array, set, &equal) == SCHEMA_OK && !equal);
+  assert(vm_schema_handle_equal(array, box, &equal) == SCHEMA_OK && !equal);
+  assert(vm_schema_handle_equal(map, reverse, &equal) == SCHEMA_OK && !equal);
+  VMSchemaHandle *text = NULL, *same = NULL;
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 9, 0, &text, 1, &same) == SCHEMA_OK);
+  /* Change one position at a time: both keys and values contribute identity. */
+  assert(vm_schema_handle_equal(map, same, &equal) == SCHEMA_OK && !equal);
+  assert(vm_schema_handle_equal(reverse, same, &equal) == SCHEMA_OK && !equal);
+  VMSchemaCall *call = NULL;
+  assert(vm_schema_call_create(owner, 0, &nat, 1, &call) == SCHEMA_OK);
+  assert(vm_schema_handle_equal(vm_schema_call_parameter(call, 0), expected, &equal) == SCHEMA_OK && equal);
+  assert(vm_schema_handle_equal(vm_schema_call_result(call), map, &equal) == SCHEMA_OK && equal);
+  assert(vm_schema_handle_kind(array) == SCHEMA_COLLECTION && vm_schema_handle_target(array) == SCHEMA_ARRAY);
+  assert(vm_schema_handle_target(set) == SCHEMA_SET && vm_schema_handle_arity(set) == 1);
+  assert(vm_schema_handle_target(map) == SCHEMA_MAP && vm_schema_handle_arity(map) == 2);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(map, 0)) == SCHEMA_STR);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(map, 1)) == SCHEMA_NAT);
+  /* Isolated invalid forms; a retained valid owner keeps rollback measurable. */
+  types[5].target = 3; rejected(budget, &input, SCHEMA_INVALID); types[5].target = SCHEMA_ARRAY;
+  types[5].argument_count = 2; rejected(budget, &input, SCHEMA_INVALID); types[5].argument_count = 1;
+  types[6].argument_count = 0; rejected(budget, &input, SCHEMA_INVALID); types[6].argument_count = 1;
+  types[7].argument_count = 1; rejected(budget, &input, SCHEMA_INVALID); types[7].argument_count = 2;
+  types[5].binder = 0; rejected(budget, &input, SCHEMA_INVALID); types[5].binder = VM_SCHEMA_CLOSED;
+  arguments[0] = 5; rejected(budget, &input, SCHEMA_INVALID); arguments[0] = 3;
+  types[13].argument_start = 13;
+  rejected(budget, &input, SCHEMA_INVALID); types[13].argument_start = 11;
+  arguments[2] = 3; arguments[3] = 4; rejected(budget, &input, SCHEMA_INVALID);
+  arguments[2] = 0; arguments[3] = 4; /* Valid shape, foreign scope for the function. */
+  size_t before = vm_schema_budget_used(budget);
+  assert(!vm_schema_owner_create_with_functions(budget, &input, &functions, &status));
+  assert(status == SCHEMA_INVALID && vm_schema_budget_used(budget) == before);
+  arguments[2] = 4; arguments[3] = 0; function.result = 2;
+  /* A closed value must not erase the key's foreign scope through Array[Map]. */
+  assert(!vm_schema_owner_create_with_functions(budget, &input, &functions, &status));
+  assert(status == SCHEMA_INVALID && vm_schema_budget_used(budget) == before);
+  function.result = 7; arguments[2] = 0;
+  arguments[3] = 3;
+  types[2].argument_count = 1; rejected(budget, &input, SCHEMA_INVALID); types[2].argument_count = 0;
+  types[2].target = SCHEMA_RANGE + 1; rejected(budget, &input, SCHEMA_INVALID);
+  VMSchemaHandle *escaped = vm_schema_call_parameter(call, 0);
+  assert(vm_schema_handle_retain(escaped));
+  vm_schema_call_release(call);
+  vm_schema_handle_release(nat); vm_schema_handle_release(range);
+  vm_schema_handle_release(expected); vm_schema_handle_release(map); vm_schema_handle_release(reverse);
+  vm_schema_handle_release(array); vm_schema_handle_release(set); vm_schema_handle_release(box);
+  vm_schema_handle_release(text); vm_schema_handle_release(same);
+  vm_schema_owner_release(owner);
+  vm_schema_budget_close(budget); vm_schema_budget_release(budget);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(escaped, 0)) == SCHEMA_MAP);
+  vm_schema_handle_release(escaped);
+}
+
+static void collection_schema_bytes_and_depth(void) {
+  const uint8_t bytes[] = {
+    0,0,0,0, 0,0,0,6, 0,0,0,4, 0,0,0,0, 0,0,0,0,
+    0, 0,0,0,5, 255,255,255,255, 0,0,0,0, 0,0,0,0,
+    0, 0,0,0,0, 255,255,255,255, 0,0,0,0, 0,0,0,0,
+    3, 0,0,0,1, 255,255,255,255, 0,0,0,0, 0,0,0,2,
+    3, 0,0,0,0, 255,255,255,255, 0,0,0,2, 0,0,0,1,
+    3, 0,0,0,2, 255,255,255,255, 0,0,0,3, 0,0,0,1,
+    0, 0,0,0,11, 255,255,255,255, 0,0,0,0, 0,0,0,0,
+    0,0,0,0, 0,0,0,1, 0,0,0,2, 0,0,0,0
+  };
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaOwner *owner = NULL;
+  assert(decode_schema(bytes, sizeof(bytes), budget, &owner) == SCHEMA_OK);
+  VMSchemaHandle *array = NULL;
+  assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_OK);
+  assert(vm_schema_handle_kind(array) == SCHEMA_COLLECTION && vm_schema_handle_target(array) == SCHEMA_ARRAY);
+  VMSchemaHandle *map = vm_schema_handle_argument(array, 0);
+  assert(vm_schema_handle_target(map) == SCHEMA_MAP && vm_schema_handle_arity(map) == 2);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(map, 0)) == SCHEMA_STR);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(map, 1)) == SCHEMA_NAT);
+  assert(vm_schema_type(owner, 4)->target == SCHEMA_SET && vm_schema_type(owner, 5)->target == SCHEMA_RANGE);
+  vm_schema_handle_release(array); vm_schema_owner_release(owner);
+  for (size_t n = 0; n < sizeof(bytes); n++) wire_rejected(budget, bytes, n, SCHEMA_INVALID);
+  uint32_t arguments[VM_SCHEMA_MAX_DEPTH];
+  VMSchemaType types[VM_SCHEMA_MAX_DEPTH + 1];
+  types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+  for (uint32_t i = 1; i <= VM_SCHEMA_MAX_DEPTH; i++) {
+    arguments[i - 1] = i - 1;
+    types[i] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, i - 1, 1};
+  }
+  VMSchemaInput input = {.types = types, .type_count = VM_SCHEMA_MAX_DEPTH,
+                         .arguments = arguments, .argument_count = VM_SCHEMA_MAX_DEPTH - 1};
+  VMSchemaStatus status;
+  owner = vm_schema_owner_create(budget, &input, &status);
+  assert(owner && status == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, VM_SCHEMA_MAX_DEPTH - 1, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_OK);
+  vm_schema_handle_release(array); vm_schema_owner_release(owner);
+  input.type_count++; input.argument_count++;
+  rejected(budget, &input, SCHEMA_LIMIT);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  collection_schemas();
+  collection_schema_bytes_and_depth();
   schema_captured_frame_admission();
   schema_frame_admission();
   distinct_call_arguments_and_charge();

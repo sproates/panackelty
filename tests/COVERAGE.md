@@ -46,6 +46,10 @@ before any allocation attempt. Mutations of copying, getters and accounting are 
 Frame-entry tests reject schema-bearing programs through synchronous, resumable,
 pending, async and named/closure callable entry APIs even when the caller bypasses
 verification. A v9 control executes successfully before and after rejection.
+Collection-schema tests cover Array/Map/Set/Range byte vectors, nested generic
+substitution, key/value order, distinction from nominal records, foreign/mixed
+binders, exact depth bounds and allocation rollback. Retained collection handles
+survive owner/host teardown; these checks do not validate actual collection values.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

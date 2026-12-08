@@ -40,6 +40,10 @@ actual value validation and execution-frame integration remain unimplemented.
 The common frame-entry path now also rejects schema-bearing programs, covering
 native execution APIs that can bypass the verifier. Synchronous, resumable, pending,
 async and closure entry tests confirm rejection and recovery to ordinary v9 execution.
+Schema metadata now includes Array, Map, Set and Range. Generic collection arguments
+retain their identity, key/value order, scope and depth limits through decoding and
+call substitution. Stored-value/key validation and nominal variant declarations
+remain pending; collection metadata does not enable composite transport.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

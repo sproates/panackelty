@@ -37,7 +37,7 @@ Do not allocate a version number or change the published v9 specification here.
 | Table | Required content and validation |
 | --- | --- |
 | Nominal declarations | Package kind/name/version, module path, declaration name, generic arity, record fields or variants, and supported refinement obligations. Duplicate/conflicting identities and member names reject. |
-| Type expressions | Core types, nominal applications, binder-scoped parameter references and bounded references for regular recursion. Every reference and arity must resolve; holes and unresolved source inference variables reject. |
+| Type expressions | Core types, collection and nominal applications, binder-scoped parameter references and bounded references for regular recursion. Every reference and arity must resolve; holes and unresolved source inference variables reject. |
 | Function contracts | Ordinary parameter/result types, generic parameter count, effect and typed-entry capability. Every parameter reference belongs to its declared binder. |
 | Conversion sites | Source and target type expressions, bound to the enclosing function's type environment. A site requests validation; its presence does not certify compatibility. |
 | Worker bindings | Factory, handler and concrete payload type references, effect/arity requirements and the applicable data eligibility profile. Factory result, handler input and queue payload must agree exactly after declared conversions. |
@@ -71,9 +71,11 @@ Entries follow in that same order:
 
 A name is a `u16` byte length followed by UTF-8 bytes, without an encoded terminator.
 Embedded NUL and malformed UTF-8 reject. Package tags are standalone=0, manifest=1
-and toolchain=2; type tags are core=0, nominal=1 and parameter=2. Core targets are
+and toolchain=2; type tags are core=0, nominal=1, parameter=2 and collection=3. Core targets are
 Nat=0, Int=1, Dec=2, Rat=3, Bool=4, Str=5, Bytes=6, Path=7, Unit=8, Duration=9 and
-Instant=10. The closed-binder sentinel is `0xffffffff`. Unknown tags reject.
+Instant=10 and Range=11. Collection targets are Array=0, Map=1 and Set=2;
+Array/Set have one element argument and Map has ordered key/value arguments.
+The closed-binder sentinel is `0xffffffff`. Unknown tags reject.
 The owner validator checks identities, references, arities, scopes and expression
 depth after decoding; reading bytes alone does not establish a valid schema.
 
@@ -186,6 +188,25 @@ handles, unused arguments and allocation-site injection have focused coverage.
 These environments describe required types; they do not check actual ordinary
 values, grant typed entry authority or make a schema-bearing program executable.
 Execution-frame integration, compiler emission and value validation remain pending.
+
+### Development collection schemas
+
+The native expression model and section reader now represent Array, Map and Set
+applications, alongside the non-generic Range core type. Collection applications
+use the same backwards expression references, generic-scope propagation, bounded
+depth, closed-handle resolution and retained ownership as nominal applications.
+Array and Set require one type argument; Map requires two in key/value order.
+Collection and nominal identities remain distinct even when target numbers and
+argument handles coincide. Ranges remain compact values; metadata does not expand
+their endpoints into elements.
+
+These additions describe types only. They do not establish stored-value validity,
+key eligibility, refinement obligations or queue admission. Option/Result and other
+nominal variants still require their declaration representation. Unknown collection
+targets and incorrect arities reject; mixed/foreign generic scopes and over-depth
+applications retain the existing failure and rollback rules. There is no additional
+v9 work or new workspace allocation; collection nodes use the existing charged
+handle representation.
 
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed

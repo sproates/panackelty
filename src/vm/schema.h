@@ -41,7 +41,9 @@ typedef enum {
 
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
-typedef enum { SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER } VMSchemaTypeKind;
+typedef enum { SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION } VMSchemaTypeKind;
+
+typedef enum { SCHEMA_ARRAY, SCHEMA_MAP, SCHEMA_SET } VMSchemaCollection;
 
 typedef enum {
     SCHEMA_NAT,
@@ -54,12 +56,14 @@ typedef enum {
     SCHEMA_PATH,
     SCHEMA_UNIT,
     SCHEMA_DURATION,
-    SCHEMA_INSTANT
+    SCHEMA_INSTANT,
+    SCHEMA_RANGE
 } VMSchemaCore;
 
-/* Core target is a VMSchemaCore; nominal target is a declaration index;
+/* Core target is a VMSchemaCore; collection target is a VMSchemaCollection
+ * (Array/Set take one argument, Map takes key then value); nominal target is a declaration index;
  * parameter target is an index in binder. Only parameters may name a binder.
- * Nominal argument references must precede this expression in the type table.
+ * Nominal and collection argument references must precede this expression in the type table.
  * This bounds expression traversal without prohibiting recursive declarations. */
 typedef struct {
     VMSchemaTypeKind kind;

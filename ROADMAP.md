@@ -15,6 +15,8 @@ Typed-entry checks, compiler emission and runtime enforcement remain pending. Sc
 programs reject execution while those obligations are incomplete.
 Owned hidden call environments now resolve generic parameter/result contracts with
 budgeted lifetime and rollback. They are not yet attached to execution frames.
+Array/Map/Set applications and Range now have native schema identities. Variant
+declarations, value validation and transport admission remain open work.
 
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,

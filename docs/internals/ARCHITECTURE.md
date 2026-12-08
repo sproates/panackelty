@@ -506,6 +506,12 @@ validation exists. This also covers trusted native callers that invoke execution
 without the verifier; synchronous, resumable and captured/async entries converge
 on the same gate. It is a temporary refusal, not a typed admission bridge.
 
+Schema type expressions also include Array/Map/Set applications and the primitive
+Range identity. Collection arguments use the same ordered DAG references, generic
+scopes, depth limits and charged closed handles as nominal applications. Map key
+and value positions remain distinct. Metadata does not validate collection contents
+or key eligibility; nominal variants and runtime value checks remain outstanding.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

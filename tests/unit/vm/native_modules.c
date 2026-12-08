@@ -26,6 +26,7 @@
 
 void decimal_format_contracts(void);
 void schema_contracts(void);
+void schema_variant_contracts(void);
 void value_depth_contracts(void);
 void http_transport_contracts(void);
 void http_state_contracts(void);
@@ -1726,6 +1727,7 @@ int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_contracts();
+        schema_variant_contracts();
         if (argc == 2) { puts("native schema contracts: ok"); return 0; }
     }
     if (argc == 3 && !strcmp(argv[1], "worker-source")) {

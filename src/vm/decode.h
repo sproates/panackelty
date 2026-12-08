@@ -32,4 +32,11 @@ VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
     const uint8_t *functions, size_t function_length, VMSchemaBudget *budget,
     VMSchemaOwner **out);
 
+/* Three explicitly present sections; empty function/enum tables still carry
+ * their headers. Publication is atomic across all tables and the shared quota. */
+#define MAX_SCHEMA_VARIANT_SECTION (192u * 1024u)
+VMSchemaStatus decode_schema_full(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, const uint8_t *variants,
+    size_t variant_length, VMSchemaBudget *budget, VMSchemaOwner **out);
+
 #endif

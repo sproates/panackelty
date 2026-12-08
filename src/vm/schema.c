@@ -37,10 +37,12 @@ struct VMSchemaOwner {
     VMSchemaBudget *budget;
     VMSchemaInput tables;
     VMSchemaFunctions functions;
+    VMSchemaVariants variants;
 };
 
 typedef struct {
     size_t size, records, types, arguments, fields, binders, text, functions, parameters;
+    size_t enums, variants, payloads;
 } Layout;
 
 VMSchemaBudget *vm_schema_budget_create(size_t limit)
@@ -279,6 +281,48 @@ static VMSchemaStatus validate_functions(const VMSchemaInput *in,
     return SCHEMA_OK;
 }
 
+static VMSchemaStatus validate_variants(const VMSchemaInput *in, const VMSchemaVariants *table,
+                                      const uint32_t *scopes, size_t *text_size)
+{
+    if (table->enum_count > VM_SCHEMA_MAX_DECLARATIONS ||
+        table->variant_count > VM_SCHEMA_MAX_VARIANTS || table->payload_count > VM_SCHEMA_MAX_PAYLOADS)
+        return SCHEMA_LIMIT;
+    if ((table->enum_count && !table->enums) || (table->variant_count && !table->variants) ||
+        (table->payload_count && !table->payloads)) return SCHEMA_INVALID;
+    for (size_t i = 0; i < table->payload_count; i++) {
+        if (table->payloads[i] >= in->type_count) return SCHEMA_INVALID;
+    }
+    size_t next = 0;
+    for (size_t i = 0; i < table->enum_count; i++) {
+        const VMSchemaEnum *group = &table->enums[i];
+        if (group->declaration >= in->record_count ||
+            (i && table->enums[i - 1].declaration >= group->declaration) ||
+            group->variant_start != next ||
+            !slice(group->variant_start, group->variant_count, table->variant_count))
+            return SCHEMA_INVALID;
+        if (group->variant_count > VM_SCHEMA_MAX_ARITY) return SCHEMA_LIMIT;
+        const VMSchemaRecord *declaration = &in->records[group->declaration];
+        if (declaration->field_start || declaration->field_count) return SCHEMA_INVALID;
+        for (size_t j = 0; j < group->variant_count; j++) {
+            const VMSchemaVariant *variant = &table->variants[next + j];
+            VMSchemaStatus status = name_size(variant->name, false, text_size);
+            if (status != SCHEMA_OK) return status;
+            if (!slice(variant->payload_start, variant->payload_count, table->payload_count))
+                return SCHEMA_INVALID;
+            if (variant->payload_count > VM_SCHEMA_MAX_ARITY) return SCHEMA_LIMIT;
+            for (size_t k = 0; k < j; k++) {
+                if (!strcmp(variant->name, table->variants[next + k].name)) return SCHEMA_INVALID;
+            }
+            for (size_t k = 0; k < variant->payload_count; k++) {
+                uint32_t scope = scopes[table->payloads[variant->payload_start + k]];
+                if (scope != VM_SCHEMA_CLOSED && scope != declaration->binder) return SCHEMA_INVALID;
+            }
+        }
+        next += group->variant_count;
+    }
+    return next == table->variant_count ? SCHEMA_OK : SCHEMA_INVALID;
+}
+
 static bool area(Layout *layout, size_t count, size_t item, size_t alignment, size_t *offset)
 {
     size_t padding = (alignment - layout->size % alignment) % alignment;
@@ -312,6 +356,12 @@ VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInpu
 VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
     const VMSchemaInput *input, const VMSchemaFunctions *functions, VMSchemaStatus *status)
 {
+    return vm_schema_owner_create_full(budget, input, functions, NULL, status);
+}
+
+VMSchemaOwner *vm_schema_owner_create_full(VMSchemaBudget *budget, const VMSchemaInput *input,
+    const VMSchemaFunctions *functions, const VMSchemaVariants *variants, VMSchemaStatus *status)
+{
     if (!status) {
         return NULL;
     }
@@ -332,6 +382,10 @@ VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
     if (!functions) functions = &empty;
     *status = validate_functions(input, functions, budget->workspace.validation.scopes);
     if (*status != SCHEMA_OK) return NULL;
+    VMSchemaVariants empty_variants = {0};
+    if (!variants) variants = &empty_variants;
+    *status = validate_variants(input, variants, budget->workspace.validation.scopes, &text_size);
+    if (*status != SCHEMA_OK) return NULL;
     Layout layout = {.size = sizeof(VMSchemaOwner)};
     if (!area(&layout, input->record_count, sizeof(VMSchemaRecord), alignof(VMSchemaRecord),
               &layout.records) ||
@@ -346,6 +400,9 @@ VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
               alignof(VMSchemaFunction), &layout.functions) ||
         !area(&layout, functions->parameter_count, sizeof(uint32_t), alignof(uint32_t),
               &layout.parameters) ||
+        !area(&layout, variants->enum_count, sizeof(VMSchemaEnum), alignof(VMSchemaEnum), &layout.enums) ||
+        !area(&layout, variants->variant_count, sizeof(VMSchemaVariant), alignof(VMSchemaVariant), &layout.variants) ||
+        !area(&layout, variants->payload_count, sizeof(uint32_t), alignof(uint32_t), &layout.payloads) ||
         !area(&layout, text_size, 1, 1, &layout.text) || budget->refs == SIZE_MAX ||
         layout.size > budget->limit - budget->used) {
         *status = SCHEMA_LIMIT;
@@ -368,6 +425,14 @@ VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
     owner->functions = (VMSchemaFunctions){
         (VMSchemaFunction *)(bytes + layout.functions), functions->function_count,
         (uint32_t *)(bytes + layout.parameters), functions->parameter_count};
+    owner->variants = (VMSchemaVariants){
+        (VMSchemaEnum *)(bytes + layout.enums), variants->enum_count,
+        (VMSchemaVariant *)(bytes + layout.variants), variants->variant_count,
+        (uint32_t *)(bytes + layout.payloads), variants->payload_count};
+    if (variants->enum_count)
+        memcpy(bytes + layout.enums, variants->enums, variants->enum_count * sizeof(VMSchemaEnum));
+    if (variants->payload_count)
+        memcpy(bytes + layout.payloads, variants->payloads, variants->payload_count * sizeof(uint32_t));
     if (functions->function_count) {
         memcpy(bytes + layout.functions, functions->functions,
                functions->function_count * sizeof(VMSchemaFunction));
@@ -387,6 +452,11 @@ VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
         memcpy(bytes + layout.binders, input->binders, input->binder_count * sizeof(uint32_t));
     }
     char *text = (char *)(bytes + layout.text);
+    VMSchemaVariant *copied_variants = (VMSchemaVariant *)(bytes + layout.variants);
+    for (size_t i = 0; i < variants->variant_count; i++) {
+        copied_variants[i] = variants->variants[i];
+        copied_variants[i].name = copy_name(&text, variants->variants[i].name);
+    }
     for (size_t i = 0; i < input->record_count; i++) {
         records[i] = input->records[i];
         records[i].package_name = copy_name(&text, input->records[i].package_name);
@@ -449,6 +519,31 @@ const VMSchemaFunction *vm_schema_function(const VMSchemaOwner *owner, size_t in
         &owner->functions.functions[index] : NULL;
 }
 
+const VMSchemaEnum *vm_schema_enum(const VMSchemaOwner *owner, uint32_t declaration)
+{
+    if (!owner) return NULL;
+    size_t low = 0, high = owner->variants.enum_count;
+    while (low < high) {
+        size_t middle = low + (high - low) / 2;
+        if (owner->variants.enums[middle].declaration < declaration) low = middle + 1;
+        else high = middle;
+    }
+    return low < owner->variants.enum_count && owner->variants.enums[low].declaration == declaration ?
+        &owner->variants.enums[low] : NULL;
+}
+
+const VMSchemaVariant *vm_schema_variant(const VMSchemaOwner *owner, size_t index)
+{
+    return owner && index < owner->variants.variant_count ? &owner->variants.variants[index] : NULL;
+}
+
+bool vm_schema_payload(const VMSchemaOwner *owner, size_t index, uint32_t *type)
+{
+    if (!owner || !type || index >= owner->variants.payload_count) return false;
+    *type = owner->variants.payloads[index];
+    return true;
+}
+
 bool vm_schema_parameter(const VMSchemaOwner *owner, size_t index, uint32_t *type)
 {
     if (!owner || !type || index >= owner->functions.parameter_count) return false;
@@ -481,6 +576,22 @@ struct VMSchemaCall {
     /* Generic arguments, ordinary parameter types, then the result type. */
     VMSchemaHandle *types[];
 };
+
+VMSchemaStatus vm_schema_variant_payload(VMSchemaHandle *type, size_t variant,
+                                       size_t payload, VMSchemaHandle **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
+    VMSchemaOwner *owner = type->owner;
+    const VMSchemaEnum *group = vm_schema_enum(owner, type->target);
+    if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
+    const VMSchemaVariant *choice = &owner->variants.variants[group->variant_start + variant];
+    if (payload >= choice->payload_count) return SCHEMA_INVALID;
+    uint32_t expression = owner->variants.payloads[choice->payload_start + payload];
+    uint32_t binder = owner->tables.records[type->target].binder;
+    return vm_schema_resolve(owner, expression, binder, type->arguments, type->count, out);
+}
 
 bool vm_schema_call_retain(VMSchemaCall *call)
 {

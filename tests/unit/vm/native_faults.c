@@ -14,6 +14,7 @@
 #include "state.h"
 #include "schema.h"
 #include "schema_bytes.h"
+#include "schema_variant_bytes.h"
 #include "tasks.h"
 #include "tcp.h"
 #include "tcp_server.h"
@@ -32,6 +33,35 @@ static uint8_t operation;
 static Value *left, *right;
 static size_t sweeps;
 static bool schema_decode_contracts, schema_decode_bad_schema, schema_decode_bad_contract;
+static unsigned variant_bad_section;
+
+static void variant_decode_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    if (!budget) { assert(fault_triggered()); return; }
+    uint8_t base[sizeof(variant_schema_bytes)], functions[sizeof(variant_function_bytes)],
+            variants[sizeof(variant_bytes)];
+    memcpy(base, variant_schema_bytes, sizeof(base));
+    memcpy(functions, variant_function_bytes, sizeof(functions));
+    memcpy(variants, variant_bytes, sizeof(variants));
+    if (variant_bad_section == 1) variants[41] = 0;
+    if (variant_bad_section == 2) functions[28] = 255;
+    if (variant_bad_section == 3) base[36] = 0;
+    VMSchemaOwner *owner = NULL;
+    VMSchemaStatus status = decode_schema_full(base, sizeof(base), functions, sizeof(functions),
+        variants, sizeof(variants), budget, &owner);
+    if (status == SCHEMA_OK) {
+        assert(!variant_bad_section && !fault_triggered() && owner);
+        assert(!strcmp(vm_schema_variant(owner, 1)->name, "Some"));
+        vm_schema_owner_release(owner);
+    } else {
+        assert(!owner);
+        assert(status == (fault_triggered() ? SCHEMA_NO_MEMORY : SCHEMA_INVALID));
+        assert(fault_triggered() || variant_bad_section);
+    }
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
 
 static void schema_decode_preflight(void)
 {
@@ -39,6 +69,21 @@ static void schema_decode_preflight(void)
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
     assert(budget);
     size_t baseline = fault_live();
+    const uint32_t variant_limits[] = {VM_SCHEMA_MAX_DECLARATIONS, VM_SCHEMA_MAX_VARIANTS, VM_SCHEMA_MAX_PAYLOADS};
+    for (size_t table = 0; table < 3; table++) {
+        for (uint32_t extra = 0; extra < 2; extra++) {
+            uint8_t bytes[12] = {0};
+            uint32_t count = variant_limits[table] + extra;
+            for (size_t j = 0; j < 4; j++) bytes[table * 4 + j] = (uint8_t)(count >> (24 - j * 8));
+            VMSchemaOwner *owner = (VMSchemaOwner *)budget;
+            fault_reset(1);
+            assert(decode_schema_full(variant_schema_bytes, sizeof(variant_schema_bytes),
+                variant_function_bytes, sizeof(variant_function_bytes), bytes, sizeof(bytes),
+                budget, &owner) == (extra ? SCHEMA_LIMIT : SCHEMA_INVALID));
+            assert(!owner && !fault_attempts() && !fault_triggered());
+            assert(fault_live() == baseline && !vm_schema_budget_used(budget));
+        }
+    }
     for (size_t table = 0; table < 5; table++) {
         /* Every count is in range, but not even one entry fits after the header. */
         uint8_t bytes[20] = {0};
@@ -1760,6 +1805,9 @@ int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
+        for (variant_bad_section = 0; variant_bad_section < 4; variant_bad_section++)
+            sweep("variant decoding and malformed rollback", variant_decode_allocations);
+        variant_bad_section = 0;
         schema_call_preflight();
         sweep("schema ownership", schema_allocations);
         sweep("schema collections", schema_collection_allocations);

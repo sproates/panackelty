@@ -22,6 +22,8 @@ enum {
     VM_SCHEMA_MAX_BINDERS = 1024,
     VM_SCHEMA_MAX_FUNCTIONS = 4096,
     VM_SCHEMA_MAX_PARAMETERS = 16384,
+    VM_SCHEMA_MAX_VARIANTS = 4096,
+    VM_SCHEMA_MAX_PAYLOADS = 16384,
     VM_SCHEMA_MAX_ARITY = 64,
     VM_SCHEMA_MAX_DEPTH = 32,
     VM_SCHEMA_MAX_NAME = 1024,
@@ -112,6 +114,25 @@ typedef struct {
     size_t parameter_count;
 } VMSchemaFunctions;
 
+/* Enum groups identify nominal declarations whose record-field slice is empty.
+ * Groups are ordered by declaration index and partition the variant table in
+ * order; an empty group describes an uninhabited enum, not an empty record. */
+typedef struct {
+    uint32_t declaration, variant_start, variant_count;
+} VMSchemaEnum;
+typedef struct {
+    const char *name;
+    uint32_t payload_start, payload_count;
+} VMSchemaVariant;
+typedef struct {
+    const VMSchemaEnum *enums;
+    size_t enum_count;
+    const VMSchemaVariant *variants;
+    size_t variant_count;
+    const uint32_t *payloads;
+    size_t payload_count;
+} VMSchemaVariants;
+
 /* One fixed-size budget controller, retained by every live schema owner.
  * used counts the exact requested owner allocation sizes, including all names,
  * arrays and alignment padding. The controller includes one reusable heap
@@ -135,6 +156,10 @@ VMSchemaOwner *vm_schema_owner_create(VMSchemaBudget *budget, const VMSchemaInpu
  * checked here; matching the actual executable table is a separate verifier step. */
 VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
     const VMSchemaInput *input, const VMSchemaFunctions *functions, VMSchemaStatus *status);
+/* NULL optional tables mean no function contracts/enum groups. All declaration,
+ * field and variant names share the aggregate text limit and one owner charge. */
+VMSchemaOwner *vm_schema_owner_create_full(VMSchemaBudget *budget, const VMSchemaInput *input,
+    const VMSchemaFunctions *functions, const VMSchemaVariants *variants, VMSchemaStatus *status);
 bool vm_schema_owner_retain(VMSchemaOwner *owner);
 void vm_schema_owner_release(VMSchemaOwner *owner);
 size_t vm_schema_owner_charge(const VMSchemaOwner *owner);
@@ -145,6 +170,16 @@ bool vm_schema_argument(const VMSchemaOwner *owner, size_t index, uint32_t *type
 /* Borrowed entry by contract-table position, not by executable function index. */
 const VMSchemaFunction *vm_schema_function(const VMSchemaOwner *owner, size_t index);
 bool vm_schema_parameter(const VMSchemaOwner *owner, size_t index, uint32_t *type);
+/* Enum lookup uses a nominal declaration index. Variant/payload lookups use
+ * positions in their respective tables. All returned metadata is borrowed. */
+const VMSchemaEnum *vm_schema_enum(const VMSchemaOwner *owner, uint32_t declaration);
+const VMSchemaVariant *vm_schema_variant(const VMSchemaOwner *owner, size_t index);
+bool vm_schema_payload(const VMSchemaOwner *owner, size_t index, uint32_t *type);
+/* Resolve a payload in a closed nominal enum's own generic environment. Variant
+ * and payload positions here are local to the enum and variant respectively.
+ * Returns an owned handle, or clears out on failure. Does not validate a value. */
+VMSchemaStatus vm_schema_variant_payload(VMSchemaHandle *type, size_t variant,
+                                       size_t payload, VMSchemaHandle **out);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

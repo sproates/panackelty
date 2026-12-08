@@ -42,8 +42,10 @@ native execution APIs that can bypass the verifier. Synchronous, resumable, pend
 async and closure entry tests confirm rejection and recovery to ordinary v9 execution.
 Schema metadata now includes Array, Map, Set and Range. Generic collection arguments
 retain their identity, key/value order, scope and depth limits through decoding and
-call substitution. Stored-value/key validation and nominal variant declarations
-remain pending; collection metadata does not enable composite transport.
+call substitution. Nominal enum declarations now retain named variants and generic
+payload contracts, including Option/Result and empty enums. The combined reader
+validates all three metadata sections before publishing their owner. Stored-value/key
+validation and transport admission remain pending.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

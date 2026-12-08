@@ -98,7 +98,8 @@ static char *schema_text(Reader *r, char *arena, size_t capacity, size_t *used,
 }
 
 static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
-    const VMSchemaFunctions *functions, VMSchemaBudget *budget, VMSchemaOwner **out)
+    const VMSchemaFunctions *functions, const VMSchemaVariants *variants,
+    VMSchemaBudget *budget, VMSchemaOwner **out)
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
@@ -164,7 +165,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     if (r.error || r.at != r.len) goto cleanup;
     VMSchemaInput input = {record, records, type, types, argument, arguments,
                             field, fields, binder, binders};
-    *out = vm_schema_owner_create_with_functions(budget, &input, functions, &status);
+    *out = vm_schema_owner_create_full(budget, &input, functions, variants, &status);
 cleanup:
     free(record);
     free(type);
@@ -178,12 +179,12 @@ cleanup:
 VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
                              VMSchemaOwner **out)
 {
-    return decode_schema_tables(data, length, NULL, budget, out);
+    return decode_schema_tables(data, length, NULL, NULL, budget, out);
 }
 
-VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
-    const uint8_t *functions, size_t function_length, VMSchemaBudget *budget,
-    VMSchemaOwner **out)
+static VMSchemaStatus decode_schema_function_tables(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, const VMSchemaVariants *variants,
+    VMSchemaBudget *budget, VMSchemaOwner **out)
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
@@ -218,10 +219,61 @@ VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
     for (size_t i = 0; i < parameters && !r.error; i++) u32(&r, &types[i]);
     if (r.error) goto cleanup;
     VMSchemaFunctions input = {contracts, count, types, parameters};
-    status = decode_schema_tables(data, length, &input, budget, out);
+    status = decode_schema_tables(data, length, &input, variants, budget, out);
 cleanup:
     free(contracts);
     free(types);
+    return status;
+}
+
+VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, VMSchemaBudget *budget,
+    VMSchemaOwner **out)
+{
+    return decode_schema_function_tables(data, length, functions, function_length, NULL, budget, out);
+}
+
+VMSchemaStatus decode_schema_full(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, const uint8_t *variants,
+    size_t variant_length, VMSchemaBudget *budget, VMSchemaOwner **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (length > MAX_SCHEMA_SECTION || function_length > MAX_SCHEMA_FUNCTION_SECTION ||
+        variant_length > MAX_SCHEMA_VARIANT_SECTION) return SCHEMA_LIMIT;
+    if (!data || !functions || !variants || !budget) return SCHEMA_INVALID;
+    Reader r = {variants, variant_length, 0, NULL};
+    uint32_t enums, choices, payloads;
+    if (!u32(&r, &enums) || !u32(&r, &choices) || !u32(&r, &payloads)) return SCHEMA_INVALID;
+    if (enums > VM_SCHEMA_MAX_DECLARATIONS || choices > VM_SCHEMA_MAX_VARIANTS ||
+        payloads > VM_SCHEMA_MAX_PAYLOADS) return SCHEMA_LIMIT;
+    size_t minimum = (size_t)enums * 12 + (size_t)choices * 10 + (size_t)payloads * 4;
+    if (minimum > r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaEnum *groups = enums ? calloc(enums, sizeof(*groups)) : NULL;
+    VMSchemaVariant *choice = choices ? calloc(choices, sizeof(*choice)) : NULL;
+    uint32_t *types = payloads ? calloc(payloads, sizeof(*types)) : NULL;
+    size_t capacity = variant_length < VM_SCHEMA_MAX_TEXT ? variant_length : VM_SCHEMA_MAX_TEXT;
+    char *arena = choices ? malloc(capacity) : NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    if ((enums && !groups) || (choices && (!choice || !arena)) || (payloads && !types)) {
+        status = SCHEMA_NO_MEMORY;
+        goto cleanup;
+    }
+    for (size_t i = 0; i < enums && !r.error; i++) {
+        if (!u32(&r, &groups[i].declaration) || !u32(&r, &groups[i].variant_start) ||
+            !u32(&r, &groups[i].variant_count)) break;
+    }
+    size_t used = 0;
+    for (size_t i = 0; i < choices && !r.error; i++) {
+        choice[i].name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error || !u32(&r, &choice[i].payload_start) || !u32(&r, &choice[i].payload_count)) break;
+    }
+    for (size_t i = 0; i < payloads && !r.error; i++) u32(&r, &types[i]);
+    if (r.error || r.at != r.len) goto cleanup;
+    VMSchemaVariants input = {groups, enums, choice, choices, types, payloads};
+    status = decode_schema_function_tables(data, length, functions, function_length, &input, budget, out);
+cleanup:
+    free(groups); free(choice); free(types); free(arena);
     return status;
 }
 

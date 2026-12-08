@@ -2957,3 +2957,10 @@ access. Native contracts cover exponent extremes, large values, verifier arity a
 untrusted operands. Fault injection checks allocation cleanup for decimal carry,
 padding and rational division. Both new stdlib modules are included in measured
 source scope; the assertion batch adds the same complete-program transcript.
+
+Native variant schema contracts (`unit/vm/schema_variants.c`) cover distinct
+Option/Result payload positions, recursive Tree payloads, empty enums, copied names,
+foreign binder rejection, exact text/arity/quota limits and retained payload handles.
+Literal three-section fixtures cover decoding and every truncated section prefix;
+allocation-failure sweeps include malformed variant, function and base sections,
+with no published owner or surviving budget charge on rejection.

@@ -510,7 +510,11 @@ Schema type expressions also include Array/Map/Set applications and the primitiv
 Range identity. Collection arguments use the same ordered DAG references, generic
 scopes, depth limits and charged closed handles as nominal applications. Map key
 and value positions remain distinct. Metadata does not validate collection contents
-or key eligibility; nominal variants and runtime value checks remain outstanding.
+or key eligibility. Enum groups classify nominal declarations separately from records,
+including empty enums. Their named variants carry positional payload expressions
+resolved through the enclosing nominal handle's generic arguments. All three
+metadata sections are copied into one budgeted owner; runtime value checks remain
+outstanding.
 
 Each function call creates a frame containing:
 

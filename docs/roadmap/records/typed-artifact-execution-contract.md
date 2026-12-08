@@ -201,12 +201,39 @@ argument handles coincide. Ranges remain compact values; metadata does not expan
 their endpoints into elements.
 
 These additions describe types only. They do not establish stored-value validity,
-key eligibility, refinement obligations or queue admission. Option/Result and other
-nominal variants still require their declaration representation. Unknown collection
+key eligibility, refinement obligations or queue admission. Unknown collection
 targets and incorrect arities reject; mixed/foreign generic scopes and over-depth
 applications retain the existing failure and rollback rules. There is no additional
 v9 work or new workspace allocation; collection nodes use the existing charged
 handle representation.
+
+### Development nominal variant schemas
+
+Enum groups now classify entries in the nominal declaration table. A declaration
+without a group is a record; a group with zero variants is an empty enum. Enum
+entries have no record fields. Groups are ordered by declaration index and partition
+the variant table. Names are unique within each enum; payload expressions are
+positional and must be closed or use that declaration's generic binder. Option and
+Result use this same representation. Recursive nominal payloads may refer to their
+own declaration without introducing a cycle in the type-expression DAG.
+
+The full internal reader accepts schema, function and variant sections, validates
+them together and publishes one copied, budgeted owner. The variant section contains
+three big-endian u32 counts (groups, variants, payload references), then groups of
+three u32 values (declaration, variant start, variant count), variants consisting of
+a u16-length UTF-8 name and two u32 values (payload start/count), then u32 type
+references. Trailing bytes, malformed text and invalid references reject atomically.
+There are at most 256 groups, 4096 variants and 16384 payload references; each enum
+and each variant payload is limited to 64 entries. Names share the existing 64 KiB
+aggregate text limit across all sections, including terminators. The variant wire
+section is capped at 192 KiB; combined reader scratch is bounded at 645 KiB on
+64-bit hosts, separate from the final owner quota and fixed budget workspace.
+
+Payload lookup takes a closed nominal handle and local variant/payload indexes.
+It resolves the payload through that handle's own generic arguments, returning an
+owned handle which can outlive its parent. This describes expected types only:
+variant construction, stored-value checks, guards, compiler emission and typed
+artifact execution remain pending. No artifact version or v9 behaviour changes.
 
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed

@@ -13,6 +13,7 @@ typedef struct VMSchemaBudget VMSchemaBudget;
 typedef struct VMSchemaOwner VMSchemaOwner;
 typedef struct VMSchemaHandle VMSchemaHandle;
 typedef struct VMSchemaCall VMSchemaCall;
+typedef struct Value Value;
 
 enum {
     VM_SCHEMA_MAX_DECLARATIONS = 256,
@@ -184,6 +185,11 @@ VMSchemaStatus vm_schema_variant_payload(VMSchemaHandle *type, size_t variant,
  * Enum handles are not records. Returns an owned handle; failure clears out. */
 VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
                                     VMSchemaHandle **out);
+/* Representation check for an existing, valid VM scalar value. Int accepts Nat
+ * without converting it; other core types require their own runtime kind.
+ * NULL and non-core schemas reject. No allocation, retention, conversion or
+ * nominal authority is created. Native callers must uphold Value invariants. */
+bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value);
 
 /* Resolve an expression into a closed internal type handle. A hidden environment
  * belongs to one binder and this owner; foreign handles or missing arguments

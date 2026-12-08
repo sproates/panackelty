@@ -1,6 +1,7 @@
 #include "schema.h"
 
 #include "utf8.h"
+#include "value.h"
 
 #include <stdalign.h>
 #include <stdlib.h>
@@ -605,6 +606,26 @@ VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
     if (field >= record->field_count) return SCHEMA_INVALID;
     uint32_t expression = owner->tables.fields[record->field_start + field].type;
     return vm_schema_resolve(owner, expression, record->binder, type->arguments, type->count, out);
+}
+
+bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value)
+{
+    if (!type || !value || type->kind != SCHEMA_CORE) return false;
+    switch (type->target) {
+    case SCHEMA_NAT: return value->kind == V_NAT;
+    case SCHEMA_INT: return value->kind == V_INT || value->kind == V_NAT;
+    case SCHEMA_DEC: return value->kind == V_DEC;
+    case SCHEMA_RAT: return value->kind == V_RAT;
+    case SCHEMA_BOOL: return value->kind == V_BOOL;
+    case SCHEMA_STR: return value->kind == V_STR;
+    case SCHEMA_BYTES: return value->kind == V_BYTES;
+    case SCHEMA_PATH: return value->kind == V_PATH;
+    case SCHEMA_UNIT: return value->kind == V_UNIT;
+    case SCHEMA_DURATION: return value->kind == V_DURATION;
+    case SCHEMA_INSTANT: return value->kind == V_INSTANT;
+    case SCHEMA_RANGE: return value->kind == V_RANGE;
+    default: return false;
+    }
 }
 
 bool vm_schema_call_retain(VMSchemaCall *call)

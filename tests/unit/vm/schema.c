@@ -1545,7 +1545,72 @@ static void record_member_schemas(void) {
   vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void scalar_value_contracts(void) {
+  const struct { VMSchemaCore schema; ValueKind value; } cases[] = {
+    {SCHEMA_NAT, V_NAT}, {SCHEMA_INT, V_INT}, {SCHEMA_DEC, V_DEC},
+    {SCHEMA_RAT, V_RAT}, {SCHEMA_BOOL, V_BOOL}, {SCHEMA_STR, V_STR},
+    {SCHEMA_BYTES, V_BYTES}, {SCHEMA_PATH, V_PATH}, {SCHEMA_UNIT, V_UNIT},
+    {SCHEMA_DURATION, V_DURATION}, {SCHEMA_INSTANT, V_INSTANT}, {SCHEMA_RANGE, V_RANGE}
+  };
+  VMSchemaType types[14];
+  for (size_t i = 0; i < 12; i++)
+    types[i] = (VMSchemaType){SCHEMA_CORE, cases[i].schema, VM_SCHEMA_CLOSED, 0, 0};
+  types[12] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1};
+  types[13] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0};
+  uint32_t argument = 0, binder = 0;
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Nat", 0, 0, 0};
+  VMSchemaInput input = {&record, 1, types, 14, &argument, 1, NULL, 0, &binder, 1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  VMSchemaHandle *handles[14] = {0};
+  for (size_t i = 0; i < 14; i++)
+    assert(vm_schema_resolve(owner, (uint32_t)i, VM_SCHEMA_CLOSED, NULL, 0, &handles[i]) == SCHEMA_OK);
+  size_t before = vm_schema_budget_used(budget);
+  /* Tag-only probes exercise the complete dispatch matrix. Payloads are not
+   * inspected: this boundary relies on existing VM constructor invariants. */
+  for (size_t i = 0; i < 14; i++) {
+    for (int kind = V_PATH; kind <= V_WORKER_ENDPOINT; kind++) {
+      Value probe = {.refs = 1, .kind = (ValueKind)kind};
+      bool expected = i < 12 && (kind == (int)cases[i].value ||
+                                 (cases[i].schema == SCHEMA_INT && kind == V_NAT));
+      assert(vm_schema_scalar_accepts(handles[i], &probe) == expected);
+      assert(probe.kind == (ValueKind)kind && probe.refs == 1);
+    }
+    assert(!vm_schema_scalar_accepts(handles[i], NULL));
+  }
+  Value *nat = value_size(1); assert(nat);
+  Value *integer = value_big(V_INT, &nat->as.integer); assert(integer);
+  assert(value_equal(nat, integer) == VALUE_UNEQUAL);
+  assert(vm_schema_scalar_accepts(handles[1], nat));
+  assert(vm_schema_scalar_accepts(handles[1], integer));
+  assert(!vm_schema_scalar_accepts(handles[0], integer));
+  assert(nat->kind == V_NAT && nat->refs == 1 && integer->kind == V_INT && integer->refs == 1);
+  assert(value_equal(nat, integer) == VALUE_UNEQUAL);
+  assert(!vm_schema_scalar_accepts(NULL, nat));
+  PnBigInt negative_number = nat->as.integer; /* value_big copies the borrowed limbs. */
+  negative_number.sign = -1;
+  Value *negative = value_big(V_INT, &negative_number); assert(negative);
+  assert(vm_schema_scalar_accepts(handles[1], negative));
+  assert(!vm_schema_scalar_accepts(handles[0], negative));
+  assert(negative->as.integer.sign == -1 && negative->kind == V_INT && negative->refs == 1);
+  Value *singletons[] = {value_bool(true), value_bool(false), value_unit(), value_void()};
+  for (size_t i = 0; i < 4; i++) {
+    assert(singletons[i]->refs == SIZE_MAX);
+    assert(vm_schema_scalar_accepts(handles[4], singletons[i]) == (i < 2));
+    assert(vm_schema_scalar_accepts(handles[8], singletons[i]) == (i == 2));
+    assert(singletons[i]->refs == SIZE_MAX);
+  }
+  vm_schema_owner_release(owner); vm_schema_budget_close(budget);
+  assert(vm_schema_scalar_accepts(handles[1], nat)); /* Read-only after host closure. */
+  assert(vm_schema_budget_used(budget) == before);
+  release(nat); release(integer); release(negative);
+  for (size_t i = 0; i < 14; i++) vm_schema_handle_release(handles[i]);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  scalar_value_contracts();
   record_member_schemas();
   collection_schemas();
   collection_schema_bytes_and_depth();

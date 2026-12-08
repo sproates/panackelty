@@ -245,6 +245,22 @@ schema or fail before construction/admission. Recursive references preserve the
 complete identity rather than truncating generic arguments. Expanding instantiations
 need bounded representation and work; forms outside the implemented model reject.
 
+### Development scalar value checks
+
+`vm_schema_scalar_accepts` checks an existing, valid VM scalar against a closed
+core schema. Each core type requires its own runtime kind, except Int also accepts
+Nat, matching `body_compatibility` in the compiler. The check leaves numeric kinds,
+equality and key behaviour unchanged; it does not materialise a widened number.
+It allocates and retains nothing and remains usable through retained handles after
+budget closure. Native callers must uphold the existing Value constructor
+invariants; this is not a validator for arbitrary C memory or corrupt payloads.
+
+NULL inputs, nominal and collection schemas, Void, resource kinds and V_CLOSURE
+reject. A Str representation alone cannot distinguish ordinary text from a legacy
+callable name or confer call authority. This predicate does not create a nominal identity, validate composite
+contents, perform explicit conversions or enable typed execution. The common
+execution gate remains in place until construction and all entry checks exist.
+
 ## Instruction and runtime obligations
 
 The following are semantic operations, not assigned opcode names or wire values.

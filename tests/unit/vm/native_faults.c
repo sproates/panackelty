@@ -122,6 +122,28 @@ static void schema_decode_preflight(void)
     vm_schema_budget_release(budget);
 }
 
+static void schema_scalar_preflight(void)
+{
+    fault_reset(0);
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaType type = {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0};
+    VMSchemaInput input = {.types = &type, .type_count = 1};
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+    VMSchemaHandle *handle = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+    Value *nat = value_size(1); assert(nat);
+    size_t before = vm_schema_budget_used(budget), live = fault_live();
+    fault_reset(1);
+    assert(vm_schema_scalar_accepts(handle, nat));
+    assert(!vm_schema_scalar_accepts(handle, value_void()));
+    assert(!fault_attempts() && !fault_triggered());
+    assert(vm_schema_budget_used(budget) == before && fault_live() == live && nat->refs == 1);
+    fault_reset(0);
+    release(nat); vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 static void schema_decode_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -1817,6 +1839,7 @@ int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
+        schema_scalar_preflight();
         for (variant_bad_section = 0; variant_bad_section < 4; variant_bad_section++)
             sweep("variant decoding and malformed rollback", variant_decode_allocations);
         variant_bad_section = 0;

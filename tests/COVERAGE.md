@@ -2970,3 +2970,10 @@ nonzero field slice, distinct generic fields, recursive collection fields, empty
 records, closed budgets, retained member lifetimes and partial quota rollback.
 Allocation-failure sweeps also exercise member resolution. These tests validate
 expected member contracts, not actual stored values.
+
+Native scalar schema checks exercise all twelve core contracts against every VM
+value kind, rejecting nominal and collection handles even when numeric target IDs
+coincide. Real Nat/Int values preserve representation-sensitive inequality and
+reference counts through acceptance. Retained handles remain readable after budget
+closure without changing the schema charge. Composite/value-entry checks remain
+outside this predicate's coverage.

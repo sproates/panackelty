@@ -48,7 +48,10 @@ validates all three metadata sections before publishing their owner. Stored-valu
 validation and transport admission remain pending. Record-field contracts now resolve
 through the enclosing closed record's generic arguments, with recursive member
 resolution, retained lifetimes and allocation/quota rollback coverage. This does
-not yet validate stored field values.
+not yet validate stored field values. An internal scalar contract predicate now
+checks existing VM value kinds against the twelve core schema types, allowing Nat
+under Int without changing representation. Composite checks and call/return
+integration remain pending.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

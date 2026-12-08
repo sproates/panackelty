@@ -363,6 +363,29 @@ scope, including nested type expressions. Ordinary CALL can target only a
 non-generic function. Native entry without a hidden environment cannot enter a
 generic function, and main must be non-generic.
 
+Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
+type-expression index. It consumes one value and produces one converted value.
+Both expressions resolve in the caller's hidden environment. Verification rejects
+invalid scope and statically incompatible relations, including unreachable sites;
+parameter-dependent compatibility is checked after runtime substitution. Runtime
+conversion validates the actual source identity before producing any target value.
+
+Supported conversions are core identity, Nat-to-Int, and recursive widening of
+arguments of the same immutable record declaration in the same loaded universe.
+Widening creates new records, recursively converting stored nominal fields and
+sharing unchanged scalar values. Original aliases retain their identities. Nat
+representation remains unchanged, preserving equality and numeric key hashing.
+Conversions do not adopt untyped lookalikes, cross universes, narrow Int to Nat,
+or support variants, collections, guards or mutable State.
+
+One 65,536-step work allowance and a 32-level stored-value depth limit cover each
+conversion. New record headers and retained schemas use the existing schema quota;
+record names and ordinary payload storage remain outside that quota, as with
+construction. Converted record graphs are materialised without alias memoisation;
+repeated paths consume the shared allowance. Failure releases partial values and
+handles without changing source references or charges. This is not queue snapshot
+accounting or completion of the broader transport conversion contract.
+
 Each decoded typed call owns at most 256 bytes of type-expression indexes; these
 share the existing instruction operand union, so ordinary instruction storage does
 not grow. Resolution temporarily owns at most 64 handles, charged to the artifact
@@ -374,16 +397,17 @@ completed performance assessment.
 
 The native profile supports generic record and core contracts, non-async
 functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
-TYPED_CALL, RETURN and TYPED_RECORD. Every function must have exactly one matching
+TYPED_CALL, TYPED_CONVERT, RETURN and TYPED_RECORD. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
 source writer lowers checked module bodies, retaining inferred and explicit generic
 arguments, declaration identities and lexical local identities. Generic and
 non-generic functions share that path. It supports literals, local bindings,
 record construction, direct calls, field access and returns, with at most 64 body
-levels and 32 schema levels. It rejects unsupported conversions before emission;
+levels and 32 schema levels. It emits conversions at annotated local, argument,
+record-field and return boundaries, rejecting unsupported conversions before emission;
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
-builtin calls, indirect calls, async instructions, collections, conversions and
+builtin calls, indirect calls, async instructions, collections and
 other opcodes reject during verification. All frame-entry routes require verified
 typed eligibility and matching actual arguments. Results are checked before return.
 There is no implicit adoption of an untyped record, same-spelled foreign universe,
@@ -393,6 +417,6 @@ changing the stored numeric representation.
 Field extraction preserves retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify guards, generic conversions, mutable State, callback bridges,
+does not yet certify guards, collection/variant conversions, mutable State, callback bridges,
 worker binding or composite queue admission. Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 or 25.
+and execution semantics; a v9 artifact cannot contain opcodes 24, 25 or 26.

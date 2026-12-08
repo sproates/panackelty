@@ -217,6 +217,13 @@ VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t var
 VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches);
 VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
                                      size_t count, Value **out);
+/* Immutable core/record conversion within one owner. Only Nat-to-Int and recursive
+ * same-declaration generic widening are supported. New record views retain target
+ * identities; source aliases and numeric representation remain unchanged. One work
+ * allowance and a 32-level stored-value depth bound cover the whole conversion.
+ * Failure clears out and releases partial values/handles; inputs are borrowed. */
+VMSchemaStatus vm_schema_convert(VMSchemaHandle *source, VMSchemaHandle *target,
+                                 const Value *value, Value **out);
 /* Value destruction only: drops its charged header and retained type. */
 void vm_schema_value_release(VMSchemaHandle *type);
 

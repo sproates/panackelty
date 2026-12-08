@@ -214,6 +214,28 @@ static bool typed_expression_in_scope(const VMSchemaOwner *owner, uint32_t expre
     return true;
 }
 
+static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t source, uint32_t target,
+                                       size_t depth, size_t *work)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || (*work)++ >= VM_SCHEMA_MAX_COMPARE_WORK) return false;
+    const VMSchemaType *from = vm_schema_type(owner, source), *to = vm_schema_type(owner, target);
+    if (!from || !to) return false;
+    /* A parameter-dependent relation is checked after frame substitution. */
+    if (from->kind == SCHEMA_PARAMETER || to->kind == SCHEMA_PARAMETER) return true;
+    if (from->kind != to->kind) return false;
+    if (from->kind == SCHEMA_CORE)
+        return from->target == to->target || (from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
+    if (from->kind != SCHEMA_NOMINAL || from->target != to->target || from->argument_count != to->argument_count)
+        return false;
+    for (size_t i = 0; i < from->argument_count; i++) {
+        uint32_t a, b;
+        if (!vm_schema_argument(owner, from->argument_start + i, &a) ||
+            !vm_schema_argument(owner, to->argument_start + i, &b) ||
+            !typed_conversion_possible(owner, a, b, depth + 1, work)) return false;
+    }
+    return true;
+}
+
 static bool verify_typed_profile(const Program *p, const char **error)
 {
     if (p->typed_version != 10 || !p->schema_owner) goto invalid;
@@ -246,6 +268,14 @@ static bool verify_typed_profile(const Program *p, const char **error)
         for (size_t j = 0; j < p->functions[i].ins_count; j++) {
             const Instruction *in = &p->functions[i].ins[j];
             switch (in->op) {
+            case OP_TYPED_CONVERT: {
+                size_t work = 0;
+                if (in->count > UINT32_MAX ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    !typed_expression_in_scope(p->schema_owner, (uint32_t)in->count, contract->binder, 0, &work) ||
+                    !typed_conversion_possible(p->schema_owner, in->target, (uint32_t)in->count, 0, &work)) goto invalid;
+                break;
+            }
             case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
             case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
             case OP_TYPED_CALL:
@@ -366,7 +396,7 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL))) ||
+                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_CONVERT))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;

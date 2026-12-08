@@ -3013,8 +3013,8 @@ signatures/bodies and verifies identical artifacts for inferred and explicit typ
 arguments. The same saved-execution, retained-identity, truncation and allocation
 probes run after deleting the source. Additional cases cover generic locals,
 explicit returns, nested stored types, two independent type parameters, contextual
-record construction, Nat/Int representation compatibility, unsupported nominal
-conversions, effect errors, generic main rejection and the 64/65-parameter and
+record construction, Nat/Int representation compatibility, nominal widening and
+narrowing rejection, effect errors, generic main rejection and the 64/65-parameter and
 32/33-type-level boundaries. These checks do not establish the default-writer or
 bootstrap transition, broader conversion support or composite queue acceptance.
 
@@ -3023,3 +3023,16 @@ nominal members. Each comparison fits alone, thirty repeated fields/payloads fit
 together, and the thirty-first exhausts the shared allowance. Rejection preserves
 charges and references and publishes no record; record and variant input checks
 use the same allowance as structural members.
+
+`tests/typed_conversions.cjs` compiles and executes widening at local, argument,
+record-field, tail-return and explicit-return boundaries, including generic frame
+substitution. Native assertions distinguish original/target phantom and nested
+identities while preserving scalar aliases, rendering and equality. Record keys
+retain their uncached lookup path; numeric keys retain indexed lookup and Nat/Int
+representation distinctions. Allocation-failure sweeps cover each saved fixture.
+Independent opcode26 mutations check v9 exclusion, bad indexes, foreign binders,
+static narrowing, unreachable incompatible conversions and wrong actual source
+identity. Direct native cases check exact quota/closed budgets, aggregate work
+exhaustion after partial DAG conversion and 32/33-level stored-value depth, with
+unchanged source references and charges after rejection. This does not establish
+typed collection transport, mutable conversion or the full snapshot budget.

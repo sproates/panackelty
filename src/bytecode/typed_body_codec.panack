@@ -92,9 +92,29 @@ pure local_name(local: BodyLocalIdentity): Result[Str, Str] {
 pure body_type(body: BoundBody): Result[SignatureType, Str] {
   match body.type { Some(type) => Ok(type), None() => Error("missing typed body type") }
 }
-pure compatible(actual: SignatureType, expected: SignatureType): Bool {
-  actual == expected || (actual == SignatureType(SignatureCore("Nat"), []) &&
-    expected == SignatureType(SignatureCore("Int"), []))
+pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Bool {
+  if depth >= 32 { return false }
+  if actual == expected || (actual == SignatureType(SignatureCore("Nat"), []) &&
+    expected == SignatureType(SignatureCore("Int"), [])) { return true }
+  match actual.identity {
+    SignatureNominal(identity) => {
+      if expected.identity != actual.identity || actual.arguments.len() != expected.arguments.len() { return false }
+      for index in 0..actual.arguments.len() {
+        if !compatible(actual.arguments[index], expected.arguments[index], depth + 1) { return false }
+      }
+      true
+    },
+    SignatureCore(name) => false, SignatureParameter(owner, index) => false,
+    SignatureCallable(effect) => false, SignatureHole(owner, path, index) => false
+  }
+}
+pure convert(context: Context, part: Lowered, actual: SignatureType, expected: SignatureType): Result[Lowered, Str] {
+  if !compatible(actual, expected, 0) { return Error("unsupported typed conversion") }
+  if actual == expected || actual == SignatureType(SignatureCore("Nat"), []) { return Ok(part) }
+  source <- intern_type(context, part.table, actual, 0)
+  target <- intern_type(context, source.table, expected, 0)
+  append_code(part, instruction(target.table, buffers.empty().push(26)
+    .join(encode_u32(source.index)).join(encode_u32(target.index)), true, false))
 }
 pure append_code(left: Lowered, right: Lowered): Result[Lowered, Str] {
   if left.count + right.count > 1000000 || left.bytes.length() + right.bytes.length() > 16777216 {
@@ -169,11 +189,11 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       if body.children.len() != 1 { return Error("unsupported typed binding") }
       expected <- match annotated { Some(type) => Ok(type), None() => Error("missing typed local contract") }
       actual <- body_type(body.children[0])
-      if !compatible(actual, expected) { return Error("unsupported typed local conversion") }
       part <- lower(context, function, table, body.children[0], depth + 1)
       if !part.pushes || part.terminal { return Error("unsupported typed initializer") }
+      converted <- convert(context, part, actual, expected)
       name <- local_name(local)
-      append_code(part, instruction(part.table, buffers.empty().push(2).join(encode_name(name)), false, false))
+      append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
     },
     BodyNode.BodyField(name) => {
       if body.children.len() != 1 || name.encode_utf8().length() > 1024 { return Error("unsupported typed field") }
@@ -196,10 +216,10 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         for child in body.children {
           expected <- substitute_signature_type(signature.slots[index].type, binding.identity, types)
           actual <- body_type(child)
-          if !compatible(actual, expected) { return Error("unsupported typed argument conversion") }
           part <- lower(context, function, output.table, child, depth + 1)
           if !part.pushes || part.terminal { return Error("unsupported typed argument") }
-          joined <- append_code(output, part)
+          converted <- convert(context, part, actual, expected)
+          joined <- append_code(output, converted)
           output = joined
           index += 1
         }
@@ -226,10 +246,10 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       if operator != "$return" || body.children.len() != 1 { return Error("unsupported typed unary instruction") }
       actual <- body_type(body.children[0])
       expected = function.signature.slots[function.parameters.len()].type;
-      if !compatible(actual, expected) { return Error("unsupported typed return conversion") }
       part <- lower(context, function, table, body.children[0], depth + 1)
       if !part.pushes || part.terminal { return Error("unsupported typed return") }
-      append_code(part, instruction(part.table, buffers.empty().push(20), false, true))
+      converted <- convert(context, part, actual, expected)
+      append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
     },
     BodyNode.BodyInterpolation(parts) => Error("unsupported typed interpolation"),
     BodyNode.BodyFunction(value) => Error("unsupported typed function value"),
@@ -369,8 +389,9 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
     mut lowered = body
     if !body.terminal {
       actual <- body_type(function.body)
-      if !body.pushes || !compatible(actual, result_type) { return Error("unsupported typed return conversion") }
-      returned <- append_code(body, instruction(body.table, buffers.empty().push(20), false, true))
+      if !body.pushes { return Error("unsupported typed return") }
+      converted <- convert(context, body, actual, result_type)
+      returned <- append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
       lowered = returned
     }
     table = lowered.table

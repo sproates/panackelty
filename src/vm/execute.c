@@ -1307,6 +1307,24 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 goto oom;
             }
             break;
+        case OP_TYPED_CONVERT: {
+            if (!frame->schema_call || !vm->program->verified_typed || instruction->count > UINT32_MAX) {
+                vm->error = "VM trap: invalid typed conversion"; break;
+            }
+            a = stack_pop(frame, vm);
+            if (!a) break;
+            VMSchemaHandle *source = NULL, *target = NULL;
+            VMSchemaStatus status = vm_schema_call_resolve(frame->schema_call, instruction->target, &source);
+            if (status == SCHEMA_OK) status = vm_schema_call_resolve(frame->schema_call, (uint32_t)instruction->count, &target);
+            if (status == SCHEMA_OK) status = vm_schema_convert(source, target, a, &v);
+            vm_schema_handle_release(source); vm_schema_handle_release(target); release(a);
+            if (status != SCHEMA_OK) {
+                vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed conversion";
+                break;
+            }
+            if (!v || !stack_push(frame, v)) goto oom;
+            break;
+        }
         case OP_TYPED_RECORD:
         case OP_MAKE_RECORD: {
             Value **values = calloc(instruction->count, sizeof(Value *));

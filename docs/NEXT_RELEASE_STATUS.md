@@ -7,6 +7,15 @@ lexical local identities. Generic forwarding, contextual record construction,
 nested stored types, direct calls and returns execute after source removal.
 Inferred and explicit generic calls produce identical artifacts.
 
+Compatible immutable record conversions now run through that same saved-artifact
+path. Local annotations, call arguments, record fields and returns emit source/target
+schema expressions. New target records preserve nested member identity while source
+aliases and Nat representation remain unchanged. Verification rejects statically
+incompatible relations, and runtime checks actual source values and substituted
+relations. Tests cover phantom/stored fields, both lookup paths, rollback, quota,
+closed budgets, shared work and stored-value depth. Independent review findings were
+addressed and rechecked with no remaining findings.
+
 The native VM carries hidden schema environments separately from source values.
 Arguments require exact loaded-universe nominal identity; untyped lookalikes and
 independently loaded same-spelled types reject. Typed children retain their schema
@@ -21,9 +30,9 @@ This remains an unmerged development checkpoint, with focused
 validation rather than the final seed/full-validation cycle.
 
 The restricted profile excludes async/indirect/native calls, collections, variants,
-guarded types, nominal conversions and worker binding. Ordinary compiler output
+guarded types, collection/variant/mutable conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
-conversion support, snapshot/accounting integration, sink acknowledgement and final
+broader conversion support, snapshot/accounting integration, sink acknowledgement and final
 bootstrap/full acceptance remain outstanding. No default writer, stable installation,
 release or website publication has changed.
 

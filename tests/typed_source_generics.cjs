@@ -43,6 +43,9 @@ try {
     'record Box[T] { value: T }\npure box[T](x: T): Box[T] { Box(x) }\npure main(): Box[Box[Nat]] { box(box(1)) }',
     'record Pair[A,B] { first: A, second: B }\npure pair[A,B](a: A,b: B): Pair[A,B] { Pair(a,b) }\npure main(): Pair[Nat,Str] { pair(1,"two") }',
     'record Box[T] { value: T }\npure main(): Box[Int] { {value: 1} }',
+    'record Box[T] { value: T }\npure main(): Box[Int] { original = Box(1); original }',
+    'record Box[T] { value: T }\npure use(x: Box[Int]): Box[Int] { x }\npure main(): Box[Int] { original = Box(1); use(original) }',
+    'record Box[T] { value: T }\npure main(): Box[Int] { original = Box(1); widened: Box[Int] = original; widened }',
   ]) {
     fs.writeFileSync(artifact, compile(text)); fs.unlinkSync(input);
     run('./panack-vm', ['run', artifact]);
@@ -54,9 +57,7 @@ try {
     source.replace('identity(factory[T](text))', 'identity[T](factory[T](text))'),
     source.replace('pure main()', 'pure main[T]()'),
     source.replace('pure factory[T]', 'factory[T]'),
-    'record Box[T] { value: T }\npure main(): Box[Int] { original = Box(1); original }',
-    'record Box[T] { value: T }\npure use(x: Box[Int]): Box[Int] { x }\npure main(): Box[Int] { original = Box(1); use(original) }',
-    'record Box[T] { value: T }\npure main(): Box[Int] { original = Box(1); widened: Box[Int] = original; widened }',
+    'record Box[T] { value: T }\npure main(): Box[Nat] { original: Box[Int] = {value:1}; original }',
   ]) {
     fs.writeFileSync(input, invalid);
     assert.match(run('./panack-vm', ['run', writer, input], 4), /typed|unsupported/);

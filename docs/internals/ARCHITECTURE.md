@@ -297,6 +297,13 @@ structural local identities determine emitted names. `typed_constants.panack`
 checks literal encoding bounds. Generic and non-generic source share the same
 restricted lowering path. Ordinary v9 emission and the Panackelty decoder remain
 unchanged; full typed execution and worker admission are pending.
+Typed conversion sites carry source and target expressions resolved in that same
+frame environment. The verifier rejects statically incompatible relations; runtime
+checks actual identity and remaining parameter-dependent compatibility. Same-record
+immutable widening materialises target records and nested member views, retains
+unchanged scalars and leaves source aliases intact. Depth, work and schema quotas
+bound the operation, with partial-value rollback. Collection, variant and mutable
+conversions remain outside this profile.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

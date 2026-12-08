@@ -1925,7 +1925,106 @@ static void nominal_member_aggregate_work(void) {
   vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void conversion_limits(void) {
+  uint32_t binder = 1, args[] = {0, 1, 2};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Pair", 0, 0, 2};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_PARAMETER, 0, 0, 0, 0},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 1}
+  };
+  VMSchemaField fields[] = {{"first", 2}, {"second", 2}};
+  VMSchemaInput input = {&record, 1, types, 6, args, 3, fields, 2, &binder, 1};
+  size_t exact = 0;
+  for (size_t pass = 0; pass < 2; pass++) {
+    VMSchemaBudget *budget = vm_schema_budget_create(pass ? exact : SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+    VMSchemaHandle *from = NULL, *to = NULL;
+    assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &from) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &to) == SCHEMA_OK);
+    Value *number = value_size(1), *value = NULL, *out = NULL; assert(number);
+    Value *members[] = {number, number};
+    assert(vm_schema_record_create(from, members, 2, &value) == SCHEMA_OK);
+    exact = vm_schema_budget_used(budget);
+    assert(vm_schema_convert(from, to, value, &out) == (pass ? SCHEMA_LIMIT : SCHEMA_OK));
+    if (pass) assert(!out); else { assert(out && out != value); release(out); out = NULL; }
+    assert(vm_schema_budget_used(budget) == exact && value->refs == 1 && number->refs == 3);
+    vm_schema_budget_close(budget);
+    assert(vm_schema_convert(from, from, value, &out) == SCHEMA_CLOSED && !out);
+    release(value); release(number); vm_schema_handle_release(from); vm_schema_handle_release(to);
+    vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  }
+  /* A small aliased DAG has exponentially many logical field visits. Partial
+   * converted records must be discarded when the shared work allowance ends. */
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  VMSchemaHandle *from = NULL, *to = NULL;
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &from) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &to) == SCHEMA_OK);
+  Value *value = value_size(1), *out = NULL; assert(value);
+  for (size_t i = 0; i < 14; i++) {
+    VMSchemaHandle *next_from = NULL, *next_to = NULL;
+    assert(vm_schema_resolve(owner, 5, 0, &from, 1, &next_from) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 5, 0, &to, 1, &next_to) == SCHEMA_OK);
+    Value *members[] = {value, value}, *next = NULL;
+    assert(vm_schema_record_create(next_from, members, 2, &next) == SCHEMA_OK);
+    release(value); value = next;
+    vm_schema_handle_release(from); vm_schema_handle_release(to); from = next_from; to = next_to;
+  }
+  size_t before = vm_schema_budget_used(budget);
+  assert(vm_schema_convert(from, to, value, &out) == SCHEMA_LIMIT && !out);
+  assert(vm_schema_budget_used(budget) == before && value->refs == 1);
+  release(value); vm_schema_handle_release(from); vm_schema_handle_release(to); vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void conversion_stored_depth(void) {
+  enum { N = 32, END = 2 + N * 3 };
+  VMSchemaRecord records[N]; VMSchemaField fields[N]; VMSchemaType types[END + 1];
+  uint32_t binders[N], args[N * 2 + 1]; char names[N][12];
+  types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+  types[1] = (VMSchemaType){SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0};
+  for (size_t i = 0; i < N; i++) {
+    snprintf(names[i], sizeof(names[i]), "R%zu", i); binders[i] = 1;
+    records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "m", names[i], (uint32_t)i, (uint32_t)i, 1};
+    uint32_t p = 2 + (uint32_t)i * 3;
+    types[p] = (VMSchemaType){SCHEMA_PARAMETER, 0, (uint32_t)i, 0, 0};
+    types[p+1] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)(i+1 == N ? i : i+1), VM_SCHEMA_CLOSED, (uint32_t)i*2, 1};
+    types[p+2] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)i, VM_SCHEMA_CLOSED, (uint32_t)i*2+1, 1};
+    args[2*i] = p; args[2*i+1] = 0;
+    fields[i] = (VMSchemaField){"value", i+1 == N ? p : p+1};
+  }
+  args[N*2] = 1; types[END] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, N*2, 1};
+  VMSchemaInput input = {records,N,types,END+1,args,N*2+1,fields,N,binders,N};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget); VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget,&input,&status); assert(owner);
+  Value *value = value_size(1), *out = NULL; assert(value);
+  for (size_t i = N; i-- > 0;) {
+    VMSchemaHandle *type = NULL; Value *next = NULL;
+    assert(vm_schema_resolve(owner, (uint32_t)(4+i*3), VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+    assert(vm_schema_record_create(type, &value, 1, &next) == SCHEMA_OK);
+    vm_schema_handle_release(type); release(value); value = next;
+  }
+  VMSchemaHandle *target = NULL, *child = NULL;
+  assert(vm_schema_resolve(owner, END, VM_SCHEMA_CLOSED, NULL, 0, &target) == SCHEMA_OK);
+  assert(vm_schema_record_field(target, 0, &child) == SCHEMA_OK);
+  size_t before = vm_schema_budget_used(budget);
+  Value *inner = value->as.named.values[0];
+  assert(vm_schema_convert(inner->schema_type, child, inner, &out) == SCHEMA_OK); release(out); out = NULL;
+  assert(vm_schema_convert(value->schema_type, target, value, &out) == SCHEMA_LIMIT && !out);
+  assert(vm_schema_budget_used(budget) == before && value->refs == 1 && inner->refs == 1);
+  release(value); vm_schema_handle_release(target); vm_schema_handle_release(child); vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  conversion_limits();
+  conversion_stored_depth();
   nominal_member_aggregate_work();
   nominal_member_values();
   structural_depth_contracts();

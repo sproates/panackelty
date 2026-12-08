@@ -23,6 +23,7 @@ typedef struct {
     uint32_t target;
     char *name, *name2;
     size_t count;
+    /* TYPED_CONVERT uses target/count for source/target schema expressions. */
     union {
         char **items;
         uint32_t *type_arguments; /* OP_TYPED_CALL only; count bounded by 64. */
@@ -95,6 +96,7 @@ typedef enum {
     OP_AWAIT_VALUE = 23,
     OP_TYPED_RECORD = 24,
     OP_TYPED_CALL = 25,
+    OP_TYPED_CONVERT = 26,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

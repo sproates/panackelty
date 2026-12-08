@@ -11,6 +11,68 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void conversion_contracts(Program *program, const uint8_t *bytes, size_t length)
+{
+    VM vm = {.program = program};
+    Value *root = execute(&vm, program_function(program, "main"), NULL);
+    assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 4);
+    Value *original = root->as.named.values[0], *converted = root->as.named.values[1];
+    Value *phantom = root->as.named.values[2], *widened = root->as.named.values[3];
+    assert(original != converted && phantom != widened);
+    assert(value_equal(original, converted) == VALUE_EQUAL && value_equal(phantom, widened) == VALUE_EQUAL);
+    bool same = true;
+    assert(vm_schema_handle_equal(original->schema_type, converted->schema_type, &same) == SCHEMA_OK && !same);
+    assert(vm_schema_handle_equal(phantom->schema_type, widened->schema_type, &same) == SCHEMA_OK && !same);
+    Value *old_child = original->as.named.values[0], *new_child = converted->as.named.values[0];
+    assert(old_child != new_child && old_child->schema_type && new_child->schema_type);
+    Value *number = old_child->as.named.values[0];
+    assert(number->kind == V_NAT && new_child->as.named.values[0] == number);
+    assert(phantom->as.named.values[0] == widened->as.named.values[0]);
+    Value *out = NULL;
+    assert(vm_schema_convert(converted->schema_type, original->schema_type, converted, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_convert(original->schema_type, converted->schema_type, converted, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_convert(original->schema_type, original->schema_type, original, &out) == SCHEMA_OK && out == original);
+    release(out); out = NULL;
+    Value *raw = named_value(V_RECORD, original->as.named.name, original->as.named.names, original->as.named.values, 1);
+    assert(raw && vm_schema_convert(original->schema_type, converted->schema_type, raw, &out) == SCHEMA_INVALID && !out);
+    release(raw);
+    Program other = {0}; const char *error = NULL;
+    assert(decode(bytes, length, &other, &error) && verify(&other, &error));
+    VM other_vm = {.program = &other};
+    Value *foreign = execute(&other_vm, program_function(&other, "main"), NULL); assert(foreign);
+    assert(vm_schema_convert(original->schema_type, foreign->as.named.values[1]->schema_type, original, &out) == SCHEMA_INVALID && !out);
+    release(foreign); free_program(&other);
+    Value *integer = value_big(V_INT, &number->as.integer), *int_child = NULL, *int_outer = NULL;
+    assert(integer && vm_schema_record_create(new_child->schema_type, &integer, 1, &int_child) == SCHEMA_OK);
+    assert(vm_schema_record_create(converted->schema_type, &int_child, 1, &int_outer) == SCHEMA_OK);
+    assert(value_equal(converted, int_outer) != VALUE_EQUAL);
+    /* Records retain the established uncached lookup path; numeric fields retain
+     * their cached hash domain, including Nat/Int representation distinctions. */
+    for (size_t numeric = 0; numeric < 2; numeric++) {
+        Value *keys[64], *items[128]; keys[0] = numeric ? number : original;
+        Value *key = numeric ? new_child->as.named.values[0] : converted;
+        for (size_t i = 1; i < 64; i++) { keys[i] = value_size(i + 2); assert(keys[i]); }
+        for (size_t i = 0; i < 64; i++) { items[2*i] = keys[i]; items[2*i+1] = number; }
+        Value *map = value_sequence(V_MAP, items, 128), *set = value_sequence(V_SET, keys, 64);
+        assert(map && set && !map->as.sequence.index && !set->as.sequence.index);
+        for (size_t i = 0; i < 9; i++)
+            assert(value_collection_find(map, key) == 0 && value_collection_find(set, key) == 0);
+        assert(!!map->as.sequence.index == !!numeric && !!set->as.sequence.index == !!numeric);
+        if (numeric) assert(value_collection_find(map, integer) == SIZE_MAX && value_collection_find(set, integer) == SIZE_MAX);
+        release(map); release(set);
+        for (size_t i = 1; i < 64; i++) release(keys[i]);
+    }
+    release(integer); release(int_child); release(int_outer);
+    Buffer before = {0}, after = {0};
+    assert(render(&before, original, false) && render(&after, converted, false));
+    assert(before.length == after.length && !memcmp(before.data, after.data, before.length));
+    free(before.data); free(after.data);
+    retain(new_child); free_program(program); release(root);
+    assert(new_child->schema_type && new_child->as.named.values[0]->kind == V_NAT);
+    release(new_child);
+    puts("typed conversions: aliases, nested identity, numeric representation, lookup and lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
     /* An incomplete typed marker must not fall through to legacy native entry. */
@@ -35,7 +97,7 @@ int main(int argc, char **argv)
     plain_main.ins = raw_call;
     assert(!execute(&incomplete_vm, &plain_main, NULL));
     assert(incomplete_vm.error && strstr(incomplete_vm.error, "typed call environment"));
-    assert(argc == 2);
+    assert(argc == 2 || argc == 3);
     FILE *file = fopen(argv[1], "rb"); assert(file);
     assert(!fseek(file, 0, SEEK_END)); long size = ftell(file); assert(size > 0 && size < MAX_ARTIFACT);
     rewind(file); uint8_t *bytes = malloc((size_t)size); assert(bytes);
@@ -43,6 +105,7 @@ int main(int argc, char **argv)
     Program program = {0}; const char *error = NULL;
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
+    if (argc == 3) { conversion_contracts(&program, bytes, (size_t)size); free(bytes); return 0; }
     program.verified_typed = false;
     VM denied = {.program = &program};
     assert(!execute(&denied, program_function(&program, "main"), NULL) && denied.error);

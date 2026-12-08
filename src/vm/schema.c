@@ -770,15 +770,9 @@ VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *
     return runtime_check_work(type, value, matches, &work);
 }
 
-VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
-                                     size_t count, Value **out)
+static VMSchemaStatus record_value(VMSchemaHandle *type, Value *const *fields,
+                                   size_t count, Value **out)
 {
-    if (!out) return SCHEMA_INVALID;
-    *out = NULL;
-    bool matches = false;
-    VMSchemaStatus status = vm_schema_record_fields_check(type, fields, count, &matches);
-    if (status != SCHEMA_OK) return status;
-    if (!matches) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (sizeof(Value) > budget->limit - budget->used) return SCHEMA_LIMIT;
     if (!vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
@@ -791,6 +785,82 @@ VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *field
     value->schema_type = type;
     *out = value;
     return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
+                                     size_t count, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    bool matches = false;
+    VMSchemaStatus status = vm_schema_record_fields_check(type, fields, count, &matches);
+    if (status != SCHEMA_OK) return status;
+    return matches ? record_value(type, fields, count, out) : SCHEMA_INVALID;
+}
+
+static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSchemaHandle *target,
+                                       size_t depth, size_t *work)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || *work >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+    (*work)++;
+    if (!source || !target || source->owner != target->owner || source->kind != target->kind)
+        return SCHEMA_INVALID;
+    if (source->kind == SCHEMA_CORE)
+        return source->target == target->target || (source->target == SCHEMA_NAT && target->target == SCHEMA_INT)
+            ? SCHEMA_OK : SCHEMA_INVALID;
+    if (source->kind != SCHEMA_NOMINAL || source->target != target->target ||
+        source->count != target->count || vm_schema_enum(source->owner, source->target)) return SCHEMA_INVALID;
+    for (size_t i = 0; i < source->count; i++) {
+        VMSchemaStatus status = conversion_types(source->arguments[i], target->arguments[i], depth + 1, work);
+        if (status != SCHEMA_OK) return status;
+    }
+    return SCHEMA_OK;
+}
+
+static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *target,
+                                    const Value *value, Value **out, size_t depth, size_t *work)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || *work >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+    (*work)++;
+    bool matches = false;
+    VMSchemaStatus status = runtime_check_work(source, value, &matches, work);
+    if (status != SCHEMA_OK || !matches) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
+    status = conversion_types(source, target, 0, work);
+    if (status != SCHEMA_OK) return status;
+    bool equal = false;
+    status = handle_equal_work(source, target, &equal, work, VM_SCHEMA_MAX_VALUE_WORK);
+    if (status != SCHEMA_OK) return status;
+    if (equal || source->kind == SCHEMA_CORE) {
+        *out = retain((Value *)value); /* Nat stays Nat even through an Int contract. */
+        return SCHEMA_OK;
+    }
+    const VMSchemaRecord *record = vm_schema_record(source->owner, source->target);
+    if (value->as.named.count != record->field_count) return SCHEMA_INVALID;
+    Value *fields[VM_SCHEMA_MAX_ARITY] = {0};
+    for (size_t i = 0; i < record->field_count; i++) {
+        VMSchemaHandle *from = NULL, *to = NULL;
+        status = vm_schema_record_field(source, i, &from);
+        if (status == SCHEMA_OK) status = vm_schema_record_field(target, i, &to);
+        if (status == SCHEMA_OK)
+            status = convert_value(from, to, value->as.named.values[i], &fields[i], depth + 1, work);
+        vm_schema_handle_release(from); vm_schema_handle_release(to);
+        if (status != SCHEMA_OK) break;
+    }
+    /* Every converted field has already been checked against its target. */
+    if (status == SCHEMA_OK) status = record_value(target, fields, record->field_count, out);
+    for (size_t i = 0; i < record->field_count; i++) release(fields[i]);
+    return status;
+}
+
+VMSchemaStatus vm_schema_convert(VMSchemaHandle *source, VMSchemaHandle *target,
+                                 const Value *value, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!source || !target || !value) return SCHEMA_INVALID;
+    if (source->owner->budget->closed || target->owner->budget->closed) return SCHEMA_CLOSED;
+    size_t work = 0;
+    return convert_value(source, target, value, out, 0, &work);
 }
 
 void vm_schema_value_release(VMSchemaHandle *type)

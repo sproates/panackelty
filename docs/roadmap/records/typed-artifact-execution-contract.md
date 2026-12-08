@@ -27,10 +27,16 @@ arguments, synchronous/resumable passage and allocation cleanup. The source writ
 now uses checked signatures and bodies for generic and non-generic programs,
 preserving inferred/explicit arguments and lexical local identities. Source tests
 cover contextual record literals, generic forwarding, nested stored records,
-explicit returns, 64 generic parameters and the 32-level type boundary. Implicit
-nominal widening still rejects; core Nat-to-Int compatibility preserves its value.
+explicit returns, 64 generic parameters and the 32-level type boundary. Opcode 26
+now connects compatible immutable nominal widening at locals, arguments, stored
+fields and returns. Source identities remain intact; target records contain
+recursively converted nominal children, and Nat-to-Int keeps the original numeric
+representation. Work/depth/quota failures roll back partial conversions. Independent
+vectors cover static verifier rejection and actual-value checks; native tests cover
+aliases, lookup, lifetime and resource boundaries. Broader collection, variant,
+guarded and mutable conversion rules remain unimplemented.
 The profile excludes async, indirect/builtin calls, collections,
-variants, guards and conversions. It is one executable subset of the broader
+variants, guards and their conversions. It is one executable subset of the broader
 contract below. Ordinary compiler output and the Panackelty artifact decoder remain
 v9; the coordinated default-writer/bootstrap transition is still pending. Earlier
 section-level checkpoints below retain their historical development limitations.

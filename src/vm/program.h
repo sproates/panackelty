@@ -23,7 +23,10 @@ typedef struct {
     uint32_t target;
     char *name, *name2;
     size_t count;
-    char **items;
+    union {
+        char **items;
+        uint32_t *type_arguments; /* OP_TYPED_CALL only; count bounded by 64. */
+    };
     Constant constant;
     /* Derived by verification, never serialized. The opcode selects the member. */
     union {
@@ -91,6 +94,7 @@ typedef enum {
     OP_AWAIT_CALL = 22,
     OP_AWAIT_VALUE = 23,
     OP_TYPED_RECORD = 24,
+    OP_TYPED_CALL = 25,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

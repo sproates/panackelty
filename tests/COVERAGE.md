@@ -2997,4 +2997,13 @@ a separately loaded universe, verifies retained child identity after Program
 teardown, and rejects every truncated artifact prefix. Independent contract-byte
 mutations exercise wrong argument/return contracts; an allocation sweep covers
 loading, verification, construction, calls and escaped-value cleanup. This is the
-restricted non-generic record profile, not full typed transport acceptance.
+source writer's restricted non-generic record profile, not full typed transport acceptance.
+
+The same target runs independent v10 generic-call vectors. A factory constructs
+a phantom-generic record through a forwarding function, then a two-parameter
+generic identity function accepts the nested nominal type. Tests cover exact hidden
+arity, caller/declaration binder scope, wrong phantom results and stored members,
+missing native-entry environments, ordinary-call exclusion, v9 rejection and
+one-instruction resumable execution. Every truncated prefix and every allocation
+failure is exercised through the native probes. This establishes native generic
+execution, not generic source emission or the default-writer/bootstrap transition.

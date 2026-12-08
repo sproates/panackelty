@@ -200,8 +200,9 @@ bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value);
 VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
                                          const Value *value, bool *matches);
 /* Check ordered construction inputs against a record/variant's member contracts.
- * Exact arity is required. Only core/collection member schemas are supported;
- * nominal members reject until typed value identity exists. Temporary resolved
+ * Exact arity is required. Core/collection members and directly stored checked
+ * records are supported; nominal types inside collections remain unsupported.
+ * Ordinary records cannot acquire identity through this check. Temporary resolved
  * schemas share the owner's quota and are released on every path; a closed
  * budget rejects even empty inputs. One traversal-work limit covers all members.
  * Values are borrowed, never retagged. Success grants no nominal authority and

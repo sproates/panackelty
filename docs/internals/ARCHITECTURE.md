@@ -283,6 +283,17 @@ typed IR and writes canonical version-9 artifacts using only portable byte
 buffer operations. Complete artifacts are compared byte-for-byte with the
 bootstrap serializer.
 
+The development-only `src/bytecode/typed_codec.panack` writer emits an opt-in v10
+record profile. Its native decoder owns schema metadata independently of Program
+lifetime, and typed records retain closed schema handles. The native VM also
+supports generic record construction and direct calls with hidden type arguments:
+opcode operands refer to caller-scoped schema expressions, which resolve into a
+separate callee environment rather than ordinary source values. Actual arguments,
+constructed fields and returned values are checked against those instantiated
+contracts. Ordinary v9 emission and the Panackelty decoder remain unchanged;
+generic source emission, full typed execution and worker admission are pending.
+See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
+
 The matching loader in `src/bytecode/decoder.panack` bounds every read before
 access, validates UTF-8 and canonical numeric forms without relying on host
 exceptions, rejects trailing data, then verifies entry points, signatures,

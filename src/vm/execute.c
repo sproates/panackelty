@@ -329,12 +329,13 @@ static bool frame_push_raw(VMExecution *execution, Function *function, Value **a
     return true;
 }
 
-static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
+static bool frame_push_typed(VMExecution *execution, Function *function, Value **arguments,
+                             VMSchemaHandle *const *types, size_t type_count)
 {
     Program *program = execution->vm->program;
-    if (!program || (!program->schema_owner && !program->typed_version && !program->verified_typed))
+    if (!type_count && (!program || (!program->schema_owner && !program->typed_version && !program->verified_typed)))
         return frame_push_raw(execution, function, arguments, NULL);
-    if (program->typed_version != 10 || !program->schema_owner || !program->verified_typed ||
+    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed ||
         !function || (function->param_count && !arguments)) {
         execution->vm->error = "VM trap: typed artifact execution is not implemented";
         return false;
@@ -343,7 +344,7 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
     while (index < program->count && &program->functions[index] != function) index++;
     VMSchemaCall *call = NULL;
     VMSchemaStatus status = index == program->count ? SCHEMA_INVALID :
-        vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call);
+        vm_schema_call_create(program->schema_owner, (uint32_t)index, types, type_count, &call);
     if (status != SCHEMA_OK) {
         execution->vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
         return false;
@@ -359,6 +360,11 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
     bool result = frame_push_raw(execution, function, arguments, call);
     vm_schema_call_release(call);
     return result;
+}
+
+static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
+{
+    return frame_push_typed(execution, function, arguments, NULL, 0);
 }
 
 /* A generated closure body receives captures before its explicit parameters.
@@ -1395,7 +1401,14 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             vm->error = "VM trap: enum match was not exhaustive";
             break;
         case OP_AWAIT_CALL:
+        case OP_TYPED_CALL:
         case OP_CALL: {
+            if (instruction->op == OP_TYPED_CALL &&
+                (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
+                 vm->program->typed_version != 10)) {
+                vm->error = "VM trap: invalid typed call environment";
+                break;
+            }
             bool called_function = false;
             /* Every used slot is filled below before invocation or cleanup.
              * Callees retain values needed after this temporary array is released. */
@@ -1420,7 +1433,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
-            if ((!built && !called) ||
+            if ((instruction->op == OP_TYPED_CALL && built) || (!built && !called) ||
                 instruction->arity != (built ? built->arity : called->param_count) ||
                 !verify_call_edge(function, called, built && built->pure,
                                   builtin_is_async(built), builtin_is_local_state(built),
@@ -1428,6 +1441,15 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
                 v = execution_builtin(execution, built, args, &called_function);
+            } else if (instruction->op == OP_TYPED_CALL) {
+                VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
+                VMSchemaStatus status = frame->schema_call && instruction->count <= VM_SCHEMA_MAX_ARITY &&
+                    (!instruction->count || instruction->type_arguments) ? SCHEMA_OK : SCHEMA_INVALID;
+                for (size_t i = 0; status == SCHEMA_OK && i < instruction->count; i++)
+                    status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &types[i]);
+                if (status == SCHEMA_OK) frame_push_typed(execution, called, args, types, instruction->count);
+                else vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
+                for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
             } else {
                 frame_push(execution, called, args);
             }

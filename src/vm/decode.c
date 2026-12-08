@@ -492,6 +492,23 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         return false;
     }
     switch (in->op) {
+    case OP_TYPED_CALL: {
+        uint8_t generics;
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        if (!in->name || !u8(r, &in->arity) || !u8(r, &generics)) return false;
+        if (generics > VM_SCHEMA_MAX_ARITY || in->arity > VM_SCHEMA_MAX_ARITY) {
+            fail(r, "typed call arity exceeds limit"); return false;
+        }
+        in->count = generics;
+        if (generics) {
+            in->type_arguments = calloc(generics, sizeof(uint32_t));
+            if (!in->type_arguments) { fail(r, "native VM out of memory"); return false; }
+        }
+        for (size_t i = 0; i < generics; i++)
+            if (!u32(r, &in->type_arguments[i])) return false;
+        return true;
+    }
     case OP_TYPED_RECORD:
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         if (!u32(r, &in->target) || !u16(r, &count)) return false;

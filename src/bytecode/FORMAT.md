@@ -354,10 +354,31 @@ an ordinary immutable record with an internal retained type handle. The record
 header is charged to the schema budget; copied record names and payload storage
 remain ordinary value allocations, not queue snapshot accounting.
 
-The initial profile supports non-generic record and core contracts, non-async
-functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL, RETURN
-and TYPED_RECORD. Every function must have exactly one matching contract at its
-executable index and a zero-arity binder. Ordinary record/variant construction,
+Opcode 25 is `TYPED_CALL`: a function name in the usual u16-length encoding,
+u8 ordinary argument count, u8 hidden type-argument count, then that many u32
+type-expression indexes. Both counts are at most 64. Hidden arguments are resolved
+in the caller's schema environment and passed separately from source values into
+the callee's environment. The verifier checks exact generic arity and caller binder
+scope, including nested type expressions. Ordinary CALL can target only a
+non-generic function. Native entry without a hidden environment cannot enter a
+generic function, and main must be non-generic.
+
+Each decoded typed call owns at most 256 bytes of type-expression indexes; these
+share the existing instruction operand union, so ordinary instruction storage does
+not grow. Resolution temporarily owns at most 64 handles, charged to the artifact
+schema budget and released after callee admission or failure. Binder-scope checks
+use at most 32 recursive levels and 65,536 expression visits per instruction.
+The runtime costs of generic resolution still require measurement as part of final
+typed-transport performance acceptance; this checkpoint claims correctness, not a
+completed performance assessment.
+
+The native profile supports generic record and core contracts, non-async
+functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
+TYPED_CALL, RETURN and TYPED_RECORD. Every function must have exactly one matching
+contract at its executable index. Constructor types resolve in the current frame's
+environment; phantom arguments remain part of nominal identity. The standalone
+source writer still emits only the non-generic subset: checked-body emission of
+generic calls is pending. Ordinary record/variant construction,
 builtin calls, indirect calls, async instructions, collections, conversions and
 other opcodes reject during verification. All frame-entry routes require verified
 typed eligibility and matching actual arguments. Results are checked before return.
@@ -370,4 +391,4 @@ use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
 does not yet certify guards, generic conversions, mutable State, callback bridges,
 worker binding or composite queue admission. Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcode 24.
+and execution semantics; a v9 artifact cannot contain opcodes 24 or 25.

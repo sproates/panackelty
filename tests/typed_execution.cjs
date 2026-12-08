@@ -92,7 +92,7 @@ try {
   // Literal Str data may contain NUL; only executable names forbid it.
   const nulLiteral = Buffer.from(bytes); nulLiteral[nulLiteral.indexOf(Buffer.from('hello')) + 1] = 0;
   fs.writeFileSync(artifact, nulLiteral); run('./panack-vm', ['run', artifact]);
-  // Unused declaration metadata is still subject to the monomorphic profile.
+  // Unused declaration metadata is still subject to schema arity bounds.
   let table = sections[0].start + 20;
   const records = bytes.readUInt32BE(sections[0].start);
   for (let i = 0; i < records; i++) {
@@ -106,8 +106,8 @@ try {
   for (let i = 0; i < fieldCount; i++) table += 2 + bytes.readUInt16BE(table) + 4;
   rejectChanged(b => {
     b[typeTable + 14 * 17] = 0; b.writeUInt32BE(5, typeTable + 14 * 17 + 1);
-    b.writeUInt32BE(1, table + 2 * 4);
-  }, /unsupported typed execution profile/);
+    b.writeUInt32BE(65, table + 2 * 4);
+  }, /schema/);
   for (const name of executableNames) {
     const prefix = Buffer.from(bytes.subarray(0, name.at + 2)); prefix.writeUInt16BE(name.length + 2, name.at);
     rejectBytes(Buffer.concat([prefix, bytes.subarray(name.at + 2, name.at + 2 + name.length),

@@ -39,7 +39,7 @@ static bool infer_local_effects(Program *program)
         Function *function = &program->functions[i];
         if (function->pure || function->is_async) continue;
         for (size_t j = 0; j < function->ins_count; j++) {
-            if (function->ins[j].op == OP_CALL) {
+            if (function->ins[j].op == OP_CALL || function->ins[j].op == OP_TYPED_CALL) {
                 if (calls == SIZE_MAX / sizeof(EffectEdge)) return false;
                 calls++;
             }
@@ -66,7 +66,7 @@ static bool infer_local_effects(Program *program)
             if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
                 instruction->op == OP_AWAIT_CALL) {
                 node->blocked = true;
-            } else if (instruction->op == OP_CALL) {
+            } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL) {
                 const Builtin *entry = builtin(instruction->name);
                 if (entry) {
                     bool local = builtin_is_local_state(entry);
@@ -199,37 +199,77 @@ bool verify_schema_functions(const Program *p, const char **error)
     }
 }
 
+static bool typed_expression_in_scope(const VMSchemaOwner *owner, uint32_t expression,
+                                      uint32_t binder, size_t depth, size_t *work)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || (*work)++ >= VM_SCHEMA_MAX_COMPARE_WORK) return false;
+    const VMSchemaType *type = vm_schema_type(owner, expression);
+    if (!type) return false;
+    if (type->kind == SCHEMA_PARAMETER) return type->binder == binder;
+    for (size_t i = 0; i < type->argument_count; i++) {
+        uint32_t child;
+        if (!vm_schema_argument(owner, type->argument_start + i, &child) ||
+            !typed_expression_in_scope(owner, child, binder, depth + 1, work)) return false;
+    }
+    return true;
+}
+
 static bool verify_typed_profile(const Program *p, const char **error)
 {
     if (p->typed_version != 10 || !p->schema_owner) goto invalid;
+    /* Use a private ordered view for call lookup; publish no derived state yet. */
+    for (size_t i = 0; i < p->count; i++)
+        if (!p->functions[i].name ||
+            (i && strcmp(p->functions[i - 1].name, p->functions[i].name) >= 0)) goto invalid;
+    Program ordered = *p;
+    ordered.verified_function_order = true;
     for (size_t i = 0;; i++) {
         const VMSchemaRecord *record = vm_schema_record(p->schema_owner, i);
         if (!record) break;
         uint32_t arity;
         if (vm_schema_enum(p->schema_owner, (uint32_t)i) ||
-            !vm_schema_binder(p->schema_owner, record->binder, &arity) || arity) goto invalid;
+            !vm_schema_binder(p->schema_owner, record->binder, &arity)) goto invalid;
     }
     for (size_t i = 0;; i++) {
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
-        if (type->kind == SCHEMA_CORE) continue;
-        if (type->kind != SCHEMA_NOMINAL || type->argument_count ||
+        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER) continue;
+        if (type->kind != SCHEMA_NOMINAL ||
             vm_schema_enum(p->schema_owner, type->target)) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {
         const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
         uint32_t arity;
         if (!contract || contract->function != i || p->functions[i].is_async ||
-            !vm_schema_binder(p->schema_owner, contract->binder, &arity) || arity) goto invalid;
+            !vm_schema_binder(p->schema_owner, contract->binder, &arity) ||
+            (!strcmp(p->functions[i].name, "main") && arity)) goto invalid;
         for (size_t j = 0; j < p->functions[i].ins_count; j++) {
             const Instruction *in = &p->functions[i].ins[j];
             switch (in->op) {
             case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
             case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
-            case OP_CALL: if (builtin(in->name)) goto invalid; break;
+            case OP_TYPED_CALL:
+            case OP_CALL: {
+                if (!in->name || builtin(in->name)) goto invalid;
+                Function *target = program_function(&ordered, in->name);
+                const VMSchemaFunction *callee = target ? vm_schema_function(p->schema_owner,
+                    (size_t)(target - p->functions)) : NULL;
+                uint32_t generics;
+                if (!callee || !vm_schema_binder(p->schema_owner, callee->binder, &generics) ||
+                    generics != (in->op == OP_TYPED_CALL ? in->count : 0) ||
+                    (in->op == OP_TYPED_CALL && in->count && !in->type_arguments)) goto invalid;
+                size_t work = 0;
+                if (in->op == OP_TYPED_CALL)
+                    for (size_t k = 0; k < in->count; k++)
+                        if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k],
+                                                       contract->binder, 0, &work)) goto invalid;
+                break;
+            }
             case OP_TYPED_RECORD: {
                 const VMSchemaType *type = vm_schema_type(p->schema_owner, in->target);
-                if (!type || type->kind != SCHEMA_NOMINAL || type->argument_count ||
+                size_t work = 0;
+                if (!type || type->kind != SCHEMA_NOMINAL ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
                     vm_schema_enum(p->schema_owner, type->target)) goto invalid;
                 const VMSchemaRecord *record = vm_schema_record(p->schema_owner, type->target);
                 if (!record || in->count != record->field_count) goto invalid;
@@ -325,12 +365,13 @@ bool verify(Program *p, const char **error)
                 *error = "invalid jump target";
                 return false;
             }
-            if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 && instruction->op == OP_TYPED_RECORD)) ||
+            if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
+                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;
             }
-            if (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL) {
+            if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL || instruction->op == OP_AWAIT_CALL) {
                 const Builtin *b = builtin(instruction->name);
                 Function *called = b ? NULL : program_function(&ordered, instruction->name);
                 if (!b && !called) {

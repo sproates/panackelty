@@ -29,6 +29,12 @@ int main(int argc, char **argv)
     incomplete_vm.coverage = NULL; vm_coverage_destroy(coverage);
     incomplete.typed_version = 0; incomplete.verified_typed = true; incomplete_vm.error = NULL;
     assert(!execute(&incomplete_vm, &plain_main, NULL) && incomplete_vm.error);
+    /* Native execution APIs also refuse typed opcodes in an ordinary program. */
+    incomplete.verified_typed = false; incomplete_vm.error = NULL;
+    Instruction raw_call[] = {{.op = OP_TYPED_CALL, .name = "print", .arity = 0}, {.op = OP_RETURN}};
+    plain_main.ins = raw_call;
+    assert(!execute(&incomplete_vm, &plain_main, NULL));
+    assert(incomplete_vm.error && strstr(incomplete_vm.error, "typed call environment"));
     assert(argc == 2);
     FILE *file = fopen(argv[1], "rb"); assert(file);
     assert(!fseek(file, 0, SEEK_END)); long size = ftell(file); assert(size > 0 && size < MAX_ARTIFACT);
@@ -49,10 +55,32 @@ int main(int argc, char **argv)
     assert(inner->kind == V_RECORD && inner->schema_type);
     Value *text = inner->as.named.values[0];
     assert(text->kind == V_STR && text->as.bytes.length == 5 && !memcmp(text->as.bytes.data, "hello", 5));
+    Function *generic = program_function(&program, "factory");
+    if (generic) {
+        /* Source values cannot substitute for the internal generic environment. */
+        assert(!execute(&vm, generic, &text));
+        assert(vm.error && strstr(vm.error, "typed call environment")); vm.error = NULL;
+        VMSchemaHandle *wrong = NULL; bool equal = true;
+        assert(vm_schema_resolve(program.schema_owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &wrong) == SCHEMA_OK);
+        assert(vm_schema_handle_equal(inner->schema_type, wrong, &equal) == SCHEMA_OK && !equal);
+        vm_schema_handle_release(wrong);
+    }
     Value *pass = execute(&vm, program_function(&program, "pass"), &value);
     assert(pass == value); release(pass);
     Value *read = execute(&vm, program_function(&program, "read"), &value);
     assert(read == text); release(read);
+    VMExecution *run = vm_execution_create(&vm, program_function(&program, "main"), NULL, NULL, NULL, &error);
+    assert(run);
+    VMExecutionStatus state;
+    size_t steps = 0;
+    do { state = vm_execution_advance(run, 1); assert(++steps < 1000); } while (state == VM_YIELDED);
+    assert(state == VM_COMPLETED && value_equal(value, vm_execution_result(run)) == VALUE_EQUAL);
+    assert(vm_execution_destroy(run));
+    for (size_t budget = 1; budget < steps; budget++) {
+        run = vm_execution_create(&vm, program_function(&program, "main"), NULL, NULL, NULL, &error);
+        assert(run && vm_execution_advance(run, budget) == VM_YIELDED);
+        assert(vm_execution_destroy(run)); /* Drop live generic frames at every yield point. */
+    }
     /* Same spelling and data cannot forge nominal identity. */
     Value *raw = named_value(V_RECORD, value->as.named.name, value->as.named.names, value->as.named.values, 1);
     assert(raw);

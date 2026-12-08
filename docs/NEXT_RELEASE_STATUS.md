@@ -1,5 +1,15 @@
 # Next release status
 
+The native v10 record profile now executes direct generic calls with hidden schema
+environments, including forwarding parameters, checked generic construction,
+generic argument/return checking and phantom identity. Independent saved-artifact
+vectors exercise that path through synchronous and resumable execution, with
+allocation-failure cleanup. The standalone source writer still supports only
+non-generic programs; the next compiler step is checked-body emission preserving
+the generic information erased by ordinary v9 lowering. No default writer, seed,
+release or composite worker boundary has changed. Independent review remains
+pending following review-tool errors; this is a development checkpoint.
+
 GI#789 now has an opt-in end-to-end typed record execution profile on
 `feature/typed-worker-transport`. A Panackelty compiler writer emits v10 schema
 sections and checked constructors; the native decoder/verifier and VM execute
@@ -13,11 +23,11 @@ and writer-boundary issues. Corrections have regression coverage; the independen
 final recheck is pending because the review tool repeatedly returned an automated
 content-filter error. This checkpoint is unmerged.
 
-This initial profile is deliberately non-generic and excludes async/indirect/native
+The source-writer profile is deliberately non-generic and excludes async/indirect/native
 calls, collections, variants, guarded types, conversions and worker binding. Ordinary
 compiler output and the Panackelty bytecode decoder remain v9. The new profile is
 not the default toolchain transition, a completed composite transport delivery or a
-release. Generic execution, the full data whitelist, snapshot/accounting integration,
+release. Generic compiler emission, the full data whitelist, snapshot/accounting integration,
 sink acknowledgement and final bootstrap/full acceptance remain outstanding.
 
 Earlier implementation checkpoints below record the foundation leading to this

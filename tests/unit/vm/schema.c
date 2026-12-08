@@ -985,7 +985,219 @@ static void multiple_function_sections(void) {
   vm_schema_budget_release(budget);
 }
 
+static void call_rejected(VMSchemaOwner *owner, VMSchemaBudget *budget, uint32_t function,
+    VMSchemaHandle *const *arguments, size_t count, VMSchemaStatus expected) {
+  size_t before = vm_schema_budget_used(budget);
+  VMSchemaCall *call = (VMSchemaCall *)budget;
+  assert(vm_schema_call_create(owner, function, arguments, count, &call) == expected && !call);
+  assert(vm_schema_budget_used(budget) == before);
+}
+
+static void call_environments(void) {
+  FunctionFixture f;
+  function_fixture(&f);
+  f.functions[0].function = 7; f.functions[1].function = 257;
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  VMSchemaOwner *foreign = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(owner && foreign);
+  VMSchemaHandle *text = NULL, *foreign_text = NULL;
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+  assert(vm_schema_resolve(foreign, 2, VM_SCHEMA_CLOSED, NULL, 0, &foreign_text) == SCHEMA_OK);
+  VMSchemaHandle *arguments[] = {text};
+  VMSchemaCall *call = NULL, *plain = NULL;
+  assert(vm_schema_call_create(owner, 7, arguments, 1, &call) == SCHEMA_OK);
+  arguments[0] = NULL; /* The hidden environment owns its own references. */
+  assert(vm_schema_call_function(call)->function == 7);
+  assert(vm_schema_call_generic(call, 0) == text && !vm_schema_call_generic(call, 1));
+  assert(vm_schema_handle_target(vm_schema_call_parameter(call, 0)) == 0);
+  assert(!vm_schema_call_parameter(call, 1));
+  bool equal;
+  assert(vm_schema_handle_equal(vm_schema_call_parameter(call, 0), vm_schema_call_result(call),
+                                 &equal) == SCHEMA_OK && equal);
+  assert(vm_schema_call_create(owner, 257, NULL, 0, &plain) == SCHEMA_OK);
+  assert(!vm_schema_call_generic(plain, 0));
+  assert(vm_schema_handle_equal(vm_schema_call_parameter(call, 0), vm_schema_call_parameter(plain, 0),
+                                 &equal) == SCHEMA_OK && equal);
+  assert(vm_schema_handle_target(vm_schema_call_result(plain)) == SCHEMA_STR);
+  VMSchemaHandle *resolved = NULL;
+  assert(vm_schema_call_resolve(call, 1, &resolved) == SCHEMA_OK && resolved == text);
+  vm_schema_handle_release(resolved);
+  assert(vm_schema_call_resolve(call, 0, &resolved) == SCHEMA_INVALID && !resolved);
+  assert(vm_schema_call_resolve(call, UINT32_MAX, &resolved) == SCHEMA_INVALID && !resolved);
+  call_rejected(owner, budget, 0, &text, 1, SCHEMA_INVALID);
+  call_rejected(owner, budget, 8, &text, 1, SCHEMA_INVALID);
+  call_rejected(owner, budget, UINT32_MAX, &text, 1, SCHEMA_INVALID);
+  call_rejected(owner, budget, 7, NULL, 0, SCHEMA_INVALID);
+  call_rejected(owner, budget, 7, NULL, 1, SCHEMA_INVALID);
+  call_rejected(owner, budget, 7, arguments, 1, SCHEMA_INVALID);
+  call_rejected(owner, budget, 7, &text, SIZE_MAX, SCHEMA_INVALID);
+  call_rejected(owner, budget, 7, &foreign_text, 1, SCHEMA_INVALID);
+  call_rejected(owner, budget, 257, &text, 1, SCHEMA_INVALID);
+  assert(vm_schema_call_create(owner, 7, &text, 1, NULL) == SCHEMA_INVALID);
+  call_rejected(NULL, budget, 7, &text, 1, SCHEMA_INVALID);
+  assert(!vm_schema_call_retain(NULL) && !vm_schema_call_function(NULL));
+  assert(!vm_schema_call_generic(NULL, 0) && !vm_schema_call_parameter(NULL, 0));
+  assert(!vm_schema_call_result(NULL));
+  assert(vm_schema_call_resolve(NULL, 0, &resolved) == SCHEMA_INVALID && !resolved);
+  assert(vm_schema_call_resolve(call, 0, NULL) == SCHEMA_INVALID);
+  vm_schema_call_release(NULL);
+  /* Even an unused generic environment must be complete and from this owner.
+   * Exercise the maximum generic arity and repeated retained handles. */
+  function_fixture(&f);
+  f.binders[1] = VM_SCHEMA_MAX_ARITY;
+  f.functions[0].parameter_count = 0; f.functions[0].result = 2;
+  VMSchemaOwner *unused = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(unused);
+  VMSchemaHandle *unused_text = NULL;
+  assert(vm_schema_resolve(unused, 2, VM_SCHEMA_CLOSED, NULL, 0, &unused_text) == SCHEMA_OK);
+  VMSchemaHandle *many[VM_SCHEMA_MAX_ARITY];
+  for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) many[i] = unused_text;
+  VMSchemaCall *phantom = NULL;
+  assert(vm_schema_call_create(unused, 0, many, VM_SCHEMA_MAX_ARITY, &phantom) == SCHEMA_OK);
+  assert(vm_schema_call_generic(phantom, VM_SCHEMA_MAX_ARITY - 1) == unused_text);
+  assert(!vm_schema_call_parameter(phantom, 0));
+  call_rejected(unused, budget, 0, NULL, 0, SCHEMA_INVALID);
+  many[VM_SCHEMA_MAX_ARITY - 1] = foreign_text;
+  call_rejected(unused, budget, 0, many, VM_SCHEMA_MAX_ARITY, SCHEMA_INVALID);
+  vm_schema_call_release(phantom);
+  vm_schema_handle_release(unused_text); vm_schema_owner_release(unused);
+  vm_schema_owner_release(foreign); vm_schema_handle_release(foreign_text);
+  vm_schema_call_release(plain);
+  assert(vm_schema_call_retain(call));
+  vm_schema_call_release(call);
+  VMSchemaHandle *escaped = vm_schema_call_result(call);
+  assert(vm_schema_handle_retain(escaped));
+  vm_schema_handle_release(text);
+  arguments[0] = vm_schema_call_generic(call, 0);
+  Program program = {.schema_owner = owner};
+  free_program(&program);
+  vm_schema_budget_close(budget);
+  call_rejected(owner, budget, 7, arguments, 1, SCHEMA_CLOSED);
+  assert(vm_schema_call_resolve(call, 2, &resolved) == SCHEMA_CLOSED && !resolved);
+  vm_schema_budget_release(budget);
+  assert(vm_schema_call_function(call)->function == 7);
+  vm_schema_call_release(call);
+  assert(vm_schema_handle_target(vm_schema_handle_argument(escaped, 0)) == SCHEMA_STR);
+  vm_schema_handle_release(escaped);
+}
+
+static void call_environment_rollback(void) {
+  FunctionFixture f;
+  function_fixture(&f);
+  f.contracts.function_count = 1;
+  f.functions[0].parameter_count = 2;
+  f.parameters[0] = 2; f.parameters[1] = 3; /* Str then Box[T]. */
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(owner);
+  VMSchemaHandle *text = NULL, *deep = NULL;
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+  size_t initial = vm_schema_budget_used(budget);
+  VMSchemaCall *call = NULL;
+  assert(vm_schema_call_create(owner, 0, &text, 1, &call) == SCHEMA_OK);
+  size_t complete = vm_schema_budget_used(budget);
+  vm_schema_call_release(call);
+  assert(vm_schema_budget_used(budget) == initial);
+  assert(vm_schema_handle_retain(text)); deep = text;
+  for (size_t i = 1; i < VM_SCHEMA_MAX_DEPTH; i++) {
+    VMSchemaHandle *next = NULL;
+    assert(vm_schema_resolve(owner, 3, 1, &deep, 1, &next) == SCHEMA_OK);
+    vm_schema_handle_release(deep); deep = next;
+  }
+  /* The first parameter resolves before the nested second parameter hits depth. */
+  call_rejected(owner, budget, 0, &deep, 1, SCHEMA_LIMIT);
+  vm_schema_handle_release(deep);
+  vm_schema_handle_release(text); vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  for (size_t shortfall = 0; shortfall < 2; shortfall++) {
+    budget = vm_schema_budget_create(complete - shortfall);
+    assert(budget);
+    owner = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+    assert(owner);
+    assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+    if (shortfall) call_rejected(owner, budget, 0, &text, 1, SCHEMA_LIMIT);
+    else {
+      assert(vm_schema_call_create(owner, 0, &text, 1, &call) == SCHEMA_OK);
+      assert(vm_schema_budget_used(budget) == complete);
+      vm_schema_call_release(call);
+    }
+    assert(vm_schema_budget_used(budget) == initial);
+    vm_schema_handle_release(text); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  }
+}
+
+static void distinct_call_arguments_and_charge(void) {
+  FunctionFixture f;
+  function_fixture(&f);
+  f.binders[1] = 2;
+  f.types[4] = (VMSchemaType){SCHEMA_PARAMETER, 1, 1, 0, 0};
+  f.contracts.function_count = 1;
+  f.functions[0].parameter_count = 2; f.functions[0].result = 4;
+  f.parameters[0] = 4; f.parameters[1] = 1; /* (U, T) -> U. */
+  size_t initial = 0, complete = 0;
+  for (size_t pass = 0; pass < 4; pass++) {
+    size_t limit = pass == 0 ? SIZE_MAX : pass == 1 ? initial : pass == 2 ? complete - 1 : complete;
+    VMSchemaBudget *budget = vm_schema_budget_create(limit);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+    assert(owner);
+    VMSchemaHandle *text = NULL, *box = NULL;
+    assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+    VMSchemaHandle *arguments[] = {text, text};
+    assert(vm_schema_resolve(owner, 3, 1, arguments, 2, &box) == SCHEMA_OK);
+    arguments[1] = box;
+    size_t before = vm_schema_budget_used(budget);
+    if (pass == 0) initial = before;
+    else assert(before == initial);
+    if (pass == 1 || pass == 2) {
+      call_rejected(owner, budget, 0, arguments, 2, SCHEMA_LIMIT);
+      vm_schema_handle_release(text); vm_schema_handle_release(box);
+      vm_schema_owner_release(owner);
+    } else {
+      VMSchemaCall *call = NULL;
+      assert(vm_schema_call_create(owner, 0, arguments, 2, &call) == SCHEMA_OK);
+      size_t used = vm_schema_budget_used(budget);
+      /* No new parameter/result handles: this increase is the call's own charge. */
+      assert(used > before);
+      if (pass == 0) complete = used;
+      else assert(used == complete);
+      assert(vm_schema_call_generic(call, 0) == text);
+      assert(vm_schema_call_generic(call, 1) == box);
+      assert(vm_schema_call_parameter(call, 0) == box);
+      assert(vm_schema_call_parameter(call, 1) == text);
+      assert(vm_schema_call_result(call) == box);
+      vm_schema_call_release(call);
+      assert(vm_schema_budget_used(budget) == before);
+      assert(vm_schema_call_create(owner, 0, arguments, 2, &call) == SCHEMA_OK);
+      vm_schema_handle_release(text); vm_schema_handle_release(box);
+      memset(arguments, 0, sizeof(arguments));
+      vm_schema_owner_release(owner);
+      assert(vm_schema_handle_kind(vm_schema_call_generic(call, 0)) == SCHEMA_CORE);
+      assert(vm_schema_handle_kind(vm_schema_call_generic(call, 1)) == SCHEMA_NOMINAL);
+      VMSchemaHandle *resolved = NULL;
+      assert(vm_schema_call_resolve(call, 1, &resolved) == SCHEMA_OK);
+      assert(resolved == vm_schema_call_generic(call, 0));
+      vm_schema_handle_release(resolved);
+      assert(vm_schema_call_resolve(call, 4, &resolved) == SCHEMA_OK);
+      assert(resolved == vm_schema_call_generic(call, 1));
+      vm_schema_handle_release(resolved);
+      vm_schema_call_release(call);
+    }
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  }
+}
+
 void schema_contracts(void) {
+  distinct_call_arguments_and_charge();
+  call_environments();
+  call_environment_rollback();
   multiple_function_sections();
   function_section_decoding();
   function_metadata();

@@ -25,7 +25,7 @@ parameter/result types, distinct generic binders and canonical function indexes.
 A structural verifier matches ordinary arity and effect against executable functions.
 This is not typed-entry verification: programs carrying schema metadata remain
 explicitly non-executable until the runtime obligations are implemented. Contract
-emission and hidden call environments remain outstanding. A separate bounded
+emission and call-frame integration remain outstanding. A separate bounded
 function-contract section reader now validates both sections atomically into one
 owner; its byte vectors and allocation-failure checks include malformed cross-section
 references and cleanup after contract allocation. The executable artifact envelope
@@ -33,6 +33,10 @@ and compiler writer are not yet connected.
 Combined-reader review regressions cover multiple contracts, pure/impure effects,
 an executable index above 255, nonzero parameter slices, malformed-contract cleanup
 and exact count limits before allocation. These are coverage improvements only.
+Hidden call environments now retain exact generic arguments and resolve ordinary
+parameter/result contracts atomically under the schema budget. They support sparse
+function indexes and survive Program/host teardown. They describe expected types;
+actual value validation and execution-frame integration remain unimplemented.
 Review regressions now exercise sparse executable indexes, independently invalid
 function indexes and binders, and structural mismatch diagnostics through the main
 verifier with derived state cleared. These strengthen coverage without changing

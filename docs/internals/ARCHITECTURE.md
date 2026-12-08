@@ -493,6 +493,15 @@ schema reader's 290 KiB on the current 64-bit layout. All temporary arrays are f
 on success and failure. The compiler writer and executable artifact envelope remain
 unconnected; the existing v9 reader does not call this API.
 
+`VMSchemaCall` owns a hidden generic environment separately from ordinary values.
+Creation looks up the executable index in the ordered contract table, checks the
+exact generic arity and owner of every argument (including unused arguments), then
+resolves all parameter/result schemas atomically. Its allocation and resolved handles
+share the schema budget; failure rolls back partial resolution. Calls and extracted
+handles can independently outlive Program and host-budget teardown. This is metadata
+preparation only, without value checking or execution permission; frames do not yet
+use these environments.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;

@@ -35,6 +35,14 @@ impure effects, an executable index above 255 and a nonzero parameter slice.
 They check copied fields and executable signatures, sweep allocation failures for
 malformed contract effects, and distinguish exact count limits from one beyond
 without allocating scratch storage.
+Hidden call-environment tests cover sparse lookup, generic and nongeneric contracts,
+maximum/unused generic arguments, foreign and missing arguments, copied handle
+references, parameter/result substitution, retained calls and escaped handles after
+Program/host teardown. Quota and depth failures roll back partial parameter resolution;
+allocation injection covers call construction and every resolved handle allocation.
+Review regressions distinguish generic slots using `(U, T) -> U`, isolate the call's
+own budget charge from handle allocations, and reject an exhausted initial budget
+before any allocation attempt. Mutations of copying, getters and accounting are caught.
 These checks do not establish full artifact decoding, typed execution, guard handling
 or composite queue coverage; those remain part of the open batch.
 Review regressions independently reject foreign parameters nested in nominal

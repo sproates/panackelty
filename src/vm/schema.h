@@ -12,6 +12,7 @@
 typedef struct VMSchemaBudget VMSchemaBudget;
 typedef struct VMSchemaOwner VMSchemaOwner;
 typedef struct VMSchemaHandle VMSchemaHandle;
+typedef struct VMSchemaCall VMSchemaCall;
 
 enum {
     VM_SCHEMA_MAX_DECLARATIONS = 256,
@@ -160,5 +161,22 @@ VMSchemaHandle *vm_schema_handle_argument(const VMSchemaHandle *handle, size_t i
 /* Bounded structural comparison, scoped to this artifact universe. */
 VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchemaHandle *right,
                                       bool *equal);
+
+/* Internal hidden call environment, distinct from ordinary source arguments.
+ * Looks up the executable function index (not the contract-table position),
+ * copies/retains the exact generic environment, and resolves all parameter/result
+ * contracts atomically. Every allocation is charged to the owner's budget.
+ * This describes required types; it does not validate actual values or grant
+ * execution permission. Borrowed getters remain valid while call is retained. */
+VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
+    VMSchemaHandle *const *arguments, size_t count, VMSchemaCall **out);
+bool vm_schema_call_retain(VMSchemaCall *call);
+void vm_schema_call_release(VMSchemaCall *call);
+const VMSchemaFunction *vm_schema_call_function(const VMSchemaCall *call);
+VMSchemaHandle *vm_schema_call_generic(const VMSchemaCall *call, size_t index);
+VMSchemaHandle *vm_schema_call_parameter(const VMSchemaCall *call, size_t index);
+VMSchemaHandle *vm_schema_call_result(const VMSchemaCall *call);
+VMSchemaStatus vm_schema_call_resolve(VMSchemaCall *call, uint32_t expression,
+                                    VMSchemaHandle **out);
 
 #endif

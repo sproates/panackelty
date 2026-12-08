@@ -13,6 +13,8 @@ Owned function contracts and structural signature matching are now implemented;
 the combined schema/function section reader now populates these tables atomically.
 Typed-entry checks, compiler emission and runtime enforcement remain pending. Schema-bearing
 programs reject execution while those obligations are incomplete.
+Owned hidden call environments now resolve generic parameter/result contracts with
+budgeted lifetime and rollback. They are not yet attached to execution frames.
 
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,

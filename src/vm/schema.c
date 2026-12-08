@@ -467,6 +467,117 @@ struct VMSchemaHandle {
     struct VMSchemaHandle *arguments[];
 };
 
+struct VMSchemaCall {
+    size_t refs, charge, generic_count;
+    VMSchemaOwner *owner;
+    const VMSchemaFunction *function;
+    /* Generic arguments, ordinary parameter types, then the result type. */
+    VMSchemaHandle *types[];
+};
+
+bool vm_schema_call_retain(VMSchemaCall *call)
+{
+    if (!call || call->refs == SIZE_MAX) return false;
+    call->refs++;
+    return true;
+}
+
+void vm_schema_call_release(VMSchemaCall *call)
+{
+    if (!call || --call->refs) return;
+    VMSchemaOwner *owner = call->owner;
+    size_t count = call->generic_count + call->function->parameter_count + 1;
+    for (size_t i = 0; i < count; i++) vm_schema_handle_release(call->types[i]);
+    owner->budget->used -= call->charge;
+    free(call);
+    vm_schema_owner_release(owner);
+}
+
+const VMSchemaFunction *vm_schema_call_function(const VMSchemaCall *call)
+{
+    return call ? call->function : NULL;
+}
+
+VMSchemaHandle *vm_schema_call_generic(const VMSchemaCall *call, size_t index)
+{
+    return call && index < call->generic_count ? call->types[index] : NULL;
+}
+
+VMSchemaHandle *vm_schema_call_parameter(const VMSchemaCall *call, size_t index)
+{
+    return call && index < call->function->parameter_count ?
+        call->types[call->generic_count + index] : NULL;
+}
+
+VMSchemaHandle *vm_schema_call_result(const VMSchemaCall *call)
+{
+    return call ? call->types[call->generic_count + call->function->parameter_count] : NULL;
+}
+
+VMSchemaStatus vm_schema_call_resolve(VMSchemaCall *call, uint32_t expression,
+                                    VMSchemaHandle **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!call) return SCHEMA_INVALID;
+    return vm_schema_resolve(call->owner, expression, call->function->binder,
+                             call->types, call->generic_count, out);
+}
+
+VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
+    VMSchemaHandle *const *arguments, size_t count, VMSchemaCall **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!owner || (count && !arguments)) return SCHEMA_INVALID;
+    if (owner->budget->closed) return SCHEMA_CLOSED;
+    size_t low = 0, high = owner->functions.function_count;
+    while (low < high) {
+        size_t middle = low + (high - low) / 2;
+        if (owner->functions.functions[middle].function < function) low = middle + 1;
+        else high = middle;
+    }
+    if (low == owner->functions.function_count ||
+        owner->functions.functions[low].function != function) return SCHEMA_INVALID;
+    const VMSchemaFunction *contract = &owner->functions.functions[low];
+    if (count != owner->tables.binders[contract->binder]) return SCHEMA_INVALID;
+    for (size_t i = 0; i < count; i++) {
+        if (!arguments[i] || arguments[i]->owner != owner) return SCHEMA_INVALID;
+    }
+    /* Validated arities cap this at 129 pointers, including the result slot. */
+    size_t charge = sizeof(VMSchemaCall) +
+        (count + contract->parameter_count + 1) * sizeof(VMSchemaHandle *);
+    if (charge > owner->budget->limit - owner->budget->used || owner->refs == SIZE_MAX)
+        return SCHEMA_LIMIT;
+    VMSchemaCall *call = calloc(1, charge);
+    if (!call) return SCHEMA_NO_MEMORY;
+    call->refs = 1;
+    call->charge = charge;
+    call->owner = owner;
+    call->function = contract;
+    call->generic_count = count;
+    owner->refs++;
+    owner->budget->used += charge;
+    VMSchemaStatus status = SCHEMA_OK;
+    for (size_t i = 0; i < count; i++) {
+        if (!vm_schema_handle_retain(arguments[i])) { status = SCHEMA_LIMIT; goto failed; }
+        call->types[i] = arguments[i];
+    }
+    for (size_t i = 0; i < contract->parameter_count; i++) {
+        uint32_t expression = owner->functions.parameters[contract->parameter_start + i];
+        status = vm_schema_call_resolve(call, expression, &call->types[count + i]);
+        if (status != SCHEMA_OK) goto failed;
+    }
+    status = vm_schema_call_resolve(call, contract->result,
+                                    &call->types[count + contract->parameter_count]);
+    if (status != SCHEMA_OK) goto failed;
+    *out = call;
+    return SCHEMA_OK;
+failed:
+    vm_schema_call_release(call);
+    return status;
+}
+
 bool vm_schema_handle_retain(VMSchemaHandle *handle)
 {
     if (!handle || handle->refs == SIZE_MAX) {

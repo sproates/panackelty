@@ -160,6 +160,33 @@ both sections, invalid indexes/scopes/effects, exact sizes, limits, empty contra
 quota and closed-budget rejection. Allocation injection covers successful combined
 decoding and rollback when the schema section is malformed after contract allocation.
 
+### Development hidden call environments
+
+`vm_schema_call_create` looks up a contract by executable function index, copies
+and retains its exact hidden generic arguments, and resolves the ordinary parameter
+and result schemas into one opaque `VMSchemaCall`. Arguments must be closed handles
+from this schema owner, including unused generic arguments. Missing contracts,
+wrong arity, foreign arguments or failed substitution reject before publication.
+The environment is distinct from source parameters and operand-stack values.
+
+The call owns its generic handles, resolved schemas and schema owner. Borrowed
+getters permit explicit handle retention; either calls or extracted handles may
+outlive Program, the host budget and each other. `vm_schema_call_resolve` resolves
+another expression in that same environment, rejecting foreign binder references.
+Budget closure prevents new calls/resolution while existing metadata remains readable.
+
+One call allocation holds at most 129 pointers (64 generic arguments, 64 ordinary
+parameter types and one result). Its header/storage and every resolved handle are
+charged to the existing budget. Creation performs at most 65 bounded expression
+resolutions using the existing reusable workspace. It does not cache across calls.
+Any partial allocation, substitution-depth or quota failure rolls back all new
+charges. Exact quota, one-byte shortage, partial depth failure, repeated generic
+handles, unused arguments and allocation-site injection have focused coverage.
+
+These environments describe required types; they do not check actual ordinary
+values, grant typed entry authority or make a schema-bearing program executable.
+Execution-frame integration, compiler emission and value validation remain pending.
+
 A type expression may contain a function parameter until its call frame is entered.
 A concrete typed value or worker binding may not. Resolution must produce a closed
 schema or fail before construction/admission. Recursive references preserve the

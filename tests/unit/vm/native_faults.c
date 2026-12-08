@@ -149,6 +149,85 @@ static void schema_allocations(void)
     assert(vm_schema_handle_target(vm_schema_handle_argument(handle, 0)) == SCHEMA_STR);
     vm_schema_handle_release(handle);
 }
+
+static void schema_call_preflight(void)
+{
+    size_t limit = SIZE_MAX;
+    for (size_t pass = 0; pass < 2; pass++) {
+        fault_reset(0);
+        VMSchemaBudget *budget = vm_schema_budget_create(limit);
+        assert(budget);
+        uint8_t bytes[SCHEMA_FUNCTION_FIXTURE_SIZE];
+        schema_function_fixture(bytes);
+        VMSchemaOwner *owner = NULL;
+        assert(decode_schema_with_functions(bytes, sizeof(bytes), schema_function_bytes,
+            sizeof(schema_function_bytes), budget, &owner) == SCHEMA_OK);
+        VMSchemaHandle *text = NULL;
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+        size_t before = vm_schema_budget_used(budget), live = fault_live();
+        if (pass == 0) limit = before;
+        else {
+            assert(before == limit);
+            VMSchemaCall *call = (VMSchemaCall *)budget;
+            fault_reset(1);
+            assert(vm_schema_call_create(owner, 7, &text, 1, &call) == SCHEMA_LIMIT && !call);
+            assert(!fault_attempts() && !fault_triggered() && fault_live() == live);
+            assert(vm_schema_budget_used(budget) == before);
+        }
+        fault_reset(0);
+        vm_schema_handle_release(text); vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    }
+}
+
+static void schema_call_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    if (!budget) { assert(fault_triggered()); return; }
+    uint8_t bytes[SCHEMA_FUNCTION_FIXTURE_SIZE];
+    schema_function_fixture(bytes);
+    VMSchemaOwner *owner = NULL;
+    VMSchemaStatus status = decode_schema_with_functions(bytes, sizeof(bytes),
+        schema_function_bytes, sizeof(schema_function_bytes), budget, &owner);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+        return;
+    }
+    VMSchemaHandle *text = NULL;
+    status = vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &text);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !text);
+        assert(vm_schema_budget_used(budget) == vm_schema_owner_charge(owner));
+        vm_schema_owner_release(owner);
+        vm_schema_budget_release(budget);
+        return;
+    }
+    size_t before = vm_schema_budget_used(budget);
+    VMSchemaCall *call = NULL;
+    status = vm_schema_call_create(owner, 7, &text, 1, &call);
+    if (status != SCHEMA_OK) {
+        assert(fault_triggered() && status == SCHEMA_NO_MEMORY && !call);
+        assert(vm_schema_budget_used(budget) == before);
+        vm_schema_handle_release(text);
+        vm_schema_owner_release(owner);
+        vm_schema_budget_release(budget);
+        return;
+    }
+    assert(!fault_triggered() && vm_schema_call_generic(call, 0) == text);
+    VMSchemaHandle *escaped = vm_schema_call_parameter(call, 1);
+    assert(vm_schema_handle_retain(escaped));
+    vm_schema_handle_release(text);
+    Program program = {.schema_owner = owner};
+    free_program(&program);
+    vm_schema_budget_close(budget);
+    vm_schema_budget_release(budget);
+    assert(vm_schema_handle_target(vm_schema_call_result(call)) == SCHEMA_NAT);
+    vm_schema_call_release(call);
+    assert(vm_schema_handle_target(vm_schema_handle_argument(escaped, 0)) == SCHEMA_STR);
+    vm_schema_handle_release(escaped);
+}
 static Value *index_fixture;
 static uint8_t argument_count;
 static bool argument_indirect, argument_underflow;
@@ -1645,7 +1724,9 @@ int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
+        schema_call_preflight();
         sweep("schema ownership", schema_allocations);
+        sweep("schema call environments", schema_call_allocations);
         sweep("schema decoding", schema_decode_allocations);
         schema_decode_contracts = true;
         sweep("schema and function decoding", schema_decode_allocations);

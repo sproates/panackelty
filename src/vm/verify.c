@@ -260,15 +260,13 @@ static bool verify_typed_profile(const Program *p, const char **error)
         const VMSchemaRecord *record = vm_schema_record(p->schema_owner, i);
         if (!record) break;
         uint32_t arity;
-        if (vm_schema_enum(p->schema_owner, (uint32_t)i) ||
-            !vm_schema_binder(p->schema_owner, record->binder, &arity)) goto invalid;
+        if (!vm_schema_binder(p->schema_owner, record->binder, &arity)) goto invalid;
     }
     for (size_t i = 0;; i++) {
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
         if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION) continue;
-        if (type->kind != SCHEMA_NOMINAL ||
-            vm_schema_enum(p->schema_owner, type->target)) goto invalid;
+        if (type->kind != SCHEMA_NOMINAL) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {
         const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
@@ -279,6 +277,20 @@ static bool verify_typed_profile(const Program *p, const char **error)
         for (size_t j = 0; j < p->functions[i].ins_count; j++) {
             const Instruction *in = &p->functions[i].ins[j];
             switch (in->op) {
+            case OP_TYPED_VARIANT:
+            case OP_TYPED_MATCH: {
+                if (in->op == OP_TYPED_MATCH && in->count > UINT32_MAX) goto invalid;
+                uint32_t expression = in->op == OP_TYPED_MATCH ? (uint32_t)in->count : in->target;
+                const VMSchemaType *type = vm_schema_type(p->schema_owner, expression);
+                size_t work = 0;
+                if (!type || type->kind != SCHEMA_NOMINAL ||
+                    !typed_expression_in_scope(p->schema_owner, expression, contract->binder, 0, &work)) goto invalid;
+                const VMSchemaEnum *group = vm_schema_enum(p->schema_owner, type->target);
+                if (!group || in->arity >= group->variant_count) goto invalid;
+                const VMSchemaVariant *choice = vm_schema_variant(p->schema_owner, group->variant_start + in->arity);
+                if (in->op == OP_TYPED_VARIANT && in->count != choice->payload_count) goto invalid;
+                break;
+            }
             case OP_TYPED_CONVERT: {
                 size_t work = 0;
                 if (in->count > UINT32_MAX ||
@@ -290,6 +302,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
             case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
             case OP_MAKE_ARRAY: case OP_INDEX_GET: break;
+            case OP_MATCH_FAIL: case OP_JUMP: break;
             case OP_TYPED_CALL:
             case OP_CALL: {
                 if (!in->name) goto invalid;
@@ -405,14 +418,15 @@ bool verify(Program *p, const char **error)
                 *error = "invalid INTERPOLATE operand";
                 return false;
             }
-            if ((instruction->op == OP_ITER_NEXT || instruction->op == OP_MATCH_VARIANT ||
+            if ((instruction->op == OP_ITER_NEXT || instruction->op == OP_MATCH_VARIANT || instruction->op == OP_TYPED_MATCH ||
                  instruction->op == OP_JUMP_FALSE || instruction->op == OP_JUMP) &&
                 instruction->target >= function->ins_count) {
                 *error = "invalid jump target";
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_CONVERT))) ||
+                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_CONVERT ||
+                  instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;

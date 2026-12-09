@@ -55,8 +55,22 @@ Focused artifact/native/sanitizer checks pass. Ordinary v9 execution is unchange
 these operations reuse existing persistent storage and lookup costs. Final transport
 performance and bootstrap acceptance remain pending, with no release or website change.
 
-The restricted profile excludes async/indirect/unapproved native calls, variants,
-guarded types, variant/mutable conversions and worker binding. Ordinary compiler output
+Declared generic enums now have checked construction, exact-identity matching and
+recursive immutable payload conversion. Source matches work inside arguments,
+arrays, match subjects and other arms, preserving branch destinations and payload
+identity after Program teardown. Saved vectors reject invalid enum/variant indexes,
+payload arities, branch targets and v9 use of the new opcodes. Native tests cover
+empty variants, quota/closed-budget rejection, recursive conversion and depth rollback.
+Independent review found no actionable issues. Focused bytecode, native regression
+and sanitizer checks pass; malformed-input and allocation sweeps include the new
+instructions. The default v9 path and installed toolchain are unchanged. Typed
+variant construction/conversion retain the existing bounded-work and schema-header
+accounting model; final transport performance, bootstrap and full validation remain
+batch-end acceptance. No release or website change is included.
+
+The restricted profile excludes async/indirect/unapproved native calls, canonical
+core Option/Result emission, explicit-return match arms, guarded types, mutable
+conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final
 bootstrap/full acceptance remain outstanding. No default writer, stable installation,

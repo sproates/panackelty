@@ -121,6 +121,40 @@ static void map_set_contracts(Program *program)
     puts("typed map/set: retained aliases, replacement, lookup, identity and lifetime passed");
 }
 
+static void variant_contracts(Program *program)
+{
+    VM vm = {.program = program};
+    Value *root = execute(&vm, program_function(program, "main"), NULL);
+    assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 4);
+    Value *original = root->as.named.values[0], *widened = root->as.named.values[1];
+    Value *child = root->as.named.values[2], *empty = root->as.named.values[3];
+    assert(original->kind == V_VARIANT && widened->kind == V_VARIANT && empty->kind == V_VARIANT);
+    assert(original != widened && original->as.named.count == 1 && widened->as.named.count == 1);
+    assert(!strcmp(original->as.named.name, "Item") && !strcmp(empty->as.named.name, "Empty") && !empty->as.named.count);
+    assert(value_equal(original, widened) == VALUE_EQUAL);
+    bool equal = true;
+    assert(vm_schema_handle_equal(original->schema_type, widened->schema_type, &equal) == SCHEMA_OK && !equal);
+    assert(child == widened->as.named.values[0] && child->schema_type);
+    Value *old_child = original->as.named.values[0];
+    assert(old_child != child && old_child->as.named.values[0] == child->as.named.values[0]);
+    assert(child->as.named.values[0]->kind == V_NAT);
+    assert(vm_schema_variant_match(widened->schema_type, 1, widened, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_variant_match(widened->schema_type, 0, widened, &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_variant_match(original->schema_type, 1, widened, &equal) == SCHEMA_INVALID && !equal);
+    Value *raw = named_value(V_VARIANT, "Item", NULL, &child, 1), *out = NULL; assert(raw);
+    assert(vm_schema_runtime_check(widened->schema_type, raw, &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_variant_match(widened->schema_type, 1, raw, &equal) == SCHEMA_INVALID && !equal);
+    assert(vm_schema_convert(widened->schema_type, original->schema_type, widened, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_variant_create(widened->schema_type, 1, &old_child, 1, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_variant_create(widened->schema_type, 9, NULL, 0, &out) == SCHEMA_INVALID && !out);
+    release(raw);
+    retain(child); retain(empty); free_program(program); release(root);
+    assert(vm_schema_runtime_check(child->schema_type, child, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_variant_match(empty->schema_type, 0, empty, &equal) == SCHEMA_OK && equal);
+    release(child); release(empty);
+    puts("typed variants: generic identity, nested conversion, matching and lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
     /* An incomplete typed marker must not fall through to legacy native entry. */
@@ -154,8 +188,24 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
-        if (!strcmp(argv[2], "arrays")) array_contracts(&program);
+        if (!strcmp(argv[2], "answer")) {
+            VM vm = {.program = &program};
+            Value *root = execute(&vm, program_function(&program, "main"), NULL), *one = value_size(1);
+            assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 1 && one);
+            assert(value_equal(root->as.named.values[0], one) == VALUE_EQUAL);
+            release(root); release(one); free_program(&program);
+            puts("typed variant answer: 1");
+        }
+        else if (!strcmp(argv[2], "arrays")) array_contracts(&program);
         else if (!strcmp(argv[2], "map-set")) map_set_contracts(&program);
+        else if (!strcmp(argv[2], "variants")) {
+            for (size_t prefix = 0; prefix < (size_t)size; prefix++) {
+                Program truncated = {0}; const char *failure = NULL;
+                assert(!decode(bytes, prefix, &truncated, &failure) && failure);
+                free_program(&truncated);
+            }
+            variant_contracts(&program);
+        }
         else conversion_contracts(&program, bytes, (size_t)size);
         free(bytes); return 0;
     }

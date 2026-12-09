@@ -201,7 +201,7 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
                                          const Value *value, bool *matches);
 /* Check ordered construction inputs against a record/variant's member contracts.
  * Exact arity is required. Core/collection members and directly stored checked
- * records are supported, including checked records nested inside collections.
+ * records/variants are supported, including checked nominal children in collections.
  * Ordinary records cannot acquire identity through this check. Temporary resolved
  * schemas share the owner's quota and are released on every path; a closed
  * budget rejects even empty inputs. One traversal-work limit covers all members,
@@ -212,13 +212,19 @@ VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const 
                                             size_t count, bool *matches);
 VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
                                                Value *const *payloads, size_t count, bool *matches);
-/* Typed execution profile: core values, checked record identities and recursively
+/* Typed execution profile: core values, checked record/enum identities and recursively
  * checked Array/Map/Set contents, with bounded depth and shared traversal work.
  * No implicit nominal conversion or structural adoption of ordinary records. */
 VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches);
 VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
                                      size_t count, Value **out);
-/* Immutable core/record/collection conversion within one owner. Only Nat-to-Int,
+/* Variant indexes are local to the enum. Construction checks all payloads before
+ * publishing an owned value; matching requires exact loaded-universe identity. */
+VMSchemaStatus vm_schema_variant_create(VMSchemaHandle *type, size_t variant,
+                                      Value *const *payloads, size_t count, Value **out);
+VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t variant,
+                                     const Value *value, bool *matches);
+/* Immutable core/record/variant/collection conversion within one owner. Only Nat-to-Int,
  * same-declaration generic widening and same-kind collection widening are supported.
  * New record views retain target
  * identities; source aliases and numeric representation remain unchanged. One work

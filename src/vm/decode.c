@@ -492,6 +492,17 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         return false;
     }
     switch (in->op) {
+    case OP_TYPED_MATCH:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &ignored) || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
+        in->count = ignored;
+        return true;
+    case OP_TYPED_VARIANT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &in->target) || !u8(r, &in->arity) || !u16(r, &count)) return false;
+        if (count > VM_SCHEMA_MAX_ARITY) { fail(r, "typed constructor arity exceeds limit"); return false; }
+        in->count = count;
+        return true;
     case OP_TYPED_CONVERT:
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         if (!u32(r, &in->target) || !u32(r, &ignored)) return false;

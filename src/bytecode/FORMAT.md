@@ -381,7 +381,20 @@ Widening creates new records, recursively converting stored nominal fields and
 sharing unchanged scalar values. Original aliases retain their identities. Nat
 representation remains unchanged, preserving equality and numeric key hashing.
 Conversions do not adopt untyped lookalikes, cross universes, narrow Int to Nat,
-or support variants, guards or mutable State.
+or support guards or mutable State. Same-enum widening converts the selected
+variant's payloads recursively and retains its variant name; empty variants still
+retain their full generic identity. Records and variants share the header quota.
+
+Opcode 27 is `TYPED_VARIANT`: u32 enum type-expression index, u8 local variant
+index, u16 payload count. The count is at most 64 and must equal the declaration.
+Execution resolves the enum in the current hidden environment, validates every
+payload and publishes an ordinary immutable variant with a retained closed handle.
+Opcode 28 is `TYPED_MATCH`: u32 enum type-expression index, u8 local variant index,
+u32 mismatch instruction target. Both operations require a scoped enum expression
+and an existing variant. Matching pops the subject and requires its exact closed
+enum identity before comparing the variant. A mismatch branches; a match pushes
+payloads in declaration order, retaining their identities. Invalid identities trap
+rather than taking a mismatch branch. No ordinary variant constructor can stamp a value.
 
 One 65,536-step work allowance and a 32-level stored-value depth limit cover each
 conversion. New record headers and retained schemas use the existing schema quota;
@@ -407,15 +420,22 @@ completed performance assessment.
 
 The native profile supports generic record, collection and core contracts, non-async
 functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
-TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN and TYPED_RECORD. Every function must have exactly one matching
+TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
+TYPED_MATCH, JUMP and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
 source writer lowers checked module bodies, retaining inferred and explicit generic
 arguments, declaration identities and lexical local identities. Generic and
 non-generic functions share that path. It supports literals, local bindings,
-record construction, array literals, indexing, direct calls, field access and returns, with at most 64 body
+record/declared-enum construction, expression-valued matches, array literals, indexing,
+direct calls, field access and returns, with at most 64 body
 levels and 32 schema levels. It emits conversions at annotated local, argument,
 record-field, array-element and return boundaries, rejecting unsupported conversions before emission;
+match-arm results also convert to the checked common result type. Nested lowering
+uses absolute instruction positions, and payload locals are stored in reverse stack
+order. Match arms with explicit early returns remain outside this profile. Canonical
+core Option/Result emission is still unsupported because source core declarations
+are not supplied by this standalone writer.
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
 unapproved builtin calls, indirect calls, async instructions and
 other opcodes reject during verification. All frame-entry routes require verified
@@ -447,6 +467,6 @@ executing a native operation; the ordinary compiler's naming behaviour is unchan
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify guards, variant conversions, mutable State, callback bridges,
+does not yet certify guards, mutable State, callback bridges,
 worker binding or composite queue admission. Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24, 25 or 26.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 28.

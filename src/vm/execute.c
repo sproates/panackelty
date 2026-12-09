@@ -1325,6 +1325,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if (!v || !stack_push(frame, v)) goto oom;
             break;
         }
+        case OP_TYPED_VARIANT:
         case OP_TYPED_RECORD:
         case OP_MAKE_RECORD: {
             Value **values = calloc(instruction->count, sizeof(Value *));
@@ -1334,15 +1335,18 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             for (size_t i = instruction->count; i-- > 0;) {
                 values[i] = stack_pop(frame, vm);
             }
-            if (instruction->op == OP_TYPED_RECORD) {
+            if (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_VARIANT) {
                 VMSchemaHandle *type = NULL;
                 VMSchemaStatus status = frame->schema_call ? vm_schema_call_resolve(frame->schema_call,
                     instruction->target, &type) : SCHEMA_INVALID;
                 if (status == SCHEMA_OK && !vm->error)
-                    status = vm_schema_record_create(type, values, instruction->count, &v);
+                    status = instruction->op == OP_TYPED_VARIANT ?
+                        vm_schema_variant_create(type, instruction->arity, values, instruction->count, &v) :
+                        vm_schema_record_create(type, values, instruction->count, &v);
                 vm_schema_handle_release(type);
                 if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
-                    "native VM out of memory" : "VM trap: invalid typed record construction";
+                    "native VM out of memory" : (instruction->op == OP_TYPED_VARIANT ?
+                    "VM trap: invalid typed variant construction" : "VM trap: invalid typed record construction");
             } else v = named_value(V_RECORD, instruction->name, instruction->items, values, instruction->count);
             for (size_t i = 0; i < instruction->count; i++) {
                 release(values[i]);
@@ -1395,12 +1399,28 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             }
             break;
         }
+        case OP_TYPED_MATCH:
         case OP_MATCH_VARIANT:
             a = stack_pop(frame, vm);
             if (!a) {
                 break;
             }
-            if (a->kind != V_VARIANT) {
+            if (instruction->op == OP_TYPED_MATCH) {
+                VMSchemaHandle *type = NULL;
+                bool matches = false;
+                VMSchemaStatus status = frame->schema_call && instruction->count <= UINT32_MAX ?
+                    vm_schema_call_resolve(frame->schema_call, (uint32_t)instruction->count, &type) : SCHEMA_INVALID;
+                if (status == SCHEMA_OK) status = vm_schema_variant_match(type, instruction->arity, a, &matches);
+                vm_schema_handle_release(type);
+                if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
+                    "native VM out of memory" : "VM trap: invalid typed variant match";
+                else if (!matches) { coverage_branched = true; frame->pc = instruction->target; }
+                else {
+                    for (size_t i = 0; i < a->as.named.count; i++) {
+                        if (!stack_push(frame, retain(a->as.named.values[i]))) { release(a); goto oom; }
+                    }
+                }
+            } else if (a->kind != V_VARIANT) {
                 vm->error = "VM trap: match subject is not an enum";
             } else if (strcmp(a->as.named.name, instruction->name)) {
                 coverage_branched = true;

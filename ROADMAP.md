@@ -13,7 +13,9 @@ target records and nested member identities. Source conversion sites, static/run
 checks, resource limits and rollback are tested; review findings are fixed and
 rechecked. Collection runtime contracts and widening now preserve checked record
 children, with source array construction/indexing and map/set construction, persistent
-updates and lookup. Variants and the broader transport boundary remain pending.
+updates and lookup. Declared generic enums now support checked construction,
+matching, extraction and widening in saved execution. Core Option/Result emission,
+broader control flow and the transport boundary remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 
 ## HTML toolkit supporting runtime: initial implementation

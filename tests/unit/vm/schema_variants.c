@@ -292,8 +292,59 @@ static void sparse_variant_wire(void)
     assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void variant_value_limits(void)
+{
+    Variants f; fixture(&f);
+    f.types[0].target = SCHEMA_NAT;
+    size_t baseline = 0;
+    for (size_t pass = 0; pass < 2; pass++) {
+        VMSchemaBudget *budget = vm_schema_budget_create(pass ? baseline + sizeof(Value) - 1 : SIZE_MAX); assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &f.input, NULL, &f.table, &status); assert(owner);
+        VMSchemaHandle *from = NULL;
+        assert(vm_schema_resolve(owner, 9, VM_SCHEMA_CLOSED, NULL, 0, &from) == SCHEMA_OK);
+        baseline = vm_schema_budget_used(budget);
+        Value *out = NULL;
+        assert(vm_schema_variant_create(from, 0, NULL, 0, &out) == (pass ? SCHEMA_LIMIT : SCHEMA_OK));
+        release(out); assert(vm_schema_budget_used(budget) == baseline);
+        vm_schema_budget_close(budget); out = NULL;
+        assert(vm_schema_variant_create(from, 0, NULL, 0, &out) == SCHEMA_CLOSED && !out);
+        vm_schema_handle_release(from); vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    }
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &f.input, NULL, &f.table, &status); assert(owner);
+    VMSchemaHandle *from = NULL, *to = NULL, *integer = NULL;
+    assert(vm_schema_resolve(owner, 9, VM_SCHEMA_CLOSED, NULL, 0, &from) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &integer) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 6, 2, &integer, 1, &to) == SCHEMA_OK);
+    Value *number = value_size(1), *value = NULL; assert(number);
+    assert(vm_schema_variant_create(from, 1, &number, 1, &value) == SCHEMA_OK);
+    for (size_t i = 0; i < 20; i++) {
+        Value *array = value_sequence(V_ARRAY, &value, 1), *next = NULL; assert(array);
+        assert(vm_schema_variant_create(from, 2, &array, 1, &next) == SCHEMA_OK);
+        release(array); release(value); value = next;
+        if (i == 2 || i == 19) {
+            size_t before = vm_schema_budget_used(budget);
+            Value *out = NULL;
+            assert(vm_schema_convert(from, to, value, &out) == (i == 2 ? SCHEMA_OK : SCHEMA_LIMIT));
+            if (i == 2) {
+                bool matches = false;
+                assert(out && value_equal(out, value) == VALUE_EQUAL);
+                assert(vm_schema_runtime_check(to, out, &matches) == SCHEMA_OK && matches);
+            } else assert(!out);
+            release(out); assert(vm_schema_budget_used(budget) == before && value->refs == 1);
+        }
+    }
+    release(value); release(number); vm_schema_handle_release(from); vm_schema_handle_release(to);
+    vm_schema_handle_release(integer); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_variant_contracts(void)
 {
+    variant_value_limits();
     native_variants();
     variant_limits();
     variant_wire();

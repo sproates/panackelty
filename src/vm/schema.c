@@ -653,7 +653,7 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
         if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
         const VMSchemaHandle *next = pending[--count];
         if (next->kind == SCHEMA_CORE) continue;
-        if (nominal && next->kind == SCHEMA_NOMINAL && !vm_schema_enum(next->owner, next->target)) continue;
+        if (nominal && next->kind == SCHEMA_NOMINAL) continue;
         if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
         for (size_t i = 0; i < next->count; i++) {
             if (count == VM_SCHEMA_MAX_DEPTH + 1) return SCHEMA_LIMIT;
@@ -676,7 +676,8 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                 continue;
             }
             if (expected->kind == SCHEMA_NOMINAL) {
-                if (actual->kind != V_RECORD || !actual->schema_type) return SCHEMA_OK;
+                ValueKind kind = vm_schema_enum(expected->owner, expected->target) ? V_VARIANT : V_RECORD;
+                if (actual->kind != kind || !actual->schema_type) return SCHEMA_OK;
                 bool equal = false;
                 VMSchemaStatus status = handle_equal_work(expected, actual->schema_type, &equal,
                                                           work, VM_SCHEMA_MAX_VALUE_WORK);
@@ -772,8 +773,9 @@ static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value
         *matches = vm_schema_scalar_accepts(type, value);
         return SCHEMA_OK;
     }
-    if (type->kind != SCHEMA_NOMINAL || vm_schema_enum(type->owner, type->target)) return SCHEMA_INVALID;
-    if (value->kind != V_RECORD || !value->schema_type) return SCHEMA_OK;
+    if (type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
+    ValueKind kind = vm_schema_enum(type->owner, type->target) ? V_VARIANT : V_RECORD;
+    if (value->kind != kind || !value->schema_type) return SCHEMA_OK;
     return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
 }
 
@@ -811,6 +813,48 @@ VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *field
     return matches ? record_value(type, fields, count, out) : SCHEMA_INVALID;
 }
 
+static VMSchemaStatus variant_value(VMSchemaHandle *type, size_t variant,
+                                    Value *const *payloads, size_t count, Value **out)
+{
+    const VMSchemaEnum *group = vm_schema_enum(type->owner, type->target);
+    const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
+    VMSchemaBudget *budget = type->owner->budget;
+    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    Value *value = named_value(V_VARIANT, choice->name, NULL, (Value **)payloads, count);
+    if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
+    budget->used += sizeof(Value);
+    value->schema_type = type;
+    *out = value;
+    return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_variant_create(VMSchemaHandle *type, size_t variant,
+                                      Value *const *payloads, size_t count, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    bool matches = false;
+    VMSchemaStatus status = vm_schema_variant_payloads_check(type, variant, payloads, count, &matches);
+    if (status != SCHEMA_OK) return status;
+    return matches ? variant_value(type, variant, payloads, count, out) : SCHEMA_INVALID;
+}
+
+VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t variant,
+                                     const Value *value, bool *matches)
+{
+    if (!matches) return SCHEMA_INVALID;
+    *matches = false;
+    if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
+    const VMSchemaEnum *group = vm_schema_enum(type->owner, type->target);
+    if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
+    bool accepted = false;
+    VMSchemaStatus status = vm_schema_runtime_check(type, value, &accepted);
+    if (status != SCHEMA_OK || !accepted) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
+    const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
+    *matches = !strcmp(value->as.named.name, choice->name);
+    return SCHEMA_OK;
+}
+
 static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSchemaHandle *target,
                                        size_t depth, size_t *work)
 {
@@ -822,8 +866,7 @@ static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSch
         return source->target == target->target || (source->target == SCHEMA_NAT && target->target == SCHEMA_INT)
             ? SCHEMA_OK : SCHEMA_INVALID;
     if ((source->kind != SCHEMA_NOMINAL && source->kind != SCHEMA_COLLECTION) || source->target != target->target ||
-        source->count != target->count ||
-        (source->kind == SCHEMA_NOMINAL && vm_schema_enum(source->owner, source->target))) return SCHEMA_INVALID;
+        source->count != target->count) return SCHEMA_INVALID;
     for (size_t i = 0; i < source->count; i++) {
         VMSchemaStatus status = conversion_types(source->arguments[i], target->arguments[i], depth + 1, work);
         if (status != SCHEMA_OK) return status;
@@ -870,20 +913,30 @@ static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *targ
         return status;
     }
     const VMSchemaRecord *record = vm_schema_record(source->owner, source->target);
-    if (value->as.named.count != record->field_count) return SCHEMA_INVALID;
+    const VMSchemaEnum *group = vm_schema_enum(source->owner, source->target);
+    size_t variant = 0, count = record->field_count;
+    if (group) {
+        for (; variant < group->variant_count; variant++) {
+            if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+            const VMSchemaVariant *choice = vm_schema_variant(source->owner, group->variant_start + variant);
+            if (!strcmp(value->as.named.name, choice->name)) { count = choice->payload_count; break; }
+        }
+        if (variant == group->variant_count) return SCHEMA_INVALID;
+    }
+    if (value->as.named.count != count) return SCHEMA_INVALID;
     Value *fields[VM_SCHEMA_MAX_ARITY] = {0};
-    for (size_t i = 0; i < record->field_count; i++) {
+    for (size_t i = 0; i < count; i++) {
         VMSchemaHandle *from = NULL, *to = NULL;
-        status = vm_schema_record_field(source, i, &from);
-        if (status == SCHEMA_OK) status = vm_schema_record_field(target, i, &to);
+        status = group ? vm_schema_variant_payload(source, variant, i, &from) : vm_schema_record_field(source, i, &from);
+        if (status == SCHEMA_OK) status = group ? vm_schema_variant_payload(target, variant, i, &to) : vm_schema_record_field(target, i, &to);
         if (status == SCHEMA_OK)
             status = convert_value(from, to, value->as.named.values[i], &fields[i], depth + 1, work);
         vm_schema_handle_release(from); vm_schema_handle_release(to);
         if (status != SCHEMA_OK) break;
     }
     /* Every converted field has already been checked against its target. */
-    if (status == SCHEMA_OK) status = record_value(target, fields, record->field_count, out);
-    for (size_t i = 0; i < record->field_count; i++) release(fields[i]);
+    if (status == SCHEMA_OK) status = group ? variant_value(target, variant, fields, count, out) : record_value(target, fields, count, out);
+    for (size_t i = 0; i < count; i++) release(fields[i]);
     return status;
 }
 

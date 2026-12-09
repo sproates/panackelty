@@ -3057,3 +3057,14 @@ key/value types and other native operations reject before emission. These operat
 preserve structural values and cannot manufacture a nominal stamp or invoke a callback.
 Native-name collision regressions require an explicit writer rejection for local
 `map_get` and `map_has` declarations. Missing-key saved lookup retains its native trap.
+
+`tests/typed_variants.cjs` covers declared generic enums, empty and multi-payload
+constructors, immutable widening and exact-identity matching. Native assertions
+check source/target identity, numeric sharing, payload extraction and retained
+lifetime. Nested matches in arrays, arguments, subjects and arms return asserted
+values after source deletion; allocation sweeps cover each fixture. Independent
+wire mutations reject bad enum/variant indexes, arity, jump targets and v9 opcodes.
+Native variant tests cover header quota, closed budgets and recursive Tree payloads
+through arrays, including conversion-depth failure with unchanged charges/references.
+Canonical core Option/Result and explicit-return arms remain unsupported by the
+opt-in writer; ordinary v9 semantics and the default compiler are unchanged.

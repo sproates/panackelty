@@ -40,9 +40,13 @@ boundaries. Map/set construction, persistent insertion/replacement and lookup no
 compile through the canonical owned-intrinsic registry and a seven-operation native
 allowlist. Typed boundaries still validate nominal contents; the native calls retain
 children without creating identities or invoking callbacks.
-Variant, guarded and mutable conversion rules remain unimplemented.
+Declared generic enums now support checked construction, exact-identity matching
+and recursive payload conversion. Nested expression-valued source matches preserve
+absolute branch positions and extracted identities. Core Option/Result emission
+and explicit-return arms remain unsupported. Guarded and mutable conversion rules
+remain unimplemented.
 The profile excludes async, indirect and other builtin calls,
-variants, guards and their conversions. It is one executable subset of the broader
+guards and their conversions. It is one executable subset of the broader
 contract below. Ordinary compiler output and the Panackelty artifact decoder remain
 v9; the coordinated default-writer/bootstrap transition is still pending. Earlier
 section-level checkpoints below retain their historical development limitations.

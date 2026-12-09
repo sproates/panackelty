@@ -313,7 +313,12 @@ ordinary CALL, with normal arity/effect checks. They preserve child values and c
 construct nominal identity or invoke callbacks. Source methods resolve through the
 canonical compiler-owned intrinsic registry; the writer converts key/value operands
 to the receiver contracts. No core source bodies or general native calls are enabled.
-Variant and mutable conversions remain outside this profile.
+Declared enums now use checked variant construction and exact-identity matching.
+Variant values retain the same schema ownership as records; widening recursively
+converts the selected payloads without changing source aliases or numeric kinds.
+Source match lowering carries absolute instruction positions through nested bodies
+and preserves extracted payload identities. Explicit-return arms, canonical core
+Option/Result emission, guards and mutable conversions remain outside this profile.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

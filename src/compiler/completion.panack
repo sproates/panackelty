@@ -88,7 +88,7 @@ pure completion_target(context: BodyContext, target: BodyTarget, visited: [Decla
                   mut names: Set[Str] = set()
                   for parameter in parameters { names = names.add(parameter.name) }
                   inner = BodyContext(context.graph, context.modules, context.signatures, binding.identity, types,
-                    context.facts, false, None(), 0, context.typed_numeric_guards)
+                    context.facts, false, None(), 0, context.typed_guard_retention)
                   proven = completion_block(inner, block, names, visited.append(binding.identity))
                 }
               },

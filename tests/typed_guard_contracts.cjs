@@ -120,7 +120,7 @@ try {
     [{guardArity: 1}, 'guard has no type arguments'],
     [{declarationArity: 1}, 'generic guarded declaration unsupported'],
     [{base: 1}, 'guard cannot be its own base'],
-    [{base: 3}, 'string base unsupported'],
+    [{base: 3}, 'numeric predicate cannot use string base'],
     [{core: 2}, 'decimal base unsupported'],
     [{nodes: []}, 'empty predicate'],
     [{nodes: [node(9)]}, 'unknown predicate'],

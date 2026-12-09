@@ -230,10 +230,8 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
         if (invariant) return from->kind == to->kind && from->target == to->target;
         const VMSchemaGuard *a = from->kind == SCHEMA_GUARD ? vm_schema_guard(owner, from->target) : NULL;
         const VMSchemaGuard *b = to->kind == SCHEMA_GUARD ? vm_schema_guard(owner, to->target) : NULL;
-        const VMSchemaType *left = a ? vm_schema_type(owner, a->base) : from;
-        const VMSchemaType *right = b ? vm_schema_type(owner, b->base) : to;
-        return left && right && left->kind == SCHEMA_CORE && right->kind == SCHEMA_CORE &&
-            (left->target == right->target || (left->target == SCHEMA_NAT && right->target == SCHEMA_INT));
+        return typed_conversion_possible(owner, a ? a->base : source, b ? b->base : target,
+                                         depth + 1, work, false);
     }
     if (from->kind != to->kind) return false;
     if (from->kind == SCHEMA_CORE)

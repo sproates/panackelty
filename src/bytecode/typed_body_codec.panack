@@ -1,7 +1,7 @@
 pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
-import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, unlocated_expression,
+import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
   TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects}
@@ -24,9 +24,11 @@ import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode,
 import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
 import project/src/bytecode/codec::{encode_u16, encode_u32, encode_name, encode_instruction}
 import project/src/bytecode/typed_constants::{typed_constant_valid}
+import project/src/compiler/domain_guards::{domain_base, domain_rules, record_rules, DomainRequirement}
 
 // Standalone checked-body writer. Ordinary compiler output remains v9.
-record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat }
+record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat, depths: Map[SignatureType,Nat] }
+record TypeDepth { depths: Map[SignatureType,Nat], height: Nat, work: Nat }
 record TypeEntry { table: TypeTable, index: Nat }
 record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
 record Choice { owner: DeclarationIdentity, name: Str, index: Nat, start: Nat, count: Nat }
@@ -112,6 +114,66 @@ pure encode_guard(expression: Expr, binding: Str, offset: Nat, depth: Nat): Resu
   }
 }
 
+pure append_guard_rule(code: GuardCode, leaf: Bytes): Result[GuardCode, Str] {
+  count = code.count + (if code.count == 0 { 1 } else { 2 })
+  if count > 64 { return Error("typed guard node limit") }
+  if code.count == 0 { Ok(GuardCode(leaf, 1, 0)) }
+  else { Ok(GuardCode(code.bytes.join(leaf).join(guard_node(6,code.root,code.count,"")),count,code.count + 1)) }
+}
+
+pure encode_value_guard(context: Context, base: SignatureType, base_text: Str,
+  expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
+  if base == SignatureType(SignatureCore("Nat"), []) || base == SignatureType(SignatureCore("Int"), []) {
+    return encode_guard(expression,binding,0,0)
+  }
+  mut output = GuardCode(buffers.empty(),0,0)
+  if domain_base(base_text) {
+    if base != SignatureType(SignatureCore("Str"), []) && base.identity != SignatureCore("Array") &&
+        base.identity != SignatureCore("Map") && base.identity != SignatureCore("Set") { return Error("unsupported typed guard base") }
+    for rule in domain_rules(expression,binding,base_text,site) {
+      mut literal: Str = ""
+      tag = match rule.requirement {
+        DomainRequirement.Minimum(n) => { literal = "${n}"; 9 },
+        DomainRequirement.Maximum(n) => { literal = "${n}"; 10 },
+        DomainRequirement.NonBlank() => 11,
+        DomainRequirement.ControlFree() => 12
+      }
+      if literal.len() > 256 { return Error("typed guard constant limit") }
+      next <- append_guard_rule(output,guard_node(tag,0,0,literal))
+      output = next
+    }
+  } else {
+    owner <- match base.identity {
+      SignatureNominal(identity) => Ok(identity),
+      SignatureCore(n) => Error("unsupported typed guard base"), SignatureParameter(o,i) => Error("unsupported typed guard base"),
+      SignatureCallable(e) => Error("unsupported typed guard base"), SignatureHole(o,p,i) => Error("unsupported typed guard base")
+    }
+    index <- declaration_index(context,owner)
+    record = context.declarations[index]
+    if record.binding.kind != ModuleRecord() || base.arguments.len() != record.parameters.len() { return Error("unsupported typed guard base") }
+    for rule in record_rules(expression,binding,site) {
+      mut left: Option[Nat] = None()
+      mut right: Option[Nat] = None()
+      for field in 0..record.slots.len() {
+        if record.slots[field].name == rule.order.left { left = Some(field) }
+        if record.slots[field].name == rule.order.right { right = Some(field) }
+      }
+      a <- match left { Some(i) => Ok(i), None() => Error("typed guard field identity") }
+      b <- match right { Some(i) => Ok(i), None() => Error("typed guard field identity") }
+      first <- substitute_signature_type(record.slots[a].type,owner,base.arguments)
+      second <- substitute_signature_type(record.slots[b].type,owner,base.arguments)
+      first_base = guarded_base(context,first).value_or(first)
+      second_base = guarded_base(context,second).value_or(second)
+      if first_base != second_base || (first_base != SignatureType(SignatureCore("Nat"),[]) &&
+          first_base != SignatureType(SignatureCore("Int"),[]) && first_base != SignatureType(SignatureCore("Dec"),[]) &&
+          first_base != SignatureType(SignatureCore("Rat"),[])) { return Error("typed guard fields require matching numeric types") }
+      next <- append_guard_rule(output,guard_node(if rule.order.op == "<" { 13 } else { 14 },a,b,""))
+      output = next
+    }
+  }
+  if output.count == 0 { Error("unsupported typed value guard") } else { Ok(output) }
+}
+
 pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice, Str] {
   for choice in context.choices {
     if choice.owner.module == identity.module && choice.name == identity.name { return Ok(choice) }
@@ -186,8 +248,39 @@ pure declaration_index(context: Context, identity: DeclarationIdentity): Result[
   }
   Error("unsupported typed declaration identity")
 }
+// Guard bases are retained handle edges too. Declaration fields remain lazy:
+// following them here would incorrectly reject ordinary recursive records.
+pure typed_type_depth(context: Context, type: SignatureType, depths: Map[SignatureType,Nat],
+  active: [SignatureType], work: Nat): Result[TypeDepth,Str] {
+  if work >= 65536 { return Error("typed type depth work limit") }
+  next_work = work + 1
+  if depths.has(type) { return Ok(TypeDepth(depths,depths.get(type),next_work)) }
+  if active.len() >= 32 { return Error("typed type depth limit") }
+  for ancestor in active { if ancestor == type { return Error("typed type depth limit") } }
+  mut children = type.arguments
+  match guarded_base(context,type) {
+    Some(base) => { children = children.append(base) }, None() => {}
+  }
+  if type.identity == SignatureCore("WorkerEndpoint") && type.arguments.len() == 0 {
+    children = children.append(SignatureType(SignatureCore("Bytes"),[]))
+  }
+  mut result = TypeDepth(depths,1,next_work)
+  for child in children {
+    checked <- typed_type_depth(context,child,result.depths,active.append(type),result.work)
+    if checked.height >= 32 { return Error("typed type depth limit") }
+    height = if result.height > checked.height { result.height } else { checked.height + 1 }
+    result = TypeDepth(checked.depths,height,checked.work)
+  }
+  if result.depths.len() >= 4096 { return Error("typed type table limit") }
+  Ok(TypeDepth(result.depths.put(type,result.height),result.height,result.work))
+}
 pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth: Nat): Result[TypeEntry, Str] {
   if depth >= 32 { return Error("typed type depth limit") }
+  mut current = table
+  if depth == 0 {
+    checked <- typed_type_depth(context,type,table.depths,[],0)
+    current = TypeTable(table.types,table.bytes,table.arguments,table.argument_count,checked.depths)
+  }
   mut kind: Nat = 0
   mut target: Nat = 0
   mut binder: Nat = 4294967295
@@ -235,7 +328,6 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
     },
     SignatureHole(owner, path, index) => { return Error("unresolved typed type") }
   }
-  mut current = table
   mut arguments = buffers.empty()
   children = if kind == 4 && type.arguments.len() == 0 {
     [SignatureType(SignatureCore("Bytes"), [])]
@@ -253,7 +345,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
   encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
     .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
-    current.arguments.join(arguments), current.argument_count + children.len()), current.types.len()))
+    current.arguments.join(arguments), current.argument_count + children.len(), current.depths), current.types.len()))
 }
 pure local_name(local: BodyLocalIdentity, owner: DeclarationIdentity): Result[Str, Str] {
   if local.name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }
@@ -311,7 +403,20 @@ pure state_conversion(context: Context, actual: SignatureType, expected: Signatu
   visited: [StateConversionVisit], depth: Nat): Bool {
   if actual == expected { return true }
   if depth >= 64 { return false }
+  source_base = guarded_base(context, actual)
+  target_base = guarded_base(context, expected)
+  if source_base != None() || target_base != None() {
+    return state_conversion(context, source_base.value_or(actual), target_base.value_or(expected), visited, depth + 1)
+  }
   if actual.identity == SignatureCore("State") || expected.identity == SignatureCore("State") { return false }
+  if actual.identity == SignatureCore("WorkerEndpoint") || expected.identity == SignatureCore("WorkerEndpoint") { return false }
+  match actual.identity {
+    SignatureCallable(effect) => {
+      return actual.arguments == expected.arguments && (actual.identity == expected.identity ||
+        (effect == SignaturePure() && expected.identity == SignatureCallable(SignatureOrdinary())))
+    },
+    SignatureCore(n) => {}, SignatureNominal(i) => {}, SignatureParameter(o,i) => {}, SignatureHole(o,p,i) => {}
+  }
   if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return true }
   for index in 0..actual.arguments.len() {
     if !state_conversion(context, actual.arguments[index], expected.arguments[index], visited, depth + 1) { return false }
@@ -533,7 +638,9 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if part.terminal { return Ok(part) }
       if !part.pushes { return Error("unsupported typed field target") }
-      append_code(part, instruction(part.table, buffers.empty().push(13).join(encode_name(name)), true, false))
+      actual <- body_type(body.children[0])
+      receiver <- convert(context,part,actual,guarded_base(context,actual).value_or(actual))
+      append_code(receiver, instruction(receiver.table, buffers.empty().push(13).join(encode_name(name)), true, false))
     },
     BodyNode.BodyCall(target, types, evidence) => {
       indirect = match target {
@@ -755,11 +862,13 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
           }
           if constructor {
             result <- body_type(body)
-            entry <- intern_type(context, output.table, result, 0)
+            constructed = SignatureType(choice_type(choice), types)
+            entry <- intern_type(context, output.table, constructed, 0)
             mut opcode = buffers.empty().push(if variant { 27 } else { 24 }).join(encode_u32(entry.index))
             if variant { opcode = opcode.push(choice.index) }
-            append_code(output, instruction(entry.table, opcode
+            built <- append_code(output, instruction(entry.table, opcode
               .join(encode_u16(body.children.len())), true, false))
+            convert(context, built, constructed, result)
           } else {
             mut current = output.table
             mut arguments = buffers.empty()
@@ -981,7 +1090,9 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
         if part.terminal { return append_code(output, part) }
         if !part.pushes { return Error("unsupported typed index operand") }
-        joined <- append_code(output, part)
+        actual <- body_type(child)
+        operand <- if operands == 0 { convert(context,part,actual,guarded_base(context,actual).value_or(actual)) } else { Ok(part) }
+        joined <- append_code(output, operand)
         output = joined
         operands += 1
       }
@@ -1142,9 +1253,11 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       iterable <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if iterable.terminal { return Ok(iterable) }
       if !iterable.pushes { return Error("unsupported typed iterable") }
+      actual <- body_type(body.children[0])
+      receiver <- convert(context,iterable,actual,guarded_base(context,actual).value_or(actual))
       iterator = "$iterator.${position}"
       name <- local_name(local, function.signature.binding.identity)
-      initialized <- append_code(iterable, instruction(iterable.table,
+      initialized <- append_code(receiver, instruction(receiver.table,
         encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
       head = position + initialized.count
       nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(head, stack)))
@@ -1384,7 +1497,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     }
   } }
   context = Context(declarations, records.len(), choices, intrinsics, names, None())
-  mut table = TypeTable([], buffers.empty(), buffers.empty(), 0)
+  mut table = TypeTable([], buffers.empty(), buffers.empty(), 0, map())
   for name in core_names() {
     entry <- intern_type(context, table, SignatureType(SignatureCore(name), []), 0)
     table = entry.table
@@ -1434,16 +1547,14 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
       .join(encode_u32(if record.binding.kind != ModuleRecord() { 0 } else { fields }))
       .join(encode_u32(if record.binding.kind != ModuleRecord() { 0 } else { record.slots.len() }))
     if record.binding.kind == ModuleGuardedType() {
-      if record.parameters.len() != 0 || record.slots.len() != 1 ||
-          (record.slots[0].type != SignatureType(SignatureCore("Nat"), []) &&
-           record.slots[0].type != SignatureType(SignatureCore("Int"), [])) { return Error("unsupported typed guard base") }
+      if record.parameters.len() != 0 || record.slots.len() != 1 { return Error("unsupported typed guard base") }
       mut predicate: Option[GuardCode] = None()
       for source_module in modules {
         if source_module.bindings.identity == record.binding.identity.module {
           for declaration in source_module.parsed.program.declarations {
             match declaration {
               TypeDeclaration(n,b,g,e) => if n == name {
-                encoded <- encode_guard(e, g, 0, 0)
+                encoded <- encode_value_guard(context,record.slots[0].type,b,e,g,record.binding.span)
                 predicate = Some(encoded)
               },
               RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},

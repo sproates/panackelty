@@ -11,6 +11,8 @@
 #include "typed_closure_fixture.h"
 #include "typed_state_fixture.h"
 #include "typed_guard_fixture.h"
+#include "typed_domain_guard_fixture.h"
+#include "numeric.h"
 #include "builtins.h"
 #include "snapshot.h"
 #include "worker_queue.h"
@@ -1121,7 +1123,7 @@ static void guard_metadata_limits(void)
     assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
     Value *zero = value_size(0); bool matches = true; size_t work = 0;
     assert(zero && vm_schema_runtime_check_work(handle, zero, &matches, &work) == SCHEMA_OK && !matches);
-    assert(work == VM_SCHEMA_MAX_GUARD_RULE + 1);
+    assert(work == VM_SCHEMA_MAX_GUARD_RULE + 2);
     release(zero); vm_schema_handle_release(handle); vm_schema_owner_release(owner);
     assert(!vm_schema_budget_used(budget));
     predicates.node_count++;
@@ -1203,8 +1205,184 @@ static void guard_contracts(void)
     puts("typed guards: transparent values, native/frame/State/snapshot rejection, work/quota limits and escaped metadata passed");
 }
 
+static Value *domain_fraction(int numerator, unsigned denominator)
+{
+    PnBigInt n, d;
+    assert(pn_big_from_u64(&n, (uint64_t)(numerator < 0 ? -numerator : numerator)));
+    assert(pn_big_from_u64(&d, denominator));
+    if (numerator < 0) n.sign = -1;
+    const char *error = NULL; Value *value = value_rat(&n, &d, &error);
+    pn_big_free(&n); pn_big_free(&d); assert(value && !error); return value;
+}
+
+static Value *domain_decimal(unsigned coefficient, int exponent)
+{
+    PnBigInt number; assert(pn_big_from_u64(&number, coefficient));
+    Value *value = value_decimal(&number, exponent); pn_big_free(&number); assert(value); return value;
+}
+
+static void domain_product_comparison(void)
+{
+    uint32_t left[16], right[16];
+    for (size_t i = 0; i < 64; i++) {
+        PnBigInt a, b, c, d, ab, cd;
+        assert(pn_big_from_u64(&a, UINT64_C(999999999999999999) - i * 17));
+        assert(pn_big_from_u64(&b, UINT64_C(1000000000000000001) + i));
+        assert(pn_big_from_u64(&c, UINT64_C(999999999999999999) - i * 13));
+        assert(pn_big_from_u64(&d, UINT64_C(1000000000000000001) + i * 2));
+        if (i & 1) a.sign = c.sign = -1;
+        assert(pn_big_mul(&ab, &a, &b) && pn_big_mul(&cd, &c, &d));
+        size_t work = 0; int actual = 99;
+        assert(pn_big_compare_products(&a, &b, &c, &d, left, right, 16, &work, 65536, &actual));
+        assert(actual == pn_big_compare(&ab, &cd) && work > 1);
+        work = 0; left[0] = right[0] = UINT32_MAX;
+        assert(!pn_big_compare_products(&a, &b, &c, &d, left, right, 1, &work, 65536, &actual));
+        assert(!work && left[0] == UINT32_MAX && right[0] == UINT32_MAX);
+        assert(!pn_big_compare_products(&a, &b, &c, &d, left, right, 16, &work, 2, &actual));
+        assert(!work && left[0] == UINT32_MAX && right[0] == UINT32_MAX);
+        pn_big_free(&a); pn_big_free(&b); pn_big_free(&c); pn_big_free(&d); pn_big_free(&ab); pn_big_free(&cd);
+    }
+}
+
+static void domain_text_work_limits(void)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "limits", "Printable", 0, 0, 0};
+    uint32_t binder = 0;
+    VMSchemaInput input = {&record, 1, types, 2, NULL, 0, NULL, 0, &binder, 1};
+    VMSchemaGuard guard = {0, 0, 0, 3};
+    VMSchemaGuardNode nodes[] = {{GUARD_NON_BLANK, 0, 0, ""},
+        {GUARD_CONTROL_FREE, 0, 0, ""}, {GUARD_AND, 0, 1, ""}};
+    VMSchemaGuards predicates = {&guard, 1, nodes, 3};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &predicates, &status);
+    VMSchemaHandle *type = NULL;
+    assert(owner && vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+    uint8_t bytes[4096];
+    for (size_t i = 0; i < sizeof(bytes); i += 4) memcpy(bytes + i, "\xf0\x9f\x98\x80", 4);
+    Value *text = value_data(V_STR, bytes, sizeof(bytes)); assert(text && text->as.bytes.characters == 1024);
+    bool matches = false; size_t work = 0;
+    assert(vm_schema_runtime_check_work(type, text, &matches, &work) == SCHEMA_OK && matches);
+    /* Guard + Str-base visits, three predicate nodes, and one shared byte scan
+     * for both Unicode predicates. This pins the exact aggregate charge. */
+    assert(work == sizeof(bytes) + 5);
+    size_t charge = work;
+    work = VM_SCHEMA_MAX_VALUE_WORK - charge;
+    assert(vm_schema_runtime_check_work(type, text, &matches, &work) == SCHEMA_OK && matches && work == VM_SCHEMA_MAX_VALUE_WORK);
+    work = VM_SCHEMA_MAX_VALUE_WORK - charge + 1;
+    assert(vm_schema_runtime_check_work(type, text, &matches, &work) == SCHEMA_LIMIT && !matches);
+    size_t before_scan = VM_SCHEMA_MAX_VALUE_WORK - sizeof(bytes) - 2;
+    work = before_scan;
+    assert(vm_schema_runtime_check_work(type, text, &matches, &work) == SCHEMA_LIMIT && !matches);
+    assert(work == before_scan + 3); /* Base/guard/node admitted; byte scan cannot fit. */
+    release(text); vm_schema_handle_release(type); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void domain_guard_contracts(void)
+{
+    TypedDomainGuardFixture f; assert(typed_domain_guard_fixture_init(&f));
+    bool matches = false; Value *out = NULL;
+    struct { const char *text; bool accepts; } texts[] = {
+        {"", false}, {" ", false}, {"\xc2\xa0", false}, {"\xe2\x80\x83", false},
+        {"\xe2\x80\x8b", true}, {"a\xf0\x9f\x98\x80" "b", true},
+        {"a\xf0\x9f\x98\x80\xc2\x85", false}, {"abc\n", false}, {"abcd", false}};
+    for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
+        Value *text = value_data(V_STR, (const uint8_t *)texts[i].text, strlen(texts[i].text)); assert(text);
+        assert(vm_schema_runtime_check(f.types[DG_LABEL], text, &matches) == SCHEMA_OK && matches == texts[i].accepts);
+        if (matches) {
+            assert(vm_schema_convert(f.types[DG_STR], f.types[DG_LABEL], text, &out) == SCHEMA_OK && out == text);
+            release(out); out = NULL;
+        }
+        release(text);
+    }
+    Value *one = value_size(1), *two = value_size(2); assert(one && two);
+    Value *values[] = {one, two};
+    Value *array = value_sequence(V_ARRAY, values, 2), *empty = value_sequence(V_ARRAY, NULL, 0); assert(array && empty);
+    assert(vm_schema_convert(f.types[DG_ARRAY_NAT], f.types[DG_SHORT], array, &out) == SCHEMA_OK && out == array);
+    release(out); out = NULL;
+    assert(vm_schema_convert(f.types[DG_SHORT], f.types[DG_ARRAY_INT], array, &out) == SCHEMA_OK && out != array);
+    assert(out->as.sequence.items[0] == one && value_equal(out, array) == VALUE_EQUAL); release(out); out = NULL;
+    assert(vm_schema_convert(f.types[DG_SHORT], f.types[DG_EXACT], array, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_runtime_check(f.types[DG_HIDDEN], empty, &matches) == SCHEMA_OK && matches);
+    assert(!vm_schema_snapshot_eligible(f.types[DG_HIDDEN]) && !vm_schema_snapshot_eligible(f.types[DG_NESTED]));
+    Value *key = value_data(V_STR, (const uint8_t *)"key", 3); assert(key);
+    Value *entry[] = {key, one}; Value *map = value_sequence(V_MAP, entry, 2), *set = value_sequence(V_SET, &one, 1);
+    assert(map && set && vm_schema_runtime_check(f.types[DG_MAP], map, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.types[DG_SET], set, &matches) == SCHEMA_OK && matches);
+    release(map); release(set); release(key);
+    Value *pair = NULL, *widened = NULL;
+    assert(vm_schema_record_create(f.types[DG_PAIR_NAT], values, 2, &pair) == SCHEMA_OK);
+    assert(vm_schema_convert(f.types[DG_PAIR_NAT], f.types[DG_ORDERED_NAT], pair, &out) == SCHEMA_OK && out == pair);
+    release(out); out = NULL;
+    assert(vm_schema_convert(f.types[DG_ORDERED_NAT], f.types[DG_ORDERED_INT], pair, &widened) == SCHEMA_OK && widened != pair);
+    assert(vm_schema_runtime_check(f.types[DG_PAIR_INT], widened, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.types[DG_PAIR_NAT], pair, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.types[DG_ORDERED_NAT], widened, &matches) == SCHEMA_OK && !matches);
+    assert(value_equal(pair, widened) == VALUE_EQUAL);
+    assert(vm_schema_structural_check(f.types[DG_ORDERED_NAT], pair, &matches) == SCHEMA_INVALID);
+    assert(vm_schema_structural_check(f.types[DG_ARRAY_RECORD], empty, &matches) == SCHEMA_INVALID);
+    char *names[] = {"left", "right"}; Value *raw = named_value(V_RECORD, "Pair", names, values, 2); assert(raw);
+    assert(vm_schema_runtime_check(f.types[DG_ORDERED_NAT], raw, &matches) == SCHEMA_OK && !matches); release(raw);
+    TypedDomainGuardFixture foreign; assert(typed_domain_guard_fixture_init(&foreign));
+    Value *foreign_pair = NULL;
+    assert(vm_schema_record_create(foreign.types[DG_PAIR_NAT], values, 2, &foreign_pair) == SCHEMA_OK);
+    assert(vm_schema_runtime_check(f.types[DG_ORDERED_NAT], foreign_pair, &matches) == SCHEMA_OK && !matches);
+    release(foreign_pair); typed_domain_guard_fixture_destroy(&foreign);
+    Value *decimals[] = {domain_decimal(12, -1), domain_decimal(12001, -4)}, *dec_pair = NULL;
+    assert(vm_schema_record_create(f.types[DG_PAIR_DEC], decimals, 2, &dec_pair) == SCHEMA_OK);
+    assert(vm_schema_runtime_check(f.types[DG_ORDERED_DEC], dec_pair, &matches) == SCHEMA_OK && matches);
+    Value *rationals[] = {domain_fraction(1, 3), domain_fraction(2, 5)}, *rat_pair = NULL;
+    assert(vm_schema_record_create(f.types[DG_PAIR_RAT], rationals, 2, &rat_pair) == SCHEMA_OK);
+    /* Alternate union-workspace users: Rat cross-products, snapshot eligibility,
+     * deep nominal handle comparisons, then the same Rat check again. */
+    for (size_t i = 0; i < 8; i++) {
+        assert(vm_schema_runtime_check(f.types[DG_ORDERED_RAT], rat_pair, &matches) == SCHEMA_OK && matches);
+        assert(vm_schema_snapshot_eligible(f.types[DG_ORDERED_RAT]));
+        assert(vm_schema_runtime_check(f.types[DG_ORDERED_NAT], pair, &matches) == SCHEMA_OK && matches);
+    }
+    size_t work = VM_SCHEMA_MAX_VALUE_WORK - 4;
+    assert(vm_schema_runtime_check_work(f.types[DG_ORDERED_RAT], rat_pair, &matches, &work) == SCHEMA_LIMIT && !matches);
+    Value *reverse[] = {rationals[1], rationals[0]}, *bad_pair = NULL;
+    assert(vm_schema_record_create(f.types[DG_PAIR_RAT], reverse, 2, &bad_pair) == SCHEMA_OK);
+    assert(vm_schema_runtime_check(f.types[DG_ORDERED_RAT], bad_pair, &matches) == SCHEMA_OK && !matches);
+    Value *spans = value_sequence(V_ARRAY, &pair, 1), *holder = NULL, *some = NULL;
+    Value *members[] = {rat_pair, spans}; assert(spans);
+    assert(vm_schema_record_create(f.types[DG_HOLDER], members, 2, &holder) == SCHEMA_OK);
+    assert(vm_schema_variant_create(f.types[DG_MAYBE], 1, &rat_pair, 1, &some) == SCHEMA_OK);
+    assert(vm_schema_variant_create(f.types[DG_MAYBE], 1, &bad_pair, 1, &out) == SCHEMA_INVALID && !out);
+    members[0] = bad_pair;
+    assert(vm_schema_record_create(f.types[DG_HOLDER], members, 2, &out) == SCHEMA_INVALID && !out);
+    release(some); release(holder); release(spans);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(65536, 32, 256); assert(snapshots);
+    assert(vm_snapshot_create(snapshots, f.types[DG_ORDERED_RAT], rat_pair, &out) == SNAPSHOT_OK);
+    assert(value_equal(out, rat_pair) == VALUE_EQUAL); release(out); out = NULL;
+    assert(vm_snapshot_create(snapshots, f.types[DG_ORDERED_RAT], bad_pair, &out) == SNAPSHOT_INVALID && !out);
+    assert(vm_snapshot_create(snapshots, f.types[DG_HIDDEN], empty, &out) == SNAPSHOT_INVALID && !out);
+    vm_snapshot_budget_release(snapshots);
+    Value *cell = NULL; assert(vm_schema_state_create(f.types[DG_STATE_RAT], rat_pair, &cell) == SCHEMA_OK);
+    StateReservation held = {0}; assert(state_reserve(cell, &held) == STATE_OK);
+    assert(state_commit(&held, bad_pair) == STATE_INVALID && held.cell == cell); state_abort(&held);
+    vm_schema_budget_close(f.budget);
+    VMSchemaHandle *escaped = f.types[DG_ORDERED_RAT]; assert(vm_schema_handle_retain(escaped));
+    typed_domain_guard_fixture_destroy(&f);
+    assert(vm_schema_runtime_check(escaped, rat_pair, &matches) == SCHEMA_OK && matches);
+    StateStatus state_status; out = state_read(cell, &state_status); assert(out == rat_pair && state_status == STATE_OK); release(out);
+    assert(state_reserve(cell, &held) == STATE_OK && state_commit(&held, bad_pair) == STATE_INVALID); state_abort(&held);
+    release(cell); vm_schema_handle_release(escaped);
+    release(bad_pair); release(rat_pair); release(rationals[0]); release(rationals[1]);
+    release(dec_pair); release(decimals[0]); release(decimals[1]);
+    release(widened); release(pair); release(array); release(empty); release(one); release(two);
+    domain_product_comparison();
+    domain_text_work_limits();
+    puts("typed domain guards: Unicode, cardinality, numeric fields, widening, snapshot/State identity and closed lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "guard-contracts")) { guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "state-contracts")) { state_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "closure-contracts")) { closure_contracts(); return 0; }

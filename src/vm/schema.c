@@ -3,6 +3,7 @@
 #include "utf8.h"
 #include "value.h"
 #include "state.h"
+#include "numeric.h"
 
 #include <stdalign.h>
 #include <stdlib.h>
@@ -21,7 +22,8 @@ typedef union {
     } validation;
 
     struct {
-        bool needed[VM_SCHEMA_MAX_TYPES];
+        uint8_t states[VM_SCHEMA_MAX_TYPES], depths[VM_SCHEMA_MAX_TYPES];
+        uint32_t order[VM_SCHEMA_MAX_TYPES];
         VMSchemaHandle *resolved[VM_SCHEMA_MAX_TYPES];
     } resolution;
 
@@ -31,6 +33,7 @@ typedef union {
         size_t count;
     } snapshot;
     SchemaPair pairs[VM_SCHEMA_MAX_TYPES];
+    uint32_t products[2][VM_SCHEMA_GUARD_PRODUCT_LIMBS];
 } SchemaWorkspace;
 
 struct VMSchemaBudget {
@@ -268,14 +271,80 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
     return SCHEMA_OK;
 }
 
+/* Guard bases may point forward, unlike ordinary argument edges. Walk this
+ * bounded handle graph in dependency order; nominal declaration fields are not
+ * handle edges and remain free to describe recursive data. */
+static VMSchemaStatus schema_graph_order(const VMSchemaInput *in, const uint32_t *bases,
+    uint32_t root, SchemaWorkspace *workspace, size_t *count)
+{
+    uint8_t *states = workspace->resolution.states, *depths = workspace->resolution.depths;
+    memset(states, 0, in->type_count); memset(depths, 0, in->type_count);
+    *count = 0;
+    struct { uint32_t expression; size_t next; } stack[VM_SCHEMA_MAX_DEPTH];
+    size_t first = root == UINT32_MAX ? 0 : root, end = root == UINT32_MAX ? in->type_count : (size_t)root + 1;
+    for (size_t start = first; start < end; start++) {
+        if (states[start]) continue;
+        size_t depth = 1; stack[0].expression = (uint32_t)start; stack[0].next = 0;
+        states[start] = 1; depths[start] = 1;
+        while (depth) {
+            uint32_t index = stack[depth - 1].expression;
+            const VMSchemaType *type = &in->types[index];
+            size_t children = type->kind == SCHEMA_GUARD ? 1 : type->argument_count;
+            size_t next = stack[depth - 1].next;
+            if (next == children) {
+                states[index] = 2; workspace->resolution.order[(*count)++] = index; depth--; continue;
+            }
+            uint32_t child = type->kind == SCHEMA_GUARD ? bases[type->target] : in->arguments[type->argument_start + next];
+            if (child >= in->type_count || states[child] == 1) return SCHEMA_INVALID;
+            if (states[child] == 2) {
+                if (depths[child] >= VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
+                if (depths[index] <= depths[child]) depths[index] = depths[child] + 1;
+                stack[depth - 1].next++; continue;
+            }
+            if (depth == VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
+            stack[depth].expression = child; stack[depth].next = 0;
+            states[child] = 1; depths[child] = 1; depth++;
+        }
+    }
+    return SCHEMA_OK;
+}
+
+/* Resolve the scalar identity of one field in a concrete record base without
+ * allocating handles. Parameter substitution uses the record's closed args. */
+static uint32_t guard_field_core(const VMSchemaInput *in, const VMSchemaGuards *guards,
+    const VMSchemaType *base, uint32_t field)
+{
+    const VMSchemaRecord *record = &in->records[base->target];
+    if (field >= record->field_count) return UINT32_MAX;
+    uint32_t expression = in->fields[record->field_start + field].type;
+    for (size_t depth = 0; depth < VM_SCHEMA_MAX_DEPTH; depth++) {
+        const VMSchemaType *type = &in->types[expression];
+        if (type->kind == SCHEMA_CORE) return type->target;
+        if (type->kind == SCHEMA_PARAMETER && type->binder == record->binder && type->target < base->argument_count) {
+            expression = in->arguments[base->argument_start + type->target]; continue;
+        }
+        if (type->kind != SCHEMA_GUARD) return UINT32_MAX;
+        bool found = false;
+        for (size_t i = 0; i < guards->guard_count; i++) {
+            if (guards->guards[i].declaration == type->target && guards->guards[i].base < in->type_count) {
+                expression = guards->guards[i].base; found = true; break;
+            }
+        }
+        if (!found) return UINT32_MAX;
+    }
+    return UINT32_MAX;
+}
+
 static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVariants *variants,
-                                      const VMSchemaGuards *table, size_t *limbs)
+                                      const VMSchemaGuards *table, size_t *limbs, SchemaWorkspace *workspace)
 {
     *limbs = 0;
     if (table->guard_count > VM_SCHEMA_MAX_DECLARATIONS || table->node_count > VM_SCHEMA_MAX_GUARD_NODES)
         return SCHEMA_LIMIT;
     if ((table->guard_count && !table->guards) || (table->node_count && !table->nodes)) return SCHEMA_INVALID;
     bool declared[VM_SCHEMA_MAX_DECLARATIONS] = {false};
+    uint32_t bases[VM_SCHEMA_MAX_DECLARATIONS];
+    for (size_t i = 0; i < VM_SCHEMA_MAX_DECLARATIONS; i++) bases[i] = UINT32_MAX;
     size_t next = 0;
     for (size_t i = 0; i < table->guard_count; i++) {
         const VMSchemaGuard *guard = &table->guards[i];
@@ -286,14 +355,26 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
         const VMSchemaRecord *record = &in->records[guard->declaration];
         const VMSchemaType *base = &in->types[guard->base];
         if (record->field_start || record->field_count || in->binders[record->binder] ||
-            base->kind != SCHEMA_CORE || (base->target != SCHEMA_NAT && base->target != SCHEMA_INT)) return SCHEMA_INVALID;
+            workspace->validation.scopes[guard->base] != VM_SCHEMA_CLOSED ||
+            (base->kind != SCHEMA_COLLECTION && base->kind != SCHEMA_NOMINAL &&
+             !(base->kind == SCHEMA_CORE && (base->target == SCHEMA_NAT || base->target == SCHEMA_INT || base->target == SCHEMA_STR))))
+            return SCHEMA_INVALID;
+        if (base->kind == SCHEMA_NOMINAL) {
+            for (size_t j = 0; j < variants->enum_count; j++)
+                if (variants->enums[j].declaration == base->target) return SCHEMA_INVALID;
+        }
+        bases[guard->declaration] = guard->base;
         for (size_t j = 0; j < variants->enum_count; j++)
             if (variants->enums[j].declaration == guard->declaration) return SCHEMA_INVALID;
         declared[guard->declaration] = true;
         for (size_t j = 0; j < guard->node_count; j++) {
             const VMSchemaGuardNode *node = &table->nodes[next + j];
-            if (!node->literal || node->op < GUARD_LT || node->op > GUARD_NOT) return SCHEMA_INVALID;
-            if (node->op <= GUARD_NE) {
+            if (!node->literal || node->op < GUARD_LT || node->op > GUARD_FIELD_LE) return SCHEMA_INVALID;
+            if (node->op <= GUARD_NE || node->op == GUARD_LEN_GE || node->op == GUARD_LEN_LE) {
+                bool length = node->op >= GUARD_LEN_GE;
+                if (length ? !(base->kind == SCHEMA_COLLECTION || (base->kind == SCHEMA_CORE && base->target == SCHEMA_STR)) :
+                    !(base->kind == SCHEMA_CORE && (base->target == SCHEMA_NAT || base->target == SCHEMA_INT))) return SCHEMA_INVALID;
+                if (length && node->literal[0] == '-') return SCHEMA_INVALID;
                 if (node->left || node->right) return SCHEMA_INVALID;
                 const char *digits = node->literal + (node->literal[0] == '-');
                 size_t count = 0;
@@ -304,15 +385,25 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
                 if (count > VM_SCHEMA_MAX_GUARD_DIGITS) return SCHEMA_LIMIT;
                 if (!count || (digits[0] == '0' && (count != 1 || node->literal[0] == '-'))) return SCHEMA_INVALID;
                 if (digits[0] != '0') *limbs += (count + 8) / 9;
-            } else if (node->literal[0] || node->left >= j ||
-                       (node->op == GUARD_NOT ? node->right != 0 : node->right >= j)) return SCHEMA_INVALID;
+            } else if (node->op <= GUARD_NOT) {
+                if (node->literal[0] || node->left >= j ||
+                    (node->op == GUARD_NOT ? node->right != 0 : node->right >= j)) return SCHEMA_INVALID;
+            } else if (node->op == GUARD_NON_BLANK || node->op == GUARD_CONTROL_FREE) {
+                if (node->literal[0] || node->left || node->right || base->kind != SCHEMA_CORE || base->target != SCHEMA_STR)
+                    return SCHEMA_INVALID;
+            } else {
+                if (node->literal[0] || base->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
+                uint32_t a = guard_field_core(in, table, base, node->left);
+                uint32_t b = guard_field_core(in, table, base, node->right);
+                if (a != b || (a != SCHEMA_NAT && a != SCHEMA_INT && a != SCHEMA_DEC && a != SCHEMA_RAT)) return SCHEMA_INVALID;
+            }
         }
         bool reachable[VM_SCHEMA_MAX_GUARD_RULE] = {false};
         reachable[guard->node_count - 1] = true;
         for (size_t j = guard->node_count; j-- > 0;) {
             if (!reachable[j]) return SCHEMA_INVALID;
             const VMSchemaGuardNode *node = &table->nodes[next + j];
-            if (node->op >= GUARD_AND) {
+            if (node->op >= GUARD_AND && node->op <= GUARD_NOT) {
                 reachable[node->left] = true;
                 if (node->op != GUARD_NOT) reachable[node->right] = true;
             }
@@ -325,7 +416,8 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
         if (type->kind == SCHEMA_GUARD && !declared[type->target]) return SCHEMA_INVALID;
         if (type->kind == SCHEMA_NOMINAL && declared[type->target]) return SCHEMA_INVALID;
     }
-    return SCHEMA_OK;
+    size_t ordered = 0;
+    return schema_graph_order(in, bases, UINT32_MAX, workspace, &ordered);
 }
 
 static VMSchemaStatus validate_functions(const VMSchemaInput *in,
@@ -477,7 +569,7 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
     VMSchemaGuards empty_guards = {0};
     if (!guards) guards = &empty_guards;
     size_t guard_limbs = 0;
-    *status = validate_guards(input, variants, guards, &guard_limbs);
+    *status = validate_guards(input, variants, guards, &guard_limbs, &budget->workspace);
     if (*status != SCHEMA_OK) return NULL;
     Layout layout = {.size = sizeof(VMSchemaOwner)};
     if (!area(&layout, input->record_count, sizeof(VMSchemaRecord), alignof(VMSchemaRecord),
@@ -581,7 +673,7 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
     for (size_t i = 0; i < guards->node_count; i++) {
         const VMSchemaGuardNode *node = &guards->nodes[i];
         nodes[i] = (GuardNode){.op = node->op, .left = node->left, .right = node->right};
-        if (node->op <= GUARD_NE) {
+        if (node->op <= GUARD_NE || node->op == GUARD_LEN_GE || node->op == GUARD_LEN_LE) {
             bool negative = node->literal[0] == '-';
             const char *digits = node->literal + negative;
             PnBigInt number;
@@ -704,6 +796,8 @@ struct VMSchemaHandle {
     VMSchemaTypeKind kind;
     uint32_t target;
     struct VMSchemaHandle *release_next;
+    /* Not a public type argument. Retained so closed-budget checks allocate nothing. */
+    struct VMSchemaHandle *guard_base;
     struct VMSchemaHandle *arguments[];
 };
 
@@ -768,43 +862,109 @@ bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value)
 static VMSchemaStatus handle_equal_work(const VMSchemaHandle *left, const VMSchemaHandle *right,
                                          bool *equal, size_t *work, size_t limit);
 
-/* Values remain their ordinary scalar representation. Every obligation checks
- * the candidate afresh, including repeated aliases, without executing VM code. */
+static bool guard_charge(size_t amount, size_t *work)
+{
+    if (*work > VM_SCHEMA_MAX_VALUE_WORK || amount > VM_SCHEMA_MAX_VALUE_WORK - *work) return false;
+    *work += amount; return true;
+}
+
+static bool guard_text(const Value *value, bool *non_blank, bool *control_free, size_t *work)
+{
+    if (!guard_charge(value->as.bytes.length, work)) return false;
+    *non_blank = false; *control_free = true;
+    /* Values carry valid UTF-8. Match Unicode 17 White_Space and C0/C1 exactly,
+     * as core.panack does, while charging each scanned byte once. */
+    for (size_t i = 0; i < value->as.bytes.length;) {
+        const uint8_t *bytes = value->as.bytes.data + i;
+        size_t width = bytes[0] < 128 ? 1 : bytes[0] < 224 ? 2 : bytes[0] < 240 ? 3 : 4;
+        uint32_t scalar = width == 1 ? bytes[0] : bytes[0] & (width == 2 ? 31u : width == 3 ? 15u : 7u);
+        for (size_t j = 1; j < width; j++) scalar = scalar * 64 + (bytes[j] & 63u);
+        bool white = (scalar >= 9 && scalar <= 13) || scalar == 32 || scalar == 133 || scalar == 160 ||
+            scalar == 5760 || (scalar >= 8192 && scalar <= 8202) || scalar == 8232 || scalar == 8233 ||
+            scalar == 8239 || scalar == 8287 || scalar == 12288;
+        *non_blank = *non_blank || !white;
+        *control_free = *control_free && scalar >= 32 && (scalar < 127 || scalar > 159);
+        i += width;
+    }
+    return true;
+}
+
+static VMSchemaStatus guard_field_compare(const VMSchemaHandle *type, const Value *left,
+    const Value *right, size_t *work, int *order)
+{
+    if (!left || !right) return SCHEMA_INVALID;
+    if ((left->kind == V_NAT || left->kind == V_INT) && (right->kind == V_NAT || right->kind == V_INT)) {
+        if (!guard_charge(left->as.integer.len, work) || !guard_charge(right->as.integer.len, work)) return SCHEMA_LIMIT;
+        *order = pn_big_compare(&left->as.integer, &right->as.integer); return SCHEMA_OK;
+    }
+    if (left->kind == V_DEC && right->kind == V_DEC) {
+        size_t a = left->as.decimal.coefficient.len, b = right->as.decimal.coefficient.len;
+        size_t remaining = VM_SCHEMA_MAX_VALUE_WORK - *work;
+        if (remaining < 18 || a > (remaining - 18) / 9 || b > (remaining - 18) / 9 - a) return SCHEMA_LIMIT;
+        *work += (a + b) * 9 + 18;
+        *order = decimal_compare(&left->as.decimal, &right->as.decimal); return SCHEMA_OK;
+    }
+    if (left->kind == V_RAT && right->kind == V_RAT) {
+        /* Phase boundary: all base checks and nominal handle comparisons have
+         * finished. No schema operation may reuse this union until both exact
+         * cross-products have been compared. The bigint helper precharges all
+         * multiplication, clearing, carry and comparison work before writing. */
+        SchemaWorkspace *workspace = &type->owner->budget->workspace;
+        return pn_big_compare_products(&left->as.rational.numerator, &right->as.rational.denominator,
+            &right->as.rational.numerator, &left->as.rational.denominator,
+            workspace->products[0], workspace->products[1], VM_SCHEMA_GUARD_PRODUCT_LIMBS,
+            work, VM_SCHEMA_MAX_VALUE_WORK, order) ? SCHEMA_OK : SCHEMA_LIMIT;
+    }
+    return SCHEMA_INVALID;
+}
+
+/* Guard admission preserves the ordinary base representation and stamp. It
+ * checks the retained closed base first; no schema resolution or allocation is
+ * needed, including after the owner budget has closed. */
 static VMSchemaStatus guard_check(const VMSchemaHandle *type, const Value *value,
                                   bool *matches, size_t *work)
 {
     *matches = false;
     const VMSchemaGuard *guard = vm_schema_guard(type->owner, type->target);
-    if (!guard || !value) return SCHEMA_INVALID;
-    uint32_t base = type->owner->tables.types[guard->base].target;
-    if (value->kind != V_NAT && !(base == SCHEMA_INT && value->kind == V_INT)) return SCHEMA_OK;
+    if (!guard || !value || !type->guard_base) return SCHEMA_INVALID;
+    VMSchemaStatus status = vm_schema_runtime_check_work(type->guard_base, value, matches, work);
+    if (status != SCHEMA_OK || !*matches) return status;
+    *matches = false;
     bool results[VM_SCHEMA_MAX_GUARD_RULE] = {false};
+    bool scanned = false, non_blank = false, control_free = true;
     for (size_t i = 0; i < guard->node_count; i++) {
-        if (*work >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
-        (*work)++;
+        if (!guard_charge(1, work)) return SCHEMA_LIMIT;
         const GuardNode *node = &type->owner->guard_nodes[guard->node_start + i];
         if (node->op <= GUARD_NE) {
-            size_t remaining = VM_SCHEMA_MAX_VALUE_WORK - *work;
             const PnBigInt *number = &value->as.integer;
-            if (number->len > remaining || node->number.len > remaining - number->len) return SCHEMA_LIMIT;
-            *work += number->len + node->number.len;
+            if (!guard_charge(number->len, work) || !guard_charge(node->number.len, work)) return SCHEMA_LIMIT;
             int order = pn_big_compare(number, &node->number);
             results[i] = node->op == GUARD_LT ? order < 0 : node->op == GUARD_LE ? order <= 0 :
                 node->op == GUARD_GT ? order > 0 : node->op == GUARD_GE ? order >= 0 :
                 node->op == GUARD_EQ ? order == 0 : order != 0;
-        } else results[i] = node->op == GUARD_NOT ? !results[node->left] :
-            node->op == GUARD_AND ? results[node->left] && results[node->right] :
-                                   results[node->left] || results[node->right];
+        } else if (node->op <= GUARD_NOT) {
+            results[i] = node->op == GUARD_NOT ? !results[node->left] :
+                node->op == GUARD_AND ? results[node->left] && results[node->right] : results[node->left] || results[node->right];
+        } else if (node->op == GUARD_LEN_GE || node->op == GUARD_LEN_LE) {
+            size_t length = value->kind == V_STR ? value->as.bytes.characters :
+                value->kind == V_MAP ? value->as.sequence.count / 2 : value->as.sequence.count;
+            if (!guard_charge(node->number.len, work)) return SCHEMA_LIMIT;
+            size_t bound = 0; bool fits = pn_big_fits_size(&node->number, &bound);
+            results[i] = node->op == GUARD_LEN_GE ? fits && length >= bound : !fits || length <= bound;
+        } else if (node->op == GUARD_NON_BLANK || node->op == GUARD_CONTROL_FREE) {
+            if (!scanned && !guard_text(value, &non_blank, &control_free, work)) return SCHEMA_LIMIT;
+            scanned = true; results[i] = node->op == GUARD_NON_BLANK ? non_blank : control_free;
+        } else {
+            if (value->kind != V_RECORD || node->left >= value->as.named.count || node->right >= value->as.named.count)
+                return SCHEMA_INVALID;
+            int order = 0;
+            status = guard_field_compare(type, value->as.named.values[node->left], value->as.named.values[node->right], work, &order);
+            if (status != SCHEMA_OK) return status;
+            results[i] = node->op == GUARD_FIELD_LT ? order < 0 : order <= 0;
+        }
     }
     *matches = results[guard->node_count - 1];
     return SCHEMA_OK;
-}
-
-static uint32_t scalar_base(const VMSchemaHandle *type)
-{
-    if (type->kind == SCHEMA_CORE) return type->target;
-    const VMSchemaGuard *guard = type->kind == SCHEMA_GUARD ? vm_schema_guard(type->owner, type->target) : NULL;
-    return guard ? type->owner->tables.types[guard->base].target : UINT32_MAX;
 }
 
 static VMSchemaStatus structural_check(const VMSchemaHandle *type,
@@ -821,7 +981,12 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
     while (count) {
         if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
         const VMSchemaHandle *next = pending[--count];
-        if (next->kind == SCHEMA_CORE || next->kind == SCHEMA_GUARD) continue;
+        if (next->kind == SCHEMA_CORE) continue;
+        if (next->kind == SCHEMA_GUARD) {
+            if (!next->guard_base) return SCHEMA_INVALID;
+            if (count == VM_SCHEMA_MAX_DEPTH + 1) return SCHEMA_LIMIT;
+            pending[count++] = next->guard_base; continue;
+        }
         if (nominal && (next->kind == SCHEMA_NOMINAL || next->kind == SCHEMA_ENDPOINT ||
                         next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_STATE)) continue;
         if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
@@ -918,7 +1083,7 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
                                             vm_schema_record_field(type, i, &member);
         if (status != SCHEMA_OK) return status;
         bool accepted = false;
-        if (member->kind == SCHEMA_COLLECTION || member->kind == SCHEMA_ENDPOINT || member->kind == SCHEMA_CALLABLE || member->kind == SCHEMA_STATE ||
+        if (member->kind == SCHEMA_COLLECTION || member->kind == SCHEMA_ENDPOINT || member->kind == SCHEMA_CALLABLE || member->kind == SCHEMA_STATE || member->kind == SCHEMA_GUARD ||
             (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type))
             status = vm_schema_runtime_check_work(member, values[i], &accepted, work);
         else status = structural_check(member, values[i], &accepted, work, false);
@@ -1074,9 +1239,8 @@ static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSch
     (*work)++;
     if (!source || !target || source->owner != target->owner) return SCHEMA_INVALID;
     if (source->kind == SCHEMA_GUARD || target->kind == SCHEMA_GUARD) {
-        uint32_t from = scalar_base(source), to = scalar_base(target);
-        return from != UINT32_MAX && (from == to || (from == SCHEMA_NAT && to == SCHEMA_INT))
-            ? SCHEMA_OK : SCHEMA_INVALID;
+        return conversion_types(source->kind == SCHEMA_GUARD ? source->guard_base : source,
+                                target->kind == SCHEMA_GUARD ? target->guard_base : target, depth + 1, work);
     }
     if (source->kind != target->kind) return SCHEMA_INVALID;
     if (source->kind == SCHEMA_CORE)
@@ -1142,10 +1306,15 @@ static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *targ
     status = handle_equal_work(source, target, &equal, work, VM_SCHEMA_MAX_VALUE_WORK);
     if (status != SCHEMA_OK) return status;
     if (source->kind == SCHEMA_GUARD || target->kind == SCHEMA_GUARD) {
-        status = vm_schema_runtime_check_work(target, value, &matches, work);
-        if (status != SCHEMA_OK || !matches) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
-        *out = retain((Value *)value);
-        return SCHEMA_OK;
+        Value *converted = NULL;
+        status = convert_value(source->kind == SCHEMA_GUARD ? source->guard_base : source,
+                               target->kind == SCHEMA_GUARD ? target->guard_base : target,
+                               value, &converted, depth + 1, work);
+        if (status == SCHEMA_OK) status = vm_schema_runtime_check_work(target, converted, &matches, work);
+        if (status != SCHEMA_OK || !matches) {
+            release(converted); return status == SCHEMA_OK ? SCHEMA_INVALID : status;
+        }
+        *out = converted; return SCHEMA_OK;
     }
     if (equal || source->kind == SCHEMA_CORE) {
         *out = retain((Value *)value); /* Nat stays Nat even through an Int contract. */
@@ -1439,6 +1608,7 @@ static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspa
 {
     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK ||
         type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE) return false;
+    if (type->kind == SCHEMA_GUARD && (!type->guard_base || !snapshot_handle(type->guard_base, workspace, work))) return false;
     if (type->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, type->target, workspace);
     for (size_t i = 0; i < type->count; i++)
         if (!snapshot_handle(type->arguments[i], workspace, work)) return false;
@@ -1457,6 +1627,7 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
     for (size_t i = 0; i < workspace->snapshot.count; i++) {
         const VMSchemaType *next = vm_schema_type(type->owner, workspace->snapshot.pending[i]);
         if (next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_ENDPOINT || next->kind == SCHEMA_STATE) return false;
+        if (next->kind == SCHEMA_GUARD) snapshot_expression(workspace, vm_schema_guard(type->owner, next->target)->base);
         if (next->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, next->target, workspace);
         for (size_t j = 0; j < next->argument_count; j++)
             snapshot_expression(workspace, type->owner->tables.arguments[next->argument_start + j]);
@@ -1598,6 +1769,9 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
                 next = child;
             }
         }
+        if (handle->guard_base && !--handle->guard_base->refs) {
+            handle->guard_base->release_next = next; next = handle->guard_base;
+        }
         VMSchemaOwner *owner = handle->owner;
         owner->budget->used -= handle->charge;
         free(handle);
@@ -1607,10 +1781,11 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
 }
 
 static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, uint32_t target,
-                                 VMSchemaHandle *const *arguments, size_t count,
+                                 VMSchemaHandle *const *arguments, size_t count, VMSchemaHandle *base,
                                  VMSchemaHandle **out)
 {
-    size_t depth = 1;
+    if (base && base->depth >= VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
+    size_t depth = base ? base->depth + 1 : 1;
     for (size_t i = 0; i < count; i++) {
         if (arguments[i]->depth >= VM_SCHEMA_MAX_DEPTH) {
             return SCHEMA_LIMIT;
@@ -1646,6 +1821,10 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
         }
         handle->arguments[handle->count++] = arguments[i];
     }
+    if (base) {
+        if (!vm_schema_handle_retain(base)) { vm_schema_handle_release(handle); return SCHEMA_LIMIT; }
+        handle->guard_base = base;
+    }
     *out = handle;
     return SCHEMA_OK;
 }
@@ -1678,52 +1857,37 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
     }
     SchemaWorkspace *workspace = &owner->budget->workspace;
     memset(&workspace->resolution, 0, sizeof(workspace->resolution));
-    bool *needed = workspace->resolution.needed;
-    VMSchemaHandle **resolved = workspace->resolution.resolved;
-    needed[expression] = true;
-    for (size_t end = (size_t)expression + 1; end > 0; end--) {
-        size_t i = end - 1;
-        if (!needed[i]) {
-            continue;
-        }
-        const VMSchemaType *type = &owner->tables.types[i];
-        for (size_t j = 0; j < type->argument_count; j++) {
-            needed[owner->tables.arguments[type->argument_start + j]] = true;
-        }
+    uint32_t bases[VM_SCHEMA_MAX_DECLARATIONS];
+    for (size_t i = 0; i < owner->tables.record_count; i++) {
+        const VMSchemaGuard *guard = vm_schema_guard(owner, (uint32_t)i);
+        bases[i] = guard ? guard->base : UINT32_MAX;
     }
-    VMSchemaStatus status = SCHEMA_OK;
-    for (size_t i = 0; i <= expression; i++) {
-        if (!needed[i]) {
-            continue;
-        }
+    size_t ordered = 0;
+    VMSchemaStatus status = schema_graph_order(&owner->tables, bases, expression, workspace, &ordered);
+    if (status != SCHEMA_OK) return status;
+    VMSchemaHandle **resolved = workspace->resolution.resolved;
+    for (size_t item = 0; item < ordered; item++) {
+        uint32_t i = workspace->resolution.order[item];
         const VMSchemaType *type = &owner->tables.types[i];
         if (type->kind == SCHEMA_PARAMETER) {
-            if (type->binder != binder || type->target >= count) {
-                status = SCHEMA_INVALID;
-                break;
-            }
-            if (!vm_schema_handle_retain(arguments[type->target])) {
-                status = SCHEMA_LIMIT;
-                break;
-            }
+            if (type->binder != binder || type->target >= count) { status = SCHEMA_INVALID; break; }
+            if (!vm_schema_handle_retain(arguments[type->target])) { status = SCHEMA_LIMIT; break; }
             resolved[i] = arguments[type->target];
         } else {
             VMSchemaHandle *children[VM_SCHEMA_MAX_ARITY + 1];
-            for (size_t j = 0; j < type->argument_count; j++) {
+            for (size_t j = 0; j < type->argument_count; j++)
                 children[j] = resolved[owner->tables.arguments[type->argument_start + j]];
-            }
-            status = new_handle(owner, type->kind, type->target, children, type->argument_count,
-                                &resolved[i]);
-            if (status != SCHEMA_OK) {
-                break;
-            }
+            VMSchemaHandle *base = type->kind == SCHEMA_GUARD ? resolved[bases[type->target]] : NULL;
+            status = new_handle(owner, type->kind, type->target, children, type->argument_count, base, &resolved[i]);
+            if (status != SCHEMA_OK) break;
         }
     }
     if (status == SCHEMA_OK) {
         *out = resolved[expression];
         resolved[expression] = NULL;
     }
-    for (size_t i = 0; i <= expression; i++) {
+    for (size_t item = 0; item < ordered; item++) {
+        uint32_t i = workspace->resolution.order[item];
         vm_schema_handle_release(resolved[i]);
         resolved[i] = NULL;
     }

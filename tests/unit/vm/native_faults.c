@@ -3,6 +3,7 @@
 #include "typed_closure_fixture.h"
 #include "typed_state_fixture.h"
 #include "typed_guard_fixture.h"
+#include "typed_domain_guard_fixture.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -2262,6 +2263,53 @@ static void typed_guard_allocations(void)
     release(copy); release(cell); release(number); vm_snapshot_budget_release(snapshots);
 }
 
+static Value *domain_fault_fraction(unsigned numerator, unsigned denominator)
+{
+    PnBigInt n = {0}, d = {0}; Value *value = NULL; const char *error = NULL;
+    if (pn_big_from_u64(&n, numerator) && pn_big_from_u64(&d, denominator)) value = value_rat(&n, &d, &error);
+    pn_big_free(&n); pn_big_free(&d); return value;
+}
+
+static void typed_domain_guard_allocations(void)
+{
+    TypedDomainGuardFixture f;
+    if (!typed_domain_guard_fixture_init(&f)) {
+        assert(fault_triggered()); typed_domain_guard_fixture_destroy(&f); return;
+    }
+    Value *one = value_size(1), *two = value_size(2), *array = NULL, *pair = NULL, *widened = NULL;
+    Value *a = NULL, *b = NULL, *rat_pair = NULL, *copy = NULL, *cell = NULL, *out = NULL;
+    VMSnapshotBudget *snapshots = NULL;
+    if (!one || !two) { assert(fault_triggered()); goto done; }
+    Value *values[] = {one, two};
+    array = value_sequence(V_ARRAY, values, 2);
+    if (!array) { assert(fault_triggered()); goto done; }
+    VMSchemaStatus status = vm_schema_convert(f.types[DG_SHORT], f.types[DG_EXACT], array, &out);
+    assert(!out);
+    if (status != SCHEMA_INVALID) { assert(fault_triggered() && status == SCHEMA_NO_MEMORY); goto done; }
+    if (vm_schema_record_create(f.types[DG_PAIR_NAT], values, 2, &pair) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    if (vm_schema_convert(f.types[DG_ORDERED_NAT], f.types[DG_ORDERED_INT], pair, &widened) != SCHEMA_OK) {
+        assert(fault_triggered()); goto done;
+    }
+    a = domain_fault_fraction(1, 3); b = domain_fault_fraction(2, 5);
+    if (!a || !b) { assert(fault_triggered()); goto done; }
+    Value *rat_values[] = {a, b};
+    if (vm_schema_record_create(f.types[DG_PAIR_RAT], rat_values, 2, &rat_pair) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    bool matches = false;
+    assert(vm_schema_runtime_check(f.types[DG_ORDERED_RAT], rat_pair, &matches) == SCHEMA_OK && matches);
+    snapshots = vm_snapshot_budget_create(65536, 32, 256);
+    if (!snapshots) { assert(fault_triggered()); goto done; }
+    if (vm_snapshot_create(snapshots, f.types[DG_ORDERED_RAT], rat_pair, &copy) != SNAPSHOT_OK) { assert(fault_triggered()); goto done; }
+    if (vm_schema_state_create(f.types[DG_STATE_RAT], rat_pair, &cell) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    vm_schema_budget_close(f.budget);
+    StateStatus state_status; out = state_read(cell, &state_status);
+    assert(out == rat_pair && state_status == STATE_OK); release(out); out = NULL;
+ done:
+    release(out); release(widened); release(pair); release(array);
+    typed_domain_guard_fixture_destroy(&f);
+    release(cell); release(copy); release(rat_pair); release(a); release(b); release(one); release(two);
+    vm_snapshot_budget_release(snapshots);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
@@ -2313,6 +2361,7 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    sweep("typed domain guards, base graphs, widening rollback and Rat snapshots", typed_domain_guard_allocations);
     sweep("typed guard owner, construction, snapshots and State callbacks", typed_guard_allocations);
     sweep("typed State creation, wait, retry and callback rollback", typed_state_allocations);
     sweep("typed closure creation, environment, conversion and invocation", typed_closure_allocations);

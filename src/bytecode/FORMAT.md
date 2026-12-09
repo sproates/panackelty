@@ -442,8 +442,9 @@ Guard schema tag 7 refers to a non-generic guarded declaration and has no type
 arguments. The declaration has no record fields and cannot also be referenced
 as an ordinary nominal type or enum. This development profile supports Nat and
 Int guards formed from candidate-to-integer-literal comparisons, parentheses,
-`&&`, `||` and `!`. Other guarded bases and arithmetic predicates remain outside
-the profile and reject explicitly.
+`&&`, `||` and `!`. It also supports the documented string and collection
+requirements, and direct field relationships on concrete record bases. Standalone
+Dec/Rat guards and numeric arithmetic predicates remain outside the profile.
 
 The schema section may end with a `GRD1` extension: four ASCII bytes, a u32
 guard count and a u32 predicate-node count, followed by the descriptors and nodes.
@@ -451,7 +452,14 @@ Each descriptor contains four u32 values: declaration index, base type-expressio
 index, node start and node count. Descriptors are ordered by declaration index
 and partition the node table. A guard has 1–64 nodes, with at most 4096 nodes
 overall. Its last node is the root; all nodes must be reachable from it.
-The base expression is a closed Nat or Int core type.
+The base expression is closed: Nat, Int, Str, a concrete Array/Map/Set, or a
+concrete record type. Record bases may instantiate generic declarations but cannot
+be enums. Guard-base edges participate in handle resolution and depth limits;
+cycles in handle construction reject. Ordinary recursive record fields retain
+their existing declaration-traversal rules.
+The writer checks the same graph before emission. It caches completed heights
+by full type identity across interning requests, with bounded entries and visits,
+so repeated guarded arguments do not repeatedly expand their shared bases.
 The existing 256 KiB schema-section limit also applies. Decoder literal scratch
 storage is bounded separately from the 64 KiB declaration-name budget.
 
@@ -465,9 +473,26 @@ their guard; NOT uses only the left index and has a zero right index. Partial,
 unknown or trailing extension data rejects. Older v10 schemas without guards
 need no extension.
 
+Tags 9 and 10 mean minimum and maximum length. They have zero indexes and a
+canonical nonnegative integer literal. They apply only to Str, Array, Map and
+Set bases. String length counts Unicode scalars; collection length counts elements,
+map entries or distinct set members. The writer normalises the existing closed
+natural arithmetic allowed in source bounds before encoding these literals.
+
+Tags 11 and 12 mean nonblank and control-free text. They apply only to Str,
+have zero indexes and an empty literal, and follow the language's Unicode
+White_Space and C0/C1 control definitions. Tags 13 and 14 mean strict and
+non-strict field ordering. Their indexes name two direct fields of the concrete
+base record, and their literal is empty. The resolved fields must have the same
+underlying Nat, Int, Dec or Rat type. A field may be compared with itself.
+Only Boolean tags 6–8 interpret indexes as predicate-node references. All node
+operands are checked even when the guarded declaration is unused.
+
 Guard metadata and parsed constants belong to the retained schema owner and its
 budget. Predicate evaluation uses bounded work without executing callbacks.
-Guarded values retain their ordinary scalar representation. Checked admission,
+Each guard handle retains its resolved base independently of Program lifetime.
+Guarded values retain their ordinary representation and a record keeps its base
+nominal stamp. Base validation precedes predicate evaluation. Checked admission,
 conversion, return, State and snapshot boundaries recheck the predicate against
 the value. Source compilation still requires the existing proof for implicit
 conversions; these runtime checks do not replace it. Explicit `validate` retains
@@ -478,6 +503,13 @@ Generic constructor inference and whole-container guard widening retain their
 existing identity-checking limits. For example, construct `Small(8)` before
 passing it to `Some`; an inferred conversion of `Some(8)` to `Option[Small]`
 is not admitted by this profile.
+String scans and numeric field comparisons consume the shared validation-work
+budget. Exact rational comparison uses bounded reusable scratch space without
+per-check allocation. Checks remain usable after the schema budget closes.
+Structural-only checking still rejects nominal schemas hidden beneath guards,
+including empty collections of nominal values. Snapshot eligibility follows
+guard bases and all declared members, so guards cannot hide excluded State,
+callable or endpoint types.
 
 Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
 type-expression index. It consumes one value and produces one converted value.
@@ -497,8 +529,11 @@ Widening creates new records, recursively converting stored nominal fields and
 sharing unchanged scalar values. Original aliases retain their identities. Nat
 representation remains unchanged, preserving equality and numeric key hashing.
 Conversions do not adopt untyped nominal lookalikes, cross universes, narrow Int
-to Nat, or support mutable State payload widening. Supported scalar guard
-conversions recheck the target predicate and preserve the underlying value.
+to Nat, or support mutable State payload widening. Guard conversions apply the
+ordinary underlying conversion relation, then recheck the target predicate.
+Unchanged bases retain the original value; widened composite bases use the
+existing checked reconstruction path. A failed target check releases the new
+value and preserves the original alias.
 Same-enum widening converts the selected
 variant's payloads recursively and retains its variant name; empty variants still
 retain their full generic identity. Records and variants share the header quota.

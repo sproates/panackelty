@@ -612,7 +612,7 @@ pure has_domain_target(context: BodyContext, type: SignatureType): Bool {
     has_domain_target(context,type.arguments[0])
   } else {
     match body_guard_spec(context,type) {
-      Some(spec) => domain_base(spec.base) || record_guard(spec.base) || (context.typed_numeric_guards && (spec.base == "Nat" || spec.base == "Int")), None() => false
+      Some(spec) => domain_base(spec.base) || record_guard(spec.base) || (context.typed_guard_retention && (spec.base == "Nat" || spec.base == "Int")), None() => false
     }
   }
 }
@@ -655,7 +655,7 @@ pub pure body_guard_conversion(
   value: BoundBody,
   expected: SignatureType
 ): Option[BodyGuardConversionDecision] {
-  nested = if value.type != Some(expected) && (context.facts.has("$domain") || context.typed_numeric_guards) && has_domain_target(context,expected) {
+  nested = if value.type != Some(expected) && (context.facts.has("$domain") || context.typed_guard_retention) && has_domain_target(context,expected) {
     contextual_domain_proof(context,value,expected)
   } else { None() }
   match nested {
@@ -972,7 +972,7 @@ pub pure body_context_with_facts(context: BodyContext, facts: Map[Str, Bounds]):
     context.retain_guard_conversions,
     context.return_type,
     context.loop_depth,
-    context.typed_numeric_guards
+    context.typed_guard_retention
   )
 }
 

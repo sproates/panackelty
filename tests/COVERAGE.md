@@ -1,5 +1,25 @@
 # Specification coverage
 
+Typed domain guards are covered by `typed_domain_guards.cjs`, independent
+`typed_domain_guard_contracts.cjs` vectors and the native `domain-guard-contracts`
+harness. Source fixtures combine Unicode string requirements, Array/Map/Set
+cardinality, guarded collection operations, Nat/Int/Dec/Rat record relationships,
+record replacement, nested State and worker transport. Ordinary/explained checking
+retains its existing results; the typed path adds explicit guarded receiver and
+constructor conversions. Unproved requirements and hidden mutable widening reject.
+
+Independent wire checks cover scalar versus byte counts, White_Space and C0/C1
+boundaries, map replacement/set deduplication, concrete generic field types,
+guarded nominal members, exact decimal/rational ordering and underlying composite
+widening. Hidden base chains and enclosing collections accept depth 32 and reject
+33. Native cases cover structural-only exclusions, foreign or unstamped records,
+hidden State in empty collections and unused variants, failed conversions and
+State commits, retained base handles after budget closure, and shared scratch
+reuse between rational comparisons and schema operations. Fixed-storage rational
+products are checked against ordinary exact multiplication, including carry,
+capacity and work-limit cases. Allocation-failure sweeps cover the combined
+base-graph, conversion, snapshot and State paths.
+
 Typed numeric guard coverage combines `typed_guards.cjs` source fixtures with
 independent `typed_guard_contracts.cjs` saved-artifact vectors and the native
 `guard-contracts` harness. The bounded Nat/Int profile covers literal comparisons,
@@ -9,8 +29,9 @@ boundary, signed values, maximum literal/node sizes, multiple guard-table offset
 literal storage beyond the name budget and malformed metadata. Native checks
 cover shared work limits, exact owner quotas, failed State commits, snapshot
 rejection and metadata retained beyond the Program. Allocation-failure sweeps
-exercise owner construction, callbacks, State and snapshots. Broader guard forms
-remain outside this development profile; default v9 semantics are unchanged.
+exercise owner construction, callbacks, State and snapshots. Standalone Dec/Rat
+guards and numeric arithmetic predicates remain outside this development profile;
+default v9 semantics are unchanged.
 
 Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
 asynchronous library APIs, generic captured aliases, immutable read widening and

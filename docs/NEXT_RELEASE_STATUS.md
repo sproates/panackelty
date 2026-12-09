@@ -76,16 +76,19 @@ The typed writer rejects hidden State widening through nominal fields and joins
 without changing ordinary v9 compatibility. Broader native callback bridges remain
 outside this checkpoint.
 
-The typed profile now admits bounded Nat/Int guards made from literal comparisons
-and Boolean combinations. Schema tag 7 and the optional GRD1 metadata extension
-retain declaration identity and predicates independently of Program lifetime.
-Guarded values keep their ordinary scalar representation. Runtime boundaries
-recheck the predicate, including conversions, returns, State and snapshots;
-source conversions still require the checker's proof. Explicit validate retains
-canonical structured errors and written-conjunct order. Arithmetic predicates and
-other guarded bases remain unsupported in this profile. Existing generic-constructor
-inference and whole-container guard widening limits remain explicit; callers can
-construct guarded values before placing them in generic containers. Default
+The typed profile now admits bounded Nat/Int literal-comparison guards, string
+requirements, Array/Map/Set cardinality and direct record-field relationships.
+Schema tag 7 and the GRD1 extension retain predicates and resolved base contracts
+independently of Program lifetime. Guarded values keep their ordinary representation
+and records retain their base nominal identity. Boundaries check the base before
+the predicate, including State and snapshots. Conversions preserve underlying
+State, endpoint and callable invariance. Record relationships support exact Nat,
+Int, Dec and Rat comparisons without per-check allocation. Source conversions
+still require proof; validate retains structured errors and written-conjunct order.
+Guarded receivers, record construction and operations use explicit typed conversion
+boundaries. Standalone Dec/Rat guards and numeric arithmetic predicates remain
+unsupported. Existing generic-constructor inference and conversions such as
+Array[Small] to Array[Nat] remain limited by source identity checking. Default
 emission and ordinary identity checking stay on their v9 path.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,

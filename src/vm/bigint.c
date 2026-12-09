@@ -309,6 +309,54 @@ bool pn_big_mul(PnBigInt *out, const PnBigInt *a, const PnBigInt *b)
     return true;
 }
 
+/* Fixed-storage products for bounded comparisons. Each row's final carry goes
+ * into a fresh highest limb; no unbounded carry-propagation loop is needed. */
+static PnBigInt product_into(const PnBigInt *a, const PnBigInt *b, uint32_t *limbs)
+{
+    PnBigInt product = {a->sign * b->sign, a->len + b->len, limbs};
+    memset(limbs, 0, product.len * sizeof(*limbs));
+    for (size_t i = 0; i < a->len; i++) {
+        uint64_t carry = 0;
+        for (size_t j = 0; j < b->len; j++) {
+            uint64_t current = limbs[i + j] + (uint64_t)a->limbs[i] * b->limbs[j] + carry;
+            limbs[i + j] = (uint32_t)(current % BASE); carry = current / BASE;
+        }
+        limbs[i + b->len] = (uint32_t)carry;
+    }
+    normalize(&product);
+    return product;
+}
+
+static bool product_work(size_t a, size_t b, size_t capacity, size_t *remaining)
+{
+    if (!a || !b || b > capacity || a > capacity - b || a > *remaining / b) return false;
+    *remaining -= a * b;
+    if (a > *remaining) return false;
+    *remaining -= a; /* Per-row carry stores. */
+    size_t length = a + b;
+    if (length > *remaining / 3) return false;
+    *remaining -= length * 3; /* Clear, normalise and final comparison. */
+    return true;
+}
+
+bool pn_big_compare_products(const PnBigInt *a, const PnBigInt *b,
+    const PnBigInt *c, const PnBigInt *d, uint32_t *left, uint32_t *right,
+    size_t capacity, size_t *work, size_t limit, int *order)
+{
+    if (!work || !order || *work >= limit || capacity > SIZE_MAX / sizeof(uint32_t)) return false;
+    size_t remaining = limit - *work - 1;
+    int left_sign = a->sign * b->sign, right_sign = c->sign * d->sign;
+    if (left_sign != right_sign || !left_sign) {
+        (*work)++; *order = (left_sign > right_sign) - (left_sign < right_sign); return true;
+    }
+    if (!product_work(a->len, b->len, capacity, &remaining) ||
+        !product_work(c->len, d->len, capacity, &remaining)) return false;
+    *work = limit - remaining;
+    PnBigInt lhs = product_into(a, b, left), rhs = product_into(c, d, right);
+    *order = pn_big_compare(&lhs, &rhs);
+    return true;
+}
+
 uint32_t pn_big_div_small(PnBigInt *value, uint32_t divisor)
 {
     uint64_t remainder = 0;

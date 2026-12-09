@@ -22,6 +22,13 @@ int pn_big_compare(const PnBigInt *left, const PnBigInt *right);
 bool pn_big_add(PnBigInt *out, const PnBigInt *left, const PnBigInt *right);
 bool pn_big_sub(PnBigInt *out, const PnBigInt *left, const PnBigInt *right);
 bool pn_big_mul(PnBigInt *out, const PnBigInt *left, const PnBigInt *right);
+/* Exact comparison a*b vs c*d in two caller-owned scratch buffers. No allocation
+ * or input mutation. False means capacity/work limits, charged before limb reads.
+ * Inputs must be valid canonical big integers; scratch buffers must not alias
+ * each other or any input limb storage. */
+bool pn_big_compare_products(const PnBigInt *a, const PnBigInt *b,
+    const PnBigInt *c, const PnBigInt *d, uint32_t *left, uint32_t *right,
+    size_t capacity, size_t *work, size_t limit, int *order);
 bool pn_big_divmod(PnBigInt *quotient, PnBigInt *remainder, const PnBigInt *left,
                    const PnBigInt *right);
 bool pn_big_mul_small(PnBigInt *value, uint32_t factor);

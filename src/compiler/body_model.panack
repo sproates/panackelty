@@ -82,7 +82,7 @@ pub record BodyContext {
   retain_guard_conversions: Bool,
   return_type: Option[SignatureType],
   loop_depth: Nat,
-  typed_numeric_guards: Bool
+  typed_guard_retention: Bool
 }
 
 pub record BodyResult {

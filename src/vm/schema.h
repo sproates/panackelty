@@ -33,7 +33,8 @@ enum {
     VM_SCHEMA_MAX_VALUE_WORK = 65536,
     VM_SCHEMA_MAX_GUARD_NODES = 4096,
     VM_SCHEMA_MAX_GUARD_RULE = 64,
-    VM_SCHEMA_MAX_GUARD_DIGITS = 256
+    VM_SCHEMA_MAX_GUARD_DIGITS = 256,
+    VM_SCHEMA_GUARD_PRODUCT_LIMBS = 8192
 };
 
 #define VM_SCHEMA_CLOSED UINT32_MAX
@@ -144,11 +145,15 @@ typedef struct {
     size_t payload_count;
 } VMSchemaVariants;
 
-/* Declarative scalar refinements: node references are local predecessors; the
- * final node is the root. Comparison literals are canonical signed decimal.
- * Guard declarations have zero fields and a closed Nat/Int base expression. */
+/* Declarative refinements: Boolean node references are local predecessors;
+ * field-comparison operands are direct record field indexes. The final node is
+ * the root. Numeric/length literals are canonical signed/natural decimal.
+ * Guard declarations have zero fields and a closed supported scalar, collection
+ * or concrete record base. Handles retain that base privately, preserving zero
+ * public type arguments and allocation-free checks after budget closure. */
 typedef enum { GUARD_LT, GUARD_LE, GUARD_GT, GUARD_GE, GUARD_EQ, GUARD_NE,
-               GUARD_AND, GUARD_OR, GUARD_NOT } VMSchemaGuardOp;
+               GUARD_AND, GUARD_OR, GUARD_NOT, GUARD_LEN_GE, GUARD_LEN_LE,
+               GUARD_NON_BLANK, GUARD_CONTROL_FREE, GUARD_FIELD_LT, GUARD_FIELD_LE } VMSchemaGuardOp;
 typedef struct { uint32_t declaration, base, node_start, node_count; } VMSchemaGuard;
 typedef struct { VMSchemaGuardOp op; uint32_t left, right; const char *literal; } VMSchemaGuardNode;
 typedef struct {
@@ -217,7 +222,8 @@ VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
  * NULL and non-core schemas reject. No allocation, retention, conversion or
  * nominal authority is created. Native callers must uphold Value invariants. */
 bool vm_schema_scalar_accepts(const VMSchemaHandle *type, const Value *value);
-/* Read-only structural check of core types and Array/Map/Set combinations.
+/* Read-only structural check of core types and Array/Map/Set combinations,
+ * including refinements whose underlying bases stay in that structural subset.
  * Unsupported schemas (including nominal types inside empty collections) return
  * INVALID; supported value mismatches return OK with matches=false. Work counts
  * schema and value visits, including repeated aliases, and is bounded. No
@@ -238,8 +244,8 @@ VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const 
 VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
                                                Value *const *payloads, size_t count, bool *matches);
 /* Typed execution profile: core values, checked record/enum identities and recursively
- * checked endpoint/callable stamps and Array/Map/Set contents, with bounded depth
- * and shared traversal work.
+ * checked endpoint/callable/State stamps, Array/Map/Set contents and declarative
+ * guard obligations, with bounded depth and shared traversal work.
  * No implicit nominal conversion or structural adoption of ordinary records. */
 /* Snapshot admission shares one VM_SCHEMA_MAX_VALUE_WORK counter across the
  * root and all stored nominal members; initialise work to zero. */

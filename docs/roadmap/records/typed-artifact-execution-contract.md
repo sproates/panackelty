@@ -49,7 +49,10 @@ result without an unreachable end jump. Conditional branches now preserve checke
 value joins, statement results and early returns; terminal operands stop enclosing
 operations and retain normal frame cleanup. Unary/binary operators and ranges
 use existing native semantics; Boolean operators short-circuit. Local assignment
-uses retained checker evidence and conversion before rebinding. Source core
+uses retained checker evidence and conversion before rebinding. Ordinary while/for
+loops now preserve iterable evaluation, extracted nominal identities and nested
+break/continue targets. Operand cleanup preserves values below the loop baseline.
+Pattern-binding loops remain unsupported. Source core
 methods, guarded and mutable
 conversion rules remain unimplemented.
 The profile excludes async, indirect and other builtin calls,

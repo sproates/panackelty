@@ -240,7 +240,18 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
-        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators")) {
+        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes")) {
+            if (!strcmp(argv[2], "loop-bytes")) {
+                const uint8_t data[] = {1, 2, 255};
+                for (size_t length = 0; length <= sizeof(data); length += sizeof(data)) {
+                    VM bytes_vm = {.program = &program};
+                    Value *input = value_data(V_BYTES, data, length); assert(input);
+                    Value *result = execute(&bytes_vm, program_function(&program, "sum_bytes"), &input);
+                    Value *expected = value_size(length ? 258 : 0); assert(expected);
+                    assert(result && !bytes_vm.error && value_equal(result, expected) == VALUE_EQUAL);
+                    release(result); release(expected); release(input);
+                }
+            }
             if (!strcmp(argv[2], "operators")) {
                 size_t unary = 0, binary = 0;
                 for (size_t f = 0; f < program.count; f++) {

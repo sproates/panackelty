@@ -420,7 +420,7 @@ completed performance assessment.
 
 The native profile supports generic record, collection and core contracts, non-async
 functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
-MAKE_RANGE, direct CALL,
+MAKE_RANGE, ITER_INIT, ITER_NEXT, direct CALL,
 TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
@@ -457,6 +457,19 @@ evidence and converts the value to the declared local contract before STORE.
 This rebinds a local; it does not mutate a stored record or change mutable
 container conversion rules. The writer retains checker evidence for this purpose;
 ordinary compiler output remains unchanged.
+
+Ordinary while/for loops use existing conditional jumps and iterator instructions.
+A for iterable is evaluated once; a while condition is evaluated on every pass.
+Array iteration retains the existing element identity, and Bytes/Range iteration
+produces Nat values. Iterator state stays in a private frame local and follows
+normal replacement/frame cleanup. Loop bodies discard unused values.
+Break targets are patched when the nearest loop is closed; continue jumps to that
+loop's condition or iterator advance. Lowering tracks operand stack depth and
+pops only unfinished operands above the loop-entry baseline. A nested loop's
+condition or iterable uses the enclosing loop scope, matching checked-body exit
+rules. Loop bodies establish their own scope. Break patch metadata is bounded by
+the instruction budget and must be empty at function completion. Pattern-binding
+while loops remain unsupported in this standalone writer.
 
 The standalone writer includes the canonical Option/Result declaration shapes under
 the toolchain `core.panack` identity. SignatureCore Option/Result applications become

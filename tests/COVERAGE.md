@@ -3098,3 +3098,13 @@ widening with native schema assertions. Saved execution and allocation-failure
 sweeps cover these cases; retained operator semantics are not redefined. Saved
 mutations test invalid operator codes, jumps and runtime operand types. Native
 mutations after decoding independently test verifier bounds in untaken branches.
+
+Typed ordinary loop coverage (`tests/typed_loops.cjs`) exercises zero/multiple
+iterations, reversed ranges, arrays, Bytes through native entry, generic items,
+iterable evaluation once, repeated conditions, nested exits and returning bodies.
+Combined outer-call and unfinished inner-operand cases expose missing cleanup for
+break/continue; matches, arrays, calls and binary operands exercise offset and
+stack propagation. Nominal array extraction preserves child identity. Independent
+saved mutations reject invalid iterator targets and wrong iterator locals. Source
+checks reject exits outside loops, immutable iteration variables and invalid
+conditions/iterables. Pattern-binding loops remain outside the opt-in profile.

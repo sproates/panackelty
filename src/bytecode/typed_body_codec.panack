@@ -25,9 +25,10 @@ import project/src/bytecode/typed_constants::{typed_constant_valid}
 // Standalone checked-body writer. Ordinary compiler output remains v9.
 record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat }
 record TypeEntry { table: TypeTable, index: Nat }
-record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool }
+record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
 record Choice { owner: DeclarationIdentity, name: Str, index: Nat, start: Nat, count: Nat }
-record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice] }
+record LoopScope { head: Nat, stack: Nat }
+record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], loop: Option[LoopScope] }
 
 pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice, Str] {
   for choice in context.choices {
@@ -162,14 +163,27 @@ pure append_code(left: Lowered, right: Lowered): Result[Lowered, Str] {
   if left.count + right.count > 1000000 || left.bytes.length() + right.bytes.length() > 16777216 {
     return Error("typed instruction limit")
   }
-  Ok(Lowered(right.table, left.bytes.join(right.bytes), left.count + right.count, right.pushes, right.terminal))
+  mut breaks = left.breaks
+  for offset in right.breaks { breaks = breaks.append(left.bytes.length() + offset) }
+  Ok(Lowered(right.table, left.bytes.join(right.bytes), left.count + right.count, right.pushes, right.terminal, breaks))
 }
 pure instruction(table: TypeTable, bytes: Bytes, pushes: Bool, terminal: Bool): Lowered {
-  Lowered(table, bytes, 1, pushes, terminal)
+  Lowered(table, bytes, 1, pushes, terminal, [])
 }
-pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat): Result[Lowered, Str] {
+pure close_loop(part: Lowered, target: Nat): Lowered {
+  if part.breaks.len() == 0 { return part }
+  mut output = buffers.empty()
+  mut start: Nat = 0
+  for offset in part.breaks {
+    output = output.join(buffers.slice(part.bytes, start, offset)).join(encode_u32(target))
+    start = offset + 4
+  }
+  Lowered(part.table, output.join(buffers.slice(part.bytes, start, part.bytes.length())),
+    part.count, part.pushes, part.terminal, [])
+}
+pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
   if depth >= 64 { return Error("typed body depth limit") }
-  empty = Lowered(table, buffers.empty(), 0, false, false)
+  empty = Lowered(table, buffers.empty(), 0, false, false, [])
   match body.node {
     BodyNode.BodyLiteral(value) => {
       emitted = emit_expression(value, indexed_program([]), 0, 0, false)
@@ -214,7 +228,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       mut output = empty
       mut index: Nat = 0
       for child in body.children {
-        part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack)
         joined <- append_code(output, part)
         output = joined
         if part.terminal { return Ok(output) }
@@ -230,7 +244,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       if body.children.len() != 1 { return Error("unsupported typed binding") }
       expected <- match annotated { Some(type) => Ok(type), None() => Error("missing typed local contract") }
       actual <- body_type(body.children[0])
-      part <- lower(context, function, table, body.children[0], depth + 1, position)
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if part.terminal { return Ok(part) }
       if !part.pushes { return Error("unsupported typed initializer") }
       converted <- convert(context, part, actual, expected)
@@ -239,7 +253,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
     },
     BodyNode.BodyField(name) => {
       if body.children.len() != 1 || name.encode_utf8().length() > 1024 { return Error("unsupported typed field") }
-      part <- lower(context, function, table, body.children[0], depth + 1, position)
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if part.terminal { return Ok(part) }
       if !part.pushes { return Error("unsupported typed field target") }
       append_code(part, instruction(part.table, buffers.empty().push(13).join(encode_name(name)), true, false))
@@ -262,7 +276,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
             for child in body.children {
               actual <- body_type(child)
               expected = result.arguments[if name == "Error" { 1 } else { 0 }]
-              part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack)
               if part.terminal { return append_code(output, part) }
               if !part.pushes { return Error("unsupported typed core payload") }
               converted <- convert(context, part, actual, expected)
@@ -289,7 +303,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
               child = body.children[index]
               actual <- body_type(child)
               expected = if index == 0 { receiver } else { receiver.arguments[index - 1] }
-              part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
               if part.terminal { return append_code(output, part) }
               if !part.pushes { return Error("unsupported typed collection argument") }
               converted <- convert(context, part, actual, expected)
@@ -323,7 +337,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
           for child in body.children {
             expected <- substitute_signature_type(signature.slots[choice.start + index].type, choice.owner, types)
             actual <- body_type(child)
-            part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+            part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
             if part.terminal { return append_code(output, part) }
             if !part.pushes { return Error("unsupported typed argument") }
             converted <- convert(context, part, actual, expected)
@@ -354,18 +368,31 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       }
     },
     BodyNode.BodyUnary(operator) => {
+      if operator == "$break" || operator == "$continue" {
+        scope <- match context.loop { Some(value) => Ok(value), None() => Error("typed loop exit outside loop") }
+        if stack < scope.stack { return Error("typed loop stack mismatch") }
+        mut output = empty
+        for discarded in scope.stack..stack {
+          next <- append_code(output, instruction(output.table, buffers.empty().push(3), false, false))
+          output = next
+        }
+        jumped <- append_code(output, instruction(output.table, buffers.empty().push(19)
+          .join(encode_u32(if operator == "$continue" { scope.head } else { 0 })), false, true))
+        return Ok(Lowered(jumped.table, jumped.bytes, jumped.count, false, true,
+          if operator == "$break" { [output.bytes.length() + 1] } else { [] }))
+      }
       if body.children.len() != 1 || (operator != "$return" && operator != "-" && operator != "!") {
         return Error("unsupported typed unary instruction")
       }
       if operator != "$return" {
-        operand <- lower(context, function, table, body.children[0], depth + 1, position)
+        operand <- lower(context, function, table, body.children[0], depth + 1, position, stack)
         if operand.terminal { return Ok(operand) }
         if !operand.pushes { return Error("unsupported typed unary operand") }
         return append_code(operand, instruction(operand.table, encode_instruction(Instruction.UnaryInstruction(operator)), true, false))
       }
       actual <- body_type(body.children[0])
       expected = function.signature.slots[function.parameters.len()].type;
-      part <- lower(context, function, table, body.children[0], depth + 1, position)
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if part.terminal { return Ok(part) }
       if !part.pushes { return Error("unsupported typed return") }
       converted <- convert(context, part, actual, expected)
@@ -379,14 +406,16 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       result <- body_type(body)
       if result.identity != SignatureCore("Array") || result.arguments.len() != 1 { return Error("unsupported typed array") }
       mut output = empty
+      mut operands: Nat = 0
       for child in body.children {
         actual <- body_type(child)
-        part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
         if part.terminal { return append_code(output, part) }
         if !part.pushes { return Error("unsupported typed array item") }
         converted <- convert(context, part, actual, result.arguments[0])
         joined <- append_code(output, converted)
         output = joined
+        operands += 1
       }
       append_code(output, instruction(output.table, encode_instruction(Instruction.MakeArrayInstruction(body.children.len())), true, false))
     },
@@ -397,13 +426,13 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         operator != ">=" && operator != "&&" && operator != "||" && operator != ".." {
         return Error("unsupported typed binary instruction")
       }
-      left <- lower(context, function, table, body.children[0], depth + 1, position)
+      left <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if left.terminal { return Ok(left) }
       if !left.pushes { return Error("unsupported typed binary operand") }
       if operator == "&&" || operator == "||" {
         conjunction = operator == "&&"
         right_at = position + left.count + (if conjunction { 1 } else { 3 })
-        right <- lower(context, function, left.table, body.children[1], depth + 1, right_at)
+        right <- lower(context, function, left.table, body.children[1], depth + 1, right_at, stack)
         if !right.pushes && !right.terminal { return Error("unsupported typed Boolean operand") }
         fallback = instruction(right.table, encode_instruction(ConstInstruction(BoolConstant(!conjunction))), true, false)
         if conjunction {
@@ -419,9 +448,9 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         selected <- append_code(tested, fallback)
         skipped <- append_code(selected, instruction(right.table, buffers.empty().push(19).join(encode_u32(right_at + right.count)), false, false))
         joined <- append_code(skipped, right)
-        return Ok(Lowered(joined.table, joined.bytes, joined.count, true, false))
+        return Ok(Lowered(joined.table, joined.bytes, joined.count, true, false, joined.breaks))
       }
-      right <- lower(context, function, left.table, body.children[1], depth + 1, position + left.count)
+      right <- lower(context, function, left.table, body.children[1], depth + 1, position + left.count, stack + 1)
       joined <- append_code(left, right)
       if right.terminal { return Ok(joined) }
       if !right.pushes { return Error("unsupported typed binary operand") }
@@ -431,23 +460,25 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
     BodyNode.BodyIndex() => {
       if body.children.len() != 2 { return Error("unsupported typed index") }
       mut output = empty
+      mut operands: Nat = 0
       for child in body.children {
-        part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
         if part.terminal { return append_code(output, part) }
         if !part.pushes { return Error("unsupported typed index operand") }
         joined <- append_code(output, part)
         output = joined
+        operands += 1
       }
       append_code(output, instruction(output.table, buffers.empty().push(8), true, false))
     },
     BodyNode.BodyIf(other) => {
       if body.children.len() != 3 { return Error("typed branch shape") }
-      condition <- lower(context, function, table, body.children[0], depth + 1, position)
+      condition <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if condition.terminal { return Ok(condition) }
       if !condition.pushes { return Error("unsupported typed condition") }
       result <- body_type(body)
       value = other && result.identity != SignatureCore("Void")
-      yes <- lower(context, function, condition.table, body.children[1], depth + 1, position + condition.count + 1)
+      yes <- lower(context, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
       mut left = yes
       if !yes.terminal {
         if value {
@@ -461,8 +492,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         }
       }
       alternate = position + condition.count + 1 + left.count + (if other && !left.terminal { 1 } else { 0 })
-      no <- if other { lower(context, function, left.table, body.children[2], depth + 1, alternate) }
-        else { Ok(Lowered(left.table, buffers.empty(), 0, false, false)) }
+      no <- if other { lower(context, function, left.table, body.children[2], depth + 1, alternate, stack) }
+        else { Ok(Lowered(left.table, buffers.empty(), 0, false, false, [])) }
       mut right = no
       if !no.terminal {
         if value {
@@ -482,11 +513,11 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       } else { Ok(first) }
       joined <- append_code(skipped, right)
       terminal = other && left.terminal && right.terminal
-      Ok(Lowered(joined.table, joined.bytes, joined.count, value && !terminal, terminal))
+      Ok(Lowered(joined.table, joined.bytes, joined.count, value && !terminal, terminal, joined.breaks))
     },
     BodyNode.BodyMatch(targets, locals, spans) => {
       if body.children.len() != targets.len() + 1 || locals.len() != targets.len() { return Error("typed match shape") }
-      subject <- lower(context, function, table, body.children[0], depth + 1, position)
+      subject <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if subject.terminal { return Ok(subject) }
       if !subject.pushes { return Error("unsupported typed match subject") }
       type <- body_type(body.children[0])
@@ -508,7 +539,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         if type.identity != choice_type(choice) || locals[index].len() != choice.count {
           return Error("typed match variant mismatch")
         }
-        mut stores = Lowered(current, buffers.empty(), 0, false, false)
+        mut stores = Lowered(current, buffers.empty(), 0, false, false, [])
         mut remaining = locals[index].len()
         while remaining > 0 {
           remaining = remaining - 1
@@ -517,7 +548,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
           stores = next
         }
         child = body.children[index + 1]
-        part <- lower(context, function, current, child, depth + 1, position + count + 2 + stores.count)
+        part <- lower(context, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
         if !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
         converted <- if part.terminal { Ok(part) } else {
           actual <- body_type(child)
@@ -530,6 +561,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       // Fall-through arms jump past the final trap. Returning arms terminate
       // directly, so an all-returning match needs no unreachable end target.
       mut output = prefix.bytes
+      mut breaks = prefix.breaks
       mut at = position + prefix.count
       end = position + count + 1
       mut terminal: Bool = true
@@ -537,7 +569,9 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         arm = arms[index]
         next = at + 2 + arm.count + (if arm.terminal { 0 } else { 1 })
         output = output.push(1).join(encode_name(temporary)).push(28).join(encode_u32(entry.index))
-          .push(variants[index]).join(encode_u32(next)).join(arm.bytes)
+          .push(variants[index]).join(encode_u32(next))
+        for offset in arm.breaks { breaks = breaks.append(output.length() + offset) }
+        output = output.join(arm.bytes)
         if !arm.terminal {
           output = output.push(19).join(encode_u32(end))
           terminal = false
@@ -545,14 +579,14 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         at = next
       }
       if count + 1 > 1000000 || output.length() + 1 > 16777216 { return Error("typed match instruction limit") }
-      Ok(Lowered(current, output.push(16), count + 1, !terminal, terminal))
+      Ok(Lowered(current, output.push(16), count + 1, !terminal, terminal, breaks))
     },
     BodyNode.BodyAssignment(local, evidence) => {
       if body.children.len() != 1 { return Error("typed assignment shape") }
       contract <- match evidence { Some(value) => Ok(value), None() => Error("missing typed assignment evidence") }
       if contract.accepted != Some(true) { return Error("unchecked typed assignment") }
       expected <- match contract.expected { Some(type) => Ok(type), None() => Error("missing typed assignment contract") }
-      part <- lower(context, function, table, body.children[0], depth + 1, position)
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if part.terminal { return Ok(part) }
       if !part.pushes { return Error("unsupported typed assignment value") }
       actual <- body_type(body.children[0])
@@ -560,8 +594,54 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       name <- local_name(local)
       append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
     },
-    BodyNode.BodyWhile() => Error("unsupported typed loop"),
-    BodyNode.BodyFor(local) => Error("unsupported typed loop"),
+    BodyNode.BodyWhile() => {
+      if body.children.len() != 2 { return Error("typed while shape") }
+      condition <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if condition.terminal { return Ok(condition) }
+      if !condition.pushes { return Error("unsupported typed while condition") }
+      nested = Context(context.declarations, context.records, context.choices, Some(LoopScope(position, stack)))
+      part <- lower(nested, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
+      mut body_code = part
+      if part.pushes {
+        popped <- append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
+        body_code = popped
+      }
+      if !body_code.terminal {
+        repeated <- append_code(body_code, instruction(body_code.table, buffers.empty().push(19).join(encode_u32(position)), false, false))
+        body_code = repeated
+      }
+      end = position + condition.count + 1 + body_code.count
+      tested <- append_code(condition, instruction(condition.table, buffers.empty().push(18).join(encode_u32(end)), false, false))
+      joined <- append_code(tested, close_loop(body_code, end))
+      Ok(Lowered(joined.table, joined.bytes, joined.count, false, false, joined.breaks))
+    },
+    BodyNode.BodyFor(local) => {
+      if body.children.len() != 2 { return Error("typed for shape") }
+      iterable <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if iterable.terminal { return Ok(iterable) }
+      if !iterable.pushes { return Error("unsupported typed iterable") }
+      iterator = "$iterator.${position}"
+      name <- local_name(local)
+      initialized <- append_code(iterable, instruction(iterable.table,
+        encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
+      head = position + initialized.count
+      nested = Context(context.declarations, context.records, context.choices, Some(LoopScope(head, stack)))
+      part <- lower(nested, function, initialized.table, body.children[1], depth + 1, head + 1, stack)
+      mut body_code = part
+      if part.pushes {
+        popped <- append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
+        body_code = popped
+      }
+      if !body_code.terminal {
+        repeated <- append_code(body_code, instruction(body_code.table, buffers.empty().push(19).join(encode_u32(head)), false, false))
+        body_code = repeated
+      }
+      end = head + 1 + body_code.count
+      advanced <- append_code(initialized, instruction(initialized.table,
+        encode_instruction(Instruction.IterNextInstruction(iterator, name, end)), false, false))
+      joined <- append_code(advanced, close_loop(body_code, end))
+      Ok(Lowered(joined.table, joined.bytes, joined.count, false, false, joined.breaks))
+    },
     BodyNode.BodyEmpty() => Error("unsupported typed empty expression")
   }
 }
@@ -659,7 +739,7 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
       TypeDeclaration(name, base, guard_name, guard) => {}, ImportDeclaration(path) => {}
     }
   } }
-  context = Context(declarations, records.len(), choices)
+  context = Context(declarations, records.len(), choices, None())
   mut table = TypeTable([], buffers.empty(), buffers.empty(), 0)
   for name in core_names() {
     entry <- intern_type(context, table, SignatureType(SignatureCore(name), []), 0)
@@ -751,7 +831,8 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
       entry <- intern_type(context, table, signature.slots[parameter].type, 0)
       table = entry.table; parameters = parameters.join(encode_u32(entry.index)); parameter_count += 1
     }
-    body <- lower(context, function, table, function.body, 0, 0)
+    body <- lower(context, function, table, function.body, 0, 0, 0)
+    if body.breaks.len() != 0 { return Error("unresolved typed loop exits") }
     mut lowered = body
     if !body.terminal {
       actual <- body_type(function.body)

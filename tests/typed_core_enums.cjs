@@ -50,6 +50,8 @@ try{
     'if false {Box(9)} else {Box(1)}'),'core-branch');
   compile(source.replace('match value { Some(item)=>{ return item }, None()=>Box(9) }',
     'mut result:Box[Int]=Box(9); result=Box(1); result'),'core-branch');
+  compile(source.replace('match value { Some(item)=>{ return item }, None()=>Box(9) }',
+    'for box in [match value {Some(item)=>item,None()=>Box(9)}] {return box}; Box(9)'),'core-enums');
   const prefix='record Answer { value:Nat }\n';
   for(const program of [
     'pure read(v:Option[Nat]):Nat { match v { Some(n)=>{return n}, None()=>{return 1} } } pure main():Answer { Answer(read(None())) }',

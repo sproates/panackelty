@@ -97,8 +97,19 @@ performance, bootstrap and full acceptance remain pending. Independent review,
 focused typed/native checks and sanitizer allocation sweeps pass. Malformed
 operator tests cover decoder and verifier bounds, including untaken branches.
 
+Ordinary while/for loops now use existing native jumps and iterators. Break and
+continue resolve to the nearest body scope and discard only unfinished operands
+above the loop-entry stack depth. Tests combine nested loops with pending outer
+and inner calls, making cleanup errors observable. Native checks cover Bytes
+iteration and nominal array element identity; saved mutation cases reject invalid
+iterator targets and locals. Pending break metadata stays within the instruction
+budget; loops without pending breaks avoid a byte-copy pass. Default v9 behaviour
+and the published website remain unchanged. Independent review, focused typed
+and native checks, allocation sweeps and sanitizers pass. Final batch acceptance
+is pending.
+
 The restricted profile excludes async/indirect/unapproved native calls, source core
-methods, general imports, loops, interpolation, guarded types, mutable
+methods, general imports, pattern-binding loops, interpolation, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

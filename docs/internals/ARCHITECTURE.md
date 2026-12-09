@@ -325,6 +325,10 @@ operand lowering, leaving earlier stack values to frame cleanup. Empty statement
 blocks emit no code. Operators reuse native arithmetic, equality and range
 instructions; Boolean operators use short-circuit branches. The writer retains
 assignment evidence and converts local rebindings to their declared contracts.
+Ordinary loops reuse native iteration and jumps. Lowering carries the nearest
+loop target, operand stack baseline and pending break offsets; nested loops resolve
+their own breaks and preserve enclosing expression operands. Iterator locals
+retain their sources under normal frame ownership.
 Canonical Option/Result use minimal declarations pinned to
 the core library and encoded under its toolchain identity, with the same per-artifact
 ownership and limits. Their unqualified constructors and supported propagation

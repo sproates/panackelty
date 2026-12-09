@@ -302,6 +302,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
             case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
             case OP_MAKE_ARRAY: case OP_INDEX_GET: case OP_MAKE_RANGE: break;
+            case OP_ITER_INIT: case OP_ITER_NEXT: break;
             case OP_UNARY: if (in->code > 1) goto invalid; break;
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;

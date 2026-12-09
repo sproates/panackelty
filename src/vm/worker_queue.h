@@ -55,6 +55,8 @@ bool vm_worker_queue_value(const VMWorkerQueue *queue, VMQueueTicket message, Va
 /* Borrowed payload and declared schema only for a live received lease. Discarded
  * messages are inspectable through value(), but cannot authorise dispatch. */
 bool vm_worker_queue_received_value(const VMWorkerQueue *, VMQueueTicket, Value **, VMSchemaHandle **);
+/* Borrowed declared payload schema; NULL for byte queues. */
+VMSchemaHandle *vm_worker_queue_type(const VMWorkerQueue *);
 bool vm_worker_queue_is_typed(const VMWorkerQueue *queue);
 size_t vm_worker_queue_snapshot_workspace(const VMWorkerQueue *queue);
 VMQueueStatus vm_worker_queue_send(VMWorkerQueue *queue, const uint8_t *data, size_t length,

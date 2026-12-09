@@ -194,7 +194,7 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
                 type->argument_start || type->argument_count) {
                 return SCHEMA_INVALID;
             }
-        } else if (type->kind == SCHEMA_NOMINAL || type->kind == SCHEMA_COLLECTION) {
+        } else if (type->kind == SCHEMA_NOMINAL || type->kind == SCHEMA_COLLECTION || type->kind == SCHEMA_ENDPOINT) {
             if (type->binder != VM_SCHEMA_CLOSED ||
                 !slice(type->argument_start, type->argument_count, in->argument_count)) {
                 return SCHEMA_INVALID;
@@ -203,6 +203,8 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
                 if (type->target >= in->record_count ||
                     type->argument_count != in->binders[in->records[type->target].binder])
                     return SCHEMA_INVALID;
+            } else if (type->kind == SCHEMA_ENDPOINT) {
+                if (type->target || type->argument_count != 1) return SCHEMA_INVALID;
             } else if (type->target > SCHEMA_SET ||
                        type->argument_count != (type->target == SCHEMA_MAP ? 2u : 1u)) {
                 return SCHEMA_INVALID;
@@ -775,6 +777,10 @@ VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Va
         *matches = vm_schema_scalar_accepts(type, value);
         return SCHEMA_OK;
     }
+    if (type->kind == SCHEMA_ENDPOINT) {
+        if (value->kind != V_WORKER_ENDPOINT || !value->schema_type) return SCHEMA_OK;
+        return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
+    }
     if (type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
     ValueKind kind = vm_schema_enum(type->owner, type->target) ? V_VARIANT : V_RECORD;
     if (value->kind != kind || !value->schema_type) return SCHEMA_OK;
@@ -972,6 +978,26 @@ VMSchemaStatus vm_schema_convert(VMSchemaHandle *source, VMSchemaHandle *target,
     if (source->owner->budget->closed || target->owner->budget->closed) return SCHEMA_CLOSED;
     size_t work = 0;
     return convert_value(source, target, value, out, 0, &work);
+}
+
+VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *type, uint64_t service,
+    uint64_t generation, size_t queue, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!type || type->kind != SCHEMA_ENDPOINT || !service || !generation) return SCHEMA_INVALID;
+    VMSchemaBudget *budget = type->owner->budget;
+    if (budget->closed) return SCHEMA_CLOSED;
+    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    Value *value = value_new(V_WORKER_ENDPOINT);
+    if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
+    budget->used += sizeof(Value);
+    value->schema_type = type;
+    value->as.worker_endpoint.service = service;
+    value->as.worker_endpoint.generation = generation;
+    value->as.worker_endpoint.queue = queue;
+    *out = value;
+    return SCHEMA_OK;
 }
 
 void vm_schema_value_release(VMSchemaHandle *type)

@@ -1730,6 +1730,28 @@ static void depth_allocation_contracts(void)
     fault_reset(0);
 }
 
+
+static void endpoint_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    if (!budget) { assert(fault_triggered()); return; }
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t argument = 0;
+    VMSchemaInput input = {.types = types, .type_count = 2, .arguments = &argument, .argument_count = 1};
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+    VMSchemaHandle *type = NULL;
+    Value *endpoint = NULL;
+    if (owner) {
+        status = vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &type);
+        if (status == SCHEMA_OK) status = vm_schema_endpoint_create(type, 1, 1, 0, &endpoint);
+        if (status != SCHEMA_OK) assert(status == SCHEMA_NO_MEMORY && fault_triggered());
+    } else assert(status == SCHEMA_NO_MEMORY && fault_triggered());
+    vm_schema_handle_release(type); vm_schema_owner_release(owner); release(endpoint);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 static void worker_source_allocations(void)
 {
     char *params[] = {"endpoint"};
@@ -2042,6 +2064,7 @@ int main(int argc, char **argv)
     sweep("worker source owner, admission and completion", worker_source_allocations);
     worker_source_send_allocations();
     worker_snapshot_service_allocations();
+    sweep("typed endpoint allocation failures", endpoint_allocations);
     if (argc == 2 && !strcmp(argv[1], "worker-source")) {
         assert(fault_live() == 0);
         puts("worker source allocation failures: ok");

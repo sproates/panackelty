@@ -6,7 +6,9 @@ lifetime. Native fixed-schema queues now integrate those snapshots with existing
 cancellation, delivery and lease handling. Native worker-service ownership and
 invocation grants now support those queues. Native received-lease dispatch checks
 exact handler contracts and retains payloads through worker execution, including
-explicit closed generic environments. Typed source adapter binding, sink acknowledgement and final
+explicit closed generic environments. Native endpoint descriptors now bind exact
+payload schemas to live invocation tokens; source operations remain byte-only.
+Typed async completion, source adapter binding, sink acknowledgement and final
 acceptance remain pending under GI#789.
 Source workers remain byte-only.
 See the [snapshot checkpoint](docs/roadmap/records/composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).

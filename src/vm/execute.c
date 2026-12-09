@@ -935,7 +935,8 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (entry->dispatch == BUILTIN_WORKER_SEND || entry->dispatch == BUILTIN_WORKER_RECEIVE) {
         bool send = entry->dispatch == BUILTIN_WORKER_SEND;
         VMWorkerOperation operation = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
-        if (arguments[0]->kind != V_WORKER_ENDPOINT || (send && arguments[1]->kind != V_BYTES)) {
+        if (arguments[0]->kind != V_WORKER_ENDPOINT || arguments[0]->schema_type ||
+            (send && arguments[1]->kind != V_BYTES)) {
             vm->error = "VM trap: invalid worker operation arguments";
         } else if (!execution->worker_wait) {
             vm->error = "VM trap: worker service is unavailable";

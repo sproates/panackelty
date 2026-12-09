@@ -584,6 +584,20 @@ Value *vm_worker_service_endpoint(VMWorkerService *service, VMServiceInvocation 
     return endpoint;
 }
 
+Value *vm_worker_service_endpoint_typed(VMWorkerService *service, VMServiceInvocation token,
+                                       size_t queue, VMSchemaHandle *type)
+{
+    vm_worker_service_poll(service);
+    if (!valid_queue(service, queue) || !lookup_invocation(service, token) ||
+        vm_schema_handle_kind(type) != SCHEMA_ENDPOINT || vm_schema_handle_arity(type) != 1) return NULL;
+    bool equal = false;
+    if (vm_schema_handle_equal(vm_worker_queue_type(service->queues[queue]),
+        vm_schema_handle_argument(type, 0), &equal) != SCHEMA_OK || !equal) return NULL;
+    Value *value = NULL;
+    if (vm_schema_endpoint_create(type, token.service, token.generation, queue, &value) != SCHEMA_OK) return NULL;
+    return value;
+}
+
 void vm_worker_service_source_poll(VMWorkerService *service)
 {
     if (!service) {

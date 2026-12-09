@@ -275,6 +275,11 @@ bool vm_worker_queue_received_value(const VMWorkerQueue *queue, VMQueueTicket id
     return true;
 }
 
+VMSchemaHandle *vm_worker_queue_type(const VMWorkerQueue *queue)
+{
+    return queue ? queue->type : NULL;
+}
+
 bool vm_worker_queue_is_typed(const VMWorkerQueue *queue)
 {
     return queue && queue->snapshots;

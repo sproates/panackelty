@@ -9,6 +9,16 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
+Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
+one payload argument). A trusted owner can bind it only to a live invocation and
+a typed queue with the exact payload schema. The stamped endpoint retains budgeted
+metadata independently of the service; that metadata proves type identity, not
+live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
+in snapshots, and current byte source operations reject stamped endpoints before
+registration. The executable typed profile still rejects endpoint descriptors;
+compiler emission, async verification and checked Result completions remain pending.
+No new source spelling or public generic channel is introduced by this checkpoint.
+
 Native owners can now dispatch a live typed received lease into an unstarted
 worker group. Admission requires a single-parameter synchronous handler from that
 group’s verified v10 Program and exact equality with the declared queue schema.
@@ -254,7 +264,9 @@ Entries follow in that same order:
 
 A name is a `u16` byte length followed by UTF-8 bytes, without an encoded terminator.
 Embedded NUL and malformed UTF-8 reject. Package tags are standalone=0, manifest=1
-and toolchain=2; type tags are core=0, nominal=1, parameter=2 and collection=3. Core targets are
+and toolchain=2; type tags are core=0, nominal=1, parameter=2, collection=3 and
+endpoint=4. Endpoint descriptors require target zero and exactly one payload type
+argument; they are native metadata only until typed async execution is enabled. Core targets are
 Nat=0, Int=1, Dec=2, Rat=3, Bool=4, Str=5, Bytes=6, Path=7, Unit=8, Duration=9 and
 Instant=10 and Range=11. Collection targets are Array=0, Map=1 and Set=2;
 Array/Set have one element argument and Map has ordered key/value arguments.

@@ -7,6 +7,7 @@
 #include "verify.h"
 #include "vm.h"
 #include "schema_bytes.h"
+#include "snapshot.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -2096,6 +2097,97 @@ static void typed_collection_values(void) {
   vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+
+static void endpoint_profile_stays_closed(void)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_BOOL, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t argument = 0, binder = 0;
+    VMSchemaInput input = {.types = types, .type_count = 1, .binders = &binder, .binder_count = 1};
+    VMSchemaFunction contract = {0, 0, 0, 0, 0, SCHEMA_PURE};
+    VMSchemaFunctions contracts = {&contract, 1, NULL, 0};
+    Instruction code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}}, {.op = OP_RETURN}};
+    Function function = {.name = "main", .pure = true, .ins = code, .ins_count = 2};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &contracts, &status);
+    assert(owner);
+    Program program = {.functions = &function, .count = 1, .schema_owner = owner, .typed_version = 10};
+    const char *error = NULL;
+    assert(verify(&program, &error) && program.verified_typed);
+    vm_schema_owner_release(owner);
+    /* Only an unused descriptor is added; the executable function is unchanged. */
+    input.type_count = 2; input.arguments = &argument; input.argument_count = 1;
+    owner = vm_schema_owner_create_with_functions(budget, &input, &contracts, &status);
+    assert(owner);
+    program.schema_owner = owner;
+    assert(!verify(&program, &error) && !program.verified_typed);
+    assert(error && !strcmp(error, "unsupported typed execution profile"));
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void endpoint_descriptors(void)
+{
+    /* A literal schema section: Str then Endpoint[Str], no declarations. */
+    const uint8_t wire[] = {
+        0,0,0,0, 0,0,0,2, 0,0,0,1, 0,0,0,0, 0,0,0,0,
+        0, 0,0,0,5, 255,255,255,255, 0,0,0,0, 0,0,0,0,
+        4, 0,0,0,0, 255,255,255,255, 0,0,0,0, 0,0,0,1,
+        0,0,0,0
+    };
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaOwner *owner = NULL;
+    assert(decode_schema(wire, sizeof(wire), budget, &owner) == SCHEMA_OK);
+    for (size_t n = 0; n < sizeof(wire); n++) wire_rejected(budget, wire, n, SCHEMA_INVALID);
+    uint8_t bad[sizeof(wire)];
+    const size_t positions[] = {41, 45, 49, 53, 57};
+    for (size_t i = 0; i < sizeof(positions)/sizeof(positions[0]); i++) {
+        memcpy(bad, wire, sizeof(wire)); bad[positions[i]] ^= 2;
+        wire_rejected(budget, bad, sizeof(bad), SCHEMA_INVALID);
+    }
+    VMSchemaHandle *type = NULL, *text = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+    Value *endpoint = NULL;
+    assert(vm_schema_endpoint_create(type, 1, 1, 0, &endpoint) == SCHEMA_OK);
+    bool matches = false;
+    assert(vm_schema_runtime_check(type, endpoint, &matches) == SCHEMA_OK && matches);
+    Value *raw = value_new(V_WORKER_ENDPOINT); assert(raw);
+    assert(vm_schema_runtime_check(type, raw, &matches) == SCHEMA_OK && !matches);
+    VMSchemaOwner *other = NULL;
+    assert(decode_schema(wire, sizeof(wire), budget, &other) == SCHEMA_OK);
+    VMSchemaHandle *foreign = NULL;
+    assert(vm_schema_resolve(other, 1, VM_SCHEMA_CLOSED, NULL, 0, &foreign) == SCHEMA_OK);
+    assert(vm_schema_runtime_check(foreign, endpoint, &matches) == SCHEMA_OK && !matches);
+    Value *copy = (Value *)1;
+    assert(vm_schema_convert(type, foreign, endpoint, &copy) == SCHEMA_INVALID && !copy);
+    assert(vm_schema_endpoint_create(text, 1, 1, 0, &copy) == SCHEMA_INVALID && !copy);
+    assert(vm_schema_endpoint_create(type, 0, 1, 0, &copy) == SCHEMA_INVALID && !copy);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(4096, 16, 128); assert(snapshots);
+    assert(vm_snapshot_create(snapshots, type, endpoint, &copy) == SNAPSHOT_INVALID && !copy);
+    assert(!vm_snapshot_budget_used(snapshots)); vm_snapshot_budget_release(snapshots);
+    char *params[] = {"endpoint"};
+    Instruction instructions[] = {{.op = OP_LOAD, .name = "endpoint"},
+        {.op = OP_AWAIT_CALL, .name = "worker_receive_async", .arity = 1}, {.op = OP_RETURN}};
+    Function function = {.name = "receive", .is_async = true, .params = params,
+        .param_count = 1, .ins = instructions, .ins_count = 3};
+    Program program = {.functions = &function, .count = 1};
+    VM vm = {.program = &program}; const char *error = NULL;
+    VMExecution *execution = vm_execution_create_async(&vm, &function, &endpoint, NULL, NULL, &error);
+    assert(execution && !error);
+    assert(vm_execution_advance(execution, 100) == VM_TRAPPED);
+    assert(vm.error && !strcmp(vm.error, "VM trap: invalid worker operation arguments"));
+    vm_execution_destroy(execution);
+    release(raw); vm_schema_handle_release(foreign); vm_schema_owner_release(other);
+    vm_schema_budget_close(budget);
+    assert(vm_schema_endpoint_create(type, 1, 1, 0, &copy) == SCHEMA_CLOSED && !copy);
+    vm_schema_handle_release(text); vm_schema_handle_release(type); vm_schema_owner_release(owner);
+    assert(vm_schema_budget_used(budget) > 0);
+    release(endpoint);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
   typed_collection_values();
   conversion_limits();
@@ -2107,6 +2199,8 @@ void schema_contracts(void) {
   scalar_value_contracts();
   record_member_schemas();
   collection_schemas();
+  endpoint_profile_stays_closed();
+  endpoint_descriptors();
   collection_schema_bytes_and_depth();
   schema_captured_frame_admission();
   schema_frame_admission();

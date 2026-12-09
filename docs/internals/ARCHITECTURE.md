@@ -550,6 +550,16 @@ owner retains its fixed workspace until all snapshots are gone. It exposes usage
 and workspace sizes separately; closing prevents new snapshots. This is a native
 primitive; queue admission is owned by `worker_queue.c`.
 
+Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
+one payload argument). A trusted owner can bind it only to a live invocation and
+a typed queue with the exact payload schema. The stamped endpoint retains budgeted
+metadata independently of the service; that metadata proves type identity, not
+live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
+in snapshots, and current byte source operations reject stamped endpoints before
+registration. The executable typed profile still rejects endpoint descriptors;
+compiler emission, async verification and checked Result completions remain pending.
+No new source spelling or public generic channel is introduced by this checkpoint.
+
 Native owners can now dispatch a live typed received lease into an unstarted
 worker group. Admission requires a single-parameter synchronous handler from that
 group’s verified v10 Program and exact equality with the declared queue schema.

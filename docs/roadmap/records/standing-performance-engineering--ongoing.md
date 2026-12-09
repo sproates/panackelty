@@ -17,6 +17,11 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
+parameterised schema storage and the existing Value schema pointer. Minting retains
+the descriptor and charges one Value header; binding compares the declared payload
+under existing schema work bounds. No scheduler or message copy is added.
+
 GI#789 generic handler observation (9 December 2026): native entry passes closed
 type arguments through the existing checked call environment. The frame owns
 retained handles and releases them on completion, cancellation or failed setup.

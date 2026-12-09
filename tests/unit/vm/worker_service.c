@@ -569,14 +569,19 @@ static void invocation_expiry_preserves_committed_receive_and_rejects_deadlines(
 static void native_snapshot_service(void)
 {
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
-        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
-    uint32_t arguments[] = {0};
-    VMSchemaInput schema = {.types = types, .type_count = 2, .arguments = arguments, .argument_count = 1};
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 1, 1},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t arguments[] = {0, 1};
+    VMSchemaInput schema = {.types = types, .type_count = 4, .arguments = arguments, .argument_count = 2};
     VMSchemaStatus status;
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
     VMSchemaOwner *owner = vm_schema_owner_create(budget, &schema, &status);
     VMSchemaHandle *type = NULL;
     assert(owner && vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+    VMSchemaHandle *endpoint_type = NULL, *wrong_endpoint = NULL;
+    assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &endpoint_type) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &wrong_endpoint) == SCHEMA_OK);
     VM vm = {.program = &program};
     const char *error;
     Value *input = read_input(), *text = value_data(V_STR, (const uint8_t *)"retained", 8);
@@ -601,6 +606,13 @@ static void native_snapshot_service(void)
         VMServiceInvocation invocation;
         assert(vm_worker_service_begin(service, 0, a, grants, 2, &invocation));
         assert(!vm_worker_service_endpoint(service, invocation, 0));
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 0, wrong_endpoint));
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 1, endpoint_type));
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 0, type));
+        Value *typed_endpoint = vm_worker_service_endpoint_typed(service, invocation, 0, endpoint_type);
+        assert(typed_endpoint && typed_endpoint->schema_type == endpoint_type);
+        bool matches = false;
+        assert(vm_schema_runtime_check(endpoint_type, typed_endpoint, &matches) == SCHEMA_OK && matches);
         assert(!vm_worker_service_send_value(service, 0, 0, a, array));
         assert(!vm_worker_service_invoke_send_value(service, invocation, b, 0, array));
         assert(!vm_worker_service_invoke_receive_value(service, invocation, a, 0));
@@ -652,6 +664,8 @@ static void native_snapshot_service(void)
         }
         assert(discarded_count == (stop ? 0 : 1));
         assert(sends == 2 && receives == 1 && escaped);
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 0, endpoint_type));
+        release(typed_endpoint);
         assert(!vm_worker_service_usage(service, 0).messages);
         assert(vm_worker_service_usage(service, 0).bytes > 0);
         assert(vm_worker_service_destroy(service));
@@ -710,6 +724,7 @@ static void native_snapshot_service(void)
         release(large_array); release(large_text);
     }
     release(array); release(text); release(input);
+    vm_schema_handle_release(endpoint_type); vm_schema_handle_release(wrong_endpoint);
     vm_schema_handle_release(type); vm_schema_owner_release(owner);
     assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }

@@ -45,6 +45,10 @@ bool vm_worker_service_prepare(VMWorkerService *, size_t, const uint8_t *, size_
                                VMServiceInvocation *);
 bool vm_worker_service_bind(VMWorkerService *, VMServiceInvocation, VMTaskId);
 Value *vm_worker_service_endpoint(VMWorkerService *, VMServiceInvocation, size_t);
+/* Native descriptor binding only; current source byte operations reject this
+ * endpoint. The payload argument must exactly match the typed queue schema. */
+Value *vm_worker_service_endpoint_typed(VMWorkerService *, VMServiceInvocation, size_t,
+    VMSchemaHandle *endpoint_type);
 /* Poll source requests/rejections without dispatching bytecode. The owner must
  * also drain next/release leases fairly while workers remain live. Rejections
  * reserve no transfer outcome and never retry the rejected transfer. */

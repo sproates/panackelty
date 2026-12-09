@@ -45,7 +45,7 @@ typedef enum {
 
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
-typedef enum { SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION } VMSchemaTypeKind;
+typedef enum { SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT } VMSchemaTypeKind;
 
 typedef enum { SCHEMA_ARRAY, SCHEMA_MAP, SCHEMA_SET } VMSchemaCollection;
 
@@ -64,7 +64,8 @@ typedef enum {
     SCHEMA_RANGE
 } VMSchemaCore;
 
-/* Core target is a VMSchemaCore; collection target is a VMSchemaCollection
+/* Endpoint target is zero and has one payload argument; it carries no authority.
+ * Core target is a VMSchemaCore; collection target is a VMSchemaCollection
  * (Array/Set take one argument, Map takes key then value); nominal target is a declaration index;
  * parameter target is an index in binder. Only parameters may name a binder.
  * Nominal and collection argument references must precede this expression in the type table.
@@ -240,6 +241,9 @@ VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t varian
  * Failure clears out and releases partial values/handles; inputs are borrowed. */
 VMSchemaStatus vm_schema_convert(VMSchemaHandle *source, VMSchemaHandle *target,
                                  const Value *value, Value **out);
+/* Trusted native owner only. Metadata alone never validates live service authority. */
+VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *, uint64_t service,
+    uint64_t generation, size_t queue, Value **out);
 /* Value destruction only: drops its charged header and retained type. */
 void vm_schema_value_release(VMSchemaHandle *type);
 

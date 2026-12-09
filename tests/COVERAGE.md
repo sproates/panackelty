@@ -3258,3 +3258,19 @@ Native modules, snapshot contracts, 2698 existing native allocation-failure case
 the saved-handler sweeps and ASan/UBSan pass. Bytecode validation passed in 76
 seconds with the historical 15-second advisory. Final bootstrap/full integration
 and representative workload acceptance remain batch-end work.
+
+### Native typed endpoint descriptors
+
+Literal wire tests cover endpoint tag/target/arity, truncated sections and invalid
+argument references. Native contracts cover exact and foreign schema identity,
+unstamped endpoint rejection, closed budgets, retained metadata after owner release,
+snapshot refusal and byte-source rejection before request registration. Service
+contracts reject wrong payload types, byte queues, non-endpoint types and expired
+invocations. Allocation sweeps cover metadata resolution and stamped value creation.
+Executable typed profiles, compiler emission and async Result completions remain
+separate acceptance work.
+
+A full v10 Program verifies before an unused endpoint descriptor is added, then
+rejects with verified_typed cleared. Native and sanitizer contracts pass, including
+2703 allocation failures; bytecode validation passed in 75 seconds with its
+historical 15-second advisory. Final bootstrap/full integration remains pending.

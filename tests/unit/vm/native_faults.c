@@ -4,6 +4,7 @@
 #include "typed_state_fixture.h"
 #include "typed_guard_fixture.h"
 #include "typed_domain_guard_fixture.h"
+#include "typed_arithmetic_guard_fixture.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -2310,6 +2311,33 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static void typed_arithmetic_guard_allocations(void)
+{
+    TypedArithmeticGuardFixture f;
+    if (!typed_arithmetic_guard_fixture_init(&f)) {
+        assert(fault_triggered()); typed_arithmetic_guard_fixture_destroy(&f); return;
+    }
+    Value *six = value_size(6), *seven = value_size(7), *box = NULL, *cell = NULL, *copy = NULL;
+    VMSnapshotBudget *snapshots = NULL;
+    if (!six || !seven) { assert(fault_triggered()); goto done; }
+    bool matches = false; size_t before = fault_attempts();
+    assert(vm_schema_runtime_check(f.integer_guard, six, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.integer_guard, seven, &matches) == SCHEMA_OK && !matches);
+    assert(fault_attempts() == before); /* Arithmetic admission allocates nothing. */
+    if (vm_schema_record_create(f.box, &six, 1, &box) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    if (vm_schema_state_create(f.state, six, &cell) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    snapshots = vm_snapshot_budget_create(65536, 16, 128);
+    if (!snapshots) { assert(fault_triggered()); goto done; }
+    if (vm_snapshot_create(snapshots, f.box, box, &copy) != SNAPSHOT_OK) { assert(fault_triggered()); goto done; }
+    vm_schema_budget_close(f.budget);
+    StateReservation held = {0}; before = fault_attempts();
+    assert(state_reserve(cell, &held) == STATE_OK && state_commit(&held, seven) == STATE_INVALID);
+    state_abort(&held); assert(fault_attempts() == before);
+ done:
+    release(box); typed_arithmetic_guard_fixture_destroy(&f);
+    release(copy); release(cell); release(six); release(seven); vm_snapshot_budget_release(snapshots);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
@@ -2361,6 +2389,7 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    sweep("typed arithmetic guard metadata and allocation-free admission", typed_arithmetic_guard_allocations);
     sweep("typed domain guards, base graphs, widening rollback and Rat snapshots", typed_domain_guard_allocations);
     sweep("typed guard owner, construction, snapshots and State callbacks", typed_guard_allocations);
     sweep("typed State creation, wait, retry and callback rollback", typed_state_allocations);

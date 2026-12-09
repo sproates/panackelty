@@ -1,4 +1,4 @@
-import project/src/compiler/module_bodies::{check_module_bodies, check_module_bodies_explained}
+import project/src/compiler/module_bodies::{check_module_bodies, check_module_bodies_explained, check_module_guards}
 import project/src/compiler/module_signatures::{ModuleSignature, check_module_signatures}
 import project/src/compiler/body_model::{BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred}
 import project/tests/runner/typed_module_inputs::{compile_package_fixture}
@@ -39,6 +39,8 @@ main(): Void {
       }
       for module in source.loaded.modules {
         if module.bindings.identity == context.entry {
+          guards = check_module_guards(graph,source.loaded.modules,signatures,module)
+          for diagnostic in guards.diagnostics { print("guard diagnostic: " + diagnostic.message) }
           for explained in [false, true] {
             checked = if explained { check_module_bodies_explained(graph, source.loaded.modules, signatures, module, true) }
               else { check_module_bodies(graph, source.loaded.modules, signatures, module) }

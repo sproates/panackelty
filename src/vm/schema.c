@@ -34,6 +34,7 @@ typedef union {
     } snapshot;
     SchemaPair pairs[VM_SCHEMA_MAX_TYPES];
     uint32_t products[2][VM_SCHEMA_GUARD_PRODUCT_LIMBS];
+    struct { uint32_t arena[8192], scratch[8192]; } arithmetic;
 } SchemaWorkspace;
 
 struct VMSchemaBudget {
@@ -53,6 +54,7 @@ struct VMSchemaOwner {
     const VMSchemaGuard *guards; size_t guard_count;
     const GuardNode *guard_nodes;
     const VMSchemaGuard **guard_by_declaration;
+    uint64_t arithmetic_guards[4];
 };
 
 typedef struct {
@@ -335,6 +337,20 @@ static uint32_t guard_field_core(const VMSchemaInput *in, const VMSchemaGuards *
     return UINT32_MAX;
 }
 
+static bool guard_literal_op(VMSchemaGuardOp op)
+{
+    return op <= GUARD_NE || op == GUARD_LEN_GE || op == GUARD_LEN_LE ||
+        op == GUARD_NAT_LITERAL || op == GUARD_DIV || op == GUARD_MOD;
+}
+static unsigned guard_node_children(VMSchemaGuardOp op)
+{
+    if (op == GUARD_NOT || op == GUARD_NEG || op == GUARD_DIV || op == GUARD_MOD) return 1;
+    if (op == GUARD_AND || op == GUARD_OR || (op >= GUARD_ADD && op <= GUARD_MUL) ||
+        (op >= GUARD_TERM_LT && op <= GUARD_TERM_NE)) return 2;
+    return 0;
+}
+enum { GUARD_VALUE_BOOL, GUARD_VALUE_NAT, GUARD_VALUE_INT, GUARD_VALUE_RAT };
+
 static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVariants *variants,
                                       const VMSchemaGuards *table, size_t *limbs, SchemaWorkspace *workspace)
 {
@@ -367,15 +383,20 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
         for (size_t j = 0; j < variants->enum_count; j++)
             if (variants->enums[j].declaration == guard->declaration) return SCHEMA_INVALID;
         declared[guard->declaration] = true;
+        uint8_t kinds[VM_SCHEMA_MAX_GUARD_RULE] = {0};
         for (size_t j = 0; j < guard->node_count; j++) {
             const VMSchemaGuardNode *node = &table->nodes[next + j];
-            if (!node->literal || node->op < GUARD_LT || node->op > GUARD_FIELD_LE) return SCHEMA_INVALID;
-            if (node->op <= GUARD_NE || node->op == GUARD_LEN_GE || node->op == GUARD_LEN_LE) {
-                bool length = node->op >= GUARD_LEN_GE;
-                if (length ? !(base->kind == SCHEMA_COLLECTION || (base->kind == SCHEMA_CORE && base->target == SCHEMA_STR)) :
-                    !(base->kind == SCHEMA_CORE && (base->target == SCHEMA_NAT || base->target == SCHEMA_INT))) return SCHEMA_INVALID;
-                if (length && node->literal[0] == '-') return SCHEMA_INVALID;
-                if (node->left || node->right) return SCHEMA_INVALID;
+            if (!node->literal || node->op < GUARD_LT || node->op > GUARD_BOOL) return SCHEMA_INVALID;
+            bool arithmetic = node->op >= GUARD_CANDIDATE;
+            if (arithmetic && !(base->kind == SCHEMA_CORE && (base->target == SCHEMA_NAT || base->target == SCHEMA_INT))) return SCHEMA_INVALID;
+            unsigned children = guard_node_children(node->op);
+            if ((children && node->left >= j) || (children == 2 && node->right >= j) || (children == 1 && node->right)) return SCHEMA_INVALID;
+            if (guard_literal_op(node->op)) {
+                bool length = node->op == GUARD_LEN_GE || node->op == GUARD_LEN_LE;
+                if (!arithmetic && (length ? !(base->kind == SCHEMA_COLLECTION || (base->kind == SCHEMA_CORE && base->target == SCHEMA_STR)) :
+                    !(base->kind == SCHEMA_CORE && (base->target == SCHEMA_NAT || base->target == SCHEMA_INT)))) return SCHEMA_INVALID;
+                if ((length || arithmetic) && node->literal[0] == '-') return SCHEMA_INVALID;
+                if (!children && (node->left || node->right)) return SCHEMA_INVALID;
                 const char *digits = node->literal + (node->literal[0] == '-');
                 size_t count = 0;
                 while (digits[count] && count <= VM_SCHEMA_MAX_GUARD_DIGITS) {
@@ -384,29 +405,40 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
                 }
                 if (count > VM_SCHEMA_MAX_GUARD_DIGITS) return SCHEMA_LIMIT;
                 if (!count || (digits[0] == '0' && (count != 1 || node->literal[0] == '-'))) return SCHEMA_INVALID;
+                if ((node->op == GUARD_DIV || node->op == GUARD_MOD) && digits[0] == '0') return SCHEMA_INVALID;
                 if (digits[0] != '0') *limbs += (count + 8) / 9;
-            } else if (node->op <= GUARD_NOT) {
-                if (node->literal[0] || node->left >= j ||
-                    (node->op == GUARD_NOT ? node->right != 0 : node->right >= j)) return SCHEMA_INVALID;
+            } else if (node->literal[0]) return SCHEMA_INVALID;
+            if (node->op == GUARD_AND || node->op == GUARD_OR || node->op == GUARD_NOT) {
+                if (kinds[node->left] != GUARD_VALUE_BOOL || (children == 2 && kinds[node->right] != GUARD_VALUE_BOOL)) return SCHEMA_INVALID;
             } else if (node->op == GUARD_NON_BLANK || node->op == GUARD_CONTROL_FREE) {
-                if (node->literal[0] || node->left || node->right || base->kind != SCHEMA_CORE || base->target != SCHEMA_STR)
-                    return SCHEMA_INVALID;
-            } else {
-                if (node->literal[0] || base->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
-                uint32_t a = guard_field_core(in, table, base, node->left);
-                uint32_t b = guard_field_core(in, table, base, node->right);
+                if (node->left || node->right || base->kind != SCHEMA_CORE || base->target != SCHEMA_STR) return SCHEMA_INVALID;
+            } else if (node->op == GUARD_FIELD_LT || node->op == GUARD_FIELD_LE) {
+                if (base->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
+                uint32_t a = guard_field_core(in, table, base, node->left), b = guard_field_core(in, table, base, node->right);
                 if (a != b || (a != SCHEMA_NAT && a != SCHEMA_INT && a != SCHEMA_DEC && a != SCHEMA_RAT)) return SCHEMA_INVALID;
-            }
+            } else if (node->op == GUARD_CANDIDATE) {
+                if (node->left || node->right) return SCHEMA_INVALID;
+                kinds[j] = base->target == SCHEMA_NAT ? GUARD_VALUE_NAT : GUARD_VALUE_INT;
+            } else if (node->op == GUARD_NAT_LITERAL) kinds[j] = GUARD_VALUE_NAT;
+            else if (node->op >= GUARD_NEG && node->op <= GUARD_MOD) {
+                uint8_t a = kinds[node->left], b = children == 2 ? kinds[node->right] : GUARD_VALUE_NAT;
+                if (a == GUARD_VALUE_BOOL || b == GUARD_VALUE_BOOL || (node->op == GUARD_MOD && a == GUARD_VALUE_RAT)) return SCHEMA_INVALID;
+                kinds[j] = node->op == GUARD_DIV || a == GUARD_VALUE_RAT || b == GUARD_VALUE_RAT ? GUARD_VALUE_RAT :
+                    node->op == GUARD_NEG || a == GUARD_VALUE_INT || b == GUARD_VALUE_INT ? GUARD_VALUE_INT : GUARD_VALUE_NAT;
+            } else if (node->op >= GUARD_TERM_LT && node->op <= GUARD_TERM_NE) {
+                bool a = kinds[node->left] == GUARD_VALUE_BOOL, b = kinds[node->right] == GUARD_VALUE_BOOL;
+                if ((a || b) && !(a && b && node->op >= GUARD_TERM_EQ)) return SCHEMA_INVALID;
+            } else if (node->op == GUARD_BOOL && (node->left > 1 || node->right)) return SCHEMA_INVALID;
         }
+        if (kinds[guard->node_count - 1] != GUARD_VALUE_BOOL) return SCHEMA_INVALID;
         bool reachable[VM_SCHEMA_MAX_GUARD_RULE] = {false};
         reachable[guard->node_count - 1] = true;
         for (size_t j = guard->node_count; j-- > 0;) {
             if (!reachable[j]) return SCHEMA_INVALID;
             const VMSchemaGuardNode *node = &table->nodes[next + j];
-            if (node->op >= GUARD_AND && node->op <= GUARD_NOT) {
-                reachable[node->left] = true;
-                if (node->op != GUARD_NOT) reachable[node->right] = true;
-            }
+            unsigned children = guard_node_children(node->op);
+            if (children) reachable[node->left] = true;
+            if (children == 2) reachable[node->right] = true;
         }
         next += guard->node_count;
     }
@@ -668,12 +700,17 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
             owner->guard_by_declaration[guards->guards[i].declaration] = &owner->guards[i];
     }
     if (guards->guard_count) memcpy(bytes + layout.guards, guards->guards, guards->guard_count * sizeof(VMSchemaGuard));
+    for (size_t i = 0; i < guards->guard_count; i++) {
+        const VMSchemaGuard *guard = &guards->guards[i];
+        for (size_t j = 0; j < guard->node_count; j++) if (guards->nodes[guard->node_start + j].op >= GUARD_CANDIDATE)
+            owner->arithmetic_guards[guard->declaration / 64] |= UINT64_C(1) << (guard->declaration % 64);
+    }
     GuardNode *nodes = (GuardNode *)(bytes + layout.guard_nodes);
     uint32_t *limbs = (uint32_t *)(bytes + layout.guard_limbs);
     for (size_t i = 0; i < guards->node_count; i++) {
         const VMSchemaGuardNode *node = &guards->nodes[i];
         nodes[i] = (GuardNode){.op = node->op, .left = node->left, .right = node->right};
-        if (node->op <= GUARD_NE || node->op == GUARD_LEN_GE || node->op == GUARD_LEN_LE) {
+        if (guard_literal_op(node->op)) {
             bool negative = node->literal[0] == '-';
             const char *digits = node->literal + negative;
             PnBigInt number;
@@ -918,6 +955,133 @@ static VMSchemaStatus guard_field_compare(const VMSchemaHandle *type, const Valu
     return SCHEMA_INVALID;
 }
 
+typedef struct { uint8_t kind; bool boolean; PnBigInt numerator, denominator; } GuardNumber;
+typedef struct { SchemaWorkspace *workspace; size_t used; size_t *work; } GuardArithmetic;
+
+static VMSchemaStatus guard_arithmetic_binary(GuardArithmetic *context, unsigned op,
+    const PnBigInt *a, const PnBigInt *b, PnBigInt *out)
+{
+    size_t capacity;
+    if (op == PN_FIXED_MUL) {
+        if (!a->sign || !b->sign) capacity = 0;
+        else {
+            if (b->len > VM_SCHEMA_GUARD_ARITHMETIC_LIMBS || a->len > VM_SCHEMA_GUARD_ARITHMETIC_LIMBS - b->len) return SCHEMA_LIMIT;
+            capacity = a->len + b->len;
+        }
+    } else {
+        capacity = op == PN_FIXED_MOD ? b->len : a->len > b->len ? a->len : b->len;
+        if (capacity >= VM_SCHEMA_GUARD_ARITHMETIC_LIMBS) return SCHEMA_LIMIT;
+        capacity++;
+    }
+    if (capacity > 8192 - context->used) return SCHEMA_LIMIT;
+    uint32_t *storage = context->workspace->arithmetic.arena + context->used;
+    if (!pn_big_fixed_binary(op, a, b, out, storage, capacity,
+        context->workspace->arithmetic.scratch + 2048, 8192 - 2048, context->work, VM_SCHEMA_MAX_VALUE_WORK)) return SCHEMA_LIMIT;
+    context->used += capacity; return SCHEMA_OK;
+}
+
+static VMSchemaStatus guard_arithmetic_node(GuardArithmetic *context, const GuardNode *node,
+    const Value *candidate, const GuardNumber *a, const GuardNumber *b, GuardNumber *out)
+{
+    static uint32_t one_limb = 1;
+    PnBigInt one = {1, 1, &one_limb};
+    *out = (GuardNumber){.denominator = one};
+    if (node->op <= GUARD_NE) {
+        if (!guard_charge(candidate->as.integer.len, context->work) || !guard_charge(node->number.len, context->work)) return SCHEMA_LIMIT;
+        int order = pn_big_compare(&candidate->as.integer, &node->number);
+        out->boolean = node->op == GUARD_LT ? order < 0 : node->op == GUARD_LE ? order <= 0 :
+            node->op == GUARD_GT ? order > 0 : node->op == GUARD_GE ? order >= 0 : node->op == GUARD_EQ ? order == 0 : order != 0;
+        return SCHEMA_OK;
+    }
+    if (node->op == GUARD_BOOL) { out->boolean = node->left != 0; return SCHEMA_OK; }
+    if (node->op == GUARD_NOT || node->op == GUARD_AND || node->op == GUARD_OR) {
+        out->boolean = node->op == GUARD_NOT ? !a->boolean : node->op == GUARD_AND ? a->boolean && b->boolean : a->boolean || b->boolean;
+        return SCHEMA_OK;
+    }
+    if (node->op == GUARD_CANDIDATE || node->op == GUARD_NAT_LITERAL) {
+        out->kind = node->op == GUARD_NAT_LITERAL || candidate->kind == V_NAT ? GUARD_VALUE_NAT : GUARD_VALUE_INT;
+        out->numerator = node->op == GUARD_NAT_LITERAL ? node->number : candidate->as.integer; return SCHEMA_OK;
+    }
+    if (node->op == GUARD_NEG) {
+        *out = *a; out->kind = a->kind == GUARD_VALUE_RAT ? GUARD_VALUE_RAT : GUARD_VALUE_INT;
+        out->numerator.sign = -out->numerator.sign; return SCHEMA_OK;
+    }
+    if (node->op >= GUARD_TERM_LT && node->op <= GUARD_TERM_NE) {
+        int order = 0;
+        if (a->kind == GUARD_VALUE_BOOL) order = (a->boolean > b->boolean) - (a->boolean < b->boolean);
+        else if (node->op >= GUARD_TERM_EQ && a->kind != GUARD_VALUE_RAT && b->kind != GUARD_VALUE_RAT && a->kind != b->kind) {
+            order = 1; /* Ordinary integer equality preserves dynamic Nat/Int tags. */
+        } else if (a->kind != GUARD_VALUE_RAT && b->kind != GUARD_VALUE_RAT) {
+            if (!guard_charge(a->numerator.len, context->work) || !guard_charge(b->numerator.len, context->work)) return SCHEMA_LIMIT;
+            order = pn_big_compare(&a->numerator, &b->numerator);
+        } else if (!pn_big_compare_products(&a->numerator, &b->denominator, &b->numerator, &a->denominator,
+            context->workspace->arithmetic.scratch, context->workspace->arithmetic.scratch + 4096,
+            4096, context->work, VM_SCHEMA_MAX_VALUE_WORK, &order)) return SCHEMA_LIMIT;
+        out->boolean = node->op == GUARD_TERM_LT ? order < 0 : node->op == GUARD_TERM_LE ? order <= 0 :
+            node->op == GUARD_TERM_GT ? order > 0 : node->op == GUARD_TERM_GE ? order >= 0 :
+            node->op == GUARD_TERM_EQ ? order == 0 : order != 0;
+        return SCHEMA_OK;
+    }
+    if (node->op == GUARD_DIV) {
+        *out = *a; out->kind = GUARD_VALUE_RAT;
+        return guard_arithmetic_binary(context, PN_FIXED_MUL, &a->denominator, &node->number, &out->denominator);
+    }
+    if (node->op == GUARD_MOD) {
+        out->kind = a->kind;
+        return guard_arithmetic_binary(context, PN_FIXED_MOD, &a->numerator, &node->number, &out->numerator);
+    }
+    out->kind = a->kind == GUARD_VALUE_RAT || b->kind == GUARD_VALUE_RAT ? GUARD_VALUE_RAT :
+        a->kind == GUARD_VALUE_INT || b->kind == GUARD_VALUE_INT ? GUARD_VALUE_INT : GUARD_VALUE_NAT;
+    unsigned op = node->op == GUARD_ADD ? PN_FIXED_ADD : node->op == GUARD_SUB ? PN_FIXED_SUB : PN_FIXED_MUL;
+    VMSchemaStatus status;
+    if (out->kind != GUARD_VALUE_RAT) {
+        status = guard_arithmetic_binary(context, op, &a->numerator, &b->numerator, &out->numerator);
+        if (status == SCHEMA_OK && out->kind == GUARD_VALUE_NAT && out->numerator.sign < 0) return SCHEMA_INVALID;
+        return status;
+    }
+    if (op == PN_FIXED_MUL) status = guard_arithmetic_binary(context, op, &a->numerator, &b->numerator, &out->numerator);
+    else {
+        PnBigInt left, right;
+        uint32_t *scratch = context->workspace->arithmetic.scratch;
+        if (!pn_big_fixed_binary(PN_FIXED_MUL, &a->numerator, &b->denominator, &left,
+            scratch, 512, scratch + 2048, 6144, context->work, VM_SCHEMA_MAX_VALUE_WORK) ||
+            !pn_big_fixed_binary(PN_FIXED_MUL, &b->numerator, &a->denominator, &right,
+            scratch + 512, 512, scratch + 2048, 6144, context->work, VM_SCHEMA_MAX_VALUE_WORK)) return SCHEMA_LIMIT;
+        status = guard_arithmetic_binary(context, op, &left, &right, &out->numerator);
+    }
+    if (status != SCHEMA_OK) return status;
+    return guard_arithmetic_binary(context, PN_FIXED_MUL, &a->denominator, &b->denominator, &out->denominator);
+}
+
+static VMSchemaStatus guard_arithmetic_check(const VMSchemaHandle *type, const VMSchemaGuard *guard,
+    const Value *candidate, bool *matches, size_t *work)
+{
+    /* Base validation/handle comparisons are complete before occupying this
+     * union. No schema calls occur until the demand evaluator has returned. */
+    GuardArithmetic context = {&type->owner->budget->workspace, 0, work};
+    GuardNumber values[VM_SCHEMA_MAX_GUARD_RULE] = {0};
+    bool done[VM_SCHEMA_MAX_GUARD_RULE] = {false}, entered[VM_SCHEMA_MAX_GUARD_RULE] = {false};
+    uint32_t stack[VM_SCHEMA_MAX_GUARD_RULE]; size_t depth = 1;
+    stack[0] = guard->node_count - 1;
+    while (depth) {
+        uint32_t index = stack[depth - 1];
+        const GuardNode *node = &type->owner->guard_nodes[guard->node_start + index];
+        if (!entered[index]) { if (!guard_charge(1, work)) return SCHEMA_LIMIT; entered[index] = true; }
+        unsigned children = guard_node_children(node->op);
+        if (children && !done[node->left]) { stack[depth++] = node->left; continue; }
+        bool skip = (node->op == GUARD_AND && !values[node->left].boolean) ||
+                    (node->op == GUARD_OR && values[node->left].boolean);
+        if (children == 2 && !skip && !done[node->right]) { stack[depth++] = node->right; continue; }
+        VMSchemaStatus status;
+        if (skip) { values[index].boolean = values[node->left].boolean; status = SCHEMA_OK; }
+        else status = guard_arithmetic_node(&context, node, candidate,
+            children ? &values[node->left] : NULL, children == 2 ? &values[node->right] : NULL, &values[index]);
+        if (status != SCHEMA_OK) return status;
+        done[index] = true; depth--;
+    }
+    *matches = values[guard->node_count - 1].boolean; return SCHEMA_OK;
+}
+
 /* Guard admission preserves the ordinary base representation and stamp. It
  * checks the retained closed base first; no schema resolution or allocation is
  * needed, including after the owner budget has closed. */
@@ -930,6 +1094,8 @@ static VMSchemaStatus guard_check(const VMSchemaHandle *type, const Value *value
     VMSchemaStatus status = vm_schema_runtime_check_work(type->guard_base, value, matches, work);
     if (status != SCHEMA_OK || !*matches) return status;
     *matches = false;
+    if (type->owner->arithmetic_guards[type->target / 64] & (UINT64_C(1) << (type->target % 64)))
+        return guard_arithmetic_check(type, guard, value, matches, work);
     bool results[VM_SCHEMA_MAX_GUARD_RULE] = {false};
     bool scanned = false, non_blank = false, control_free = true;
     for (size_t i = 0; i < guard->node_count; i++) {

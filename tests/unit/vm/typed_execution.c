@@ -12,6 +12,7 @@
 #include "typed_state_fixture.h"
 #include "typed_guard_fixture.h"
 #include "typed_domain_guard_fixture.h"
+#include "typed_arithmetic_guard_fixture.h"
 #include "numeric.h"
 #include "builtins.h"
 #include "snapshot.h"
@@ -1380,8 +1381,105 @@ static void domain_guard_contracts(void)
     puts("typed domain guards: Unicode, cardinality, numeric fields, widening, snapshot/State identity and closed lifetime passed");
 }
 
+static void arithmetic_fixed_comparisons(void)
+{
+    uint32_t storage[128], scratch[256];
+    for (size_t i = 0; i < 48; i++) {
+        PnBigInt a, b; assert(pn_big_from_u64(&a, i ? UINT64_C(999999999999999999) + i * 17 : 0));
+        assert(pn_big_from_u64(&b, i & 2 ? UINT64_C(1000000007) : 37));
+        if (i & 1) a.sign = -1;
+        for (unsigned op = PN_FIXED_ADD; op <= PN_FIXED_MOD; op++) {
+            PnBigInt actual, expected = {0}, quotient = {0}; const PnBigInt *rhs = &b;
+            bool ok = op == PN_FIXED_ADD ? pn_big_add(&expected, &a, rhs) :
+                op == PN_FIXED_SUB ? pn_big_sub(&expected, &a, rhs) :
+                op == PN_FIXED_MUL ? pn_big_mul(&expected, &a, rhs) : pn_big_divmod(&quotient, &expected, &a, rhs);
+            assert(ok);
+            if (op == PN_FIXED_MOD && expected.sign < 0) {
+                PnBigInt adjusted; assert(pn_big_add(&adjusted, &expected, rhs)); pn_big_free(&expected); expected = adjusted;
+            }
+            size_t work = 0;
+            assert(pn_big_fixed_binary(op, &a, rhs, &actual, storage, 128, scratch, 256, &work, 65536));
+            assert(pn_big_compare(&actual, &expected) == 0 && work > 0);
+            storage[0] = scratch[0] = UINT32_MAX; work = 0;
+            assert(!pn_big_fixed_binary(op, &a, rhs, &actual, storage, 128, scratch, 256, &work, 0));
+            assert(!work && storage[0] == UINT32_MAX && scratch[0] == UINT32_MAX);
+            if (a.sign && b.sign) {
+                assert(!pn_big_fixed_binary(op, &a, rhs, &actual, storage, 1, scratch, 256, &work, 65536));
+                assert(!work && storage[0] == UINT32_MAX && scratch[0] == UINT32_MAX);
+            }
+            pn_big_free(&expected); pn_big_free(&quotient);
+        }
+        pn_big_free(&a); pn_big_free(&b);
+    }
+}
+
+static void arithmetic_guard_contracts(void)
+{
+    TypedArithmeticGuardFixture f; assert(typed_arithmetic_guard_fixture_init(&f));
+    Value *six = value_size(6), *seven = value_size(7), *out = NULL; assert(six && seven);
+    Value *signed_six = value_big(V_INT, &six->as.integer); assert(signed_six);
+    bool matches = false;
+    assert(vm_schema_runtime_check(f.natural_guard, six, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.integer_guard, signed_six, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.integer_guard, seven, &matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_convert(f.nat, f.natural_guard, six, &out) == SCHEMA_OK && out == six); release(out); out = NULL;
+    Value *box = NULL, *cell = NULL;
+    assert(vm_schema_record_create(f.box, &six, 1, &box) == SCHEMA_OK);
+    assert(vm_schema_record_create(f.box, &seven, 1, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_state_create(f.state, six, &cell) == SCHEMA_OK);
+    StateReservation held = {0}; assert(state_reserve(cell, &held) == STATE_OK);
+    assert(state_commit(&held, seven) == STATE_INVALID && held.cell == cell); state_abort(&held);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(65536, 16, 128); assert(snapshots);
+    assert(vm_snapshot_create(snapshots, f.integer_guard, seven, &out) == SNAPSHOT_INVALID && !out);
+    assert(vm_snapshot_create(snapshots, f.box, box, &out) == SNAPSHOT_OK); release(out); out = NULL;
+    vm_snapshot_budget_release(snapshots); release(box);
+    VMSchemaHandle *escaped = f.integer_guard; assert(vm_schema_handle_retain(escaped));
+    vm_schema_budget_close(f.budget); typed_arithmetic_guard_fixture_destroy(&f);
+    StateStatus status; out = state_read(cell, &status); assert(out == six && status == STATE_OK); release(out);
+    assert(vm_schema_runtime_check(escaped, signed_six, &matches) == SCHEMA_OK && matches);
+    release(cell); vm_schema_handle_release(escaped);
+    /* Old compact equality remains mathematical; new term equality preserves
+     * ordinary dynamic integer kinds, including an Int contract holding Nat. */
+    VMSchemaGuardNode equality[] = {{GUARD_CANDIDATE, 0, 0, ""}, {GUARD_NAT_LITERAL, 0, 0, "6"}, {GUARD_TERM_EQ, 0, 1, ""}};
+    assert(typed_arithmetic_guard_fixture_nodes(&f, equality, 3));
+    assert(vm_schema_runtime_check(f.integer_guard, six, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.integer_guard, signed_six, &matches) == SCHEMA_OK && !matches);
+    typed_arithmetic_guard_fixture_destroy(&f);
+    VMSchemaGuardNode lazy[] = {{GUARD_EQ, 0, 0, "0"}, {GUARD_CANDIDATE, 0, 0, ""},
+        {GUARD_NAT_LITERAL, 0, 0, "1"}, {GUARD_SUB, 1, 2, ""},
+        {GUARD_NAT_LITERAL, 0, 0, "0"}, {GUARD_TERM_GE, 3, 4, ""}, {GUARD_OR, 0, 5, ""}};
+    Value *zero = value_size(0); assert(zero && typed_arithmetic_guard_fixture_nodes(&f, lazy, 7));
+    assert(vm_schema_runtime_check(f.integer_guard, zero, &matches) == SCHEMA_OK && matches);
+    typed_arithmetic_guard_fixture_destroy(&f);
+    assert(typed_arithmetic_guard_fixture_nodes(&f, lazy + 1, 1) == false); /* Numeric root forbidden. */
+    typed_arithmetic_guard_fixture_destroy(&f);
+    VMSchemaGuardNode underflow[] = {{GUARD_CANDIDATE, 0, 0, ""}, {GUARD_NAT_LITERAL, 0, 0, "1"},
+        {GUARD_SUB, 0, 1, ""}, {GUARD_NAT_LITERAL, 0, 0, "0"}, {GUARD_TERM_GE, 2, 3, ""}};
+    assert(typed_arithmetic_guard_fixture_nodes(&f, underflow, 5));
+    assert(vm_schema_runtime_check(f.integer_guard, zero, &matches) == SCHEMA_INVALID && !matches);
+    Value *signed_zero = value_big(V_INT, &zero->as.integer); assert(signed_zero);
+    assert(vm_schema_runtime_check(f.integer_guard, signed_zero, &matches) == SCHEMA_OK && !matches);
+    release(signed_zero); typed_arithmetic_guard_fixture_destroy(&f);
+    /* Seventeen 512-limb reservations exceed the arena before exhausting work.
+     * Inputs are real, canonical numbers; no fake limb pointer is inspected. */
+    VMSchemaGuardNode chain[20] = {{GUARD_CANDIDATE, 0, 0, ""}, {GUARD_NAT_LITERAL, 0, 0, "0"}};
+    for (size_t i = 2; i < 19; i++) chain[i] = (VMSchemaGuardNode){GUARD_ADD, i == 2 ? 0 : (uint32_t)i - 1, 1, ""};
+    chain[19] = (VMSchemaGuardNode){GUARD_TERM_EQ, 18, 0, ""};
+    assert(typed_arithmetic_guard_fixture_nodes(&f, chain, 20));
+    Value *huge = value_new(V_NAT); assert(huge);
+    huge->as.integer = (PnBigInt){1, 511, calloc(511, sizeof(uint32_t))}; assert(huge->as.integer.limbs);
+    huge->as.integer.limbs[510] = 1;
+    size_t work = 0;
+    assert(vm_schema_runtime_check_work(f.natural_guard, huge, &matches, &work) == SCHEMA_LIMIT && !matches && work < VM_SCHEMA_MAX_VALUE_WORK);
+    release(huge); typed_arithmetic_guard_fixture_destroy(&f);
+    release(six); release(seven); release(signed_six); release(zero);
+    arithmetic_fixed_comparisons();
+    puts("typed arithmetic guards: exact fractions, dynamic kinds, lazy underflow, arena/work bounds and escaped lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "guard-contracts")) { guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "state-contracts")) { state_contracts(); return 0; }

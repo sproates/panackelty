@@ -20,8 +20,10 @@ Typed State creation, reads and checked updates now retain invariant payload
 contracts across aliases, closure captures and cancellation. Bounded numeric,
 string, collection-size and record-relation guards now retain checked predicates
 and base contracts through typed boundaries without changing value representation
-or source proof requirements. Numeric arithmetic guards and broader native
-callback bridges remain part of the compiler work.
+or source proof requirements. Nat/Int arithmetic guards now retain exact fractional
+intermediates, Euclidean remainder and lazy Boolean evaluation under bounded
+scratch and work limits. Decimal guard terms and broader native callback bridges
+remain part of the compiler work.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

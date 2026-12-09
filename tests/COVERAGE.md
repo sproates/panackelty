@@ -1,5 +1,29 @@
 # Specification coverage
 
+Typed arithmetic guard coverage adds independent
+`typed_arithmetic_guard_contracts.cjs` vectors for exact addition, subtraction,
+multiplication, fractional division, positive-divisor Euclidean remainder and all
+six comparisons. Cases distinguish Nat underflow from signed subtraction,
+including a Nat representation admitted by an Int contract. Boolean short-circuit
+cases skip both invalid subtraction and work-exhausting repeated squaring.
+Metadata cases reject wrong operand kinds, non-Boolean roots, invalid literals,
+reserved operands, forward/self references and unreachable nodes, including when
+the guard is unused. State admission rechecks the arithmetic predicate.
+`typed_arithmetic_guards.cjs` exercises canonical validation diagnostics, imported
+guards, callbacks, synchronous/asynchronous State and composite worker payloads.
+Source and wire cases preserve ordinary Nat/Int equality, rational promotion and
+signed zero, while keeping legacy comparison-node semantics. A source regression
+records an existing mathematical-proof limitation: ordered bounds can prove an
+Int value equal numerically to a Nat literal even though ordinary equality is
+false. Typed runtime admission rejects that unsatisfied guard; this batch does
+not change the source solver.
+
+The native `arithmetic-guard-contracts` harness checks exact arithmetic against
+the existing bigint operations, scratch/work limits, lazy evaluation and retained
+metadata after budget closure. It distinguishes false predicates, invalid
+arithmetic and resource limits. Allocation-failure sweeps cover metadata creation,
+State/snapshot integration and allocation-free predicate checks.
+
 Typed domain guards are covered by `typed_domain_guards.cjs`, independent
 `typed_domain_guard_contracts.cjs` vectors and the native `domain-guard-contracts`
 harness. Source fixtures combine Unicode string requirements, Array/Map/Set
@@ -30,7 +54,7 @@ literal storage beyond the name budget and malformed metadata. Native checks
 cover shared work limits, exact owner quotas, failed State commits, snapshot
 rejection and metadata retained beyond the Program. Allocation-failure sweeps
 exercise owner construction, callbacks, State and snapshots. Standalone Dec/Rat
-guards and numeric arithmetic predicates remain outside this development profile;
+guards and decimal terms remain outside this development profile;
 default v9 semantics are unchanged.
 
 Typed State fixtures in `typed_state.cjs` use the canonical synchronous and

@@ -444,7 +444,9 @@ as an ordinary nominal type or enum. This development profile supports Nat and
 Int guards formed from candidate-to-integer-literal comparisons, parentheses,
 `&&`, `||` and `!`. It also supports the documented string and collection
 requirements, and direct field relationships on concrete record bases. Standalone
-Dec/Rat guards and numeric arithmetic predicates remain outside the profile.
+Dec/Rat guards and decimal terms remain outside the profile. Nat/Int guards also
+support arithmetic terms, exact fractional intermediates, Boolean constants and
+short-circuit Boolean evaluation.
 
 The schema section may end with a `GRD1` extension: four ASCII bytes, a u32
 guard count and a u32 predicate-node count, followed by the descriptors and nodes.
@@ -485,8 +487,47 @@ White_Space and C0/C1 control definitions. Tags 13 and 14 mean strict and
 non-strict field ordering. Their indexes name two direct fields of the concrete
 base record, and their literal is empty. The resolved fields must have the same
 underlying Nat, Int, Dec or Rat type. A field may be compared with itself.
-Only Boolean tags 6–8 interpret indexes as predicate-node references. All node
-operands are checked even when the guarded declaration is unused.
+Tags 15–29 extend numeric guards with typed expression nodes:
+
+| Tags | Meaning | Operands |
+| --- | --- | --- |
+| 15 | Candidate value | Zero indexes, empty literal |
+| 16 | Natural constant | Zero indexes, canonical nonnegative integer literal |
+| 17 | Numeric negation | Left predecessor, zero right, empty literal |
+| 18–20 | Addition, subtraction, multiplication | Two predecessors, empty literal |
+| 21–22 | Division, remainder | Left predecessor, zero right, positive integer literal |
+| 23–28 | `<`, `<=`, `>`, `>=`, `==`, `!=` | Two numeric predecessors, empty literal; equality also accepts two Booleans |
+| 29 | Boolean constant | Left is 0 or 1, zero right, empty literal |
+
+Arithmetic nodes apply only to Nat/Int guard bases. Division produces an exact
+rational intermediate; remainder requires an integer operand and uses the
+positive divisor's Euclidean remainder. Integer negation produces Int; negating
+a rational intermediate preserves Rat. Other operations
+retain the ordinary numeric promotion and Nat-underflow rules. The verifier
+checks operand kinds, local predecessor references, reachability and a Boolean
+root, including for unused declarations. Tags 6–8 require Boolean predecessors.
+All constants retain the 256-digit limit.
+
+Term equality follows ordinary execution: Nat and Int representations are
+distinct when neither operand is Rat; Rat participation compares exact numeric
+values. Boolean equality compares the two Boolean values. Unary negation retains
+Int identity even for zero. Source `==` and `!=` always use term nodes 27 and 28.
+Legacy tags 0–5 keep their mathematical integer comparison contract for existing
+artifacts; compact ordered comparisons remain available to the writer.
+
+For guards containing term nodes, evaluation follows the root and memoises reached
+nodes. Legacy-only graphs retain their existing eager, bounded evaluator. In the
+term evaluator, AND and OR evaluate the
+left operand first and skip an unnecessary right operand. Skipped arithmetic
+does not consume evaluation work or trigger underflow. Executed arithmetic
+errors reject admission; exhausted work or scratch returns a limit status, never
+a false predicate result. Integer and rational arithmetic is exact; fractions
+need not be reduced internally. Evaluation reuses the existing schema workspace,
+with an 8192-limb arena, 8192 limbs of operation scratch and a 512-limb bound per
+materialised numerator or denominator buffer. Candidate values, metadata constants
+and sign-only negation views borrow their limbs; division can retain its numerator
+while materialising a denominator. Operations on these views still obey the
+shared work and scratch limits. The 65536-unit validation-work limit still applies.
 
 Guard metadata and parsed constants belong to the retained schema owner and its
 budget. Predicate evaluation uses bounded work without executing callbacks.

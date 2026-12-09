@@ -34,7 +34,8 @@ enum {
     VM_SCHEMA_MAX_GUARD_NODES = 4096,
     VM_SCHEMA_MAX_GUARD_RULE = 64,
     VM_SCHEMA_MAX_GUARD_DIGITS = 256,
-    VM_SCHEMA_GUARD_PRODUCT_LIMBS = 8192
+    VM_SCHEMA_GUARD_PRODUCT_LIMBS = 8192,
+    VM_SCHEMA_GUARD_ARITHMETIC_LIMBS = 512
 };
 
 #define VM_SCHEMA_CLOSED UINT32_MAX
@@ -153,7 +154,10 @@ typedef struct {
  * public type arguments and allocation-free checks after budget closure. */
 typedef enum { GUARD_LT, GUARD_LE, GUARD_GT, GUARD_GE, GUARD_EQ, GUARD_NE,
                GUARD_AND, GUARD_OR, GUARD_NOT, GUARD_LEN_GE, GUARD_LEN_LE,
-               GUARD_NON_BLANK, GUARD_CONTROL_FREE, GUARD_FIELD_LT, GUARD_FIELD_LE } VMSchemaGuardOp;
+               GUARD_NON_BLANK, GUARD_CONTROL_FREE, GUARD_FIELD_LT, GUARD_FIELD_LE,
+               GUARD_CANDIDATE, GUARD_NAT_LITERAL, GUARD_NEG, GUARD_ADD, GUARD_SUB, GUARD_MUL,
+               GUARD_DIV, GUARD_MOD, GUARD_TERM_LT, GUARD_TERM_LE, GUARD_TERM_GT, GUARD_TERM_GE,
+               GUARD_TERM_EQ, GUARD_TERM_NE, GUARD_BOOL } VMSchemaGuardOp;
 typedef struct { uint32_t declaration, base, node_start, node_count; } VMSchemaGuard;
 typedef struct { VMSchemaGuardOp op; uint32_t left, right; const char *literal; } VMSchemaGuardNode;
 typedef struct {

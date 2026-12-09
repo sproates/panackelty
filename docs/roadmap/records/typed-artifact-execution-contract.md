@@ -95,8 +95,11 @@ State, endpoint and callable invariance. Record relationships support exact Nat,
 Int, Dec and Rat comparisons without per-check allocation. Source conversions
 still require proof; validate retains structured errors and written-conjunct order.
 Guarded receivers, record construction and operations use explicit typed conversion
-boundaries. Standalone Dec/Rat guards and numeric arithmetic predicates remain
-unsupported. Existing generic-constructor inference and conversions such as
+boundaries. Nat/Int arithmetic predicates now retain exact integer and rational intermediate
+values, positive-literal division and remainder, and lazy Boolean evaluation.
+Evaluation uses bounded scratch storage and shared work accounting without
+allocating during admission. Decimal terms and standalone Dec/Rat guards remain
+outside this typed profile. Existing generic-constructor inference and conversions such as
 Array[Small] to Array[Nat] remain limited by source identity checking. Default
 emission and ordinary identity checking stay on their v9 path.
 

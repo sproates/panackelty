@@ -332,6 +332,10 @@ retain their sources under normal frame ownership. Pattern-binding loops reuse
 checked matches: only the successful arm owns the loop scope, while the subject
 and mismatch handlers retain the enclosing scope. Break skips the handler; normal
 body completion repeats the subject. Statement-only matches discard arm values.
+Typed interpolation uses the existing scalar renderer and preserves parser-expanded
+expression order and exit cleanup. Text/count budgets apply before encoding; typed
+literal part tables reject NUL because their native representation is C strings.
+Length-bearing string values retain embedded NUL bytes.
 Canonical Option/Result use minimal declarations pinned to
 the core library and encoded under its toolchain identity, with the same per-artifact
 ownership and limits. Their unqualified constructors and supported propagation

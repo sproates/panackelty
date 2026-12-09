@@ -408,7 +408,31 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       converted <- convert(context, part, actual, expected)
       append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
     },
-    BodyNode.BodyInterpolation(parts) => Error("unsupported typed interpolation"),
+    BodyNode.BodyInterpolation(parts) => {
+      if parts.len() == 0 || parts.len() > 65535 || parts.len() != body.children.len() + 1 {
+        return Error("typed interpolation shape or limit")
+      }
+      mut encoded_size: Nat = 3
+      for part in parts {
+        bytes = part.encode_utf8()
+        if bytes.length() > 1048576 { return Error("typed interpolation text limit") }
+        // INTERPOLATE's literal parts use the existing native C-string table.
+        for byte in bytes { if byte == 0 { return Error("unsupported typed interpolation NUL part") } }
+        encoded_size += 4 + bytes.length()
+        if encoded_size > 16777216 { return Error("typed interpolation instruction limit") }
+      }
+      mut output = empty
+      mut operands: Nat = 0
+      for child in body.children {
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed interpolation operand") }
+        joined <- append_code(output, part)
+        output = joined
+        operands += 1
+      }
+      append_code(output, instruction(output.table, encode_instruction(Instruction.InterpolateInstruction(parts)), true, false))
+    },
     BodyNode.BodyFunction(value) => Error("unsupported typed function value"),
     BodyNode.BodyAnonymousFunction(value) => Error("unsupported typed closure"),
     BodyNode.BodyArray() => {

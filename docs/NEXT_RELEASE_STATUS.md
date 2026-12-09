@@ -119,8 +119,20 @@ body node; final batch performance and bootstrap acceptance remain pending.
 Independent review and focused typed checks pass, including native probes,
 allocation-failure sweeps and sanitizer runs.
 
+Scalar interpolation now uses the existing native renderer. Parser-expanded
+expressions preserve evaluation order, returns and scoped loop exits. Source tests
+cover numeric/text/Boolean values, Unicode, embedded matches and calls; native
+entry covers Unit. Literal parts have count, UTF-8 byte and encoded-size limits.
+Typed decoding rejects NUL literal parts rather than truncating C-string tables;
+length-bearing string values preserve their bytes. Independent mutations cover
+invalid tables, text limits, UTF-8 and truncation. The new text validation is
+linear in the part bytes and applies only to opt-in typed output/decoding. Default
+v9 behaviour and website content remain unchanged. Final performance, bootstrap
+and full acceptance remain pending. Independent review, focused typed/native
+checks, allocation sweeps and sanitizers pass.
+
 The restricted profile excludes async/indirect/unapproved native calls, source core
-methods, general imports, interpolation, guarded types, mutable
+methods, general imports, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

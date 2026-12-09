@@ -471,7 +471,12 @@ static char **strings(Reader *r, uint16_t count, bool names)
         return NULL;
     }
     for (uint16_t i = 0; i < count && !r->error; i++) {
+        size_t start = r->at;
         items[i] = text(r, names);
+        /* Typed INTERPOLATE parts use C strings, unlike length-bearing constants. */
+        if (r->typed_names && !names && items[i] && strlen(items[i]) != r->at - start - 4) {
+            fail(r, "NUL in typed interpolation part");
+        }
     }
     if (r->error) {
         for (uint16_t i = 0; i < count; i++) {

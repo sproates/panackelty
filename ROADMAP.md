@@ -20,7 +20,8 @@ Conditional branches and terminal operands now preserve those checked contracts.
 Unary/binary operators, short-circuit Booleans, ranges and checked local assignment
 now use that path too. Ordinary while/for loops support nested break/continue and
 preserve enclosing operands. Pattern-binding loops now retain mismatch-handler
-scope and checked payload identities. Source core methods and the transport
+scope and checked payload identities. Scalar and expression interpolation now
+use the native renderer with checked text bounds. Source core methods and the transport
 boundary remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 

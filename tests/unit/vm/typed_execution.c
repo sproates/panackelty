@@ -240,7 +240,36 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
-        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes")) {
+        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation")) {
+            if (!strcmp(argv[2], "interpolation")) {
+                VM unit_vm = {.program = &program};
+                Value *unit = value_unit();
+                Value *text = execute(&unit_vm, program_function(&program, "show_unit"), &unit);
+                assert(text && !unit_vm.error && text->kind == V_STR && text->as.bytes.length == 4);
+                assert(!memcmp(text->as.bytes.data, "[()]", 4));
+                release(text);
+                size_t seen = 0;
+                for (size_t f = 0; f < program.count; f++) {
+                    for (size_t i = 0; i < program.functions[f].ins_count; i++) {
+                        if (program.functions[f].ins[i].op != OP_INTERPOLATE) continue;
+                        seen++;
+                        for (size_t change = 0; change < 3; change++) {
+                            Program bad = {0}; const char *failure = NULL;
+                            assert(decode(bytes, (size_t)size, &bad, &failure));
+                            Instruction *instruction = &bad.functions[f].ins[i];
+                            size_t count = instruction->count; char **items = instruction->items;
+                            if (change == 0) instruction->count = 0;
+                            else if (change == 1) instruction->count = (size_t)UINT16_MAX + 1;
+                            else instruction->items = NULL;
+                            assert(!verify(&bad, &failure));
+                            assert(failure && !strcmp(failure, "unsupported typed execution profile"));
+                            instruction->count = count; instruction->items = items;
+                            free_program(&bad);
+                        }
+                    }
+                }
+                assert(seen >= 2);
+            }
             if (!strcmp(argv[2], "loop-bytes")) {
                 const uint8_t data[] = {1, 2, 255};
                 for (size_t length = 0; length <= sizeof(data); length += sizeof(data)) {

@@ -3118,3 +3118,12 @@ identity. Void-result ordinary matches and conditional pattern statements also
 run as saved artifacts. Invalid handler exits, error binders and immutable payload
 assignment are rejected. Native probes and allocation-failure sweeps accompany
 the saved source-independent execution cases.
+
+Typed interpolation coverage (`tests/typed_interpolation.cjs`) checks Nat, Int,
+Dec, Rat, Bool and Str rendering, with Unit through native entry. Saved artifacts
+exercise Unicode, repeated/adjacent placeholders, calls, matches, ordered mutation,
+returns and loop exits with pending operands. Native probes assert results and
+allocation-failure sweeps exercise assembly cleanup. Source and wire tests reject
+NUL literal parts, while string operands preserve NUL values. Independent wire
+mutations cover overlong text, invalid UTF-8, truncation and empty tables; native
+mutations after decoding check zero/overflow counts and missing tables.

@@ -54,7 +54,9 @@ loops now preserve iterable evaluation, extracted nominal identities and nested
 break/continue targets. Operand cleanup preserves values below the loop baseline.
 Pattern-binding loops reuse checked matches, with repetition in the successful
 arm and one-shot mismatch handlers in the enclosing scope. Statement-only match
-arms are also supported. Source core
+arms are also supported. Scalar interpolation now uses the existing native
+renderer, preserving expression order and scoped exits. Text/count limits and
+NUL rejection for literal parts match the native representation. Source core
 methods, guarded and mutable
 conversion rules remain unimplemented.
 The profile excludes async, indirect and other builtin calls,

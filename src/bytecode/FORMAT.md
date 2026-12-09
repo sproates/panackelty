@@ -420,7 +420,7 @@ completed performance assessment.
 
 The native profile supports generic record, collection and core contracts, non-async
 functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
-MAKE_RANGE, ITER_INIT, ITER_NEXT, direct CALL,
+MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL,
 TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
@@ -479,6 +479,16 @@ always exits the enclosing function. Only the successful arm establishes a new
 loop scope. Arm values are discarded for the loop statement; ordinary Void-result
 matches likewise support statement-only arms. Nominal payload extraction retains
 the same checked identities as other matches.
+
+Interpolation uses the existing INTERPOLATE instruction. The checked source path
+accepts scalar values; parser-expanded expression interpolation retains ordinary
+left-to-right evaluation, calls, returns and loop-exit cleanup. Literal parts must
+number one more than the operands, with at most 65,535 parts and 1 MiB of UTF-8
+per part. The writer checks the encoded instruction size against its 16 MiB bound
+before assembly, in addition to cumulative code limits. Native verification rejects
+zero counts and missing part tables. Literal parts use C strings, so the typed
+writer and decoder reject embedded NUL there; length-bearing Str values and
+constants retain NUL bytes when rendered. The default v9 decoder is unchanged.
 
 The standalone writer includes the canonical Option/Result declaration shapes under
 the toolchain `core.panack` identity. SignatureCore Option/Result applications become

@@ -10,6 +10,7 @@
 #include "typed_console_process_fixture.h"
 #include "typed_cpu_resources_fixture.h"
 #include "typed_filesystem_staging_fixture.h"
+#include "typed_invocation_services_fixture.h"
 #include "filesystem_stage.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
@@ -1541,6 +1542,52 @@ static void decimal_guard_contracts(void)
     puts("typed decimal guards: exact arithmetic, scales, work/exponent limits, lazy branches and escaped admission passed");
 }
 
+static void invocation_services_contracts(void)
+{
+    TypedInvocationFixture f,foreign;assert(typed_invocation_fixture_init(&f,"instant_now_async",SIZE_MAX));assert(typed_invocation_fixture_init(&foreign,"instant_now_async",SIZE_MAX));
+    Value *clock=named_value(V_VARIANT,"ClockUnavailable",NULL,NULL,0),*raw=named_value(V_VARIANT,"Error",NULL,&clock,1),*checked=NULL,*bad=NULL;assert(clock&&raw);
+    assert(typed_host_result(f.types[INV_RESULT_INSTANT],raw,&checked)==SCHEMA_OK&&checked->schema_type);
+    assert(typed_host_result(foreign.types[INV_RESULT_INSTANT],checked,&bad)==SCHEMA_INVALID&&!bad);
+    Value *saved=raw->as.named.values[0];raw->as.named.values[0]=checked->as.named.values[0];
+    assert(typed_host_result(f.types[INV_RESULT_INSTANT],raw,&bad)==SCHEMA_INVALID&&!bad);raw->as.named.values[0]=saved;
+    release(checked);release(raw);release(clock);
+
+    Value *text=value_data(V_STR,(const uint8_t *)"",0);assert(text);raw=named_value(V_VARIANT,"Some",NULL,&text,1);assert(raw);
+    assert(typed_host_result(f.types[INV_OPTION_STR],raw,&checked)==SCHEMA_OK&&checked->as.named.values[0]==text);release(checked);release(raw);release(text);
+    Value *wrong=value_bool(true);assert(wrong);raw=named_value(V_VARIANT,"Some",NULL,&wrong,1);assert(raw);
+    assert(typed_host_result(f.types[INV_OPTION_STR],raw,&bad)==SCHEMA_INVALID&&!bad);release(raw);
+    raw=value_sequence(V_ARRAY,&wrong,1);assert(raw);assert(typed_host_result(f.types[INV_ARRAY_STR],raw,&bad)==SCHEMA_INVALID&&!bad);release(raw);release(wrong);
+    typed_invocation_fixture_destroy(&f);typed_invocation_fixture_destroy(&foreign);
+
+    for(unsigned mode=0;mode<4;mode++) {
+        assert(typed_invocation_fixture_init(&f,"host_sleep_async",SIZE_MAX));VM vm={.program=&f.program};const char *error=NULL;
+        Value *duration=value_size(mode==3?0:1000000);assert(duration);duration->kind=V_DURATION;
+        VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],&duration,NULL,NULL,&error);assert(execution);
+        VMExecutionStatus state=vm_execution_advance(execution,1000);
+        if(mode==3)assert(state==VM_COMPLETED);
+        else {
+            assert(state==VM_WAITING);if(mode==2)vm_schema_budget_close(f.budget);
+            if(mode) {
+                struct timespec delay={0,1000000};for(size_t i=0;i<5000&&state==VM_WAITING;i++){
+                    assert(vm_execution_poll_network(execution,1));state=vm_execution_advance(execution,1000);nanosleep(&delay,NULL);
+                }
+                assert(mode==2?(state==VM_TRAPPED&&vm.error):state==VM_COMPLETED);
+            }
+        }
+        if(mode==1||mode==3){Value *result=vm_execution_result(execution);assert(result&&result->schema_type&&!strcmp(result->as.named.name,"Ok"));checked=retain(result);}
+        assert(vm_execution_destroy(execution));release(duration);typed_invocation_fixture_destroy(&f);
+        if(mode==1||mode==3){bool matches=false;assert(vm_schema_runtime_check(checked->schema_type,checked,&matches)==SCHEMA_OK&&matches);release(checked);}
+    }
+    const char *operations[]={"host_arguments_async","host_stdout_async","host_stderr_async"};
+    for(size_t i=0;i<3;i++) {
+        assert(typed_invocation_fixture_init(&f,operations[i],SIZE_MAX));VM vm={.program=&f.program};const char *error=NULL;
+        Value *empty=value_data(V_STR,(const uint8_t *)"",0);assert(empty);
+        VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],i?&empty:NULL,NULL,NULL,&error);assert(execution&&vm_execution_enable_filesystem(execution));
+        assert(vm_execution_advance(execution,1000)==VM_TRAPPED&&vm.error);assert(vm_execution_destroy(execution));release(empty);typed_invocation_fixture_destroy(&f);
+    }
+    puts("typed invocation services: canonical results, delayed timers, cancellation, budget closure and grants passed");
+}
+
 static void staging_quiescent(void)
 {
     struct timespec delay={0,1000000};
@@ -2114,6 +2161,37 @@ static int host_helper(const char *mode)
     if(!strcmp(mode,"limit")){for(size_t i=0;i<4096;i++)fputc('x',stdout);return 0;}
     return 2;
 }
+static void invocation_source(Program *program)
+{
+    Function *entry=program_function(program,"entry");
+    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++){
+        const char *name=program->functions[i].name;size_t n=strlen(name);if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}
+    }
+    assert(entry);char *environment[]={"PANACK_TYPED_VALUE=present","PANACK_TYPED_EMPTY="},*arguments[]={"first","second"};
+    VM vm={.program=program,.environment=environment,.env_count=2,.argc=2,.argv=arguments};Value *result=NULL;const char *error=NULL;
+    int saved[2]={dup(STDOUT_FILENO),dup(STDERR_FILENO)};assert(saved[0]>=0&&saved[1]>=0);
+    FILE *output=tmpfile(),*errors=tmpfile();assert(output&&errors);fflush(stdout);fflush(stderr);
+    assert(dup2(fileno(output),STDOUT_FILENO)>=0&&dup2(fileno(errors),STDERR_FILENO)>=0);
+    if(!entry->is_async)result=execute(&vm,entry,NULL);
+    else {
+        VMExecution *execution=vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error);assert(execution&&vm_execution_enable_console(execution));
+        VMExecutionStatus state=VM_YIELDED;struct timespec delay={0,1000000};
+        for(size_t i=0;i<40000&&(state==VM_YIELDED||state==VM_WAITING);i++){
+            if(state==VM_WAITING){assert(vm_execution_poll_network(execution,1));nanosleep(&delay,NULL);}
+            state=vm_execution_advance(execution,1);
+        }
+        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));assert(vm_execution_destroy(execution));
+    }
+    struct timespec delay={0,1000000};for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&delay,NULL);assert(!console_write_active_count());
+    fflush(stdout);fflush(stderr);assert(dup2(saved[0],STDOUT_FILENO)>=0&&dup2(saved[1],STDERR_FILENO)>=0);close(saved[0]);close(saved[1]);
+    if(vm.error)fprintf(stderr,"invocation source: %s\n",vm.error);
+    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type));size_t code=0;assert(value_index(result->as.named.values[0],&code));
+    if(code!=7)fprintf(stderr,"invocation source returned Box[%zu]\n",code);assert(code==7);release(result);
+    char bytes[64];rewind(output);size_t n=fread(bytes,1,sizeof(bytes),output);assert(entry->is_async?(n==21&&!memcmp(bytes,"typed invocation out\n",21)):n==0);
+    rewind(errors);n=fread(bytes,1,sizeof(bytes),errors);assert(entry->is_async?(n==21&&!memcmp(bytes,"typed invocation err\n",21)):n==0);
+    assert(!fclose(output)&&!fclose(errors));puts("invocation source: time, environment, arguments and output parity passed");
+}
+
 static void console_process_source(Program *program,const char *executable)
 {
     char directory[]="/tmp/panack-typed-console-process-XXXXXX",absolute[PATH_MAX];assert(mkdtemp(directory)&&realpath(executable,absolute));
@@ -2470,6 +2548,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "console-process-contracts")) { console_process_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "invocation-services-contracts")) { invocation_services_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-staging-contracts")) { filesystem_staging_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "cpu-resources-contracts")) { cpu_resources_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "decimal-guard-contracts")) { decimal_guard_contracts(); return 0; }
@@ -2523,6 +2602,7 @@ int main(int argc, char **argv)
         assert(program.typed_version!=10&&!program.verified_typed);console_process_source(&program,argv[0]);free_program(&program);free(bytes);return 0;
     }
 #endif
+    if(argc==3&&(!strcmp(argv[2],"legacy-invocation-sync")||!strcmp(argv[2],"legacy-invocation-async"))){assert(program.typed_version!=10&&!program.verified_typed);invocation_source(&program);free_program(&program);free(bytes);return 0;}
     if(argc==3&&(!strcmp(argv[2],"legacy-cpu-resources-sync")||!strcmp(argv[2],"legacy-cpu-resources-async"))){
         assert(program.typed_version!=10&&!program.verified_typed);cpu_resources_source(&program);free_program(&program);free(bytes);return 0;
     }
@@ -2629,6 +2709,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-invocation-sync") || !strcmp(argv[2], "typed-invocation-async")) { invocation_source(&program); }
         else if (!strcmp(argv[2], "typed-cpu-resources-sync") || !strcmp(argv[2], "typed-cpu-resources-async")) { cpu_resources_source(&program); }
         else if (!strcmp(argv[2], "typed-console-process-sync") || !strcmp(argv[2], "typed-console-process-async")) { console_process_source(&program,argv[0]); }
         else if (!strcmp(argv[2], "typed-filesystem-sync") || !strcmp(argv[2], "typed-filesystem-async") || !strcmp(argv[2], "typed-filesystem-staging-sync") || !strcmp(argv[2], "typed-filesystem-staging-async")) { filesystem_source(&program,strstr(argv[2],"staging")!=NULL); }

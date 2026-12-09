@@ -547,8 +547,11 @@ int typed_host_native(const char *name)
         "stage_create", "stage_create_async", "stage_path", "stage_path_async",
         "stage_directory", "stage_directory_async", "stage_write", "stage_write_async",
         "stage_symlink", "stage_symlink_async", "stage_publish", "stage_publish_async",
-        "stage_discard", "stage_discard_async"};
-    if (name) for (int i = 0; i < 66; i++) if (!strcmp(name, names[i])) return i;
+        "stage_discard", "stage_discard_async",
+        "host_sleep", "host_sleep_async", "instant_now", "instant_now_async",
+        "environment_get", "environment_has", "environment_lookup_async", "command_args",
+        "host_arguments_async", "host_stdout_async", "host_stderr_async"};
+    if (name) for (int i = 0; i < 77; i++) if (!strcmp(name, names[i])) return i;
     return -1;
 }
 
@@ -584,10 +587,38 @@ static bool host_record(TcpType type, unsigned shape)
     }
     return true;
 }
+static bool host_clock_error(TcpType type)
+{
+    if(tcp_kind(type)!=SCHEMA_NOMINAL||tcp_arity(type))return false;
+    const VMSchemaRecord *record=vm_schema_record(type.owner,tcp_target(type));
+    const VMSchemaEnum *group=vm_schema_enum(type.owner,tcp_target(type));uint32_t parameters=0;
+    if(!record||!group||record->package!=SCHEMA_TOOLCHAIN||strcmp(record->package_name,"")||
+       strcmp(record->package_version,"")||strcmp(record->module,"time.panack")||strcmp(record->name,"ClockError")||
+       record->field_count||!vm_schema_binder(type.owner,record->binder,&parameters)||parameters||group->variant_count!=1)return false;
+    const VMSchemaVariant *variant=vm_schema_variant(type.owner,group->variant_start);
+    return variant&&!strcmp(variant->name,"ClockUnavailable")&&!variant->payload_count;
+}
+static bool host_string_array(TcpType type)
+{
+    return tcp_kind(type)==SCHEMA_COLLECTION&&tcp_target(type)==SCHEMA_ARRAY&&tcp_arity(type)==1&&tcp_core(tcp_child(type,0),SCHEMA_STR);
+}
 static bool host_signature(int operation, TcpType *arguments, size_t count, TcpType result)
 {
     static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1,1,1,2,4,3,3,1};
     static const char *const variants[] = {"Ok", "Error"};
+    if(operation>=66&&operation<77) {
+        size_t arity=operation==68||operation==69||operation==73||operation==74?0:1;
+        if(count!=arity)return false;
+        if(count&&(arguments[0].owner!=result.owner||!tcp_core(arguments[0],operation<68?SCHEMA_DURATION:SCHEMA_STR)))return false;
+        if(operation==70||operation==71)return tcp_core(result,operation==70?SCHEMA_STR:SCHEMA_BOOL);
+        if(operation==72)return http_option(result,SCHEMA_STR);
+        if(operation==73||operation==74)return host_string_array(result);
+        if(tcp_kind(result)!=SCHEMA_NOMINAL||tcp_arity(result)!=2||
+           !enum_contract(result.owner,tcp_target(result),"Result",2,variants,2,false,true))return false;
+        return operation==68||operation==69
+            ? tcp_core(tcp_child(result,0),SCHEMA_INSTANT)&&host_clock_error(tcp_child(result,1))
+            : tcp_core(tcp_child(result,0),SCHEMA_UNIT)&&host_record(tcp_child(result,1),0);
+    }
     if (operation < 0 || operation >= 66 || count != arities[operation / 2] ||
         tcp_kind(result) != SCHEMA_NOMINAL || tcp_arity(result) != 2 ||
         !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
@@ -711,6 +742,12 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
     if (!type) return SCHEMA_INVALID;
     TcpType result = {vm_schema_handle_owner(type), type, UINT32_MAX};
     static const char *const variants[] = {"Ok", "Error"};
+    if(tcp_core(result,SCHEMA_STR)||tcp_core(result,SCHEMA_BOOL)||http_option(result,SCHEMA_STR)||host_string_array(result))
+        return host_fresh_value(type,native,out,0);
+    if(tcp_kind(result)==SCHEMA_NOMINAL&&tcp_arity(result)==2&&
+       enum_contract(result.owner,tcp_target(result),"Result",2,variants,2,false,true)&&
+       tcp_core(tcp_child(result,0),SCHEMA_INSTANT)&&host_clock_error(tcp_child(result,1)))
+        return host_fresh_value(type,native,out,0);
     if (tcp_kind(result) != SCHEMA_NOMINAL || tcp_arity(result) != 2 ||
         !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
         !host_record(tcp_child(result, 1), 0)) return SCHEMA_INVALID;

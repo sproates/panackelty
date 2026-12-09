@@ -61,6 +61,14 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed invocation-service coverage combines `typed_invocation_services.cjs`,
+independent bytecode vectors in `typed_invocation_services_contracts.cjs` and
+native invocation fixtures. It checks eleven time, environment, argument and
+async-output operations, canonical ClockError/Option/Result identities, saved
+v9/v10 behaviour, missing versus empty environment values, invocation grants,
+delayed timer publication and cancellation. Allocation and metadata-budget
+failures exercise the retained completion contract.
+
 Typed filesystem staging coverage combines `typed_filesystem_staging.cjs`
 source parity and independent `typed_filesystem_staging_contracts.cjs` metadata
 vectors with native lifecycle and allocation-failure tests. All fourteen operations

@@ -3,6 +3,7 @@
 #include "typed_console_process_fixture.h"
 #include "typed_cpu_resources_fixture.h"
 #include "typed_filesystem_staging_fixture.h"
+#include "typed_invocation_services_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2327,6 +2328,51 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static unsigned invocation_fault_mode;
+static void typed_invocation_allocations(void)
+{
+    unsigned mode=invocation_fault_mode;
+    const char *operation=mode==0?"host_sleep":mode<4?"host_sleep_async":mode==4||mode==9?"instant_now_async":mode==8?"host_arguments_async":"environment_lookup_async";
+    TypedInvocationFixture f;VM vm={0};VMExecution *execution=NULL;Value *argument=NULL,*result=NULL,*raw=NULL,*clock=NULL;
+    if(!typed_invocation_fixture_init(&f,operation,SIZE_MAX)){assert(fault_triggered());goto done;}
+    char *environment[]={"PRESENT=value","EMPTY="},*arguments[]={"first","second"};
+    vm=(VM){.program=&f.program,.environment=environment,.env_count=2,.argc=2,.argv=arguments};
+    if(mode<4){argument=value_size(mode==3?0:1000000);if(argument)argument->kind=V_DURATION;}
+    else if(mode>=5&&mode<=7){const char *key=mode==5?"PRESENT":mode==6?"MISSING":"EMPTY";argument=value_data(V_STR,(const uint8_t *)key,strlen(key));}
+    if((mode<4||(mode>=5&&mode<=7))&&!argument){assert(fault_triggered());goto done;}
+    const char *error=NULL;
+    if(mode==9) {
+        clock=named_value(V_VARIANT,"ClockUnavailable",NULL,NULL,0);if(!clock){assert(fault_triggered());goto done;}
+        raw=named_value(V_VARIANT,"Error",NULL,&clock,1);if(!raw){assert(fault_triggered());goto done;}
+        if(typed_host_result(f.types[INV_RESULT_INSTANT],raw,&result)!=SCHEMA_OK){assert(fault_triggered());goto done;}
+    } else if(!mode)result=execute(&vm,&f.functions[1],&argument);
+    else {
+        execution=vm_execution_create_async(&vm,&f.functions[1],argument?&argument:NULL,NULL,NULL,&error);
+        if(!execution){assert(fault_triggered());goto done;}
+        if(mode==8)assert(vm_execution_enable_console(execution));
+        VMExecutionStatus state=vm_execution_advance(execution,1000);
+        if(mode==2){assert(state==VM_WAITING||(state==VM_TRAPPED&&fault_triggered()));goto done;}
+        struct timespec delay={0,1000000};
+        for(size_t i=0;i<5000&&(state==VM_WAITING||state==VM_YIELDED);i++){
+            if(state==VM_WAITING){assert(vm_execution_poll_network(execution,1));nanosleep(&delay,NULL);}
+            state=vm_execution_advance(execution,1000);
+        }
+        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));else assert(state==VM_TRAPPED&&fault_triggered());
+    }
+    if(!fault_triggered()) {
+        assert(result&&!vm.error&&!error);
+        if(mode==8)assert(result->kind==V_ARRAY&&result->as.sequence.count==2&&result->as.sequence.items[0]->as.bytes.length==5&&!memcmp(result->as.sequence.items[0]->as.bytes.data,"first",5));
+        else {
+            assert(result->schema_type);const char *name=mode==9?"Error":mode==6?"None":mode==5||mode==7?"Some":"Ok";assert(!strcmp(result->as.named.name,name));
+            if(mode==5||mode==7){Value *text=result->as.named.values[0];assert(text->kind==V_STR&&text->as.bytes.length==(mode==5?5u:0u));if(mode==5)assert(!memcmp(text->as.bytes.data,"value",5));}
+            if(mode<4)assert(result->as.named.values[0]->kind==V_UNIT);
+            if(mode==4)assert(result->as.named.values[0]->kind==V_INSTANT);
+        }
+    }
+ done:
+    release(result);release(raw);release(clock);release(argument);if(execution)assert(vm_execution_destroy(execution));typed_invocation_fixture_destroy(&f);
+}
+
 static unsigned staging_fault_mode;
 static size_t staging_fault_entries(const char *path)
 {
@@ -3038,6 +3084,7 @@ int main(int argc, char **argv)
         return 0;
     }
     root_read_faults();
+    for(invocation_fault_mode=0;invocation_fault_mode<10;invocation_fault_mode++)sweep("typed invocation timers, environment, arguments and clock errors",typed_invocation_allocations);
     /* The root-read suite tests the cleanup service's first startup failure. */
     typed_staging_lost_acknowledgement();
     for(staging_fault_mode=0;staging_fault_mode<4;staging_fault_mode++)sweep("typed staging create publication and cancellation",typed_staging_allocations);

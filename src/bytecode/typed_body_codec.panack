@@ -264,11 +264,21 @@ pure typed_host_stems(): [Str] {
     "gzip_decoder_create", "gzip_decoder_decode", "gzip_decoder_close",
     "stage_create", "stage_path", "stage_directory", "stage_write", "stage_symlink", "stage_publish", "stage_discard"]
 }
+pure typed_invocation_async(name: Str): Bool {
+  name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
+    name == "host_arguments_async" || name == "host_stdout_async" || name == "host_stderr_async"
+}
+pure typed_invocation_name(name: Str): Bool {
+  typed_invocation_async(name) || name == "host_sleep" || name == "instant_now" ||
+    name == "environment_get" || name == "environment_has" || name == "command_args"
+}
 pure typed_host_async(name: Str): Bool {
+  if typed_invocation_async(name) { return true }
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }
   false
 }
 pure typed_host_name(name: Str): Bool {
+  if typed_invocation_name(name) { return true }
   for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
   false
 }

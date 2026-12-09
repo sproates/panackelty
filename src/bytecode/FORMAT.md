@@ -488,12 +488,41 @@ a worker. Escaped checked values keep their own stamps alive; backing tokens
 retain contract identities for comparison without dereferencing released metadata.
 Legacy numeric staging operations remain unsupported in this profile.
 
-All results are canonical `Result[Success,HostError]`. Ordinary names require an
+The preceding results are canonical `Result[Success,HostError]`. Ordinary names require an
 ordinary caller; `_async` names require an async caller. Legacy CALL/AWAIT_CALL
 cannot bypass these contracts. All schema expressions must be valid in the
 caller binder, and actual arguments are checked before entering the native
 operation. Existing capability checks and filesystem semantics still apply;
 blocking operations remain unavailable in resumable execution.
+
+Eleven invocation services extend the host table to 77 entries, in the following
+order after `stage_discard_async`. These names are explicit; an `_async` suffix
+does not imply that an unlisted counterpart exists.
+
+| Operation | Arguments | Result |
+| --- | --- | --- |
+| `host_sleep` | Duration | Result[Unit,HostError] |
+| `host_sleep_async` | Duration | Result[Unit,HostError] |
+| `instant_now` | none | Result[Instant,ClockError] |
+| `instant_now_async` | none | Result[Instant,ClockError] |
+| `environment_get` | Str | Str |
+| `environment_has` | Str | Bool |
+| `environment_lookup_async` | Str | Option[Str] |
+| `command_args` | none | Array[Str] |
+| `host_arguments_async` | none | Array[Str] |
+| `host_stdout_async` | Str | Result[Unit,HostError] |
+| `host_stderr_async` | Str | Result[Unit,HostError] |
+
+ClockError is the canonical zero-parameter enum in `time.panack`, with the sole
+zero-payload variant ClockUnavailable. Option and Result retain their canonical
+core declarations. The VM validates and retains returned collections, reconstructing
+nominal variants under the retained result contract. Delayed sleep completion uses
+that same checked publication path; cancellation releases its retained contract. Environment
+lookup preserves missing versus empty values. Argument and output access retain
+the existing invocation grants. Output already written is not rolled back when
+its acknowledgement cannot be published. Legacy CALL/AWAIT_CALL cannot bypass
+these contracts. Process exit and nested bytecode invocation remain outside this
+typed bridge.
 
 The verifier checks toolchain package/module identities and complete field and
 variant shapes: `host.panack` HostError has operation:Str, code:Str and

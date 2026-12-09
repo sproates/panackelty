@@ -1704,7 +1704,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     }
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
-                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && (typed_host_native(instruction->name) < 30 || typed_host_native(instruction->name)>=52) && execution->embedded && !execution->filesystem_enabled) {
+                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && (typed_host_native(instruction->name) < 30 || (typed_host_native(instruction->name)>=52&&typed_host_native(instruction->name)<66)) && execution->embedded && !execution->filesystem_enabled) {
                     vm->error = "VM trap: filesystem service is unavailable in this execution";
                 } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
                            typed_host_native(instruction->name) == 30 && !execution->embedded) {
@@ -2551,7 +2551,8 @@ bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
         Value *result = NULL;
         if (!host_sleep_poll(execution->sleep_deadline, &result)) return true;
         execution->sleeping = false;
-        if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
+        if(execution->tcp_result){tcp_complete_push(execution,result);release(result);}
+        else if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
             execution->vm->error = "native VM out of memory";
         }
         execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;

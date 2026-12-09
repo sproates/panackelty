@@ -37,7 +37,10 @@ after checked publication. Modern SHA-256 and gzip resources now preserve checke
 opaque ownership and lost-acknowledgement cleanup; the one-shot hash remains pure.
 Modern filesystem staging now preserves DirectoryStage ownership across ordinary
 and async calls, checked publication and deferred cleanup.
-The broader compiler transition remains pending.
+Eleven invocation, time and environment operations now preserve checked results,
+including delayed timer completion and invocation argument/output grants.
+The broader compiler transition remains pending, including compiler file/path
+helpers, checked Void returns and nested bytecode invocation.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

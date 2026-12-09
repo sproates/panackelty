@@ -642,6 +642,21 @@ Type metadata is released on the VM thread before deferred filesystem cleanup;
 escaped handles retain identity without reviving a consumed stage. Legacy numeric
 staging handles remain outside the typed bridge.
 
+Eleven invocation, time and environment operations now carry checked contracts:
+ordinary and async sleep and clock reads, environment presence/value lookup,
+command arguments and async host output. ClockError retains its canonical time
+module identity; missing and empty environment values remain distinct. Delayed
+sleep completion passes through checked publication, including cancellation and
+metadata exhaustion, and existing invocation grants remain in force.
+
+The production compiler inventory still includes thirteen native helpers for
+compiler paths, file access, printing and process exit. Completing those also
+requires a checked Void return contract, preserving the existing distinct Void
+value and terminal exit behaviour. Nested bytecode invocation
+needs its own execution-lifetime integration. These are remaining compiler
+transition work, alongside final bootstrap, composed concurrency and performance
+acceptance; the default writer remains v9.
+
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
 frame boundary; ordinary text and unstamped or foreign closures cannot grant call

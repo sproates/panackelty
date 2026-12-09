@@ -28,7 +28,9 @@ result contracts. Routed HTTP callbacks now use invariant server, connection and
 writer contracts, with checked registration, invocation and lifecycle handling.
 Outbound HTTP exchanges and ordinary/async streams now retain checked completion
 contracts, opaque stream identity and existing invocation ownership.
-Decimal guard terms and the broader compiler transition remain pending.
+Decimal guard terms now retain exact arithmetic and comparisons under the same
+bounded workspace and lazy evaluation rules. The broader compiler transition
+remains pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

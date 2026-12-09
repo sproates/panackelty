@@ -162,8 +162,6 @@ main():Answer {
     ['type Odd = Nat where value=>value%2==1; pure bad(value:Nat):Odd {Odd(value)} pure main():Bool {true}', /requires .*Odd|unsupported typed checked function: bad/],
     ['type Unsafe = Nat where value=>value-1>=0; pure main():Bool {true}', /typed guard checking failed: Nat subtraction may underflow/],
     ['type Wrong = Nat where value=>value+true>0; pure main():Bool {true}', /typed guard checking failed: operator \+ does not accept/],
-    ['type DecimalTerm = Nat where value=>value>0 && 0.1<0.2; pure main():Bool {true}', /unsupported typed arithmetic guard decimal term/],
-    ['type DecimalBase = Dec where value=>value<10.0; pure main():Bool {true}', /unsupported typed guard base/],
     ['type RationalBase = Rat where value=>value<1; pure main():Bool {true}', /unsupported guarded type base Rat/],
     ['type Dynamic = Nat where value=>value/(value+1)>0; pure main():Bool {true}', /typed arithmetic guard requires a positive literal divisor/],
     ['type Zero = Nat where value=>value/0>0; pure main():Bool {true}', /positive literal divisor|division by zero/],

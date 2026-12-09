@@ -159,7 +159,7 @@ typedef enum { GUARD_LT, GUARD_LE, GUARD_GT, GUARD_GE, GUARD_EQ, GUARD_NE,
                GUARD_NON_BLANK, GUARD_CONTROL_FREE, GUARD_FIELD_LT, GUARD_FIELD_LE,
                GUARD_CANDIDATE, GUARD_NAT_LITERAL, GUARD_NEG, GUARD_ADD, GUARD_SUB, GUARD_MUL,
                GUARD_DIV, GUARD_MOD, GUARD_TERM_LT, GUARD_TERM_LE, GUARD_TERM_GT, GUARD_TERM_GE,
-               GUARD_TERM_EQ, GUARD_TERM_NE, GUARD_BOOL } VMSchemaGuardOp;
+               GUARD_TERM_EQ, GUARD_TERM_NE, GUARD_BOOL, GUARD_DEC_LITERAL } VMSchemaGuardOp;
 typedef struct { uint32_t declaration, base, node_start, node_count; } VMSchemaGuard;
 typedef struct { VMSchemaGuardOp op; uint32_t left, right; const char *literal; } VMSchemaGuardNode;
 typedef struct {

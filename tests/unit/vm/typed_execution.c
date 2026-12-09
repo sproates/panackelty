@@ -24,6 +24,8 @@
 #include "worker_service.h"
 #include "render.h"
 #include <assert.h>
+#include <limits.h>
+
 #ifndef __wasi__
 #include <arpa/inet.h>
 #include <pthread.h>
@@ -1227,7 +1229,7 @@ static Value *domain_fraction(int numerator, unsigned denominator)
     pn_big_free(&n); pn_big_free(&d); assert(value && !error); return value;
 }
 
-static Value *domain_decimal(unsigned coefficient, int exponent)
+static Value *domain_decimal(uint64_t coefficient, int exponent)
 {
     PnBigInt number; assert(pn_big_from_u64(&number, coefficient));
     Value *value = value_decimal(&number, exponent); pn_big_free(&number); assert(value); return value;
@@ -1422,6 +1424,110 @@ static void arithmetic_fixed_comparisons(void)
         }
         pn_big_free(&a); pn_big_free(&b);
     }
+}
+
+static void decimal_guard_metadata_limits(void)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_DEC, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "decimal", "Price", 0, 0, 0};
+    uint32_t binder = 0;
+    VMSchemaInput input = {&record, 1, types, 2, NULL, 0, NULL, 0, &binder, 1};
+    VMSchemaGuard guard = {0, 0, 0, 3};
+    VMSchemaGuardNode nodes[] = {{GUARD_CANDIDATE, 0, 0, ""},
+        {GUARD_DEC_LITERAL, 0, 0, "12345678901234567890.1234500"}, {GUARD_TERM_LE, 0, 1, ""}};
+    VMSchemaGuards guards = {&guard, 1, nodes, 3};
+    size_t charge = 0;
+    for (unsigned pass = 0; pass < 3; pass++) {
+        VMSchemaBudget *budget = vm_schema_budget_create(pass == 0 ? SIZE_MAX : charge - (pass == 1)); assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status);
+        if (pass == 1) assert(!owner && status == SCHEMA_LIMIT && !vm_schema_budget_used(budget));
+        else { assert(owner && status == SCHEMA_OK); if (!pass) charge = vm_schema_budget_used(budget); else assert(vm_schema_budget_used(budget) == charge); }
+        vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    }
+    char long_literal[1025]; memset(long_literal, '1', sizeof(long_literal) - 1); long_literal[1024] = 0;
+    nodes[1].literal = long_literal;
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget); VMSchemaStatus status;
+    assert(!vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status) && status == SCHEMA_LIMIT);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void decimal_guard_contracts(void)
+{
+    decimal_guard_metadata_limits();
+    TypedArithmeticGuardFixture f; assert(typed_decimal_guard_fixture_init(&f));
+    Value *one = domain_decimal(100, -2), *two = domain_decimal(2, 0), *box = NULL, *cell = NULL, *out = NULL;
+    bool matches = false; size_t work = 0;
+    assert(vm_schema_runtime_check_work(f.integer_guard, one, &matches, &work) == SCHEMA_OK && matches);
+    size_t exact = work; work = VM_SCHEMA_MAX_VALUE_WORK - exact;
+    assert(vm_schema_runtime_check_work(f.integer_guard, one, &matches, &work) == SCHEMA_OK && matches && work == VM_SCHEMA_MAX_VALUE_WORK);
+    work = VM_SCHEMA_MAX_VALUE_WORK - exact + 1;
+    assert(vm_schema_runtime_check_work(f.integer_guard, one, &matches, &work) == SCHEMA_LIMIT && !matches);
+    assert(vm_schema_runtime_check(f.integer_guard, two, &matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_convert(f.integer, f.integer_guard, one, &out) == SCHEMA_OK && out == one); release(out); out = NULL;
+    assert(vm_schema_record_create(f.box, &one, 1, &box) == SCHEMA_OK);
+    assert(vm_schema_state_create(f.state, one, &cell) == SCHEMA_OK);
+    StateReservation held = {0}; assert(state_reserve(cell, &held) == STATE_OK);
+    assert(state_commit(&held, two) == STATE_INVALID); state_abort(&held);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(65536, 16, 128); assert(snapshots);
+    assert(vm_snapshot_create(snapshots, f.box, box, &out) == SNAPSHOT_OK); release(out); out = NULL;
+    assert(vm_snapshot_create(snapshots, f.integer_guard, two, &out) == SNAPSHOT_INVALID && !out);
+    vm_snapshot_budget_release(snapshots); release(box);
+    VMSchemaHandle *escaped = f.integer_guard; assert(vm_schema_handle_retain(escaped));
+    vm_schema_budget_close(f.budget); typed_arithmetic_guard_fixture_destroy(&f);
+    assert(vm_schema_runtime_check(escaped, one, &matches) == SCHEMA_OK && matches);
+    StateStatus status; out = state_read(cell, &status); assert(status == STATE_OK && out == one); release(out);
+    vm_schema_handle_release(escaped); release(cell);
+    VMSchemaGuardNode nodes[] = {{GUARD_CANDIDATE, 0, 0, ""}, {GUARD_MUL, 0, 0, ""}, {GUARD_TERM_EQ, 1, 0, ""}};
+    assert(typed_arithmetic_guard_fixture_base(&f, nodes, 3, SCHEMA_DEC));
+    one->as.decimal.exponent = INT_MAX;
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_LIMIT && !matches);
+    one->as.decimal.exponent = INT_MIN;
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_LIMIT && !matches);
+    typed_arithmetic_guard_fixture_destroy(&f);
+    VMSchemaGuardNode lazy[] = {{GUARD_BOOL, 1, 0, ""}, {GUARD_CANDIDATE, 0, 0, ""},
+        {GUARD_MUL, 1, 1, ""}, {GUARD_TERM_EQ, 2, 1, ""}, {GUARD_OR, 0, 3, ""}};
+    assert(typed_arithmetic_guard_fixture_base(&f, lazy, 5, SCHEMA_DEC));
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_OK && matches);
+    typed_arithmetic_guard_fixture_destroy(&f);
+    /* Sign-only negation must not mutate a shared coefficient or decimal node. */
+    VMSchemaGuardNode shared[] = {{GUARD_CANDIDATE, 0, 0, ""}, {GUARD_NEG, 0, 0, ""},
+        {GUARD_ADD, 0, 1, ""}, {GUARD_DEC_LITERAL, 0, 0, "0.000"}, {GUARD_TERM_EQ, 2, 3, ""}};
+    assert(typed_arithmetic_guard_fixture_base(&f, shared, 5, SCHEMA_DEC));
+    one->as.decimal.exponent = -2;
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_OK && matches && one->as.decimal.coefficient.sign == 1);
+    Value *zero = domain_decimal(0, -2); zero->as.decimal.negative_zero = true;
+    assert(vm_schema_convert(f.integer, f.integer_guard, zero, &out) == SCHEMA_OK && out == zero && out->as.decimal.negative_zero);
+    release(out); out = NULL;
+    assert(vm_schema_state_create(f.state, zero, &cell) == SCHEMA_OK);
+    out = state_read(cell, &status); assert(out == zero && out->as.decimal.negative_zero); release(out); release(cell);
+    snapshots = vm_snapshot_budget_create(65536, 16, 128); assert(snapshots);
+    assert(vm_snapshot_create(snapshots, f.integer_guard, zero, &out) == SNAPSHOT_OK && out->as.decimal.negative_zero && out->as.decimal.exponent == -2);
+    release(out); out = NULL; vm_snapshot_budget_release(snapshots); release(zero);
+    typed_arithmetic_guard_fixture_destroy(&f);
+    VMSchemaGuardNode alignment[] = {{GUARD_BOOL, 0, 0, ""}, {GUARD_CANDIDATE, 0, 0, ""},
+        {GUARD_DEC_LITERAL, 0, 0, "0.1"}, {GUARD_ADD, 1, 2, ""},
+        {GUARD_DEC_LITERAL, 0, 0, "1000000000.0"}, {GUARD_TERM_EQ, 3, 4, ""}, {GUARD_OR, 0, 5, ""}};
+    assert(typed_arithmetic_guard_fixture_base(&f, alignment, 7, SCHEMA_DEC));
+    Value *carry = domain_decimal(9999999999ULL, -1);
+    assert(vm_schema_runtime_check(f.integer_guard, carry, &matches) == SCHEMA_OK && matches);
+    one->as.decimal.exponent = INT_MAX;
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_LIMIT && !matches);
+    one->as.decimal.exponent = INT_MIN;
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_LIMIT && !matches);
+    typed_arithmetic_guard_fixture_destroy(&f); alignment[0].left = 1;
+    assert(typed_arithmetic_guard_fixture_base(&f, alignment, 7, SCHEMA_DEC));
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_OK && matches);
+    typed_arithmetic_guard_fixture_destroy(&f);
+    VMSchemaGuardNode compare[] = {{GUARD_CANDIDATE, 0, 0, ""}, {GUARD_DEC_LITERAL, 0, 0, "0.1"}, {GUARD_TERM_LT, 0, 1, ""}};
+    assert(typed_arithmetic_guard_fixture_base(&f, compare, 3, SCHEMA_DEC));
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_OK && matches);
+    one->as.decimal.exponent = INT_MAX;
+    assert(vm_schema_runtime_check(f.integer_guard, one, &matches) == SCHEMA_OK && !matches);
+    typed_arithmetic_guard_fixture_destroy(&f); release(carry); release(one); release(two);
+
+    puts("typed decimal guards: exact arithmetic, scales, work/exponent limits, lazy branches and escaped admission passed");
 }
 
 static void arithmetic_guard_contracts(void)
@@ -1913,6 +2019,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "http-transport-contracts")) { http_transport_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "http-contracts")) { http_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "tcp-contracts")) { tcp_contracts(); return 0; }
+    if (argc == 2 && !strcmp(argv[1], "decimal-guard-contracts")) { decimal_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "guard-contracts")) { guard_contracts(); return 0; }

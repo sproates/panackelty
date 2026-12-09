@@ -61,6 +61,16 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed decimal guards add `typed_decimal_guards.cjs` ordinary-v9 parity checks for
+exact arithmetic, scale and signed zero, canonical validation errors, generic
+callbacks and State. Existing mixed-number, division/remainder validation and
+source proof restrictions remain explicit negative cases. Independent
+`typed_decimal_guard_contracts.cjs` vectors use a fixed-point BigInt oracle,
+comparison boundaries, malformed and unused metadata, maximum literal size and
+lazy work-limit cases. The native `decimal-guard-contracts` harness checks bounded
+arithmetic, allocation-free admission, retained metadata and State/snapshot
+ownership; allocation-failure sweeps exercise the same decimal metadata path.
+
 Typed arithmetic guard coverage adds independent
 `typed_arithmetic_guard_contracts.cjs` vectors for exact addition, subtraction,
 multiplication, fractional division, positive-divisor Euclidean remainder and all
@@ -114,9 +124,9 @@ boundary, signed values, maximum literal/node sizes, multiple guard-table offset
 literal storage beyond the name budget and malformed metadata. Native checks
 cover shared work limits, exact owner quotas, failed State commits, snapshot
 rejection and metadata retained beyond the Program. Allocation-failure sweeps
-exercise owner construction, callbacks, State and snapshots. Standalone Dec/Rat
-guards and decimal terms remain outside this development profile;
-default v9 semantics are unchanged.
+exercise owner construction, callbacks, State and snapshots. Standalone Rat
+guard bases remain unsupported by the source language; default v9 semantics
+are unchanged.
 
 Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
 asynchronous library APIs, generic captured aliases, immutable read widening and

@@ -784,12 +784,14 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	node tests/typed_state_contracts.cjs
 	node tests/typed_guard_contracts.cjs
 	node tests/typed_domain_guard_contracts.cjs
+	node tests/typed_decimal_guard_contracts.cjs
 	node tests/typed_arithmetic_guard_contracts.cjs
 	"$(BUILD_DIR)/vm/test_typed_execution" callable-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" closure-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" state-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" guard-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" domain-guard-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" decimal-guard-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" arithmetic-guard-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" tcp-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" http-contracts
@@ -800,6 +802,7 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	node tests/typed_state.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_domain_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_decimal_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_arithmetic_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_tcp.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_http.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"

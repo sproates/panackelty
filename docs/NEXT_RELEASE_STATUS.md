@@ -59,7 +59,8 @@ payload; public adapters retain their existing domain errors. Pending exchange
 and read operations retain their result contracts through completion and
 cancellation. Stream-open failures release any newly registered resource before
 returning. Public client and stream fixtures use local peers and saved execution
-after source removal. Decimal guards remain outside this checkpoint.
+after source removal. Decimal guards now retain exact addition, subtraction,
+multiplication, negation and comparisons with lazy Boolean evaluation.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
@@ -116,8 +117,12 @@ Guarded receivers, record construction and operations use explicit typed convers
 boundaries. Nat/Int arithmetic predicates now retain exact integer and rational intermediate
 values, positive-literal division and remainder, and lazy Boolean evaluation.
 Evaluation uses bounded scratch storage and shared work accounting without
-allocating during admission. Decimal terms and standalone Dec/Rat guards remain
-outside this typed profile. Existing generic-constructor inference and conversions such as
+allocating during admission. Decimal guards use exact coefficient/exponent
+arithmetic in the same bounded workspace, preserving the original stored
+representation, including scale and the negative-zero flag. Decimal constants
+retain a 256-digit bound. Mixed decimal/integer operations, decimal division/remainder validation and standalone Rat guard bases
+remain unsupported by the existing source contract; source proof and constructor
+limitations are unchanged. Existing generic-constructor inference and conversions such as
 Array[Small] to Array[Nat] remain limited by source identity checking. Default
 emission and ordinary identity checking stay on their v9 path.
 

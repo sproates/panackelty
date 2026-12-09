@@ -128,7 +128,13 @@ pure encode_guard(expression: Expr, binding: Str, offset: Nat, depth: Nat): Resu
       else { Error("unsupported typed numeric guard reference") },
     Expr.NatExpr(n) => { text <- guard_literal(expression); Ok(GuardCode(guard_node(16,0,0,text),1,offset)) },
     Expr.BoolExpr(value) => Ok(GuardCode(guard_node(29,if value { 1 } else { 0 },0,""),1,offset)),
-    Expr.DecimalExpr(n) => Error("unsupported typed arithmetic guard decimal term"),
+    Expr.DecimalExpr(n) => {
+      mut start: Nat = 0
+      while start + 1 < n.len() && n[start] == "0" && n[start + 1] != "." { start += 1 }
+      literal = n.slice(start,n.len())
+      if literal.len() > 257 { return Error("typed guard decimal constant limit") }
+      Ok(GuardCode(guard_node(30,0,0,literal),1,offset))
+    },
     Expr.LocatedExpr(s,v,t) => Error("unsupported typed numeric guard"), Expr.StringExpr(s) => Error("unsupported typed numeric guard"),
     Expr.FunctionExpr(n) => Error("unsupported typed numeric guard"), Expr.AnonymousExpr(e,p,r,b) => Error("unsupported typed numeric guard"),
     Expr.ArrayExpr(v) => Error("unsupported typed numeric guard"), Expr.CallExpr(n,a,t) => Error("unsupported typed numeric guard"),
@@ -148,7 +154,8 @@ pure append_guard_rule(code: GuardCode, leaf: Bytes): Result[GuardCode, Str] {
 
 pure encode_value_guard(context: Context, base: SignatureType, base_text: Str,
   expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
-  if base == SignatureType(SignatureCore("Nat"), []) || base == SignatureType(SignatureCore("Int"), []) {
+  if base == SignatureType(SignatureCore("Nat"), []) || base == SignatureType(SignatureCore("Int"), []) ||
+      base == SignatureType(SignatureCore("Dec"), []) {
     return encode_guard(expression,binding,0,0)
   }
   mut output = GuardCode(buffers.empty(),0,0)

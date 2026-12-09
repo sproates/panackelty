@@ -141,7 +141,6 @@ pure main():Bool {true}`, 'worker-composite');
     ['type Port = Nat where value => value>=1 && value<=10; pure bad(value:Nat):Port {if value>=1 {value} else {1}} pure main():Bool {true}', /return of bad requires main:Port/],
     ['type Small = Nat where value => value<=10; record Box[T] {value:T} pure bad(value:Box[Small]):Box[Nat] {value} pure main():Bool {true}', /unsupported typed checked function: bad/],
     ['type Small = Nat where value => value<=10; pure bad(value:[Small]):[Nat] {value} pure main():Bool {true}', /unsupported typed checked function: bad/],
-    ['type Small = Dec where value => value < 10.0; pure main():Bool {true}', /unsupported typed guard base/],
   ]) {
     const input=path.join(root,'invalid.panack');fs.writeFileSync(input,source);
     assert.match(run('./panack-vm',['run',writer,input],process.env,4),diagnostic);

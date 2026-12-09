@@ -514,9 +514,10 @@ arguments. The declaration has no record fields and cannot also be referenced
 as an ordinary nominal type or enum. This development profile supports Nat and
 Int guards formed from candidate-to-integer-literal comparisons, parentheses,
 `&&`, `||` and `!`. It also supports the documented string and collection
-requirements, and direct field relationships on concrete record bases. Standalone
-Dec/Rat guards and decimal terms remain outside the profile. Nat/Int guards also
-support arithmetic terms, exact fractional intermediates, Boolean constants and
+requirements, and direct field relationships on concrete record bases. Dec guards
+support exact addition, subtraction, multiplication, negation and comparisons.
+Standalone Rat guard bases remain unsupported by the source language. Nat/Int
+guards also support arithmetic terms, exact fractional intermediates, Boolean constants and
 short-circuit Boolean evaluation.
 
 The schema section may end with a `GRD1` extension: four ASCII bytes, a u32
@@ -525,7 +526,7 @@ Each descriptor contains four u32 values: declaration index, base type-expressio
 index, node start and node count. Descriptors are ordered by declaration index
 and partition the node table. A guard has 1–64 nodes, with at most 4096 nodes
 overall. Its last node is the root; all nodes must be reachable from it.
-The base expression is closed: Nat, Int, Str, a concrete Array/Map/Set, or a
+The base expression is closed: Nat, Int, Dec, Str, a concrete Array/Map/Set, or a
 concrete record type. Record bases may instantiate generic declarations but cannot
 be enums. Guard-base edges participate in handle resolution and depth limits;
 cycles in handle construction reject. Ordinary recursive record fields retain
@@ -558,7 +559,7 @@ White_Space and C0/C1 control definitions. Tags 13 and 14 mean strict and
 non-strict field ordering. Their indexes name two direct fields of the concrete
 base record, and their literal is empty. The resolved fields must have the same
 underlying Nat, Int, Dec or Rat type. A field may be compared with itself.
-Tags 15–29 extend numeric guards with typed expression nodes:
+Tags 15–30 extend numeric guards with typed expression nodes:
 
 | Tags | Meaning | Operands |
 | --- | --- | --- |
@@ -569,19 +570,29 @@ Tags 15–29 extend numeric guards with typed expression nodes:
 | 21–22 | Division, remainder | Left predecessor, zero right, positive integer literal |
 | 23–28 | `<`, `<=`, `>`, `>=`, `==`, `!=` | Two numeric predecessors, empty literal; equality also accepts two Booleans |
 | 29 | Boolean constant | Left is 0 or 1, zero right, empty literal |
+| 30 | Decimal constant | Zero indexes, canonical unsigned `integer.fraction` literal |
 
-Arithmetic nodes apply only to Nat/Int guard bases. Division produces an exact
-rational intermediate; remainder requires an integer operand and uses the
+Arithmetic nodes apply only to Nat/Int/Dec guard bases. Decimal operands must
+remain distinct from integer and rational operands, including in comparisons.
+Decimal constants may appear in an otherwise integer guard. Tag 30 requires at
+least one digit on each side of exactly one dot, no leading integer zeros except
+the single digit `0`, and at most 256 digits excluding the dot. Fractional zeros
+are retained. Negative decimal constants use tag 17. Decimal division and remainder
+are rejected; the existing source validation contract does not support them.
+Tags 0–5 remain restricted to Nat/Int bases.
+
+For integer operands, division produces an exact rational intermediate; remainder requires an integer operand and uses the
 positive divisor's Euclidean remainder. Integer negation produces Int; negating
-a rational intermediate preserves Rat. Other operations
-retain the ordinary numeric promotion and Nat-underflow rules. The verifier
+a rational intermediate preserves Rat, and decimal negation preserves Dec. Other
+operations retain the ordinary numeric promotion and Nat-underflow rules. The verifier
 checks operand kinds, local predecessor references, reachability and a Boolean
 root, including for unused declarations. Tags 6–8 require Boolean predecessors.
 All constants retain the 256-digit limit.
 
 Term equality follows ordinary execution: Nat and Int representations are
 distinct when neither operand is Rat; Rat participation compares exact numeric
-values. Boolean equality compares the two Boolean values. Unary negation retains
+values. Decimal equality compares exact values across scales and signed zero.
+Boolean equality compares the two Boolean values. Unary negation retains
 Int identity even for zero. Source `==` and `!=` always use term nodes 27 and 28.
 Legacy tags 0–5 keep their mathematical integer comparison contract for existing
 artifacts; compact ordered comparisons remain available to the writer.
@@ -592,8 +603,12 @@ term evaluator, AND and OR evaluate the
 left operand first and skip an unnecessary right operand. Skipped arithmetic
 does not consume evaluation work or trigger underflow. Executed arithmetic
 errors reject admission; exhausted work or scratch returns a limit status, never
-a false predicate result. Integer and rational arithmetic is exact; fractions
-need not be reduced internally. Evaluation reuses the existing schema workspace,
+a false predicate result. Decimal arithmetic uses an exact coefficient and signed
+exponent. Exponent addition and scale alignment are checked before arithmetic;
+alignment consumes the existing work allowance before materialising powers of ten.
+Decimal comparisons avoid materialising powers of ten. Original admitted values
+retain their scale and stored negative-zero flag; source rendering is unchanged.
+Integer and rational arithmetic is exact; fractions need not be reduced internally. Evaluation reuses the existing schema workspace,
 with an 8192-limb arena, 8192 limbs of operation scratch and a 512-limb bound per
 materialised numerator or denominator buffer. Candidate values, metadata constants
 and sign-only negation views borrow their limbs; division can retain its numerator
@@ -875,8 +890,8 @@ The ordinary compiler's naming behaviour is unchanged.
 
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
-Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify decimal guard terms.
+Nested checked records and extracted fields can outlive their Program. Decimal
+guards retain the bounded arithmetic contract described above.
 State updates, TCP callbacks and routed HTTP callbacks use the checked bridges
 described above. Worker binding and
 composite queue admission use the checked internal adapter described above.

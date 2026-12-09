@@ -9,6 +9,14 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
+Six scalar native helpers now connect core byte slicing, Duration
+add/subtract/scale/ratio and Path inspection to typed execution. Retained checked
+argument contracts drive conversion and preserve operand order and early exits.
+Native helpers producing Option/Result values remain excluded until their nominal
+identity can be supplied correctly. These Path operations inspect values only;
+they do not access the filesystem.
+
+
 The opt-in writer now accepts explicit toolchain core source through
 `compile_typed_source_with_core`. It checks core signatures, bodies and effects,
 then follows direct declaration identities from project functions to retain only
@@ -26,7 +34,7 @@ Callback-free compiler-owned core methods now execute through saved typed
 artifacts: array updates/length, text operations, byte operations, numeric
 projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
-receiver arguments and the checked concatenation join. A fixed 31-operation
+receiver arguments and the checked concatenation join. A fixed 37-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
 remaining core methods, imports and composite transport remain pending.
 

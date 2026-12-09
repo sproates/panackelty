@@ -248,7 +248,9 @@ static bool typed_native_builtin(const char *name)
         "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
         "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
         "quotient", "nat", "dec", "duration_ticks",
-        "instant_add", "instant_difference", "instant_before"
+        "instant_add", "instant_difference", "instant_before",
+        "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+        "path_display", "path_absolute", "path_directory"
     };
     for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); i++) {
         if (!strcmp(name, allowed[i])) return true;

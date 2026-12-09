@@ -1,5 +1,21 @@
 # Next release status
 
+Six scalar native helpers now connect core byte slicing, Duration
+add/subtract/scale/ratio and Path inspection to typed execution. Retained checked
+argument contracts drive conversion and preserve operand order and early exits.
+Native helpers producing Option/Result values remain excluded until their nominal
+identity can be supplied correctly. These Path operations inspect values only;
+they do not access the filesystem.
+
+Review suggested stronger direct-helper control-flow regressions; they now cover
+early return, ordered arguments and nested loop cleanup with distinguishable
+stack operands. Recheck found no remaining findings. Focused typed execution,
+bytecode checks, allocation sweeps, sanitizer probes, native module regressions
+and repository policy pass. The bytecode check took 57 seconds with its historical
+15-second advisory. These helpers reuse existing native implementations; only
+opt-in admission and checked source lowering change. Full bootstrap/integration
+and transport performance acceptance remain batch-end work.
+
 The opt-in writer now accepts explicit toolchain core source through
 `compile_typed_source_with_core`. It checks core signatures, bodies and effects,
 then follows direct declaration identities from project functions to retain only
@@ -27,7 +43,7 @@ Callback-free compiler-owned core methods now execute through saved typed
 artifacts: array updates/length, text operations, byte operations, numeric
 projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
-receiver arguments and the checked concatenation join. A fixed 31-operation
+receiver arguments and the checked concatenation join. A fixed 37-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
 remaining core methods, imports and composite transport remain pending.
 

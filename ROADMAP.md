@@ -24,7 +24,8 @@ scope and checked payload identities. Scalar and expression interpolation now
 use the native renderer with checked text bounds. Callback-free owned core methods
 now support arrays, text, bytes, numbers and time values using canonical argument
 contracts. An explicit core-source input now connects reachable source-defined
-methods, including first/value_or and string predicates. Remaining callback/native
+methods, including first/value_or and string predicates. Scalar helpers now add
+byte slicing, Duration arithmetic/ratio and Path inspection. Remaining callback/native
 helper support and the transport boundary remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 

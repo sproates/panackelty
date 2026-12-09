@@ -240,7 +240,22 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
-        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time")) {
+        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time") || !strcmp(argv[2], "core-path")) {
+            if (!strcmp(argv[2], "core-path")) {
+                VM path_vm = {.program = &program};
+                Value *path = value_data(V_PATH, (const uint8_t *)"/tmp/note.txt", 13);
+                assert(path);
+                Value *result = execute(&path_vm, program_function(&program, "path_check"), &path);
+                assert(result && !path_vm.error && result->kind == V_BOOL && result->as.boolean);
+                release(result); release(path);
+                const uint8_t native[] = {'/', 255};
+                path = value_data(V_PATH, native, sizeof(native)); assert(path);
+                result = execute(&path_vm, program_function(&program, "path_render"), &path);
+                assert(result && !path_vm.error && result->kind == V_STR && result->as.bytes.length == 5);
+                const uint8_t expected[] = {'/', 92, 'x', 'f', 'f'};
+                assert(!memcmp(result->as.bytes.data, expected, sizeof(expected)));
+                release(result); release(path);
+            }
             if (!strcmp(argv[2], "core-time")) {
                 VM time_vm = {.program = &program};
                 Value *args[] = {value_size(10), value_size(4)};

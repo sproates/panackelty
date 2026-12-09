@@ -3151,3 +3151,13 @@ Tests distinguish user/core function names, transitive and recursive core calls,
 unused callback pruning and reached-operation rejection. Core imports and invalid
 bodies reject. The original enum-only writer remains covered by the existing
 typed suite. This is explicit core input, not general module-loader acceptance.
+
+### Typed scalar native helpers
+
+Core-source cases cover byte slice boundaries, invalid ranges, ordered operands
+and terminal exits. Native entry probes exercise Path inspection (including
+non-UTF-8 display) and Duration arithmetic plus both ratio outcomes. Independent
+wire edits check wrong operand kinds and continued exclusion of nominal-returning
+helpers. Registry assertions pin all six helpers to pure scalar contracts.
+Byte-slice main paths participate in allocation sweeps; Path/Duration native-entry
+paths run in the native probe and sanitizer checks. No filesystem I/O is added.

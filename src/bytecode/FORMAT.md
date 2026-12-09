@@ -508,13 +508,15 @@ There is no implicit adoption of an untyped record, same-spelled foreign univers
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
 
-The approved ordinary native CALL targets are the 31 callback-free operations:
+The approved ordinary native CALL targets are the 37 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
 `append`, `concat`, `len`, `slice`, `reverse`, `starts_with`,
 `starts_with_at`, `is_digit`, `is_letter`, `is_whitespace`, `nat_from_str`,
 `utf8_encode`, `byte_append`, `byte_get`, `byte_len`, `bytes_concat`,
 `utf8_decode`, `quotient`, `nat`, `dec`, `duration_ticks`, `instant_add`,
-`instant_difference` and `instant_before`. Common verification checks exact
+`instant_difference`, `instant_before`, `http_bytes_slice`, `duration_nanoseconds`,
+`path_native_bytes`, `path_display`, `path_absolute` and `path_directory`.
+Common verification checks exact
 arity and effect. TYPED_CALL cannot target a native operation. These operations
 produce scalar/structural values or retain stored children; none creates nominal
 identity or invokes a callback. Incorrect operand kinds and invalid inputs trap
@@ -527,7 +529,14 @@ uses canonical registry signatures. Concatenation uses its checked result type
 to widen both arrays; other admitted generic methods take their parameters from
 the receiver. Substituted slot contracts drive argument conversion, including nested nominal values passed to append/concat or map/set
 operations. Operands execute in source order; terminal children suppress the call.
-Tests pin the writer and verifier allowlists against the callback-free registry.
+Tests pin the writer and verifier allowlists against the owned registry and the
+six approved scalar helper contracts. Scalar helper lowering requires complete,
+accepted argument evidence from the native-call checker, converts inputs to those
+contracts and preserves evaluation order and terminal exits. These helpers return
+only Bytes, Duration, Str, Bool or Path. Native helpers that return structural
+Option/Result values remain excluded; they cannot supply typed nominal identity.
+This enables core byte slicing, Duration arithmetic/ratio and Path inspection,
+without admitting filesystem access or callback execution.
 The explicit-core entry `compile_typed_source_with_core(source, core_source)`
 checks the supplied toolchain source and retains transitively reached core bodies.
 All project functions are roots. Core calls use `$core_` executable names, sorted

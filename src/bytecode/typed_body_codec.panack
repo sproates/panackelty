@@ -63,11 +63,18 @@ pure typed_native_names(): [Str] {
     "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
     "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
     "quotient", "nat", "dec", "duration_ticks",
-    "instant_add", "instant_difference", "instant_before"]
+    "instant_add", "instant_difference", "instant_before",
+    "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+    "path_display", "path_absolute", "path_directory"]
 }
 pure typed_native_name(name: Str): Bool {
   for allowed in typed_native_names() { if name == allowed { return true } }
   false
+}
+pure typed_scalar_helper(name: Str): Bool {
+  name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+    name == "path_native_bytes" || name == "path_display" ||
+    name == "path_absolute" || name == "path_directory"
 }
 pure collection_native_name(name: Str): Bool {
   name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
@@ -331,6 +338,26 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       match target {
         BodyCore(name) => {
+          if typed_scalar_helper(name) {
+            if evidence.len() != body.children.len() || body.children.len() > 64 {
+              return Error("missing typed native argument contracts")
+            }
+            mut output = empty
+            for index in 0..body.children.len() {
+              contract = evidence[index]
+              if contract.accepted != Some(true) { return Error("unchecked typed native argument") }
+              child = body.children[index]
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+              if part.terminal { return append_code(output, part) }
+              if !part.pushes { return Error("unsupported typed native argument") }
+              actual <- body_type(child)
+              converted <- convert(context, part, actual, contract.expected)
+              joined <- append_code(output, converted)
+              output = joined
+            }
+            return append_code(output, instruction(output.table, buffers.empty().push(17)
+              .join(encode_name(name)).push(body.children.len()), true, false))
+          }
           if core_choice_name(name) {
             choice <- choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
             result <- body_type(body)

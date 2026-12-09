@@ -5,6 +5,7 @@
 #include "verify.h"
 #include "vm.h"
 #include "schema.h"
+#include "typed_native.h"
 #include "render.h"
 #include <assert.h>
 #include <stdio.h>
@@ -329,6 +330,67 @@ int main(int argc, char **argv)
             assert(value_equal(root->as.named.values[0], one) == VALUE_EQUAL);
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
+        }
+        else if (!strcmp(argv[2], "native-results")) {
+            VM vm = {.program = &program};
+            const uint8_t bad_path[] = {'/', 255};
+            Value *args[] = {value_data(V_PATH, (const uint8_t *)"/tmp/file", 9),
+                            value_data(V_PATH, bad_path, sizeof(bad_path)),
+                            value_data(V_PATH, (const uint8_t *)"child", 5), value_size(1)};
+            for (size_t i = 0; i < 4; i++) assert(args[i]);
+            args[3]->kind = V_DURATION;
+            Value *result = execute(&vm, program_function(&program, "exercise"), args);
+            if (vm.error) fprintf(stderr, "%s\n", vm.error);
+            Value *one = value_size(1); assert(one);
+            assert(result && result->kind == V_RECORD && result->schema_type && !vm.error);
+            assert(value_equal(result->as.named.values[0], one) == VALUE_EQUAL);
+            release(one); release(result);
+            Value *divisor = value_size(2); assert(divisor);
+            Value *join_args[] = {args[0], args[0]}, *divide_args[] = {args[3], divisor};
+            const char *methods[] = {"$core_$owned$Path$to_text", "$core_$owned$Path$join",
+                                     "$core_$owned$Duration$divide", "$core_$owned$Duration$divide"};
+            const char *errors[] = {"PathNotUtf8", "AbsolutePathAppend", "FractionalNanosecond", "ZeroDurationDivisor"};
+            for (size_t i = 0; i < 4; i++) {
+                if (i == 3) { release(divisor); divisor = value_size(0); assert(divisor); divide_args[1] = divisor; }
+                result = execute(&vm, program_function(&program, methods[i]), i == 0 ? &args[1] : i == 1 ? join_args : divide_args);
+                assert(result && !vm.error && result->kind == V_VARIANT && result->schema_type &&
+                       !strcmp(result->as.named.name, "Error") && result->as.named.count == 1);
+                Value *problem = result->as.named.values[0];
+                assert(problem->kind == V_VARIANT && problem->schema_type && !problem->as.named.count &&
+                       !strcmp(problem->as.named.name, errors[i]));
+                release(result);
+            }
+            release(divisor);
+            Value *kept = execute(&vm, program_function(&program, "keep_filename"), args);
+            assert(kept && !vm.error && kept->schema_type && kept->kind == V_VARIANT);
+            uint32_t option_type; assert(typed_native_find_result(program.schema_owner, 2, &option_type));
+            Value *out = NULL;
+            assert(typed_native_result(program.schema_owner, 2, option_type, kept, &out) == SCHEMA_INVALID && !out);
+            Value *raw = named_value(V_VARIANT, "Unexpected", NULL, NULL, 0); assert(raw);
+            assert(typed_native_result(program.schema_owner, 2, option_type, raw, &out) == SCHEMA_INVALID && !out);
+            release(raw);
+            raw = named_value(V_VARIANT, "Some", NULL, &args[3], 1); assert(raw);
+            assert(typed_native_result(program.schema_owner, 2, option_type, raw, &out) == SCHEMA_INVALID && !out);
+            release(raw);
+            bool changed = false;
+            for (size_t f = 0; f < program.count && !changed; f++) {
+                for (size_t i = 0; i < program.functions[f].ins_count && !changed; i++) {
+                    Instruction *in = &program.functions[f].ins[i];
+                    if (in->op != OP_CALL || strcmp(in->name, "path_to_text")) continue;
+                    uint32_t saved = in->target; in->target = UINT32_MAX;
+                    VM denied = {.program = &program};
+                    out = execute(&denied, program_function(&program, "exercise"), args);
+                    assert(!out && denied.error && strstr(denied.error, "invalid typed native result"));
+                    in->target = saved; changed = true;
+                }
+            }
+            assert(changed);
+            for (size_t i = 0; i < 4; i++) release(args[i]);
+            free_program(&program);
+            bool matches = false;
+            assert(vm_schema_runtime_check(kept->schema_type, kept, &matches) == SCHEMA_OK && matches);
+            release(kept);
+            puts("typed native results: branches, identities and lifetime passed");
         }
         else if (!strcmp(argv[2], "arrays")) array_contracts(&program);
         else if (!strcmp(argv[2], "map-set")) map_set_contracts(&program);

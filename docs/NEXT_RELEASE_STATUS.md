@@ -1,10 +1,28 @@
 # Next release status
 
+Four native result adapters now enable core Path text conversion, joining and
+filename extraction, and Duration division in typed saved execution. Verification
+requires complete canonical Result/Option/error schemas; execution reconstructs
+only fresh results from these selected helpers. Tests cover exact error variants,
+foreign or structurally changed schemas, wrong scalar payloads, cached-index
+validation, escaped result lifetime and allocation rollback across all branches.
+No new opcode or general untyped-value adoption is introduced. Other native
+helpers, imports, callbacks and composite transport remain outside this checkpoint.
+
+Independent review requested stronger identity and exact-error assertions; these
+are implemented and rechecked with no remaining findings. Focused typed execution,
+all-branch allocation sweeps, sanitizer/native regressions, repository policy and
+browser source-bundle checks pass. Bytecode validation took 57 seconds with its
+historical 15-second advisory. Verification performs at most four bounded schema
+searches; typed native results add canonical shape checks and budgeted variant
+construction. V9 bypasses this adapter. Full bootstrap/integration and transport
+performance acceptance remain deferred to the coordinated batch. This opt-in
+development change has no published website impact.
+
 Six scalar native helpers now connect core byte slicing, Duration
 add/subtract/scale/ratio and Path inspection to typed execution. Retained checked
 argument contracts drive conversion and preserve operand order and early exits.
-Native helpers producing Option/Result values remain excluded until their nominal
-identity can be supplied correctly. These Path operations inspect values only;
+Native Option/Result helpers beyond the four adapters remain excluded. These Path operations inspect values only;
 they do not access the filesystem.
 
 Review suggested stronger direct-helper control-flow regressions; they now cover

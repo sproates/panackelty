@@ -23,6 +23,7 @@ typedef struct {
     uint32_t target;
     char *name, *name2;
     size_t count;
+    /* CALL target caches a verified native-result schema, never serialized. */
     /* TYPED_CONVERT uses target/count for source/target schema expressions. */
     /* TYPED_VARIANT: target schema, arity variant, count payloads.
      * TYPED_MATCH: count schema, arity variant, target mismatch branch. */

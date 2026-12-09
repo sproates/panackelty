@@ -533,10 +533,29 @@ Tests pin the writer and verifier allowlists against the owned registry and the
 six approved scalar helper contracts. Scalar helper lowering requires complete,
 accepted argument evidence from the native-call checker, converts inputs to those
 contracts and preserves evaluation order and terminal exits. These helpers return
-only Bytes, Duration, Str, Bool or Path. Native helpers that return structural
-Option/Result values remain excluded; they cannot supply typed nominal identity.
+only Bytes, Duration, Str, Bool or Path. Four additional CALL targets have a
+closed native-result adapter: `path_to_text`, `path_append`, `path_filename`
+and `duration_from_seconds`. All other native nominal results remain excluded.
 This enables core byte slicing, Duration arithmetic/ratio and Path inspection,
 without admitting filesystem access or callback execution.
+For these four helpers, verification locates a concrete canonical Result/Option
+schema. It checks toolchain package identity, core module, declaration name,
+generic arity, complete variant names/order and payload parameter slots, concrete
+success type and the complete PathError/DurationError declaration. A matching name
+alone is insufficient. At most one bounded type-table search per helper occurs
+per verification. The derived result index is cached in CALL's unused in-memory
+`target` field; it is never serialized, and there is no new opcode.
+
+After that synchronous native helper returns, the runtime validates the cached
+schema and its fresh raw result shape, then creates typed outer and error
+variants through the ordinary checked constructors. Scalar payloads are retained;
+raw wrappers are released. Already-stamped wrappers, unexpected variants and wrong
+payload kinds reject. This adapter is not callable from source and cannot adopt
+an arbitrary operand-stack record or variant. Handles and headers share the
+artifact schema budget; allocation failure releases partial results. Repeated
+verification recomputes cached indexes. V9 calls keep their existing raw results.
+The writer interns the native result type even when the source discards it.
+
 The explicit-core entry `compile_typed_source_with_core(source, core_source)`
 checks the supplied toolchain source and retains transitively reached core bodies.
 All project functions are roots. Core calls use `$core_` executable names, sorted

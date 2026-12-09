@@ -70,7 +70,7 @@ try {
   reject(renamed('byte_len'),/Bytes/);
   reject(renamed('path_display'),/Path/);
   reject(renamed('duration_nanoseconds'),/Int/);
-  reject(renamed('path_filename'),/unsupported typed execution profile/);
+  reject(renamed('path_from_native'),/unsupported typed execution profile/);
   const wrongArity=Buffer.from(wire);wrongArity[reverse.arity]=2;reject(wrongArity,/call arity mismatch/);
   // Pin both allowlists to the canonical callback-free registry. New registry
   // operations require deliberate profile review rather than automatic admission.

@@ -57,6 +57,9 @@ pure typed_function_name(binding: ModuleDeclarationBinding): Str {
 pure core_names(): [Str] {
   ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range"]
 }
+pure typed_native_result_name(name: Str): Bool {
+  name == "path_to_text" || name == "path_append" || name == "path_filename" || name == "duration_from_seconds"
+}
 pure typed_native_names(): [Str] {
   ["map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
     "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
@@ -68,6 +71,7 @@ pure typed_native_names(): [Str] {
     "path_display", "path_absolute", "path_directory"]
 }
 pure typed_native_name(name: Str): Bool {
+  if typed_native_result_name(name) { return true }
   for allowed in typed_native_names() { if name == allowed { return true } }
   false
 }
@@ -338,7 +342,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       match target {
         BodyCore(name) => {
-          if typed_scalar_helper(name) {
+          if typed_scalar_helper(name) || typed_native_result_name(name) {
             if evidence.len() != body.children.len() || body.children.len() > 64 {
               return Error("missing typed native argument contracts")
             }
@@ -355,6 +359,9 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               joined <- append_code(output, converted)
               output = joined
             }
+            result_type <- body_type(body)
+            result <- intern_type(context, output.table, result_type, 0)
+            output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
             return append_code(output, instruction(output.table, buffers.empty().push(17)
               .join(encode_name(name)).push(body.children.len()), true, false))
           }

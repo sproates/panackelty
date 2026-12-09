@@ -7,6 +7,7 @@
 #include "host.h"
 #include "host_capabilities.h"
 #include "host_types.h"
+#include "typed_native.h"
 #include "http_transport.h"
 #include "http_runtime.h"
 #include "filesystem_stage.h"
@@ -1479,6 +1480,15 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
                 v = execution_builtin(execution, built, args, &called_function);
+                int native_result = vm->program->verified_typed ? typed_native_result_id(instruction->name) : -1;
+                if (v && !vm->error && native_result >= 0) {
+                    Value *typed = NULL;
+                    VMSchemaStatus status = typed_native_result(vm->program->schema_owner, native_result,
+                                                               instruction->target, v, &typed);
+                    release(v); v = typed;
+                    if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
+                        "native VM out of memory" : "VM trap: invalid typed native result";
+                }
             } else if (instruction->op == OP_TYPED_CALL) {
                 VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
                 VMSchemaStatus status = frame->schema_call && instruction->count <= VM_SCHEMA_MAX_ARITY &&

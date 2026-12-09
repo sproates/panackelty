@@ -3,6 +3,7 @@
 #include "builtins.h"
 #include "program.h"
 #include "schema.h"
+#include "typed_native.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -261,7 +262,8 @@ static bool typed_native_builtin(const char *name)
 static bool verify_typed_profile(const Program *p, const char **error)
 {
     if (p->typed_version != 10 || !p->schema_owner) goto invalid;
-    /* Use a private ordered view for call lookup; publish no derived state yet. */
+    uint32_t native_results[4] = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
+    /* Use a private ordered view; publish verified flags only after all checks. */
     for (size_t i = 0; i < p->count; i++)
         if (!p->functions[i].name ||
             (i && strcmp(p->functions[i - 1].name, p->functions[i].name) >= 0)) goto invalid;
@@ -286,7 +288,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             !vm_schema_binder(p->schema_owner, contract->binder, &arity) ||
             (!strcmp(p->functions[i].name, "main") && arity)) goto invalid;
         for (size_t j = 0; j < p->functions[i].ins_count; j++) {
-            const Instruction *in = &p->functions[i].ins[j];
+            Instruction *in = &p->functions[i].ins[j];
             switch (in->op) {
             case OP_TYPED_VARIANT:
             case OP_TYPED_MATCH: {
@@ -322,7 +324,13 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_CALL: {
                 if (!in->name) goto invalid;
                 if (builtin(in->name)) {
-                    if (in->op != OP_CALL || !typed_native_builtin(in->name)) goto invalid;
+                    int native_result = typed_native_result_id(in->name);
+                    if (in->op != OP_CALL) goto invalid;
+                    if (native_result >= 0) {
+                        if (native_results[native_result] == UINT32_MAX &&
+                            !typed_native_find_result(p->schema_owner, native_result, &native_results[native_result])) goto invalid;
+                        in->target = native_results[native_result];
+                    } else if (!typed_native_builtin(in->name)) goto invalid;
                     break; /* Common verification still checks arity and effect. */
                 }
                 Function *target = program_function(&ordered, in->name);

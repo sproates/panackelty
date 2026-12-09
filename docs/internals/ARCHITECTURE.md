@@ -315,10 +315,16 @@ invoke callbacks. Source methods resolve through the canonical owned registry;
 substituted receiver parameters (or the concatenation join) and signature slots
 drive operand conversion.
 Six scalar native helpers additionally use retained accepted call-argument
-contracts: byte slicing, Duration construction and Path inspection. Native
-Option/Result-producing helpers remain excluded. The compiler and native
+contracts: byte slicing, Duration construction and Path inspection. The compiler and native
 allowlists are pinned against the owned and native contract registries in tests.
-General native calls remain excluded.
+General native calls remain excluded. The internal `typed_native.c` adapter adds
+four explicitly selected native Result/Option operations. Verification requires
+full canonical enum declarations and concrete applications, caches each helper's
+result expression in CALL's nonserialized target field, and recomputes it on
+verification. Execution constructs checked variants only from that helper's fresh
+result, retaining scalar payloads and releasing raw wrappers. Source values cannot
+request adoption. Allocation/closed-budget failures use ordinary schema rollback;
+V9 native results are unchanged.
 Declared enums now use checked variant construction and exact-identity matching.
 Variant values retain the same schema ownership as records; widening recursively
 converts the selected payloads without changing source aliases or numeric kinds.

@@ -76,7 +76,6 @@ pure main():Aliases {original=[Box(1),Box(2)]; converted:[Box[Int]]=original; Al
   compile(answer('Answer("x".count_down(2))'),'answer',canonical+'\nimpl Str {pub pure count_down(n:Nat):Nat {if n>0 {self.count_down(0)} else {1}}}');
   for(const [source,library,diagnostic] of [
     ['pure inc(n:Nat,m:Nat):Bool {n<m} pure main():[Nat] {[1].sort_by(@inc)}',canonical,/unsupported typed/],
-    [answer('Answer(1)')+' pure unsupported(d:Duration):Bool {d.divide(2)==d.divide(2)}',canonical,/unsupported typed native call/],
     [answer('Answer(1)'),canonical+'\nimport stdlib/bytes as bytes',/typed core imports/],
     [answer('Answer(1)'),canonical+'\npure broken():Nat {"bad"}',/typed core body checking/]
   ]){fs.writeFileSync(input,source);fs.writeFileSync(core,library);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input,core],4),diagnostic);}

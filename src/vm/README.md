@@ -27,9 +27,15 @@ multi-value stack underflow against both VM implementations.
 
 The in-progress typed transport implementation includes an internal bounded
 schema-section reader, `decode_schema`. It produces copied, budgeted metadata;
-it is not an executable artifact entry point. The compiler and artifact decoder
-remain on v9. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+it is not an executable artifact entry point. Default compiler output and the Panackelty artifact decoder
+remain on v9; the native VM also executes the opt-in v10 profile. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
 for its provisional encoding, limits and ownership rules.
+
+The opt-in profile uses `typed_native.c` to reconstruct results from four approved
+Path/Duration helpers. Full canonical schema checks precede checked construction;
+it does not provide general adoption of untyped values. Verification-derived
+result indexes are not serialized. Native result allocation and schema ownership
+are covered by the typed execution allocation-failure tests.
 
 The native representation, ownership, allocation, and reclamation rules are
 specified in [`VALUE_MODEL.md`](VALUE_MODEL.md).

@@ -1,0 +1,12 @@
+#ifndef PANACKELTY_TYPED_NATIVE_H
+#define PANACKELTY_TYPED_NATIVE_H
+#include "schema.h"
+
+/* Closed set of synchronous core helpers whose fresh native result may be
+ * reconstructed with canonical toolchain identities. No source-value adoption. */
+int typed_native_result_id(const char *name);
+bool typed_native_result_schema(const VMSchemaOwner *owner, int operation, uint32_t expression);
+bool typed_native_find_result(const VMSchemaOwner *owner, int operation, uint32_t *expression);
+VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t expression,
+                                  const Value *native, Value **out);
+#endif

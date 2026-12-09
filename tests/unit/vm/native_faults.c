@@ -1860,12 +1860,29 @@ static void worker_source_send_allocations(void)
 
 static uint8_t *typed_artifact;
 static size_t typed_artifact_length;
+static bool typed_native_artifact;
 static void typed_execution_allocations(void)
 {
     Program program = {0}; const char *error = NULL;
     if (decode(typed_artifact, typed_artifact_length, &program, &error) && verify(&program, &error)) {
         VM vm = {.program = &program};
-        Value *result = execute(&vm, program_function(&program, "main"), NULL);
+        Value *args[4] = {0};
+        if (typed_native_artifact) {
+            const uint8_t bad_path[] = {'/', 255};
+            args[0] = value_data(V_PATH, (const uint8_t *)"/tmp/file", 9);
+            args[1] = value_data(V_PATH, bad_path, sizeof(bad_path));
+            args[2] = value_data(V_PATH, (const uint8_t *)"child", 5);
+            args[3] = value_size(1);
+            if (args[3]) args[3]->kind = V_DURATION;
+            if (!args[0] || !args[1] || !args[2] || !args[3]) {
+                assert(fault_triggered());
+                for (size_t i = 0; i < 4; i++) release(args[i]);
+                free_program(&program); return;
+            }
+        }
+        Value *result = execute(&vm, program_function(&program, typed_native_artifact ? "exercise" : "main"),
+                                typed_native_artifact ? args : NULL);
+        for (size_t i = 0; i < 4; i++) release(args[i]);
         if (result) {
             assert(result->kind == V_RECORD && result->schema_type);
             free_program(&program); /* Escaped typed values retain schemas. */
@@ -1879,7 +1896,8 @@ static void typed_execution_allocations(void)
 
 int main(int argc, char **argv)
 {
-    if (argc == 3 && !strcmp(argv[1], "typed-artifact")) {
+    if (argc == 3 && (!strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact"))) {
+        typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
         fault_reset(0);
         FILE *file = fopen(argv[2], "rb"); assert(file);
         assert(!fseek(file, 0, SEEK_END)); long length = ftell(file); assert(length > 0 && length < MAX_ARTIFACT);

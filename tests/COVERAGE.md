@@ -3161,3 +3161,16 @@ wire edits check wrong operand kinds and continued exclusion of nominal-returnin
 helpers. Registry assertions pin all six helpers to pure scalar contracts.
 Byte-slice main paths participate in allocation sweeps; Path/Duration native-entry
 paths run in the native probe and sanitizer checks. No filesystem I/O is added.
+
+### Typed native nominal results
+
+`typed_native_results.cjs` verifies saved execution of all four approved adapters,
+with native-entry inputs covering both Result outcomes and Option alternatives.
+The native probe asserts exact stamped error constructors, escaped result lifetime,
+rejection of stamped/unexpected/wrong-payload raw values, and cached-index checks.
+Independent, structurally valid metadata mutations cover foreign package identity,
+swapped generic payload slots and incorrect concrete success/error types, alongside
+name mutations. The writer is checked for discarded native results and reserved
+name collisions. `typed-native-artifact` allocation sweeps include input creation,
+verification, every success/error adapter branch and cleanup. V9 remains covered by
+the existing native/bytecode regression suites.

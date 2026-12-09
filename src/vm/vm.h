@@ -39,7 +39,8 @@ typedef struct VM {
 
 /* Borrowed callable descriptor. A host retaining it must retain closure too;
  * the verified program continues to own function. Legacy named calls have no
- * closure; typed named references require a same-owner, zero-capture stamp. */
+ * closure. Typed values require a same-owner callable stamp; captured values
+ * also retain the instantiated body contract and generic environment. */
 typedef struct { Function *function; Value *closure; } VMCallable;
 bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity);
 VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity);

@@ -386,18 +386,32 @@ Opcode 31 is `TYPED_FUNCTION`: a function name in the usual u16-length encoding,
 then a u32 callable type-expression index. Callable schema tag 5 uses target 0
 (ordinary), 1 (pure) or 2 (async), with parameter types followed by the result
 type: 1 through 65 slots. A reference must match a verified non-generic source
-function's complete signature and effect. Native targets, generic references and
-captured closures remain outside this profile. Construction creates a stamped
+function's complete signature and effect. Native targets and generic named
+references remain outside this profile. Construction creates a stamped
 zero-capture closure, retaining its schema owner independently of Program lifetime.
+
+Opcode 32 is `TYPED_CLOSURE`: a u16-length function name, u8 capture count,
+u8 generic-argument count, that many u32 type-expression indices, then a u32
+callable type-expression index. It consumes the captured values in declaration
+order and produces one checked closure. The generated source function receives
+captures before explicit parameters, with at most 64 parameters in total. Generic
+arguments and the callable expression resolve in the creating frame. Construction
+checks the capture values and callable signature against the resolved target
+contract, then retains the captures and generic environment. Neither ownership
+depends on a pointer into the creating frame or Program. Nested closures use the
+same path. Existing capture restrictions still apply.
+Closure equality retains its existing lexical-body and captured-value semantics;
+equality does not supply or substitute a checked invocation environment.
 
 V10 CALL_VALUE and AWAIT_VALUE use their existing u8 arity operands (at most 64).
 They accept only same-artifact stamped callable values and recheck the target,
 signature and effect before checked frame admission. Text and raw legacy closures
 cannot recover authority, including through native callable-resolution entry points.
 Pure-to-ordinary callable conversion is allowed only with identical parameter and
-result slots; it retains the original alias unchanged. Callable schemas, including
+result slots; it preserves captures and generic environments and retains the
+original alias unchanged. Callable schemas, including
 empty containers of callables, are not transferable snapshot data. Callable values
-remain forbidden collection keys. V9 decoding rejects opcode 31 and keeps its
+remain forbidden collection keys. V9 decoding rejects opcodes 31 and 32 and keeps its
 existing indirect-call semantics.
 
 Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
@@ -458,7 +472,7 @@ completed performance assessment.
 The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
-CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CALL, TYPED_AWAIT_CALL,
+CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_CALL, TYPED_AWAIT_CALL,
 TYPED_NATIVE_AWAIT, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
@@ -564,7 +578,7 @@ Legacy v10 AWAIT_CALL worker instructions still derive their canonical Result
 contract from the enclosing function. Adapter calls return through the ordinary
 typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. AWAIT_VALUE supports checked
-named async references; captured closures and other async natives remain unsupported.
+named async references and captured async closures. Other async natives remain unsupported.
 
 The approved ordinary native CALL targets are the 40 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
@@ -637,7 +651,7 @@ Nested checked records and extracted fields can outlive their Program. This prof
 does not yet certify guards, mutable State or callback bridges. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 31.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 32.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

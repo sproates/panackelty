@@ -13,8 +13,9 @@ async calls in saved v10 artifacts. The existing byte adapter remains unchanged.
 Native awaits now carry their own checked Result schemas, allowing owner wrappers
 to handle those results and return another type, including across generic suspension.
 Named non-generic function references now support typed indirect calls and awaits,
-including passage through generic helpers. Captured closures and native callback
-bridges remain part of the broader compiler work.
+including passage through generic helpers. Captured anonymous functions retain
+values and checked generic environments across returns and suspension. Native
+callback bridges remain part of the broader compiler work.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

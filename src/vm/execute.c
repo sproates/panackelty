@@ -331,6 +331,28 @@ static bool frame_push_raw(VMExecution *execution, Function *function, Value **a
     return true;
 }
 
+static bool frame_push_closed(VMExecution *execution, Function *function, Value **arguments,
+                               VMSchemaCall *call)
+{
+    Program *program = execution->vm->program;
+    const VMSchemaFunction *contract = vm_schema_call_function(call);
+    if (!program || !program->verified_typed || !contract || contract->function >= program->count ||
+        &program->functions[contract->function] != function ||
+        vm_schema_function(program->schema_owner, contract->function) != contract) {
+        execution->vm->error = "VM trap: invalid typed closure environment";
+        return false;
+    }
+    for (size_t i = 0; i < function->param_count; i++) {
+        bool matches = false;
+        if (!arguments || vm_schema_runtime_check(vm_schema_call_parameter(call, i), arguments[i],
+                                                  &matches) != SCHEMA_OK || !matches) {
+            execution->vm->error = "VM trap: typed argument mismatch";
+            return false;
+        }
+    }
+    return frame_push_raw(execution, function, arguments, call);
+}
+
 static bool frame_push_typed(VMExecution *execution, Function *function, Value **arguments,
                              VMSchemaHandle *const *types, size_t type_count)
 {
@@ -351,15 +373,7 @@ static bool frame_push_typed(VMExecution *execution, Function *function, Value *
         execution->vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
         return false;
     }
-    for (size_t i = 0; i < function->param_count; i++) {
-        bool matches = false;
-        if (vm_schema_runtime_check(vm_schema_call_parameter(call, i), arguments[i], &matches) != SCHEMA_OK || !matches) {
-            vm_schema_call_release(call);
-            execution->vm->error = "VM trap: typed argument mismatch";
-            return false;
-        }
-    }
-    bool result = frame_push_raw(execution, function, arguments, call);
+    bool result = frame_push_closed(execution, function, arguments, call);
     vm_schema_call_release(call);
     return result;
 }
@@ -372,7 +386,7 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
 /* A generated closure body receives captures before its explicit parameters.
  * frame_push retains each value; this temporary vector only borrows them. */
 static bool frame_push_captured(VMExecution *execution, Function *function, Value **arguments,
-                                Value **captures, size_t capture_count)
+                                Value **captures, size_t capture_count, VMSchemaCall *call)
 {
     Value *inline_values[INLINE_CALL_ARGUMENTS];
     if (function->param_count > SIZE_MAX / sizeof(Value *)) {
@@ -388,7 +402,8 @@ static bool frame_push_captured(VMExecution *execution, Function *function, Valu
     for (size_t i = 0; i < function->param_count; i++) {
         values[i] = i < capture_count ? captures[i] : arguments[i - capture_count];
     }
-    bool result = frame_push(execution, function, values);
+    bool result = call ? frame_push_closed(execution, function, values, call)
+                       : frame_push(execution, function, values);
     if (values != inline_values) free(values);
     return result;
 }
@@ -473,10 +488,25 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
     if (vm->program->typed_version == 10) {
         Value *value = callable.closure;
         if (!vm->program->verified_typed || !value || value->kind != V_CLOSURE ||
-            !value->schema_type || value->as.named.count || !value->as.named.name ||
+            !value->schema_type || !value->as.named.name ||
             strcmp(value->as.named.name, callable.function->name) ||
             vm_schema_handle_owner(value->schema_type) != vm->program->schema_owner ||
-            arity != callable.function->param_count) return false;
+            value->as.named.count > callable.function->param_count ||
+            arity != callable.function->param_count - value->as.named.count) return false;
+        VMSchemaCall *call = value->as.named.schema_call;
+        if (call) {
+            if (vm_schema_call_function(call) != vm_schema_function(vm->program->schema_owner,
+                    (uint32_t)(callable.function - vm->program->functions)) ||
+                !vm_schema_closure_contract(value->schema_type, call, value->as.named.count)) return false;
+            size_t work = 0;
+            for (size_t i = 0; i < value->as.named.count; i++) {
+                bool matches = false;
+                if (vm_schema_runtime_check_work(vm_schema_call_parameter(call, i), value->as.named.values[i],
+                                                 &matches, &work) != SCHEMA_OK || !matches) return false;
+            }
+            return true;
+        }
+        if (value->as.named.count) return false;
         return vm_schema_callable_contract(value->schema_type,
             (uint32_t)(callable.function - vm->program->functions));
     }
@@ -678,7 +708,7 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
             Value *snapshot = state_reserved_read(&execution->state_reservation);
             execution->state_return_depth = execution->frame_count;
             if (callback.closure) frame_push_captured(execution, callback.function, &snapshot,
-                callback.closure->as.named.values, callback.closure->as.named.count);
+                callback.closure->as.named.values, callback.closure->as.named.count, callback.closure->as.named.schema_call);
             else frame_push(execution, callback.function, &snapshot);
             release(snapshot);
             return NULL;
@@ -757,7 +787,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (target) {
             *called_function = true;
             if (handler.closure) frame_push_captured(execution, target, call_arguments,
-                handler.closure->as.named.values, handler.closure->as.named.count);
+                handler.closure->as.named.values, handler.closure->as.named.count, handler.closure->as.named.schema_call);
             else frame_push(execution, target, call_arguments);
         }
         return NULL;
@@ -1471,6 +1501,37 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         case OP_MATCH_FAIL:
             vm->error = "VM trap: enum match was not exhaustive";
             break;
+        case OP_TYPED_CLOSURE: {
+            if (!frame->schema_call || !vm->program->verified_typed ||
+                instruction->arity > VM_SCHEMA_MAX_ARITY || instruction->count > VM_SCHEMA_MAX_ARITY ||
+                (instruction->count && !instruction->type_arguments)) {
+                vm->error = "VM trap: invalid typed closure environment";
+                break;
+            }
+            Value *captures[VM_SCHEMA_MAX_ARITY] = {0};
+            VMSchemaHandle *generics[VM_SCHEMA_MAX_ARITY] = {0}, *type = NULL;
+            VMSchemaCall *call = NULL;
+            for (size_t i = instruction->arity; i-- > 0;) captures[i] = stack_pop(frame, vm);
+            Function *target = instruction->name && !builtin(instruction->name)
+                ? program_function(vm->program, instruction->name) : NULL;
+            VMSchemaStatus status = !vm->error && target ? SCHEMA_OK : SCHEMA_INVALID;
+            for (size_t i = 0; status == SCHEMA_OK && i < instruction->count; i++)
+                status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &generics[i]);
+            if (status == SCHEMA_OK)
+                status = vm_schema_call_create(vm->program->schema_owner, (uint32_t)(target - vm->program->functions),
+                                               generics, instruction->count, &call);
+            if (status == SCHEMA_OK) status = vm_schema_call_resolve(frame->schema_call, instruction->target, &type);
+            if (status == SCHEMA_OK)
+                status = vm_schema_closure_create(type, call, target->name, captures, instruction->arity, &v);
+            vm_schema_handle_release(type); vm_schema_call_release(call);
+            for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+                vm_schema_handle_release(generics[i]); release(captures[i]);
+            }
+            if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed closure";
+            else if (!stack_push(frame, v)) goto oom;
+            break;
+        }
         case OP_TYPED_FUNCTION: {
             Function *target = instruction->name && !builtin(instruction->name)
                 ? program_function(vm->program, instruction->name) : NULL;
@@ -1660,7 +1721,8 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         vm->error = "VM trap: invalid typed callable effect";
                     else {
                         called_function = true;
-                        frame_push(execution, resolved.function, args);
+                        frame_push_captured(execution, resolved.function, args, callable->as.named.values,
+                                            callable->as.named.count, callable->as.named.schema_call);
                     }
                 }
             } else if (callable && callable->kind == V_CLOSURE) {
@@ -1678,7 +1740,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         : "VM trap: invalid async callable effect";
                 } else {
                     called_function = true;
-                    frame_push_captured(execution, called, args, callable->as.named.values, captures);
+                    frame_push_captured(execution, called, args, callable->as.named.values, captures, NULL);
                 }
             } else if (!callable || callable->kind != V_STR) {
                 vm->error = "VM trap: indirect call requires a callable";
@@ -1784,7 +1846,7 @@ static VMExecution *execution_create_captured(VM *vm, Function *function, Value 
     vm->execution = execution;
     vm_coverage_start(vm->coverage, vm->program);
     if (!(closure ? frame_push_captured(execution, function, arguments, closure->as.named.values,
-                                       closure->as.named.count)
+                                       closure->as.named.count, closure->as.named.schema_call)
                   : frame_push_typed(execution, function, arguments, types, type_count))) {
         *error = vm->error;
         vm_coverage_terminal(vm->coverage, 2);

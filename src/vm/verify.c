@@ -327,6 +327,19 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_UNARY: if (in->code > 1) goto invalid; break;
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
+            case OP_TYPED_CLOSURE: {
+                Function *target = in->name && !builtin(in->name) ? program_function(&ordered, in->name) : NULL;
+                size_t work = 0;
+                if (!target || in->arity > VM_SCHEMA_MAX_ARITY || in->count > VM_SCHEMA_MAX_ARITY ||
+                    (in->count && !in->type_arguments) ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    !vm_schema_closure_expression(p->schema_owner, in->target,
+                        (uint32_t)(target - p->functions), in->arity, in->type_arguments, in->count)) goto invalid;
+                for (size_t k = 0; k < in->count; k++)
+                    if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k],
+                                                   contract->binder, 0, &work)) goto invalid;
+                break;
+            }
             case OP_TYPED_FUNCTION: {
                 Function *target = in->name && !builtin(in->name) ? program_function(&ordered, in->name) : NULL;
                 if (!target || in->count || in->type_arguments ||
@@ -479,7 +492,8 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_FUNCTION || instruction->op == OP_TYPED_NATIVE_AWAIT ||
+                 (instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
+                  instruction->op == OP_TYPED_NATIVE_AWAIT ||
                   instruction->op == OP_TYPED_RECORD ||
                   instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
                   instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||

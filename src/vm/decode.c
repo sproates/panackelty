@@ -523,6 +523,7 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         if (!in->name || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
         if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
         return true;
+    case OP_TYPED_CLOSURE:
     case OP_TYPED_AWAIT_CALL:
     case OP_TYPED_CALL: {
         uint8_t generics;
@@ -539,7 +540,7 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         }
         for (size_t i = 0; i < generics; i++)
             if (!u32(r, &in->type_arguments[i])) return false;
-        return true;
+        return in->op != OP_TYPED_CLOSURE || u32(r, &in->target);
     }
     case OP_TYPED_RECORD:
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }

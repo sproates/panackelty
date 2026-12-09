@@ -1,5 +1,15 @@
 # Specification coverage
 
+The opt-in v10 captured-closure checkpoint adds `typed_closures.cjs` source-free
+execution fixtures for nested and returned captures, enclosing generic and phantom
+arguments, imported dependencies, callable captures, effect weakening, distinct
+lexical owners, loop snapshots and worker suspension. Independent
+`typed_closure_contracts.cjs` vectors exercise opcode 32 metadata, generic scope,
+capture types, effects, truncation and v9 rejection. The native `closure-contracts`
+mode and default allocation-failure suite cover retained environments, native
+entry, conversion, limits, accounting and escaped lifetimes. This is development
+coverage; default emission remains v9 and final programme acceptance is pending.
+
 The in-progress native schema module is exercised by `test_modules schemas` and
 `test_faults schemas`, also included in the corresponding default native runs.
 Coverage includes copied metadata ownership, regular declaration recursion, generic

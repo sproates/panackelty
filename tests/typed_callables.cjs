@@ -114,7 +114,6 @@ main():Answer {holder=widen(Holder(@identity)); Answer(holder.function.call(1))}
     ['record Switch[A,B] {next:Option[Switch[B,A]], function:PureFn[A,A]} pure bad(value:Switch[Nat,Nat]):Switch[Nat,Int] {value}', /return of bad is main:Switch\[Nat,Nat\], expected main:Switch\[Nat,Int\]/],
     ['enum Chain[T] {End(),Next(Chain[PureFn[T,T]])} pure bad(value:Chain[Nat]):Chain[Int] {value}', /return of bad is main:Chain\[Nat\], expected main:Chain\[Int\]/],
     ['pure identity[T](value:T):T {value} pure main():PureFn[Nat,Nat] {@identity}', /generic function references require a non-generic wrapper/],
-    ['pure main():PureFn[Nat,Nat] {offset=1; pure (value:Nat):Nat => value+offset}', /unsupported typed closure/],
     ['pure main():PureFn[Str,Nat] {@len}', /module main has no binding len/],
     ['ordinary(value:Nat):Nat {value} pure main():PureFn[Nat,Nat] {@ordinary}', /return of main is Fn\[Nat,Nat\], expected PureFn\[Nat,Nat\]/],
     ['async work(value:Nat):Nat {value} main():Fn[Nat,Nat] {@work}', /return of main is AsyncFn\[Nat,Nat\], expected Fn\[Nat,Nat\]/],

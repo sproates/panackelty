@@ -71,6 +71,7 @@ typedef struct {
     size_t count;
     char **names;
     Value **values;
+    struct VMSchemaCall *schema_call; /* Typed closures only: retained closed body environment. */
 } NamedValues;
 
 typedef struct {

@@ -693,7 +693,7 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                     expected->kind == SCHEMA_ENDPOINT ? V_WORKER_ENDPOINT :
                     vm_schema_enum(expected->owner, expected->target) ? V_VARIANT : V_RECORD;
                 if (actual->kind != kind || !actual->schema_type ||
-                    (kind == V_CLOSURE && actual->as.named.count)) return SCHEMA_OK;
+                    (kind == V_CLOSURE && actual->as.named.count && !actual->as.named.schema_call)) return SCHEMA_OK;
                 bool equal = false;
                 VMSchemaStatus status = handle_equal_work(expected, actual->schema_type, &equal,
                                                           work, VM_SCHEMA_MAX_VALUE_WORK);
@@ -794,7 +794,7 @@ VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Va
     }
     if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE) {
         ValueKind kind = type->kind == SCHEMA_CALLABLE ? V_CLOSURE : V_WORKER_ENDPOINT;
-        if (value->kind != kind || !value->schema_type || (kind == V_CLOSURE && value->as.named.count)) return SCHEMA_OK;
+        if (value->kind != kind || !value->schema_type || (kind == V_CLOSURE && value->as.named.count && !value->as.named.schema_call)) return SCHEMA_OK;
         return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
     }
     if (type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
@@ -936,6 +936,26 @@ static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSch
     return SCHEMA_OK;
 }
 
+static VMSchemaStatus callable_value(VMSchemaHandle *type, VMSchemaCall *call, const char *name,
+                                      Value *const *captures, size_t count, Value **out)
+{
+    VMSchemaBudget *budget = type->owner->budget;
+    if (budget->closed) return SCHEMA_CLOSED;
+    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (call && !vm_schema_call_retain(call)) { vm_schema_handle_release(type); return SCHEMA_LIMIT; }
+    CaptureCheck checked;
+    Value *value = value_closure(name, captures, count, &checked);
+    if (!value) {
+        vm_schema_handle_release(type); vm_schema_call_release(call);
+        return checked == CAPTURE_OUT_OF_MEMORY ? SCHEMA_NO_MEMORY : SCHEMA_INVALID;
+    }
+    budget->used += sizeof(Value);
+    value->schema_type = type;
+    value->as.named.schema_call = call;
+    *out = value;
+    return SCHEMA_OK;
+}
+
 static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *target,
                                     const Value *value, Value **out, size_t depth, size_t *work)
 {
@@ -955,15 +975,8 @@ static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *targ
     }
     if (source->kind == SCHEMA_CALLABLE) {
         /* Slots have already been checked invariantly. Only the effect stamp changes. */
-        VMSchemaBudget *budget = target->owner->budget;
-        if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(target)) return SCHEMA_LIMIT;
-        CaptureCheck captured;
-        Value *copy = value_closure(value->as.named.name, NULL, 0, &captured);
-        if (!copy) { vm_schema_handle_release(target); return SCHEMA_NO_MEMORY; }
-        budget->used += sizeof(Value);
-        copy->schema_type = target;
-        *out = copy;
-        return SCHEMA_OK;
+        return callable_value(target, value->as.named.schema_call, value->as.named.name,
+                              value->as.named.values, value->as.named.count, out);
     }
     if (source->kind == SCHEMA_COLLECTION) {
         size_t count = value->as.sequence.count;
@@ -1090,22 +1103,91 @@ bool vm_schema_callable_contract(const VMSchemaHandle *type, uint32_t function)
     return true;
 }
 
+/* Compare the callable in the enclosing binder with body slots after replacing
+ * body generic parameters by the instruction's explicit type expressions. */
+static bool closure_expression_equal(const VMSchemaOwner *owner, uint32_t left, uint32_t right,
+    uint32_t binder, const uint32_t *generics, size_t count, size_t depth, size_t *work)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || (*work)++ >= VM_SCHEMA_MAX_COMPARE_WORK) return false;
+    const VMSchemaType *a = vm_schema_type(owner, left), *b = vm_schema_type(owner, right);
+    if (!a || !b) return false;
+    if (b->kind == SCHEMA_PARAMETER && b->binder == binder) {
+        if (b->target >= count) return false;
+        /* The substituted expression belongs to the enclosing frame, including
+         * recursive closures where its binder may be the same body binder. */
+        return closure_expression_equal(owner, left, generics[b->target], VM_SCHEMA_CLOSED,
+                                         NULL, 0, depth, work);
+    }
+    if (a->kind != b->kind || a->target != b->target || a->argument_count != b->argument_count ||
+        (a->kind == SCHEMA_PARAMETER && a->binder != b->binder)) return false;
+    for (size_t i = 0; i < a->argument_count; i++)
+        if (!closure_expression_equal(owner, owner->tables.arguments[a->argument_start + i],
+                owner->tables.arguments[b->argument_start + i], binder, generics, count, depth + 1, work)) return false;
+    return true;
+}
+
+bool vm_schema_closure_expression(const VMSchemaOwner *owner, uint32_t expression, uint32_t function,
+    size_t captures, const uint32_t *generics, size_t count)
+{
+    const VMSchemaType *type = vm_schema_type(owner, expression);
+    const VMSchemaFunction *contract = vm_schema_function(owner, function);
+    uint32_t arity;
+    if (!type || type->kind != SCHEMA_CALLABLE || !contract || contract->function != function ||
+        !vm_schema_binder(owner, contract->binder, &arity) || arity != count || (count && !generics) ||
+        captures > contract->parameter_count || type->target != (uint32_t)contract->effect ||
+        type->argument_count != contract->parameter_count - captures + 1) return false;
+    size_t work = 0;
+    for (size_t i = 0; i < type->argument_count; i++) {
+        size_t slot = captures + i;
+        uint32_t expected = slot == contract->parameter_count ? contract->result :
+            owner->functions.parameters[contract->parameter_start + slot];
+        if (!closure_expression_equal(owner, owner->tables.arguments[type->argument_start + i],
+                expected, contract->binder, generics, count, 0, &work)) return false;
+    }
+    return true;
+}
+
+bool vm_schema_closure_contract(const VMSchemaHandle *type, const VMSchemaCall *call, size_t captures)
+{
+    if (!type || type->kind != SCHEMA_CALLABLE || !call || type->owner != call->owner ||
+        captures > call->function->parameter_count ||
+        type->count != call->function->parameter_count - captures + 1 ||
+        (type->target != (uint32_t)call->function->effect &&
+         !(type->target == SCHEMA_IMPURE && call->function->effect == SCHEMA_PURE))) return false;
+    size_t work = 0;
+    for (size_t i = 0; i < type->count; i++) {
+        size_t slot = captures + i;
+        VMSchemaHandle *expected = slot == call->function->parameter_count
+            ? vm_schema_call_result(call) : vm_schema_call_parameter(call, slot);
+        bool equal = false;
+        if (handle_equal_work(type->arguments[i], expected, &equal, &work, VM_SCHEMA_MAX_COMPARE_WORK) != SCHEMA_OK || !equal)
+            return false;
+    }
+    return true;
+}
+
+VMSchemaStatus vm_schema_closure_create(VMSchemaHandle *type, VMSchemaCall *call, const char *name,
+    Value *const *captures, size_t count, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!name || !*name || (count && !captures) || !vm_schema_closure_contract(type, call, count)) return SCHEMA_INVALID;
+    size_t work = 0;
+    for (size_t i = 0; i < count; i++) {
+        bool matches = false;
+        VMSchemaStatus status = vm_schema_runtime_check_work(vm_schema_call_parameter(call, i), captures[i], &matches, &work);
+        if (status != SCHEMA_OK || !matches) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
+    }
+    return callable_value(type, call, name, captures, count, out);
+}
+
 VMSchemaStatus vm_schema_callable_create(VMSchemaHandle *type, uint32_t function,
                                          const char *name, Value **out)
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
     if (!name || !*name || !vm_schema_callable_contract(type, function)) return SCHEMA_INVALID;
-    VMSchemaBudget *budget = type->owner->budget;
-    if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
-    CaptureCheck captured;
-    Value *value = value_closure(name, NULL, 0, &captured);
-    if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
-    budget->used += sizeof(Value);
-    value->schema_type = type;
-    *out = value;
-    return SCHEMA_OK;
+    return callable_value(type, NULL, name, NULL, 0, out);
 }
 
 VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *type, uint64_t service,

@@ -30,7 +30,7 @@ typedef struct {
      * TYPED_MATCH: count schema, arity variant, target mismatch branch. */
     union {
         char **items;
-        uint32_t *type_arguments; /* Typed calls only; count bounded by 64. */
+        uint32_t *type_arguments; /* Typed calls/closures; count bounded by 64. */
     };
     Constant constant;
     /* Derived by verification, never serialized. The opcode selects the member. */
@@ -106,6 +106,7 @@ typedef enum {
     OP_TYPED_AWAIT_CALL = 29,
     OP_TYPED_NATIVE_AWAIT = 30,
     OP_TYPED_FUNCTION = 31,
+    OP_TYPED_CLOSURE = 32,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

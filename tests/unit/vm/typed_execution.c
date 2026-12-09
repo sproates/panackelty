@@ -8,6 +8,7 @@
 #include "typed_native.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
+#include "typed_closure_fixture.h"
 #include "builtins.h"
 #include "snapshot.h"
 #include "worker_queue.h"
@@ -751,8 +752,181 @@ static void callable_contracts(void)
     puts("typed callable native authority, lifetimes and snapshot exclusions passed");
 }
 
+static void closure_maximum_arity(void)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CALLABLE, SCHEMA_PURE, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t arguments[] = {0}, parameters[64] = {0}, binders[] = {0, 0, 64};
+    VMSchemaInput input = {NULL, 0, types, 2, arguments, 1, NULL, 0, binders, 3};
+    VMSchemaFunction contracts[] = {{0, 0, 0, 0, 0, SCHEMA_PURE},
+        {1, 1, 0, 0, 1, SCHEMA_PURE}, {2, 2, 0, 64, 0, SCHEMA_PURE}};
+    VMSchemaFunctions signatures = {contracts, 3, parameters, 64};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &signatures, &status);
+    assert(owner && status == SCHEMA_OK);
+    char parameter_names[64][16], *names[64]; uint32_t generics[64] = {0};
+    Instruction main_code[66] = {0};
+    for (size_t i = 0; i < 64; i++) {
+        snprintf(parameter_names[i], sizeof(parameter_names[i]), "captured%zu", i); names[i] = parameter_names[i];
+        main_code[i] = (Instruction){.op = OP_CONST};
+    }
+    main_code[64] = (Instruction){.op = OP_TYPED_CLOSURE, .name = "target", .arity = 64,
+        .count = 64, .type_arguments = generics, .target = 1};
+    main_code[65] = (Instruction){.op = OP_RETURN};
+    Instruction entry_code[] = {{.op = OP_CALL, .name = "main"}, {.op = OP_CALL_VALUE}, {.op = OP_RETURN}};
+    Instruction target_code[] = {{.op = OP_LOAD, .name = names[63]}, {.op = OP_RETURN}};
+    Function functions[] = {
+        {.name = "entry", .pure = true, .ins = entry_code, .ins_count = 3},
+        {.name = "main", .pure = true, .ins = main_code, .ins_count = 66},
+        {.name = "target", .pure = true, .param_count = 64, .params = names, .ins = target_code, .ins_count = 2}};
+    Program program = {.functions = functions, .count = 3, .schema_owner = owner, .typed_version = 10};
+    const char *error = NULL; assert(verify(&program, &error));
+    VM vm = {.program = &program};
+    Value *closure = execute(&vm, &functions[1], NULL);
+    assert(closure && !vm.error && closure->as.named.count == 64 && closure->as.named.schema_call);
+    assert(vm_schema_call_generic(closure->as.named.schema_call, 63));
+    assert(!vm_schema_call_generic(closure->as.named.schema_call, 64));
+    assert(vm_resolve_callable(&vm, closure, 0).function == &functions[2]);
+    Value *rejected = NULL;
+    assert(vm_schema_closure_create(closure->schema_type, closure->as.named.schema_call, "target",
+                                    closure->as.named.values, 65, &rejected) == SCHEMA_INVALID && !rejected);
+    VMSchemaHandle *extra[65];
+    for (size_t i = 0; i < 65; i++) extra[i] = vm_schema_call_generic(closure->as.named.schema_call, 0);
+    VMSchemaCall *bad = NULL;
+    assert(vm_schema_call_create(owner, 2, extra, 65, &bad) == SCHEMA_INVALID && !bad);
+    Value *result = execute(&vm, &functions[0], NULL);
+    assert(result && !vm.error && result->kind == V_NAT); release(result); release(closure);
+    vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void closure_quota_contracts(void)
+{
+    TypedClosureFixture f; assert(typed_closure_fixture_init(&f));
+    size_t initial = vm_schema_budget_used(f.budget);
+    VMSchemaHandle *types[] = {f.nat, f.str}; VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(f.program.schema_owner, 1, types, 2, &call) == SCHEMA_OK);
+    size_t call_charge = vm_schema_budget_used(f.budget) - initial;
+    vm_schema_call_release(call); typed_closure_fixture_destroy(&f);
+    for (size_t headers = 0; headers < 2; headers++) {
+        assert(typed_closure_fixture_init_limit(&f, initial + call_charge + headers * sizeof(Value)));
+        types[0] = f.nat; types[1] = f.str; call = NULL;
+        assert(vm_schema_call_create(f.program.schema_owner, 1, types, 2, &call) == SCHEMA_OK);
+        Value *captured = value_size(7), *closure = NULL, *rejected = NULL; assert(captured);
+        size_t before = vm_schema_budget_used(f.budget);
+        VMSchemaStatus status = vm_schema_closure_create(f.pure, call, "body", &captured, 1, &closure);
+        if (!headers) assert(status == SCHEMA_LIMIT && !closure && vm_schema_budget_used(f.budget) == before);
+        else {
+            assert(status == SCHEMA_OK && closure);
+            size_t used = vm_schema_budget_used(f.budget);
+            assert(vm_schema_convert(f.pure, f.ordinary, closure, &rejected) == SCHEMA_LIMIT && !rejected);
+            assert(vm_schema_budget_used(f.budget) == used && closure->as.named.values[0] == captured);
+        }
+        release(closure); release(captured); vm_schema_call_release(call);
+        assert(vm_schema_budget_used(f.budget) == initial); typed_closure_fixture_destroy(&f);
+    }
+}
+
+static void closure_contracts(void)
+{
+    closure_maximum_arity(); closure_quota_contracts();
+    TypedClosureFixture f, foreign;
+    assert(typed_closure_fixture_init(&f) && typed_closure_fixture_init(&foreign));
+    VM vm = {.program = &f.program};
+    Value *captured = value_size(7), *argument = value_size(99), *wrong = value_data(V_STR, (const uint8_t *)"wrong", 5);
+    assert(captured && argument && wrong);
+    const char *error = NULL;
+    VMExecution *creator = vm_execution_create_typed_pending(&vm, &f.functions[2], &captured,
+                                                              &f.nat, 1, NULL, NULL, &error);
+    assert(creator && !error && vm_execution_advance(creator, 3) == VM_COMPLETED);
+    Value *closure = retain(vm_execution_result(creator));
+    assert(closure && closure->schema_type && closure->as.named.count == 1 && closure->as.named.schema_call);
+    assert(vm_execution_destroy(creator));
+    VMSchemaCall *environment = closure->as.named.schema_call;
+    assert(vm_schema_handle_target(vm_schema_call_generic(environment, 1)) == SCHEMA_STR);
+    Value *args[] = {closure, argument};
+    Value *result = execute(&vm, &f.functions[3], args);
+    assert(result && !vm.error && value_equal(result, captured) == VALUE_EQUAL); release(result);
+    Value *widened = NULL;
+    assert(vm_schema_convert(f.pure, f.ordinary, closure, &widened) == SCHEMA_OK);
+    assert(widened->as.named.count == 1 && widened->as.named.values[0] == captured &&
+           widened->as.named.schema_call == environment);
+    assert(vm_resolve_callable(&vm, widened, 1).function == &f.functions[1]);
+    assert(!vm_resolve_callable(&vm, closure, 2).function);
+    size_t baseline = vm_schema_budget_used(f.budget);
+    Value *rejected = NULL;
+    assert(vm_schema_closure_create(f.pure, environment, "body", &wrong, 1, &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_closure_create(f.pure, environment, "body", &captured, 0, &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_closure_create(f.pure, NULL, "body", &captured, 1, &rejected) == SCHEMA_INVALID && !rejected);
+    VMSchemaHandle *foreign_types[] = {foreign.nat, foreign.str}; VMSchemaCall *foreign_call = NULL;
+    assert(vm_schema_call_create(foreign.program.schema_owner, 1, foreign_types, 2, &foreign_call) == SCHEMA_OK);
+    assert(vm_schema_closure_create(f.pure, foreign_call, "body", &captured, 1, &rejected) == SCHEMA_INVALID && !rejected);
+    Value *foreign_closure = NULL;
+    assert(vm_schema_closure_create(foreign.pure, foreign_call, "body", &captured, 1, &foreign_closure) == SCHEMA_OK);
+    /* Equality is lexical body plus captures, never permission to invoke. */
+    assert(value_equal(closure, foreign_closure) == VALUE_EQUAL);
+    assert(!vm_resolve_callable(&vm, foreign_closure, 1).function); release(foreign_closure);
+    closure->as.named.schema_call = NULL;
+    assert(!vm_resolve_callable(&vm, closure, 1).function);
+    closure->as.named.schema_call = foreign_call;
+    assert(!vm_resolve_callable(&vm, closure, 1).function);
+    closure->as.named.schema_call = environment;
+    Value *original_capture = closure->as.named.values[0]; closure->as.named.values[0] = wrong;
+    assert(!vm_resolve_callable(&vm, closure, 1).function);
+    closure->as.named.values[0] = original_capture;
+    assert(vm_schema_budget_used(f.budget) == baseline);
+    vm_schema_call_release(foreign_call);
+    /* A conforming endpoint contract still cannot make the resource capturable. */
+    VMSchemaHandle *endpoint_callable = NULL;
+    assert(vm_schema_resolve(f.program.schema_owner, 5, 2, &f.endpoint, 1, &endpoint_callable) == SCHEMA_OK);
+    VMSchemaHandle *endpoint_types[] = {f.endpoint, f.str}; VMSchemaCall *endpoint_call = NULL;
+    assert(vm_schema_call_create(f.program.schema_owner, 1, endpoint_types, 2, &endpoint_call) == SCHEMA_OK);
+    Value *endpoint = NULL; assert(vm_schema_endpoint_create(f.endpoint, 1, 1, 0, &endpoint) == SCHEMA_OK);
+    size_t before_endpoint = vm_schema_budget_used(f.budget);
+    assert(vm_schema_closure_create(endpoint_callable, endpoint_call, "body", &endpoint, 1, &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_budget_used(f.budget) == before_endpoint);
+    release(endpoint); vm_schema_call_release(endpoint_call); vm_schema_handle_release(endpoint_callable);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(65536, 16, 128); assert(snapshots);
+    assert(vm_snapshot_create(snapshots, f.pure, closure, &rejected) == SNAPSHOT_INVALID && !rejected);
+    assert(!vm_snapshot_budget_used(snapshots)); vm_snapshot_budget_release(snapshots);
+    /* A zero-capture generic body still requires its phantom generic environment. */
+    VMSchemaCall *zero_call = NULL;
+    assert(vm_schema_call_create(f.program.schema_owner, 5, &f.str, 1, &zero_call) == SCHEMA_OK);
+    Value *zero = NULL;
+    assert(vm_schema_closure_create(f.pure, zero_call, "zero_body", NULL, 0, &zero) == SCHEMA_OK);
+    vm_schema_call_release(zero_call);
+    args[0] = zero; result = execute(&vm, &f.functions[3], args);
+    assert(result && !vm.error && value_equal(result, argument) == VALUE_EQUAL); release(result);
+    zero_call = zero->as.named.schema_call; zero->as.named.schema_call = NULL;
+    assert(!vm_resolve_callable(&vm, zero, 1).function); zero->as.named.schema_call = zero_call;
+    /* Async native admission owns captures/environment after the callable dies. */
+    VMSchemaCall *async_call = NULL;
+    assert(vm_schema_call_create(f.program.schema_owner, 0, &f.nat, 1, &async_call) == SCHEMA_OK);
+    for (size_t stop = 0; stop <= 2; stop++) {
+        Value *async = NULL;
+        assert(vm_schema_closure_create(f.async, async_call, "async_body", &captured, 1, &async) == SCHEMA_OK);
+        VMCallable callable = vm_resolve_callable(&vm, async, 1); assert(callable.function);
+        VMExecution *execution = vm_execution_create_callable_async(&vm, callable, &argument, 1, NULL, NULL, &error);
+        assert(execution && !error); release(async);
+        VMExecutionStatus state = vm_execution_advance(execution, stop);
+        assert(state == (stop == 2 ? VM_COMPLETED : VM_YIELDED));
+        if (state == VM_COMPLETED) assert(value_equal(vm_execution_result(execution), captured) == VALUE_EQUAL);
+        assert(vm_execution_destroy(execution));
+    }
+    vm_schema_call_release(async_call);
+    vm_schema_budget_close(f.budget);
+    assert(vm_schema_closure_create(f.pure, environment, "body", &captured, 1, &rejected) == SCHEMA_CLOSED && !rejected);
+    release(zero); release(widened); release(argument); release(wrong);
+    typed_closure_fixture_destroy(&foreign); typed_closure_fixture_destroy(&f);
+    assert(!strcmp(closure->as.named.name, "body") && closure->as.named.values[0] == captured);
+    assert(vm_schema_handle_target(vm_schema_call_generic(closure->as.named.schema_call, 1)) == SCHEMA_STR);
+    release(closure); release(captured);
+    puts("typed closure capture/environment authority, conversion and lifetime contracts passed");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "closure-contracts")) { closure_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "callable-contracts")) { callable_contracts(); return 0; }
     /* An incomplete typed marker must not fall through to legacy native entry. */
     Instruction plain_code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}}, {.op = OP_RETURN}};

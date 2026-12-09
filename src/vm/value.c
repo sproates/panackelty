@@ -149,6 +149,7 @@ static void release_contents(Value *v)
     case V_RECORD:
     case V_VARIANT:
     case V_CLOSURE:
+        if (v->kind == V_CLOSURE) vm_schema_call_release(v->as.named.schema_call);
         for (size_t i = 0; i < v->as.named.count; i++) {
             free(v->as.named.names ? v->as.named.names[i] : NULL);
             release(v->as.named.values ? v->as.named.values[i] : NULL);

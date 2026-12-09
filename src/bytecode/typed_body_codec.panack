@@ -18,7 +18,7 @@ import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIden
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync, SignatureEffect.SignatureOrdinary,
   check_module_signatures, substitute_signature_type}
-import project/src/compiler/module_bodies::{check_module_bodies_explained}
+import project/src/compiler/module_bodies::{check_module_bodies_explained, body_anonymous_functions}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
   BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
 import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
@@ -165,9 +165,10 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
     current.arguments.join(arguments), current.argument_count + children.len()), current.types.len()))
 }
-pure local_name(local: BodyLocalIdentity): Result[Str, Str] {
+pure local_name(local: BodyLocalIdentity, owner: DeclarationIdentity): Result[Str, Str] {
   if local.name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }
   mut name = "$local"
+  if local.owner != owner { name += "$capture$" + local.owner.name }
   for index in local.path { name += ".${index}" }
   if name.encode_utf8().length() > 1024 { return Error("typed local identity limit") }
   Ok(name)
@@ -278,7 +279,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
     },
     BodyNode.BodyLocalUse(local, facts) => {
-      name <- local_name(local)
+      name <- local_name(local, function.signature.binding.identity)
       Ok(instruction(table, buffers.empty().push(1).join(encode_name(name)), true, false))
     },
     BodyNode.BodyBlock(tail, span, origins) => {
@@ -305,7 +306,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       if part.terminal { return Ok(part) }
       if !part.pushes { return Error("unsupported typed initializer") }
       converted <- convert(context, part, actual, expected)
-      name <- local_name(local)
+      name <- local_name(local, function.signature.binding.identity)
       append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
     },
     BodyNode.BodyField(name) => {
@@ -641,7 +642,40 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       Ok(instruction(entry.table, buffers.empty().push(31).join(encode_name(typed_function_name(value, context.names)))
         .join(encode_u32(entry.index)), true, false))
     },
-    BodyNode.BodyAnonymousFunction(value) => Error("unsupported typed closure"),
+    BodyNode.BodyAnonymousFunction(value) => {
+      captures = body.children.len()
+      signature = value.signature
+      if captures > value.parameters.len() || value.parameters.len() > 64 || signature.parameters.len() > 64 ||
+          signature.parameters.len() != function.signature.parameters.len() || value.status != BodyIdentityChecked() {
+        return Error("unsupported typed closure contract")
+      }
+      mut output = empty
+      mut arguments: [SignatureType] = []
+      mut generic_bytes = buffers.empty()
+      for index in 0..signature.parameters.len() {
+        type = SignatureType(SignatureParameter(function.signature.binding.identity, index), [])
+        arguments = arguments.append(type)
+        entry <- intern_type(context, output.table, type, 0)
+        output = Lowered(entry.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
+        generic_bytes = generic_bytes.join(encode_u32(entry.index))
+      }
+      for index in 0..captures {
+        child = body.children[index]
+        expected <- substitute_signature_type(signature.slots[index].type, signature.binding.identity, arguments)
+        actual <- body_type(child)
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed closure capture") }
+        converted <- convert(context, part, actual, expected)
+        joined <- append_code(output, converted)
+        output = joined
+      }
+      type <- body_type(body)
+      entry <- intern_type(context, output.table, type, 0)
+      append_code(output, instruction(entry.table, buffers.empty().push(32)
+        .join(encode_name(typed_function_name(signature.binding, context.names)))
+        .push(captures).push(arguments.len()).join(generic_bytes).join(encode_u32(entry.index)), true, false))
+    },
     BodyNode.BodyArray() => {
       if body.children.len() > 65535 { return Error("typed array literal limit") }
       result <- body_type(body)
@@ -785,7 +819,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         mut remaining = locals[index].len()
         while remaining > 0 {
           remaining = remaining - 1
-          name <- local_name(locals[index][remaining])
+          name <- local_name(locals[index][remaining], function.signature.binding.identity)
           next <- append_code(stores, instruction(current, buffers.empty().push(2).join(encode_name(name)), false, false))
           stores = next
         }
@@ -838,7 +872,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       if !part.pushes { return Error("unsupported typed assignment value") }
       actual <- body_type(body.children[0])
       converted <- convert(context, part, actual, expected)
-      name <- local_name(local)
+      name <- local_name(local, function.signature.binding.identity)
       append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
     },
     BodyNode.BodyWhile() => {
@@ -868,7 +902,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       if iterable.terminal { return Ok(iterable) }
       if !iterable.pushes { return Error("unsupported typed iterable") }
       iterator = "$iterator.${position}"
-      name <- local_name(local)
+      name <- local_name(local, function.signature.binding.identity)
       initialized <- append_code(iterable, instruction(iterable.table,
         encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
       head = position + initialized.count
@@ -910,7 +944,7 @@ pure typed_called_functions(body: BoundBody, depth: Nat, known: Set[DeclarationI
     BodyNode.BodyFunction(b) => {
       if b.kind == ModuleFunction() && b.intrinsic == None() { calls = calls.add(b.identity) }
     },
-    BodyNode.BodyAnonymousFunction(a) => {}, BodyNode.BodyArray() => {},
+    BodyNode.BodyAnonymousFunction(a) => { calls = calls.add(a.signature.binding.identity) }, BodyNode.BodyArray() => {},
     BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {},
     BodyNode.BodyIndex() => {}, BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {},
     BodyNode.BodyBinding(i,t,m,n,e) => {}, BodyNode.BodyAssignment(i,e) => {},
@@ -1052,6 +1086,13 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
       return Error("typed effect checking failed")
     }
     checked_functions = checked_functions.concat(checked.functions)
+    for function in checked.functions {
+      for anonymous in body_anonymous_functions(function.body) {
+        checked_functions = checked_functions.append(anonymous)
+        names = names.put(anonymous.signature.binding.identity,
+          typed_function_name(function.signature.binding, names) + "$closure$" + anonymous.signature.binding.identity.name)
+      }
+    }
     if source_module.bindings.identity == entry_module { selected = checked.functions }
   }
   mut reached: Set[DeclarationIdentity] = set()
@@ -1220,7 +1261,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     code = code.join(encode_name(name)).push(if signature.effect == Some(SignatureAsync()) { 2 } else if signature.effect == Some(SignaturePure()) { 1 } else { 0 })
       .push(function.parameters.len())
     for parameter in function.parameters {
-      local <- local_name(parameter.identity)
+      local <- local_name(parameter.identity, function.signature.binding.identity)
       code = code.join(encode_name(local))
     }
     code = code.join(encode_u32(lowered.count)).join(lowered.bytes)

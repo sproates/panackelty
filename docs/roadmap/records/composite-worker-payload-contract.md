@@ -21,8 +21,9 @@ an adapter Result and return another type. Direct native worker awaits now carry
 their own checked Result schema in opcode 30, independently of the enclosing
 function's return type. That schema resolves in the current generic environment
 and remains retained across suspension. Typed named function references now also
-support checked indirect calls and awaits. Captured closures, generic function
-references and native callback bridges remain pending. The composite native
+support checked indirect calls and awaits. Captured anonymous functions retain
+their values and checked generic environments through the same call boundary.
+Generic named function references and native callback bridges remain pending. The composite native
 operations and new typed opcodes reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
@@ -50,6 +51,14 @@ authority. Callable values may be stored and passed through records, arrays and
 generic helpers. Pure-to-ordinary conversion preserves identical parameter and
 result slots. Callable-bearing schemas remain ineligible for queue snapshots, and
 callables remain forbidden as collection keys. V9 callable behaviour is unchanged.
+
+Captured anonymous functions use opcode 32. Their generated bodies receive captures
+before explicit parameters, with at most 64 parameters in total. Creation checks
+captured values against the generated body contracts and retains its resolved
+generic environment. Nested and returned closures retain that environment after
+the creating frame ends. Pure-to-ordinary conversion preserves captures and type
+arguments without changing the original alias. Existing capture restrictions apply;
+this checkpoint adds no native callback bridge or State schema support.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
@@ -85,7 +94,7 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Captured closures, generic function references and broader typed compiler
+sink acknowledgement. Generic named function references and broader typed compiler
 coverage remain pending.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed

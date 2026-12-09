@@ -269,6 +269,17 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
  * closed contract checks also accept the explicit PureFn-to-Fn widening. */
 bool vm_schema_callable_expression(const VMSchemaOwner *, uint32_t expression, uint32_t function);
 bool vm_schema_callable_contract(const VMSchemaHandle *, uint32_t function);
+/* Captures occupy the leading body parameters. Generic expressions are in the
+ * enclosing binder; the retained closed call supplies the body's environment.
+ * Expression checks substitute the explicit generic expressions exactly. Closed
+ * contract checks permit only the established PureFn-to-Fn effect widening.
+ * Creation checks capture types and the existing resource-free capture graph,
+ * then retains values and call atomically. It owns no executable Program pointer. */
+bool vm_schema_closure_expression(const VMSchemaOwner *, uint32_t expression, uint32_t function,
+    size_t captures, const uint32_t *generics, size_t generic_count);
+bool vm_schema_closure_contract(const VMSchemaHandle *, const VMSchemaCall *, size_t captures);
+VMSchemaStatus vm_schema_closure_create(VMSchemaHandle *, VMSchemaCall *, const char *name,
+    Value *const *captures, size_t capture_count, Value **out);
 VMSchemaStatus vm_schema_callable_create(VMSchemaHandle *, uint32_t function,
                                          const char *name, Value **out);
 /* Closed contract graph, including unused variants and empty containers.

@@ -78,7 +78,6 @@ try {
   rejected(b=>b.write('map_get',has.at),/map key was not found/);
   for (const bad of [
     source.replace('Box(3)','"wrong"'),
-    'pure inc(n:Nat):Nat {n+1} pure main():[Nat] { [1].map(@inc) }',
     'main():Nat { print("not admitted"); 1 }'
   ]) {
     fs.writeFileSync(input,bad);

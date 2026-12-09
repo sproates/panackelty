@@ -20,6 +20,39 @@
 #include <string.h>
 
 
+static void collection_callback_entry(Program *program)
+{
+    const char *error = NULL;
+    Function *entry = program_function(program, "main"); assert(entry && !entry->is_async);
+    VM vm = {.program = program};
+    VMExecution *execution = vm_execution_create(&vm, entry, NULL, NULL, NULL, &error);
+    assert(execution && !error);
+    VMExecutionStatus state; size_t steps = 0;
+    do {
+        state = vm_execution_advance(execution, 1);
+        assert(++steps <= 1024);
+    } while (state == VM_YIELDED);
+    assert(state == VM_COMPLETED && !vm.error);
+    Value *result = retain(vm_execution_result(execution));
+    size_t answer = 0;
+    assert(result && result->kind == V_RECORD && result->schema_type && result->as.named.count == 1 &&
+        result->as.named.values[0]->kind == V_NAT && value_index(result->as.named.values[0], &answer) && answer == 1);
+    assert(vm_execution_destroy(execution) && !vm.execution);
+    /* Cancel at every dispatch boundary, including callback frames and the
+     * iterator/accumulator state between callbacks. Fault tests check live counts. */
+    for (size_t stop = 0; stop < steps; stop++) {
+        execution = vm_execution_create(&vm, entry, NULL, NULL, NULL, &error);
+        assert(execution && !error && vm_execution_advance(execution, stop) == VM_YIELDED);
+        assert(!vm.error && vm_execution_destroy(execution) && !vm.execution);
+    }
+    free_program(program);
+    bool matches = false;
+    assert(vm_schema_runtime_check(result->schema_type, result, &matches) == SCHEMA_OK && matches);
+    assert(value_index(result->as.named.values[0], &answer) && answer == 1);
+    release(result);
+    printf("typed collection callbacks: Answer(1), escaped nominal result and %zu cancellation boundaries passed\n", steps);
+}
+
 static void generic_async_entry(Program *program)
 {
     const char *error = NULL;
@@ -1058,6 +1091,7 @@ int main(int argc, char **argv)
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
         }
+        else if (!strcmp(argv[2], "collection-callbacks")) { collection_callback_entry(&program); }
         else if (!strcmp(argv[2], "async-generic")) { generic_async_entry(&program); }
         else if (!strcmp(argv[2], "worker-source")) { worker_source(&program, bytes, (size_t)size, false); }
         else if (!strcmp(argv[2], "worker-composite")) { worker_source(&program, bytes, (size_t)size, true); }

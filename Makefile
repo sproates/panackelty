@@ -782,6 +782,7 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	"$(BUILD_DIR)/vm/test_typed_execution" closure-contracts
 	node tests/typed_callables.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_closures.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_collection_callbacks.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_source_generics.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_conversions.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_collections.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"

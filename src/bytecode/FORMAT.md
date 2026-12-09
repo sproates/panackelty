@@ -596,7 +596,19 @@ in the existing implementations. Wrong nominal contents cannot pass a later type
 argument, record construction or return boundary. Collections carry no nominal
 stamp of their own, and native calls do not infer or attach one.
 
-The standalone writer selects owned methods by checked intrinsic identity and
+Array.map and Array.reduce lower to ITER_INIT/ITER_NEXT loops, persistent append
+for map, and checked CALL_VALUE instructions. They introduce no native callback
+entry point or opcode. The receiver, reduce seed and callback are evaluated once
+in source order before iteration, even for empty input. Checked callback evidence
+supplies element, accumulator and result conversions; reduce preserves its seed
+type across iterations. Generated locals avoid interference between live operations;
+a nested receiver can reuse the outer site's names before the outer state exists.
+Callbacks retain the existing typed argument/result, purity and environment checks.
+Empty receivers require a resolved element type. Bare `[].map(...)` and
+`[].reduce(...)` still leave an unresolved receiver in the checked-body pipeline
+and reject in this profile; an annotated array or typed helper result is supported.
+
+The standalone writer selects other owned methods by checked intrinsic identity and
 uses canonical registry signatures. Concatenation uses its checked result type
 to widen both arrays; other admitted generic methods take their parameters from
 the receiver. Substituted slot contracts drive argument conversion, including nested nominal values passed to append/concat or map/set
@@ -640,7 +652,8 @@ expand the executable profile. Reached unsupported operations still reject.
 Core records/enums have the same declaration limits as project types. Dependency
 walking has a 64-level body limit and a 1024-function bound, including recursion.
 The enum-only `compile_typed_source` entry preserves its existing contract and
-requires no core input. Neither entry enables callbacks or general imports.
+requires no core input. Both entries support checked source callbacks; neither
+loads general imports.
 The opt-in writer rejects user function declarations with these native names,
 because the current executable CALL namespace gives native names precedence.
 The ordinary compiler's naming behaviour is unchanged.

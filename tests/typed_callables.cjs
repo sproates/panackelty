@@ -121,7 +121,6 @@ main():Answer {holder=widen(Holder(@identity)); Answer(holder.function.call(1))}
     ['pure work(value:Nat):Nat {value} pure main():Nat {function=@work; function.call("wrong")}', /argument 1 to call is Str, expected Nat/],
     ['pure main():Nat {function="work"; function.call(1)}', /unknown owned method Str.call/],
     ['pure main():PureFn[Nat,Nat] {"work"}', /return of main is Str, expected PureFn\[Nat,Nat\]/],
-    ['pure work(value:Nat):Nat {value} pure main():[Nat] {[1].map(@work)}', /unsupported typed owned operation/],
   ]) {
     const input = path.join(root, 'invalid.panack'); fs.writeFileSync(input, invalid);
     assert.match(run('./panack-vm', ['run', writer, input], process.env, 4), diagnostic);

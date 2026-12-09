@@ -221,6 +221,11 @@ pure append_code(left: Lowered, right: Lowered): Result[Lowered, Str] {
 pure instruction(table: TypeTable, bytes: Bytes, pushes: Bool, terminal: Bool): Lowered {
   Lowered(table, bytes, 1, pushes, terminal, [])
 }
+pure instruction_sequence(table: TypeTable, items: [Instruction], pushes: Bool): Lowered {
+  mut bytes = buffers.empty()
+  for item in items { bytes = bytes.join(encode_instruction(item)) }
+  Lowered(table, bytes, items.len(), pushes, false, [])
+}
 pure close_loop(part: Lowered, target: Nat): Lowered {
   if part.breaks.len() == 0 { return part }
   mut output = buffers.empty()
@@ -234,6 +239,80 @@ pure close_loop(part: Lowered, target: Nat): Lowered {
 }
 pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
   lower_mode(context, function, table, body, depth, position, stack, false, false)
+}
+// Keep callback execution inside ordinary VM frames. Operands are evaluated
+// once in source order, including the callback when the receiver is empty.
+pure lower_collection_callback(context: Context, function: BoundFunctionBody, table: TypeTable,
+  body: BoundBody, depth: Nat, position: Nat, stack: Nat, mapping: Bool): Result[Lowered, Str] {
+  callback_index = if mapping { 1 } else { 2 }
+  count = callback_index + 1
+  if body.children.len() != count || body.callback_contracts.len() != 1 {
+    return Error("missing typed collection callback contract")
+  }
+  evidence = body.callback_contracts[0]
+  callback <- body_type(body.children[callback_index])
+  receiver <- body_type(body.children[0])
+  result <- body_type(body)
+  if evidence.accepted != Some(true) || evidence.callback != Some(callback) ||
+      evidence.operation != (if mapping { "array_map" } else { "array_reduce" }) ||
+      callback.identity != SignatureCallable(SignaturePure()) || callback.arguments.len() != count ||
+      receiver.identity != SignatureCore("Array") || receiver.arguments.len() != 1 {
+    return Error("unchecked typed collection callback")
+  }
+  accumulator_type <- if mapping { Ok(result) } else { body_type(body.children[1]) }
+  if (mapping && result != SignatureType(SignatureCore("Array"), [callback.arguments[callback_index]])) ||
+      (!mapping && accumulator_type != result) { return Error("typed collection result mismatch") }
+  entry <- intern_type(context, table, result, 0)
+  mut output = Lowered(entry.table, buffers.empty(), 0, false, false, [])
+  collection = "$collection.${position}"
+  accumulator = "$accumulator.${position}"
+  callback_name = "$callback.${position}"
+  iterator = "$callback_iterator.${position}"
+  item = "$callback_item.${position}"
+  for index in 0..count {
+    part <- lower(context, function, output.table, body.children[index], depth + 1, position + output.count, stack)
+    if part.terminal { return append_code(output, part) }
+    if !part.pushes { return Error("unsupported typed collection operand") }
+    // Empty arrays do not invoke the callback, so validate every operand's
+    // checked contract before iteration rather than relying on call entry.
+    operand_type <- body_type(body.children[index])
+    operand <- intern_type(context, part.table, operand_type, 0)
+    checked <- append_code(part, instruction(operand.table, buffers.empty().push(26)
+      .join(encode_u32(operand.index)).join(encode_u32(operand.index)), true, false))
+    stored <- append_code(checked, instruction_sequence(checked.table,
+      [Instruction.StoreInstruction(if index == 0 { collection } else if index == callback_index { callback_name } else { accumulator })], false))
+    joined <- append_code(output, stored)
+    output = joined
+  }
+  if mapping {
+    initialized <- append_code(output, instruction_sequence(output.table,
+      [Instruction.MakeArrayInstruction(0), Instruction.StoreInstruction(accumulator)], false))
+    output = initialized
+  }
+  initialized <- append_code(output, instruction_sequence(output.table,
+    [Instruction.LoadInstruction(collection), Instruction.IterInitInstruction(iterator)], false))
+  head = position + initialized.count
+  mut body_code = instruction_sequence(initialized.table,
+    if mapping { [Instruction.LoadInstruction(accumulator), Instruction.LoadInstruction(callback_name)] }
+    else { [Instruction.LoadInstruction(callback_name), Instruction.LoadInstruction(accumulator)] }, true)
+  if !mapping {
+    converted <- convert(context, body_code, accumulator_type, callback.arguments[0])
+    body_code = converted
+  }
+  loaded <- append_code(body_code, instruction_sequence(body_code.table, [Instruction.LoadInstruction(item)], true))
+  converted <- convert(context, loaded, receiver.arguments[0], callback.arguments[if mapping { 0 } else { 1 }])
+  called <- append_code(converted, instruction_sequence(converted.table,
+    [Instruction.CallValueInstruction(if mapping { 1 } else { 2 })], true))
+  completed <- if mapping {
+    append_code(called, instruction_sequence(called.table, [Instruction.CallInstruction("append", 2)], true))
+  } else { convert(context, called, callback.arguments[2], accumulator_type) }
+  repeated <- append_code(completed, instruction_sequence(completed.table,
+    [Instruction.StoreInstruction(accumulator), Instruction.JumpInstruction(head)], false))
+  end = head + 1 + repeated.count
+  advanced <- append_code(initialized, instruction_sequence(initialized.table,
+    [Instruction.IterNextInstruction(iterator, item, end)], false))
+  joined <- append_code(advanced, repeated)
+  append_code(joined, instruction_sequence(joined.table, [Instruction.LoadInstruction(accumulator)], true))
 }
 // The loop mode applies only to the immediate checked match under $pattern_loop.
 // Recursive expressions resume ordinary lowering; only the first arm owns a loop.
@@ -370,6 +449,9 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       match intrinsic {
         Some(binding) => {
           name = match binding.intrinsic { Some(id) => owned_intrinsic_lowering(id), None() => "" }
+          if name == "$intrinsic_map" || name == "$intrinsic_reduce" {
+            return lower_collection_callback(context, function, table, body, depth, position, stack, name == "$intrinsic_map")
+          }
           if !typed_native_name(name) { return Error("unsupported typed owned operation") }
           mut selected: Option[ModuleSignature] = None()
           for signature in context.intrinsics {

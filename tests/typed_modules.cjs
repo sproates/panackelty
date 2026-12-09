@@ -33,7 +33,11 @@ pure hidden():Nat {9}`;
   compile({'main.panack':'import project/facade::{make,Box}\n'+main('box:Box[Int]=make(1); Answer(if box.read()>0 {1} else {9})'),
     'facade.panack':'pub import project/models::{make,Box}\n','models.panack':library});
   compile({'main.panack':'import project/models as m\n'+main('Answer(m.first_value([1]))'),'models.panack':library});
-  const pruning=library+'\npure compare(n:Nat,m:Nat):Bool {n<m} pub pure sorted():[Nat] {[3,1,2].sort_by(@compare)} pub pure unsupported():[Nat] {[1].map(@reverse)}';
+  // A valid source function outside the typed profile remains harmless when pruned.
+  const wideParameters=Array.from({length:65},(_,index)=>'arg'+index+':Nat').join(',');
+  const wideArguments=Array.from({length:65},()=> '1').join(',');
+  const pruning=library+'\npure compare(n:Nat,m:Nat):Bool {n<m} pub pure sorted():[Nat] {[3,1,2].sort_by(@compare)} '+
+    'pure too_wide('+wideParameters+'):Nat {arg0} pub pure unsupported():[Nat] {[too_wide('+wideArguments+')]}';
   const pruned=compile({'main.panack':'import project/models as m\n'+main('Answer(m.reverse(1))'),'models.panack':pruning});
   assert.equal(pruned.readUInt16BE(11),2,'only entry and reached imported function are emitted');
   compile({'main.panack':'import project/models as m\n'+main('Answer(if m.sorted()==[1,2,3] {1} else {9})'),'models.panack':pruning});

@@ -1990,6 +1990,36 @@ static void typed_execution_allocations(void)
     free_program(&program);
 }
 
+static void typed_collection_cancellation(void)
+{
+    fault_reset(0);
+    size_t original = fault_live();
+    Program program = {0}; const char *error = NULL;
+    assert(decode(typed_artifact, typed_artifact_length, &program, &error) && verify(&program, &error));
+    VM vm = {.program = &program}; Function *entry = program_function(&program, "main");
+    size_t baseline = fault_live(), steps = 0;
+    VMExecution *execution = vm_execution_create(&vm, entry, NULL, NULL, NULL, &error);
+    assert(execution && !error);
+    VMExecutionStatus state;
+    do {
+        state = vm_execution_advance(execution, 1);
+        assert(++steps <= 1024);
+    } while (state == VM_YIELDED);
+    assert(state == VM_COMPLETED && !vm.error);
+    Value *result = vm_execution_result(execution); size_t answer = 0;
+    assert(result && result->kind == V_RECORD && result->schema_type && result->as.named.count == 1 &&
+        result->as.named.values[0]->kind == V_NAT && value_index(result->as.named.values[0], &answer) && answer == 1);
+    assert(vm_execution_destroy(execution) && !vm.execution && fault_live() == baseline);
+    for (size_t stop = 0; stop < steps; stop++) {
+        execution = vm_execution_create(&vm, entry, NULL, NULL, NULL, &error);
+        assert(execution && !error && vm_execution_advance(execution, stop) == VM_YIELDED);
+        assert(!vm.error && vm_execution_destroy(execution) && !vm.execution);
+        assert(fault_live() == baseline);
+    }
+    free_program(&program); assert(fault_live() == original);
+    printf("typed collection callback cancellation: %zu exact allocation baselines passed\n", steps);
+}
+
 static void typed_worker_allocations(bool generic)
 {
     size_t sites = 0, baseline = fault_live();
@@ -2163,7 +2193,9 @@ static void typed_closure_allocations(void)
 
 int main(int argc, char **argv)
 {
-    if (argc == 3 && (!strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
+    if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
+        !strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") ||
+        !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
         typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
         typed_async_artifact = !strcmp(argv[1], "typed-async-artifact");
         fault_reset(0);
@@ -2174,6 +2206,7 @@ int main(int argc, char **argv)
         assert(fread(typed_artifact, 1, typed_artifact_length, file) == typed_artifact_length); fclose(file);
         if (!strcmp(argv[1], "typed-worker-artifact")) { typed_worker_allocations(false); typed_worker_allocations(true); }
         else sweep("typed saved execution", typed_execution_allocations);
+        if (!strcmp(argv[1], "typed-collection-artifact")) typed_collection_cancellation();
         free(typed_artifact); assert(!fault_live());
         puts("typed saved execution allocation failures: ok");
         return 0;

@@ -14,8 +14,9 @@ Native awaits now carry their own checked Result schemas, allowing owner wrapper
 to handle those results and return another type, including across generic suspension.
 Named non-generic function references now support typed indirect calls and awaits,
 including passage through generic helpers. Captured anonymous functions retain
-values and checked generic environments across returns and suspension. Native
-callback bridges remain part of the broader compiler work.
+values and checked generic environments across returns and suspension. Array.map
+and Array.reduce now lower to checked iterator loops using those callable values.
+Native callback bridges remain part of the broader compiler work.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

@@ -59,6 +59,16 @@ the creating frame ends. Pure-to-ordinary conversion preserves captures and type
 arguments without changing the original alias. Existing capture restrictions apply;
 this checkpoint adds no native callback bridge or State schema support.
 
+Typed Array.map and Array.reduce now lower to iterator loops and checked indirect
+calls, matching the ordinary compiler architecture. Receiver, initial accumulator
+for reduce, and callback expressions are evaluated once in source order, including
+on empty arrays. Checked callback evidence drives element and accumulator
+conversions; reduce retains its checked seed type. Generic and captured pure
+callbacks use the existing frame and ownership rules. This adds no opcode or
+native callback entry point; v9 remains the default output. Empty receivers need
+a resolved element type; bare empty-literal receiver inference remains unsupported
+in this checked-body profile.
+
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
 a typed queue with the exact payload schema. The stamped endpoint retains budgeted

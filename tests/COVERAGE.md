@@ -1,5 +1,13 @@
 # Specification coverage
 
+Typed Array.map/reduce coverage lives in `typed_collection_callbacks.cjs`.
+The source-free fixtures exercise checked callback invocation and conversion,
+empty inputs, evaluation order and nested operations. The native
+`collection-callbacks` mode checks budget-one execution and escaped result lifetime;
+`typed-collection-artifact` combines allocation-failure checks with cancellation
+at every instruction boundary and exact live-allocation baselines. Both modes run
+on selected compiler-produced fixtures through `typed-execution-check`.
+
 The opt-in v10 captured-closure checkpoint adds `typed_closures.cjs` source-free
 execution fixtures for nested and returned captures, enclosing generic and phantom
 arguments, imported dependencies, callable captures, effect weakening, distinct

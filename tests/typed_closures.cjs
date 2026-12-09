@@ -127,7 +127,6 @@ pure main():Bool {true}`, 'worker-source');
   for (const [invalid, diagnostic] of [
     ['pure main():PureFn[Nat] {mut value=1; ():Nat => value}', /cannot capture mutable binding value/],
     ['pure bad(endpoint:WorkerEndpoint):PureFn[WorkerEndpoint] {():WorkerEndpoint => endpoint}', /cannot capture endpoint.*contains a native resource/],
-    ['pure main():[Nat] {[1].map((value:Nat):Nat => value+1)}', /unsupported typed owned operation/],
     ['pure main():PureFn[Str] {():Nat => 1}', /expected PureFn\[Str\]|anonymous function result is Nat, expected Str/],
   ]) {
     const input=path.join(root,'invalid.panack');fs.writeFileSync(input,invalid);

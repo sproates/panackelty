@@ -42,7 +42,6 @@ try {
   for(const source of [
     'pure main():Nat {"a".slice(-1,2).len()}',
     'pure main():[Nat] {[1].append("bad")}',
-    'pure inc(n:Nat):Nat {n+1} pure main():[Nat] {[1].map(@inc)}',
     'pure reverse(n:Nat):Nat {n} pure main():Nat {reverse(1)}'
   ]){fs.writeFileSync(input,source);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed/);}
   const wire=compile('pure main():Answer {Answer("a".reverse().len())}');

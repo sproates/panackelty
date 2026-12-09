@@ -42,4 +42,5 @@ int typed_host_native(const char *name);
 bool typed_host_schema(const VMSchemaOwner *, int, const uint32_t *, size_t, uint32_t);
 bool typed_host_contract(int, VMSchemaHandle *const *, size_t, VMSchemaHandle *);
 VMSchemaStatus typed_host_result(VMSchemaHandle *, const Value *, Value **);
+bool typed_host_resource_result_type(VMSchemaHandle *, VMSchemaHost);
 #endif

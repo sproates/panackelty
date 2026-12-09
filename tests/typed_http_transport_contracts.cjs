@@ -95,7 +95,7 @@ try {
     [{operation: 2, argumentIndex: 0, argumentType: 'stream'}, 'legacy read takes Nat'],
     [{operation: 8, argumentIndex: 0, argumentType: 'nat'}, 'public read takes opaque stream'],
     [{operation: 9, resultType: 'bytes'}, 'close returns Unit'],
-    [{hostTarget: 2}, 'response writer is not a stream'], [{hostTarget: 4}, 'unknown host target'],
+    [{hostTarget: 2}, 'response writer is not a stream'], [{hostTarget: 4}, 'digest context is not a stream'], [{hostTarget: 5}, 'gzip decoder is not a stream'], [{hostTarget: 6}, 'unknown host target'],
     [{hostArgument: true}, 'stream is nullary'], [{hostBinder: 0}, 'stream cannot name binder'],
     [{package: 0}, 'Result package identity'], [{module: 'other.panack'}, 'Result module identity'],
     [{okName: 'Success'}, 'Result variant identity'], [{swapPayloads: true}, 'Result payload slots'],

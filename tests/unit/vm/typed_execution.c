@@ -8,6 +8,7 @@
 #include "typed_native.h"
 #include "typed_filesystem_fixture.h"
 #include "typed_console_process_fixture.h"
+#include "typed_cpu_resources_fixture.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
@@ -1538,6 +1539,119 @@ static void decimal_guard_contracts(void)
     puts("typed decimal guards: exact arithmetic, scales, work/exponent limits, lazy branches and escaped admission passed");
 }
 
+static void cpu_resource_quota(unsigned gzip)
+{
+    TypedCpuFixture f;const char *operation=gzip?"gzip_decoder_create":"sha256_create";
+    assert(typed_cpu_fixture_init(&f,operation,SIZE_MAX));size_t low=vm_schema_budget_used(f.budget),high=low+65536;typed_cpu_fixture_destroy(&f);
+    Value *limit=value_size(1024);assert(limit);
+    while(low+1<high) {
+        size_t quota=low+(high-low)/2;assert(typed_cpu_fixture_init(&f,operation,quota));size_t before=vm_schema_budget_used(f.budget);VM vm={.program=&f.program};
+        Value *result=gzip?gzip_resource_checked(&vm,operation,&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,operation,NULL,f.types[CPU_RESULT_SHA]);
+        if(result){assert(result->schema_type);high=quota;}else {assert(vm.error);low=quota;}
+        release(result);digest_destroy(&vm);gzip_stream_destroy(&vm);assert(vm_schema_budget_used(f.budget)==before);typed_cpu_fixture_destroy(&f);
+    }
+    assert(typed_cpu_fixture_init(&f,operation,high));VM vm={.program=&f.program};size_t before=vm_schema_budget_used(f.budget);
+    Value *reserved=NULL;assert(vm_schema_host_create(f.types[gzip?CPU_GZIP:CPU_SHA],&reserved)==SCHEMA_OK);
+    Value *failed=gzip?gzip_resource_checked(&vm,operation,&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,operation,NULL,f.types[CPU_RESULT_SHA]);
+    assert(!failed&&vm.error);release(reserved);assert(vm_schema_budget_used(f.budget)==before);vm.error=NULL;
+    Value *result=gzip?gzip_resource_checked(&vm,operation,&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,operation,NULL,f.types[CPU_RESULT_SHA]);
+    assert(result&&result->schema_type&&!vm.error);Value *handle=result->as.named.values[0];assert((gzip?handle->as.gzip.slot:handle->as.sha256.slot)==0);
+    release(result);digest_destroy(&vm);gzip_stream_destroy(&vm);assert(vm_schema_budget_used(f.budget)==before);typed_cpu_fixture_destroy(&f);release(limit);
+}
+
+static void cpu_rejected_operand_preserves_resource(unsigned gzip)
+{
+    TypedCpuFixture f;assert(typed_cpu_fixture_init(&f,gzip?"gzip_decoder_decode_async":"sha256_update_async",SIZE_MAX));
+    VM vm={.program=&f.program};Value *limit=value_size(1024);assert(limit);
+    Value *created=gzip?gzip_resource_checked(&vm,"gzip_decoder_create",&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,"sha256_create",NULL,f.types[CPU_RESULT_SHA]);assert(created);
+    Value *args[]={retain(created->as.named.values[0]),value_data(V_BYTES,(const uint8_t *)"",0),value_bool(false)};assert(args[0]&&args[1]&&args[2]);release(created);
+    f.code[1]=(Instruction){.op=OP_CONST,.constant={.tag=2,.boolean=false}};
+    const char *error=NULL;assert(verify(&f.program,&error));
+    VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],args,NULL,NULL,&error);assert(execution);
+    assert(vm_execution_advance(execution,1000)==VM_TRAPPED&&vm.error);vm.error=NULL;
+    Value *result=gzip?gzip_resource_call(&vm,"gzip_decoder_decode",args):digest_resource_call(&vm,"sha256_update",args);
+    assert(result&&!strcmp(result->as.named.name,"Ok")&&!vm.error);release(result);
+    assert(vm_execution_destroy(execution));for(size_t i=0;i<3;i++)release(args[i]);release(limit);typed_cpu_fixture_destroy(&f);
+}
+
+static void cpu_resources_contracts(void)
+{
+    for(unsigned gzip=0;gzip<2;gzip++) {
+        cpu_resource_quota(gzip);cpu_rejected_operand_preserves_resource(gzip);
+        TypedCpuFixture f,foreign;assert(typed_cpu_fixture_init(&f,gzip?"gzip_decoder_create_async":"sha256_create_async",SIZE_MAX));
+        assert(typed_cpu_fixture_init(&foreign,gzip?"gzip_decoder_create_async":"sha256_create_async",SIZE_MAX));
+        VM vm={.program=&f.program};Value *limit=value_size(1024);assert(limit);
+        Value *created=gzip?gzip_resource_checked(&vm,"gzip_decoder_create",&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,"sha256_create",NULL,f.types[CPU_RESULT_SHA]);
+        assert(created&&created->schema_type&&!vm.error);Value *handle=retain(created->as.named.values[0]);release(created);
+        assert(handle->schema_type&&handle->key_forbidden&&value_capture_check(&handle,1)==CAPTURE_REJECTED);
+        for(size_t i=CPU_ARRAY_SHA;i<=CPU_OPTION_GZIP;i++)assert(!vm_schema_snapshot_eligible(f.types[i]));
+        assert(!vm_schema_snapshot_eligible(f.types[gzip?CPU_GZIP:CPU_SHA]));
+        Value *set=value_sequence(V_SET,NULL,0),*keys[]={set,handle};assert(set&&!builtin_call(&vm,"set_add",keys)&&vm.error);release(set);vm.error=NULL;
+        VM foreign_vm=vm;foreign_vm.program=&foreign.program;
+        Value *result=gzip?gzip_resource_call(&foreign_vm,"gzip_decoder_close",&handle):digest_resource_call(&foreign_vm,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);
+        VM separate={.program=&f.program};result=gzip?gzip_resource_call(&separate,"gzip_decoder_close",&handle):digest_resource_call(&separate,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);
+        Program legacy_program={0};VM legacy=vm;legacy.program=&legacy_program;
+        result=gzip?gzip_resource_call(&legacy,"gzip_decoder_close",&handle):digest_resource_call(&legacy,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);
+        Value *number=value_size(1);assert(number);result=gzip?gzip_stream_call(&vm,"gzip_close",&number):digest_call(&vm,"digest_close",&number);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);release(number);
+        VMSchemaHandle *stamp=handle->schema_type;handle->schema_type=NULL;
+        result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);handle->schema_type=stamp;
+        VMSchemaHandle *foreign_stamp=foreign.types[gzip?CPU_GZIP:CPU_SHA];assert(vm_schema_handle_retain(foreign_stamp));
+        handle->schema_type=foreign_stamp;bool foreign_matches=false;
+        assert(vm_schema_runtime_check(foreign_stamp,handle,&foreign_matches)==SCHEMA_OK&&!foreign_matches);
+        result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);handle->schema_type=stamp;vm_schema_handle_release(foreign_stamp);
+
+        result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Ok"));release(result);
+        bool matches=false;assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);
+        result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);
+        digest_destroy(&vm);gzip_stream_destroy(&vm);vm_schema_budget_close(f.budget);typed_cpu_fixture_destroy(&f);typed_cpu_fixture_destroy(&foreign);
+        assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);release(handle);release(limit);
+        assert(typed_cpu_fixture_init(&f,gzip?"gzip_decoder_create_async":"sha256_create_async",SIZE_MAX));vm=(VM){.program=&f.program};limit=value_size(1024);assert(limit);const char *error=NULL;
+        VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],gzip?&limit:NULL,NULL,NULL,&error);assert(execution);
+        assert(vm_execution_advance(execution,1000)==VM_YIELDED);assert(gzip?vm.gzip_streams!=NULL:vm.digests!=NULL);
+        assert(vm_execution_destroy(execution)&&!vm.digests&&!vm.gzip_streams);release(limit);typed_cpu_fixture_destroy(&f);
+    }
+    puts("typed CPU resources: owner isolation, expired stamps, payload exclusions and async cancellation passed");
+}
+
+static void cpu_resources_source(Program *program)
+{
+    Function *entry=program_function(program,"entry");
+    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++) {
+        const char *name=program->functions[i].name;size_t n=strlen(name);
+        if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}
+    }
+    assert(entry);VM vm={.program=program};Value *result=NULL;const char *error=NULL;size_t observed[2]={0};
+    if(!entry->is_async)result=execute(&vm,entry,NULL);
+    else {
+        VMExecution *execution=vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error);assert(execution);VMExecutionStatus state=VM_YIELDED;
+        for(size_t i=1;i<1000000&&state==VM_YIELDED;i++) {
+            state=vm_execution_advance(execution,1);
+            if(vm.digests&&!observed[0])observed[0]=i;
+            if(vm.gzip_streams&&!observed[1])observed[1]=i;
+        }
+        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));
+        assert(vm_execution_destroy(execution));assert(!vm.digests&&!vm.gzip_streams);
+    }
+    if(vm.error)fprintf(stderr,"typed CPU resources: %s\n",vm.error);
+    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type));
+    Value *expected=value_size(7);assert(expected);
+    if(value_equal(result->as.named.values[0],expected)!=VALUE_EQUAL){size_t actual=0;value_index(result->as.named.values[0],&actual);fprintf(stderr,"CPU source returned %zu\n",actual);}
+    assert(value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);release(expected);release(result);
+    if(entry->is_async)for(size_t stage=0;stage<2;stage++) {
+        assert(observed[stage]);vm=(VM){.program=program};VMExecution *execution=vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error);assert(execution);
+        for(size_t i=0;i<observed[stage];i++)assert(vm_execution_advance(execution,1)==VM_YIELDED);
+        assert(stage?vm.gzip_streams!=NULL:vm.digests!=NULL);assert(vm_execution_destroy(execution));assert(!vm.digests&&!vm.gzip_streams);
+    }
+    puts("CPU resource source: exact results, bounded async yields and observed resource cancellation passed");
+}
 static void arithmetic_guard_contracts(void)
 {
     TypedArithmeticGuardFixture f; assert(typed_arithmetic_guard_fixture_init(&f));
@@ -2290,6 +2404,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "console-process-contracts")) { console_process_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "cpu-resources-contracts")) { cpu_resources_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "decimal-guard-contracts")) { decimal_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
@@ -2341,6 +2456,9 @@ int main(int argc, char **argv)
         assert(program.typed_version!=10&&!program.verified_typed);console_process_source(&program,argv[0]);free_program(&program);free(bytes);return 0;
     }
 #endif
+    if(argc==3&&(!strcmp(argv[2],"legacy-cpu-resources-sync")||!strcmp(argv[2],"legacy-cpu-resources-async"))){
+        assert(program.typed_version!=10&&!program.verified_typed);cpu_resources_source(&program);free_program(&program);free(bytes);return 0;
+    }
     assert(program.verified_typed);
     if (argc == 3) {
         if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time") || !strcmp(argv[2], "core-path")) {
@@ -2444,6 +2562,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-cpu-resources-sync") || !strcmp(argv[2], "typed-cpu-resources-async")) { cpu_resources_source(&program); }
         else if (!strcmp(argv[2], "typed-console-process-sync") || !strcmp(argv[2], "typed-console-process-async")) { console_process_source(&program,argv[0]); }
         else if (!strcmp(argv[2], "typed-filesystem-sync") || !strcmp(argv[2], "typed-filesystem-async")) { filesystem_source(&program); }
         else if (!strcmp(argv[2], "typed-http-transport-sync") || !strcmp(argv[2], "typed-http-transport-async")) { http_transport_source(&program, false); }

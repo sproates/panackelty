@@ -61,6 +61,14 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed CPU-resource coverage combines `typed_cpu_resources.cjs` source parity,
+independent `typed_cpu_resources_contracts.cjs` metadata vectors and native
+ownership/failure tests. Contracts cover all fourteen resource operations,
+opaque family separation, canonical GzipChunk fields and effect restrictions.
+Source cases compare ordinary/async v9 and v10 execution, public error conversion
+and one-shot SHA-256. Native tests cover stale and foreign aliases, failed
+publication, lost acknowledgements and allocation cleanup.
+
 Typed console/process coverage combines `typed_console_process.cjs` source
 execution, independent `typed_console_process_contracts.cjs` metadata vectors
 and the native `console-process-contracts` harness. The wire suite checks all

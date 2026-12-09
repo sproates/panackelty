@@ -86,6 +86,14 @@ input until checked result publication; process results retain the canonical
 legacy native record before public conversion to termination and error types.
 Existing capability, cancellation and blocking-operation restrictions remain.
 
+Modern SHA-256 contexts and gzip decoders now retain opaque type and invocation
+identity through ordinary and async calls. Failed result publication closes a new
+resource or invalidates a dispatched mutation whose acknowledgement was lost.
+Closed aliases retain their type identity without regaining access to the resource.
+The bounded one-shot SHA-256 hash uses the existing pure native path. Legacy
+numeric digest/gzip handles and staged filesystem operations remain unsupported
+by the typed writer.
+
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
 frame boundary; ordinary text and unstamped or foreign closures cannot grant call

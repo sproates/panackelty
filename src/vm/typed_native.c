@@ -526,8 +526,8 @@ bool typed_http_stream_result_type(VMSchemaHandle *type,bool modern)
     return tcp_result(t)&&(modern?http_host(tcp_child(t,0),SCHEMA_HTTP_STREAM):tcp_core(tcp_child(t,0),SCHEMA_NAT));
 }
 
-/* Fixed filesystem bridges carry no host-resource authority. Their only nominal
- * values are fresh backend records/enums, reconstructed after full validation. */
+/* Fixed host bridges validate fresh backend records/enums. Opaque resource
+ * creators publish checked results through their backing owner contracts. */
 int typed_host_native(const char *name)
 {
     static const char *const names[] = {
@@ -539,19 +539,23 @@ int typed_host_native(const char *name)
         "fs_remove_directory", "fs_remove_directory_async", "fs_create_directory", "fs_create_directory_async",
         "fs_temp_directory", "fs_temp_directory_async", "fs_temp_file", "fs_temp_file_async",
         "console_input", "console_input_async", "console_output", "console_output_async",
-        "process_run", "process_run_async", "process_run_isolated", "process_run_isolated_async"};
-    if (name) for (int i = 0; i < 38; i++) if (!strcmp(name, names[i])) return i;
+        "process_run", "process_run_async", "process_run_isolated", "process_run_isolated_async",
+        "sha256_create", "sha256_create_async", "sha256_update", "sha256_update_async",
+        "sha256_finish", "sha256_finish_async", "sha256_close", "sha256_close_async",
+        "gzip_decoder_create", "gzip_decoder_create_async", "gzip_decoder_decode", "gzip_decoder_decode_async",
+        "gzip_decoder_close", "gzip_decoder_close_async"};
+    if (name) for (int i = 0; i < 52; i++) if (!strcmp(name, names[i])) return i;
     return -1;
 }
 
 static bool host_record(TcpType type, unsigned shape)
 {
-    static const char *const names[] = {"HostError", "FilesystemRootIdentity", "FilesystemRootRead", "FileMetadata", "FileKind", "ProcessOutput"};
-    static const char *const modules[] = {"host.panack", "package_filesystem.panack", "package_filesystem.panack", "filesystem.panack", "filesystem.panack", "process/legacy.panack"};
-    static const char *const fields[][4] = {{"operation", "code", "native_code"}, {"device", "inode"}, {"identity", "contents"}, {"kind", "size"}, {NULL}, {"exit_code", "signal", "stdout", "stderr"}};
+    static const char *const names[] = {"HostError", "FilesystemRootIdentity", "FilesystemRootRead", "FileMetadata", "FileKind", "ProcessOutput", "GzipChunk"};
+    static const char *const modules[] = {"host.panack", "package_filesystem.panack", "package_filesystem.panack", "filesystem.panack", "filesystem.panack", "process/legacy.panack", "gzip.panack"};
+    static const char *const fields[][4] = {{"operation", "code", "native_code"}, {"device", "inode"}, {"identity", "contents"}, {"kind", "size"}, {NULL}, {"exit_code", "signal", "stdout", "stderr"}, {"consumed", "data", "finished"}};
     const VMSchemaRecord *record = vm_schema_record(type.owner, tcp_target(type));
     uint32_t arity;
-    if (shape > 5 || tcp_kind(type) != SCHEMA_NOMINAL || tcp_arity(type) || !record ||
+    if (shape > 6 || tcp_kind(type) != SCHEMA_NOMINAL || tcp_arity(type) || !record ||
         record->package != SCHEMA_TOOLCHAIN || strcmp(record->package_name, "") || strcmp(record->package_version, "") ||
         strcmp(record->module, modules[shape]) || strcmp(record->name, names[shape]) ||
         !vm_schema_binder(type.owner, record->binder, &arity) || arity || vm_schema_guard(type.owner, tcp_target(type))) return false;
@@ -565,26 +569,36 @@ static bool host_record(TcpType type, unsigned shape)
         }
         return true;
     }
-    if (group || record->field_count != (shape == 5 ? 4u : shape ? 2u : 3u)) return false;
+    if (group || record->field_count != (shape == 5 ? 4u : shape == 6 || !shape ? 3u : 2u)) return false;
     for (size_t i = 0; i < record->field_count; i++) {
         const VMSchemaField *field = vm_schema_field(type.owner, record->field_start + i);
         if (!field || strcmp(field->name, fields[shape][i])) return false;
         TcpType child = {type.owner, NULL, field->type};
         if ((shape == 2 || shape == 3) && i == 0) {
             if (!host_record(child, shape == 2 ? 1 : 4)) return false;
-        } else if (!tcp_core(child, shape == 0 && i < 2 ? SCHEMA_STR : shape == 2 || (shape == 5 && i >= 2) ? SCHEMA_BYTES : SCHEMA_NAT)) return false;
+        } else if (!tcp_core(child, shape == 6 && i == 2 ? SCHEMA_BOOL : shape == 0 && i < 2 ? SCHEMA_STR : shape == 2 || (shape == 5 && i >= 2) || (shape == 6 && i == 1) ? SCHEMA_BYTES : SCHEMA_NAT)) return false;
     }
     return true;
 }
 static bool host_signature(int operation, TcpType *arguments, size_t count, TcpType result)
 {
-    static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7};
+    static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1};
     static const char *const variants[] = {"Ok", "Error"};
-    if (operation < 0 || operation >= 38 || count != arities[operation / 2] ||
+    if (operation < 0 || operation >= 52 || count != arities[operation / 2] ||
         tcp_kind(result) != SCHEMA_NOMINAL || tcp_arity(result) != 2 ||
         !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
         !host_record(tcp_child(result, 1), 0)) return false;
     unsigned op = (unsigned)operation / 2;
+    if(op>=19) {
+        for(size_t i=0;i<count;i++)if(arguments[i].owner!=result.owner)return false;
+        TcpType success=tcp_child(result,0);
+        if(op==19)return http_host(success,SCHEMA_SHA256_CONTEXT);
+        if(op==23)return tcp_core(arguments[0],SCHEMA_NAT)&&http_host(success,SCHEMA_GZIP_DECODER);
+        if(!http_host(arguments[0],op<23?SCHEMA_SHA256_CONTEXT:SCHEMA_GZIP_DECODER))return false;
+        if(op==20)return tcp_core(arguments[1],SCHEMA_BYTES)&&tcp_core(success,SCHEMA_UNIT);
+        if(op==24)return tcp_core(arguments[1],SCHEMA_BYTES)&&tcp_core(arguments[2],SCHEMA_BOOL)&&host_record(success,6);
+        return tcp_core(success,op==21?SCHEMA_BYTES:SCHEMA_UNIT);
+    }
     if (op >= 15) {
         for (size_t i = 0; i < count; i++) {
             if (arguments[i].owner != result.owner) return false;
@@ -689,8 +703,25 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
     if (!tcp_core(payload, SCHEMA_BYTES) && !tcp_core(payload, SCHEMA_UNIT) &&
         !tcp_core(payload, SCHEMA_BOOL) && !tcp_core(payload, SCHEMA_PATH) &&
         !host_record(payload, 1) && !host_record(payload, 2) && !host_record(payload, 3) &&
-        !host_record(payload, 5) && !http_option(payload, SCHEMA_BYTES) &&
+        !host_record(payload, 5) && !host_record(payload, 6) && !http_option(payload, SCHEMA_BYTES) &&
+        !http_host(payload, SCHEMA_SHA256_CONTEXT) && !http_host(payload, SCHEMA_GZIP_DECODER) &&
         !(tcp_kind(payload) == SCHEMA_COLLECTION && tcp_target(payload) == SCHEMA_ARRAY &&
           tcp_arity(payload) == 1 && tcp_core(tcp_child(payload, 0), SCHEMA_PATH))) return SCHEMA_INVALID;
+    if(native&&native->schema_type&&(http_host(payload,SCHEMA_SHA256_CONTEXT)||http_host(payload,SCHEMA_GZIP_DECODER))) {
+        /* Resource creators alone atomically stamp before publishing their slot. */
+        bool matches=false;VMSchemaStatus status=vm_schema_runtime_check(type,native,&matches);
+        if(status==SCHEMA_OK&&matches)*out=retain((Value *)native);
+        return status==SCHEMA_OK&&!matches?SCHEMA_INVALID:status;
+    }
     return host_fresh_value(type, native, out, 0);
+}
+
+bool typed_host_resource_result_type(VMSchemaHandle *type,VMSchemaHost resource)
+{
+    if(!type||(resource!=SCHEMA_SHA256_CONTEXT&&resource!=SCHEMA_GZIP_DECODER))return false;
+    TcpType result={vm_schema_handle_owner(type),type,UINT32_MAX};
+    static const char *const variants[]={"Ok","Error"};
+    return tcp_kind(result)==SCHEMA_NOMINAL&&tcp_arity(result)==2&&
+        enum_contract(result.owner,tcp_target(result),"Result",2,variants,2,false,true)&&
+        host_record(tcp_child(result,1),0)&&http_host(tcp_child(result,0),resource);
 }

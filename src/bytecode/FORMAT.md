@@ -440,6 +440,30 @@ exit_code:Nat, signal:Nat, stdout:Bytes and stderr:Bytes, in that order. The
 modern public ProcessOutput and termination/error conversions remain source
 wrappers; they cannot substitute for the native record contract.
 
+Fourteen modern resource operations extend the host table to 52 entries. Each
+name below also has an `_async` form:
+
+| Operation | Arguments | Success type |
+| --- | --- | --- |
+| `sha256_create` | none | Sha256Context |
+| `sha256_update` | Sha256Context, Bytes | Unit |
+| `sha256_finish` | Sha256Context | Bytes |
+| `sha256_close` | Sha256Context | Unit |
+| `gzip_decoder_create` | Nat output limit | GzipDecoder |
+| `gzip_decoder_decode` | GzipDecoder, Bytes, Bool finish | GzipChunk |
+| `gzip_decoder_close` | GzipDecoder | Unit |
+
+GzipChunk is the canonical `gzip.panack` record with consumed:Nat, data:Bytes and
+finished:Bool in that order. Resources retain backing contracts and invocation
+ownership; a stamp cannot grant access to a foreign or closed resource. Creation
+constructs its checked result before publishing the slot. Failed stack publication
+closes the newly created resource. A dispatched update/decode whose checked
+acknowledgement cannot be published invalidates the resource; this preserves the
+existing lost-acknowledgement rule rather than rolling back a mutation. Rejection
+before dispatch does not invalidate a resource. Async operations perform one
+bounded CPU step and retain their existing scheduler yield. Legacy numeric
+digest/gzip operations remain outside this bridge.
+
 All results are canonical `Result[Success,HostError]`. Ordinary names require an
 ordinary caller; `_async` names require an async caller. Legacy CALL/AWAIT_CALL
 cannot bypass these contracts. All schema expressions must be valid in the
@@ -488,9 +512,10 @@ maps successful completion to Unit. Known fresh native Option/Result wrappers
 receive canonical stamps. Invoked route handlers return through checked frames,
 without reinterpreting their already checked results as fresh native values.
 
-Schema tag 8 is an invariant HTTP host contract: target 0 is
+Schema tag 8 is an invariant host contract: target 0 is
 HttpServerState[T,H], target 1 is HttpConnectionState[R,W], target 2 is
-HttpResponseState, and target 3 is HttpStream. The last two have no arguments.
+HttpResponseState, target 3 is HttpStream, target 4 is Sha256Context and target 5
+is GzipDecoder. Targets 2–5 have no arguments.
 Hosts cannot name a binder themselves;
 their arguments follow the existing predecessor, scope and depth rules. Host
 contracts are excluded from structural-only checks and transferable snapshots,
@@ -873,17 +898,17 @@ typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. AWAIT_VALUE supports checked
 named async references and captured async closures. Asynchronous State creation,
 read and update use the paths described above. TCP, HTTP and the stateless
-filesystem, console and process natives use their explicit contract bridges; other async natives
-remain unsupported.
+filesystem, console, process, SHA-256 and gzip natives use their explicit contract
+bridges; other async natives remain unsupported.
 
-The pure native CALL allowlist contains these 40 callback-free operations:
+The pure native CALL allowlist contains these 41 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
 `append`, `concat`, `len`, `slice`, `reverse`, `starts_with`,
 `starts_with_at`, `is_digit`, `is_letter`, `is_whitespace`, `nat_from_str`,
 `utf8_encode`, `byte_append`, `byte_get`, `byte_len`, `bytes_concat`,
 `utf8_decode`, `quotient`, `nat`, `dec`, `duration_ticks`, `instant_add`,
 `instant_difference`, `instant_before`, `http_bytes_slice`, `duration_nanoseconds`,
-`path_native_bytes`, `path_display`, `path_absolute`, `path_directory`, `bytes`, `$unit` and `path_current`.
+`path_native_bytes`, `path_display`, `path_absolute`, `path_directory`, `bytes`, `$unit`, `path_current` and `sha256_hash`.
 Common verification checks exact
 arity and effect. Neither typed call opcode can target a native operation. These operations
 produce scalar/structural values or retain stored children; none creates nominal

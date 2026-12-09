@@ -262,7 +262,7 @@ static bool typed_native_builtin(const char *name)
         "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
         "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
         "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
-        "quotient", "nat", "dec", "duration_ticks",
+        "quotient", "nat", "dec", "duration_ticks", "sha256_hash",
         "instant_add", "instant_difference", "instant_before",
         "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
         "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"

@@ -244,7 +244,7 @@ pure typed_native_names(): [Str] {
     "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
     "quotient", "nat", "dec", "duration_ticks",
     "instant_add", "instant_difference", "instant_before",
-    "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+    "sha256_hash", "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
     "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_worker_name(name: Str): Bool {
@@ -259,7 +259,9 @@ pure typed_host_stems(): [Str] {
   ["fs_read_chunk", "fs_atomic_write", "fs_read_link", "fs_root_identity", "fs_read_beneath",
     "fs_directories_overlap", "fs_metadata", "fs_read", "fs_write", "fs_list", "fs_remove_file",
     "fs_remove_directory", "fs_create_directory", "fs_temp_directory", "fs_temp_file",
-    "console_input", "console_output", "process_run", "process_run_isolated"]
+    "console_input", "console_output", "process_run", "process_run_isolated",
+    "sha256_create", "sha256_update", "sha256_finish", "sha256_close",
+    "gzip_decoder_create", "gzip_decoder_decode", "gzip_decoder_close"]
 }
 pure typed_host_async(name: Str): Bool {
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }
@@ -284,8 +286,9 @@ pure typed_http_name(name: Str): Bool {
     name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" ||
     name == "http_connection_admit" || name == "http_body" || name == "http_body_size" || name == "http_body_append"
 }
-pure typed_http_type(name: Str): Bool {
-  name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "HttpStream"
+pure typed_host_type(name: Str): Bool {
+  name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "HttpStream" ||
+    name == "Sha256Context" || name == "GzipDecoder"
 }
 pure typed_state_async(name: Str): Bool {
   name == "state_create_async" || name == "state_read_async" || name == "state_update_async"
@@ -302,7 +305,7 @@ pure typed_native_name(name: Str): Bool {
   false
 }
 pure typed_scalar_helper(name: Str): Bool {
-  name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+  name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
     name == "path_native_bytes" || name == "path_display" ||
     name == "path_absolute" || name == "path_directory" ||
     name == "bytes" || name == "$unit" || name == "path_current"
@@ -369,10 +372,10 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       } else if name == "State" {
         if type.arguments.len() != 1 { return Error("typed State arity") }
         kind = 6
-      } else if typed_http_type(name) {
+      } else if typed_host_type(name) {
         kind = 8
-        target = if name == "HttpServerState" { 0 } else if name == "HttpConnectionState" { 1 } else if name == "HttpResponseState" { 2 } else { 3 }
-        if type.arguments.len() != (if target >= 2 { 0 } else { 2 }) { return Error("typed HTTP host arity") }
+        target = if name == "HttpServerState" { 0 } else if name == "HttpConnectionState" { 1 } else if name == "HttpResponseState" { 2 } else if name == "HttpStream" { 3 } else if name == "Sha256Context" { 4 } else { 5 }
+        if type.arguments.len() != (if target >= 2 { 0 } else { 2 }) { return Error("typed host arity") }
       } else if name == "Array" || name == "Map" || name == "Set" {
         kind = 3
         target = if name == "Array" { 0 } else if name == "Map" { 1 } else { 2 }
@@ -488,7 +491,7 @@ pure state_conversion(context: Context, actual: SignatureType, expected: Signatu
       return actual.arguments == expected.arguments && (actual.identity == expected.identity ||
         (effect == SignaturePure() && expected.identity == SignatureCallable(SignatureOrdinary())))
     },
-    SignatureCore(n) => { if typed_http_type(n) { return false } }, SignatureNominal(i) => {}, SignatureParameter(o,i) => {}, SignatureHole(o,p,i) => {}
+    SignatureCore(n) => { if typed_host_type(n) { return false } }, SignatureNominal(i) => {}, SignatureParameter(o,i) => {}, SignatureHole(o,p,i) => {}
   }
   if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return true }
   for index in 0..actual.arguments.len() {

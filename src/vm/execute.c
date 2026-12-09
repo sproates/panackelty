@@ -886,8 +886,8 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_CPU_RESOURCE_ASYNC) {
         Value *result = !strncmp(entry->name, "sha256_", 7)
-            ? digest_resource_call(vm, entry->name, arguments)
-            : gzip_resource_call(vm, entry->name, arguments);
+            ? digest_resource_checked(vm, entry->name, arguments, await_result)
+            : gzip_resource_checked(vm, entry->name, arguments, await_result);
         execution->yield_requested = true;
         return result;
     }
@@ -1099,6 +1099,8 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         return NULL;
     }
     if (!execution->embedded || entry->pure || builtin_is_local_state(entry)) {
+        int cpu=await_result?typed_host_native(entry->name):-1;
+        if(await_result&&cpu>=38&&cpu<52)return cpu<46?digest_resource_checked(vm,entry->name,arguments,await_result):gzip_resource_checked(vm,entry->name,arguments,await_result);
         return entry->call(vm, entry->name, arguments);
     }
     if (entry->dispatch == BUILTIN_RUN_BYTECODE || entry->dispatch == BUILTIN_RUN_BYTECODE_ARGS) {
@@ -1656,6 +1658,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 : (built ? NULL : program_function(vm->program, instruction->name));
             Value *temporary_result = NULL;
             VMConsoleRead *synchronous_input = NULL;
+            Value *cpu_resource = NULL;
             if ((instruction->op == OP_TYPED_HOST_CALL && (!built || typed_host_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_HTTP_CALL && (!built || typed_http_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_TCP_AWAIT && (!built || typed_tcp_native(instruction->name) < 0)) ||
@@ -1675,7 +1678,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     ? vm_schema_call_resolve(frame->schema_call, instruction->target, &await_result) : SCHEMA_OK;
                 if (result_status == SCHEMA_OK && (instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_HOST_CALL)) {
                     VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
-                    if (instruction->count != instruction->arity || !instruction->type_arguments || execution->tcp_result)
+                    if (instruction->count != instruction->arity || (instruction->count && !instruction->type_arguments) || execution->tcp_result)
                         result_status = SCHEMA_INVALID;
                     for (size_t i = 0; result_status == SCHEMA_OK && i < instruction->arity; i++)
                         result_status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &types[i]);
@@ -1713,6 +1716,11 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     v = execution_builtin(execution, built, args, &called_function, await_result);
                 else vm->error = result_status == SCHEMA_NO_MEMORY
                     ? "native VM out of memory" : "VM trap: invalid typed native await result";
+                if(v&&instruction->op==OP_TYPED_HOST_CALL&&v->kind==V_VARIANT&&v->as.named.count==1&&!strcmp(v->as.named.name,"Ok")) {
+                    int cpu=typed_host_native(instruction->name);
+                    if(cpu==38||cpu==39||cpu==46||cpu==47)cpu_resource=retain(v->as.named.values[0]);
+                    else if(cpu==40||cpu==41||cpu==48||cpu==49)cpu_resource=retain(args[0]);
+                }
                 if (v && instruction->op == OP_TYPED_HOST_CALL &&
                     (typed_host_native(instruction->name) == 26 || typed_host_native(instruction->name) == 28)) temporary_result = retain(v);
                 if ((instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_HOST_CALL) && execution->status != VM_WAITING) {
@@ -1762,8 +1770,11 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 host_temporary_discard(instruction->name, temporary_result);
                 release(temporary_result);
                 console_read_destroy(synchronous_input);
+                digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);release(cpu_resource);
                 goto oom;
             }
+            if(vm->error){digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);}
+            release(cpu_resource);
             if (synchronous_input) {
                 if (!vm->error) console_read_accept(synchronous_input);
                 console_read_destroy(synchronous_input);

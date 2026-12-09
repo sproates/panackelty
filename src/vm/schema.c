@@ -1,5 +1,7 @@
 #include "schema.h"
 #include "http_state.h"
+#include "digest.h"
+#include "gzip_stream.h"
 
 #include "utf8.h"
 #include "value.h"
@@ -10,6 +12,18 @@
 #include <stdalign.h>
 #include <stdlib.h>
 #include <string.h>
+
+static ValueKind host_value_kind(uint32_t target)
+{
+    static const ValueKind kinds[]={V_HTTP_STATE,V_HTTP_CONNECTION,V_HTTP_WRITER,V_HTTP_STREAM,V_SHA256_CONTEXT,V_GZIP_DECODER};
+    return target<=SCHEMA_GZIP_DECODER?kinds[target]:V_UNIT;
+}
+static VMSchemaHandle *host_value_contract(const Value *value)
+{
+    if(value&&value->kind==V_SHA256_CONTEXT)return digest_value_contract(value);
+    if(value&&value->kind==V_GZIP_DECODER)return gzip_value_contract(value);
+    return http_value_contract(value);
+}
 
 typedef struct {
     const VMSchemaHandle *left, *right;
@@ -229,7 +243,7 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
                 if (type->target > SCHEMA_ASYNC || !type->argument_count ||
                     type->argument_count > VM_SCHEMA_MAX_ARITY + 1) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_HOST) {
-                if (type->target > SCHEMA_HTTP_STREAM || type->argument_count != (type->target >= SCHEMA_HTTP_RESPONSE ? 0u : 2u)) return SCHEMA_INVALID;
+                if (type->target > SCHEMA_GZIP_DECODER || type->argument_count != (type->target >= SCHEMA_HTTP_RESPONSE ? 0u : 2u)) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE) {
                 if (type->target || type->argument_count != 1) return SCHEMA_INVALID;
             } else if (type->target > SCHEMA_SET ||
@@ -1274,14 +1288,14 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
             }
             if (expected->kind == SCHEMA_NOMINAL || expected->kind == SCHEMA_ENDPOINT ||
                 expected->kind == SCHEMA_CALLABLE || expected->kind == SCHEMA_STATE || expected->kind == SCHEMA_HOST) {
-                ValueKind kind = expected->kind == SCHEMA_HOST ? (expected->target == SCHEMA_HTTP_SERVER ? V_HTTP_STATE : expected->target == SCHEMA_HTTP_CONNECTION ? V_HTTP_CONNECTION : expected->target == SCHEMA_HTTP_STREAM ? V_HTTP_STREAM : V_HTTP_WRITER) :
+                ValueKind kind = expected->kind == SCHEMA_HOST ? host_value_kind(expected->target) :
                     expected->kind == SCHEMA_STATE ? V_STATE :
                     expected->kind == SCHEMA_CALLABLE ? V_CLOSURE :
                     expected->kind == SCHEMA_ENDPOINT ? V_WORKER_ENDPOINT :
                     vm_schema_enum(expected->owner, expected->target) ? V_VARIANT : V_RECORD;
                 if (actual->kind != kind || !actual->schema_type ||
                     (kind == V_CLOSURE && actual->as.named.count && !actual->as.named.schema_call)) return SCHEMA_OK;
-                if (expected->kind == SCHEMA_HOST && http_value_contract(actual) != actual->schema_type) return SCHEMA_OK;
+                if (expected->kind == SCHEMA_HOST && host_value_contract(actual) != actual->schema_type) return SCHEMA_OK;
                 bool equal = false;
                 VMSchemaStatus status = handle_equal_work(expected, actual->schema_type, &equal,
                                                           work, VM_SCHEMA_MAX_VALUE_WORK);
@@ -1382,11 +1396,11 @@ VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Va
         return SCHEMA_OK;
     }
     if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST) {
-        ValueKind kind = type->kind == SCHEMA_HOST ? (type->target == SCHEMA_HTTP_SERVER ? V_HTTP_STATE : type->target == SCHEMA_HTTP_CONNECTION ? V_HTTP_CONNECTION : type->target == SCHEMA_HTTP_STREAM ? V_HTTP_STREAM : V_HTTP_WRITER) :
+        ValueKind kind = type->kind == SCHEMA_HOST ? host_value_kind(type->target) :
             type->kind == SCHEMA_STATE ? V_STATE :
             type->kind == SCHEMA_CALLABLE ? V_CLOSURE : V_WORKER_ENDPOINT;
         if (value->kind != kind || !value->schema_type || (kind == V_CLOSURE && value->as.named.count && !value->as.named.schema_call)) return SCHEMA_OK;
-        if (type->kind == SCHEMA_HOST && http_value_contract(value) != value->schema_type) return SCHEMA_OK;
+        if (type->kind == SCHEMA_HOST && host_value_contract(value) != value->schema_type) return SCHEMA_OK;
         return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
     }
     if (type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
@@ -1825,12 +1839,11 @@ VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out)
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
-    if (!type || type->kind != SCHEMA_HOST || type->target > SCHEMA_HTTP_STREAM) return SCHEMA_INVALID;
+    if (!type || type->kind != SCHEMA_HOST || type->target > SCHEMA_GZIP_DECODER) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
     if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
-    Value *value = value_new(type->target == SCHEMA_HTTP_SERVER ? V_HTTP_STATE :
-        type->target == SCHEMA_HTTP_CONNECTION ? V_HTTP_CONNECTION : type->target == SCHEMA_HTTP_STREAM ? V_HTTP_STREAM : V_HTTP_WRITER);
+    Value *value = value_new(host_value_kind(type->target));
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
     budget->used += sizeof(Value); value->schema_type = type;
     value->key_forbidden = true;

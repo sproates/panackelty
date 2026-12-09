@@ -33,7 +33,9 @@ bounded workspace and lazy evaluation rules. The 30 stateless filesystem natives
 now preserve typed arguments and canonical results across ordinary and async calls.
 Existing record parameter destructuring also uses checked emission. Eight console
 and process operations now retain checked host results, including input acceptance
-after checked publication. The broader compiler transition remains pending.
+after checked publication. Modern SHA-256 and gzip resources now preserve checked
+opaque ownership and lost-acknowledgement cleanup; the one-shot hash remains pure.
+The broader compiler transition remains pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

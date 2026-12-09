@@ -1,6 +1,7 @@
 #include "typed_tcp_fixture.h"
 #include "typed_filesystem_fixture.h"
 #include "typed_console_process_fixture.h"
+#include "typed_cpu_resources_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2325,6 +2326,67 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static unsigned cpu_fault_mode;
+static void typed_cpu_resource_allocations(void)
+{
+    bool ordinary=cpu_fault_mode>=4,gzip=cpu_fault_mode%4>=2,mutation=cpu_fault_mode%2;TypedCpuFixture f;
+    const char *operation=gzip?(mutation?"gzip_decoder_decode_async":"gzip_decoder_create_async"):(mutation?"sha256_update_async":"sha256_create_async");
+    VM vm={0};Value *limit=NULL,*created=NULL,*ordinary_result=NULL,*args[3]={0};VMExecution *execution=NULL;
+    if(ordinary)operation=gzip?(mutation?"gzip_decoder_decode":"gzip_decoder_create"):(mutation?"sha256_update":"sha256_create");
+    if(!typed_cpu_fixture_init(&f,operation,SIZE_MAX)){assert(fault_triggered());goto done;}
+    vm.program=&f.program;limit=value_size(1024);if(!limit){assert(fault_triggered());goto done;}
+    if(mutation) {
+        created=gzip?gzip_resource_checked(&vm,"gzip_decoder_create",&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,"sha256_create",NULL,f.types[CPU_RESULT_SHA]);
+        if(!created||strcmp(created->as.named.name,"Ok")){assert(fault_triggered());goto done;}
+        args[0]=retain(created->as.named.values[0]);
+        static const uint8_t compressed[]={31,139,8,0,0,0,0,0,0,3,203,72,205,201,201,7,0,134,166,16,54,5,0,0,0};
+        args[1]=value_data(V_BYTES,gzip?compressed:(const uint8_t *)"abc",gzip?sizeof(compressed):3);
+        if(gzip)args[2]=value_bool(true);
+        if(!args[1]||(gzip&&!args[2])){assert(fault_triggered());goto done;}
+    } else if(gzip)args[0]=retain(limit);
+    const char *error=NULL;VMExecutionStatus state;
+    if(ordinary){ordinary_result=execute(&vm,&f.functions[1],args);state=ordinary_result?VM_COMPLETED:VM_TRAPPED;}
+    else {
+        execution=vm_execution_create_async(&vm,&f.functions[1],args,NULL,NULL,&error);
+        if(!execution){assert(fault_triggered());goto done;}
+        state=vm_execution_advance(execution,1000);
+        if(state==VM_YIELDED)state=vm_execution_advance(execution,1000);
+    }
+    if(state==VM_COMPLETED) {
+        Value *result=ordinary?ordinary_result:vm_execution_result(execution);assert(result&&result->schema_type);
+        if(!fault_triggered()) {
+            assert(!vm.error&&!error&&!strcmp(result->as.named.name,"Ok"));Value *payload=result->as.named.values[0];
+            if(!mutation){assert(payload->kind==(gzip?V_GZIP_DECODER:V_SHA256_CONTEXT));assert((gzip?payload->as.gzip.slot:payload->as.sha256.slot)==0);}
+            else if(!gzip)assert(payload->kind==V_UNIT);
+            else {
+                Value *consumed=payload->as.named.values[0],*data=payload->as.named.values[1],*finished=payload->as.named.values[2];
+                size_t consumed_count=0;assert(value_index(consumed,&consumed_count)&&consumed_count==25&&data->as.bytes.length==5&&!memcmp(data->as.bytes.data,"hello",5)&&finished->as.boolean);
+            }
+        }
+    }
+    else {
+        assert(state==VM_TRAPPED&&fault_triggered());
+        if(mutation&&!ordinary) {
+            /* Failed admission preserves original state; lost acknowledgements
+             * must not leave successful mutation usable through an alias. */
+            vm.error=NULL;Value *probe=gzip?gzip_resource_call(&vm,"gzip_decoder_decode",args):digest_resource_call(&vm,"sha256_finish",args);assert(probe);
+            if(!strcmp(probe->as.named.name,"Error")) {
+                Value *code=probe->as.named.values[0]->as.named.values[1];
+                assert(code->as.bytes.length==14&&!memcmp(code->as.bytes.data,"invalid_handle",14));
+            } else if(gzip) {
+                Value *data=probe->as.named.values[0]->as.named.values[1];assert(data->as.bytes.length==5&&!memcmp(data->as.bytes.data,"hello",5));
+            } else {
+                static const uint8_t empty[]={0xe3,0xb0,0xc4,0x42,0x98,0xfc,0x1c,0x14,0x9a,0xfb,0xf4,0xc8,0x99,0x6f,0xb9,0x24,0x27,0xae,0x41,0xe4,0x64,0x9b,0x93,0x4c,0xa4,0x95,0x99,0x1b,0x78,0x52,0xb8,0x55};
+                Value *data=probe->as.named.values[0];assert(data->as.bytes.length==sizeof(empty)&&!memcmp(data->as.bytes.data,empty,sizeof(empty)));
+            }
+            release(probe);
+        }
+    }
+ done:
+    if(execution)assert(vm_execution_destroy(execution));else {digest_destroy(&vm);gzip_stream_destroy(&vm);}
+    release(ordinary_result);release(limit);release(created);for(size_t i=0;i<3;i++)release(args[i]);typed_cpu_fixture_destroy(&f);
+}
+
 static void typed_console_input_faults(void)
 {
     fault_reset(0);int saved=dup(STDIN_FILENO);assert(saved>=0);
@@ -2738,6 +2800,7 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    for(cpu_fault_mode=0;cpu_fault_mode<8;cpu_fault_mode++)sweep("typed CPU resource creation and mutation acknowledgement",typed_cpu_resource_allocations);
     typed_console_input_faults();
     for(console_process_fault_mode=0;console_process_fault_mode<3;console_process_fault_mode++)
         sweep("typed console/process checked completion",typed_console_process_allocations);

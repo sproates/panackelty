@@ -308,7 +308,7 @@ Same-kind collection widening copies the logical sequence and converts each chil
 source storage, key equality and numeric representation remain intact. Collection
 payload storage is ordinary value memory, separate from retained schema quotas and
 future snapshot accounting. Array literals and indexing use the existing instructions
-and preserve child handles. A fixed allowlist admits 37 callback-free native
+and preserve child handles. A fixed allowlist admits 40 callback-free native
 operations for collections, text, bytes, numbers and time values through ordinary
 CALL, with normal arity/effect checks. They cannot construct nominal identity or
 invoke callbacks. Source methods resolve through the canonical owned registry;
@@ -318,7 +318,7 @@ Six scalar native helpers additionally use retained accepted call-argument
 contracts: byte slicing, Duration construction and Path inspection. The compiler and native
 allowlists are pinned against the owned and native contract registries in tests.
 General native calls remain excluded. The internal `typed_native.c` adapter adds
-four explicitly selected native Result/Option operations. Verification requires
+six explicitly selected native Result/Option operations. Verification requires
 full canonical enum declarations and concrete applications, caches each helper's
 result expression in CALL's nonserialized target field, and recomputes it on
 verification. Execution constructs checked variants only from that helper's fresh
@@ -361,7 +361,9 @@ existing loader's graph and complete source modules, checks every module, and
 retains entry roots plus reachable direct dependencies. Imported executable names
 use module-index prefixes; nominal metadata retains original package/version,
 module and declaration identity. The pure writer performs no filesystem loading.
-Callback execution,
+Unit, empty Bytes and lexical Path constructors are admitted. Path text/native
+results use canonical checked Result and PathError construction with only their
+documented errors. Callback execution,
 unapproved native helpers, guards and mutable conversions remain outside this
 profile. The original enum-only entry retains its standalone behaviour.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).

@@ -1,5 +1,22 @@
 # Next release status
 
+Typed saved programs can now construct Unit, empty Bytes and Paths through the
+existing pure standard-library operations. Path text/native constructors rebuild
+canonical Result[Path,PathError] values and admit only EmptyPath or PathContainsNul
+errors. Native non-UTF-8 paths remain valid Path values and retain their bytes.
+The current-path constructor returns the lexical path `.` without accessing the
+filesystem. Duration factories now have saved-program coverage through module
+imports, using their already-supported numeric helpers.
+
+Independent review found no correctness issues. Focused typed execution, native
+module regressions, allocation sweeps, ASan/UBSan checks, repository policy and
+browser source-bundle checks pass. Bytecode validation took 58 seconds, with its
+historical 15-second advisory. Constructor calls reuse native value allocation;
+the two additional result adapters use existing budgeted variant construction
+and add at most two bounded schema searches per program verification. V9 behaviour
+is unchanged. Final bootstrap/full integration and transport performance acceptance
+remain batch-end work; no website publication is required for this opt-in change.
+
 The opt-in typed writer now accepts loader-resolved module graphs through
 `compile_checked_typed_modules`. It checks signatures, bodies and effects across
 all supplied modules, then emits every entry function and its reachable direct
@@ -17,8 +34,8 @@ bounded dependency selection; saved execution uses existing instructions and
 schema contracts. Full bootstrap/integration and transport performance acceptance
 remain batch-end work. There is no published website impact.
 
-Four native result adapters now enable core Path text conversion, joining and
-filename extraction, and Duration division in typed saved execution. Verification
+Six native result adapters now enable core Path text conversion, joining and
+filename extraction and construction, and Duration division in typed saved execution. Verification
 requires complete canonical Result/Option/error schemas; execution reconstructs
 only fresh results from these selected helpers. Tests cover exact error variants,
 foreign or structurally changed schemas, wrong scalar payloads, cached-index
@@ -30,7 +47,7 @@ Independent review requested stronger identity and exact-error assertions; these
 are implemented and rechecked with no remaining findings. Focused typed execution,
 all-branch allocation sweeps, sanitizer/native regressions, repository policy and
 browser source-bundle checks pass. Bytecode validation took 57 seconds with its
-historical 15-second advisory. Verification performs at most four bounded schema
+historical 15-second advisory. Verification performs at most six bounded schema
 searches; typed native results add canonical shape checks and budgeted variant
 construction. V9 bypasses this adapter. Full bootstrap/integration and transport
 performance acceptance remain deferred to the coordinated batch. This opt-in
@@ -39,7 +56,7 @@ development change has no published website impact.
 Six scalar native helpers now connect core byte slicing, Duration
 add/subtract/scale/ratio and Path inspection to typed execution. Retained checked
 argument contracts drive conversion and preserve operand order and early exits.
-Native Option/Result helpers beyond the four adapters remain excluded. These Path operations inspect values only;
+Native Option/Result helpers beyond the six adapters remain excluded. These Path operations inspect values only;
 they do not access the filesystem.
 
 Review suggested stronger direct-helper control-flow regressions; they now cover
@@ -78,7 +95,7 @@ Callback-free compiler-owned core methods now execute through saved typed
 artifacts: array updates/length, text operations, byte operations, numeric
 projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
-receiver arguments and the checked concatenation join. A fixed 37-operation
+receiver arguments and the checked concatenation join. A fixed 40-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
 remaining core methods and composite transport remain pending.
 

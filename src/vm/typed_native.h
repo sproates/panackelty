@@ -4,6 +4,7 @@
 
 /* Closed set of synchronous core helpers whose fresh native result may be
  * reconstructed with canonical toolchain identities. No source-value adoption. */
+enum { TYPED_NATIVE_RESULT_COUNT = 6 };
 int typed_native_result_id(const char *name);
 bool typed_native_result_schema(const VMSchemaOwner *owner, int operation, uint32_t expression);
 bool typed_native_find_result(const VMSchemaOwner *owner, int operation, uint32_t *expression);

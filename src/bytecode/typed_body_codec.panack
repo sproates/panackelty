@@ -61,7 +61,8 @@ pure core_names(): [Str] {
   ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range"]
 }
 pure typed_native_result_name(name: Str): Bool {
-  name == "path_to_text" || name == "path_append" || name == "path_filename" || name == "duration_from_seconds"
+  name == "path_to_text" || name == "path_append" || name == "path_filename" || name == "duration_from_seconds" ||
+    name == "path_from_text" || name == "path_from_native"
 }
 pure typed_native_names(): [Str] {
   ["map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
@@ -71,7 +72,7 @@ pure typed_native_names(): [Str] {
     "quotient", "nat", "dec", "duration_ticks",
     "instant_add", "instant_difference", "instant_before",
     "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
-    "path_display", "path_absolute", "path_directory"]
+    "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_native_name(name: Str): Bool {
   if typed_native_result_name(name) { return true }
@@ -81,7 +82,8 @@ pure typed_native_name(name: Str): Bool {
 pure typed_scalar_helper(name: Str): Bool {
   name == "http_bytes_slice" || name == "duration_nanoseconds" ||
     name == "path_native_bytes" || name == "path_display" ||
-    name == "path_absolute" || name == "path_directory"
+    name == "path_absolute" || name == "path_directory" ||
+    name == "bytes" || name == "$unit" || name == "path_current"
 }
 pure collection_native_name(name: Str): Bool {
   name == "map" || name == "set" || name == "map_put" || name == "map_get" ||

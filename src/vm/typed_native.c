@@ -5,8 +5,8 @@
 int typed_native_result_id(const char *name)
 {
     if (!name) return -1;
-    static const char *const names[] = {"path_to_text", "path_append", "path_filename", "duration_from_seconds"};
-    for (int i = 0; i < 4; i++) if (!strcmp(name, names[i])) return i;
+    static const char *const names[] = {"path_to_text", "path_append", "path_filename", "duration_from_seconds", "path_from_text", "path_from_native"};
+    for (int i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) if (!strcmp(name, names[i])) return i;
     return -1;
 }
 
@@ -41,7 +41,7 @@ static bool enum_contract(const VMSchemaOwner *owner, uint32_t declaration, cons
 
 bool typed_native_result_schema(const VMSchemaOwner *owner, int operation, uint32_t expression)
 {
-    if (operation < 0 || operation >= 4) return false;
+    if (operation < 0 || operation >= TYPED_NATIVE_RESULT_COUNT) return false;
     const VMSchemaType *type = vm_schema_type(owner, expression);
     bool option = operation == 2;
     static const char *const result_names[] = {"Ok", "Error"};
@@ -95,6 +95,10 @@ VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t
     } else if (operation != 2 && raw_variant(native, "Error", 1)) {
         size_t variant = operation == 0 ? 2 : operation == 1 ? 3 : 0;
         const char *name = operation == 0 ? "PathNotUtf8" : operation == 1 ? "AbsolutePathAppend" : "FractionalNanosecond";
+        if (operation == 4 || operation == 5) {
+            variant = raw_variant(native->as.named.values[0], "EmptyPath", 0) ? 0 : 1;
+            name = variant == 0 ? "EmptyPath" : "PathContainsNul";
+        }
         if (!raw_variant(native->as.named.values[0], name, 0)) status = SCHEMA_INVALID;
         else {
             status = vm_schema_variant_payload(type, 1, 0, &error_type);

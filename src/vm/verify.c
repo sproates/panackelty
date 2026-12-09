@@ -251,7 +251,7 @@ static bool typed_native_builtin(const char *name)
         "quotient", "nat", "dec", "duration_ticks",
         "instant_add", "instant_difference", "instant_before",
         "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
-        "path_display", "path_absolute", "path_directory"
+        "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"
     };
     for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); i++) {
         if (!strcmp(name, allowed[i])) return true;
@@ -262,7 +262,8 @@ static bool typed_native_builtin(const char *name)
 static bool verify_typed_profile(const Program *p, const char **error)
 {
     if (p->typed_version != 10 || !p->schema_owner) goto invalid;
-    uint32_t native_results[4] = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
+    uint32_t native_results[TYPED_NATIVE_RESULT_COUNT];
+    for (size_t i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) native_results[i] = UINT32_MAX;
     /* Use a private ordered view; publish verified flags only after all checks. */
     for (size_t i = 0; i < p->count; i++)
         if (!p->functions[i].name ||

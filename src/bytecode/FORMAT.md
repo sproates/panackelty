@@ -509,14 +509,14 @@ There is no implicit adoption of an untyped record, same-spelled foreign univers
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
 
-The approved ordinary native CALL targets are the 37 callback-free operations:
+The approved ordinary native CALL targets are the 40 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
 `append`, `concat`, `len`, `slice`, `reverse`, `starts_with`,
 `starts_with_at`, `is_digit`, `is_letter`, `is_whitespace`, `nat_from_str`,
 `utf8_encode`, `byte_append`, `byte_get`, `byte_len`, `bytes_concat`,
 `utf8_decode`, `quotient`, `nat`, `dec`, `duration_ticks`, `instant_add`,
 `instant_difference`, `instant_before`, `http_bytes_slice`, `duration_nanoseconds`,
-`path_native_bytes`, `path_display`, `path_absolute` and `path_directory`.
+`path_native_bytes`, `path_display`, `path_absolute`, `path_directory`, `bytes`, `$unit` and `path_current`.
 Common verification checks exact
 arity and effect. TYPED_CALL cannot target a native operation. These operations
 produce scalar/structural values or retain stored children; none creates nominal
@@ -531,15 +531,16 @@ to widen both arrays; other admitted generic methods take their parameters from
 the receiver. Substituted slot contracts drive argument conversion, including nested nominal values passed to append/concat or map/set
 operations. Operands execute in source order; terminal children suppress the call.
 Tests pin the writer and verifier allowlists against the owned registry and the
-six approved scalar helper contracts. Scalar helper lowering requires complete,
+six approved scalar helper contracts, plus empty Bytes, Unit and lexical Path
+constructors. Scalar helper lowering requires complete,
 accepted argument evidence from the native-call checker, converts inputs to those
 contracts and preserves evaluation order and terminal exits. These helpers return
-only Bytes, Duration, Str, Bool or Path. Four additional CALL targets have a
-closed native-result adapter: `path_to_text`, `path_append`, `path_filename`
-and `duration_from_seconds`. All other native nominal results remain excluded.
+only Bytes, Unit, Duration, Str, Bool or Path. Six additional CALL targets have a
+closed native-result adapter: `path_to_text`, `path_append`, `path_filename`,
+`duration_from_seconds`, `path_from_text` and `path_from_native`. All other native nominal results remain excluded.
 This enables core byte slicing, Duration arithmetic/ratio and Path inspection,
 without admitting filesystem access or callback execution.
-For these four helpers, verification locates a concrete canonical Result/Option
+For these six helpers, verification locates a concrete canonical Result/Option
 schema. It checks toolchain package identity, core module, declaration name,
 generic arity, complete variant names/order and payload parameter slots, concrete
 success type and the complete PathError/DurationError declaration. A matching name
@@ -593,3 +594,10 @@ when unused; unsupported function operations reject when reached. The existing
 loader owns path resolution, visibility and import edges. The pure writer adds
 no filesystem or manifest-discovery policy. This entry enables supported module
 imports without broadening the native, callback, async or guarded-type profile.
+
+The scalar constructors `bytes` and `$unit` return empty Bytes and Unit.
+`path_current` returns the lexical Path `.`. The Path text/native result adapters
+share the canonical Result[Path,PathError] contract, but accept only their documented
+EmptyPath and PathContainsNul error variants. Native byte paths need not be UTF-8;
+conversion to text still reports PathNotUtf8. Constructors use the existing native
+implementations and schema budget/rollback rules; they do not access the filesystem.

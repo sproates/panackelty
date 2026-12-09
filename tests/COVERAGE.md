@@ -3164,7 +3164,7 @@ paths run in the native probe and sanitizer checks. No filesystem I/O is added.
 
 ### Typed native nominal results
 
-`typed_native_results.cjs` verifies saved execution of all four approved adapters,
+`typed_native_results.cjs` verifies saved execution of the first four approved adapters,
 with native-entry inputs covering both Result outcomes and Option alternatives.
 The native probe asserts exact stamped error constructors, escaped result lifetime,
 rejection of stamped/unexpected/wrong-payload raw values, and cached-index checks.
@@ -3184,3 +3184,13 @@ and same module/type name; an independent wire reader checks exact manifest
 metadata and cross-version calls reject. Unused unsupported functions are pruned;
 reached ones reject. Repeated compilation is deterministic. Sources are removed
 before native saved execution, checked Answer inspection and allocation sweeps.
+
+`tests/typed_constructors.cjs` covers Unit literals, generic fields and Result
+payloads, early Unit returns and loop exits, persistent empty Bytes, lexical current
+paths, text/native Path construction, exact empty/NUL errors and non-UTF-8 native
+round trips. Imported Duration factories exercise exact and fractional nanoseconds.
+Wrong constructor argument types/arity reject. Every positive artifact runs after
+source removal with checked Answer inspection and allocation-failure sweeps.
+The native result probe checks both constructor adapters against all PathError
+variants and rejects already-stamped results. Numeric assertions preserve the
+existing representation-sensitive Nat/Int equality contract.

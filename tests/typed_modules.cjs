@@ -53,6 +53,6 @@ pure hidden():Nat {9}`;
   compile({'main.panack':'import project/a as a\n'+main('Answer(1)'), 'a.panack':'import project/b as b\npub pure value():Nat {1}', 'b.panack':'import project/a as a\npub pure value():Nat {1}'},/cycle/);
   compile({'main.panack':'import project/models as m\n'+main('Answer(1)'), 'models.panack':library+'\npub pure bad():Nat {"wrong"}'},/typed body checking failed/);
   compile({'main.panack':'import stdlib/bytes as byte_tools\n'+main('Answer(if byte_tools.slice("AB".encode_utf8(),0,1).decode_utf8()=="A" {1} else {9})')});
-  compile({'main.panack':'import stdlib/bytes as byte_tools\n'+main('data=byte_tools.empty(); Answer(data.length())')},/unsupported typed native call/);
+  compile({'main.panack':'import stdlib/bytes as byte_tools\n'+main('data=byte_tools.empty(); Answer(if data.length()==0 {1} else {9})')});
   console.log('typed modules: imports, aliases, reexports, methods, generic identity and saved execution passed');
 } finally {fs.rmSync(root,{recursive:true,force:true});}

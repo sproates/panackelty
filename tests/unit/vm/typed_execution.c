@@ -327,6 +327,12 @@ int main(int argc, char **argv)
             VM vm = {.program = &program};
             Value *root = execute(&vm, program_function(&program, "main"), NULL), *one = value_size(1);
             assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 1 && one);
+            if (value_equal(root->as.named.values[0], one) != VALUE_EQUAL) {
+                Buffer actual = {0};
+                assert(render(&actual, root, false));
+                fprintf(stderr, "unexpected typed answer: %s\n", actual.data);
+                free(actual.data);
+            }
             assert(value_equal(root->as.named.values[0], one) == VALUE_EQUAL);
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
@@ -372,6 +378,26 @@ int main(int argc, char **argv)
             raw = named_value(V_VARIANT, "Some", NULL, &args[3], 1); assert(raw);
             assert(typed_native_result(program.schema_owner, 2, option_type, raw, &out) == SCHEMA_INVALID && !out);
             release(raw);
+            // Path constructors admit only their two documented error variants.
+            const char *constructor_errors[] = {"EmptyPath", "PathContainsNul", "PathNotUtf8", "AbsolutePathAppend"};
+            for (int operation = 4; operation < TYPED_NATIVE_RESULT_COUNT; operation++) {
+                uint32_t path_result;
+                assert(typed_native_find_result(program.schema_owner, operation, &path_result));
+                for (size_t i = 0; i < 4; i++) {
+                    Value *problem = named_value(V_VARIANT, constructor_errors[i], NULL, NULL, 0);
+                    assert(problem);
+                    raw = named_value(V_VARIANT, "Error", NULL, &problem, 1); assert(raw);
+                    VMSchemaStatus status = typed_native_result(program.schema_owner, operation, path_result, raw, &out);
+                    if (i < 2) {
+                        assert(status == SCHEMA_OK && out && out->schema_type);
+                        assert(out->as.named.values[0]->schema_type);
+                        assert(!strcmp(out->as.named.values[0]->as.named.name, constructor_errors[i]));
+                        Value *denied = NULL;
+                        assert(typed_native_result(program.schema_owner, operation, path_result, out, &denied) == SCHEMA_INVALID && !denied);
+                    } else assert(status == SCHEMA_INVALID && !out);
+                    release(out); out = NULL; release(raw); release(problem);
+                }
+            }
             bool changed = false;
             for (size_t f = 0; f < program.count && !changed; f++) {
                 for (size_t i = 0; i < program.functions[f].ins_count && !changed; i++) {

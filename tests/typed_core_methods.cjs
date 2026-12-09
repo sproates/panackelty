@@ -79,11 +79,11 @@ try {
   const registry=fs.readFileSync('src/compiler/owned_intrinsics.panack','utf8');
   const names=text=>[...text.matchAll(/"([a-z0-9_$]+)"/g)].map(m=>m[1]).sort();
   const approved=names(writer.split('pure typed_native_names()')[1].split('pure typed_native_name(')[0]);
-  assert.equal(approved.length,37);
+  assert.equal(approved.length,40);
   assert.deepEqual(names(native.split('static bool typed_native_builtin')[1].split('return false;')[0]),approved);
   const canonical=[...new Set(['map','set',...names(registry.split('pub pure owned_intrinsic_lowering')[1]).filter(n=>!n.startsWith('$intrinsic_'))])].sort();
   const helpers=['http_bytes_slice','duration_nanoseconds','path_native_bytes','path_display','path_absolute','path_directory'];
-  assert.deepEqual(approved,[...canonical,...helpers].sort());
+  assert.deepEqual(approved,[...canonical,...helpers,'bytes','$unit','path_current'].sort());
   const contracts=fs.readFileSync('src/compiler/native_contracts.panack','utf8');
   for(const helper of helpers){
     const pattern=new RegExp('NativeContract\\("'+helper+'", \\[[^\\]]*\\], NativeValue\\("(Bytes|Duration|Str|Bool|Path)"\\), false, true,');

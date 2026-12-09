@@ -382,6 +382,30 @@ until completion or cleanup; it does not borrow the frame's enclosing return typ
 This extends the unreleased v10 profile, not the version number. V9 and older
 experimental readers without opcode 30 reject it; use the matching development VM.
 
+Opcode 34 is `TYPED_TCP_AWAIT`: a u16-length operation name, u8 argument count
+(at most 64), that many u32 argument type-expression indexes, then a u32 result
+type-expression index. It requires an async caller and one of five exact names:
+`tcp_exchange`, `tcp_serve`, `tcp_serve_stream`, `tcp_server_read_chunk`, or
+`tcp_service`. Legacy `$` aliases and unrelated native operations are not accepted.
+Every expression must be valid in the caller's binder scope. This extends the
+unreleased v10 profile; v9 rejects the opcode.
+
+The verifier checks the complete native signature, including canonical toolchain
+Result variants and TCP record identities, field names and field types. Server
+workers are AsyncFn values returning Result[Bytes,Str]; streaming and service
+workers receive exactly the explicit context type. Readiness callbacks receive
+canonical TcpServiceReady and return Result[Unit,Str]. Context and callable
+contracts are invariant. Same-spelled user records and enums do not substitute
+for toolchain declarations. At execution, resolved contracts and actual arguments
+are checked before native registration or listener creation.
+
+Pending operations retain their closed contracts through suspension, completion
+and cleanup. The bridge constructs checked readiness, summary, Result and outcome
+array wrappers only for the known native outputs. It does not adopt arbitrary
+callback-owned records. Callback entry and return continue through checked frames,
+including captured generic environments. HTTP host-state callbacks remain outside
+this bridge.
+
 Opcode 31 is `TYPED_FUNCTION`: a function name in the usual u16-length encoding,
 then a u32 callable type-expression index. Callable schema tag 5 uses target 0
 (ordinary), 1 (pure) or 2 (async), with parameter types followed by the result
@@ -616,7 +640,7 @@ The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
 CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_STATE_CREATE, TYPED_CALL, TYPED_AWAIT_CALL,
-TYPED_NATIVE_AWAIT, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
+TYPED_NATIVE_AWAIT, TYPED_TCP_AWAIT, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
@@ -805,10 +829,11 @@ The ordinary compiler's naming behaviour is unchanged.
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify broader guards or native callback bridges beyond State updates. Worker binding and
+does not yet certify decimal guard terms or HTTP callback bridges. State updates
+and the TCP callback family use the checked bridges described above. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 33.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 34.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

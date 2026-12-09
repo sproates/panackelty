@@ -1,5 +1,22 @@
 # Specification coverage
 
+Typed TCP bridge coverage uses independent `typed_tcp_contracts.cjs` metadata
+vectors for all five operations, caller-bound generic context and readiness
+contracts. Negative cases cover callback effects, invariant context agreement,
+canonical Result and TCP record identities, field shapes, binder scope, native
+aliases, legacy await bypasses, operand bounds and truncation. These format checks
+open no sockets. `typed_tcp.cjs` covers public Duration/TcpError adapters, generic
+contexts and saved execution after source removal. Loopback cases exercise bounded
+and streaming workers, chunk reads, exchange, continuous service readiness and
+summary results. Callback-error cases preserve exact worker/readiness error strings
+through native wrappers and public error conversion.
+
+Native contracts check fresh completion reconstruction, wrong/foreign/raw callback
+rejection, registration failure, cancellation, repeated completion and escaped
+result ownership. Source execution uses single-instruction scheduling and cancels
+at caller yields and live listener waits. Allocation-failure sweeps include retained
+contracts and completion construction.
+
 Typed arithmetic guard coverage adds independent
 `typed_arithmetic_guard_contracts.cjs` vectors for exact addition, subtraction,
 multiplication, fractional division, positive-divisor Euclidean remainder and all

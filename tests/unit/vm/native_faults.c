@@ -1,3 +1,4 @@
+#include "typed_tcp_fixture.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
@@ -1951,7 +1952,7 @@ static void worker_source_send_allocations(void)
 
 static uint8_t *typed_artifact;
 static size_t typed_artifact_length;
-static bool typed_native_artifact, typed_async_artifact;
+static bool typed_native_artifact, typed_async_artifact, typed_tcp_artifact;
 static void typed_execution_allocations(void)
 {
     Program program = {0}; const char *error = NULL;
@@ -1972,12 +1973,20 @@ static void typed_execution_allocations(void)
             }
         }
         Value *result = NULL;
-        if (typed_async_artifact) {
+        if (typed_async_artifact || typed_tcp_artifact) {
             VMExecution *execution = vm_execution_create_async(&vm, program_function(&program, "entry"),
                                                                NULL, NULL, NULL, &error);
             if (execution) {
+                if (typed_tcp_artifact) { assert(vm_execution_enable_tcp(execution)); assert(vm_execution_enable_server(execution)); }
                 VMExecutionStatus state; size_t turns = 0;
-                do { state = vm_execution_advance(execution, 1); assert(++turns < 1000); } while (state == VM_YIELDED);
+                do {
+                    state = vm_execution_advance(execution, 1); assert(++turns < 20000);
+                    if (state == VM_WAITING && typed_tcp_artifact) {
+                        vm_execution_poll_network(execution, 0);
+                        vm_execution_pump_server(execution, 1, 0);
+                        state = vm_execution_advance(execution, 1);
+                    }
+                } while (state == VM_YIELDED || (typed_tcp_artifact && state == VM_WAITING));
                 if (state == VM_COMPLETED) result = retain(vm_execution_result(execution));
                 assert(vm_execution_destroy(execution));
             } else vm.error = error;
@@ -2338,13 +2347,77 @@ static void typed_arithmetic_guard_allocations(void)
     release(copy); release(cell); release(six); release(seven); vm_snapshot_budget_release(snapshots);
 }
 
+static bool typed_tcp_ready_failure;
+static void typed_tcp_allocations(void)
+{
+    TypedTcpFixture f;
+    if(!typed_tcp_fixture_init(&f)) { assert(fault_triggered()); typed_tcp_fixture_destroy(&f); return; }
+    VM vm={.program=&f.program}; Value *callback=NULL,*readiness=NULL,*context=NULL,*address=NULL,*port_value=NULL,*checked=NULL;
+    VMTcpServer *server=NULL; int peer=-1;
+    static char message[]={'a',0,'b',0};
+    f.echo[0]=(Instruction){.op=OP_CONST,.constant={.tag=3,.text=message,.text_length=3}};
+    f.echo[1].arity=1;
+    const char *error=NULL;
+    if(!verify(&f.program,&error)) { assert(fault_triggered()); goto done; }
+    if(vm_schema_callable_create(f.types[TCP_CALLBACK],1,"peer",&callback)!=SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    address=value_data(V_STR,(const uint8_t *)"127.0.0.1",9);
+    if(!address) { assert(fault_triggered()); goto done; }
+    struct sockaddr_in socket_address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    int reservation=socket(AF_INET,SOCK_STREAM,0); assert(reservation>=0);
+    assert(!bind(reservation,(struct sockaddr *)&socket_address,sizeof(socket_address)));
+    socklen_t length=sizeof(socket_address);
+    assert(!getsockname(reservation,(struct sockaddr *)&socket_address,&length)); close(reservation);
+    size_t port=ntohs(socket_address.sin_port);
+    if(typed_tcp_ready_failure) {
+        if(vm_schema_callable_create(f.types[TCP_READY_CALLBACK],2,"ready",&readiness)!=SCHEMA_OK) { assert(fault_triggered()); goto done; }
+        port_value=value_size(port); if(!port_value) { assert(fault_triggered()); goto done; }
+        Value *fields[]={address,port_value};
+        if(vm_schema_record_create(f.types[TCP_READY],fields,2,&context)!=SCHEMA_OK) { assert(fault_triggered()); goto done; }
+        Value *bytes=value_data(V_BYTES,NULL,0);
+        if(!bytes) { assert(fault_triggered()); goto done; }
+        VMTcpServiceLimits limits={1,16,16,100,0};
+        server=tcp_server_start_service(&vm,(VMCallable){&f.functions[1],callback},bytes,address,port,limits,false);
+        release(bytes);
+        if(server && !tcp_server_done(server)) assert(tcp_server_set_ready_handler(server,(VMCallable){&f.functions[2],readiness},context,false));
+    } else {
+        VMTcpServerLimits limits={1,1,16,16,100,100,1000};
+        server=tcp_server_start(&vm,(VMCallable){&f.functions[1],callback},address,port,limits,false);
+        if(server && !tcp_server_done(server)) {
+            peer=socket(AF_INET,SOCK_STREAM,0); assert(peer>=0);
+            assert(!connect(peer,(struct sockaddr *)&socket_address,sizeof(socket_address)));
+            assert(write(peer,"x",1)==1 && !shutdown(peer,SHUT_WR));
+        }
+    }
+    if(!server) { assert(fault_triggered()); goto done; }
+    for(size_t turn=0;turn<2000 && !tcp_server_done(server);turn++) {
+        tcp_server_poll(server,0); tcp_server_advance(server,1);
+    }
+    assert(tcp_server_done(server));
+    if(tcp_server_error(server)) { assert(fault_triggered()); goto done; }
+    if(typed_tcp_result(f.types[typed_tcp_ready_failure?TCP_RESULT_SUMMARY:TCP_RESULT_OUTCOMES],tcp_server_result(server),&checked)!=SCHEMA_OK) {
+        assert(fault_triggered()); goto done;
+    }
+    if(typed_tcp_ready_failure) assert(!strcmp(checked->as.named.name,"Error"));
+    else {
+        Value *outcome=checked->as.named.values[0]->as.sequence.items[0];
+        assert(!strcmp(outcome->as.named.name,"Error") && outcome->schema_type);
+        Value *payload=outcome->as.named.values[0];
+        assert(payload->as.bytes.length==3 && !memcmp(payload->as.bytes.data,message,3));
+    }
+ done:
+    if(peer>=0) close(peer);
+    tcp_server_destroy(server); release(checked);release(callback);release(readiness);release(context);release(address);release(port_value);
+    typed_tcp_fixture_destroy(&f);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
-        !strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") ||
+        !strcmp(argv[1], "typed-tcp-artifact") || !strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") ||
         !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
         typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
         typed_async_artifact = !strcmp(argv[1], "typed-async-artifact");
+        typed_tcp_artifact = !strcmp(argv[1], "typed-tcp-artifact");
         fault_reset(0);
         FILE *file = fopen(argv[2], "rb"); assert(file);
         assert(!fseek(file, 0, SEEK_END)); long length = ftell(file); assert(length > 0 && length < MAX_ARTIFACT);
@@ -2391,6 +2464,8 @@ int main(int argc, char **argv)
     }
     sweep("typed arithmetic guard metadata and allocation-free admission", typed_arithmetic_guard_allocations);
     sweep("typed domain guards, base graphs, widening rollback and Rat snapshots", typed_domain_guard_allocations);
+    typed_tcp_ready_failure=false; sweep("typed TCP callback errors and native outcome construction", typed_tcp_allocations);
+    typed_tcp_ready_failure=true; sweep("typed TCP readiness failure and native completion", typed_tcp_allocations);
     sweep("typed guard owner, construction, snapshots and State callbacks", typed_guard_allocations);
     sweep("typed State creation, wait, retry and callback rollback", typed_state_allocations);
     sweep("typed closure creation, environment, conversion and invocation", typed_closure_allocations);

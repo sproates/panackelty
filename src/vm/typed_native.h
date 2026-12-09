@@ -18,4 +18,14 @@ bool typed_state_access(const char *name);
 bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression, bool send);
 bool typed_worker_result_contract(VMSchemaHandle *result, VMSchemaHandle *endpoint, bool send);
 VMSchemaStatus typed_worker_result(VMSchemaHandle *result, const Value *native, Value **out);
+/* TCP bridges adopt only fresh native wrappers. Their source operands are
+ * checked separately against these exact, closed contracts before any I/O. */
+int typed_tcp_native(const char *name);
+const char *typed_tcp_backend(const char *name);
+bool typed_tcp_schema(const VMSchemaOwner *, int operation, const uint32_t *arguments,
+                      size_t count, uint32_t result);
+bool typed_tcp_contract(int operation, VMSchemaHandle *const *arguments, size_t count,
+                        VMSchemaHandle *result);
+bool typed_tcp_callback(VMSchemaHandle *callable, bool ready, bool bytes);
+VMSchemaStatus typed_tcp_result(VMSchemaHandle *result, const Value *native, Value **out);
 #endif

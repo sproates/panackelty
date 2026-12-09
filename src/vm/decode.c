@@ -571,6 +571,19 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);
         return in->name && u32(r, &in->target);
+    case OP_TYPED_TCP_AWAIT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        if (!in->name || !u8(r, &in->arity)) return false;
+        if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
+        in->count = in->arity;
+        if (in->count) {
+            in->type_arguments = calloc(in->count, sizeof(uint32_t));
+            if (!in->type_arguments) { fail(r, "native VM out of memory"); return false; }
+        }
+        for (size_t i = 0; i < in->count; i++)
+            if (!u32(r, &in->type_arguments[i])) return false;
+        return u32(r, &in->target);
     case OP_TYPED_NATIVE_AWAIT:
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);

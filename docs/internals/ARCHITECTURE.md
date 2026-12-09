@@ -563,7 +563,8 @@ function's return type. That schema resolves in the current generic environment
 and remains retained across suspension. Typed named function references now also
 support checked indirect calls and awaits. Captured anonymous functions retain
 their values and checked generic environments through the same call boundary.
-Generic named function references and native callback bridges remain pending. The composite native
+Generic named function references still require a non-generic source wrapper.
+HTTP callback bridges remain pending. The composite native
 operations and new typed opcodes reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
@@ -583,6 +584,14 @@ types, incorrect endpoint arity and calls outside the designated native owner.
 Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
 functions, including generic receives. Native tests cover invalid completions,
 registration failure, cancellation, callback reentry and retained-schema cleanup.
+
+Typed TCP awaits now carry explicit argument and result schemas for exchange,
+bounded servers, streaming workers, continuous services and worker chunk reads.
+Admission checks exact callback effects and payloads, invariant worker/context
+agreement, and canonical limits, readiness and summary records. Pending operations
+retain their resolved contracts; native completion stamps only the known freshly
+constructed wrappers. Public Duration/TcpError adapters use the same path. HTTP
+callbacks and their opaque host-state contracts remain outside this checkpoint.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
@@ -623,8 +632,8 @@ operations enforce its payload contract even when reached through native code.
 State-bearing schemas remain excluded from snapshots, including empty containers
 and unused variants. Immutable read results may widen; cells and aliases may not.
 The typed writer rejects hidden State widening through nominal fields and joins
-without changing ordinary v9 compatibility. Broader native callback bridges remain
-outside this checkpoint.
+without changing ordinary v9 compatibility. TCP callback support is described above;
+HTTP bridges remain outside this checkpoint.
 
 The typed profile now admits bounded Nat/Int literal-comparison guards, string
 requirements, Array/Map/Set cardinality and direct record-field relationships.
@@ -669,8 +678,8 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Generic named function references and broader typed compiler
-coverage remain pending.
+sink acknowledgement. Broader typed compiler coverage remains pending; generic
+named function references retain the source requirement for a non-generic wrapper.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and

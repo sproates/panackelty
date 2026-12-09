@@ -402,6 +402,7 @@ pure body_check_tcp_core_call(
   mut deferred: [SourceSpan] = initial_deferred
   mut output: Option[SignatureType] = None()
   mut type_checks: [BodyTypeCheckEvidence] = []
+  mut call_arguments: [CallArgumentEvidence] = []
 
   if children.len() != expected_count {
     diagnostics = diagnostics.append(
@@ -431,6 +432,9 @@ pure body_check_tcp_core_call(
         } else {
           if required.deferred.len() > 0 { None() } else { Some(true) }
         }
+        call_arguments = call_arguments.append(CallArgumentEvidence(
+          "call argument ${number} to " + name, children[index].span, children[index].type,
+          expected, accepted, required.body.guard_conversions))
         type_checks = type_checks.append(BodyTypeCheckEvidence(
           "argument ${number} to " + name,
           children[index].span,
@@ -454,7 +458,7 @@ pure body_check_tcp_core_call(
     }
   }
   BodyResult(BoundBody(
-    BodyCall(BodyCore(name), [], []), span, children, output, [], [], [], [], [],
+    BodyCall(BodyCore(name), [], call_arguments), span, children, output, [], [], [], [], [],
     type_checks.concat(
       body_call_arity_evidence(context, "core", span, Some(expected_count), children.len())
     )

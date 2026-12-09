@@ -6,6 +6,7 @@
 #include "builtins.h"
 #include "console_write.h"
 #include "tcp_server.h"
+#include "typed_native.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -350,7 +351,9 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
     server->limits = limits;
     server->continuous = continuous;
     if (!vm_callable_valid(vm, handler, 1) || !handler.function->is_async || handler.function->pure ||
-        (streaming && !context)) {
+        (streaming && !context) ||
+        (vm->program->verified_typed && (!handler.closure ||
+            !typed_tcp_callback(handler.closure->schema_type, false, !streaming)))) {
         trap(server, "VM trap: invalid TCP server handler");
         return server;
     }
@@ -365,6 +368,13 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
         limits.drain_ms > SERVER_TIMEOUT) {
         fail(server, "invalid TCP server arguments");
         return server;
+    }
+    if (vm->program->verified_typed && streaming) {
+        bool matches = false;
+        if (vm_schema_runtime_check(vm_schema_handle_argument(handler.closure->schema_type, 0), context, &matches) != SCHEMA_OK || !matches) {
+            trap(server, "VM trap: invalid typed TCP context");
+            return server;
+        }
     }
     server->template_vm = *vm;
     server->template_vm.filesystem_stages = NULL;
@@ -862,7 +872,12 @@ static void handler_result(VMTcpServer *server, ServerClient *client)
         if (server->continuous) {
             finish_client(server, client, "TCP handler returned an error");
         } else {
-            server->outcomes[client->outcome] = retain(result);
+            /* The report owns a fresh native wrapper, not the callback's
+             * Result[Bytes,Str] stamp: its slot is Result[Unit,Str]. */
+            Value *outcome = server->template_vm.program->verified_typed
+                ? result_value(false, retain(payload)) : retain(result);
+            if (!outcome) { trap(server, "native VM out of memory"); return; }
+            server->outcomes[client->outcome] = outcome;
             client_clear(client);
             server->active--;
         }
@@ -886,6 +901,12 @@ bool tcp_server_set_ready_handler(VMTcpServer *server, VMCallable handler, const
     }
     if (!vm_callable_valid(&server->template_vm, handler, 1) ||
         !handler.function->is_async || handler.function->pure) return false;
+    if (server->template_vm.program->verified_typed) {
+        bool matches = false;
+        if (!handler.closure || !typed_tcp_callback(handler.closure->schema_type, true, false) ||
+            vm_schema_runtime_check(vm_schema_handle_argument(handler.closure->schema_type, 0), context, &matches) != SCHEMA_OK || !matches)
+            return false;
+    }
     server->ready_handler = handler;
     retain(server->ready_handler.closure);
     server->ready_context = retain((Value *)context);
@@ -926,7 +947,11 @@ static void advance_ready(VMTcpServer *server, size_t budget)
         }
         Value *payload = result->as.named.values[0];
         if (!strcmp(result->as.named.name, "Error") && payload->kind == V_STR) {
-            server->result = retain(result);
+            /* Readiness returns Result[Unit,Str], while this operation returns
+             * Result[TcpServiceSummary,Str]. Rewrap the checked string. */
+            server->result = server->template_vm.program->verified_typed
+                ? result_value(false, retain(payload)) : retain(result);
+            if (!server->result) { trap(server, "native VM out of memory"); return; }
             server->done = true;
             close_all(server);
         } else if (!strcmp(result->as.named.name, "Ok") && payload->kind == V_UNIT) {

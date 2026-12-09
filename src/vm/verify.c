@@ -67,7 +67,7 @@ static bool infer_local_effects(Program *program)
             Instruction *instruction = &function->ins[j];
             if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
                 instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                instruction->op == OP_TYPED_NATIVE_AWAIT) {
+                instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
                 node->blocked = true;
             } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
                        instruction->op == OP_TYPED_STATE_CREATE) {
@@ -369,6 +369,17 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_AWAIT_VALUE:
                 if (in->arity > VM_SCHEMA_MAX_ARITY) goto invalid;
                 break;
+            case OP_TYPED_TCP_AWAIT: {
+                size_t work = 0;
+                if (in->count != in->arity || in->arity > VM_SCHEMA_MAX_ARITY ||
+                    (in->count && !in->type_arguments) ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work)) goto invalid;
+                for (size_t k = 0; k < in->count; k++)
+                    if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k], contract->binder, 0, &work)) goto invalid;
+                if (!typed_tcp_schema(p->schema_owner, typed_tcp_native(in->name), in->type_arguments,
+                                      in->count, in->target)) goto invalid;
+                break;
+            }
             case OP_TYPED_NATIVE_AWAIT: {
                 const Builtin *native = in->name ? builtin(in->name) : NULL;
                 size_t work = 0;
@@ -512,7 +523,7 @@ bool verify(Program *p, const char **error)
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
                  (instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
-                  instruction->op == OP_TYPED_NATIVE_AWAIT ||
+                  instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
                   instruction->op == OP_TYPED_RECORD ||
                   instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
                   instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||
@@ -522,8 +533,8 @@ bool verify(Program *p, const char **error)
             }
             if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
                 instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                instruction->op == OP_TYPED_NATIVE_AWAIT) {
-                const Builtin *b = builtin(instruction->name);
+                instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
+                const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->name);
                 if (b && p->typed_version != 10 &&
                     (!strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
                     *error = "composite worker operations require typed bytecode";
@@ -544,7 +555,7 @@ bool verify(Program *p, const char **error)
                 if (!verify_call_edge(function, b ? NULL : called, b && b->pure,
                                       builtin_is_async(b), builtin_is_local_state(b),
                                       (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                                       instruction->op == OP_TYPED_NATIVE_AWAIT ||
+                                       instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
                                        (instruction->op == OP_TYPED_STATE_CREATE && builtin_is_async(b))))) {
                     *error = function->pure ? "pure function calls impure function" : "invalid async call effect";
                     return false;

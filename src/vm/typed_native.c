@@ -1,6 +1,7 @@
 #include "typed_native.h"
 #include "value.h"
 #include <string.h>
+#include <stdlib.h>
 
 int typed_native_result_id(const char *name)
 {
@@ -174,4 +175,183 @@ VMSchemaStatus typed_worker_result(VMSchemaHandle *type, const Value *native, Va
     else if (raw_variant(native, "Error", 1)) variant = 1;
     else return SCHEMA_INVALID;
     return vm_schema_variant_create(type, variant, native->as.named.values, 1, out);
+}
+
+int typed_tcp_native(const char *name)
+{
+    static const char *const names[] = {"tcp_exchange", "tcp_serve", "tcp_serve_stream", "tcp_server_read_chunk", "tcp_service"};
+    if (name) for (int i = 0; i < 5; i++) if (!strcmp(name, names[i])) return i;
+    return -1;
+}
+
+const char *typed_tcp_backend(const char *name)
+{
+    static const char *const names[] = {"$tcp_exchange", "$tcp_serve", "$tcp_serve_stream", "$tcp_server_read_chunk", "tcp_service"};
+    int operation = typed_tcp_native(name);
+    return operation < 0 ? "" : names[operation];
+}
+
+/* The same signature matcher handles open verifier expressions and closed
+ * runtime handles. Only the context slot may contain arbitrary user types. */
+typedef struct { const VMSchemaOwner *owner; VMSchemaHandle *handle; uint32_t expression; } TcpType;
+static VMSchemaTypeKind tcp_kind(TcpType t)
+{
+    const VMSchemaType *s = vm_schema_type(t.owner, t.expression);
+    return t.handle ? vm_schema_handle_kind(t.handle) : s ? s->kind : (VMSchemaTypeKind)-1;
+}
+static uint32_t tcp_target(TcpType t)
+{
+    const VMSchemaType *s = vm_schema_type(t.owner, t.expression);
+    return t.handle ? vm_schema_handle_target(t.handle) : s ? s->target : UINT32_MAX;
+}
+static size_t tcp_arity(TcpType t)
+{
+    const VMSchemaType *s = vm_schema_type(t.owner, t.expression);
+    return t.handle ? vm_schema_handle_arity(t.handle) : s ? s->argument_count : SIZE_MAX;
+}
+static TcpType tcp_child(TcpType t, size_t i)
+{
+    if (t.handle) return (TcpType){t.owner, vm_schema_handle_argument(t.handle, i), UINT32_MAX};
+    const VMSchemaType *s = vm_schema_type(t.owner, t.expression);
+    uint32_t expression = UINT32_MAX;
+    if (s && i < s->argument_count) vm_schema_argument(t.owner, s->argument_start + i, &expression);
+    return (TcpType){t.owner, NULL, expression};
+}
+static bool tcp_core(TcpType t, VMSchemaCore core)
+{ return tcp_kind(t) == SCHEMA_CORE && tcp_target(t) == (uint32_t)core && tcp_arity(t) == 0; }
+static bool tcp_result(TcpType t)
+{
+    static const char *const names[] = {"Ok", "Error"};
+    return tcp_kind(t) == SCHEMA_NOMINAL && tcp_arity(t) == 2 &&
+        enum_contract(t.owner, tcp_target(t), "Result", 2, names, 2, false, true) &&
+        tcp_core(tcp_child(t, 1), SCHEMA_STR);
+}
+static bool tcp_record(TcpType t, int shape)
+{
+    static const char *const names[] = {"TcpServerLimits", "TcpServiceLimits", "TcpServiceReady", "TcpServiceSummary"};
+    static const char *const fields[][7] = {
+        {"clients", "concurrency", "request_limit", "response_limit", "client_timeout_ms", "admission_timeout_ms", "drain_ms"},
+        {"concurrency", "request_limit", "response_limit", "client_timeout_ms", "drain_ms"},
+        {"address", "port"}, {"accepted", "succeeded", "failed"}};
+    static const size_t counts[] = {7, 5, 2, 3};
+    const VMSchemaRecord *r = vm_schema_record(t.owner, tcp_target(t));
+    uint32_t arity;
+    if (tcp_kind(t) != SCHEMA_NOMINAL || tcp_arity(t) || !r ||
+        vm_schema_enum(t.owner, tcp_target(t)) || vm_schema_guard(t.owner, tcp_target(t)) ||
+        r->package != SCHEMA_TOOLCHAIN || strcmp(r->package_name, "") || strcmp(r->package_version, "") ||
+        strcmp(r->module, shape ? "tcp_service.panack" : "tcp.panack") ||
+        strcmp(r->name, names[shape]) || r->field_count != counts[shape] ||
+        !vm_schema_binder(t.owner, r->binder, &arity) || arity) return false;
+    for (size_t i = 0; i < counts[shape]; i++) {
+        const VMSchemaField *field = vm_schema_field(t.owner, r->field_start + i);
+        if (!field || strcmp(field->name, fields[shape][i]) ||
+            !tcp_core((TcpType){t.owner, NULL, field->type}, shape == 2 && i == 0 ? SCHEMA_STR : SCHEMA_NAT)) return false;
+    }
+    return true;
+}
+static bool tcp_same(TcpType a, TcpType b, size_t *work)
+{
+    if (++*work > VM_SCHEMA_MAX_COMPARE_WORK || a.owner != b.owner) return false;
+    if (a.handle && b.handle) {
+        bool same = false;
+        return vm_schema_handle_equal(a.handle, b.handle, &same) == SCHEMA_OK && same;
+    }
+    if (tcp_kind(a) != tcp_kind(b) || tcp_target(a) != tcp_target(b) || tcp_arity(a) != tcp_arity(b)) return false;
+    const VMSchemaType *x = vm_schema_type(a.owner, a.expression), *y = vm_schema_type(b.owner, b.expression);
+    if (!x || !y || x->binder != y->binder) return false;
+    for (size_t i = 0; i < tcp_arity(a); i++) if (!tcp_same(tcp_child(a, i), tcp_child(b, i), work)) return false;
+    return true;
+}
+static bool tcp_callback(TcpType t, bool ready, bool bytes)
+{
+    return tcp_kind(t) == SCHEMA_CALLABLE && tcp_target(t) == SCHEMA_ASYNC && tcp_arity(t) == 2 &&
+        (!ready || tcp_record(tcp_child(t, 0), 2)) && (!bytes || tcp_core(tcp_child(t, 0), SCHEMA_BYTES)) &&
+        tcp_result(tcp_child(t, 1)) && tcp_core(tcp_child(tcp_child(t, 1), 0), ready ? SCHEMA_UNIT : SCHEMA_BYTES);
+}
+static bool tcp_signature(int op, TcpType *a, size_t count, TcpType r)
+{
+    static const size_t arities[] = {5, 4, 5, 1, 6};
+    if (op < 0 || op >= 5 || count != arities[op] || !tcp_result(r)) return false;
+    for (size_t i = 0; i < count; i++) if (a[i].owner != r.owner) return false;
+    if (op == 3) return tcp_core(a[0], SCHEMA_NAT) && tcp_core(tcp_child(r, 0), SCHEMA_BYTES);
+    if (!tcp_core(a[0], SCHEMA_STR) || !tcp_core(a[1], SCHEMA_NAT)) return false;
+    if (op == 0) return tcp_core(a[2], SCHEMA_BYTES) && tcp_core(a[3], SCHEMA_NAT) &&
+        tcp_core(a[4], SCHEMA_NAT) && tcp_core(tcp_child(r, 0), SCHEMA_BYTES);
+    if (!tcp_callback(a[2], false, op == 1)) return false;
+    size_t work = 0;
+    if (op != 1 && !tcp_same(tcp_child(a[2], 0), a[3], &work)) return false;
+    if (!tcp_record(a[op == 1 ? 3 : 4], op == 4 ? 1 : 0)) return false;
+    if (op == 4) return tcp_callback(a[5], true, false) && tcp_record(tcp_child(r, 0), 3);
+    TcpType array = tcp_child(r, 0), item = tcp_child(array, 0);
+    return tcp_kind(array) == SCHEMA_COLLECTION && tcp_target(array) == SCHEMA_ARRAY && tcp_arity(array) == 1 &&
+        tcp_result(item) && tcp_core(tcp_child(item, 0), SCHEMA_UNIT);
+}
+bool typed_tcp_schema(const VMSchemaOwner *owner, int op, const uint32_t *arguments, size_t count, uint32_t result)
+{
+    if (count > VM_SCHEMA_MAX_ARITY || (count && !arguments)) return false;
+    TcpType types[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < count; i++) types[i] = (TcpType){owner, NULL, arguments[i]};
+    return tcp_signature(op, types, count, (TcpType){owner, NULL, result});
+}
+bool typed_tcp_contract(int op, VMSchemaHandle *const *arguments, size_t count, VMSchemaHandle *result)
+{
+    if (!result || count > VM_SCHEMA_MAX_ARITY || (count && !arguments)) return false;
+    TcpType types[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < count; i++) {
+        if (!arguments[i]) return false;
+        types[i] = (TcpType){vm_schema_handle_owner(arguments[i]), arguments[i], UINT32_MAX};
+    }
+    return tcp_signature(op, types, count, (TcpType){vm_schema_handle_owner(result), result, UINT32_MAX});
+}
+bool typed_tcp_callback(VMSchemaHandle *type, bool ready, bool bytes)
+{
+    return type && tcp_callback((TcpType){vm_schema_handle_owner(type), type, UINT32_MAX}, ready, bytes);
+}
+
+/* Deliberately not a general source-value adoption API: this finite grammar
+ * describes only TCP adapter-owned results, arrays and summary records. */
+VMSchemaStatus typed_tcp_result(VMSchemaHandle *type, const Value *native, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    TcpType t = {vm_schema_handle_owner(type), type, UINT32_MAX};
+    if (!type || !tcp_result(t) || !native || native->schema_type) return SCHEMA_INVALID;
+    if (raw_variant(native, "Error", 1)) return vm_schema_variant_create(type, 1, native->as.named.values, 1, out);
+    if (!raw_variant(native, "Ok", 1)) return SCHEMA_INVALID;
+    VMSchemaHandle *payload_type = vm_schema_handle_argument(type, 0);
+    const Value *payload = native->as.named.values[0];
+    if (!payload) return SCHEMA_INVALID;
+    Value *checked = NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    TcpType pt = tcp_child(t, 0);
+    if (tcp_core(pt, SCHEMA_BYTES) || tcp_core(pt, SCHEMA_UNIT)) {
+        return vm_schema_variant_create(type, 0, native->as.named.values, 1, out);
+    } else if (tcp_record(pt, 3) && payload->kind == V_RECORD && !payload->schema_type &&
+               payload->as.named.name && !strcmp(payload->as.named.name, "TcpServiceSummary") && payload->as.named.count == 3) {
+        static const char *const fields[] = {"accepted", "succeeded", "failed"};
+        for (size_t i = 0; i < 3; i++) if (!payload->as.named.names || !payload->as.named.names[i] ||
+            strcmp(payload->as.named.names[i], fields[i])) return SCHEMA_INVALID;
+        status = vm_schema_record_create(payload_type, payload->as.named.values, 3, &checked);
+    } else if (tcp_kind(pt) == SCHEMA_COLLECTION && tcp_target(pt) == SCHEMA_ARRAY &&
+               payload->kind == V_ARRAY && !payload->schema_type) {
+        VMSchemaHandle *item_type = vm_schema_handle_argument(payload_type, 0);
+        TcpType item = tcp_child(pt, 0);
+        if (!tcp_result(item) || !tcp_core(tcp_child(item, 0), SCHEMA_UNIT)) return SCHEMA_INVALID;
+        size_t count = payload->as.sequence.count;
+        if (count > VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+        Value **items = count ? calloc(count, sizeof(*items)) : NULL;
+        if (count && !items) return SCHEMA_NO_MEMORY;
+        status = SCHEMA_OK;
+        for (size_t i = 0; i < count && status == SCHEMA_OK; i++)
+            status = typed_tcp_result(item_type, payload->as.sequence.items[i], &items[i]);
+        if (status == SCHEMA_OK) {
+            checked = value_sequence(V_ARRAY, items, count);
+            if (!checked) status = SCHEMA_NO_MEMORY;
+        }
+        for (size_t i = 0; i < count; i++) release(items[i]);
+        free(items);
+    }
+    if (status == SCHEMA_OK) status = vm_schema_variant_create(type, 0, &checked, 1, out);
+    release(checked);
+    return status;
 }

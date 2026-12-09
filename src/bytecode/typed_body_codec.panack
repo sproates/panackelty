@@ -244,6 +244,10 @@ pure typed_worker_name(name: Str): Bool {
   name == "worker_send_async" || name == "worker_receive_async" ||
     name == "worker_send_value_async" || name == "worker_receive_value_async"
 }
+pure typed_tcp_name(name: Str): Bool {
+  name == "tcp_exchange" || name == "tcp_serve" || name == "tcp_serve_stream" ||
+    name == "tcp_server_read_chunk" || name == "tcp_service"
+}
 pure typed_state_async(name: Str): Bool {
   name == "state_create_async" || name == "state_read_async" || name == "state_update_async"
 }
@@ -253,6 +257,7 @@ pure typed_state_name(name: Str): Bool {
 pure typed_native_name(name: Str): Bool {
   if typed_worker_name(name) { return true }
   if typed_state_name(name) { return true }
+  if typed_tcp_name(name) { return true }
   if typed_native_result_name(name) { return true }
   for allowed in typed_native_names() { if name == allowed { return true } }
   false
@@ -763,13 +768,15 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       match target {
         BodyCore(name) => {
-          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) {
+          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_tcp_name(name) {
+            if typed_tcp_name(name) && !awaiting { return Error("typed TCP native requires await") }
             if typed_worker_name(name) && !awaiting { return Error("typed worker native requires await") }
             if typed_state_name(name) && awaiting != typed_state_async(name) { return Error("typed State native effect mismatch") }
             if evidence.len() != body.children.len() || body.children.len() > 64 {
               return Error("missing typed native argument contracts")
             }
             mut output = empty
+            mut argument_schemas = buffers.empty()
             for index in 0..body.children.len() {
               contract = evidence[index]
               if contract.accepted != Some(true) { return Error("unchecked typed native argument") }
@@ -781,10 +788,19 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               converted <- convert(context, part, actual, contract.expected)
               joined <- append_code(output, converted)
               output = joined
+              if typed_tcp_name(name) {
+                argument <- intern_type(context,output.table,contract.expected,0)
+                argument_schemas = argument_schemas.join(encode_u32(argument.index))
+                output = Lowered(argument.table,output.bytes,output.count,output.pushes,output.terminal,output.breaks)
+              }
             }
             result_type <- body_type(body)
             result <- intern_type(context, output.table, result_type, 0)
             output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
+            if typed_tcp_name(name) {
+              return append_code(output,instruction(output.table,buffers.empty().push(34)
+                .join(encode_name(name)).push(body.children.len()).join(argument_schemas).join(encode_u32(result.index)),true,false))
+            }
             if name == "state_create" || name == "state_create_async" {
               return append_code(output, instruction(output.table, buffers.empty().push(33)
                 .join(encode_name(name)).join(encode_u32(result.index)), true, false))
@@ -934,7 +950,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         name <- match call.node {
           BodyNode.BodyCall(target, types, evidence) => {
             match target {
-              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || native == "$intrinsic_call" { Ok(native) }
+              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || native == "$intrinsic_call" { Ok(native) }
                 else { Error("unsupported typed async native") },
               BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
                 Ok(typed_function_name(binding, context.names))

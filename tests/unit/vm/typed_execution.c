@@ -6,6 +6,7 @@
 #include "vm.h"
 #include "schema.h"
 #include "typed_native.h"
+#include "typed_tcp_fixture.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
@@ -20,6 +21,11 @@
 #include "worker_service.h"
 #include "render.h"
 #include <assert.h>
+#ifndef __wasi__
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1477,8 +1483,183 @@ static void arithmetic_guard_contracts(void)
     puts("typed arithmetic guards: exact fractions, dynamic kinds, lazy underflow, arena/work bounds and escaped lifetime passed");
 }
 
+static bool tcp_test_wait(void *context, Value *limit, const char **error)
+{
+    NativeAwaitWait *wait = context;
+    assert(limit && limit->kind == V_NAT);
+    wait->calls++;
+    assert(vm_execution_advance(wait->execution, 1) == VM_BUSY);
+    assert(!vm_execution_destroy(wait->execution));
+    if (wait->reject) { *error = "test registration failure"; return false; }
+    return true;
+}
+
+static void tcp_contracts(void)
+{
+    TypedTcpFixture f, foreign; assert(typed_tcp_fixture_init(&f) && typed_tcp_fixture_init(&foreign));
+    VM vm = {.program=&f.program}; const char *error=NULL;
+    Value *limit=value_size(16); assert(limit);
+    size_t baseline=vm_schema_budget_used(f.budget);
+    for (size_t mode=0; mode<5; mode++) {
+        NativeAwaitWait wait={.reject=mode==1};
+        vm.error=NULL;
+        wait.execution=vm_execution_create_async(&vm,&f.functions[3],&limit,tcp_test_wait,&wait,&error);
+        assert(wait.execution && vm_execution_enable_server_reads(wait.execution));
+        assert(vm_execution_advance(wait.execution,10)==(mode==1?VM_TRAPPED:VM_WAITING));
+        assert(wait.calls==1);
+        if (mode!=1 && mode!=2) {
+            Value *raw=vm_fake_read_result(mode==3); assert(raw);
+            if (mode==4) {
+                Value *wrong=value_size(7); assert(wrong);
+                release(raw->as.named.values[0]); raw->as.named.values[0]=wrong;
+            }
+            assert(vm_execution_complete_read(wait.execution,raw)); release(raw);
+            assert(!vm_execution_complete_read(wait.execution,NULL));
+            if (mode==4) assert(vm.error);
+            else {
+                assert(vm_execution_advance(wait.execution,10)==VM_COMPLETED);
+                Value *result=vm_execution_result(wait.execution); bool matches=false;
+                assert(result && result->schema_type && vm_schema_runtime_check(f.types[TCP_RESULT_BYTES],result,&matches)==SCHEMA_OK && matches);
+            }
+        }
+        assert(vm_execution_destroy(wait.execution));
+        assert(vm_schema_budget_used(f.budget)==baseline);
+    }
+    Value *echo=NULL,*ready=NULL,*other=NULL;
+    assert(vm_schema_callable_create(f.types[TCP_CALLBACK],1,"peer",&echo)==SCHEMA_OK);
+    assert(vm_schema_callable_create(f.types[TCP_READY_CALLBACK],2,"ready",&ready)==SCHEMA_OK);
+    assert(vm_schema_callable_create(foreign.types[TCP_CALLBACK],1,"peer",&other)==SCHEMA_OK);
+    Value *address=value_data(V_STR,(const uint8_t *)"127.0.0.1",9); assert(address);
+    VMTcpServerLimits limits={.clients=1,.concurrency=1,.request_limit=16,.response_limit=16,
+        .client_timeout_ms=50,.admission_timeout_ms=50,.drain_ms=0};
+    /* Wrong/foreign/stampless callbacks fail before any listener is opened. */
+    VMCallable rejected[]={{&f.functions[1],NULL},{&f.functions[1],other},{&f.functions[2],ready}};
+    for (size_t i=0;i<3;i++) {
+        VMTcpServer *server=tcp_server_start(&vm,rejected[i],address,12345,limits,false);
+        assert(server && tcp_server_done(server) && tcp_server_error(server)); tcp_server_destroy(server);
+    }
+    Value *unit=value_unit();
+    Value *inner=named_value(V_VARIANT,"Ok",NULL,&unit,1); assert(inner);
+    Value *array=value_sequence(V_ARRAY,&inner,1); assert(array);
+    Value *raw=named_value(V_VARIANT,"Ok",NULL,&array,1),*checked=NULL; assert(raw);
+    assert(typed_tcp_result(f.types[TCP_RESULT_OUTCOMES],raw,&checked)==SCHEMA_OK);
+    assert(checked->schema_type && checked->as.named.values[0]->as.sequence.items[0]->schema_type);
+    Value *rejected_value=NULL;
+    assert(typed_tcp_result(f.types[TCP_RESULT_OUTCOMES],checked,&rejected_value)==SCHEMA_INVALID && !rejected_value);
+    release(raw);release(array);release(inner);release(echo);release(ready);release(other);release(address);release(limit);
+    /* Closed contracts, escaped payload stamps and release outlive Program. */
+    typed_tcp_fixture_destroy(&f); typed_tcp_fixture_destroy(&foreign); release(checked);
+    assert(typed_tcp_fixture_init(&f));
+    size_t owner_charge=vm_schema_budget_used(f.budget); typed_tcp_fixture_destroy(&f);
+    for(size_t spare=2*sizeof(Value)-1;spare<=2*sizeof(Value);spare++) {
+        assert(typed_tcp_fixture_init_limit(&f,owner_charge+spare));
+        Value *u=value_unit(),*item=named_value(V_VARIANT,"Ok",NULL,&u,1);
+        assert(item);
+        Value *items=value_sequence(V_ARRAY,&item,1); assert(items);
+        Value *source=named_value(V_VARIANT,"Ok",NULL,&items,1),*output=NULL; assert(source);
+        VMSchemaStatus status=typed_tcp_result(f.types[TCP_RESULT_OUTCOMES],source,&output);
+        assert(status==(spare<2*sizeof(Value)?SCHEMA_LIMIT:SCHEMA_OK));
+        assert(vm_schema_budget_used(f.budget)==owner_charge+(output?2*sizeof(Value):0));
+        release(output);release(source);release(items);release(item);
+        assert(vm_schema_budget_used(f.budget)==owner_charge); typed_tcp_fixture_destroy(&f);
+    }
+    puts("typed TCP contracts: checked completion, cancellation, reentry, callback authority and escaped results passed");
+}
+
+static size_t typed_tcp_port(void);
+static void tcp_error_entry(Program *program, bool port_argument)
+{
+    VM vm={.program=program}; const char *error=NULL;
+    Value *port=port_argument ? value_size(typed_tcp_port()) : NULL;
+    assert(!port_argument || port);
+    VMExecution *execution=vm_execution_create_async(&vm,program_function(program,"entry"),port_argument ? &port : NULL,NULL,NULL,&error);
+    release(port);
+    assert(execution && vm_execution_enable_tcp(execution) && vm_execution_enable_server(execution));
+    VMExecutionStatus state=VM_YIELDED;
+    for (size_t turns=0;turns<20000 && (state==VM_YIELDED || state==VM_WAITING);turns++) {
+        state=vm_execution_advance(execution,1);
+        if (state==VM_WAITING) {
+            vm_execution_poll_network(execution,0);
+            vm_execution_pump_server(execution,1,0);
+            state=vm_execution_advance(execution,1);
+        }
+    }
+    if (vm.error) fprintf(stderr,"typed TCP source: %s\n",vm.error);
+    assert(state==VM_COMPLETED && !vm.error);
+    Value *result=vm_execution_result(execution),*expected=value_size(7); assert(expected);
+    assert(result && result->kind==V_RECORD && result->schema_type && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    release(expected); assert(vm_execution_destroy(execution));
+    puts("typed TCP source native errors passed");
+}
+
+#ifndef __wasi__
+static size_t typed_tcp_port(void)
+{
+    int fd=socket(AF_INET,SOCK_STREAM,0); assert(fd>=0);
+    struct sockaddr_in address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    assert(!bind(fd,(struct sockaddr *)&address,sizeof(address)));
+    socklen_t size=sizeof(address); assert(!getsockname(fd,(struct sockaddr *)&address,&size));
+    close(fd); return ntohs(address.sin_port);
+}
+static void tcp_source_entry(Program *program, bool worker_error)
+{
+    VM server_vm={.program=program},client_vm={.program=program}; const char *error=NULL;
+    Value *port=value_size(typed_tcp_port()); assert(port);
+    VMExecution *server=vm_execution_create_async(&server_vm,program_function(program,"serve"),&port,NULL,NULL,&error);
+    assert(server && vm_execution_enable_tcp(server) && vm_execution_enable_server(server));
+    VMExecutionStatus ss=VM_YIELDED,cs=VM_YIELDED;
+    size_t startup=0;
+    while(ss==VM_YIELDED && startup++<20000) ss=vm_execution_advance(server,1);
+    assert(ss==VM_WAITING && !server_vm.error);
+    VMExecution *client=vm_execution_create_async(&client_vm,program_function(program,"entry"),&port,NULL,NULL,&error);
+    assert(client && vm_execution_enable_tcp(client));
+    bool stopped=false;
+    for(size_t turns=0;turns<20000 && (ss!=VM_COMPLETED || cs!=VM_COMPLETED);turns++) {
+        if(cs==VM_YIELDED) cs=vm_execution_advance(client,1);
+        else if(cs==VM_WAITING) { vm_execution_poll_network(client,0); cs=vm_execution_advance(client,1); }
+        if(cs==VM_COMPLETED && !stopped) { vm_execution_stop_server(server); stopped=true; }
+        if(ss==VM_YIELDED) ss=vm_execution_advance(server,1);
+        else if(ss==VM_WAITING) {
+            vm_execution_pump_server(server,1,1); ss=vm_execution_advance(server,1);
+        }
+        if(server_vm.error || client_vm.error) {
+            fprintf(stderr,"typed TCP loopback server=%s client=%s\n",server_vm.error?server_vm.error:"ok",client_vm.error?client_vm.error:"ok");
+            assert(false);
+        }
+    }
+    assert(cs==VM_COMPLETED && ss==VM_COMPLETED);
+    Value *result=vm_execution_result(client),*expected=value_size(7); assert(expected);
+    assert(result && result->kind==V_RECORD && result->schema_type && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    release(expected);
+    Value *report=vm_execution_result(server); assert(report && report->schema_type && !strcmp(report->as.named.name,"Ok"));
+    Value *payload=report->as.named.values[0];
+    if(payload->kind==V_ARRAY) {
+        assert(payload->as.sequence.count==1);
+        assert(payload->as.sequence.items[0]->schema_type && !strcmp(payload->as.sequence.items[0]->as.named.name,worker_error ? "Error" : "Ok"));
+    } else {
+        assert(payload->kind==V_RECORD && payload->schema_type && !strcmp(payload->as.named.name,"TcpServiceSummary"));
+        size_t accepted=0,succeeded=0,failed=1;
+        assert(value_index(payload->as.named.values[0],&accepted) && value_index(payload->as.named.values[1],&succeeded) &&
+               value_index(payload->as.named.values[2],&failed) && accepted==1 && succeeded==1 && failed==0);
+    }
+    assert(vm_execution_destroy(client) && vm_execution_destroy(server));
+    /* Cancel each caller bytecode yield, then the live listening wait. */
+    for(size_t stop=1;stop<=startup;stop++) {
+        server_vm.error=NULL;
+        server=vm_execution_create_async(&server_vm,program_function(program,"serve"),&port,NULL,NULL,&error);
+        assert(server && vm_execution_enable_tcp(server) && vm_execution_enable_server(server));
+        ss=vm_execution_advance(server,stop); assert(ss==VM_YIELDED || ss==VM_WAITING);
+        if(ss==VM_WAITING) vm_execution_pump_server(server,1,0);
+        assert(vm_execution_destroy(server));
+    }
+    release(port);
+    puts("typed TCP loopback: checked callbacks, native results, budget-one scheduling and cancellation passed");
+}
+#endif
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "tcp-contracts")) { tcp_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "guard-contracts")) { guard_contracts(); return 0; }
@@ -1616,6 +1797,12 @@ int main(int argc, char **argv)
             puts("typed variant answer: 1");
         }
         else if (!strcmp(argv[2], "collection-callbacks")) { collection_callback_entry(&program); }
+#ifndef __wasi__
+        else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-tcp-source")) { tcp_source_entry(&program, false); }
+#endif
+        else if (!strcmp(argv[2], "typed-tcp-errors")) { tcp_error_entry(&program, false); }
         else if (!strcmp(argv[2], "async-generic")) { generic_async_entry(&program); }
         else if (!strcmp(argv[2], "worker-source")) { worker_source(&program, bytes, (size_t)size, false); }
         else if (!strcmp(argv[2], "worker-composite")) { worker_source(&program, bytes, (size_t)size, true); }

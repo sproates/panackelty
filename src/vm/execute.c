@@ -693,6 +693,12 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
         vm->error = "VM trap: State read/update requires a State cell";
         return NULL;
     }
+    bool typed = vm->program && vm->program->verified_typed;
+    if (typed && (!cell->schema_type || vm_schema_handle_kind(cell->schema_type) != SCHEMA_STATE ||
+        vm_schema_handle_owner(cell->schema_type) != vm->program->schema_owner)) {
+        vm->error = "VM trap: invalid typed State cell";
+        return NULL;
+    }
     StateStatus status;
     if (!transform) {
         Value *result = state_read(cell, &status);
@@ -703,9 +709,22 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
             vm->error = "VM trap: State update requires a pure one-argument callback";
             return NULL;
         }
+        if (typed) {
+            VMSchemaHandle *type = transform->schema_type;
+            VMSchemaHandle *payload = vm_schema_handle_argument(cell->schema_type, 0);
+            bool input = false, output = false;
+            if (!type || vm_schema_handle_kind(type) != SCHEMA_CALLABLE ||
+                vm_schema_handle_target(type) != SCHEMA_PURE || vm_schema_handle_arity(type) != 2 ||
+                vm_schema_handle_equal(payload, vm_schema_handle_argument(type, 0), &input) != SCHEMA_OK || !input ||
+                vm_schema_handle_equal(payload, vm_schema_handle_argument(type, 1), &output) != SCHEMA_OK || !output) {
+                vm->error = "VM trap: State update requires its exact pure payload contract";
+                return NULL;
+            }
+        }
         status = state_reserve(cell, &execution->state_reservation);
         if (status == STATE_OK) {
             Value *snapshot = state_reserved_read(&execution->state_reservation);
+            if (!snapshot) { state_error(vm, STATE_INVALID); return NULL; }
             execution->state_return_depth = execution->frame_count;
             if (callback.closure) frame_push_captured(execution, callback.function, &snapshot,
                 callback.closure->as.named.values, callback.closure->as.named.count, callback.closure->as.named.schema_call);
@@ -727,6 +746,13 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
 {
     *called_function = false;
     if (entry->dispatch == BUILTIN_STATE_CREATE) {
+        if (execution->vm->program && execution->vm->program->verified_typed) {
+            Value *result = NULL;
+            VMSchemaStatus status = vm_schema_state_create(await_result, arguments[0], &result);
+            if (status != SCHEMA_OK) execution->vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed State creation";
+            return result;
+        }
         StateStatus status;
         Value *result = state_create(arguments[0], &status);
         if (!result) state_error(execution->vm, status);
@@ -1548,13 +1574,14 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             else if (!stack_push(frame, v)) goto oom;
             break;
         }
+        case OP_TYPED_STATE_CREATE:
         case OP_TYPED_NATIVE_AWAIT:
         case OP_AWAIT_CALL:
         case OP_TYPED_AWAIT_CALL:
         case OP_TYPED_CALL:
         case OP_CALL: {
             if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                 instruction->op == OP_TYPED_NATIVE_AWAIT) &&
+                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_STATE_CREATE) &&
                 (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
                  vm->program->typed_version != 10)) {
                 vm->error = "VM trap: invalid typed call environment";
@@ -1584,17 +1611,19 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
-            if ((instruction->op == OP_TYPED_NATIVE_AWAIT && (!built || !typed_worker_native(instruction->name))) ||
+            if ((instruction->op == OP_TYPED_STATE_CREATE && (!built || !typed_state_creator(instruction->name))) ||
+                (instruction->op == OP_TYPED_NATIVE_AWAIT && (!built || !typed_worker_native(instruction->name))) ||
                 ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) && built) || (!built && !called) ||
                 instruction->arity != (built ? built->arity : called->param_count) ||
                 !verify_call_edge(function, called, built && built->pure,
                                   builtin_is_async(built), builtin_is_local_state(built),
                                   (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                                   instruction->op == OP_TYPED_NATIVE_AWAIT))) {
+                                   instruction->op == OP_TYPED_NATIVE_AWAIT ||
+                                   (instruction->op == OP_TYPED_STATE_CREATE && builtin_is_async(built))))) {
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
                 VMSchemaHandle *await_result = NULL;
-                VMSchemaStatus result_status = instruction->op == OP_TYPED_NATIVE_AWAIT
+                VMSchemaStatus result_status = instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_STATE_CREATE
                     ? vm_schema_call_resolve(frame->schema_call, instruction->target, &await_result) : SCHEMA_OK;
                 if (result_status == SCHEMA_OK)
                     v = execution_builtin(execution, built, args, &called_function, await_result);

@@ -1,6 +1,7 @@
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
+#include "typed_state_fixture.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -2191,6 +2192,41 @@ static void typed_closure_allocations(void)
     release(closure);
 }
 
+static void typed_state_allocations(void)
+{
+    TypedStateFixture f;
+    if (!typed_state_fixture_init(&f)) {
+        assert(fault_triggered()); typed_state_fixture_destroy(&f); return;
+    }
+    VM vm = {.program = &f.program}; const char *error = NULL;
+    Value *cell = execute(&vm, &f.functions[0], NULL), *callback = NULL, *read = NULL;
+    VMExecution *e = NULL; StateReservation held = {0};
+    if (!cell) { assert(fault_triggered() && vm.error); goto done; }
+    if (vm_schema_callable_create(f.pure, 2, "transform", &callback) != SCHEMA_OK) {
+        assert(fault_triggered()); goto done;
+    }
+    Value *args[] = {cell, callback};
+    assert(state_reserve(cell, &held) == STATE_OK);
+    e = vm_execution_create_async(&vm, &f.functions[3], args, NULL, NULL, &error);
+    if (!e) { assert(fault_triggered() && error); goto done; }
+    VMExecutionStatus status = vm_execution_advance(e, 100);
+    if (status != VM_WAITING) { assert(status == VM_TRAPPED && fault_triggered()); goto done; }
+    state_abort(&held);
+    assert(vm_execution_poll_network(e, 0));
+    do { status = vm_execution_advance(e, 1); } while (status == VM_YIELDED);
+    if (status != VM_COMPLETED) assert(status == VM_TRAPPED && fault_triggered());
+    else assert(vm_execution_result(e)->kind == V_NAT);
+ done:
+    state_abort(&held);
+    if (e) assert(vm_execution_destroy(e));
+    if (cell) {
+        assert(!cell->as.state.reservation);
+        StateStatus status; read = state_read(cell, &status); assert(read && status == STATE_OK);
+    }
+    release(callback); typed_state_fixture_destroy(&f);
+    release(read); release(cell);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
@@ -2242,6 +2278,7 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    sweep("typed State creation, wait, retry and callback rollback", typed_state_allocations);
     sweep("typed closure creation, environment, conversion and invocation", typed_closure_allocations);
     sweep("typed callable construction, conversion and indirect execution", typed_callable_allocations);
     sweep("local-effect inference", effect_inference_allocations);

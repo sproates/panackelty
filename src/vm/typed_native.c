@@ -112,6 +112,17 @@ VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t
     return status;
 }
 
+bool typed_state_creator(const char *name)
+{
+    return name && (!strcmp(name, "state_create") || !strcmp(name, "state_create_async"));
+}
+
+bool typed_state_access(const char *name)
+{
+    return name && (!strcmp(name, "state_read") || !strcmp(name, "state_update") ||
+        !strcmp(name, "state_read_async") || !strcmp(name, "state_update_async"));
+}
+
 bool typed_worker_native(const char *name)
 {
     return name && (!strcmp(name, "worker_send_async") || !strcmp(name, "worker_receive_async") ||

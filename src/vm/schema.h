@@ -46,7 +46,7 @@ typedef enum {
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
 typedef enum {
-    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE
+    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE
 } VMSchemaTypeKind;
 
 typedef enum { SCHEMA_ARRAY, SCHEMA_MAP, SCHEMA_SET } VMSchemaCollection;
@@ -66,7 +66,8 @@ typedef enum {
     SCHEMA_RANGE
 } VMSchemaCore;
 
-/* Callable target is a VMSchemaEffect; arguments are parameters then result
+/* State target is zero with one invariant payload argument.
+ * Callable target is a VMSchemaEffect; arguments are parameters then result
  * (one through 65 slots). Callable contracts carry no executable authority.
  * Endpoint target is zero and has one payload argument; it carries no authority.
  * Core target is a VMSchemaCore; collection target is a VMSchemaCollection
@@ -247,6 +248,9 @@ VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t varian
  * Failure clears out and releases partial values/handles; inputs are borrowed. */
 VMSchemaStatus vm_schema_convert(VMSchemaHandle *source, VMSchemaHandle *target,
                                  const Value *value, Value **out);
+/* State cells retain one invariant closed payload contract. The payload must
+ * also satisfy the existing immutable-data admission rules. */
+VMSchemaStatus vm_schema_state_create(VMSchemaHandle *, Value *initial, Value **out);
 /* Trusted native owner only. Metadata alone never validates live service authority. */
 VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *, uint64_t service,
     uint64_t generation, size_t queue, Value **out);
@@ -283,7 +287,7 @@ VMSchemaStatus vm_schema_closure_create(VMSchemaHandle *, VMSchemaCall *, const 
 VMSchemaStatus vm_schema_callable_create(VMSchemaHandle *, uint32_t function,
                                          const char *name, Value **out);
 /* Closed contract graph, including unused variants and empty containers.
- * Callables and endpoints are excluded. Bounded scratch space is owner-local. */
+ * Callables, endpoints and State are excluded. Bounded scratch space is owner-local. */
 bool vm_schema_snapshot_eligible(const VMSchemaHandle *);
 bool vm_schema_handle_retain(VMSchemaHandle *handle);
 void vm_schema_handle_release(VMSchemaHandle *handle);

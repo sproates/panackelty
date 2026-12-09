@@ -16,7 +16,9 @@ Named non-generic function references now support typed indirect calls and await
 including passage through generic helpers. Captured anonymous functions retain
 values and checked generic environments across returns and suspension. Array.map
 and Array.reduce now lower to checked iterator loops using those callable values.
-Native callback bridges remain part of the broader compiler work.
+Typed State creation, reads and checked updates now retain invariant payload
+contracts across aliases, closure captures and cancellation. Guards and broader
+native callback bridges remain part of the compiler work.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

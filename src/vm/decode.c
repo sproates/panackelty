@@ -152,7 +152,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     for (size_t i = 0; i < types && !r.error; i++) {
         uint8_t kind;
         if (!u8(&r, &kind)) break;
-        if (kind > SCHEMA_CALLABLE) { fail(&r, "unknown schema type"); break; }
+        if (kind > SCHEMA_STATE) { fail(&r, "unknown schema type"); break; }
         type[i].kind = (VMSchemaTypeKind)kind;
         if (!u32(&r, &type[i].target) || !u32(&r, &type[i].binder) ||
             !u32(&r, &type[i].argument_start) || !u32(&r, &type[i].argument_count)) break;
@@ -513,6 +513,10 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         if (!u32(r, &in->target) || !u32(r, &ignored)) return false;
         in->count = ignored;
         return true;
+    case OP_TYPED_STATE_CREATE:
+        in->arity = 1;
+        /* Creation has one ordinary value operand and an explicit State type. */
+        /* fall through */
     case OP_TYPED_FUNCTION:
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);

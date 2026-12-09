@@ -107,6 +107,7 @@ typedef enum {
     OP_TYPED_NATIVE_AWAIT = 30,
     OP_TYPED_FUNCTION = 31,
     OP_TYPED_CLOSURE = 32,
+    OP_TYPED_STATE_CREATE = 33,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

@@ -57,7 +57,7 @@ captured values against the generated body contracts and retains its resolved
 generic environment. Nested and returned closures retain that environment after
 the creating frame ends. Pure-to-ordinary conversion preserves captures and type
 arguments without changing the original alias. Existing capture restrictions apply;
-this checkpoint adds no native callback bridge or State schema support.
+captured State cells retain their shared identity and fixed payload contract.
 
 Typed Array.map and Array.reduce now lower to iterator loops and checked indirect
 calls, matching the ordinary compiler architecture. Receiver, initial accumulator
@@ -68,6 +68,22 @@ callbacks use the existing frame and ownership rules. This adds no opcode or
 native callback entry point; v9 remains the default output. Empty receivers need
 a resolved element type; bare empty-literal receiver inference remains unsupported
 in this checked-body profile.
+
+Typed State uses schema tag 6 with one invariant payload type. Opcode 33 creates
+a checked cell for the canonical synchronous or asynchronous State API. Its payload
+schema must admit immutable snapshot data; empty containers cannot hide cell,
+callable or endpoint payload types. Reads
+and updates retain the existing reservation and callback-frame behaviour; updates
+require an exact pure callback contract and validate the replacement before commit.
+Failure or cancellation before commit preserves the prior payload and releases
+reservations. Cancellation after commit leaves the replacement published.
+The cell retains its schema owner independently of Program lifetime, and backend
+operations enforce its payload contract even when reached through native code.
+State-bearing schemas remain excluded from snapshots, including empty containers
+and unused variants. Immutable read results may widen; cells and aliases may not.
+The typed writer rejects hidden State widening through nominal fields and joins
+without changing ordinary v9 compatibility. Guards and broader native callback
+bridges remain outside this checkpoint.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
@@ -339,8 +355,9 @@ Entries follow in that same order:
 
 A name is a `u16` byte length followed by UTF-8 bytes, without an encoded terminator.
 Embedded NUL and malformed UTF-8 reject. Package tags are standalone=0, manifest=1
-and toolchain=2; type tags are core=0, nominal=1, parameter=2, collection=3 and
-endpoint=4 and callable=5. Callable target is the effect (ordinary=0, pure=1,
+and toolchain=2; type tags are core=0, nominal=1, parameter=2, collection=3,
+endpoint=4, callable=5 and State=6. State descriptors require target zero and
+exactly one invariant payload type argument. Callable target is the effect (ordinary=0, pure=1,
 async=2); its arguments are up to 64 parameter types followed by exactly one
 result type, so its slot count is 1 through 65. Other application limits remain
 unchanged. Endpoint descriptors require target zero and exactly one payload type

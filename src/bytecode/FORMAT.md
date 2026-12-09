@@ -414,6 +414,30 @@ empty containers of callables, are not transferable snapshot data. Callable valu
 remain forbidden collection keys. V9 decoding rejects opcodes 31 and 32 and keeps its
 existing indirect-call semantics.
 
+State schema tag 6 has target zero and exactly one payload argument. A stamped
+State cell retains this invariant closed contract independently of its Program.
+Opcode 33 is `TYPED_STATE_CREATE`: a u16-length name (`state_create` or
+`state_create_async`) followed by a u32 State type-expression index. It consumes
+one initial value. The expression resolves in the current generic frame; creation
+checks the payload contract and existing State data-eligibility rules. The payload
+schema must also admit immutable snapshot data, so empty containers or unused
+variants cannot hide State, callable or endpoint types. Ordinary
+creation requires an impure caller, while asynchronous creation requires an async
+caller. V9 rejects this instruction.
+
+Typed `state_read`/`state_update` use CALL and their `_async` counterparts use
+AWAIT_CALL, with the existing one/two-argument arities. They require a same-artifact
+stamped cell. Updates require an exact pure one-argument payload-to-payload callable
+and execute through the retained checked callback frame. The backend validates
+stamped payloads on reads, reservations and commits, including native access.
+Rejected commits leave the old value and reservation unchanged so normal unwinding
+can abort safely. Busy operations retain their cell and callback while waiting.
+State schema ownership survives cell aliases and closure captures. Cells cannot
+widen; immutable read snapshots may use supported conversions. State-bearing
+schemas are not transferable, even in empty collections or unused variants.
+The typed writer rejects mutable payload widening without changing raw-v9 State
+compatibility or equality semantics.
+
 Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
 type-expression index. It consumes one value and produces one converted value.
 Both expressions resolve in the caller's hidden environment. Verification rejects
@@ -432,7 +456,7 @@ Widening creates new records, recursively converting stored nominal fields and
 sharing unchanged scalar values. Original aliases retain their identities. Nat
 representation remains unchanged, preserving equality and numeric key hashing.
 Conversions do not adopt untyped lookalikes, cross universes, narrow Int to Nat,
-or support guards or mutable State. Same-enum widening converts the selected
+or support guards or mutable State payload widening. Same-enum widening converts the selected
 variant's payloads recursively and retains its variant name; empty variants still
 retain their full generic identity. Records and variants share the header quota.
 
@@ -472,7 +496,7 @@ completed performance assessment.
 The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
-CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_CALL, TYPED_AWAIT_CALL,
+CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_STATE_CREATE, TYPED_CALL, TYPED_AWAIT_CALL,
 TYPED_NATIVE_AWAIT, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
@@ -578,9 +602,10 @@ Legacy v10 AWAIT_CALL worker instructions still derive their canonical Result
 contract from the enclosing function. Adapter calls return through the ordinary
 typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. AWAIT_VALUE supports checked
-named async references and captured async closures. Other async natives remain unsupported.
+named async references and captured async closures. Asynchronous State creation,
+read and update use the paths described above; other async natives remain unsupported.
 
-The approved ordinary native CALL targets are the 40 callback-free operations:
+The pure native CALL allowlist contains these 40 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
 `append`, `concat`, `len`, `slice`, `reverse`, `starts_with`,
 `starts_with_at`, `is_digit`, `is_letter`, `is_whitespace`, `nat_from_str`,
@@ -661,10 +686,10 @@ The ordinary compiler's naming behaviour is unchanged.
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify guards, mutable State or callback bridges. Worker binding and
+does not yet certify guards or native callback bridges beyond State updates. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 32.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 33.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

@@ -1,5 +1,13 @@
 # Specification coverage
 
+Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
+asynchronous library APIs, generic captured aliases, immutable read widening and
+updates. Rejection fixtures cover direct, nominal, collection, branch and recursive
+payload widening; a recursive fixed-cell positive preserves unrelated numeric
+conversion. Independent `typed_state_contracts.cjs` vectors check descriptor
+shape, creation, effects, callback contracts, payload mismatches and v9 rejection.
+Typed State remains a development checkpoint; raw-v9 compatibility is unchanged.
+
 Typed Array.map/reduce coverage lives in `typed_collection_callbacks.cjs`.
 The source-free fixtures exercise checked callback invocation and conversion,
 empty inputs, evaluation order and nested operations. The native

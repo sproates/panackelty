@@ -40,7 +40,8 @@ static bool infer_local_effects(Program *program)
         Function *function = &program->functions[i];
         if (function->pure || function->is_async) continue;
         for (size_t j = 0; j < function->ins_count; j++) {
-            if (function->ins[j].op == OP_CALL || function->ins[j].op == OP_TYPED_CALL) {
+            if (function->ins[j].op == OP_CALL || function->ins[j].op == OP_TYPED_CALL ||
+                function->ins[j].op == OP_TYPED_STATE_CREATE) {
                 if (calls == SIZE_MAX / sizeof(EffectEdge)) return false;
                 calls++;
             }
@@ -68,7 +69,8 @@ static bool infer_local_effects(Program *program)
                 instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                 instruction->op == OP_TYPED_NATIVE_AWAIT) {
                 node->blocked = true;
-            } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL) {
+            } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
+                       instruction->op == OP_TYPED_STATE_CREATE) {
                 const Builtin *entry = builtin(instruction->name);
                 if (entry) {
                     bool local = builtin_is_local_state(entry);
@@ -228,7 +230,7 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     if (from->kind == SCHEMA_CORE)
         return from->target == to->target || (!invariant && from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
     if ((from->kind != SCHEMA_NOMINAL && from->kind != SCHEMA_COLLECTION &&
-         from->kind != SCHEMA_ENDPOINT && from->kind != SCHEMA_CALLABLE) ||
+         from->kind != SCHEMA_ENDPOINT && from->kind != SCHEMA_CALLABLE && from->kind != SCHEMA_STATE) ||
         (from->target != to->target && !(from->kind == SCHEMA_CALLABLE && !invariant &&
             from->target == SCHEMA_PURE && to->target == SCHEMA_IMPURE)) ||
         from->argument_count != to->argument_count)
@@ -238,7 +240,7 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
         if (!vm_schema_argument(owner, from->argument_start + i, &a) ||
             !vm_schema_argument(owner, to->argument_start + i, &b) ||
             !typed_conversion_possible(owner, a, b, depth + 1, work,
-                invariant || from->kind == SCHEMA_ENDPOINT || from->kind == SCHEMA_CALLABLE)) return false;
+                invariant || from->kind == SCHEMA_ENDPOINT || from->kind == SCHEMA_CALLABLE || from->kind == SCHEMA_STATE)) return false;
     }
     return true;
 }
@@ -285,7 +287,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
         if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION ||
-            type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE) continue;
+            type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE) continue;
         if (type->kind != SCHEMA_NOMINAL) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {
@@ -327,6 +329,14 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_UNARY: if (in->code > 1) goto invalid; break;
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
+            case OP_TYPED_STATE_CREATE: {
+                const VMSchemaType *type = vm_schema_type(p->schema_owner, in->target);
+                size_t work = 0;
+                if (!typed_state_creator(in->name) || !type || type->kind != SCHEMA_STATE ||
+                    in->arity != 1 || in->count || in->type_arguments ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work)) goto invalid;
+                break;
+            }
             case OP_TYPED_CLOSURE: {
                 Function *target = in->name && !builtin(in->name) ? program_function(&ordered, in->name) : NULL;
                 size_t work = 0;
@@ -369,6 +379,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
                 if (builtin(in->name)) {
                     int native_result = typed_native_result_id(in->name);
                     if (in->op == OP_AWAIT_CALL && typed_worker_native(in->name)) break;
+                    if ((in->op == OP_CALL || in->op == OP_AWAIT_CALL) && typed_state_access(in->name)) break;
                     if (in->op != OP_CALL) goto invalid;
                     if (native_result >= 0) {
                         if (native_results[native_result] == UINT32_MAX &&
@@ -492,7 +503,7 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
+                 (instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
                   instruction->op == OP_TYPED_NATIVE_AWAIT ||
                   instruction->op == OP_TYPED_RECORD ||
                   instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
@@ -502,7 +513,7 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
-                instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                 instruction->op == OP_TYPED_NATIVE_AWAIT) {
                 const Builtin *b = builtin(instruction->name);
                 if (b && p->typed_version != 10 &&
@@ -525,7 +536,8 @@ bool verify(Program *p, const char **error)
                 if (!verify_call_edge(function, b ? NULL : called, b && b->pure,
                                       builtin_is_async(b), builtin_is_local_state(b),
                                       (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                                       instruction->op == OP_TYPED_NATIVE_AWAIT))) {
+                                       instruction->op == OP_TYPED_NATIVE_AWAIT ||
+                                       (instruction->op == OP_TYPED_STATE_CREATE && builtin_is_async(b))))) {
                     *error = function->pure ? "pure function calls impure function" : "invalid async call effect";
                     return false;
                 }

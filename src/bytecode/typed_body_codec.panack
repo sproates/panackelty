@@ -78,8 +78,15 @@ pure typed_worker_name(name: Str): Bool {
   name == "worker_send_async" || name == "worker_receive_async" ||
     name == "worker_send_value_async" || name == "worker_receive_value_async"
 }
+pure typed_state_async(name: Str): Bool {
+  name == "state_create_async" || name == "state_read_async" || name == "state_update_async"
+}
+pure typed_state_name(name: Str): Bool {
+  name == "state_create" || name == "state_read" || name == "state_update" || typed_state_async(name)
+}
 pure typed_native_name(name: Str): Bool {
   if typed_worker_name(name) { return true }
+  if typed_state_name(name) { return true }
   if typed_native_result_name(name) { return true }
   for allowed in typed_native_names() { if name == allowed { return true } }
   false
@@ -118,6 +125,9 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       } else if name == "WorkerEndpoint" {
         if type.arguments.len() > 1 { return Error("typed endpoint arity") }
         kind = 4
+      } else if name == "State" {
+        if type.arguments.len() != 1 { return Error("typed State arity") }
+        kind = 6
       } else if name == "Array" || name == "Map" || name == "Set" {
         kind = 3
         target = if name == "Array" { 0 } else if name == "Map" { 1 } else { 2 }
@@ -161,7 +171,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
     return Error("typed type table limit")
   }
   encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
-    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
+    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
     current.arguments.join(arguments), current.argument_count + children.len()), current.types.len()))
 }
@@ -202,7 +212,38 @@ pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Boo
     SignatureHole(owner, path, index) => false
   }
 }
+// Typed cells alias mutable storage, so changing a payload type is unsafe even
+// when the cell is hidden in a nominal field. Keep this gate local to v10.
+record StateConversionVisit { identity: DeclarationIdentity, changed: [Bool] }
+pure state_conversion(context: Context, actual: SignatureType, expected: SignatureType,
+  visited: [StateConversionVisit], depth: Nat): Bool {
+  if actual == expected { return true }
+  if depth >= 64 { return false }
+  if actual.identity == SignatureCore("State") || expected.identity == SignatureCore("State") { return false }
+  if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return true }
+  for index in 0..actual.arguments.len() {
+    if !state_conversion(context, actual.arguments[index], expected.arguments[index], visited, depth + 1) { return false }
+  }
+  match actual.identity {
+    SignatureNominal(identity) => {
+      mut changed: [Bool] = []
+      for index in 0..actual.arguments.len() { changed = changed.append(actual.arguments[index] != expected.arguments[index]) }
+      current = StateConversionVisit(identity, changed)
+      for previous in visited { if previous == current { return true } }
+      selected = match declaration_index(context, identity) { Ok(index) => index, Error(problem) => { return false } }
+      for slot in context.declarations[selected].slots {
+        from = match substitute_signature_type(slot.type, identity, actual.arguments) { Ok(type) => type, Error(problem) => { return false } }
+        to = match substitute_signature_type(slot.type, identity, expected.arguments) { Ok(type) => type, Error(problem) => { return false } }
+        if !state_conversion(context, from, to, visited.append(current), depth + 1) { return false }
+      }
+    },
+    SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {}, SignatureHole(owner, path, index) => {}
+  }
+  true
+}
 pure convert(context: Context, part: Lowered, actual: SignatureType, expected: SignatureType): Result[Lowered, Str] {
+  if !state_conversion(context, actual, expected, [], 0) { return Error("typed State payload types are invariant") }
   if !compatible(actual, expected, 0) { return Error("unsupported typed conversion") }
   if actual == expected || actual == SignatureType(SignatureCore("Nat"), []) { return Ok(part) }
   source <- intern_type(context, part.table, actual, 0)
@@ -491,8 +532,9 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       match target {
         BodyCore(name) => {
-          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) {
+          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) {
             if typed_worker_name(name) && !awaiting { return Error("typed worker native requires await") }
+            if typed_state_name(name) && awaiting != typed_state_async(name) { return Error("typed State native effect mismatch") }
             if evidence.len() != body.children.len() || body.children.len() > 64 {
               return Error("missing typed native argument contracts")
             }
@@ -512,6 +554,14 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
             result_type <- body_type(body)
             result <- intern_type(context, output.table, result_type, 0)
             output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
+            if name == "state_create" || name == "state_create_async" {
+              return append_code(output, instruction(output.table, buffers.empty().push(33)
+                .join(encode_name(name)).join(encode_u32(result.index)), true, false))
+            }
+            if typed_state_name(name) {
+              return append_code(output, instruction(output.table, buffers.empty().push(if awaiting { 22 } else { 17 })
+                .join(encode_name(name)).push(body.children.len()), true, false))
+            }
             mut opcode = buffers.empty().push(if awaiting { 30 } else { 17 })
               .join(encode_name(name)).push(body.children.len())
             if awaiting { opcode = opcode.join(encode_u32(result.index)) }
@@ -641,7 +691,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         name <- match call.node {
           BodyNode.BodyCall(target, types, evidence) => {
             match target {
-              BodyCore(native) => if typed_worker_name(native) || native == "$intrinsic_call" { Ok(native) }
+              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || native == "$intrinsic_call" { Ok(native) }
                 else { Error("unsupported typed async native") },
               BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
                 Ok(typed_function_name(binding, context.names))

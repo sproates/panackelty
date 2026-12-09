@@ -9,6 +9,7 @@
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
+#include "typed_state_fixture.h"
 #include "builtins.h"
 #include "snapshot.h"
 #include "worker_queue.h"
@@ -957,8 +958,142 @@ static void closure_contracts(void)
     puts("typed closure capture/environment authority, conversion and lifetime contracts passed");
 }
 
+static void state_contracts(void)
+{
+    TypedStateFixture f; assert(typed_state_fixture_init(&f));
+    VM vm = {.program = &f.program}; const char *error = NULL;
+    Value *cell = execute(&vm, &f.functions[0], NULL), *callback = NULL;
+    assert(cell && cell->kind == V_STATE && cell->schema_type);
+    assert(vm_schema_callable_create(f.pure, 2, "transform", &callback) == SCHEMA_OK);
+    bool matches = false;
+    assert(vm_schema_runtime_check(f.cell, cell, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.other, cell, &matches) == SCHEMA_OK && !matches);
+    Value *bad = value_data(V_STR, (const uint8_t *)"wrong", 5), *replacement = value_size(7), *out = NULL;
+    assert(bad && replacement);
+    assert(vm_schema_state_create(f.cell, bad, &out) == SCHEMA_INVALID && !out);
+    Value *empty = value_sequence(V_ARRAY, NULL, 0); assert(empty);
+    assert(!vm_schema_snapshot_eligible(f.cell) && !vm_schema_snapshot_eligible(f.array));
+    assert(vm_schema_state_create(f.nested, empty, &out) == SCHEMA_INVALID && !out);
+    Value *none = NULL;
+    assert(vm_schema_variant_create(f.choice, 0, NULL, 0, &none) == SCHEMA_OK);
+    assert(!vm_schema_snapshot_eligible(f.choice));
+    assert(vm_schema_state_create(f.choice_cell, none, &out) == SCHEMA_INVALID && !out);
+    release(none);
+    assert(vm_schema_convert(f.cell, f.other, cell, &out) == SCHEMA_INVALID && !out);
+    StateStatus status; StateReservation held = {0};
+    assert(state_reserve(cell, &held) == STATE_OK);
+    assert(!state_read(cell, &status) && status == STATE_BUSY);
+    Value *before = state_reserved_read(&held); assert(before);
+    assert(state_commit(&held, bad) == STATE_INVALID && held.cell == cell);
+    Value *after = state_reserved_read(&held); assert(after == before); release(after);
+    assert(state_commit(&held, replacement) == STATE_OK && !held.cell);
+    release(before);
+
+    /* Both readers and updaters really wait on a competing reservation, then
+     * retry after abort. Destroying a waiter never aborts another owner's lock. */
+    for (size_t index = 1; index <= 3; index += 2) {
+        Value *args[] = {cell, callback};
+        for (size_t cancel = 0; cancel < 2; cancel++) {
+            assert(state_reserve(cell, &held) == STATE_OK);
+            vm.error = NULL;
+            VMExecution *e = vm_execution_create_async(&vm, &f.functions[index], args, NULL, NULL, &error);
+            assert(e && vm_execution_advance(e, 100) == VM_WAITING);
+            assert(vm_execution_poll_network(e, 0) && held.cell == cell);
+            if (cancel) { assert(vm_execution_destroy(e)); assert(held.cell == cell); state_abort(&held); }
+            else {
+                state_abort(&held); assert(vm_execution_poll_network(e, 0));
+                VMExecutionStatus state;
+                do { state = vm_execution_advance(e, 1); } while (state == VM_YIELDED);
+                assert(state == VM_COMPLETED && value_equal(vm_execution_result(e), replacement) == VALUE_EQUAL);
+                assert(vm_execution_destroy(e));
+            }
+        }
+    }
+    /* Cancel each instruction, including the held reservation and callback
+     * return. The proposal changes seven to zero only at callback return. */
+    f.transform[0] = f.create[0];
+    Value *args[] = {cell, callback}; size_t steps = 0;
+    VMExecution *e = vm_execution_create_async(&vm, &f.functions[3], args, NULL, NULL, &error);
+    assert(e); VMExecutionStatus execution_status;
+    do { execution_status = vm_execution_advance(e, 1); steps++; } while (execution_status == VM_YIELDED);
+    assert(execution_status == VM_COMPLETED && vm_execution_destroy(e));
+    assert(steps == 6);
+    for (size_t stop = 0; stop < steps; stop++) {
+        assert(state_reserve(cell, &held) == STATE_OK && state_commit(&held, replacement) == STATE_OK);
+        e = vm_execution_create_async(&vm, &f.functions[3], args, NULL, NULL, &error);
+        assert(e && vm_execution_advance(e, stop) == VM_YIELDED && vm_execution_destroy(e));
+        assert(state_reserve(cell, &held) == STATE_OK); state_abort(&held);
+        out = state_read(cell, &status); size_t actual = SIZE_MAX;
+        assert(out && value_index(out, &actual) && actual == (stop < 5 ? 7u : 0u)); release(out);
+    }
+    assert(state_reserve(cell, &held) == STATE_OK && state_commit(&held, replacement) == STATE_OK);
+    /* A widened ordinary callable and a foreign owner cannot enter update. */
+    Value *ordinary = NULL;
+    assert(vm_schema_convert(f.pure, f.ordinary, callback, &ordinary) == SCHEMA_OK);
+    args[1] = ordinary;
+    e = vm_execution_create_async(&vm, &f.functions[3], args, NULL, NULL, &error);
+    assert(!e && error && !cell->as.state.reservation); vm.error = NULL;
+    TypedStateFixture foreign; assert(typed_state_fixture_init(&foreign));
+    Value *foreign_cell = NULL;
+    assert(vm_schema_state_create(foreign.cell, replacement, &foreign_cell) == SCHEMA_OK);
+    args[0] = foreign_cell; args[1] = callback; error = NULL;
+    e = vm_execution_create_async(&vm, &f.functions[3], args, NULL, NULL, &error);
+    assert(!e && error && !foreign_cell->as.state.reservation); vm.error = NULL;
+    release(foreign_cell); typed_state_fixture_destroy(&foreign);
+
+    /* A legacy callback has no typed result frame. Its incompatible proposal
+     * must still fail in the backend without publishing or keeping a lock. */
+    Instruction legacy_body[] = {
+        {.op = OP_CONST, .constant = {.tag = 3, .text = "wrong", .text_length = 5}},
+        {.op = OP_RETURN}};
+    Function legacy_functions[] = {f.functions[2], f.functions[3]};
+    legacy_functions[0].ins = legacy_body;
+    Program legacy_program = {.functions = legacy_functions, .count = 2};
+    VM legacy_vm = {.program = &legacy_program};
+    Value *legacy_callback = value_data(V_STR, (const uint8_t *)"transform", 9); assert(legacy_callback);
+    args[0] = cell; args[1] = legacy_callback; error = NULL;
+    e = vm_execution_create_async(&legacy_vm, &legacy_functions[1], args, NULL, NULL, &error);
+    assert(e && vm_execution_advance(e, 3) == VM_YIELDED && cell->as.state.reservation);
+    assert(vm_execution_advance(e, 100) == VM_TRAPPED && legacy_vm.error &&
+        !strcmp(legacy_vm.error, "VM trap: State requires immutable data without cells, callables or resources"));
+    assert(vm_execution_destroy(e) && !cell->as.state.reservation);
+    out = state_read(cell, &status); assert(out == replacement); release(out); out = NULL;
+    release(legacy_callback);
+    vm.error = NULL;
+
+    /* Backend validation also guards native/v9 writes to stamped cells. */
+    assert(state_reserve(cell, &held) == STATE_OK);
+    assert(state_commit(&held, bad) == STATE_INVALID); state_abort(&held);
+    Value *raw = state_create(replacement, &status); assert(raw && !raw->schema_type);
+    assert(state_reserve(raw, &held) == STATE_OK && state_commit(&held, bad) == STATE_OK);
+    out = state_read(raw, &status); assert(out == bad); release(out); out = NULL; release(raw);
+    release(ordinary); release(callback); release(empty); release(bad);
+    vm_schema_budget_close(f.budget);
+    assert(vm_schema_state_create(f.cell, replacement, &out) == SCHEMA_CLOSED && !out);
+    typed_state_fixture_destroy(&f);
+    out = state_read(cell, &status); assert(status == STATE_OK && out == replacement); release(out);
+    release(replacement); release(cell);
+    /* The cell header consumes exactly one schema charge; both quota rejection
+     * and successful release restore the original owner budget. */
+    assert(typed_state_fixture_init(&f));
+    size_t initial_charge = vm_schema_budget_used(f.budget);
+    typed_state_fixture_destroy(&f);
+    for (size_t spare = sizeof(Value) - 1; spare <= sizeof(Value); spare++) {
+        assert(typed_state_fixture_init_limit(&f, initial_charge + spare));
+        Value *initial = value_size(1); assert(initial);
+        VMSchemaStatus expected = spare < sizeof(Value) ? SCHEMA_LIMIT : SCHEMA_OK;
+        assert(vm_schema_state_create(f.cell, initial, &out) == expected);
+        assert(vm_schema_budget_used(f.budget) == initial_charge + (out ? sizeof(Value) : 0));
+        release(out); out = NULL;
+        assert(vm_schema_budget_used(f.budget) == initial_charge);
+        release(initial); typed_state_fixture_destroy(&f);
+    }
+    puts("typed State: invariant payloads, native rejection, waiting/retry, cancellation, quotas and escaped lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "state-contracts")) { state_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "closure-contracts")) { closure_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "callable-contracts")) { callable_contracts(); return 0; }
     /* An incomplete typed marker must not fall through to legacy native entry. */

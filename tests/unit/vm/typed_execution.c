@@ -240,7 +240,16 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
-        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation")) {
+        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time")) {
+            if (!strcmp(argv[2], "core-time")) {
+                VM time_vm = {.program = &program};
+                Value *args[] = {value_size(10), value_size(4)};
+                assert(args[0] && args[1]);
+                args[0]->kind = V_INSTANT; args[1]->kind = V_DURATION;
+                Value *result = execute(&time_vm, program_function(&program, "time_check"), args);
+                assert(result && !time_vm.error && result->kind == V_BOOL && result->as.boolean);
+                release(result); release(args[0]); release(args[1]);
+            }
             if (!strcmp(argv[2], "interpolation")) {
                 VM unit_vm = {.program = &program};
                 Value *unit = value_unit();

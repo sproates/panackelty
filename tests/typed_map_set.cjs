@@ -70,7 +70,7 @@ try {
   }
   const get=calls.find(c=>c.text==='map_get'), put=calls.find(c=>c.text==='map_put'), empty=calls.find(c=>c.text==='map');
   assert.ok(get && put && empty);
-  rejected(b=>b.write('reverse',get.at),/unsupported typed execution profile/);
+  rejected(b=>b.write('reverse',get.at),/call arity mismatch/);
   rejected(b=>b[put.arity]=2,/call arity mismatch/);
   rejected(b=>b.write('map_has',get.at),/typed record/);
   rejected(b=>b.write('set',empty.at),/map_put requires Map/);
@@ -78,7 +78,7 @@ try {
   rejected(b=>b.write('map_get',has.at),/map key was not found/);
   for (const bad of [
     source.replace('Box(3)','"wrong"'),
-    'pure main():Nat { "12".parse_nat() }',
+    'pure inc(n:Nat):Nat {n+1} pure main():[Nat] { [1].map(inc) }',
     'main():Nat { print("not admitted"); 1 }'
   ]) {
     fs.writeFileSync(input,bad);

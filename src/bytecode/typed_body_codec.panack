@@ -9,7 +9,7 @@ import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentit
   ModuleDeclarationKind.ModuleEnum, ModuleDeclarationKind.ModuleVariant, ModuleDeclarationKind.ModuleGuardedType,
   collect_module_bindings, module_binding_diagnostics, loaded_module_declaration_index}
 import project/src/compiler/module_resolution::{ModuleBindingGraph}
-import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering}
+import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering, OwnedIntrinsic.ArrayConcat}
 import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
@@ -28,7 +28,7 @@ record TypeEntry { table: TypeTable, index: Nat }
 record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
 record Choice { owner: DeclarationIdentity, name: Str, index: Nat, start: Nat, count: Nat }
 record LoopScope { head: Nat, stack: Nat }
-record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], loop: Option[LoopScope] }
+record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], intrinsics: [ModuleSignature], loop: Option[LoopScope] }
 
 pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice, Str] {
   for choice in context.choices {
@@ -51,6 +51,18 @@ pure choice_type(choice: Choice): SignatureTypeIdentity {
 
 pure core_names(): [Str] {
   ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range"]
+}
+pure typed_native_names(): [Str] {
+  ["map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+    "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
+    "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
+    "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
+    "quotient", "nat", "dec", "duration_ticks",
+    "instant_add", "instant_difference", "instant_before"]
+}
+pure typed_native_name(name: Str): Bool {
+  for allowed in typed_native_names() { if name == allowed { return true } }
+  false
 }
 pure collection_native_name(name: Str): Bool {
   name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
@@ -265,14 +277,54 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       append_code(part, instruction(part.table, buffers.empty().push(13).join(encode_name(name)), true, false))
     },
     BodyNode.BodyCall(target, types, evidence) => {
-      selected_target = match target {
-        BodyCore(name) => target,
+      intrinsic = match target {
+        BodyCore(name) => None(),
         BodyDeclaration(binding) => match binding.intrinsic {
-          Some(id) => BodyCore(owned_intrinsic_lowering(id)),
-          None() => target
+          Some(id) => Some(binding),
+          None() => None()
         }
       }
-      match selected_target {
+      match intrinsic {
+        Some(binding) => {
+          name = match binding.intrinsic { Some(id) => owned_intrinsic_lowering(id), None() => "" }
+          if !typed_native_name(name) { return Error("unsupported typed owned operation") }
+          mut selected: Option[ModuleSignature] = None()
+          for signature in context.intrinsics {
+            if signature.binding.identity == binding.identity { selected = Some(signature) }
+          }
+          signature = match selected {
+            Some(value) => value,
+            None() => { return Error("missing typed owned signature") }
+          }
+          if body.children.len() == 0 || body.children.len() > 64 ||
+            signature.slots.len() != body.children.len() + 1 {
+            return Error("typed owned argument count")
+          }
+          // Concat joins both element types; other approved generic operations
+          // bind their parameters from the receiver. Canonical signature slots
+          // then drive conversion of every operand, including the receiver.
+          receiver <- body_type(body.children[0])
+          contract <- if binding.intrinsic == Some(ArrayConcat()) { body_type(body) } else { Ok(receiver) }
+          arguments = contract.arguments
+          if arguments.len() != signature.parameters.len() { return Error("typed owned parameter count") }
+          mut output = empty
+          for index in 0..body.children.len() {
+            expected <- substitute_signature_type(signature.slots[index].type, binding.identity, arguments)
+            child = body.children[index]
+            part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+            if part.terminal { return append_code(output, part) }
+            if !part.pushes { return Error("unsupported typed owned argument") }
+            actual <- body_type(child)
+            converted <- convert(context, part, actual, expected)
+            joined <- append_code(output, converted)
+            output = joined
+          }
+          return append_code(output, instruction(output.table, buffers.empty().push(17)
+            .join(encode_name(name)).push(body.children.len()), true, false))
+        },
+        None() => {}
+      }
+      match target {
         BodyCore(name) => {
           if core_choice_name(name) {
             choice <- choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
@@ -584,7 +636,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         }
         child = body.children[index + 1]
         nested = if looping_match && index == 0 {
-          Context(context.declarations, context.records, context.choices, Some(LoopScope(position, stack)))
+          Context(context.declarations, context.records, context.choices, context.intrinsics, Some(LoopScope(position, stack)))
         } else { context }
         part <- lower(nested, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
         if value && !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
@@ -639,7 +691,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       condition <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if condition.terminal { return Ok(condition) }
       if !condition.pushes { return Error("unsupported typed while condition") }
-      nested = Context(context.declarations, context.records, context.choices, Some(LoopScope(position, stack)))
+      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, Some(LoopScope(position, stack)))
       part <- lower(nested, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
       mut body_code = part
       if part.pushes {
@@ -665,7 +717,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       initialized <- append_code(iterable, instruction(iterable.table,
         encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
       head = position + initialized.count
-      nested = Context(context.declarations, context.records, context.choices, Some(LoopScope(head, stack)))
+      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, Some(LoopScope(head, stack)))
       part <- lower(nested, function, initialized.table, body.children[1], depth + 1, head + 1, stack)
       mut body_code = part
       if part.pushes {
@@ -702,7 +754,7 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
       FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {
         // Native CALL names take precedence in the VM. Until executable names are
         // separated, reject collisions rather than emit a different operation.
-        if collection_native_name(name) { return Error("typed function name collides with native operation: " + name) }
+        if typed_native_name(name) { return Error("typed function name collides with native operation: " + name) }
         if async_flag || inputs.len() > 64 || generics.len() > 64 { return Error("unsupported typed function") }
         for input in inputs {
           if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") }
@@ -779,7 +831,7 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
       TypeDeclaration(name, base, guard_name, guard) => {}, ImportDeclaration(path) => {}
     }
   } }
-  context = Context(declarations, records.len(), choices, None())
+  context = Context(declarations, records.len(), choices, core_signatures.declarations, None())
   mut table = TypeTable([], buffers.empty(), buffers.empty(), 0)
   for name in core_names() {
     entry <- intern_type(context, table, SignatureType(SignatureCore(name), []), 0)

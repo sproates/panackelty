@@ -237,14 +237,23 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     return true;
 }
 
-/* These pure operations only create structural collections, retain existing
- * children or return Bool. None constructs nominal identity or invokes a callback.
- * Actual nominal contracts remain enforced at construction, entry and return. */
-static bool typed_collection_builtin(const char *name)
+/* Approved pure operations produce scalar/structural values or retain existing
+ * children. They cannot create nominal identity or invoke callbacks. Typed
+ * construction, entry and return still enforce actual nominal contracts. */
+static bool typed_native_builtin(const char *name)
 {
-    return !strcmp(name, "map") || !strcmp(name, "set") ||
-           !strcmp(name, "map_put") || !strcmp(name, "map_get") || !strcmp(name, "map_has") ||
-           !strcmp(name, "set_add") || !strcmp(name, "set_has");
+    static const char *const allowed[] = {
+        "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+        "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
+        "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
+        "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
+        "quotient", "nat", "dec", "duration_ticks",
+        "instant_add", "instant_difference", "instant_before"
+    };
+    for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); i++) {
+        if (!strcmp(name, allowed[i])) return true;
+    }
+    return false;
 }
 
 static bool verify_typed_profile(const Program *p, const char **error)
@@ -311,7 +320,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_CALL: {
                 if (!in->name) goto invalid;
                 if (builtin(in->name)) {
-                    if (in->op != OP_CALL || !typed_collection_builtin(in->name)) goto invalid;
+                    if (in->op != OP_CALL || !typed_native_builtin(in->name)) goto invalid;
                     break; /* Common verification still checks arity and effect. */
                 }
                 Function *target = program_function(&ordered, in->name);

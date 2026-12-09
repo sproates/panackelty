@@ -508,25 +508,30 @@ There is no implicit adoption of an untyped record, same-spelled foreign univers
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
 
-The approved ordinary native CALL targets are `map`, `set`, `map_put`, `map_get`,
-`map_has`, `set_add` and `set_has`. Common verification still checks their exact
+The approved ordinary native CALL targets are the 31 callback-free operations:
+`map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
+`append`, `concat`, `len`, `slice`, `reverse`, `starts_with`,
+`starts_with_at`, `is_digit`, `is_letter`, `is_whitespace`, `nat_from_str`,
+`utf8_encode`, `byte_append`, `byte_get`, `byte_len`, `bytes_concat`,
+`utf8_decode`, `quotient`, `nat`, `dec`, `duration_ticks`, `instant_add`,
+`instant_difference` and `instant_before`. Common verification checks exact
 arity and effect. TYPED_CALL cannot target a native operation. These operations
-create structural collections, retain stored children or return Bool; none creates
-nominal identity or invokes a callback. Incorrect collection kinds trap in the
-existing native implementation. Wrong nominal contents cannot pass a later typed
+produce scalar/structural values or retain stored children; none creates nominal
+identity or invokes a callback. Incorrect operand kinds and invalid inputs trap
+in the existing implementations. Wrong nominal contents cannot pass a later typed
 argument, record construction or return boundary. Collections carry no nominal
 stamp of their own, and native calls do not infer or attach one.
 
-The standalone writer obtains owned map/set methods from the compiler's canonical
-intrinsic registry under its real core identity. It supplies no source core method bodies
-or general import support. Checked intrinsic IDs select the native spelling; a
-source method name alone cannot select one. The writer converts key/value operands
-to the checked receiver contracts before insertion or lookup. Persistent updates,
-duplicate set insertion and missing-key traps retain ordinary language behaviour.
-The opt-in source writer rejects user function declarations with any of these seven
-native names, because the current executable CALL namespace gives native names
-precedence. This explicit subset restriction prevents a user call from silently
-executing a native operation; the ordinary compiler's naming behaviour is unchanged.
+The standalone writer selects owned methods by checked intrinsic identity and
+uses canonical registry signatures. Concatenation uses its checked result type
+to widen both arrays; other admitted generic methods take their parameters from
+the receiver. Substituted slot contracts drive argument conversion, including nested nominal values passed to append/concat or map/set
+operations. Operands execute in source order; terminal children suppress the call.
+Tests pin the writer and verifier allowlists against the callback-free registry.
+No source core method bodies, callbacks or general imports are enabled.
+The opt-in writer rejects user function declarations with these native names,
+because the current executable CALL namespace gives native names precedence.
+The ordinary compiler's naming behaviour is unchanged.
 
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.

@@ -9,6 +9,14 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
+Callback-free compiler-owned core methods now execute through saved typed
+artifacts: array updates/length, text operations, byte operations, numeric
+projections/division and Duration/Instant operations join the map/set methods.
+Canonical registry signatures drive operand conversions, including generic
+receiver arguments and the checked concatenation join. A fixed 31-operation
+native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
+source-defined core methods, imports and composite transport remain pending.
+
 An opt-in standalone writer now emits the bounded v10 record profile frozen in
 [FORMAT.md](../../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 The native VM executes checked nested records, direct calls, checked returns and

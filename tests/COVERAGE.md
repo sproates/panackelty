@@ -3127,3 +3127,16 @@ allocation-failure sweeps exercise assembly cleanup. Source and wire tests rejec
 NUL literal parts, while string operands preserve NUL values. Independent wire
 mutations cover overlong text, invalid UTF-8, truncation and empty tables; native
 mutations after decoding check zero/overflow counts and missing tables.
+
+### Typed core method execution
+
+`typed_core_methods.cjs` executes saved artifacts after source removal for the
+callback-free owned core registry: Unicode text, UTF-8 bytes, array updates,
+collection lengths and numeric projections. Native entry supplies Instant/Duration
+values. Generic append/concat checks retain nominal aliases via the collection
+probe; ordered operands and terminal children are covered. Invalid bounds,
+encoding, parsing, projections and division retain runtime traps. Independent
+wire edits check disallowed native calls, wrong arity and wrong operand kinds.
+Compiler/native allowlists are pinned against the canonical registry. Successful
+main paths run through allocation-failure sweeps. No worker transport acceptance
+is implied by these opt-in saved-execution tests.

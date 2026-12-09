@@ -1,5 +1,23 @@
 # Next release status
 
+Callback-free compiler-owned core methods now execute through saved typed
+artifacts: array updates/length, text operations, byte operations, numeric
+projections/division and Duration/Instant operations join the map/set methods.
+Canonical registry signatures drive operand conversions, including generic
+receiver arguments and the checked concatenation join. A fixed 31-operation
+native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
+source-defined core methods, imports and composite transport remain pending.
+
+Independent review found a concatenation join issue; it is fixed, with no
+remaining findings on re-review. Focused typed execution, bytecode checks,
+allocation-failure sweeps and sanitizer runs for core methods, collection aliases
+and native modules pass. The bytecode check took 55 seconds and emitted its
+existing 15-second advisory. Full bootstrap/seed and integration validation
+remain deferred until the coordinated batch settles. Existing native operation
+costs are unchanged; the opt-in verifier scans a fixed allowlist and the writer
+uses bounded signature lookup and the shared conversion engine. Composite
+transport performance acceptance remains outstanding.
+
 GI#789 now connects generic source compilation to saved v10 record execution on
 `feature/typed-worker-transport`. The opt-in writer uses checked module signatures
 and bodies, preserving declaration identity, inferred/explicit type arguments and

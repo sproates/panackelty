@@ -308,11 +308,14 @@ Same-kind collection widening copies the logical sequence and converts each chil
 source storage, key equality and numeric representation remain intact. Collection
 payload storage is ordinary value memory, separate from retained schema quotas and
 future snapshot accounting. Array literals and indexing use the existing instructions
-and preserve child handles. Seven pure map/set native operations are admitted through
-ordinary CALL, with normal arity/effect checks. They preserve child values and cannot
-construct nominal identity or invoke callbacks. Source methods resolve through the
-canonical compiler-owned intrinsic registry; the writer converts key/value operands
-to the receiver contracts. No core source bodies or general native calls are enabled.
+and preserve child handles. A fixed allowlist admits 31 callback-free native
+operations for collections, text, bytes, numbers and time values through ordinary
+CALL, with normal arity/effect checks. They cannot construct nominal identity or
+invoke callbacks. Source methods resolve through the canonical owned registry;
+substituted receiver parameters (or the concatenation join) and signature slots
+drive operand conversion.
+The compiler and native allowlists are pinned against that registry in tests.
+No core source bodies or general native calls are enabled.
 Declared enums now use checked variant construction and exact-identity matching.
 Variant values retain the same schema ownership as records; widening recursively
 converts the selected payloads without changing source aliases or numeric kinds.

@@ -19,7 +19,7 @@ pure main():Aliases {
 }`;
 try {
   const input=path.join(dir,'input.panack'), artifact=path.join(dir,'saved.bc');
-  for (const expression of ['pass(original)','widen(original)','[original[0],original[1]]']) {
+  for (const expression of ['pass(original)','widen(original)','[original[0],original[1]]','widen([original[0]]).append(original[1])','widen([original[0]]).concat([original[1]])','[original[0]].concat(widen([original[1]]))']) {
     fs.writeFileSync(input,source.replace('= pass(original)',`= ${expression}`));
     const bytes=Buffer.from(run('./panack-vm',['run',writer,input]).trim(),'hex');
     assert.equal(bytes.readUInt16BE(9),10); fs.writeFileSync(artifact,bytes); fs.unlinkSync(input);

@@ -425,6 +425,21 @@ schema indexes and result schema index encoding as opcode 34. It admits these
 | `fs_remove_file`, `fs_remove_directory`, `fs_create_directory` | Path | Unit |
 | `fs_temp_directory`, `fs_temp_file` | Path parent | Path |
 
+The same opcode also admits four console/process names and their `_async` forms,
+bringing the fixed host table to 38 operations:
+
+| Operation | Arguments | Success type |
+| --- | --- | --- |
+| `console_input` | Nat limit | Option[Bytes] |
+| `console_output` | Str message, Bool stderr, Bool newline | Unit |
+| `process_run`, `process_run_isolated` | Path executable, Array[Str] arguments, Bytes stdin, Path directory, Array[Str] environment, Duration timeout, Nat output limit | ProcessOutput |
+
+Console input uses canonical `core.panack` Option with None and Some variants.
+The process native result is specifically `process/legacy.panack` ProcessOutput:
+exit_code:Nat, signal:Nat, stdout:Bytes and stderr:Bytes, in that order. The
+modern public ProcessOutput and termination/error conversions remain source
+wrappers; they cannot substitute for the native record contract.
+
 All results are canonical `Result[Success,HostError]`. Ordinary names require an
 ordinary caller; `_async` names require an async caller. Legacy CALL/AWAIT_CALL
 cannot bypass these contracts. All schema expressions must be valid in the
@@ -441,7 +456,13 @@ inode:Nat, and FilesystemRootRead has identity:FilesystemRootIdentity and
 contents:Bytes. A matching user declaration cannot supply these identities.
 Only fresh native results receive checked nominal wrappers; scalar and structural
 values retain their existing representation. Pending operations retain their
-result contract until completion or cleanup.
+result contract until completion or cleanup. Console input owns an unaccepted
+read through checked reconstruction and stack publication in both ordinary and
+async execution. Failure or cancellation before acceptance releases the read
+without consuming its pending bytes. Console output and process effects retain
+their existing semantics; result-construction failure does not undo output or
+child-process effects. Console input, console output and process capabilities
+remain distinct from filesystem capability.
 This extends the unreleased v10 profile; v9 rejects opcode 36.
 
 Opcode 35 is `TYPED_HTTP_CALL`, with the same name, argument count, argument
@@ -852,7 +873,7 @@ typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. AWAIT_VALUE supports checked
 named async references and captured async closures. Asynchronous State creation,
 read and update use the paths described above. TCP, HTTP and the stateless
-filesystem natives use their explicit contract bridges; other async natives
+filesystem, console and process natives use their explicit contract bridges; other async natives
 remain unsupported.
 
 The pure native CALL allowlist contains these 40 callback-free operations:

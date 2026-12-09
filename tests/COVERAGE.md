@@ -61,6 +61,17 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed console/process coverage combines `typed_console_process.cjs` source
+execution, independent `typed_console_process_contracts.cjs` metadata vectors
+and the native `console-process-contracts` harness. The wire suite checks all
+eight signatures and every operand, exact Option/HostError/legacy ProcessOutput
+identities and field shapes, effects and invalid result contracts. Source cases
+use controlled local input and a fixture child process, compare v9 with typed
+execution, and exercise public error and termination conversion. Native cases
+cover input acceptance, checked result ownership, capability separation,
+cancellation and backend quiescence. Allocation-failure sweeps exercise result
+reconstruction and pending-operation cleanup.
+
 Typed filesystem coverage combines `typed_filesystem.cjs` saved-source execution,
 independent `typed_filesystem_contracts.cjs` metadata vectors and the native
 `filesystem-contracts` harness. The wire suite checks all 30 stateless native

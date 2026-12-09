@@ -1655,6 +1655,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
             Value *temporary_result = NULL;
+            VMConsoleRead *synchronous_input = NULL;
             if ((instruction->op == OP_TYPED_HOST_CALL && (!built || typed_host_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_HTTP_CALL && (!built || typed_http_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_TCP_AWAIT && (!built || typed_tcp_native(instruction->name) < 0)) ||
@@ -1699,8 +1700,15 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     }
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
-                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && execution->embedded && !execution->filesystem_enabled) {
+                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && typed_host_native(instruction->name) < 30 && execution->embedded && !execution->filesystem_enabled) {
                     vm->error = "VM trap: filesystem service is unavailable in this execution";
+                } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
+                           typed_host_native(instruction->name) == 30 && !execution->embedded) {
+                    /* Legacy input accepts before returning. Typed input retains
+                     * the read until checked reconstruction and stack publication. */
+                    synchronous_input = console_read_start(vm, args[0]);
+                    if (synchronous_input) { console_read_wait(synchronous_input); v = console_read_result(synchronous_input); }
+                    if (!v && !vm->error) vm->error = "native VM out of memory";
                 } else if (result_status == SCHEMA_OK)
                     v = execution_builtin(execution, built, args, &called_function, await_result);
                 else vm->error = result_status == SCHEMA_NO_MEMORY
@@ -1753,7 +1761,12 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 ((!v && !vm->error) || (v && !stack_push(frame, v)))) {
                 host_temporary_discard(instruction->name, temporary_result);
                 release(temporary_result);
+                console_read_destroy(synchronous_input);
                 goto oom;
+            }
+            if (synchronous_input) {
+                if (!vm->error) console_read_accept(synchronous_input);
+                console_read_destroy(synchronous_input);
             }
             if (vm->error) host_temporary_discard(instruction->name, temporary_result);
             release(temporary_result);
@@ -2399,9 +2412,8 @@ bool vm_execution_poll_console_input(VMExecution *execution)
     if (execution->running || execution->status != VM_WAITING || !execution->console_read) return false;
     if (!console_read_poll(execution->console_read)) return true;
     Value *result = console_read_result(execution->console_read);
-    if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
-        execution->vm->error = "native VM out of memory";
-    } else console_read_accept(execution->console_read);
+    if (tcp_complete_push(execution, result)) console_read_accept(execution->console_read);
+    release(result);
     console_read_destroy(execution->console_read);
     execution->console_read = NULL;
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
@@ -2430,9 +2442,7 @@ bool vm_execution_poll_console(VMExecution *execution)
         return true;
     }
     Value *result = console_write_result(execution->console_write);
-    if (!result || !stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
-        execution->vm->error = "native VM out of memory";
-    }
+    tcp_complete_push(execution, result);
     console_write_destroy(execution->console_write);
     execution->console_write = NULL;
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
@@ -2514,9 +2524,7 @@ bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
         if (!process_async_poll(execution->process)) return true;
         Value *result = process_async_result(execution->process);
         execution->vm->error = process_async_error(execution->process);
-        if (!execution->vm->error &&
-            (!result || !stack_push(&execution->frames[execution->frame_count - 1], retain(result))))
-            execution->vm->error = "native VM out of memory";
+        if (!execution->vm->error) tcp_complete_push(execution, result);
         process_async_destroy(execution->process);
         execution->process = NULL;
         execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;

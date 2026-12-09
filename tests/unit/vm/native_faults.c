@@ -1,5 +1,6 @@
 #include "typed_tcp_fixture.h"
 #include "typed_filesystem_fixture.h"
+#include "typed_console_process_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2324,6 +2325,86 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static void typed_console_input_faults(void)
+{
+    fault_reset(0);int saved=dup(STDIN_FILENO);assert(saved>=0);
+    for(unsigned async=0;async<2;async++) {
+        TypedFilesystemFixture f;assert(typed_filesystem_fixture_init(&f,async?"console_input_async":"console_input",FS_RESULT_INPUT,SIZE_MAX));
+        Value *limit=value_size(1);assert(limit);size_t baseline=fault_live(),count=0;
+        for(size_t failure=0;failure<=count;failure++) {
+            int input[2];assert(!pipe(input)&&dup2(input[0],STDIN_FILENO)>=0&&!close(input[0]));
+            assert(write(input[1],"x",1)==1&&!close(input[1]));
+            VM vm={.program=&f.program};Value *result=NULL;const char *error=NULL;
+            fault_reset(failure);
+            if(!async)result=execute(&vm,&f.functions[1],&limit);
+            else {
+                VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],&limit,NULL,NULL,&error);
+                if(execution) {
+                    assert(vm_execution_enable_console_input(execution));VMExecutionStatus state=VM_YIELDED;
+                    struct timespec delay={0,1000000};
+                    for(size_t i=0;i<5000&&(state==VM_YIELDED||state==VM_WAITING);i++) {
+                        if(state==VM_WAITING){assert(vm_execution_poll_console_input(execution));nanosleep(&delay,NULL);}
+                        state=vm_execution_advance(execution,1);
+                    }
+                    if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));
+                    else assert(state==VM_TRAPPED);
+                    assert(vm_execution_destroy(execution));
+                }
+            }
+            if(!failure) {
+                assert(result&&result->schema_type&&!vm.error&&!error);
+                assert(!strcmp(result->as.named.name,"Ok"));
+                Value *some=result->as.named.values[0];
+                assert(!strcmp(some->as.named.name,"Some")&&some->as.named.values[0]->as.bytes.length==1&&some->as.named.values[0]->as.bytes.data[0]=='x');
+                count=fault_attempts();
+            } else {assert(fault_triggered());sweeps++;}
+            bool delivered=result!=NULL;if(delivered)assert(result->schema_type);
+            release(result);fault_reset(0);
+            VM retry={0};Value *recovered=console_input_call(&retry,"console_input",&limit);assert(recovered&&!retry.error);
+            Value *option=recovered->as.named.values[0];
+            if(delivered)assert(!strcmp(option->as.named.name,"None"));
+            else {
+                assert(!strcmp(option->as.named.name,"Some")&&option->as.named.values[0]->as.bytes.length==1&&option->as.named.values[0]->as.bytes.data[0]=='x');
+                release(recovered);recovered=console_input_call(&retry,"console_input",&limit);assert(recovered&&!strcmp(recovered->as.named.values[0]->as.named.name,"None"));
+            }
+            release(recovered);assert(!console_read_active_count()&&fault_live()==baseline);
+        }
+        release(limit);typed_filesystem_fixture_destroy(&f);
+    }
+    assert(dup2(saved,STDIN_FILENO)>=0&&!close(saved));fault_reset(0);
+}
+static unsigned console_process_fault_mode;
+static void typed_console_process_allocations(void)
+{
+    TypedFilesystemFixture f;bool output=console_process_fault_mode==2;
+    Value *args[7]={0};VMExecution *execution=NULL;
+    if(!typed_filesystem_fixture_init(&f,output?"console_output_async":"process_run_isolated_async",output?FS_RESULT_UNIT:FS_RESULT_PROCESS,SIZE_MAX)){assert(fault_triggered());goto done;}
+    if(output) {
+        args[0]=value_data(V_STR,(const uint8_t *)"",0);args[1]=value_bool(false);args[2]=value_bool(false);
+        if(!args[0]||!args[1]||!args[2]){assert(fault_triggered());goto done;}
+    } else if(!typed_process_arguments(args,"printf hello; printf error >&2")){assert(fault_triggered());goto done;}
+    if(console_process_fault_mode==1) {
+        release(args[0]);args[0]=value_data(V_PATH,(const uint8_t *)"/panack-no-such-executable",strlen("/panack-no-such-executable"));
+        if(!args[0]){assert(fault_triggered());goto done;}
+    }
+    VM vm={.program=&f.program};const char *error=NULL;
+    execution=vm_execution_create_async(&vm,&f.functions[1],args,NULL,NULL,&error);
+    if(!execution){assert(fault_triggered());goto done;}
+    assert(output?vm_execution_enable_console(execution):vm_execution_enable_process(execution));
+    VMExecutionStatus state=VM_YIELDED;struct timespec delay={0,1000000};
+    for(size_t i=0;i<5000&&(state==VM_YIELDED||state==VM_WAITING);i++){
+        if(state==VM_WAITING){assert(vm_execution_poll_network(execution,1));nanosleep(&delay,NULL);}
+        state=vm_execution_advance(execution,1);
+    }
+    if(state==VM_COMPLETED)assert(vm_execution_result(execution)&&vm_execution_result(execution)->schema_type);
+    else assert(state==VM_TRAPPED&&fault_triggered());
+ done:
+    if(execution)assert(vm_execution_destroy(execution));for(size_t i=0;i<7;i++)release(args[i]);
+    typed_filesystem_fixture_destroy(&f);process_async_drain();
+    struct timespec wait={0,1000000};for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&wait,NULL);
+    assert(!console_write_active_count()&&!process_async_active_count());
+}
+
 static unsigned filesystem_fault_mode;
 static void typed_filesystem_allocations(void)
 {
@@ -2657,6 +2738,9 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    typed_console_input_faults();
+    for(console_process_fault_mode=0;console_process_fault_mode<3;console_process_fault_mode++)
+        sweep("typed console/process checked completion",typed_console_process_allocations);
     for(filesystem_fault_mode=0;filesystem_fault_mode<6;filesystem_fault_mode++)
         sweep("typed filesystem temporary checked publication and cancellation",typed_filesystem_allocations);
     sweep("typed filesystem nested fresh result reconstruction",typed_filesystem_result_allocations);

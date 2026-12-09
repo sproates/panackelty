@@ -79,6 +79,12 @@ result contracts through suspension and cancellation. Checked source emission
 also accepts existing record parameter destructuring, including generic fields,
 renamed bindings and closure captures. Neither change adds source syntax.
 
+Console input/output and ordinary/isolated process execution now use the same
+checked host bridge in ordinary and async forms. Console reads retain unaccepted
+input until checked result publication; process results retain the canonical
+legacy native record before public conversion to termination and error types.
+Existing capability, cancellation and blocking-operation restrictions remain.
+
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
 frame boundary; ordinary text and unstamped or foreign closures cannot grant call

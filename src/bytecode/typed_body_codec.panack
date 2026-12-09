@@ -258,7 +258,8 @@ pure typed_tcp_name(name: Str): Bool {
 pure typed_host_stems(): [Str] {
   ["fs_read_chunk", "fs_atomic_write", "fs_read_link", "fs_root_identity", "fs_read_beneath",
     "fs_directories_overlap", "fs_metadata", "fs_read", "fs_write", "fs_list", "fs_remove_file",
-    "fs_remove_directory", "fs_create_directory", "fs_temp_directory", "fs_temp_file"]
+    "fs_remove_directory", "fs_create_directory", "fs_temp_directory", "fs_temp_file",
+    "console_input", "console_output", "process_run", "process_run_isolated"]
 }
 pure typed_host_async(name: Str): Bool {
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }

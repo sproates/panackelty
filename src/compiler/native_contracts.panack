@@ -696,10 +696,20 @@ pure value_native_specialisations(): [NativeSpecialisation] {
   ]
 }
 
+pure worker_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("worker_send_value_async", "worker_send_value_async", 2, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "send")], "async_service_only", "BUILTIN_WORKER_SEND"),
+    NativeSpecialisation("worker_receive_value_async", "worker_receive_value_async", 1, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "receive")], "async_service_only", "BUILTIN_WORKER_RECEIVE")
+  ]
+}
+
 // Preserve the VM's existing linear lookup order around the fixed contracts.
 pub pure native_specialisations_prefix(): [NativeSpecialisation] {
   state_native_specialisations().concat(closure_native_specialisations())
     .concat(http_native_specialisations()).concat(transport_native_specialisations())
+    .concat(worker_native_specialisations())
 }
 
 pub pure native_specialisations_suffix(): [NativeSpecialisation] {
@@ -714,6 +724,7 @@ pub pure native_specialisation(name: Str): Option[NativeSpecialisation] {
   // Namespace routing avoids constructing unrelated records on every query.
   // A prefix only selects candidates; exact declaration names grant access.
   candidates = if name.starts_with("state_") { state_native_specialisations() }
+    else if name.starts_with("worker_") { worker_native_specialisations() }
     else if name.starts_with("$intrinsic_") { closure_native_specialisations() }
     else if name.starts_with("tcp_") || name.starts_with("async_") ||
       name.starts_with("http_transport_") { transport_native_specialisations() }

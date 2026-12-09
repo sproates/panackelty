@@ -69,5 +69,72 @@ pure main():Bool {true}
   fs.writeFileSync(artifact,generic); fs.unlinkSync(source); run('./panack-vm',['check',artifact]);
   assert.match(run(path.resolve(process.argv[3]), [artifact,'async-generic']), /typed generic async entry/);
   if (process.argv[4]) assert.match(run(path.resolve(process.argv[4]), ['typed-async-artifact',artifact]), /allocation failures: ok/);
-  console.log('typed worker source: source-free async adapters and rejection boundaries passed');
+  const composite = `import stdlib/internal/worker/typed as workers
+record Batch[T] {items:[T], label:Str, optional:Option[T]}
+record Chain[T] {value:T, next:Option[Chain[T]], endpoint:WorkerEndpoint}
+pure widen_chain(value:Chain[Nat]):Chain[Int] {value}
+pure payload():Batch[Nat] {Batch([3,5],"batch",Some(8))}
+record Endpoints[T] {one:WorkerEndpoint[T], many:[WorkerEndpoint[T]], optional:Option[WorkerEndpoint[T]]}
+pure wrap(endpoint:WorkerEndpoint[Batch[Nat]]):Endpoints[Batch[Nat]] {
+  Endpoints(endpoint,[endpoint],Some(endpoint))
+}
+async relay[T](endpoint:WorkerEndpoint[T],data:T):Result[Unit,Str] {
+  await workers.send(endpoint,data)
+}
+async produce(endpoint:WorkerEndpoint[Batch[Nat]],data:Batch[Nat]):Result[Unit,Str] {
+  endpoints = wrap(endpoint)
+  await relay(endpoints.many[0],data)
+}
+async consume(endpoint:WorkerEndpoint[Batch[Nat]]):Bool {
+  match await workers.receive(endpoint) {
+    Ok(data) => data.items[0] == 3 && data.items[1] == 5 && data.label == "batch" &&
+      match data.optional {Some(value)=>value == 8,None()=>false},
+    Error(problem) => false
+  }
+}
+pure main():Bool {true}
+`;
+  fs.writeFileSync(source, composite);
+  const compositeWire = Buffer.from(run('./panack-vm', ['run', path.resolve(process.argv[2]), '--project', source]).trim(), 'hex');
+  fs.writeFileSync(artifact, compositeWire); fs.unlinkSync(source);
+  run('./panack-vm',['check',artifact]);
+  assert.match(run(path.resolve(process.argv[3]),[artifact,'worker-composite']), /typed saved worker source/);
+  // Independent legacy wire must not gain an untyped route to composite operations.
+  const u16 = n => {const b = Buffer.alloc(2); b.writeUInt16BE(n); return b;};
+  const u32 = n => {const b = Buffer.alloc(4); b.writeUInt32BE(n); return b;};
+  const name = s => Buffer.concat([u16(Buffer.byteLength(s)),Buffer.from(s)]);
+  for (const [operation,arity] of [['worker_send_value_async',2],['worker_receive_value_async',1]]) {
+    fs.writeFileSync(artifact,Buffer.concat([Buffer.from('PANACKBC\0'),u16(9),u16(1),
+      name('main'),Buffer.from([2,0]),u32(arity + 2),
+      ...Array.from({length:arity},()=>Buffer.concat([Buffer.from([0,3]),u32(0)])),
+      Buffer.from([22]),name(operation),Buffer.from([arity,20])]));
+    const rejected = spawnSync('./panack-vm',['check',artifact],{encoding:'utf8'});
+    assert.equal(rejected.status,1);
+    assert.match(rejected.stdout + rejected.stderr,/composite worker operations require typed bytecode/);
+  }
+  for (const invalid of [
+    'pure bad(e:WorkerEndpoint[Nat]):WorkerEndpoint[Int] {e}',
+    'record Box[T] {endpoint:WorkerEndpoint[T]} pure bad(e:Box[Nat]):Box[Int] {e}',
+    'record Switch[A,B] {next:Option[Switch[B,A]], endpoint:WorkerEndpoint[A]} pure bad(e:Switch[Nat,Nat]):Switch[Nat,Int] {e}',
+    'enum Chain[T] {End(),Next(Chain[WorkerEndpoint[T]])} pure bad(e:Chain[Nat]):Chain[Int] {e}',
+    'async bad(e:WorkerEndpoint[Nat]):Result[Str,Str] {await workers.receive[Str](e)}',
+    'async bad(e:WorkerEndpoint[Nat]):Result[Unit,Str] {await workers.send(e,"wrong")}',
+    'async bad(e:WorkerEndpoint[Nat]):Result[Nat,Str] {await worker_receive_value_async(e)}',
+    'pure bad(e:WorkerEndpoint[Nat,Str]):Bool {true}',
+  ]) {
+    fs.writeFileSync(source, 'import stdlib/internal/worker/typed as workers\n' + invalid + '\npure main():Bool {true}');
+    const rejected = run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',source],4);
+    assert.ok(rejected.trim() && !/^[0-9a-f]+$/.test(rejected.trim()), rejected);
+  }
+  for (const invalid of [
+    'pure bad(a:WorkerEndpoint[Nat],b:WorkerEndpoint[Int]):Bool {joined = if true {a} else {b}; true}',
+    'pure bad(a:WorkerEndpoint[Nat],b:WorkerEndpoint[Int]):Bool {joined = [a,b]; true}',
+    'record Box[T] {endpoint:WorkerEndpoint[T]} pure bad(a:Box[Nat],b:Box[Int]):Bool {joined = if true {a} else {b}; true}',
+    'record Box[T] {endpoint:WorkerEndpoint[T]} pure bad(a:Box[Nat],b:Box[Int]):Bool {joined = [a,b]; true}',
+  ]) {
+    fs.writeFileSync(source,invalid + '\npure main():Bool {true}');
+    assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',source],4),
+      /typed body checking failed: .*incompatible endpoint types/);
+  }
+  console.log('typed worker source: byte and composite adapters, source-free execution and rejection boundaries passed');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

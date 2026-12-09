@@ -7,10 +7,12 @@ cancellation, delivery and lease handling. Native worker-service ownership and
 invocation grants now support those queues. Native received-lease dispatch checks
 exact handler contracts and retains payloads through worker execution, including
 explicit closed generic environments. Native endpoint descriptors now bind exact
-payload schemas to live invocation tokens; source operations remain byte-only.
-Typed async completion, source adapter binding, sink acknowledgement and final
-acceptance remain pending under GI#789.
-Source workers remain byte-only.
+payload schemas to live invocation tokens. Typed async completion and the internal
+`WorkerEndpoint[T]` source adapter now connect composite payloads through generic
+async calls in saved v10 artifacts. The existing byte adapter remains unchanged.
+Broader typed compiler coverage, sink acknowledgement, composed finalization and
+final acceptance remain pending under GI#789. Default compilation still emits v9;
+the typed adapter is an opt-in development checkpoint.
 See the [snapshot checkpoint](docs/roadmap/records/composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).
 
 An opt-in v10 record execution checkpoint now connects a Panackelty writer,
@@ -43,27 +45,19 @@ adapters now enable Path conversion/join/filename and Duration division. Loader-
 module inputs now preserve imported function and package/version type identities
 through saved execution, including generic methods and re-exports. Typed programs
 can now construct Unit, Bytes and Paths, including checked Path error results. Remaining callback/native
-helper support and the transport boundary remain pending.
+helper support and the broader compiler transition remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 
 ## HTML toolkit supporting runtime: initial implementation
 
 The coordinated production batch is in progress on `feature/typed-worker-transport`.
-Its first native component provides owned schema metadata and closed generic handles,
-including bounded validation/comparison, independent retention and allocation rollback.
-An internal schema-section reader now validates bounded byte tables and transfers
-copied metadata into budgeted owners. The artifact envelope, compiler and execution
-are not connected yet. Focused native checks apply during
-development; seed refresh, complete validation and integration remain batch-end gates.
-Owned function contracts and structural signature matching are now implemented;
-the combined schema/function section reader now populates these tables atomically.
-Typed-entry checks, compiler emission and runtime enforcement remain pending. Schema-bearing
-programs reject execution while those obligations are incomplete.
-Owned hidden call environments now resolve generic parameter/result contracts with
-budgeted lifetime and rollback. They are not yet attached to execution frames.
-Array/Map/Set applications and Range now have native schema identities. Nominal
-enum groups and variant payload schemas are represented and decoded with the same
-owner. Value validation and transport admission remain open work.
+Owned schema metadata, closed generic handles, function contracts and hidden call
+environments now connect the opt-in v10 writer to native verification and execution.
+Records, enums and collections retain checked identity through calls, returns and
+transport. Typed queue admission copies eligible values before suspension and
+retains received snapshots through completion. The internal source endpoint adapter
+now uses that path. Focused checks apply during development; broader compiler
+coverage, seed refresh, complete validation and integration remain batch-end gates.
 
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
@@ -74,6 +68,10 @@ or composite source API is delivered by this contract.
 Its reviewed gates include invariant typed State payloads, numeric/key compatibility,
 all-route frame admission and the bootstrap transition; existing untyped v9
 behaviour is not silently redefined.
+
+The following earlier runtime milestones preserve their scope and validation at
+the time. Their then-open gates are superseded by the development checkpoint above;
+they are historical evidence, not the current remaining-work list.
 
 The [schema verification proposal](docs/roadmap/records/worker-schema-verification-boundary.md)
 recommends explicit artifact schemas and runtime concrete nominal identities.
@@ -97,9 +95,9 @@ not delivered composite transport.
 
 The next transport design is the [composite payload contract](docs/roadmap/records/composite-worker-payload-contract.md):
 an exact data whitelist, copied snapshots, reservations that survive received
-aliases, and queue-bound type schemas. The schema/ownership prototype is the next
-gate before a coherent implementation batch. These are proposals; existing source
-worker operations remain byte-only.
+aliases, and queue-bound type schemas. The native schema/ownership prototype and
+internal typed source adapter now implement that boundary on the development branch;
+the broader compiler transition and integration acceptance remain outstanding.
 
 The [source endpoint adapter](docs/roadmap/records/source-worker-endpoints.md)
 connects compiled handlers to native-owned byte queues, with explicit opaque

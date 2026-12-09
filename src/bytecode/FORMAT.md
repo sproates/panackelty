@@ -517,13 +517,15 @@ There is no implicit adoption of an untyped record, same-spelled foreign univers
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
 
-Typed AWAIT_CALL accepts non-generic async functions and the two worker natives,
-worker_send_async and worker_receive_async. Async effects and arity must match
-both the function contract and executable metadata. The source writer emits the
-existing WorkerEndpoint as tag 4 with target zero and exactly one Bytes argument.
-The native owner must bind that descriptor to a typed byte queue and live token.
-A raw legacy endpoint is not implicitly upgraded. Other payload schemas remain
-available to native owners but have no composite source endpoint spelling yet.
+Typed AWAIT_CALL accepts non-generic async functions and four worker natives:
+worker_send_async, worker_receive_async, worker_send_value_async and
+worker_receive_value_async. The value operations reject in v9. Async effects and
+arity must match both the function contract and executable metadata. The source
+writer emits WorkerEndpoint[T] as tag 4 with target zero and exactly one payload
+argument T; nullary WorkerEndpoint retains its Bytes argument. The native owner
+must bind that descriptor to an exact typed queue and live token. A raw legacy
+endpoint is not implicitly upgraded. The generic source adapter is internal and
+requires opt-in v10 compilation; default output remains v9.
 
 The worker natives derive their canonical Result contract from the current frame:
 Result[Unit,Str] for send and Result[T,Str] for receive, matching endpoint payload T.
@@ -601,8 +603,9 @@ The ordinary compiler's naming behaviour is unchanged.
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify guards, mutable State, callback bridges,
-worker binding or composite queue admission. Version 9 retains its original format
+does not yet certify guards, mutable State or callback bridges. Worker binding and
+composite queue admission use the checked internal adapter described above.
+Version 9 retains its original format
 and execution semantics; a v9 artifact cannot contain opcodes 24 through 29.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`

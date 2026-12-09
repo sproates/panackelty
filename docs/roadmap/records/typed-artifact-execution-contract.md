@@ -9,13 +9,16 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
-The opt-in v10 writer now compiles the existing byte worker adapter. Source
-WorkerEndpoint emits an endpoint descriptor bound to Bytes; its source spelling
-and ordinary v9 behaviour are unchanged. Generic and non-generic async functions
+The opt-in v10 writer now compiles both the existing byte worker adapter and the
+experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
+queue's exact payload type through generic `send` and `receive` wrappers. The
+native owner still creates the queue and its endpoints; there is no source
+constructor. Nullary `WorkerEndpoint` retains its legacy Bytes meaning and v9
+behaviour. Generic and non-generic async functions
 and direct awaited calls retain checked parameter and result contracts. A caller may handle
 an adapter Result and return another type. Direct native worker awaits still
-require the enclosing function's matching Result contract. Indirect awaits and
-composite source endpoint spelling remain pending.
+require the enclosing function's matching Result contract. Indirect awaits remain
+pending. The two composite native operations reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
 and exercise success, closed queues and denied send permission with a one-event
@@ -27,19 +30,21 @@ and real worker suspension; cancellation releases their hidden environments befo
 and after wake publication. Independent wire tests reject invalid type arity,
 binder scope and async effects, including unreachable calls. Allocation sweeps and
 destruction at every instruction yield cover generic async entry. Malformed endpoint
-descriptors still reject.
+descriptors still reject. Composite source fixtures carry records containing arrays
+and Option values through generic wrappers. Source checks reject endpoint widening,
+including nested record widening, mismatched sends, independently chosen receive
+types, incorrect endpoint arity and calls outside the designated native owner.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
 a typed queue with the exact payload schema. The stamped endpoint retains budgeted
 metadata independently of the service; that metadata proves type identity, not
 live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
-in snapshots, and current byte source operations reject stamped endpoints before
+in snapshots. Legacy untyped execution rejects stamped endpoints before
 registration. The native v10 profile now permits endpoint descriptors and direct
 worker send/receive awaits. Each await must match the enclosing function’s declared
 canonical Result type: Result[Unit,Str] for sends and Result[T,Str] for receives,
-with T exactly matching the endpoint payload. Direct native awaits with a different enclosing Result contract and composite
-endpoint emission remain pending.
+with T exactly matching the endpoint payload. Direct native awaits with a different enclosing Result contract remain pending.
 
 Typed admission copies or rejects the payload synchronously before suspension.
 The pending operation does not retain the original input. Live invocation and
@@ -49,7 +54,8 @@ copying it again. Cancellation releases the retained result contract, including
 when a wake is already queued. Native tests cover malformed completion values,
 closed and quota-limited queues, cancellation, and allocation failure at each
 admission/completion allocation site.
-No new source spelling or public generic channel is introduced by this checkpoint.
+The generic endpoint spelling is an internal v10 implementation contract; no public
+generic channel or default artifact transition is introduced by this checkpoint.
 
 Native owners can now dispatch a live typed received lease into an unstarted
 worker group. Admission requires a single-parameter synchronous handler from that
@@ -62,22 +68,22 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Composite source endpoint emission and general typed await contracts remain pending.
+sink acknowledgement. Indirect awaits and broader typed compiler coverage remain pending.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and
 task-bound invocation grants. Native Void completions report readiness; the owner
-reads values through received/discarded leases. Byte read completions and source
-endpoint minting refuse typed queues before transfer. A drained service can be
+reads values through received/discarded leases. Legacy byte read completions and untyped endpoint
+minting refuse typed queues before transfer. A drained service can be
 destroyed while escaped typed values retain their accounting owner. Typed language
-completions and source endpoints remain outstanding.
+completions and internal source endpoints use the checked v10 path described above.
 
 Native fixed-schema queues now use copied snapshots through the existing FIFO,
 cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
 consume neither ticket sequence nor payload quota. Slot reclamation and payload
 charges are independent: an escaped received field can keep quota occupied after
 all message slots are free, and remains valid after queue destruction. Byte queues
-retain their existing behaviour; source workers remain byte-only.
+retain their existing behaviour alongside the opt-in typed adapter.
 
 The native snapshot boundary now copies data graphs under a closed schema and a
 retained-allocation budget. Planning rejects unsupported values and cycles, checks
@@ -95,7 +101,7 @@ existing budget; nominal header quotas and snapshot quotas overlap conservativel
 The snapshot primitive does not reserve queue slots itself. Native fixed-schema
 queues now check a free message slot before copying and publish without further
 allocation. Native endpoint binding and typed async completion are implemented.
-Composite source sends, broader typed eligibility and final acceptance remain
+Broader typed eligibility, sink acknowledgement and final acceptance remain
 outstanding.
 
 Review and recheck found no remaining implementation issues after shared-work
@@ -167,7 +173,7 @@ now execute from saved artifacts after both source inputs are removed. Core
 nominal declarations retain toolchain identity, including PathError/DurationError
 and ControlCharacterPosition. The original enum-only entry remains available for
 standalone callers without a core-source input. Callbacks,
-unsupported native helpers and composite transport remain pending.
+unsupported native helpers and broader transport acceptance remain pending.
 
 
 Callback-free compiler-owned core methods now execute through saved typed
@@ -176,7 +182,7 @@ projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
 receiver arguments and the checked concatenation join. A fixed 40-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
-remaining core methods and composite transport remain pending.
+remaining core methods and broader transport acceptance remain pending.
 
 An opt-in standalone writer now emits the bounded v10 record profile frozen in
 [FORMAT.md](../../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
@@ -299,7 +305,7 @@ A name is a `u16` byte length followed by UTF-8 bytes, without an encoded termin
 Embedded NUL and malformed UTF-8 reject. Package tags are standalone=0, manifest=1
 and toolchain=2; type tags are core=0, nominal=1, parameter=2, collection=3 and
 endpoint=4. Endpoint descriptors require target zero and exactly one payload type
-argument; source compiler emission remains pending. Core targets are
+argument; the opt-in writer emits this from WorkerEndpoint[T]. Core targets are
 Nat=0, Int=1, Dec=2, Rat=3, Bool=4, Str=5, Bytes=6, Path=7, Unit=8, Duration=9 and
 Instant=10 and Range=11. Collection targets are Array=0, Map=1 and Set=2;
 Array/Set have one element argument and Map has ordered key/value arguments.
@@ -757,6 +763,6 @@ execution and aliases outliving Program/service/frame teardown.
 
 Measure construction, field access, generic calls, conversion, equality/key lookup,
 snapshot admission and retained schema memory against the untyped baseline. Record
-regressions and their disposition before production acceptance. This proposal has
-no runtime performance impact and needs no seed change. Website publication and
-release allocation remain outside this work; current source workers remain byte-only.
+regressions and their disposition before production acceptance. The development
+implementation requires the batch-end seed transition and performance acceptance.
+Website publication and release allocation remain outside this checkpoint.

@@ -126,6 +126,53 @@ pure body_argument_compatibility(
   }
 }
 
+// Numeric widening of a nominal argument must also preserve endpoints hidden in
+// its fields. Unrelated fields may still widen. For recursive declarations only
+// the set of changed parameters matters, not their concrete expansion.
+record EndpointConversionVisit { identity: DeclarationIdentity, changed: [Bool] }
+pure body_endpoint_conversion(context: BodyContext, actual: SignatureType,
+  expected: SignatureType, visited: [EndpointConversionVisit]): Bool {
+  if actual == expected { return true }
+  if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return true }
+  if actual.identity == SignatureCore("WorkerEndpoint") { return false }
+  for index in 0..actual.arguments.len() {
+    if !body_endpoint_conversion(context, actual.arguments[index], expected.arguments[index], visited) { return false }
+  }
+  mut next = visited
+  match actual.identity {
+    SignatureNominal(identity) => {
+      mut changed: [Bool] = []
+      for index in 0..actual.arguments.len() { changed = changed.append(actual.arguments[index] != expected.arguments[index]) }
+      current = EndpointConversionVisit(identity, changed)
+      for prior in visited { if prior == current { return true } }
+      next = next.append(current)
+    },
+    SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {}, SignatureHole(owner, path, index) => {}
+  }
+  match actual.identity {
+    SignatureNominal(identity) => {
+      match body_signature(context.signatures, identity) {
+        None() => {},
+        Some(signature) => {
+          for slot in signature.slots {
+            match substitute_signature_type(slot.type, identity, actual.arguments) {
+              Error(message) => { return false },
+              Ok(from) => match substitute_signature_type(slot.type, identity, expected.arguments) {
+                Error(message) => { return false },
+                Ok(to) => { if !body_endpoint_conversion(context, from, to, next) { return false } }
+              }
+            }
+          }
+        }
+      }
+    },
+    SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {}, SignatureHole(owner, path, index) => {}
+  }
+  true
+}
+
 pure body_concrete_compatibility(
   context: BodyContext,
   actual: SignatureType,
@@ -143,7 +190,11 @@ pure body_concrete_compatibility(
       if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() {
         Some(false)
       } else {
-        body_argument_compatibility(context, actual.arguments, expected.arguments)
+        if !body_endpoint_conversion(context, actual, expected, []) {
+          Some(false)
+        } else {
+          body_argument_compatibility(context, actual.arguments, expected.arguments)
+        }
       }
     }
   }
@@ -326,7 +377,11 @@ pub pure body_join(
             None() => if deferred {
               Ok(None())
             } else {
-              Ok(Some(SignatureType(left.identity, joined)))
+              result = SignatureType(left.identity, joined)
+              if !body_endpoint_conversion(context, left, result, []) ||
+                  !body_endpoint_conversion(context, right, result, []) {
+                Error("incompatible endpoint types " + body_type_text(left) + " and " + body_type_text(right))
+              } else { Ok(Some(result)) }
             }
           }
         } else {

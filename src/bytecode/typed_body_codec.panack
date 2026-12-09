@@ -75,7 +75,8 @@ pure typed_native_names(): [Str] {
     "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_worker_name(name: Str): Bool {
-  name == "worker_send_async" || name == "worker_receive_async"
+  name == "worker_send_async" || name == "worker_receive_async" ||
+    name == "worker_send_value_async" || name == "worker_receive_value_async"
 }
 pure typed_native_name(name: Str): Bool {
   if typed_worker_name(name) { return true }
@@ -115,7 +116,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
         if type.arguments.len() != context.declarations[selected].parameters.len() { return Error("typed core enum arity") }
         kind = 1; target = selected
       } else if name == "WorkerEndpoint" {
-        if type.arguments.len() != 0 { return Error("typed byte endpoint arity") }
+        if type.arguments.len() > 1 { return Error("typed endpoint arity") }
         kind = 4
       } else if name == "Array" || name == "Map" || name == "Set" {
         kind = 3
@@ -142,7 +143,9 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
   }
   mut current = table
   mut arguments = buffers.empty()
-  children = if kind == 4 { [SignatureType(SignatureCore("Bytes"), [])] } else { type.arguments }
+  children = if kind == 4 && type.arguments.len() == 0 {
+    [SignatureType(SignatureCore("Bytes"), [])]
+  } else { type.arguments }
   for argument in children {
     child <- intern_type(context, current, argument, depth + 1)
     current = child.table; arguments = arguments.join(encode_u32(child.index))
@@ -1124,7 +1127,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     name = typed_function_name(signature.binding, names)
     if function.parameters.len() > 64 || signature.parameters.len() > 64 ||
        function.status != BodyIdentityChecked() ||
-       signature.slots.len() != function.parameters.len() + 1 { return Error("unsupported typed checked function") }
+       signature.slots.len() != function.parameters.len() + 1 { return Error("unsupported typed checked function: " + name) }
     if name.encode_utf8().length() > 1024 { return Error("typed function name limit") }
     if name == "main" {
       if function.parameters.len() != 0 || signature.parameters.len() != 0 { return Error("typed main must have no parameters") }

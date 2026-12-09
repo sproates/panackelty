@@ -40,7 +40,7 @@ static void generic_async_entry(Program *program)
     puts("typed generic async entry: results and destruction at every yield passed");
 }
 
-static void worker_source(Program *program, const uint8_t *wire, size_t length)
+static void worker_source(Program *program, const uint8_t *wire, size_t length, bool composite)
 {
     const char *error = NULL;
     Function *sender = program_function(program, "produce");
@@ -54,7 +54,8 @@ static void worker_source(Program *program, const uint8_t *wire, size_t length)
     assert(vm_schema_resolve(program->schema_owner, expression, VM_SCHEMA_CLOSED, NULL, 0, &endpoint_type) == SCHEMA_OK);
     assert(vm_schema_handle_kind(endpoint_type) == SCHEMA_ENDPOINT);
     VMSchemaHandle *payload = vm_schema_handle_argument(endpoint_type, 0);
-    assert(vm_schema_handle_kind(payload) == SCHEMA_CORE && vm_schema_handle_target(payload) == SCHEMA_BYTES);
+    if (composite) assert(vm_schema_handle_kind(payload) == SCHEMA_NOMINAL);
+    else assert(vm_schema_handle_kind(payload) == SCHEMA_CORE && vm_schema_handle_target(payload) == SCHEMA_BYTES);
     Program foreign_program = {0};
     assert(decode(wire, length, &foreign_program, &error) && verify(&foreign_program, &error));
     VMSchemaHandle *foreign_type = NULL;
@@ -74,7 +75,8 @@ static void worker_source(Program *program, const uint8_t *wire, size_t length)
         assert(vm_worker_service_prepare(service, 0, receive_grant, 1, &receive_token));
         Value *send_endpoint = vm_worker_service_endpoint_typed(service, send_token, 0, endpoint_type);
         Value *receive_endpoint = vm_worker_service_endpoint_typed(service, receive_token, 0, endpoint_type);
-        Value *bytes = value_data(V_BYTES, (const uint8_t *)"hello", 5);
+        Value *bytes = composite ? execute(&vm, program_function(program, "payload"), NULL)
+            : value_data(V_BYTES, (const uint8_t *)"hello", 5);
         assert(send_endpoint && receive_endpoint && bytes);
         Value *wrapped = execute(&vm, program_function(program, "wrap"), &send_endpoint);
         assert(wrapped && wrapped->schema_type && !vm.error);
@@ -657,7 +659,8 @@ int main(int argc, char **argv)
             puts("typed variant answer: 1");
         }
         else if (!strcmp(argv[2], "async-generic")) { generic_async_entry(&program); }
-        else if (!strcmp(argv[2], "worker-source")) { worker_source(&program, bytes, (size_t)size); }
+        else if (!strcmp(argv[2], "worker-source")) { worker_source(&program, bytes, (size_t)size, false); }
+        else if (!strcmp(argv[2], "worker-composite")) { worker_source(&program, bytes, (size_t)size, true); }
         else if (!strcmp(argv[2], "worker-snapshot")) {
             worker_snapshot(&program, bytes, (size_t)size, false);
         }

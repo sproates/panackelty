@@ -939,6 +939,11 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         bool send = entry->dispatch == BUILTIN_WORKER_SEND;
         VMWorkerOperation operation = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
         bool typed = vm->program && vm->program->verified_typed;
+        if (!typed && (!strcmp(entry->name, "worker_send_value_async") ||
+                       !strcmp(entry->name, "worker_receive_value_async"))) {
+            vm->error = "VM trap: composite worker operations require typed bytecode";
+            return NULL;
+        }
         VMSchemaHandle *result_type = typed && execution->frame_count
             ? vm_schema_call_result(execution->frames[execution->frame_count - 1].schema_call) : NULL;
         if (arguments[0]->kind != V_WORKER_ENDPOINT ||

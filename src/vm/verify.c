@@ -329,7 +329,8 @@ static bool verify_typed_profile(const Program *p, const char **error)
                 if (builtin(in->name)) {
                     int native_result = typed_native_result_id(in->name);
                     if (in->op == OP_AWAIT_CALL &&
-                        (!strcmp(in->name, "worker_send_async") || !strcmp(in->name, "worker_receive_async"))) break;
+                        (!strcmp(in->name, "worker_send_async") || !strcmp(in->name, "worker_receive_async") ||
+                         !strcmp(in->name, "worker_send_value_async") || !strcmp(in->name, "worker_receive_value_async"))) break;
                     if (in->op != OP_CALL) goto invalid;
                     if (native_result >= 0) {
                         if (native_results[native_result] == UINT32_MAX &&
@@ -462,6 +463,11 @@ bool verify(Program *p, const char **error)
             if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
                 instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL) {
                 const Builtin *b = builtin(instruction->name);
+                if (b && p->typed_version != 10 &&
+                    (!strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
+                    *error = "composite worker operations require typed bytecode";
+                    return false;
+                }
                 Function *called = b ? NULL : program_function(&ordered, instruction->name);
                 if (!b && !called) {
                     *error = "call to unknown function";

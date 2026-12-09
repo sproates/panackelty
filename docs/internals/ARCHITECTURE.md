@@ -317,8 +317,13 @@ Declared enums now use checked variant construction and exact-identity matching.
 Variant values retain the same schema ownership as records; widening recursively
 converts the selected payloads without changing source aliases or numeric kinds.
 Source match lowering carries absolute instruction positions through nested bodies
-and preserves extracted payload identities. Explicit-return arms, canonical core
-Option/Result emission, guards and mutable conversions remain outside this profile.
+and preserves extracted payload identities. Returning arms check the enclosing
+function result and exit directly; mixed and all-returning matches retain correct
+branch destinations. Canonical Option/Result use minimal declarations pinned to
+the core library and encoded under its toolchain identity, with the same per-artifact
+ownership and limits. Their unqualified constructors and supported propagation
+lowerings use typed variant instructions. Source core methods, guards and mutable
+conversions remain outside this profile.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

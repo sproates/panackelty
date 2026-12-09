@@ -31,6 +31,11 @@ try {
   run('./panack-vm',['run',artifact]);
   if(process.argv[3]) assert.match(run(path.resolve(process.argv[3]),[artifact,'variants']),/typed variants:/);
   if(process.argv[4]) assert.match(run(path.resolve(process.argv[4]),['typed-artifact',artifact]),/allocation failures: ok/);
+  fs.writeFileSync(input,source.replace('Choice.Item(item) => item','Choice.Item(item) => { return item }'));
+  fs.writeFileSync(artifact,Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input]).trim(),'hex'));fs.unlinkSync(input);
+  run('./panack-vm',['run',artifact]);
+  if(process.argv[3])assert.match(run(path.resolve(process.argv[3]),[artifact,'variants']),/typed variants:/);
+  if(process.argv[4])assert.match(run(path.resolve(process.argv[4]),['typed-artifact',artifact]),/allocation failures: ok/);
   let cursor=13;
   for(let i=0;i<3;i++){const size=bytes.readUInt32BE(cursor);cursor+=4+size;}
   const constructors=[],matches=[],conversions=[];
@@ -83,8 +88,7 @@ try {
   }
   for(const bad of [source.replace('Choice.Item(value)','Choice.Item("wrong")'),
     source.replace('widened:Choice[Box[Int]]=original','widened:Choice[Box[Str]]=original'),
-    source.replace('Choice.Pair(first,second) => second','Choice.Pair(first) => first'),
-    source.replace('Choice.Item(item) => item','Choice.Item(item) => { return item }')]){
+    source.replace('Choice.Pair(first,second) => second','Choice.Pair(first) => first')]){
     fs.writeFileSync(input,bad);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed/);
   }
   console.log('typed variants: saved constructors, generic widening and match passed');

@@ -780,3 +780,4 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	node tests/typed_collections.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_map_set.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_variants.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_core_enums.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"

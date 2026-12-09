@@ -42,9 +42,11 @@ allowlist. Typed boundaries still validate nominal contents; the native calls re
 children without creating identities or invoking callbacks.
 Declared generic enums now support checked construction, exact-identity matching
 and recursive payload conversion. Nested expression-valued source matches preserve
-absolute branch positions and extracted identities. Core Option/Result emission
-and explicit-return arms remain unsupported. Guarded and mutable conversion rules
-remain unimplemented.
+absolute branch positions and extracted identities. Canonical Option/Result use
+pinned core declarations and typed constructors with per-artifact ownership.
+Returning arms and supported propagation lowering check the enclosing function
+result without an unreachable end jump. Source core methods, guarded and mutable
+conversion rules remain unimplemented.
 The profile excludes async, indirect and other builtin calls,
 guards and their conversions. It is one executable subset of the broader
 contract below. Ordinary compiler output and the Panackelty artifact decoder remain

@@ -3066,5 +3066,17 @@ values after source deletion; allocation sweeps cover each fixture. Independent
 wire mutations reject bad enum/variant indexes, arity, jump targets and v9 opcodes.
 Native variant tests cover header quota, closed budgets and recursive Tree payloads
 through arrays, including conversion-depth failure with unchanged charges/references.
-Canonical core Option/Result and explicit-return arms remain unsupported by the
-opt-in writer; ordinary v9 semantics and the default compiler are unchanged.
+Declared enum early-return arms now have a positive saved-execution regression;
+ordinary v9 semantics and the default compiler are unchanged.
+
+`tests/typed_core_enums.cjs` pins the writer's intrinsic Option/Result declarations
+to the actual core library and exercises all four constructors, generic conversion,
+nested matching, mixed/all-returning arms, and `<-` propagation with implicit or
+explicit error returns. Native assertions check core metadata, unchanged numeric
+representation, alias and payload lifetime, and isolation between loaded universes.
+Each saved fixture is run with allocation-failure injection. Wrong payload/return
+types, reserved core-name declarations and unsupported core methods reject. The
+254/255 user-declaration boundary checks that both core declarations count towards
+the existing 256-declaration limit.
+An Error payload widening from Box[Nat] to Box[Int] checks the nested target identity;
+an all-returning match in a call argument retains its explicit subset rejection.

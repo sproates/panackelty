@@ -68,8 +68,22 @@ variant construction/conversion retain the existing bounded-work and schema-head
 accounting model; final transport performance, bootstrap and full validation remain
 batch-end acceptance. No release or website change is included.
 
-The restricted profile excludes async/indirect/unapproved native calls, canonical
-core Option/Result emission, explicit-return match arms, guarded types, mutable
+Canonical Option/Result now have checked constructors, widening and matching under
+their toolchain core identity. The minimal declaration shapes are pinned against the
+actual core library; their metadata counts towards the existing budgets. Returning
+match arms use the enclosing result contract, including mixed and all-returning
+matches. All-returning matches in value-required operand positions remain unsupported.
+Saved fixtures exercise `<-` propagation and explicit `or` returns through
+the same path. Native checks cover canonical metadata, aliases, separate loaded
+universes and retained payload lifetime. Default v9 output is unchanged; opt-in
+artifacts include the two bounded core declarations. Full transport performance and
+bootstrap acceptance remain pending, with no release or website change.
+Independent review found no actionable issues. The review's suggested Error-payload
+widening case and terminal-argument limitation now have permanent tests. Focused
+bytecode/native checks, allocation sweeps and sanitizers pass.
+
+The restricted profile excludes async/indirect/unapproved native calls, source core
+methods, general imports, broader control flow, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

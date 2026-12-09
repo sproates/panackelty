@@ -433,9 +433,23 @@ levels and 32 schema levels. It emits conversions at annotated local, argument,
 record-field, array-element and return boundaries, rejecting unsupported conversions before emission;
 match-arm results also convert to the checked common result type. Nested lowering
 uses absolute instruction positions, and payload locals are stored in reverse stack
-order. Match arms with explicit early returns remain outside this profile. Canonical
-core Option/Result emission is still unsupported because source core declarations
-are not supplied by this standalone writer.
+order. Returning arms use the enclosing function's result contract and exit without
+an end jump; fall-through arms convert to the common match result. All-returning
+matches are terminal, so the writer does not append an unreachable result conversion.
+An all-returning match can terminate a function body or another match arm; operand
+contexts that require a value, such as call arguments, still reject it. This is a
+restriction of the opt-in lowerer, not a change to source-language return semantics.
+
+The standalone writer includes the canonical Option/Result declaration shapes under
+the toolchain `core.panack` identity. SignatureCore Option/Result applications become
+nominal enum schemas, and Some/None/Ok/Error use checked variant instructions, never
+legacy native constructors. A consistency test pins the minimal declarations to
+`stdlib/core.panack`. Both declarations and their binders, text and payload tables
+count towards the normal limits, even when unused. They remain local to each loaded
+artifact; a core name does not grant cross-universe identity or toolchain authority.
+Generic widening, nested matches, early returns and the supported `<-`/`or` lowering
+use the same checked identities. Source core methods and general imports remain
+outside this standalone profile.
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
 unapproved builtin calls, indirect calls, async instructions and
 other opcodes reject during verification. All frame-entry routes require verified
@@ -454,7 +468,7 @@ argument, record construction or return boundary. Collections carry no nominal
 stamp of their own, and native calls do not infer or attach one.
 
 The standalone writer obtains owned map/set methods from the compiler's canonical
-intrinsic registry under its real core identity. It supplies no source core bodies
+intrinsic registry under its real core identity. It supplies no source core method bodies
 or general import support. Checked intrinsic IDs select the native spelling; a
 source method name alone cannot select one. The writer converts key/value operands
 to the checked receiver contracts before insertion or lookup. Persistent updates,

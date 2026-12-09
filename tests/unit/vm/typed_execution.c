@@ -155,6 +155,51 @@ static void variant_contracts(Program *program)
     puts("typed variants: generic identity, nested conversion, matching and lifetime passed");
 }
 
+static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t length, bool nominal_error)
+{
+    VM vm = {.program = program};
+    Value *root = execute(&vm, program_function(program, "main"), NULL);
+    assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 6);
+    Value **values = root->as.named.values;
+    const char *names[] = {"Some", "Some", "Ok", "Error", "None"};
+    for (size_t i = 0; i < 5; i++) {
+        assert(values[i]->kind == V_VARIANT && values[i]->schema_type);
+        assert(!strcmp(values[i]->as.named.name, names[i]));
+        VMSchemaHandle *type = values[i]->schema_type;
+        const VMSchemaRecord *declaration = vm_schema_record(vm_schema_handle_owner(type), vm_schema_handle_target(type));
+        assert(declaration && declaration->package == SCHEMA_TOOLCHAIN);
+        assert(!strcmp(declaration->module, "core.panack"));
+        assert(!strcmp(declaration->name, i == 2 || i == 3 ? "Result" : "Option"));
+    }
+    assert(!values[4]->as.named.count);
+    Value *problem = values[3]->as.named.values[0];
+    if (nominal_error) {
+        bool same = false;
+        assert(problem->kind == V_RECORD && problem->schema_type);
+        assert(vm_schema_handle_equal(problem->schema_type, values[5]->schema_type, &same) == SCHEMA_OK && same);
+        assert(problem->as.named.values[0]->kind == V_NAT);
+    } else assert(problem->kind == V_STR);
+    assert(values[0] != values[1] && value_equal(values[0], values[1]) == VALUE_EQUAL);
+    bool equal = true;
+    assert(vm_schema_handle_equal(values[0]->schema_type, values[1]->schema_type, &equal) == SCHEMA_OK && !equal);
+    assert(values[5] == values[1]->as.named.values[0]);
+    assert(values[5]->as.named.values[0]->kind == V_NAT);
+    assert(values[0]->as.named.values[0]->as.named.values[0] == values[5]->as.named.values[0]);
+    assert(vm_schema_runtime_check(values[1]->schema_type, values[2], &equal) == SCHEMA_OK && !equal);
+    Program other = {0}; const char *error = NULL;
+    assert(decode(bytes, length, &other, &error) && verify(&other, &error));
+    VM other_vm = {.program = &other};
+    Value *foreign = execute(&other_vm, program_function(&other, "main"), NULL); assert(foreign && !other_vm.error);
+    assert(vm_schema_runtime_check(values[0]->schema_type, foreign->as.named.values[0], &equal) == SCHEMA_OK && !equal);
+    release(foreign); free_program(&other);
+    Value *child = retain(values[5]), *empty = retain(values[4]);
+    free_program(program); release(root);
+    assert(vm_schema_runtime_check(child->schema_type, child, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_variant_match(empty->schema_type, 0, empty, &equal) == SCHEMA_OK && equal);
+    release(child); release(empty);
+    puts("typed core enums: canonical metadata, aliases, universe isolation and lifetime passed");
+}
+
 int main(int argc, char **argv)
 {
     /* An incomplete typed marker must not fall through to legacy native entry. */
@@ -206,6 +251,8 @@ int main(int argc, char **argv)
             }
             variant_contracts(&program);
         }
+        else if (!strcmp(argv[2], "core-enums") || !strcmp(argv[2], "core-error"))
+            core_enum_contracts(&program, bytes, (size_t)size, !strcmp(argv[2], "core-error"));
         else conversion_contracts(&program, bytes, (size_t)size);
         free(bytes); return 0;
     }

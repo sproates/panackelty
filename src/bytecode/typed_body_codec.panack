@@ -10,7 +10,7 @@ import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentit
   collect_module_bindings, module_binding_diagnostics, loaded_module_declaration_index}
 import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering}
-import project/src/compiler/module_signatures::{SignatureType, ModuleSignature,
+import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync,
@@ -34,6 +34,18 @@ pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice,
     if choice.owner.module == identity.module && choice.name == identity.name { return Ok(choice) }
   }
   Error("unsupported typed variant identity")
+}
+// These two intrinsic enum declarations are pinned against stdlib/core.panack
+// by the typed core acceptance test. No source methods or imports are supplied.
+pure core_enum_source(): Str {
+  "enum Option[T] { None, Some(T) }\nenum Result[T,E] { Ok(T), Error(E) }"
+}
+pure core_choice_name(name: Str): Bool {
+  name == "None" || name == "Some" || name == "Ok" || name == "Error"
+}
+pure choice_type(choice: Choice): SignatureTypeIdentity {
+  if choice.owner.module == builtin_owner_module() { SignatureCore(choice.owner.name) }
+  else { SignatureNominal(choice.owner) }
 }
 
 pure core_names(): [Str] {
@@ -60,7 +72,11 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       for index in 0..core_names().len() {
         if core_names()[index] == name { target = index; found = true }
       }
-      if name == "Array" || name == "Map" || name == "Set" {
+      if name == "Option" || name == "Result" {
+        selected <- declaration_index(context, DeclarationIdentity(builtin_owner_module(), name))
+        if type.arguments.len() != context.declarations[selected].parameters.len() { return Error("typed core enum arity") }
+        kind = 1; target = selected
+      } else if name == "Array" || name == "Map" || name == "Set" {
         kind = 3
         target = if name == "Array" { 0 } else if name == "Map" { 1 } else { 2 }
         if type.arguments.len() != (if name == "Map" { 2 } else { 1 }) { return Error("typed collection arity") }
@@ -123,7 +139,7 @@ pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Boo
       true
     },
     SignatureCore(name) => {
-      if (name != "Array" && name != "Map" && name != "Set") || expected.identity != actual.identity ||
+      if (name != "Array" && name != "Map" && name != "Set" && name != "Option" && name != "Result") || expected.identity != actual.identity ||
         actual.arguments.len() != expected.arguments.len() { return false }
       for index in 0..actual.arguments.len() {
         if !compatible(actual.arguments[index], expected.arguments[index], depth + 1) { return false }
@@ -237,6 +253,24 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       }
       match selected_target {
         BodyCore(name) => {
+          if core_choice_name(name) {
+            choice <- choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
+            result <- body_type(body)
+            if result.identity != choice_type(choice) || body.children.len() != choice.count { return Error("typed core constructor mismatch") }
+            mut output = empty
+            for child in body.children {
+              actual <- body_type(child)
+              expected = result.arguments[if name == "Error" { 1 } else { 0 }]
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count)
+              if !part.pushes || part.terminal { return Error("unsupported typed core payload") }
+              converted <- convert(context, part, actual, expected)
+              joined <- append_code(output, converted)
+              output = joined
+            }
+            entry <- intern_type(context, output.table, result, 0)
+            return append_code(output, instruction(entry.table, buffers.empty().push(27).join(encode_u32(entry.index))
+              .push(choice.index).join(encode_u16(choice.count)), true, false))
+          }
           empty_collection = name == "map" || name == "set"
           is_map = name == "map_put" || name == "map_get" || name == "map_has"
           if !collection_native_name(name) {
@@ -371,9 +405,11 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       for index in 0..targets.len() {
         choice <- match targets[index] {
           BodyDeclaration(binding) => choice_for(context, binding.identity),
-          BodyCore(name) => Error("unsupported typed core variant")
+          BodyCore(name) => if core_choice_name(name) {
+            choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
+          } else { Error("unsupported typed core variant") }
         }
-        if type.identity != SignatureNominal(choice.owner) || locals[index].len() != choice.count {
+        if type.identity != choice_type(choice) || locals[index].len() != choice.count {
           return Error("typed match variant mismatch")
         }
         mut stores = Lowered(current, buffers.empty(), 0, false, false)
@@ -385,27 +421,35 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
           stores = next
         }
         child = body.children[index + 1]
-        actual <- body_type(child)
         part <- lower(context, function, current, child, depth + 1, position + count + 2 + stores.count)
-        if !part.pushes || part.terminal { return Error("unsupported typed terminal match arm") }
-        converted <- convert(context, part, actual, result)
+        if !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
+        converted <- if part.terminal { Ok(part) } else {
+          actual <- body_type(child)
+          convert(context, part, actual, result)
+        }
         arm <- append_code(stores, converted)
         arms = arms.append(arm); variants = variants.append(choice.index)
-        current = arm.table; count += 3 + arm.count
+        current = arm.table; count += 2 + arm.count + (if arm.terminal { 0 } else { 1 })
       }
-      // Each successful arm jumps past the final non-exhaustive-match trap.
+      // Fall-through arms jump past the final trap. Returning arms terminate
+      // directly, so an all-returning match needs no unreachable end target.
       mut output = prefix.bytes
       mut at = position + prefix.count
       end = position + count + 1
+      mut terminal: Bool = true
       for index in 0..arms.len() {
         arm = arms[index]
-        next = at + 3 + arm.count
+        next = at + 2 + arm.count + (if arm.terminal { 0 } else { 1 })
         output = output.push(1).join(encode_name(temporary)).push(28).join(encode_u32(entry.index))
-          .push(variants[index]).join(encode_u32(next)).join(arm.bytes).push(19).join(encode_u32(end))
+          .push(variants[index]).join(encode_u32(next)).join(arm.bytes)
+        if !arm.terminal {
+          output = output.push(19).join(encode_u32(end))
+          terminal = false
+        }
         at = next
       }
       if count + 1 > 1000000 || output.length() + 1 > 16777216 { return Error("typed match instruction limit") }
-      Ok(Lowered(current, output.push(16), count + 1, true, false))
+      Ok(Lowered(current, output.push(16), count + 1, !terminal, terminal))
     },
     BodyNode.BodyAssignment(local, evidence) => Error("unsupported typed assignment"),
     BodyNode.BodyWhile() => Error("unsupported typed loop"),
@@ -450,8 +494,8 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   if module_binding_diagnostics(bindings).len() != 0 { return Error("typed binding checking failed") }
   module = LoadedModule("main", parsed, program, bindings, loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
   // Register the compiler-owned method declarations using the canonical registry.
-  // This profile supplies no source core bodies or general import support.
-  core_tokens <- lex("") or errors { return Error("typed core registry lexing failed") }
+  // This profile supplies intrinsic enums, but no source core method bodies or imports.
+  core_tokens <- lex(core_enum_source()) or errors { return Error("typed core registry lexing failed") }
   core_parsed <- parse_module_complete(core_tokens) or problem { return Error("typed core registry parsing failed") }
   core_bindings = collect_module_bindings(builtin_owner_module(), core_parsed)
   core_module = LoadedModule("core.panack", core_parsed, core_parsed.program, core_bindings,
@@ -472,6 +516,9 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   for signature in signatures.declarations {
     if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() { records = records.append(signature) }
   }
+  for signature in core_signatures.declarations {
+    if signature.binding.kind == ModuleEnum() { records = records.append(signature) }
+  }
   mut functions: [BoundFunctionBody] = []
   for function in checked.functions {
     mut ordered: [BoundFunctionBody] = []
@@ -489,13 +536,13 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   mut declarations = records
   for function in functions { declarations = declarations.append(function.signature) }
   mut choices: [Choice] = []
-  for declaration in program.declarations {
+  for source_module in modules { for declaration in source_module.parsed.program.declarations {
     match declaration {
       EnumDeclaration(name, parameters, variants) => {
         mut start: Nat = 0
         mut index: Nat = 0
         for variant in variants {
-          choices = choices.append(Choice(DeclarationIdentity(identity, name), variant.name, index, start, variant.payload.len()))
+          choices = choices.append(Choice(DeclarationIdentity(source_module.bindings.identity, name), variant.name, index, start, variant.payload.len()))
           start += variant.payload.len(); index += 1
         }
       },
@@ -503,7 +550,7 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
       FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {},
       TypeDeclaration(name, base, guard_name, guard) => {}, ImportDeclaration(path) => {}
     }
-  }
+  } }
   context = Context(declarations, records.len(), choices)
   mut table = TypeTable([], buffers.empty(), buffers.empty(), 0)
   for name in core_names() {
@@ -532,9 +579,11 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
     record = records[index]
     name = record.binding.identity.name
     if name.encode_utf8().length() > 1024 { return Error("typed record name limit") }
-    text_bytes += name.encode_utf8().length() + 8
-    record_bytes = record_bytes.push(0).join(encode_name("")).join(encode_name(""))
-      .join(encode_name("main")).join(encode_name(name)).join(encode_u32(index))
+    core = record.binding.identity.module == builtin_owner_module()
+    module_path = record.binding.identity.module.path
+    text_bytes += name.encode_utf8().length() + module_path.encode_utf8().length() + 4
+    record_bytes = record_bytes.push(if core { 2 } else { 0 }).join(encode_name("")).join(encode_name(""))
+      .join(encode_name(module_path)).join(encode_name(name)).join(encode_u32(index))
       .join(encode_u32(if record.binding.kind == ModuleEnum() { 0 } else { fields }))
       .join(encode_u32(if record.binding.kind == ModuleEnum() { 0 } else { record.slots.len() }))
     if record.binding.kind == ModuleEnum() {

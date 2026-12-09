@@ -1,0 +1,80 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {spawnSync}=require('node:child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'panack-typed-core-'));
+function run(cmd,args,status=0){
+  const r=spawnSync(cmd,args,{encoding:'utf8',timeout:90000});
+  assert.ifError(r.error);assert.equal(r.status,status,r.stdout+r.stderr);return r.stdout;
+}
+// The pure standalone writer cannot read the installed library. Keep its two
+// intrinsic schemas pinned to the actual canonical declarations, including order.
+const library=fs.readFileSync('src/stdlib/core.panack','utf8');
+const implementation=fs.readFileSync('src/bytecode/typed_body_codec.panack','utf8');
+const literal=implementation.match(/pure core_enum_source\(\): Str \{\s*("(?:[^"\\]|\\.)*")\s*\}/);
+assert.ok(literal);
+const supplied=JSON.parse(literal[1]);
+const canonical=['Option','Result'].map(n=>library.match(new RegExp(`enum ${n}\\[[^\\]]+\\]\\s*\\{[^}]*\\}`))[0]).join('\n');
+assert.equal(supplied.replace(/\s/g,''),canonical.replace(/\s/g,''));
+const source=`record Box[T] { value:T }
+record Report { original:Option[Box[Nat]], widened:Option[Box[Int]], result:Result[Box[Int],Str], failure:Result[Box[Int],Str], empty:Option[Box[Int]], child:Box[Int] }
+pure read(value:Option[Box[Int]]):Box[Int] {
+  match value { Some(item)=>{ return item }, None()=>Box(9) }
+}
+pure success[T](value:T):Result[T,Str] { Ok(value) }
+pure main():Report {
+  original:Option[Box[Nat]]=Some(Box(1))
+  widened:Option[Box[Int]]=original
+  result:Result[Box[Int],Str]=success(Box(1))
+  failure:Result[Box[Int],Str]=Error("failed")
+  empty:Option[Box[Nat]]=None()
+  Report(original,widened,result,failure,empty,read(widened))
+}`;
+try{
+  const input=path.join(dir,'input.panack'),artifact=path.join(dir,'saved.bc');
+  function compile(program,probe){
+    fs.writeFileSync(input,program);
+    const bytes=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input]).trim(),'hex');
+    fs.writeFileSync(artifact,bytes);fs.unlinkSync(input);
+    run('./panack-vm',['run',artifact]);
+    if(process.argv[3])run(path.resolve(process.argv[3]),[artifact,probe]);
+    if(process.argv[4])assert.match(run(path.resolve(process.argv[4]),['typed-artifact',artifact]),/allocation failures: ok/);
+    return bytes;
+  }
+  const bytes=compile(source,'core-enums');
+  assert.ok(bytes.includes(Buffer.from('core.panack')));
+  compile(source.replace('failure:Result[Box[Int],Str],','failure:Result[Str,Box[Int]],')
+    .replace('failure:Result[Box[Int],Str]=Error("failed")','failure:Result[Str,Box[Nat]]=Error(Box(1))'),'core-error');
+  const prefix='record Answer { value:Nat }\n';
+  for(const program of [
+    'pure read(v:Option[Nat]):Nat { match v { Some(n)=>{return n}, None()=>{return 1} } } pure main():Answer { Answer(read(None())) }',
+    'pure read(v:Option[Nat]):Nat { match v { Some(n)=>{return n}, None()=>{return 9} } } pure main():Answer { Answer(read(Some(1))) }',
+    'pure read(v:Result[Nat,Str]):Nat { match v { Ok(n)=>{return n}, Error(e)=>1 } } pure main():Answer { Answer(read(Error("x"))) }',
+    'pure read(v:Result[Nat,Str]):Nat { match v { Ok(n)=>n, Error(e)=>{return 1} } } pure main():Answer { Answer(read(Error("x"))) }',
+    'pure read[T](v:Option[T],fallback:T):T { match v { Some(n)=>{return n}, None()=>fallback } } pure main():Answer { Answer(read(Some(1),9)) }',
+    'pure read(v:Option[Result[Nat,Str]]):Nat { match v { Some(r)=>match r { Ok(n)=>{return n}, Error(e)=>{return 9} }, None()=>9 } } pure main():Answer { Answer(read(Some(Ok(1)))) }',
+    'pure main():Answer { value:Result[Nat,Str]=Ok(1); Answer(match value { Ok(n)=>n, Error(e)=>9 }) }',
+    'pure relay(v:Result[Nat,Str]):Result[Nat,Str] { n <- v; Ok(n) } pure main():Answer { Answer(match relay(Ok(1)) {Ok(n)=>n,Error(e)=>9}) }',
+    'pure relay(v:Result[Nat,Str]):Result[Nat,Str] { n <- v; Ok(n) } pure main():Answer { Answer(match relay(Error("x")) {Ok(n)=>9,Error(e)=>1}) }',
+    'pure relay(v:Result[Nat,Str]):Result[Nat,Str] { n <- v or problem { return Error(problem) }; Ok(n) } pure main():Answer { Answer(match relay(Error("x")) {Ok(n)=>9,Error(e)=>1}) }',
+    'pure main():Answer { value:Option[Nat]=None(); n=match value {Some(x)=>x,None()=>{return Answer(1)}}; Answer(n) }'
+  ])compile(prefix+program,'answer');
+  for(const bad of [
+    'record Option[T] { value:T } pure main():Nat {1}',
+    'pure main():Option[Nat] { Some("wrong") }',
+    'pure main():Result[Nat,Str] { Error(1) }',
+    'pure read(v:Option[Nat]):Nat {match v {Some(n)=>{return "wrong"},None()=>1}} pure main():Nat {read(Some(1))}',
+    'pure main():Nat { value:Option[Nat]=Some(1); value.value_or(2) }'
+  ]){
+    fs.writeFileSync(input,bad);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed/);
+  }
+  for(const count of [254,255]){
+    const declarations=Array.from({length:count},(_,i)=>`record R${i} {}`).join('\n');
+    fs.writeFileSync(input,declarations+'\npure main():Nat {1}');
+    const output=run('./panack-vm',['run',path.resolve(process.argv[2]),input],count===254?0:4).trim();
+    if(count===254){fs.writeFileSync(artifact,Buffer.from(output,'hex'));run('./panack-vm',['run',artifact]);}
+    else assert.match(output,/typed declaration limit/);
+  }
+  fs.writeFileSync(input,'record Answer {value:Nat} pure take(n:Nat):Answer {Answer(n)} pure main():Answer { take(match Some(1) {Some(n)=>{return Answer(n)},None()=>{return Answer(9)}}) }');
+  assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/unsupported typed argument/);
+  console.log('typed core enums: canonical schemas, construction, conversion and returning matches passed');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}

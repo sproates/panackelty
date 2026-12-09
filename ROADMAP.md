@@ -26,6 +26,8 @@ scratch and work limits. Typed TCP bridges now connect exchange, bounded and
 streaming workers, service readiness and worker reads with explicit argument and
 result contracts. Routed HTTP callbacks now use invariant server, connection and
 writer contracts, with checked registration, invocation and lifecycle handling.
+Outbound HTTP exchanges and ordinary/async streams now retain checked completion
+contracts, opaque stream identity and existing invocation ownership.
 Decimal guard terms and the broader compiler transition remain pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;

@@ -1,5 +1,6 @@
 #include "http_state.h"
 #include "schema.h"
+#include "http_transport.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -147,6 +148,7 @@ void http_connection_free(VMHttpConnection *connection)
 VMSchemaHandle *http_value_contract(const Value *value)
 {
     if (!value) return NULL;
+    if (value->kind == V_HTTP_STREAM) return http_stream_contract(value);
     if (value->kind == V_HTTP_STATE && value->as.http_state) return value->as.http_state->contract;
     if (value->kind == V_HTTP_CONNECTION && value->as.http_connection) return value->as.http_connection->contract;
     if (value->kind == V_HTTP_WRITER && value->as.http_writer) return value->as.http_writer->contract;

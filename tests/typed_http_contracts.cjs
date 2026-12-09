@@ -117,7 +117,7 @@ try {
   check(artifact({hostDepth: 33}), false, 'host argument depth 33 exceeds schema bound');
   for (const [options, label] of [
     [{operation: 'print'}, 'unrelated native'], [{operation: 'http_bytes_slice'}, 'existing scalar helper stays separate'],
-    [{responseTarget: 3}, 'unknown host target'], [{responseArgument: true}, 'response host arity'],
+    [{responseTarget: 4}, 'unknown host target'], [{responseArgument: true}, 'response host arity'],
     [{hostBinder: 0}, 'host cannot name binder'], [{serverArity: 1}, 'server host arity'],
     [{connectionArity: 1}, 'connection host arity'], [{serverTarget: 1}, 'server operation rejects connection'],
     [{handlerEffect: 0}, 'ordinary route handler'], [{handlerEffect: 1}, 'pure route handler'],

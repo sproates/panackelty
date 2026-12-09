@@ -757,6 +757,15 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
                                 bool *called_function, VMSchemaHandle *await_result)
 {
+    int http_operation=execution->vm->program->verified_typed ? typed_http_native(entry->name) : -1;
+    if(http_operation>=25 && http_operation<=33) {
+        if(execution->embedded&&!execution->network_enabled) {
+            execution->vm->error="VM trap: HTTP transport is unavailable in this execution";return NULL;
+        }
+        if(http_operation==25||http_operation==28||http_operation==31)
+            return http_stream_open_checked(execution->vm,arguments,http_operation!=25,await_result);
+        if(http_operation<=30)return entry->call(execution->vm,entry->name,arguments);
+    }
     if (execution->vm->program->verified_typed && !strcmp(entry->name,"http_state_create")) {
         Value *value=NULL;
         VMSchemaStatus status=vm_schema_host_create(await_result,&value);
@@ -1638,7 +1647,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 break;
             }
             const Builtin *built = vm->program->resolved_calls
-                ? instruction->resolved_builtin : builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->name);
+                ? instruction->resolved_builtin : builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));

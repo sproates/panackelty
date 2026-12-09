@@ -407,12 +407,18 @@ including captured generic environments. HTTP host-state callbacks remain outsid
 this bridge.
 
 Opcode 35 is `TYPED_HTTP_CALL`, with the same name, argument count, argument
-schema indexes and result schema index encoding as opcode 34. It admits the 24
-existing HTTP state, writer, connection, body and lifecycle natives through a
+schema indexes and result schema index encoding as opcode 34. It admits the 34
+existing HTTP state, writer, connection, body, lifecycle and transport natives through a
 fixed signature/effect table. `http_state_context` is pure; connection invocation,
 listening, continuation, close and destroy require an async caller. Other entries
 are ordinary operations. The existing pure `http_bytes_slice` stays on its scalar
-helper path. Outbound HTTP transport and stream operations are separate.
+helper path. The ten outbound operations are `http_transport_exchange`,
+`http_stream_open/read/close`, and `http_stream_open/read/close` with either
+`_typed` or `_async` suffixes. Exchange and the `_async` forms require an async
+caller; other stream forms remain blocking ordinary operations. Exchange and
+legacy open use Nat milliseconds; typed and async open use Duration. Legacy
+open returns Result[Nat,Str], public stream open returns Result[HttpStream,Str],
+exchange/read return Result[Bytes,Str], and close returns Result[Unit,Str].
 
 The complete signature ties Server[T,H] to its context and registered handler,
 and Connection[R,W] to request, writer and connection-worker contracts. Ordinary
@@ -424,8 +430,9 @@ receive canonical stamps. Invoked route handlers return through checked frames,
 without reinterpreting their already checked results as fresh native values.
 
 Schema tag 8 is an invariant HTTP host contract: target 0 is
-HttpServerState[T,H], target 1 is HttpConnectionState[R,W], and target 2 is
-HttpResponseState with no arguments. Hosts cannot name a binder themselves;
+HttpServerState[T,H], target 1 is HttpConnectionState[R,W], target 2 is
+HttpResponseState, and target 3 is HttpStream. The last two have no arguments.
+Hosts cannot name a binder themselves;
 their arguments follow the existing predecessor, scope and depth rules. Host
 contracts are excluded from structural-only checks and transferable snapshots,
 including when hidden inside empty collections or unused variants. Existing
@@ -439,6 +446,12 @@ stamp does not revive an ended request. Registration, invocation and lifecycle
 operations check actual values before mutation. Pending native completions retain
 their result contracts until completion, cancellation or cleanup. V9 behavior is
 unchanged, and v9 artifacts reject opcode 35 and the typed schema sections.
+
+Stream handles also retain their existing invocation and slot identity. The
+schema stamp proves type identity, not that an alias is still open. Failed open
+completion construction rolls back the new resource. Cancelling a pending read
+closes its stream as before. Public domain-error adapters run as checked source;
+the native bridge reconstructs only its known Result wrappers with Str errors.
 
 Opcode 31 is `TYPED_FUNCTION`: a function name in the usual u16-length encoding,
 then a u32 callable type-expression index. Callable schema tag 5 uses target 0
@@ -863,7 +876,7 @@ The ordinary compiler's naming behaviour is unchanged.
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify decimal guard terms or outbound HTTP transport/stream bridges.
+does not yet certify decimal guard terms.
 State updates, TCP callbacks and routed HTTP callbacks use the checked bridges
 described above. Worker binding and
 composite queue admission use the checked internal adapter described above.

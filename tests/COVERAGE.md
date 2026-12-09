@@ -1,5 +1,28 @@
 # Specification coverage
 
+Typed outbound HTTP coverage uses `typed_http_transport_contracts.cjs` to check
+all ten native signatures independently of compiler emission. Cases distinguish
+legacy Nat tokens from opaque streams, Nat timeouts from Duration, blocking
+operations from async operations, and canonical Result payloads and identities.
+Legacy call bypasses, wrong host tags/arity/binders and invalid operand schemas
+reject without opening a connection.
+
+`typed_http_transport.cjs` compiles the real public client and stream adapters,
+removes their source and executes saved programs against an independent local
+peer. Cases cover complete exchanges, sync/async streams, legacy body folding
+with a generic callback, EOF, close aliases, invalid port/timeout and response
+limits. Effect and type negatives retain the blocking/async, pure/impure and
+resource-capture boundaries.
+
+Native stream contracts distinguish foreign Programs from foreign invocation
+tables using live handles, reject raw/legacy crossings, preserve escaped metadata
+after teardown and exclude streams from captures and snapshots. Quota failure
+during open leaves the next slot number unchanged. Backend read leases and an
+actual opcode35 execution are cancelled while pending. Allocation sweeps cover
+checked handle/result construction, slot publication and suspended execution
+cleanup, including checked read-error completion. Pending leases also finish
+safely after their invocation ends.
+
 Typed routed HTTP coverage uses independent `typed_http_contracts.cjs` vectors
 for all 24 host operations, canonical Option/Result wrappers, invariant host
 arguments, caller binders, callback relationships, effects and operand bounds.

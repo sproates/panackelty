@@ -8,6 +8,7 @@
 #include "typed_native.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
+#include "typed_http_transport_fixture.h"
 #include "typed_tcp_fixture.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
@@ -25,6 +26,8 @@
 #include <assert.h>
 #ifndef __wasi__
 #include <arpa/inet.h>
+#include <pthread.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -1780,8 +1783,134 @@ static void http_contracts(void)
 }
 
 
+#ifndef __wasi__
+typedef struct { int listener; bool accepted; } HttpTransportPeer;
+static void *http_transport_peer(void *context)
+{
+    HttpTransportPeer *peer=context;
+    struct pollfd descriptor={.fd=peer->listener,.events=POLLIN};
+    if(poll(&descriptor,1,5000)<=0)return NULL;
+    int client=accept(peer->listener,NULL,NULL);if(client<0)return NULL;
+    peer->accepted=true;
+#ifdef SO_NOSIGPIPE
+    int enabled=1;assert(!setsockopt(client,SOL_SOCKET,SO_NOSIGPIPE,&enabled,sizeof(enabled)));
+#endif
+    char request[4096];
+    descriptor=(struct pollfd){.fd=client,.events=POLLIN};
+    if(poll(&descriptor,1,5000)>0 && read(client,request,sizeof(request))>0) {
+        static const char response[]="HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
+        size_t sent=0;
+        while(sent<sizeof(response)-1) {
+#ifdef MSG_NOSIGNAL
+            ssize_t n=send(client,response+sent,sizeof(response)-1-sent,MSG_NOSIGNAL);
+#else
+            ssize_t n=write(client,response+sent,sizeof(response)-1-sent);
+#endif
+            if(n<=0)break;
+            sent+=(size_t)n;
+        }
+    }
+    close(client);return NULL;
+}
+static void http_transport_source(Program *program,bool no_peer)
+{
+    HttpTransportPeer peer={.listener=-1};pthread_t thread;
+    struct sockaddr_in address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    if(!no_peer) {
+        peer.listener=socket(AF_INET,SOCK_STREAM,0);assert(peer.listener>=0);
+        assert(!bind(peer.listener,(struct sockaddr *)&address,sizeof(address))&& !listen(peer.listener,1));
+        socklen_t size=sizeof(address);assert(!getsockname(peer.listener,(struct sockaddr *)&address,&size));
+        assert(!pthread_create(&thread,NULL,http_transport_peer,&peer));
+    }
+    Value *port=value_size(no_peer?1:ntohs(address.sin_port));assert(port);
+    VM vm={.program=program};const char *error=NULL;Function *entry=program_function(program,"entry");assert(entry);
+    VMExecution *execution=entry->is_async?vm_execution_create_async(&vm,entry,&port,NULL,NULL,&error):
+        vm_execution_create(&vm,entry,&port,NULL,NULL,&error);
+    assert(execution&&vm_execution_enable_tcp(execution));release(port);
+    VMExecutionStatus state=VM_YIELDED;
+    for(size_t turns=0;turns<40000&&(state==VM_YIELDED||state==VM_WAITING);turns++) {
+        if(state==VM_WAITING)vm_execution_poll_network(execution,1);
+        state=vm_execution_advance(execution,1);
+    }
+    if(vm.error)fprintf(stderr,"typed HTTP transport: %s\n",vm.error);
+    assert(state==VM_COMPLETED&&!vm.error);
+    Value *result=vm_execution_result(execution),*expected=value_size(7);assert(expected);
+    assert(result&&result->kind==V_RECORD&&result->schema_type&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    release(expected);assert(vm_execution_destroy(execution));
+    if(!no_peer){assert(!pthread_join(thread,NULL)&&peer.accepted);close(peer.listener);}
+    puts("typed HTTP transport source: checked native results and independent loopback peer passed");
+}
+#endif
+
+static void http_transport_contracts(void)
+{
+    TypedHttpTransportFixture f,foreign;assert(typed_http_transport_fixture_init(&f)&&typed_http_transport_fixture_init(&foreign));
+    VM vm={.program=&f.program},other={.program=&foreign.program};Value *args[6]={0};assert(typed_http_transport_arguments(args));
+    size_t baseline=vm_schema_budget_used(f.budget);
+    Value *opened=http_stream_open_checked(&vm,args,true,f.types[TRANSPORT_RESULT_STREAM]);
+    assert(opened&&opened->schema_type&&!strcmp(opened->as.named.name,"Ok"));
+    Value *stream=retain(opened->as.named.values[0]);assert(stream->schema_type&&stream->key_forbidden);
+    assert(!vm_schema_snapshot_eligible(f.types[TRANSPORT_STREAM])&&!vm_schema_snapshot_eligible(f.types[TRANSPORT_ARRAY]));
+    assert(value_capture_check(&stream,1)==CAPTURE_REJECTED);
+    Value *error=NULL;    Value *foreign_open=http_stream_open_checked(&other,args,true,foreign.types[TRANSPORT_RESULT_STREAM]);assert(foreign_open);
+    assert(!http_stream_read_start(&other,stream,&error)&&error);release(error);error=NULL;
+    VM foreign_program=vm;foreign_program.program=&foreign.program;
+    assert(!http_stream_read_start(&foreign_program,stream,&error)&&error);release(error);error=NULL;
+    Value *raw=value_new(V_HTTP_STREAM);assert(raw);
+    assert(!http_stream_read_start(&vm,raw,&error)&&error);release(error);error=NULL;release(raw);
+    Program legacy={0};VM crossing=vm;crossing.program=&legacy;
+    assert(!http_stream_read_start(&crossing,stream,&error)&&error);release(error);error=NULL;
+    assert(!http_stream_open_typed(&vm,args)&&vm.error);vm.error=NULL;
+    VM pending={.program=&f.program};
+    Value *pending_open=http_stream_open_checked(&pending,args,true,f.types[TRANSPORT_RESULT_STREAM]);assert(pending_open);
+    assert(!http_stream_read_start(&pending,stream,&error)&&error);release(error);error=NULL;
+    VMHttpStreamRead *read=http_stream_read_start(&vm,stream,&error);assert(read&&!error);
+    assert(!http_stream_read_start(&vm,stream,&error)&&error&&!strcmp(error->as.named.name,"Error"));release(error);error=NULL;
+    Value *closed=http_stream_close_typed(&vm,stream);assert(closed&&!strcmp(closed->as.named.name,"Error"));release(closed);
+    http_stream_read_cancel(read);
+    assert(!http_stream_read_start(&vm,stream,&error)&&error);release(error);error=NULL;
+    Value *pending_stream=pending_open->as.named.values[0];const char *failure=NULL;
+    VMExecution *execution=vm_execution_create_async(&pending,&f.functions[1],&pending_stream,NULL,NULL,&failure);
+    assert(execution&&vm_execution_enable_tcp(execution));
+    assert(vm_execution_advance(execution,10)==VM_WAITING); /* Actual opcode35 retained-result/read lease. */
+    assert(vm_execution_destroy(execution)&&!pending.http_streams);release(pending_open);
+    pending=(VM){.program=&f.program};
+    pending_open=http_stream_open_checked(&pending,args,true,f.types[TRANSPORT_RESULT_STREAM]);assert(pending_open);
+    read=http_stream_read_start(&pending,pending_open->as.named.values[0],&error);assert(read&&!error);
+    release(pending_open);http_stream_destroy(&pending);
+    assert(http_stream_read_poll(read,0));
+    Value *ended=http_stream_read_finish(read);assert(ended&&!strcmp(ended->as.named.name,"Error"));release(ended);
+    release(opened);release(foreign_open);http_stream_destroy(&other);typed_http_transport_fixture_destroy(&foreign);
+    assert(vm_schema_budget_used(f.budget)==baseline+sizeof(Value));
+    http_stream_destroy(&vm); /* Slot owner survives solely through escaped alias. */
+    vm_schema_budget_close(f.budget);bool matches=false;
+    assert(vm_schema_runtime_check(f.types[TRANSPORT_STREAM],stream,&matches)==SCHEMA_OK&&matches);
+    typed_http_transport_fixture_destroy(&f);
+    memset(&f,0,sizeof(f));matches=false;
+    assert(vm_schema_runtime_check(stream->schema_type,stream,&matches)==SCHEMA_OK&&matches);
+    release(stream);
+    assert(typed_http_transport_fixture_init(&f));baseline=vm_schema_budget_used(f.budget);typed_http_transport_fixture_destroy(&f);
+    assert(typed_http_transport_fixture_init_limit(&f,baseline+sizeof(Value)));
+    vm=(VM){.program=&f.program};
+    assert(!http_stream_open_checked(&vm,args,true,f.types[TRANSPORT_RESULT_STREAM]));
+    assert(vm_schema_budget_used(f.budget)==baseline);
+    vm.error=NULL;
+    Value *duration=args[5];args[5]=value_size(1000);assert(args[5]);
+    Value *retry=http_stream_open_checked(&vm,args,false,f.types[TRANSPORT_RESULT_NAT]);assert(retry);
+    size_t first_slot=0;assert(!strcmp(retry->as.named.name,"Ok")&&value_index(retry->as.named.values[0],&first_slot)&&first_slot==1);
+    crossing=vm;crossing.program=&legacy;
+    Value *handle=retry->as.named.values[0];Value *rejected=http_stream_call(&crossing,"http_stream_close",&handle);
+    assert(rejected&&!strcmp(rejected->as.named.name,"Error"));release(rejected);
+    release(retry);release(args[5]);args[5]=duration;
+    http_stream_destroy(&vm);typed_http_transport_fixture_destroy(&f);
+    for(size_t i=0;i<6;i++)release(args[i]);
+    puts("typed HTTP streams: owner crossing, pending lease cancellation, quota rollback and escaped lifetime passed");
+}
+
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "http-transport-contracts")) { http_transport_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "http-contracts")) { http_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "tcp-contracts")) { tcp_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
@@ -1925,6 +2054,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-http-transport-sync") || !strcmp(argv[2], "typed-http-transport-async")) { http_transport_source(&program, false); }
+        else if (!strcmp(argv[2], "typed-http-transport-errors")) { http_transport_source(&program, true); }
         else if (!strcmp(argv[2], "typed-http-source")) { http_source_entry(&program, false); }
         else if (!strcmp(argv[2], "typed-tcp-source")) { tcp_source_entry(&program, false); }
 #endif

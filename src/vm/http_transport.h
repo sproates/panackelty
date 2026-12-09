@@ -34,6 +34,8 @@ void http_stream_destroy(VM *vm);
 typedef struct VMHttpStreamRead VMHttpStreamRead;
 Value *http_stream_typed_call(VM *vm, const char *name, Value **arguments);
 Value *http_stream_open_typed(VM *vm, Value **arguments);
+Value *http_stream_open_checked(VM *vm, Value **arguments, bool modern, VMSchemaHandle *result);
+VMSchemaHandle *http_stream_contract(const Value *value);
 Value *http_stream_close_typed(VM *vm, Value *handle);
 VMHttpStreamRead *http_stream_read_start(VM *vm, Value *handle, Value **error);
 bool http_stream_read_poll(VMHttpStreamRead *read, unsigned max_wait_ms);

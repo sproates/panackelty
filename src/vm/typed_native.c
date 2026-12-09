@@ -365,12 +365,15 @@ int typed_http_native(const char *name)
         "http_writer_reject","http_writer_status","http_writer_headers","http_writer_commit",
         "http_connection_writer","http_connection_routes","http_connection_fallback","http_connection_admit",
         "http_connection_invoke","http_listen_ordinary","http_listen_contextual","http_close","http_destroy",
-        "http_body","http_body_size","http_body_append","http_connection_continue"};
-    if (name) for (int i=0;i<24;i++) if (!strcmp(name,names[i])) return i;
+        "http_body","http_body_size","http_body_append","http_connection_continue",
+        "http_transport_exchange","http_stream_open","http_stream_read","http_stream_close",
+        "http_stream_open_typed","http_stream_read_typed","http_stream_close_typed",
+        "http_stream_open_async","http_stream_read_async","http_stream_close_async"};
+    if (name) for (int i=0;i<34;i++) if (!strcmp(name,names[i])) return i;
     return -1;
 }
 static bool http_host(TcpType t, VMSchemaHost kind)
-{ return tcp_kind(t)==SCHEMA_HOST && tcp_target(t)==(uint32_t)kind && tcp_arity(t)==(kind==SCHEMA_HTTP_RESPONSE?0u:2u); }
+{ return tcp_kind(t)==SCHEMA_HOST && tcp_target(t)==(uint32_t)kind && tcp_arity(t)==(kind>=SCHEMA_HTTP_RESPONSE?0u:2u); }
 static bool http_same(TcpType a,TcpType b)
 { size_t work=0; return tcp_same(a,b,&work); }
 static bool http_result(TcpType t)
@@ -401,9 +404,22 @@ static bool http_listener(TcpType state,TcpType worker,bool contextual)
 }
 static bool http_signature(int op,TcpType *a,size_t count,TcpType r)
 {
-    static const size_t arities[]={3,1,1,1,4,1,1,1,2,2,2,1,1,1,1,4,2,2,1,1,1,1,4,1};
-    if(op<0 || op>=24 || count!=arities[op]) return false;
+    static const size_t arities[]={3,1,1,1,4,1,1,1,2,2,2,1,1,1,1,4,2,2,1,1,1,1,4,1,6,6,1,1,6,1,1,6,1,1};
+    if(op<0 || op>=34 || count!=arities[op]) return false;
     for(size_t i=0;i<count;i++) if(a[i].owner!=r.owner) return false;
+    if(op>=24) {
+        if(!tcp_result(r)) return false;
+        bool open=op==25||op==28||op==31, modern=op>=28;
+        TcpType payload=tcp_child(r,0);
+        if(op==24||open) {
+            if(!tcp_core(a[0],SCHEMA_STR)||!tcp_core(a[1],SCHEMA_NAT)||!tcp_core(a[2],SCHEMA_BOOL)||
+                !tcp_core(a[3],SCHEMA_BYTES)||!tcp_core(a[4],SCHEMA_NAT)||
+                !tcp_core(a[5],modern?SCHEMA_DURATION:SCHEMA_NAT)) return false;
+            return op==24?tcp_core(payload,SCHEMA_BYTES):modern?http_host(payload,SCHEMA_HTTP_STREAM):tcp_core(payload,SCHEMA_NAT);
+        }
+        if(modern?!http_host(a[0],SCHEMA_HTTP_STREAM):!tcp_core(a[0],SCHEMA_NAT))return false;
+        return tcp_core(payload,(op==27||op==30||op==33)?SCHEMA_UNIT:SCHEMA_BYTES);
+    }
     if(op==0) return http_host(r,SCHEMA_HTTP_SERVER) && tcp_core(a[0],SCHEMA_STR) && tcp_core(a[1],SCHEMA_NAT) && http_same(a[2],tcp_child(r,0));
     if(op<=4 || op==18 || op==19) {
         if(!http_host(a[0],SCHEMA_HTTP_SERVER)) return false;
@@ -459,7 +475,7 @@ VMSchemaStatus typed_http_result(int operation,VMSchemaHandle *type,const Value 
 {
     if(!out) return SCHEMA_INVALID;
     *out=NULL;
-    if(operation<0 || operation>=24 || !type || !native) return SCHEMA_INVALID;
+    if(operation<0 || operation>=34 || !type || !native) return SCHEMA_INVALID;
     if(operation==2) {
         TcpType t={vm_schema_handle_owner(type),type,UINT32_MAX};
         if(!http_option(t,SCHEMA_STR)) return SCHEMA_INVALID;
@@ -467,7 +483,14 @@ VMSchemaStatus typed_http_result(int operation,VMSchemaHandle *type,const Value 
         if(raw_variant(native,"Some",1)) return vm_schema_variant_create(type,1,native->as.named.values,1,out);
         return SCHEMA_INVALID;
     }
-    if((operation>=16 && operation<=19) || operation==23) return typed_worker_result(type,native,out);
+    if((operation==25||operation==28||operation==31) && native->schema_type) {
+        /* Open commits only after constructing its checked result atomically. */
+        bool matches=false;
+        VMSchemaStatus status=vm_schema_runtime_check(type,native,&matches);
+        if(status==SCHEMA_OK&&matches)*out=retain((Value *)native);
+        return status==SCHEMA_OK&&!matches?SCHEMA_INVALID:status;
+    }
+    if((operation>=16 && operation<=19) || operation==23 || operation>=24) return typed_worker_result(type,native,out);
     bool matches=false;
     VMSchemaStatus status=vm_schema_runtime_check(type,native,&matches);
     if(status==SCHEMA_OK && matches) *out=retain((Value *)native);
@@ -491,4 +514,14 @@ bool typed_http_selection(const Value *value)
     return value && value->schema_type &&
         http_option((TcpType){vm_schema_handle_owner(value->schema_type),value->schema_type,UINT32_MAX},SCHEMA_NAT) &&
         vm_schema_runtime_check(value->schema_type,value,&matches)==SCHEMA_OK && matches;
+}
+
+const char *typed_http_backend(const char *name)
+{ return name&&!strcmp(name,"http_transport_exchange") ? "$http_transport_exchange" : name; }
+
+bool typed_http_stream_result_type(VMSchemaHandle *type,bool modern)
+{
+    if(!type)return false;
+    TcpType t={vm_schema_handle_owner(type),type,UINT32_MAX};
+    return tcp_result(t)&&(modern?http_host(tcp_child(t,0),SCHEMA_HTTP_STREAM):tcp_core(tcp_child(t,0),SCHEMA_NAT));
 }

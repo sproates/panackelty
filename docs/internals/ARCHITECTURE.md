@@ -598,8 +598,18 @@ handler/context relationships; request handles retain execution ownership and
 expire with the request. Native completions preserve canonical result identity,
 and route handlers return through checked frames. Public package fixtures use
 the resolved-project/package loader and saved execution after source removal. Effect
-checking spans imported wrappers as in the ordinary loader. Outbound HTTP
-transport/stream bridges and decimal guards remain outside this checkpoint.
+checking spans imported wrappers as in the ordinary loader.
+
+Outbound HTTP exchange and stream operations also carry explicit argument and
+result contracts. Legacy numeric stream handles preserve their existing API;
+public HttpStream values retain a nullary host contract alongside invocation
+ownership. Ordinary and async operations keep their existing effects and timeout
+types. Fresh native Result wrappers preserve the canonical identity and Str error
+payload; public adapters retain their existing domain errors. Pending exchange
+and read operations retain their result contracts through completion and
+cancellation. Stream-open failures release any newly registered resource before
+returning. Public client and stream fixtures use local peers and saved execution
+after source removal. Decimal guards remain outside this checkpoint.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed

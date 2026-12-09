@@ -536,7 +536,7 @@ bool verify(Program *p, const char **error)
             if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
                 instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
-                const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->name);
+                const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
                 if (b && p->typed_version != 10 &&
                     (!strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
                     *error = "composite worker operations require typed bytecode";

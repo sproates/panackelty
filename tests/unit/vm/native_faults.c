@@ -1,5 +1,6 @@
 #include "typed_tcp_fixture.h"
 #include "typed_http_fixture.h"
+#include "typed_http_transport_fixture.h"
 #include "console_write.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
@@ -2466,6 +2467,57 @@ static void typed_http_allocations(void)
     assert(!console_write_active_count());
 }
 
+static bool typed_http_transport_complete;
+static void typed_http_transport_allocations(void)
+{
+    TypedHttpTransportFixture f;
+    if(!typed_http_transport_fixture_init(&f)){assert(fault_triggered());typed_http_transport_fixture_destroy(&f);return;}
+    VM vm={.program=&f.program};Value *args[6]={0},*opened=NULL;VMExecution *execution=NULL;
+    int reservation=-1;
+    if(!typed_http_transport_arguments(args)){assert(fault_triggered());goto done;}
+    if(typed_http_transport_complete){
+        /* Keep the loopback port bound but never listen. No process can claim
+         * it, so the pending connect deterministically completes with refusal. */
+        reservation=socket(AF_INET,SOCK_STREAM,0);assert(reservation>=0);
+        struct sockaddr_in address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+        assert(!bind(reservation,(struct sockaddr *)&address,sizeof(address)));
+        socklen_t length=sizeof(address);assert(!getsockname(reservation,(struct sockaddr *)&address,&length));
+        Value *port=value_size(ntohs(address.sin_port));
+        if(!port){assert(fault_triggered());goto done;}
+        release(args[1]);args[1]=port;
+    }
+    opened=http_stream_open_checked(&vm,args,true,f.types[TRANSPORT_RESULT_STREAM]);
+    if(!opened){
+        assert(fault_triggered());vm.error=NULL;
+        opened=http_stream_open_checked(&vm,args,true,f.types[TRANSPORT_RESULT_STREAM]);
+        assert(opened);
+    }
+    assert(!strcmp(opened->as.named.name,"Ok"));
+    Value *stream=opened->as.named.values[0];assert(stream->schema_type&&stream->as.http_stream.slot==0);
+    const char *error=NULL;
+    execution=vm_execution_create_async(&vm,&f.functions[1],&stream,NULL,NULL,&error);
+    if(!execution){assert(fault_triggered());goto done;}
+    assert(vm_execution_enable_tcp(execution));
+    VMExecutionStatus status=vm_execution_advance(execution,10);
+    assert(status==VM_WAITING||(status==VM_TRAPPED&&fault_triggered()));
+    if(typed_http_transport_complete){
+        for(size_t turn=0;status==VM_WAITING&&turn<10000;turn++){
+            assert(vm_execution_poll_network(execution,1));
+            status=vm_execution_advance(execution,10);
+        }
+        if(status==VM_COMPLETED){
+            Value *result=vm_execution_result(execution);bool matches=false;
+            assert(result&&result->schema_type&&!strcmp(result->as.named.name,"Error")&&
+                vm_schema_runtime_check(f.types[TRANSPORT_RESULT_BYTES],result,&matches)==SCHEMA_OK&&matches);
+        }else assert(status==VM_TRAPPED&&fault_triggered());
+    }
+ done:
+    assert(vm_execution_destroy(execution));http_stream_destroy(&vm);
+    if(reservation>=0)close(reservation);
+    for(size_t i=0;i<6;i++)release(args[i]);
+    typed_http_transport_fixture_destroy(&f);release(opened);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
@@ -2520,6 +2572,10 @@ int main(int argc, char **argv)
     }
     sweep("typed arithmetic guard metadata and allocation-free admission", typed_arithmetic_guard_allocations);
     sweep("typed domain guards, base graphs, widening rollback and Rat snapshots", typed_domain_guard_allocations);
+    typed_http_transport_complete=false;
+    sweep("typed outbound HTTP stream atomic publication and suspended execution rollback",typed_http_transport_allocations);
+    typed_http_transport_complete=true;
+    sweep("typed outbound HTTP checked read completion allocation rollback",typed_http_transport_allocations);
     for(typed_http_cancel=0;typed_http_cancel<4;typed_http_cancel++)
         sweep("typed HTTP host construction, retained routes, request ownership and cancellation",typed_http_allocations);
     typed_tcp_ready_failure=false; sweep("typed TCP callback errors and native outcome construction", typed_tcp_allocations);

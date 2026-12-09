@@ -30,6 +30,8 @@ bool typed_tcp_callback(VMSchemaHandle *callable, bool ready, bool bytes);
 VMSchemaStatus typed_tcp_result(VMSchemaHandle *result, const Value *native, Value **out);
 struct VM;
 int typed_http_native(const char *name);
+const char *typed_http_backend(const char *name);
+bool typed_http_stream_result_type(VMSchemaHandle *type, bool modern);
 bool typed_http_schema(const VMSchemaOwner *, int, const uint32_t *, size_t, uint32_t);
 bool typed_http_contract(int, VMSchemaHandle *const *, size_t, VMSchemaHandle *);
 bool typed_http_listener(VMSchemaHandle *state, VMSchemaHandle *worker, bool contextual);

@@ -62,6 +62,14 @@ returning. Public client and stream fixtures use local peers and saved execution
 after source removal. Decimal guards now retain exact addition, subtraction,
 multiplication, negation and comparisons with lazy Boolean evaluation.
 
+Typed filesystem calls now carry explicit argument and result contracts for the
+15 stateless ordinary/async operation pairs. Canonical HostError, FileMetadata,
+FileKind and confined-read records are reconstructed from fresh native results;
+public wrappers retain their FilesystemError conversion. Pending calls retain
+result contracts through suspension and cancellation. Checked source emission
+also accepts existing record parameter destructuring, including generic fields,
+renamed bindings and closure captures. Neither change adds source syntax.
+
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
 frame boundary; ordinary text and unstamped or foreign closures cannot grant call

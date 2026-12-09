@@ -6,6 +6,7 @@
 #include "vm.h"
 #include "schema.h"
 #include "typed_native.h"
+#include "typed_filesystem_fixture.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
@@ -31,6 +32,10 @@
 #include <pthread.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <time.h>
+#include "host_capabilities.h"
 #include <unistd.h>
 #endif
 #include <stdio.h>
@@ -1918,6 +1923,148 @@ static void *http_transport_peer(void *context)
     }
     close(client);return NULL;
 }
+static void filesystem_contracts(void)
+{
+    TypedFilesystemFixture f,foreign;assert(typed_filesystem_fixture_init(&f,"fs_metadata",FS_RESULT_METADATA,SIZE_MAX));
+    assert(typed_filesystem_fixture_init(&foreign,"fs_metadata",FS_RESULT_METADATA,SIZE_MAX));
+    Value *path=value_data(V_PATH,(const uint8_t *)"/",1);assert(path);VM vm={0};
+    Value *raw=host_capability_call(&vm,"fs_metadata",&path),*checked=NULL;assert(raw&&!vm.error);
+    assert(typed_host_result(f.types[FS_RESULT_METADATA],raw,&checked)==SCHEMA_OK&&checked);
+    bool matches=false;assert(vm_schema_runtime_check(f.types[FS_RESULT_METADATA],checked,&matches)==SCHEMA_OK&&matches);
+    Value *invalid=NULL;assert(typed_host_result(f.types[FS_RESULT_METADATA],checked,&invalid)==SCHEMA_INVALID&&!invalid);
+    assert(typed_host_result(foreign.types[FS_RESULT_METADATA],checked,&invalid)==SCHEMA_INVALID&&!invalid);
+    Value *metadata=raw->as.named.values[0];char *saved=metadata->as.named.names[0];metadata->as.named.names[0]="wrong";
+    assert(typed_host_result(f.types[FS_RESULT_METADATA],raw,&invalid)==SCHEMA_INVALID&&!invalid);metadata->as.named.names[0]=saved;
+    Value *missing=value_data(V_PATH,(const uint8_t *)"/panack-filesystem-missing/no-such-entry",strlen("/panack-filesystem-missing/no-such-entry"));assert(missing);
+    Value *failure=host_capability_call(&vm,"fs_metadata",&missing),*failure_checked=NULL;assert(failure&&!strcmp(failure->as.named.name,"Error"));
+    assert(typed_host_result(f.types[FS_RESULT_METADATA],failure,&failure_checked)==SCHEMA_OK);release(failure_checked);failure_checked=NULL;
+    Value *host_error=failure->as.named.values[0],*original=host_error->as.named.values[1],*wrong=value_size(9);assert(wrong);
+    host_error->as.named.values[1]=wrong;
+    assert(typed_host_result(f.types[FS_RESULT_METADATA],failure,&failure_checked)==SCHEMA_INVALID&&!failure_checked);
+    host_error->as.named.values[1]=original;release(wrong);release(failure);release(missing);
+    size_t length=VM_SCHEMA_MAX_VALUE_WORK;Value **items=malloc(length*sizeof(*items));assert(items);
+    for(size_t i=0;i<length;i++)items[i]=path;
+    Value *paths=value_sequence(V_ARRAY,items,length);free(items);assert(paths);
+    Value *listing=named_value(V_VARIANT,"Ok",NULL,&paths,1);assert(listing);
+    assert(typed_host_result(f.types[FS_RESULT_PATHS],listing,&invalid)==SCHEMA_LIMIT&&!invalid);
+    release(listing);release(paths);
+    /* Find the exact bounded publication threshold, then pin its adjacent byte.
+     * Every rejected partial reconstruction must return its complete charge. */
+    /* f still owns checked above; foreign has only the fixture's baseline. */
+    size_t low=vm_schema_budget_used(foreign.budget),high=low+65536;
+    for(unsigned endpoint=0;endpoint<2;endpoint++) {
+        TypedFilesystemFixture limited;
+        assert(typed_filesystem_fixture_init(&limited,"fs_metadata",FS_RESULT_METADATA,endpoint?high:low));
+        size_t before=vm_schema_budget_used(limited.budget);Value *copy=NULL;
+        assert(typed_host_result(limited.types[FS_RESULT_METADATA],raw,&copy)==(endpoint?SCHEMA_OK:SCHEMA_LIMIT));
+        release(copy);assert(vm_schema_budget_used(limited.budget)==before);typed_filesystem_fixture_destroy(&limited);
+    }
+    while(low+1<high) {
+        size_t limit=low+(high-low)/2;TypedFilesystemFixture limited;
+        assert(typed_filesystem_fixture_init(&limited,"fs_metadata",FS_RESULT_METADATA,limit));
+        size_t before=vm_schema_budget_used(limited.budget);Value *copy=NULL;
+        VMSchemaStatus status=typed_host_result(limited.types[FS_RESULT_METADATA],raw,&copy);
+        assert(status==SCHEMA_OK||status==SCHEMA_LIMIT);
+        if(status==SCHEMA_OK)high=limit;else low=limit;
+        release(copy);assert(vm_schema_budget_used(limited.budget)==before);typed_filesystem_fixture_destroy(&limited);
+    }
+    for(size_t limit=low;limit<=high;limit++) {
+        TypedFilesystemFixture limited;assert(typed_filesystem_fixture_init(&limited,"fs_metadata",FS_RESULT_METADATA,limit));
+        size_t before=vm_schema_budget_used(limited.budget);Value *copy=NULL;
+        assert(typed_host_result(limited.types[FS_RESULT_METADATA],raw,&copy)==(limit==high?SCHEMA_OK:SCHEMA_LIMIT));
+        release(copy);assert(vm_schema_budget_used(limited.budget)==before);typed_filesystem_fixture_destroy(&limited);
+    }
+    VMSchemaHandle *escaped=f.types[FS_RESULT_METADATA];assert(vm_schema_handle_retain(escaped));
+    vm_schema_budget_close(f.budget);typed_filesystem_fixture_destroy(&f);
+    assert(vm_schema_runtime_check(escaped,checked,&matches)==SCHEMA_OK&&matches);
+    assert(typed_host_result(escaped,raw,&invalid)==SCHEMA_CLOSED&&!invalid);
+    vm_schema_handle_release(escaped);release(raw);release(checked);release(path);typed_filesystem_fixture_destroy(&foreign);
+    char directory[]="/tmp/panack-filesystem-contract-XXXXXX";assert(mkdtemp(directory));
+    struct timespec delay={0,1000000};
+    for(unsigned folder=0;folder<2;folder++)for(unsigned async=0;async<2;async++)for(unsigned stage=0;stage<4;stage++) {
+        const char *operation=folder?(async?"fs_temp_directory_async":"fs_temp_directory"):(async?"fs_temp_file_async":"fs_temp_file");
+        const char *cleanup=folder?"fs_temp_directory":"fs_temp_file";Value *accepted=NULL;
+        assert(typed_filesystem_fixture_init(&f,operation,FS_RESULT_PATH,SIZE_MAX));
+        path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));assert(path);vm=(VM){.program=&f.program};const char *error=NULL;
+        if(!async&&stage>=2) {
+            Value *result=execute(&vm,&f.functions[1],&path);assert(result&&result->schema_type&&!vm.error);
+            host_temporary_discard(cleanup,result);release(result);release(path);typed_filesystem_fixture_destroy(&f);continue;
+        }
+        VMExecution *execution=async?vm_execution_create_async(&vm,&f.functions[1],&path,NULL,NULL,&error):vm_execution_create(&vm,&f.functions[1],&path,NULL,NULL,&error);
+        assert(execution);release(path);if(stage)assert(vm_execution_enable_filesystem(execution));
+        VMExecutionStatus state=vm_execution_advance(execution,2);
+        if(!stage||!async)assert(state==VM_TRAPPED&&vm.error);
+        else if(stage==1||stage==3) {
+            assert(state==VM_WAITING&&root_read_active_count());
+            if(stage==3) {
+                bool observed=false;
+                for(size_t i=0;i<5000&&!observed;i++) {
+                    DIR *dir=opendir(directory);assert(dir);struct dirent *entry;
+                    while((entry=readdir(dir)))if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,".."))observed=true;
+                    assert(!closedir(dir));if(!observed)nanosleep(&delay,NULL);
+                }
+                assert(observed); /* Native creation happened; VM has never accepted its result. */
+            }
+        } else {
+            for(size_t i=0;i<5000&&(state==VM_YIELDED||state==VM_WAITING);i++){
+                if(state==VM_WAITING){assert(vm_execution_poll_filesystem(execution));nanosleep(&delay,NULL);}
+                state=vm_execution_advance(execution,1);
+            }
+            assert(state==VM_COMPLETED&&!vm.error);Value *result=vm_execution_result(execution);
+            assert(result&&result->schema_type&&!strcmp(result->as.named.name,"Ok"));accepted=retain(result);
+        }
+        assert(vm_execution_destroy(execution));
+        for(size_t i=0;i<5000&&root_read_active_count();i++)nanosleep(&delay,NULL);
+        assert(!root_read_active_count());
+        if(accepted) {
+            struct stat info;assert(!stat((const char *)accepted->as.named.values[0]->as.bytes.data,&info));
+            assert(folder?S_ISDIR(info.st_mode):S_ISREG(info.st_mode));
+            host_temporary_discard(cleanup,accepted);release(accepted);
+        }
+        DIR *dir=opendir(directory);assert(dir);struct dirent *entry;size_t count=0;
+        while((entry=readdir(dir)))if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,".."))count++;
+        assert(!closedir(dir)&&!count);typed_filesystem_fixture_destroy(&f);
+    }
+    assert(!rmdir(directory));puts("typed filesystem contracts: fresh nominal results, capability gates, temporary ownership and cancellation passed");
+}
+
+static void filesystem_source(Program *program)
+{
+    char directory[]="/tmp/panack-typed-filesystem-XXXXXX"; assert(mkdtemp(directory));
+    char seed[256],link[256];snprintf(seed,sizeof(seed),"%s/seed.txt",directory);snprintf(link,sizeof(link),"%s/link",directory);
+    FILE *file=fopen(seed,"wb");assert(file&&fwrite("hello",1,5,file)==5&&!fclose(file)); assert(!symlink("seed.txt",link));
+    Value *path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));assert(path);
+    VM vm={.program=program};const char *error=NULL;Function *entry=program_function(program,"entry");
+    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++) {
+        const char *name=program->functions[i].name;size_t length=strlen(name);
+        if(length>=6&&!strcmp(name+length-6,"_entry")){assert(!entry);entry=&program->functions[i];}
+    }
+    assert(entry);
+    if(!entry->is_async) {
+        Value *result=execute(&vm,entry,&path),*expected=value_size(7);release(path);assert(expected);
+        if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
+        assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL&&!vm.error);
+        release(expected);release(result);assert(!unlink(link)&&!unlink(seed)&&!rmdir(directory));
+        puts("typed filesystem source: ordinary checked native results passed");return;
+    }
+    VMExecution *execution=vm_execution_create_async(&vm,entry,&path,NULL,NULL,&error);
+
+    assert(execution&&vm_execution_enable_filesystem(execution));release(path);
+    VMExecutionStatus state=VM_YIELDED;struct timespec delay={0,1000000};
+    for(size_t i=0;i<40000&&(state==VM_YIELDED||state==VM_WAITING);i++) {
+        if(state==VM_WAITING){assert(vm_execution_poll_filesystem(execution));nanosleep(&delay,NULL);}
+        state=vm_execution_advance(execution,1);
+    }
+    if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
+    assert(state==VM_COMPLETED&&!vm.error);
+    Value *result=vm_execution_result(execution),*expected=value_size(7);assert(expected);
+    assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    release(expected);assert(vm_execution_destroy(execution));
+    for(size_t i=0;i<5000&&root_read_active_count();i++)nanosleep(&delay,NULL);
+    assert(!root_read_active_count());assert(!unlink(link)&&!unlink(seed)&&!rmdir(directory));
+    puts("typed filesystem source: checked ordinary/async results and isolated temporary paths passed");
+}
+
 static void http_transport_source(Program *program,bool no_peer)
 {
     HttpTransportPeer peer={.listener=-1};pthread_t thread;
@@ -2019,6 +2166,9 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "http-transport-contracts")) { http_transport_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "http-contracts")) { http_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "tcp-contracts")) { tcp_contracts(); return 0; }
+#ifndef __wasi__
+    if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
+#endif
     if (argc == 2 && !strcmp(argv[1], "decimal-guard-contracts")) { decimal_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
@@ -2058,7 +2208,14 @@ int main(int argc, char **argv)
     assert(fread(bytes, 1, (size_t)size, file) == (size_t)size); fclose(file);
     Program program = {0}; const char *error = NULL;
     assert(decode(bytes, (size_t)size, &program, &error));
-    assert(verify(&program, &error) && program.verified_typed);
+    assert(verify(&program, &error));
+#ifndef __wasi__
+    if (argc == 3 && (!strcmp(argv[2], "legacy-filesystem-sync") || !strcmp(argv[2], "legacy-filesystem-async"))) {
+        assert(program.typed_version != 10 && !program.verified_typed);
+        filesystem_source(&program); free_program(&program); free(bytes); return 0;
+    }
+#endif
+    assert(program.verified_typed);
     if (argc == 3) {
         if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time") || !strcmp(argv[2], "core-path")) {
             if (!strcmp(argv[2], "core-path")) {
@@ -2161,6 +2318,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-filesystem-sync") || !strcmp(argv[2], "typed-filesystem-async")) { filesystem_source(&program); }
         else if (!strcmp(argv[2], "typed-http-transport-sync") || !strcmp(argv[2], "typed-http-transport-async")) { http_transport_source(&program, false); }
         else if (!strcmp(argv[2], "typed-http-transport-errors")) { http_transport_source(&program, true); }
         else if (!strcmp(argv[2], "typed-http-source")) { http_source_entry(&program, false); }

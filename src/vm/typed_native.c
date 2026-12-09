@@ -525,3 +525,153 @@ bool typed_http_stream_result_type(VMSchemaHandle *type,bool modern)
     TcpType t={vm_schema_handle_owner(type),type,UINT32_MAX};
     return tcp_result(t)&&(modern?http_host(tcp_child(t,0),SCHEMA_HTTP_STREAM):tcp_core(tcp_child(t,0),SCHEMA_NAT));
 }
+
+/* Fixed filesystem bridges carry no host-resource authority. Their only nominal
+ * values are fresh backend records/enums, reconstructed after full validation. */
+int typed_host_native(const char *name)
+{
+    static const char *const names[] = {
+        "fs_read_chunk", "fs_read_chunk_async", "fs_atomic_write", "fs_atomic_write_async",
+        "fs_read_link", "fs_read_link_async", "fs_root_identity", "fs_root_identity_async",
+        "fs_read_beneath", "fs_read_beneath_async", "fs_directories_overlap", "fs_directories_overlap_async",
+        "fs_metadata", "fs_metadata_async", "fs_read", "fs_read_async", "fs_write", "fs_write_async",
+        "fs_list", "fs_list_async", "fs_remove_file", "fs_remove_file_async",
+        "fs_remove_directory", "fs_remove_directory_async", "fs_create_directory", "fs_create_directory_async",
+        "fs_temp_directory", "fs_temp_directory_async", "fs_temp_file", "fs_temp_file_async"};
+    if (name) for (int i = 0; i < 30; i++) if (!strcmp(name, names[i])) return i;
+    return -1;
+}
+
+static bool host_record(TcpType type, unsigned shape)
+{
+    static const char *const names[] = {"HostError", "FilesystemRootIdentity", "FilesystemRootRead", "FileMetadata", "FileKind"};
+    static const char *const modules[] = {"host.panack", "package_filesystem.panack", "package_filesystem.panack", "filesystem.panack", "filesystem.panack"};
+    static const char *const fields[][3] = {{"operation", "code", "native_code"}, {"device", "inode"}, {"identity", "contents"}, {"kind", "size"}};
+    const VMSchemaRecord *record = vm_schema_record(type.owner, tcp_target(type));
+    uint32_t arity;
+    if (shape > 4 || tcp_kind(type) != SCHEMA_NOMINAL || tcp_arity(type) || !record ||
+        record->package != SCHEMA_TOOLCHAIN || strcmp(record->package_name, "") || strcmp(record->package_version, "") ||
+        strcmp(record->module, modules[shape]) || strcmp(record->name, names[shape]) ||
+        !vm_schema_binder(type.owner, record->binder, &arity) || arity || vm_schema_guard(type.owner, tcp_target(type))) return false;
+    const VMSchemaEnum *group = vm_schema_enum(type.owner, tcp_target(type));
+    if (shape == 4) {
+        static const char *const variants[] = {"RegularFile", "Directory", "SymbolicLink", "OtherFile"};
+        if (record->field_count || !group || group->variant_count != 4) return false;
+        for (size_t i = 0; i < 4; i++) {
+            const VMSchemaVariant *variant = vm_schema_variant(type.owner, group->variant_start + i);
+            if (!variant || strcmp(variant->name, variants[i]) || variant->payload_count) return false;
+        }
+        return true;
+    }
+    if (group || record->field_count != (shape ? 2u : 3u)) return false;
+    for (size_t i = 0; i < record->field_count; i++) {
+        const VMSchemaField *field = vm_schema_field(type.owner, record->field_start + i);
+        if (!field || strcmp(field->name, fields[shape][i])) return false;
+        TcpType child = {type.owner, NULL, field->type};
+        if ((shape == 2 || shape == 3) && i == 0) {
+            if (!host_record(child, shape == 2 ? 1 : 4)) return false;
+        } else if (!tcp_core(child, shape == 0 && i < 2 ? SCHEMA_STR : shape == 2 ? SCHEMA_BYTES : SCHEMA_NAT)) return false;
+    }
+    return true;
+}
+static bool host_signature(int operation, TcpType *arguments, size_t count, TcpType result)
+{
+    static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1};
+    static const char *const variants[] = {"Ok", "Error"};
+    if (operation < 0 || operation >= 30 || count != arities[operation / 2] ||
+        tcp_kind(result) != SCHEMA_NOMINAL || tcp_arity(result) != 2 ||
+        !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
+        !host_record(tcp_child(result, 1), 0)) return false;
+    unsigned op = (unsigned)operation / 2;
+    for (size_t i = 0; i < count; i++) {
+        VMSchemaCore core = i == 0 || ((op == 2 || op == 4 || op == 5) && i == 1) ? SCHEMA_PATH :
+            (op == 1 || op == 8) ? SCHEMA_BYTES : SCHEMA_NAT;
+        if (arguments[i].owner != result.owner || !tcp_core(arguments[i], core)) return false;
+    }
+    TcpType success = tcp_child(result, 0);
+    if (op == 3 || op == 4 || op == 6) return host_record(success, op == 3 ? 1 : op == 4 ? 2 : 3);
+    if (op == 9) return tcp_kind(success) == SCHEMA_COLLECTION && tcp_target(success) == SCHEMA_ARRAY &&
+        tcp_arity(success) == 1 && tcp_core(tcp_child(success, 0), SCHEMA_PATH);
+    return tcp_core(success, op == 0 || op == 2 || op == 7 ? SCHEMA_BYTES : op == 5 ? SCHEMA_BOOL :
+        op >= 13 ? SCHEMA_PATH : SCHEMA_UNIT);
+}
+bool typed_host_schema(const VMSchemaOwner *owner, int op, const uint32_t *arguments, size_t count, uint32_t result)
+{
+    if (count > VM_SCHEMA_MAX_ARITY || (count && !arguments)) return false;
+    TcpType types[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < count; i++) types[i] = (TcpType){owner, NULL, arguments[i]};
+    return host_signature(op, types, count, (TcpType){owner, NULL, result});
+}
+bool typed_host_contract(int op, VMSchemaHandle *const *arguments, size_t count, VMSchemaHandle *result)
+{
+    if (!result || count > VM_SCHEMA_MAX_ARITY || (count && !arguments)) return false;
+    TcpType types[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < count; i++) {
+        if (!arguments[i]) return false;
+        types[i] = (TcpType){vm_schema_handle_owner(arguments[i]), arguments[i], UINT32_MAX};
+    }
+    return host_signature(op, types, count, (TcpType){vm_schema_handle_owner(result), result, UINT32_MAX});
+}
+
+static VMSchemaStatus host_fresh_value(VMSchemaHandle *type, const Value *native, Value **out, unsigned depth)
+{
+    *out = NULL;
+    if (!type || !native || depth > 4 || native->schema_type) return SCHEMA_INVALID;
+    if (vm_schema_handle_kind(type) != SCHEMA_NOMINAL) {
+        bool matches = false;
+        VMSchemaStatus status = vm_schema_runtime_check(type, native, &matches);
+        if (status == SCHEMA_OK && matches) *out = retain((Value *)native);
+        return status == SCHEMA_OK && !matches ? SCHEMA_INVALID : status;
+    }
+    VMSchemaOwner *owner = vm_schema_handle_owner(type);
+    uint32_t declaration = vm_schema_handle_target(type);
+    const VMSchemaRecord *record = vm_schema_record(owner, declaration);
+    const VMSchemaEnum *group = vm_schema_enum(owner, declaration);
+    if (!record || (native->kind != V_RECORD && native->kind != V_VARIANT) || !native->as.named.name) return SCHEMA_INVALID;
+    size_t variant = 0, count;
+    if (group) {
+        if (native->kind != V_VARIANT) return SCHEMA_INVALID;
+        for (; variant < group->variant_count; variant++) {
+            const VMSchemaVariant *entry = vm_schema_variant(owner, group->variant_start + variant);
+            if (!strcmp(entry->name, native->as.named.name)) break;
+        }
+        if (variant == group->variant_count) return SCHEMA_INVALID;
+        count = vm_schema_variant(owner, group->variant_start + variant)->payload_count;
+    } else {
+        if (native->kind != V_RECORD || strcmp(record->name, native->as.named.name)) return SCHEMA_INVALID;
+        count = record->field_count;
+    }
+    if (count > 3 || count != native->as.named.count) return SCHEMA_INVALID;
+    Value *values[3] = {0}; VMSchemaStatus status = SCHEMA_OK;
+    for (size_t i = 0; i < count && status == SCHEMA_OK; i++) {
+        if (!group) {
+            const VMSchemaField *field = vm_schema_field(owner, record->field_start + i);
+            if (!native->as.named.names || !native->as.named.names[i] || strcmp(native->as.named.names[i], field->name)) { status = SCHEMA_INVALID; break; }
+        }
+        VMSchemaHandle *child = NULL;
+        status = group ? vm_schema_variant_payload(type, variant, i, &child) : vm_schema_record_field(type, i, &child);
+        if (status == SCHEMA_OK) status = host_fresh_value(child, native->as.named.values[i], &values[i], depth + 1);
+        vm_schema_handle_release(child);
+    }
+    if (status == SCHEMA_OK) status = group ? vm_schema_variant_create(type, variant, values, count, out) : vm_schema_record_create(type, values, count, out);
+    for (size_t i = 0; i < 3; i++) release(values[i]);
+    return status;
+}
+VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!type) return SCHEMA_INVALID;
+    TcpType result = {vm_schema_handle_owner(type), type, UINT32_MAX};
+    static const char *const variants[] = {"Ok", "Error"};
+    if (tcp_kind(result) != SCHEMA_NOMINAL || tcp_arity(result) != 2 ||
+        !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
+        !host_record(tcp_child(result, 1), 0)) return SCHEMA_INVALID;
+    TcpType payload = tcp_child(result, 0);
+    if (!tcp_core(payload, SCHEMA_BYTES) && !tcp_core(payload, SCHEMA_UNIT) &&
+        !tcp_core(payload, SCHEMA_BOOL) && !tcp_core(payload, SCHEMA_PATH) &&
+        !host_record(payload, 1) && !host_record(payload, 2) && !host_record(payload, 3) &&
+        !(tcp_kind(payload) == SCHEMA_COLLECTION && tcp_target(payload) == SCHEMA_ARRAY &&
+          tcp_arity(payload) == 1 && tcp_core(tcp_child(payload, 0), SCHEMA_PATH))) return SCHEMA_INVALID;
+    return host_fresh_value(type, native, out, 0);
+}

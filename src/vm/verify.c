@@ -41,7 +41,7 @@ static bool infer_local_effects(Program *program)
         if (function->pure || function->is_async) continue;
         for (size_t j = 0; j < function->ins_count; j++) {
             if (function->ins[j].op == OP_CALL || function->ins[j].op == OP_TYPED_CALL ||
-                function->ins[j].op == OP_TYPED_STATE_CREATE || function->ins[j].op == OP_TYPED_HTTP_CALL) {
+                function->ins[j].op == OP_TYPED_STATE_CREATE || function->ins[j].op == OP_TYPED_HTTP_CALL || function->ins[j].op == OP_TYPED_HOST_CALL) {
                 if (calls == SIZE_MAX / sizeof(EffectEdge)) return false;
                 calls++;
             }
@@ -70,7 +70,7 @@ static bool infer_local_effects(Program *program)
                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
                 node->blocked = true;
             } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
-                       instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HTTP_CALL) {
+                       instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL) {
                 const Builtin *entry = builtin(instruction->name);
                 if (entry) {
                     bool local = builtin_is_local_state(entry);
@@ -369,6 +369,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_AWAIT_VALUE:
                 if (in->arity > VM_SCHEMA_MAX_ARITY) goto invalid;
                 break;
+            case OP_TYPED_HOST_CALL:
             case OP_TYPED_HTTP_CALL:
             case OP_TYPED_TCP_AWAIT: {
                 size_t work = 0;
@@ -377,7 +378,9 @@ static bool verify_typed_profile(const Program *p, const char **error)
                     !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work)) goto invalid;
                 for (size_t k = 0; k < in->count; k++)
                     if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k], contract->binder, 0, &work)) goto invalid;
-                if (!(in->op == OP_TYPED_HTTP_CALL
+                if (!(in->op == OP_TYPED_HOST_CALL
+                    ? typed_host_schema(p->schema_owner, typed_host_native(in->name), in->type_arguments, in->count, in->target)
+                    : in->op == OP_TYPED_HTTP_CALL
                     ? typed_http_schema(p->schema_owner, typed_http_native(in->name), in->type_arguments, in->count, in->target)
                     : typed_tcp_schema(p->schema_owner, typed_tcp_native(in->name), in->type_arguments, in->count, in->target))) goto invalid;
                 break;
@@ -524,7 +527,7 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
+                 (instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
                   instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
                   instruction->op == OP_TYPED_RECORD ||
                   instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
@@ -534,7 +537,7 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
-                instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
                 const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
                 if (b && p->typed_version != 10 &&
@@ -558,7 +561,7 @@ bool verify(Program *p, const char **error)
                                       builtin_is_async(b), builtin_is_local_state(b),
                                       (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                                        instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
-                                       ((instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HTTP_CALL) && builtin_is_async(b))))) {
+                                       ((instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL) && builtin_is_async(b))))) {
                     *error = function->pure ? "pure function calls impure function" : "invalid async call effect";
                     return false;
                 }

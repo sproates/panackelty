@@ -1,4 +1,5 @@
 #include "typed_tcp_fixture.h"
+#include "typed_filesystem_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2323,6 +2324,60 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static unsigned filesystem_fault_mode;
+static void typed_filesystem_allocations(void)
+{
+    char directory[]="/tmp/panack-typed-fs-fault-XXXXXX";assert(mkdtemp(directory));
+    TypedFilesystemFixture f;Value *path=NULL,*result=NULL;VMExecution *execution=NULL;
+    unsigned mode=filesystem_fault_mode%3;bool folder=filesystem_fault_mode>=3;
+    const char *operation=folder?(mode?"fs_temp_directory_async":"fs_temp_directory"):(mode?"fs_temp_file_async":"fs_temp_file");
+    const char *cleanup=folder?"fs_temp_directory":"fs_temp_file";
+    if(!typed_filesystem_fixture_init(&f,operation,FS_RESULT_PATH,SIZE_MAX)) {
+        assert(fault_triggered());goto done;
+    }
+    path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));if(!path){assert(fault_triggered());goto done;}
+    VM vm={.program=&f.program};const char *error=NULL;
+    if(!mode) {
+        result=execute(&vm,&f.functions[1],&path);
+        if(result){assert(result->schema_type&&!strcmp(result->as.named.name,"Ok"));host_temporary_discard(cleanup,result);}
+        else assert(fault_triggered());
+    } else {
+        execution=vm_execution_create_async(&vm,&f.functions[1],&path,NULL,NULL,&error);
+        if(!execution){assert(fault_triggered());goto done;}
+        assert(vm_execution_enable_filesystem(execution));
+        VMExecutionStatus state=vm_execution_advance(execution,2);
+        if(state==VM_TRAPPED){assert(fault_triggered());goto done;}
+        assert(state==VM_WAITING);
+        if(mode==1)goto done;
+        struct timespec delay={0,1000000};
+        for(size_t i=0;i<5000&&(state==VM_WAITING||state==VM_YIELDED);i++) {
+            if(state==VM_WAITING){assert(vm_execution_poll_filesystem(execution));nanosleep(&delay,NULL);}
+            state=vm_execution_advance(execution,1);
+        }
+        if(state==VM_COMPLETED){result=retain(vm_execution_result(execution));assert(result&&result->schema_type);host_temporary_discard(cleanup,result);}
+        else assert(state==VM_TRAPPED&&fault_triggered());
+    }
+ done:
+    release(result);release(path);if(execution)assert(vm_execution_destroy(execution));
+    typed_filesystem_fixture_destroy(&f);
+    struct timespec delay={0,1000000};for(size_t i=0;i<5000&&root_read_active_count();i++)nanosleep(&delay,NULL);
+    assert(!root_read_active_count());DIR *dir=opendir(directory);assert(dir);struct dirent *entry;
+    while((entry=readdir(dir)))assert(!strcmp(entry->d_name,".")||!strcmp(entry->d_name,".."));
+    assert(!closedir(dir)&&!rmdir(directory));
+}
+
+static void typed_filesystem_result_allocations(void)
+{
+    TypedFilesystemFixture f;if(!typed_filesystem_fixture_init(&f,"fs_metadata",FS_RESULT_METADATA,SIZE_MAX)){assert(fault_triggered());typed_filesystem_fixture_destroy(&f);return;}
+    Value *path=value_data(V_PATH,(const uint8_t *)"/",1),*raw=NULL,*checked=NULL;
+    if(!path){assert(fault_triggered());goto done;}
+    VM vm={0};raw=host_capability_call(&vm,"fs_metadata",&path);
+    if(!raw){assert(fault_triggered());goto done;}
+    if(typed_host_result(f.types[FS_RESULT_METADATA],raw,&checked)!=SCHEMA_OK)assert(fault_triggered());
+ done:
+    release(path);release(raw);release(checked);typed_filesystem_fixture_destroy(&f);
+}
+
 static void typed_arithmetic_guard_allocations(void)
 {
     TypedArithmeticGuardFixture f;
@@ -2602,6 +2657,9 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    for(filesystem_fault_mode=0;filesystem_fault_mode<6;filesystem_fault_mode++)
+        sweep("typed filesystem temporary checked publication and cancellation",typed_filesystem_allocations);
+    sweep("typed filesystem nested fresh result reconstruction",typed_filesystem_result_allocations);
     sweep("typed decimal guard metadata and allocation-free admission", typed_decimal_guard_allocations);
     sweep("typed arithmetic guard metadata and allocation-free admission", typed_arithmetic_guard_allocations);
     sweep("typed domain guards, base graphs, widening rollback and Rat snapshots", typed_domain_guard_allocations);

@@ -29,8 +29,10 @@ writer contracts, with checked registration, invocation and lifecycle handling.
 Outbound HTTP exchanges and ordinary/async streams now retain checked completion
 contracts, opaque stream identity and existing invocation ownership.
 Decimal guard terms now retain exact arithmetic and comparisons under the same
-bounded workspace and lazy evaluation rules. The broader compiler transition
-remains pending.
+bounded workspace and lazy evaluation rules. The 30 stateless filesystem natives
+now preserve typed arguments and canonical results across ordinary and async calls.
+Existing record parameter destructuring also uses checked emission. The broader
+compiler transition remains pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

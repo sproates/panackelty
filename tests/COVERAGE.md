@@ -61,6 +61,22 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed filesystem coverage combines `typed_filesystem.cjs` saved-source execution,
+independent `typed_filesystem_contracts.cjs` metadata vectors and the native
+`filesystem-contracts` harness. The wire suite checks all 30 stateless native
+signatures, ordinary/async effects, exact canonical record and enum identities,
+field names and types, malformed operands and v9 rejection. Source fixtures compare ordinary-v9 and typed execution in isolated temporary
+directories and retain public filesystem error conversion.
+Native checks cover fresh result reconstruction, retained completion contracts,
+capability restrictions, cancellation and temporary-result ownership. Allocation
+failure coverage includes checked completion construction.
+
+`typed_destructuring.cjs` compares existing record parameter destructuring with
+ordinary-v9 execution and ordinary/explained identity checking. Cases include
+renamed and empty patterns, generic fields captured by closures, collection
+callbacks, imports, single argument evaluation and async State calls. Invalid
+fields, non-record patterns and duplicate bindings retain existing rejection.
+
 Typed decimal guards add `typed_decimal_guards.cjs` ordinary-v9 parity checks for
 exact arithmetic, scale and signed zero, canonical validation errors, generic
 callbacks and State. Existing mixed-number, division/remainder validation and

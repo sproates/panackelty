@@ -22,7 +22,7 @@ void free_program(Program *p)
             Instruction *in = &f->ins[j];
             free(in->name);
             free(in->name2);
-            if (in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL || in->op == OP_TYPED_CLOSURE || in->op == OP_TYPED_TCP_AWAIT || in->op == OP_TYPED_HTTP_CALL) {
+            if (in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL || in->op == OP_TYPED_CLOSURE || in->op == OP_TYPED_TCP_AWAIT || in->op == OP_TYPED_HTTP_CALL || in->op == OP_TYPED_HOST_CALL) {
                 free(in->type_arguments);
             } else {
                 for (size_t k = 0; in->items && k < in->count; k++) free(in->items[k]);

@@ -571,6 +571,7 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);
         return in->name && u32(r, &in->target);
+    case OP_TYPED_HOST_CALL:
     case OP_TYPED_HTTP_CALL:
     case OP_TYPED_TCP_AWAIT:
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }

@@ -255,6 +255,19 @@ pure typed_tcp_name(name: Str): Bool {
   name == "tcp_exchange" || name == "tcp_serve" || name == "tcp_serve_stream" ||
     name == "tcp_server_read_chunk" || name == "tcp_service"
 }
+pure typed_host_stems(): [Str] {
+  ["fs_read_chunk", "fs_atomic_write", "fs_read_link", "fs_root_identity", "fs_read_beneath",
+    "fs_directories_overlap", "fs_metadata", "fs_read", "fs_write", "fs_list", "fs_remove_file",
+    "fs_remove_directory", "fs_create_directory", "fs_temp_directory", "fs_temp_file"]
+}
+pure typed_host_async(name: Str): Bool {
+  for stem in typed_host_stems() { if name == stem + "_async" { return true } }
+  false
+}
+pure typed_host_name(name: Str): Bool {
+  for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
+  false
+}
 pure typed_http_async(name: Str): Bool {
   name == "http_listen_ordinary" || name == "http_listen_contextual" ||
     name == "http_close" || name == "http_destroy" || name == "http_connection_invoke" ||
@@ -282,7 +295,7 @@ pure typed_state_name(name: Str): Bool {
 pure typed_native_name(name: Str): Bool {
   if typed_worker_name(name) { return true }
   if typed_state_name(name) { return true }
-  if typed_tcp_name(name) || typed_http_name(name) { return true }
+  if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) { return true }
   if typed_native_result_name(name) { return true }
   for allowed in typed_native_names() { if name == allowed { return true } }
   false
@@ -797,7 +810,8 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       match target {
         BodyCore(name) => {
-          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_tcp_name(name) || typed_http_name(name) {
+          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+            if typed_host_name(name) && awaiting != typed_host_async(name) { return Error("typed filesystem native effect mismatch") }
             if typed_http_name(name) && awaiting != typed_http_async(name) { return Error("typed HTTP native effect mismatch") }
             if typed_tcp_name(name) && !awaiting { return Error("typed TCP native requires await") }
             if typed_worker_name(name) && !awaiting { return Error("typed worker native requires await") }
@@ -818,7 +832,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               converted <- convert(context, part, actual, contract.expected)
               joined <- append_code(output, converted)
               output = joined
-              if typed_tcp_name(name) || typed_http_name(name) {
+              if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
                 argument <- intern_type(context,output.table,contract.expected,0)
                 argument_schemas = argument_schemas.join(encode_u32(argument.index))
                 output = Lowered(argument.table,output.bytes,output.count,output.pushes,output.terminal,output.breaks)
@@ -827,8 +841,8 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
             result_type <- body_type(body)
             result <- intern_type(context, output.table, result_type, 0)
             output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
-            if typed_tcp_name(name) || typed_http_name(name) {
-              return append_code(output,instruction(output.table,buffers.empty().push(if typed_http_name(name) { 35 } else { 34 })
+            if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+              return append_code(output,instruction(output.table,buffers.empty().push(if typed_host_name(name) { 36 } else if typed_http_name(name) { 35 } else { 34 })
                 .join(encode_name(name)).push(body.children.len()).join(argument_schemas).join(encode_u32(result.index)),true,false))
             }
             if name == "state_create" || name == "state_create_async" {
@@ -980,7 +994,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         name <- match call.node {
           BodyNode.BodyCall(target, types, evidence) => {
             match target {
-              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || typed_http_async(native) || native == "$intrinsic_call" { Ok(native) }
+              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || typed_http_async(native) || typed_host_async(native) || native == "$intrinsic_call" { Ok(native) }
                 else { Error("unsupported typed async native") },
               BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
                 Ok(typed_function_name(binding, context.names))
@@ -1408,7 +1422,6 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
         if typed_native_name(name) { return Error("typed function name collides with native operation: " + name) }
         if inputs.len() > 64 || generics.len() > 64 { return Error("unsupported typed function") }
         for input in inputs {
-          if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") }
           if input.name.encode_utf8().length() > 1024 { return Error("typed parameter name limit") }
         }
       },
@@ -1476,7 +1489,6 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
         },
         FunctionDeclaration(n,i,r,p,a,b,g) => {
           if owner == entry_module && typed_native_name(n) { return Error("typed function name collides with native operation: " + n) }
-          for input in i { if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") } }
         },
         TypeDeclaration(n,b,g,e) => {},
         ImportDeclaration(path) => {}

@@ -406,6 +406,44 @@ callback-owned records. Callback entry and return continue through checked frame
 including captured generic environments. HTTP host-state callbacks remain outside
 this bridge.
 
+Opcode 36 is `TYPED_HOST_CALL`, with the same name, argument count, argument
+schema indexes and result schema index encoding as opcode 34. It admits these
+15 filesystem names and their `_async` forms, with an exact signature table:
+
+| Operation | Arguments | Success type |
+| --- | --- | --- |
+| `fs_read_chunk` | Path, Nat offset, Nat limit | Bytes |
+| `fs_atomic_write` | Path, Bytes | Unit |
+| `fs_read_link` | Path root, Path relative | Bytes |
+| `fs_root_identity` | Path | FilesystemRootIdentity |
+| `fs_read_beneath` | Path root, Path relative, Nat limit | FilesystemRootRead |
+| `fs_directories_overlap` | Path, Path | Bool |
+| `fs_metadata` | Path | FileMetadata |
+| `fs_read` | Path, Nat limit | Bytes |
+| `fs_write` | Path, Bytes | Unit |
+| `fs_list` | Path | Array[Path] |
+| `fs_remove_file`, `fs_remove_directory`, `fs_create_directory` | Path | Unit |
+| `fs_temp_directory`, `fs_temp_file` | Path parent | Path |
+
+All results are canonical `Result[Success,HostError]`. Ordinary names require an
+ordinary caller; `_async` names require an async caller. Legacy CALL/AWAIT_CALL
+cannot bypass these contracts. All schema expressions must be valid in the
+caller binder, and actual arguments are checked before entering the native
+operation. Existing capability checks and filesystem semantics still apply;
+blocking operations remain unavailable in resumable execution.
+
+The verifier checks toolchain package/module identities and complete field and
+variant shapes: `host.panack` HostError has operation:Str, code:Str and
+native_code:Nat; `filesystem.panack` FileMetadata has kind:FileKind and size:Nat;
+FileKind has four empty variants RegularFile, Directory, SymbolicLink and
+OtherFile. `package_filesystem.panack` FilesystemRootIdentity has device:Nat and
+inode:Nat, and FilesystemRootRead has identity:FilesystemRootIdentity and
+contents:Bytes. A matching user declaration cannot supply these identities.
+Only fresh native results receive checked nominal wrappers; scalar and structural
+values retain their existing representation. Pending operations retain their
+result contract until completion or cleanup.
+This extends the unreleased v10 profile; v9 rejects opcode 36.
+
 Opcode 35 is `TYPED_HTTP_CALL`, with the same name, argument count, argument
 schema indexes and result schema index encoding as opcode 34. It admits the 34
 existing HTTP state, writer, connection, body, lifecycle and transport natives through a
@@ -702,7 +740,7 @@ The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
 CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_STATE_CREATE, TYPED_CALL, TYPED_AWAIT_CALL,
-TYPED_NATIVE_AWAIT, TYPED_TCP_AWAIT, TYPED_HTTP_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
+TYPED_NATIVE_AWAIT, TYPED_TCP_AWAIT, TYPED_HTTP_CALL, TYPED_HOST_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
@@ -771,6 +809,11 @@ zero counts and missing part tables. Literal parts use C strings, so the typed
 writer and decoder reject embedded NUL there; length-bearing Str values and
 constants retain NUL bytes when rendered. The default v9 decoder is unchanged.
 
+Record parameter destructuring uses the canonical parser expansion into checked
+field extraction and local bindings. Renamed and generic fields, empty patterns
+and captured bindings retain ordinary evaluation order and identity checks.
+There is no additional opcode or source syntax for destructuring.
+
 The standalone writer includes the canonical Option/Result declaration shapes under
 the toolchain `core.panack` identity. SignatureCore Option/Result applications become
 nominal enum schemas, and Some/None/Ok/Error use checked variant instructions, never
@@ -808,7 +851,9 @@ contract from the enclosing function. Adapter calls return through the ordinary
 typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. AWAIT_VALUE supports checked
 named async references and captured async closures. Asynchronous State creation,
-read and update use the paths described above; other async natives remain unsupported.
+read and update use the paths described above. TCP, HTTP and the stateless
+filesystem natives use their explicit contract bridges; other async natives
+remain unsupported.
 
 The pure native CALL allowlist contains these 40 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
@@ -896,7 +941,7 @@ State updates, TCP callbacks and routed HTTP callbacks use the checked bridges
 described above. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 35.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 36.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

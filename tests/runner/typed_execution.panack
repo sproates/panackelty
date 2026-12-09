@@ -2,7 +2,7 @@ import stdlib/host as host
 import stdlib/filesystem as files
 import stdlib/path as paths
 import stdlib/encoding/utf8 as utf8
-import project/src/bytecode/typed_codec::{compile_typed_source}
+import project/src/bytecode/typed_codec::{compile_typed_source, compile_typed_source_with_core}
 
 pure hex(data: Bytes): Str {
   alphabet = "0123456789abcdef"
@@ -15,10 +15,16 @@ pure hex(data: Bytes): Str {
 }
 main(): Void {
   args = host.arguments()
-  if args.len() != 1 { return host.exit(2) }
+  if args.len() != 1 && args.len() != 2 { return host.exit(2) }
   path <- paths.from_text(args[0]) or problem { print("invalid input path"); return host.exit(3) }
   data <- files.read(path, 1048576) or problem { print(problem.render()); return host.exit(3) }
   source <- utf8.decode(data) or problem { print(problem.render()); return host.exit(3) }
-  bytes <- compile_typed_source(source) or problem { print(problem); return host.exit(4) }
+  compiled = if args.len() == 2 {
+    core_path <- paths.from_text(args[1]) or problem { print("invalid core path"); return host.exit(3) }
+    core_data <- files.read(core_path, 1048576) or problem { print(problem.render()); return host.exit(3) }
+    core_source <- utf8.decode(core_data) or problem { print(problem.render()); return host.exit(3) }
+    compile_typed_source_with_core(source, core_source)
+  } else { compile_typed_source(source) }
+  bytes <- compiled or problem { print(problem); return host.exit(4) }
   print(hex(bytes))
 }

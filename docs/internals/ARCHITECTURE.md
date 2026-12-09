@@ -315,7 +315,7 @@ invoke callbacks. Source methods resolve through the canonical owned registry;
 substituted receiver parameters (or the concatenation join) and signature slots
 drive operand conversion.
 The compiler and native allowlists are pinned against that registry in tests.
-No core source bodies or general native calls are enabled.
+General native calls remain excluded.
 Declared enums now use checked variant construction and exact-identity matching.
 Variant values retain the same schema ownership as records; widening recursively
 converts the selected payloads without changing source aliases or numeric kinds.
@@ -342,8 +342,14 @@ Length-bearing string values retain embedded NUL bytes.
 Canonical Option/Result use minimal declarations pinned to
 the core library and encoded under its toolchain identity, with the same per-artifact
 ownership and limits. Their unqualified constructors and supported propagation
-lowerings use typed variant instructions. Source core methods, guards and mutable
-conversions remain outside this profile.
+lowerings use typed variant instructions. The explicit-core writer entry accepts
+core source as a separate pure input, checks all its bodies and retains functions
+reached through checked direct calls. All project functions remain roots; recursive
+core calls are visited once. Executable core names use a separate prefix while
+nominal identities remain unchanged. This enables supported source core methods
+without admitting unused callback algorithms. General imports, callback execution,
+unapproved native helpers, guards and mutable conversions remain outside this
+profile. The original enum-only entry retains its standalone behaviour.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
 The matching loader in `src/bytecode/decoder.panack` bounds every read before

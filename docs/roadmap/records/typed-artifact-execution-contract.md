@@ -9,13 +9,26 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
+The opt-in writer now accepts explicit toolchain core source through
+`compile_typed_source_with_core`. It checks core signatures, bodies and effects,
+then follows direct declaration identities from project functions to retain only
+reachable core functions. Core executable names use a separate prefix; recursive
+and transitive calls retain their identities. Canonical `first()`, Option/Result
+`value_or()`, string predicates, byte length and supported Duration projections
+now execute from saved artifacts after both source inputs are removed. Core
+nominal declarations retain toolchain identity, including PathError/DurationError
+and ControlCharacterPosition. The original enum-only entry remains available for
+standalone callers without a core-source input. General imports, callbacks,
+unsupported native helpers and composite transport remain pending.
+
+
 Callback-free compiler-owned core methods now execute through saved typed
 artifacts: array updates/length, text operations, byte operations, numeric
 projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
 receiver arguments and the checked concatenation join. A fixed 31-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
-source-defined core methods, imports and composite transport remain pending.
+remaining core methods, imports and composite transport remain pending.
 
 An opt-in standalone writer now emits the bounded v10 record profile frozen in
 [FORMAT.md](../../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
@@ -64,9 +77,8 @@ Pattern-binding loops reuse checked matches, with repetition in the successful
 arm and one-shot mismatch handlers in the enclosing scope. Statement-only match
 arms are also supported. Scalar interpolation now uses the existing native
 renderer, preserving expression order and scoped exits. Text/count limits and
-NUL rejection for literal parts match the native representation. Source core
-methods, guarded and mutable
-conversion rules remain unimplemented.
+NUL rejection for literal parts match the native representation. Core methods that need callbacks or unapproved native helpers, guarded and
+mutable conversion rules remain unimplemented.
 The profile excludes async, indirect and other builtin calls,
 guards and their conversions. It is one executable subset of the broader
 contract below. Ordinary compiler output and the Panackelty artifact decoder remain

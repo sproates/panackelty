@@ -1,6 +1,11 @@
-import project/src/bytecode/typed_body_codec::{compile_checked_typed_source}
+import project/src/bytecode/typed_body_codec::{compile_checked_typed_source, compile_checked_typed_source_with_core}
 
 // Opt-in v10 writer; ordinary compiler output remains v9 during the transition.
 pub pure compile_typed_source(source: Str): Result[Bytes, Str] {
   compile_checked_typed_source(source)
+}
+
+// Explicit toolchain input keeps library loading outside the pure writer.
+pub pure compile_typed_source_with_core(source: Str, core_source: Str): Result[Bytes, Str] {
+  compile_checked_typed_source_with_core(source, core_source)
 }

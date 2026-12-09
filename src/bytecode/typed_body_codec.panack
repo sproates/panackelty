@@ -5,7 +5,7 @@ import project/src/compiler/parser::{lex, parse_module_complete, indexed_program
 import project/src/compiler/module_effects::{check_module_effects}
 import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity, LoadedModule,
   ModulePackageIdentity.StandaloneModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
-  ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction,
+  ModuleDeclarationBinding, ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction,
   ModuleDeclarationKind.ModuleEnum, ModuleDeclarationKind.ModuleVariant, ModuleDeclarationKind.ModuleGuardedType,
   collect_module_bindings, module_binding_diagnostics, loaded_module_declaration_index}
 import project/src/compiler/module_resolution::{ModuleBindingGraph}
@@ -45,8 +45,13 @@ pure core_choice_name(name: Str): Bool {
   name == "None" || name == "Some" || name == "Ok" || name == "Error"
 }
 pure choice_type(choice: Choice): SignatureTypeIdentity {
-  if choice.owner.module == builtin_owner_module() { SignatureCore(choice.owner.name) }
+  if choice.owner.module == builtin_owner_module() && (choice.owner.name == "Option" || choice.owner.name == "Result") { SignatureCore(choice.owner.name) }
   else { SignatureNominal(choice.owner) }
+}
+
+pure typed_function_name(binding: ModuleDeclarationBinding): Str {
+  if binding.identity.module == builtin_owner_module() { "$core_" + binding.identity.name }
+  else { binding.identity.name }
 }
 
 pure core_names(): [Str] {
@@ -418,7 +423,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               current = entry.table; arguments = arguments.join(encode_u32(entry.index))
             }
             opcode = if types.len() == 0 { 17 } else { 25 }
-            mut encoded = buffers.empty().push(opcode).join(encode_name(binding.identity.name)).push(body.children.len())
+            mut encoded = buffers.empty().push(opcode).join(encode_name(typed_function_name(binding))).push(body.children.len())
             if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
             append_code(output, instruction(current, encoded, true, false))
           }
@@ -738,7 +743,41 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
   }
 }
 
+// Follow checked declaration identities, never textual method names. Restrict
+// traversal before emission so unused callback/host methods remain outside this
+// profile. All project functions remain roots, preserving standalone behaviour.
+pure typed_called_functions(body: BoundBody, depth: Nat, known: Set[DeclarationIdentity]): Result[Set[DeclarationIdentity], Str] {
+  if depth >= 64 { return Error("typed dependency depth limit") }
+  mut calls = known
+  match body.node {
+    BodyNode.BodyCall(target, types, evidence) => match target {
+      BodyCore(name) => {},
+      BodyDeclaration(binding) => {
+        if binding.kind == ModuleFunction() && binding.intrinsic == None() { calls = calls.add(binding.identity) }
+      }
+    },
+    BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
+    BodyNode.BodyFunction(b) => {}, BodyNode.BodyAnonymousFunction(a) => {}, BodyNode.BodyArray() => {},
+    BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {},
+    BodyNode.BodyIndex() => {}, BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {},
+    BodyNode.BodyBinding(i,t,m,n,e) => {}, BodyNode.BodyAssignment(i,e) => {},
+    BodyNode.BodyWhile() => {}, BodyNode.BodyFor(i) => {}, BodyNode.BodyEmpty() => {},
+    BodyNode.BodyBlock(v,s,o) => {}
+  }
+  for child in body.children {
+    nested <- typed_called_functions(child, depth + 1, calls)
+    calls = nested
+  }
+  Ok(calls)
+}
+
 pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
+  compile_checked_typed_source_with_core(source, core_enum_source())
+}
+
+// The caller supplies the toolchain core source explicitly; this pure writer
+// does not read files or resolve general imports.
+pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): Result[Bytes, Str] {
   tokens <- lex(source) or errors { return Error("typed lexing failed") }
   parsed <- parse_module_complete(tokens) or problem { return Error("typed parsing failed") }
   if parsed.implementations.len() != 0 { return Error("unsupported typed implementation") }
@@ -774,10 +813,24 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   if module_binding_diagnostics(bindings).len() != 0 { return Error("typed binding checking failed") }
   module = LoadedModule("main", parsed, program, bindings, loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
   // Register the compiler-owned method declarations using the canonical registry.
-  // This profile supplies intrinsic enums, but no source core method bodies or imports.
-  core_tokens <- lex(core_enum_source()) or errors { return Error("typed core registry lexing failed") }
+  // Core source is explicit; general module loading remains outside this writer.
+  core_tokens <- lex(core_source) or errors { return Error("typed core registry lexing failed") }
   core_parsed <- parse_module_complete(core_tokens) or problem { return Error("typed core registry parsing failed") }
+  for declaration in core_parsed.program.declarations {
+    match declaration {
+      ImportDeclaration(path) => { return Error("typed core imports are not supported") },
+      RecordDeclaration(n,p,f) => {
+        if p.len() > 64 || f.len() > 64 { return Error("typed core record limit") }
+      },
+      EnumDeclaration(n,p,v) => {
+        if p.len() > 64 || v.len() > 64 { return Error("typed core enum limit") }
+        for variant in v { if variant.payload.len() > 64 { return Error("typed core variant limit") } }
+      },
+      FunctionDeclaration(n,i,r,p,a,b,g) => {}, TypeDeclaration(n,b,g,e) => { return Error("typed core guards are not supported") }
+    }
+  }
   core_bindings = collect_module_bindings(builtin_owner_module(), core_parsed)
+  if module_binding_diagnostics(core_bindings).len() != 0 { return Error("typed core binding checking failed") }
   core_module = LoadedModule("core.panack", core_parsed, core_parsed.program, core_bindings,
     loaded_module_declaration_index(core_parsed), CompleteModuleBodies(), false)
   modules = [module, core_module]
@@ -797,14 +850,34 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
     if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() { records = records.append(signature) }
   }
   for signature in core_signatures.declarations {
-    if signature.binding.kind == ModuleEnum() { records = records.append(signature) }
+    if signature.binding.kind == ModuleEnum() || signature.binding.kind == ModuleRecord() { records = records.append(signature) }
+  }
+  core_checked = check_module_bodies_explained(graph, modules, all_signatures, core_module, true)
+  if core_checked.diagnostics.len() != 0 { return Error("typed core body checking failed: " + core_checked.diagnostics[0].message) }
+  if check_module_effects(graph, modules, all_signatures, core_checked.functions, false).diagnostics.len() != 0 {
+    return Error("typed core effect checking failed")
+  }
+  mut selected = checked.functions
+  mut reached: Set[DeclarationIdentity] = set()
+  for function in selected { reached = reached.add(function.signature.binding.identity) }
+  mut cursor: Nat = 0
+  while cursor < selected.len() {
+    if selected.len() > 1024 { return Error("typed declaration limit") }
+    calls <- typed_called_functions(selected[cursor].body, 0, set())
+    for function in core_checked.functions {
+      called_identity = function.signature.binding.identity
+      if calls.has(called_identity) && !reached.has(called_identity) {
+        selected = selected.append(function); reached = reached.add(called_identity)
+      }
+    }
+    cursor += 1
   }
   mut functions: [BoundFunctionBody] = []
-  for function in checked.functions {
+  for function in selected {
     mut ordered: [BoundFunctionBody] = []
     mut inserted: Bool = false
     for existing in functions {
-      if !inserted && function.signature.binding.identity.name < existing.signature.binding.identity.name {
+      if !inserted && typed_function_name(function.signature.binding) < typed_function_name(existing.signature.binding) {
         ordered = ordered.append(function); inserted = true
       }
       ordered = ordered.append(existing)
@@ -904,8 +977,9 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   for index in 0..functions.len() {
     function = functions[index]
     signature = function.signature
-    name = signature.binding.identity.name
-    if function.status != BodyIdentityChecked() || signature.effect == Some(SignatureAsync()) ||
+    name = typed_function_name(signature.binding)
+    if function.parameters.len() > 64 || signature.parameters.len() > 64 ||
+       function.status != BodyIdentityChecked() || signature.effect == Some(SignatureAsync()) ||
        signature.slots.len() != function.parameters.len() + 1 { return Error("unsupported typed checked function") }
     if name.encode_utf8().length() > 1024 { return Error("typed function name limit") }
     if name == "main" {

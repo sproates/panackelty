@@ -498,7 +498,7 @@ legacy native constructors. A consistency test pins the minimal declarations to
 count towards the normal limits, even when unused. They remain local to each loaded
 artifact; a core name does not grant cross-universe identity or toolchain authority.
 Generic widening, nested matches, early returns and the supported `<-`/`or` lowering
-use the same checked identities. Source core methods and general imports remain
+use the same checked identities. Unsupported core methods and general imports remain
 outside this standalone profile.
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
 unapproved builtin calls, indirect calls, async instructions and
@@ -528,7 +528,18 @@ to widen both arrays; other admitted generic methods take their parameters from
 the receiver. Substituted slot contracts drive argument conversion, including nested nominal values passed to append/concat or map/set
 operations. Operands execute in source order; terminal children suppress the call.
 Tests pin the writer and verifier allowlists against the callback-free registry.
-No source core method bodies, callbacks or general imports are enabled.
+The explicit-core entry `compile_typed_source_with_core(source, core_source)`
+checks the supplied toolchain source and retains transitively reached core bodies.
+All project functions are roots. Core calls use `$core_` executable names, sorted
+with the same naming rule as declarations, while schemas retain original module
+and declaration identities. The source caller is responsible for supplying the
+intended toolchain core; this is not a project-module import or file loader.
+Unused core bodies are checked but not emitted, so unused callback methods do not
+expand the executable profile. Reached unsupported operations still reject.
+Core records/enums have the same declaration limits as project types. Dependency
+walking has a 64-level body limit and a 1024-function bound, including recursion.
+The enum-only `compile_typed_source` entry preserves its existing contract and
+requires no core input. Neither entry enables callbacks or general imports.
 The opt-in writer rejects user function declarations with these native names,
 because the current executable CALL namespace gives native names precedence.
 The ordinary compiler's naming behaviour is unchanged.

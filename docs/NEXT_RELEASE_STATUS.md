@@ -1,12 +1,35 @@
 # Next release status
 
+The opt-in writer now accepts explicit toolchain core source through
+`compile_typed_source_with_core`. It checks core signatures, bodies and effects,
+then follows direct declaration identities from project functions to retain only
+reachable core functions. Core executable names use a separate prefix; recursive
+and transitive calls retain their identities. Canonical `first()`, Option/Result
+`value_or()`, string predicates, byte length and supported Duration projections
+now execute from saved artifacts after both source inputs are removed. Core
+nominal declarations retain toolchain identity, including PathError/DurationError
+and ControlCharacterPosition. The original enum-only entry remains available for
+standalone callers without a core-source input. General imports, callbacks,
+unsupported native helpers and composite transport remain pending.
+
+Independent review and recheck found no remaining issues. Suggested boundary and
+dependency-root regressions are now permanent tests. Focused typed execution,
+bytecode validation, allocation sweeps, sanitizer execution and repository policy
+checks pass. The bytecode check took 53 seconds with its historical 15-second
+advisory. The explicit-core path adds compile-time checking and bounded dependency
+selection; execution reuses existing direct calls and schema contracts. Unused
+core bodies add no executable instructions. Default v9 compilation and the native
+runtime are unchanged. Final bootstrap/full validation and transport performance
+acceptance remain deferred to the settled coordinated batch. There is no website
+change: this is an unmerged opt-in development API.
+
 Callback-free compiler-owned core methods now execute through saved typed
 artifacts: array updates/length, text operations, byte operations, numeric
 projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
 receiver arguments and the checked concatenation join. A fixed 31-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
-source-defined core methods, imports and composite transport remain pending.
+remaining core methods, imports and composite transport remain pending.
 
 Independent review found a concatenation join issue; it is fixed, with no
 remaining findings on re-review. Focused typed execution, bytecode checks,
@@ -149,7 +172,7 @@ v9 behaviour and website content remain unchanged. Final performance, bootstrap
 and full acceptance remain pending. Independent review, focused typed/native
 checks, allocation sweeps and sanitizers pass.
 
-The restricted profile excludes async/indirect/unapproved native calls, source core
+The restricted profile excludes async/indirect/unapproved native calls, unsupported core
 methods, general imports, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,

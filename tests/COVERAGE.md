@@ -3140,3 +3140,14 @@ wire edits check disallowed native calls, wrong arity and wrong operand kinds.
 Compiler/native allowlists are pinned against the canonical registry. Successful
 main paths run through allocation-failure sweeps. No worker transport acceptance
 is implied by these opt-in saved-execution tests.
+
+### Typed source core methods
+
+`typed_core_source.cjs` compiles the actual core library with generic array and
+Option/Result methods, Unicode string predicates, byte length and Duration
+projections. It removes both source files before execution. Native probes check
+nominal aliases and time arguments; allocation sweeps cover successful programs.
+Tests distinguish user/core function names, transitive and recursive core calls,
+unused callback pruning and reached-operation rejection. Core imports and invalid
+bodies reject. The original enum-only writer remains covered by the existing
+typed suite. This is explicit core input, not general module-loader acceptance.

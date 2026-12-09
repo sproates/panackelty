@@ -4,8 +4,10 @@ The native composite snapshot prerequisite now copies the admitted data whitelis
 with exact retained-allocation charging, shared-node preservation and escaped-alias
 lifetime. Native fixed-schema queues now integrate those snapshots with existing
 cancellation, delivery and lease handling. Native worker-service ownership and
-invocation grants now support those queues. Typed handler dispatch, source adapter
-binding, sink acknowledgement and final acceptance remain pending under GI#789.
+invocation grants now support those queues. Native received-lease dispatch checks
+exact handler contracts and retains payloads through worker execution. Generic
+handler entry, typed source adapter binding, sink acknowledgement and final
+acceptance remain pending under GI#789.
 Source workers remain byte-only.
 See the [snapshot checkpoint](docs/roadmap/records/composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).
 

@@ -702,3 +702,13 @@ bool vm_worker_service_value(const VMWorkerService *service, size_t queue,
     if (value) *value = NULL;
     return valid_queue(service, queue) && vm_worker_queue_value(service->queues[queue], message, value);
 }
+
+VMTaskId vm_worker_service_dispatch_received(VMWorkerService *service, size_t queue,
+    VMQueueTicket message, size_t group, Function *function, uint64_t deadline, const char **error)
+{
+    *error = "typed worker admission rejected";
+    if (!valid_queue(service, queue) || group >= service->group_count) return (VMTaskId){0};
+    vm_worker_service_poll(service);
+    return vm_worker_group_add_received(service->groups[group], service->queues[queue], message,
+                                        function, deadline, error);
+}

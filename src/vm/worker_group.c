@@ -10,6 +10,7 @@ typedef struct {
 
 struct VMWorkerGroup {
     VMTasks *tasks;
+    Program *program;
     Worker *workers;
     size_t count, capacity;
     bool started, stopping, failed;
@@ -52,6 +53,7 @@ VMWorkerGroup *vm_worker_group_create(const VM *vm, size_t workers, size_t event
         vm_worker_group_destroy(group);
         return NULL;
     }
+    group->program = vm->program;
     return group;
 }
 
@@ -86,6 +88,34 @@ VMTaskId vm_worker_group_add_callable(VMWorkerGroup *group, Value *callable, Val
         group->workers[group->count++].task = task;
     }
     return task;
+}
+
+VMTaskId vm_worker_group_add_received(VMWorkerGroup *group, VMWorkerQueue *queue,
+                                     VMQueueTicket message, Function *function,
+                                     uint64_t deadline, const char **error)
+{
+    *error = "typed worker admission rejected";
+    if (!group || group->started || group->stopping || group->count == group->capacity ||
+        !function || function->param_count != 1) return (VMTaskId){0};
+    Program *program = group->program;
+    if (!program || !program->verified_typed || program->typed_version != 10 || !program->schema_owner)
+        return (VMTaskId){0};
+    size_t index = 0;
+    while (index < program->count && &program->functions[index] != function) index++;
+    if (index == program->count || index > UINT32_MAX) return (VMTaskId){0};
+    Value *value = NULL;
+    VMSchemaHandle *type = NULL;
+    if (!vm_worker_queue_received_value(queue, message, &value, &type)) return (VMTaskId){0};
+    VMSchemaCall *call = NULL;
+    VMSchemaStatus status = vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call);
+    bool equal = false;
+    if (status == SCHEMA_OK) status = vm_schema_handle_equal(type, vm_schema_call_parameter(call, 0), &equal);
+    vm_schema_call_release(call);
+    if (status != SCHEMA_OK || !equal) {
+        if (status == SCHEMA_NO_MEMORY) *error = "native VM out of memory";
+        return (VMTaskId){0};
+    }
+    return vm_worker_group_add(group, function, &value, deadline, error);
 }
 
 bool vm_worker_group_start(VMWorkerGroup *group)

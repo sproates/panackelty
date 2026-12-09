@@ -3233,3 +3233,23 @@ not enabled by this owner-facing API. The
 allocation sweep covers 39 service setup/snapshot admission sites, including partial
 construction cleanup and unchanged source references; the native fault total is
 2698. These are native owner/lease contracts, not typed source completion coverage.
+
+### Typed received-lease handler admission
+
+Saved artifacts pass records, nested collections and scalar fields through a mixed
+native service into verified single-parameter handlers, including generic helper
+calls. The service and source value are destroyed before handler execution; a
+returned field remains valid after group and Program teardown. Rejections cover
+wrong parameter types, wrong arity, generic entry functions, unverified programs,
+foreign function pointers/artifact universes,
+discarded/released leases and empty arrays with mismatched declared element types.
+Deadline cancellation releases frame-held quota. Three saved-artifact allocation
+sweeps each cover nine admission sites and reject each
+admission failure without leaking references or consuming the first worker slot,
+then retry and execute successfully. This is native owner dispatch; source async
+completion and generic handler entry are not enabled.
+
+Native modules, snapshot contracts, 2698 existing native allocation-failure cases,
+the saved-handler sweeps and ASan/UBSan pass. Bytecode validation passed in 84
+seconds with the historical 15-second advisory. Final bootstrap/full integration
+and representative workload acceptance remain batch-end work.

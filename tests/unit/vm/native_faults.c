@@ -1955,9 +1955,53 @@ static void typed_execution_allocations(void)
     free_program(&program);
 }
 
+static void typed_worker_allocations(void)
+{
+    size_t sites = 0, baseline = fault_live();
+    for (size_t failure = 0; failure <= sites; failure++) {
+        fault_reset(0);
+        Program program = {0}; const char *error = NULL;
+        assert(decode(typed_artifact, typed_artifact_length, &program, &error) && verify(&program, &error));
+        VM vm = {.program = &program};
+        Value *root = execute(&vm, program_function(&program, "main"), NULL);
+        assert(root && root->schema_type);
+        VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, root->schema_type, 256, 65536);
+        VMQueueTicket send, receive, lease;
+        assert(vm_worker_queue_send_value(queue, root, &send) == QUEUE_COMMITTED);
+        assert(vm_worker_queue_receive(queue, &receive) == QUEUE_RECEIVED);
+        assert(vm_worker_queue_receive_status(queue, receive, &lease) == QUEUE_RECEIVED);
+        Value *copy = NULL; assert(vm_worker_queue_value(queue, lease, &copy));
+        size_t refs = copy->refs, bytes = vm_worker_queue_usage(queue).bytes;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error); assert(group);
+        size_t live = fault_live();
+        fault_reset(failure);
+        VMTaskId task = vm_worker_group_add_received(group, queue, lease,
+            program_function(&program, "handler"), UINT64_MAX, &error);
+        if (!failure) { sites = fault_attempts(); assert(task.slot == 1 && !error); }
+        else {
+            assert(fault_triggered() && !task.slot && error);
+            assert(copy->refs == refs && vm_worker_queue_usage(queue).bytes == bytes);
+            assert(fault_live() == live);
+        }
+        fault_reset(0);
+        if (!task.slot) task = vm_worker_group_add_received(group, queue, lease,
+            program_function(&program, "handler"), UINT64_MAX, &error);
+        assert(task.slot == 1 && !error);
+        assert(vm_worker_group_expect_completion(group, task));
+        vm_worker_queue_destroy(queue); release(root);
+        assert(vm_worker_group_start(group));
+        for (size_t i = 0; i < 100 && !vm_worker_group_done(group); i++)
+            assert(vm_worker_group_pump(group, 0, 100));
+        assert(vm_worker_group_status(group, task) == TASK_COMPLETED);
+        vm_worker_group_destroy(group); free_program(&program);
+        assert(fault_live() == baseline);
+    }
+    printf("typed handler allocation failures: %zu checked\n", sites);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc == 3 && (!strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact"))) {
+    if (argc == 3 && (!strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
         typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
         fault_reset(0);
         FILE *file = fopen(argv[2], "rb"); assert(file);
@@ -1965,7 +2009,8 @@ int main(int argc, char **argv)
         rewind(file); typed_artifact_length = (size_t)length;
         typed_artifact = malloc(typed_artifact_length); assert(typed_artifact);
         assert(fread(typed_artifact, 1, typed_artifact_length, file) == typed_artifact_length); fclose(file);
-        sweep("typed saved execution", typed_execution_allocations);
+        if (!strcmp(argv[1], "typed-worker-artifact")) typed_worker_allocations();
+        else sweep("typed saved execution", typed_execution_allocations);
         free(typed_artifact); assert(!fault_live());
         puts("typed saved execution allocation failures: ok");
         return 0;

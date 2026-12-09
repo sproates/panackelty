@@ -17,6 +17,13 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 handler admission observation (9 December 2026): dispatch retains the
+existing snapshot rather than copying it again. Admission resolves a temporary
+closed call contract for exact schema comparison, followed by ordinary checked
+frame construction; the temporary contract is released before task admission.
+The worker-group controller retains one additional borrowed Program pointer.
+Representative end-to-end workload acceptance remains pending.
+
 GI#789 native service observation (9 December 2026): configured queues reuse the
 existing service and wait records; no per-message wrapper or additional scan is
 introduced. Typed sends incur the already recorded snapshot copy. Native receives

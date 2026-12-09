@@ -9,13 +9,22 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
+Native owners can now dispatch a live typed received lease into an unstarted
+worker group. Admission requires a non-generic, single-parameter handler from that
+group’s verified v10 Program and exact equality with the declared queue schema. This
+rejects mismatched empty collections as well as foreign nominal types. The existing
+execution path checks actual arguments and returns; handlers can call generic
+helpers. Successful admission retains the payload without copying it again. Lease
+release and expected completion remain explicit owner actions, and neither implies
+sink acknowledgement. Source endpoints and typed language completions remain pending.
+
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and
 task-bound invocation grants. Native Void completions report readiness; the owner
 reads values through received/discarded leases. Byte read completions and source
 endpoint minting refuse typed queues before transfer. A drained service can be
 destroyed while escaped typed values retain their accounting owner. Typed language
-completions, source endpoints and saved-handler dispatch remain outstanding.
+completions, source endpoints and generic handler entry remain outstanding.
 
 Native fixed-schema queues now use copied snapshots through the existing FIFO,
 cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
@@ -39,7 +48,7 @@ until the final snapshot reference is released. Schema metadata retains its own
 existing budget; nominal header quotas and snapshot quotas overlap conservatively.
 The snapshot primitive does not reserve queue slots itself. Native fixed-schema
 queues now check a free message slot before copying and publish without further
-allocation. Typed handler invocation, endpoint binding, composite source sends,
+allocation. Generic handler entry, endpoint binding, composite source sends,
 broader typed eligibility and final acceptance remain outstanding.
 
 Review and recheck found no remaining implementation issues after shared-work

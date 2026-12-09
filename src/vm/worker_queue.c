@@ -263,6 +263,18 @@ bool vm_worker_queue_value(const VMWorkerQueue *queue, VMQueueTicket id, Value *
     return true;
 }
 
+bool vm_worker_queue_received_value(const VMWorkerQueue *queue, VMQueueTicket id,
+                                     Value **value, VMSchemaHandle **type)
+{
+    if (value) *value = NULL;
+    if (type) *type = NULL;
+    Message *message = message_for(queue, id);
+    if (!value || !type || !message || message->state != QUEUE_RECEIVED ||
+        !vm_worker_queue_value(queue, id, value)) return false;
+    *type = queue->type;
+    return true;
+}
+
 bool vm_worker_queue_is_typed(const VMWorkerQueue *queue)
 {
     return queue && queue->snapshots;

@@ -87,6 +87,11 @@ bool vm_worker_service_invoke_receive_value(VMWorkerService *, VMServiceInvocati
     VMOperationId, size_t);
 /* Borrowed snapshot; retain it or a member before releasing the lease. */
 bool vm_worker_service_value(const VMWorkerService *, size_t, VMQueueTicket, Value **);
+/* Trusted owner dispatches a received lease into an unstarted registered group.
+ * Handler contract checking and slot admission are atomic; the owner still drains
+ * the lease and marks expected completion explicitly. No source authority is minted. */
+VMTaskId vm_worker_service_dispatch_received(VMWorkerService *, size_t queue,
+    VMQueueTicket, size_t group, Function *, uint64_t deadline, const char **error);
 /* Registration reserves one bounded outcome slot; false has no transfer effect.
  * These trusted-owner entry points refuse tasks with an active invocation;
  * use invoke_send/invoke_receive for those. Send binds Void; receive binds Result[Bytes,Str]. Read

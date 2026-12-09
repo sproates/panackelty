@@ -8,11 +8,149 @@
 #include "typed_native.h"
 #include "snapshot.h"
 #include "worker_queue.h"
+#include "worker_service.h"
 #include "render.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+
+static void worker_snapshot(Program *program, const uint8_t *bytes, size_t length)
+{
+    VM vm = {.program = program};
+    Value *root = execute(&vm, program_function(program, "main"), NULL);
+    assert(root && !vm.error && root->schema_type);
+    char *params[] = {"input"};
+    Instruction ins[] = {{.op = OP_LOAD, .name = "input"},
+        {.op = OP_CALL, .name = "print", .arity = 1}, {.op = OP_RETURN}};
+    Function bridge = {.name = "bridge", .params = params, .param_count = 1, .ins = ins, .ins_count = 3};
+    Program bridge_program = {.functions = &bridge, .count = 1};
+    VM bridge_vm = {.program = &bridge_program};
+    const char *error = NULL;
+    VMWorkerGroup *groups[] = {vm_worker_group_create(&bridge_vm, 2, 1, &error),
+                               vm_worker_group_create(&vm, 1, 1, &error)};
+    assert(groups[0] && groups[1]);
+    Value *input = value_bool(true);
+    VMTaskId send = vm_worker_group_add(groups[0], &bridge, &input, UINT64_MAX, &error);
+    VMTaskId receive = vm_worker_group_add(groups[0], &bridge, &input, UINT64_MAX, &error);
+    assert(send.slot && receive.slot);
+    assert(vm_worker_group_expect_completion(groups[0], send));
+    assert(vm_worker_group_expect_completion(groups[0], receive));
+    assert(vm_worker_group_start(groups[0]) && vm_worker_group_pump(groups[0], 0, 100));
+    VMOperationId send_op, receive_op;
+    Value *borrowed;
+    assert(vm_worker_group_pending(groups[0], send, &send_op, &borrowed));
+    assert(vm_worker_group_pending(groups[0], receive, &receive_op, &borrowed));
+    VMWorkerQueueLimits limit = {1, 1, 1, 1048576};
+    VMWorkerQueueSchema schema = {root->schema_type, 256, 65536};
+    VMWorkerService *service = vm_worker_service_create_configured(groups, 2, 2, &limit, &schema, 1);
+    assert(service && vm_worker_service_send_value(service, 0, 0, send_op, root));
+    assert(vm_worker_service_receive_value(service, 0, 0, receive_op));
+    for (size_t i = 0; i < 4; i++) {
+        vm_worker_service_poll(service);
+        assert(vm_worker_group_pump(groups[0], 0, 100));
+    }
+    VMServiceOutcome outcome;
+    VMQueueTicket message = {0};
+    while (vm_worker_service_next(service, &outcome)) if (outcome.receive) message = outcome.message;
+    assert(message.id);
+    Function *handler = program_function(program, "handler");
+    assert(handler);
+    assert(!vm_worker_service_dispatch_received(service, 0, message, 1,
+        program_function(program, "wrong_handler"), UINT64_MAX, &error).slot && error);
+    assert(!vm_worker_service_dispatch_received(service, 0, message, 1,
+        program_function(program, "main"), UINT64_MAX, &error).slot && error);
+    Value *admission_value = NULL;
+    assert(vm_worker_service_value(service, 0, message, &admission_value));
+    size_t admission_refs = admission_value->refs;
+    VMQueueUsage admission_usage = vm_worker_service_usage(service, 0);
+    assert(!vm_worker_service_dispatch_received(service, 0, message, 1,
+        program_function(program, "snapshot_forward"), UINT64_MAX, &error).slot && error);
+    program->verified_typed = false;
+    assert(!vm_worker_service_dispatch_received(service, 0, message, 1, handler, UINT64_MAX, &error).slot && error);
+    program->verified_typed = true;
+    assert(admission_value->refs == admission_refs);
+    VMQueueUsage rejected_usage = vm_worker_service_usage(service, 0);
+    assert(rejected_usage.bytes == admission_usage.bytes && rejected_usage.messages == admission_usage.messages &&
+        rejected_usage.receivers == admission_usage.receivers && rejected_usage.buffered == admission_usage.buffered);
+    Program other = {0};
+    assert(decode(bytes, length, &other, &error) && verify(&other, &error));
+    assert(!vm_worker_service_dispatch_received(service, 0, message, 1,
+        program_function(&other, "handler"), UINT64_MAX, &error).slot && error);
+    VM other_vm = {.program = &other};
+    VMWorkerGroup *foreign_group = vm_worker_group_create(&other_vm, 1, 1, &error);
+    assert(foreign_group);
+    /* A matching function spelling from a distinct artifact is not queue identity. */
+    VMWorkerQueue *foreign_queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, root->schema_type, 256, 65536);
+    VMQueueTicket ticket, waiter, lease;
+    assert(vm_worker_queue_send_value(foreign_queue, root, &ticket) == QUEUE_COMMITTED);
+    assert(!vm_worker_group_add_received(foreign_group, foreign_queue, ticket,
+        program_function(&other, "handler"), UINT64_MAX, &error).slot);
+    assert(vm_worker_queue_receive(foreign_queue, &waiter) == QUEUE_RECEIVED);
+    assert(vm_worker_queue_receive_status(foreign_queue, waiter, &lease) == QUEUE_RECEIVED);
+    assert(!vm_worker_group_add_received(foreign_group, foreign_queue, lease,
+        program_function(&other, "handler"), UINT64_MAX, &error).slot);
+    vm_worker_group_destroy(foreign_group); vm_worker_queue_destroy(foreign_queue); free_program(&other);
+    /* Empty arrays match either runtime element check, but declared queue types
+     * must still be exact. A discarded or released message never admits work. */
+    Function *nat_handler = program_function(program, "array_nat");
+    Function *str_handler = program_function(program, "array_str");
+    size_t nat_index = (size_t)(nat_handler - program->functions);
+    VMSchemaCall *nat_call = NULL;
+    assert(vm_schema_call_create(program->schema_owner, (uint32_t)nat_index, NULL, 0, &nat_call) == SCHEMA_OK);
+    VMWorkerQueue *empty_queue = vm_worker_queue_create_typed(1, 1, 1, 4096,
+        vm_schema_call_parameter(nat_call, 0), 16, 128);
+    vm_schema_call_release(nat_call);
+    Value *empty = value_sequence(V_ARRAY, NULL, 0);
+    assert(empty && empty_queue);
+    VMWorkerGroup *empty_group = vm_worker_group_create(&vm, 1, 1, &error);
+    assert(empty_group);
+    assert(vm_worker_queue_send_value(empty_queue, empty, &ticket) == QUEUE_COMMITTED);
+    vm_worker_queue_abort(empty_queue);
+    assert(vm_worker_queue_discarded(empty_queue, &lease));
+    assert(!vm_worker_group_add_received(empty_group, empty_queue, lease, nat_handler, 1, &error).slot);
+    vm_worker_queue_destroy(empty_queue);
+    assert(vm_schema_call_create(program->schema_owner, (uint32_t)nat_index, NULL, 0, &nat_call) == SCHEMA_OK);
+    empty_queue = vm_worker_queue_create_typed(1, 1, 1, 4096, vm_schema_call_parameter(nat_call, 0), 16, 128);
+    vm_schema_call_release(nat_call);
+    assert(vm_worker_queue_send_value(empty_queue, empty, &ticket) == QUEUE_COMMITTED);
+    assert(vm_worker_queue_receive(empty_queue, &waiter) == QUEUE_RECEIVED);
+    assert(vm_worker_queue_receive_status(empty_queue, waiter, &lease) == QUEUE_RECEIVED);
+    assert(!vm_worker_group_add_received(empty_group, empty_queue, lease, str_handler, 1, &error).slot);
+    VMTaskId deadline_task = vm_worker_group_add_received(empty_group, empty_queue, lease, nat_handler, 1, &error);
+    assert(deadline_task.slot == 1 && !error);
+    assert(vm_worker_queue_finish_receive(empty_queue, waiter));
+    assert(vm_worker_queue_finish_send(empty_queue, ticket));
+    assert(vm_worker_queue_release(empty_queue, lease));
+    assert(!vm_worker_group_add_received(groups[1], empty_queue, lease, nat_handler, 1, &error).slot);
+    assert(vm_worker_queue_usage(empty_queue).bytes > 0);
+    assert(vm_worker_group_start(empty_group) && vm_worker_group_pump(empty_group, 1, 100));
+    assert(vm_worker_group_status(empty_group, deadline_task) == TASK_CANCELLED);
+    assert(!vm_worker_queue_usage(empty_queue).bytes);
+    vm_worker_group_destroy(empty_group); vm_worker_queue_destroy(empty_queue); release(empty);
+    VMTaskId task = vm_worker_service_dispatch_received(service, 0, message, 1, handler, UINT64_MAX, &error);
+    assert(task.slot == 1 && !error); /* Rejections consumed no worker capacity. */
+    assert(vm_worker_group_expect_completion(groups[1], task));
+    assert(vm_worker_service_release(service, 0, message));
+    assert(vm_worker_service_usage(service, 0).bytes > 0);
+    assert(vm_worker_service_destroy(service));
+    release(root);
+    assert(vm_worker_group_start(groups[1]));
+    for (size_t i = 0; i < 100 && !vm_worker_group_done(groups[1]); i++)
+        assert(vm_worker_group_pump(groups[1], 0, 100));
+    assert(vm_worker_group_status(groups[1], task) == TASK_COMPLETED && !vm_worker_group_failed(groups[1]));
+    Value *result = vm_worker_group_result(groups[1], task);
+    assert(result && result->snapshot && result->kind == V_RECORD);
+    Value *escaped = retain(result->as.named.values[0]);
+    Buffer before = {0}, after = {0}; assert(render(&before, escaped, false));
+    for (size_t i = 0; i < 2; i++) vm_worker_group_destroy(groups[i]);
+    free_program(program);
+    assert(render(&after, escaped, false));
+    assert(before.length == after.length && !memcmp(before.data, after.data, before.length));
+    release(escaped); free(before.data); free(after.data);
+    puts("typed saved worker snapshot: ok");
+}
 
 static void conversion_contracts(Program *program, const uint8_t *bytes, size_t length)
 {
@@ -338,6 +476,9 @@ int main(int argc, char **argv)
             assert(value_equal(root->as.named.values[0], one) == VALUE_EQUAL);
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
+        }
+        else if (!strcmp(argv[2], "worker-snapshot")) {
+            worker_snapshot(&program, bytes, (size_t)size);
         }
         else if (!strcmp(argv[2], "snapshot")) {
             VM vm = {.program = &program};

@@ -2,6 +2,7 @@
 #define PANACKELTY_WORKER_GROUP_H
 
 #include "tasks.h"
+#include "worker_queue.h"
 
 /* Internal, single-owner native service boundary. Not a source task API or stable
  * embedding ABI. Uses the experimental task host protocol; real backends must be
@@ -30,6 +31,13 @@ VMTaskId vm_worker_group_add(VMWorkerGroup *group, Function *function, Value **a
                              uint64_t deadline, const char **error);
 VMTaskId vm_worker_group_add_callable(VMWorkerGroup *group, Value *callable, Value **arguments,
                                       size_t arity, uint64_t deadline, const char **error);
+/* Native admission from a typed received lease into a verified, one-argument,
+ * non-generic handler in this group's Program. Requires exact declared schema;
+ * execution still checks the actual argument and result. No implicit conversion.
+ * Success retains the payload through its frame, but never releases the lease or
+ * acknowledges a sink. Failure consumes no worker slot. Program outlives group. */
+VMTaskId vm_worker_group_add_received(VMWorkerGroup *, VMWorkerQueue *, VMQueueTicket,
+    Function *, uint64_t deadline, const char **error);
 bool vm_worker_group_start(VMWorkerGroup *group);
 /* Mark before pumping an operation that may normally terminate this worker.
  * Only normal completion is expected; a trap/exit/deadline remains a failure. */

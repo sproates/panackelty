@@ -328,7 +328,10 @@ assignment evidence and converts local rebindings to their declared contracts.
 Ordinary loops reuse native iteration and jumps. Lowering carries the nearest
 loop target, operand stack baseline and pending break offsets; nested loops resolve
 their own breaks and preserve enclosing expression operands. Iterator locals
-retain their sources under normal frame ownership.
+retain their sources under normal frame ownership. Pattern-binding loops reuse
+checked matches: only the successful arm owns the loop scope, while the subject
+and mismatch handlers retain the enclosing scope. Break skips the handler; normal
+body completion repeats the subject. Statement-only matches discard arm values.
 Canonical Option/Result use minimal declarations pinned to
 the core library and encoded under its toolchain identity, with the same per-artifact
 ownership and limits. Their unqualified constructors and supported propagation

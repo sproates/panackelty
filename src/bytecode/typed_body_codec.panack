@@ -182,6 +182,12 @@ pure close_loop(part: Lowered, target: Nat): Lowered {
     part.count, part.pushes, part.terminal, [])
 }
 pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
+  lower_mode(context, function, table, body, depth, position, stack, false)
+}
+// The loop mode applies only to the immediate checked match under $pattern_loop.
+// Recursive expressions resume ordinary lowering; only the first arm owns a loop.
+pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody,
+  depth: Nat, position: Nat, stack: Nat, looping_match: Bool): Result[Lowered, Str] {
   if depth >= 64 { return Error("typed body depth limit") }
   empty = Lowered(table, buffers.empty(), 0, false, false, [])
   match body.node {
@@ -368,6 +374,10 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       }
     },
     BodyNode.BodyUnary(operator) => {
+      if operator == "$pattern_loop" {
+        if body.children.len() != 1 { return Error("typed pattern loop shape") }
+        return lower_mode(context, function, table, body.children[0], depth + 1, position, stack, true)
+      }
       if operator == "$break" || operator == "$continue" {
         scope <- match context.loop { Some(value) => Ok(value), None() => Error("typed loop exit outside loop") }
         if stack < scope.stack { return Error("typed loop stack mismatch") }
@@ -522,6 +532,7 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       if !subject.pushes { return Error("unsupported typed match subject") }
       type <- body_type(body.children[0])
       result <- body_type(body)
+      value = !looping_match && result.identity != SignatureCore("Void")
       entry <- intern_type(context, subject.table, type, 0)
       temporary = "$match.${position}"
       prefix <- append_code(subject, instruction(entry.table, buffers.empty().push(2).join(encode_name(temporary)), false, false))
@@ -548,38 +559,43 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
           stores = next
         }
         child = body.children[index + 1]
-        part <- lower(context, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
-        if !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
-        converted <- if part.terminal { Ok(part) } else {
+        nested = if looping_match && index == 0 {
+          Context(context.declarations, context.records, context.choices, Some(LoopScope(position, stack)))
+        } else { context }
+        part <- lower(nested, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
+        if value && !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
+        converted <- if part.terminal { Ok(part) } else if value {
           actual <- body_type(child)
           convert(context, part, actual, result)
-        }
+        } else if part.pushes {
+          append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
+        } else { Ok(part) }
         arm <- append_code(stores, converted)
         arms = arms.append(arm); variants = variants.append(choice.index)
         current = arm.table; count += 2 + arm.count + (if arm.terminal { 0 } else { 1 })
       }
-      // Fall-through arms jump past the final trap. Returning arms terminate
-      // directly, so an all-returning match needs no unreachable end target.
+      // The successful pattern-loop arm repeats; other fall-through arms exit.
+      // Returning arms terminate directly without an unreachable end jump.
       mut output = prefix.bytes
       mut breaks = prefix.breaks
       mut at = position + prefix.count
       end = position + count + 1
       mut terminal: Bool = true
       for index in 0..arms.len() {
-        arm = arms[index]
+        arm = if looping_match && index == 0 { close_loop(arms[index], end) } else { arms[index] }
         next = at + 2 + arm.count + (if arm.terminal { 0 } else { 1 })
         output = output.push(1).join(encode_name(temporary)).push(28).join(encode_u32(entry.index))
           .push(variants[index]).join(encode_u32(next))
         for offset in arm.breaks { breaks = breaks.append(output.length() + offset) }
         output = output.join(arm.bytes)
         if !arm.terminal {
-          output = output.push(19).join(encode_u32(end))
+          output = output.push(19).join(encode_u32(if looping_match && index == 0 { position } else { end }))
           terminal = false
         }
         at = next
       }
       if count + 1 > 1000000 || output.length() + 1 > 16777216 { return Error("typed match instruction limit") }
-      Ok(Lowered(current, output.push(16), count + 1, !terminal, terminal, breaks))
+      Ok(Lowered(current, output.push(16), count + 1, value && !terminal, !looping_match && terminal, breaks))
     },
     BodyNode.BodyAssignment(local, evidence) => {
       if body.children.len() != 1 { return Error("typed assignment shape") }

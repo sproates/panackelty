@@ -468,8 +468,17 @@ loop's condition or iterator advance. Lowering tracks operand stack depth and
 pops only unfinished operands above the loop-entry baseline. A nested loop's
 condition or iterable uses the enclosing loop scope, matching checked-body exit
 rules. Loop bodies establish their own scope. Break patch metadata is bounded by
-the instruction budget and must be empty at function completion. Pattern-binding
-while loops remain unsupported in this standalone writer.
+the instruction budget and must be empty at function completion.
+
+Pattern-binding while loops use checked variant matches. The first arm repeats
+from the subject on normal completion or continue; its break exits without running
+an or handler. A mismatch selects the relevant handler once and then exits.
+The subject and mismatch handlers retain the enclosing loop scope, so their
+break/continue target an enclosing loop or are rejected if there is none. Return
+always exits the enclosing function. Only the successful arm establishes a new
+loop scope. Arm values are discarded for the loop statement; ordinary Void-result
+matches likewise support statement-only arms. Nominal payload extraction retains
+the same checked identities as other matches.
 
 The standalone writer includes the canonical Option/Result declaration shapes under
 the toolchain `core.panack` identity. SignatureCore Option/Result applications become

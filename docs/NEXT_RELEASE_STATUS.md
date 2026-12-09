@@ -108,8 +108,19 @@ and the published website remain unchanged. Independent review, focused typed
 and native checks, allocation sweeps and sanitizers pass. Final batch acceptance
 is pending.
 
+Pattern-binding while loops now share checked match lowering. The successful arm
+repeats the subject; mismatch handlers run once in the enclosing scope. Break and
+return from the body skip those handlers. Statement-only matches now support Void
+arms. Saved tests cover Option/Result and declared enums, handler scope, nested
+pending operands, discarded arm values and exact nominal payload identity. This
+uses the existing native opcodes and loop patch bounds. Default v9 behaviour and
+the website are unchanged. The writer adds an internal mode-dispatch call per
+body node; final batch performance and bootstrap acceptance remain pending.
+Independent review and focused typed checks pass, including native probes,
+allocation-failure sweeps and sanitizer runs.
+
 The restricted profile excludes async/indirect/unapproved native calls, source core
-methods, general imports, pattern-binding loops, interpolation, guarded types, mutable
+methods, general imports, interpolation, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

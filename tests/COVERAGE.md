@@ -3107,4 +3107,14 @@ break/continue; matches, arrays, calls and binary operands exercise offset and
 stack propagation. Nominal array extraction preserves child identity. Independent
 saved mutations reject invalid iterator targets and wrong iterator locals. Source
 checks reject exits outside loops, immutable iteration variables and invalid
-conditions/iterables. Pattern-binding loops remain outside the opt-in profile.
+conditions/iterables.
+
+Typed pattern-loop coverage (`tests/typed_pattern_loops.cjs`) exercises repeated
+subjects, mismatch handlers once, handler bypass on break/return, Option/Result
+and multi-variant/multi-payload declared enums. Subject and handler exits preserve
+the enclosing loop scope; pending outer and inner operands make stack cleanup
+observable. Generic and nominal payload tests retain exact schema and value
+identity. Void-result ordinary matches and conditional pattern statements also
+run as saved artifacts. Invalid handler exits, error binders and immutable payload
+assignment are rejected. Native probes and allocation-failure sweeps accompany
+the saved source-independent execution cases.

@@ -19,8 +19,9 @@ returning match arms and supported error propagation now use that same path.
 Conditional branches and terminal operands now preserve those checked contracts.
 Unary/binary operators, short-circuit Booleans, ranges and checked local assignment
 now use that path too. Ordinary while/for loops support nested break/continue and
-preserve enclosing operands. Pattern-binding loops, source core methods and the
-transport boundary remain pending.
+preserve enclosing operands. Pattern-binding loops now retain mismatch-handler
+scope and checked payload identities. Source core methods and the transport
+boundary remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 
 ## HTML toolkit supporting runtime: initial implementation

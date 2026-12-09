@@ -2,8 +2,8 @@
 #define PANACKELTY_SNAPSHOT_H
 #include "schema.h"
 
-/* Internal single-owner data snapshot boundary. No queue/source adapter is
- * enabled here. Inputs are borrowed for this synchronous call only. Native
+/* Internal single-owner data snapshot boundary. Queue/source authority is
+ * handled outside this primitive. Inputs are borrowed for this synchronous call only. Native
  * callers supply valid scalar representations and readable pointer storage.
  * Graph/container layouts are checked; arbitrary C memory is not validated. */
 typedef struct VMSnapshotBudget VMSnapshotBudget;

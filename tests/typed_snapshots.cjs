@@ -15,6 +15,7 @@ try {
     const wire=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',input]).trim(),'hex');
     fs.writeFileSync(artifact,wire);fs.unlinkSync(input);
     run(path.resolve(process.argv[3]),[artifact,'snapshot']);
+    run(path.resolve(process.argv[3]),[artifact,'queued-snapshot']);
   }
-  console.log('typed snapshots: saved nominal/collection/scalar values and escaped lifetime passed');
+  console.log('typed snapshots and queues: saved nominal/collection/scalar values and escaped lifetime passed');
 } finally {fs.rmSync(dir,{recursive:true,force:true});}

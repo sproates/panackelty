@@ -1,5 +1,12 @@
 # Next release status
 
+Native fixed-schema queues now use copied snapshots through the existing FIFO,
+cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
+consume neither ticket sequence nor payload quota. Slot reclamation and payload
+charges are independent: an escaped received field can keep quota occupied after
+all message slots are free, and remains valid after queue destruction. Byte queues
+retain their existing behaviour; source workers remain byte-only.
+
 The native snapshot boundary now copies data graphs under a closed schema and a
 retained-allocation budget. Planning rejects unsupported values and cycles, checks
 logical layouts and exact nominal identities, and reserves the complete payload
@@ -13,15 +20,16 @@ Physical graph traversal reserves copy lookup work in advance. Fixed workspace
 is reported separately from payload charges and remains with its accounting owner
 until the final snapshot reference is released. Schema metadata retains its own
 existing budget; nominal header quotas and snapshot quotas overlap conservatively.
-The internal API does not reserve queue slots, bind endpoints, or enable composite
-source sends. Those integrations, broader typed eligibility and final acceptance
-remain outstanding.
+The snapshot primitive does not reserve queue slots itself. Native fixed-schema
+queues now check a free message slot before copying and publish without further
+allocation. Worker-service invocation, endpoint binding, composite source sends,
+broader typed eligibility and final acceptance remain outstanding.
 
 Review and recheck found no remaining implementation issues after shared-work
 accounting and copy-phase limit regressions were added. Focused snapshot and typed
-saved-program tests, native module regressions, ASan/UBSan, 56 snapshot allocation
+saved-program tests, native module regressions, ASan/UBSan, 56 snapshot and 25 queue allocation
 failures and 2659 existing native fault cases pass. Bytecode validation passed in
-70 seconds with its historical 15-second advisory; policy and browser source-bundle
+82 seconds with its historical 15-second advisory; policy and browser source-bundle
 checks pass. Full bootstrap/integration and representative performance acceptance
 remain batch-end work. This internal development API has no published website impact.
 

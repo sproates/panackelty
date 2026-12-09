@@ -17,6 +17,13 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 native queue observation (9 December 2026): typed admission adds bounded
+snapshot planning/copy to the existing queue lifecycle, with no scheduler change.
+A mode-selected payload union preserves the 40-byte message slot; the queue
+controller grows from 80 to 96 bytes on this Mac. Snapshot workspace is allocated
+only for typed queues and reported separately. Representative workload acceptance
+remains batch-end work.
+
 GI#789 native snapshot observation (9 December 2026):
 Preliminary local cost evidence: `build/vm/test_snapshot --bench` took 4.286 ms
 for 1000 snapshots of a 64-Nat array, versus 0.151 ms for shallow array construction

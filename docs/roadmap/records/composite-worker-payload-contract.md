@@ -9,6 +9,13 @@ this document introduces no implemented generic queue API or release allocation.
 
 ## Native development checkpoint, 9 December 2026
 
+Native fixed-schema queues now use copied snapshots through the existing FIFO,
+cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
+consume neither ticket sequence nor payload quota. Slot reclamation and payload
+charges are independent: an escaped received field can keep quota occupied after
+all message slots are free, and remains valid after queue destruction. Byte queues
+retain their existing behaviour; source workers remain byte-only.
+
 The native snapshot boundary now copies data graphs under a closed schema and a
 retained-allocation budget. Planning rejects unsupported values and cycles, checks
 logical layouts and exact nominal identities, and reserves the complete payload
@@ -22,9 +29,10 @@ Physical graph traversal reserves copy lookup work in advance. Fixed workspace
 is reported separately from payload charges and remains with its accounting owner
 until the final snapshot reference is released. Schema metadata retains its own
 existing budget; nominal header quotas and snapshot quotas overlap conservatively.
-The internal API does not reserve queue slots, bind endpoints, or enable composite
-source sends. Those integrations, broader typed eligibility and final acceptance
-remain outstanding.
+The snapshot primitive does not reserve queue slots itself. Native fixed-schema
+queues now check a free message slot before copying and publish without further
+allocation. Worker-service invocation, endpoint binding, composite source sends,
+broader typed eligibility and final acceptance remain outstanding.
 
 Native tests cover the full data-kind whitelist, exact charges, aliases, malformed
 layouts, mixed-schema aliases, copy-phase work exhaustion and 56 allocation-failure

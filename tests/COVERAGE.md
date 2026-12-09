@@ -3210,5 +3210,12 @@ and Unit snapshots. `typed_snapshots.cjs` adds saved-program values and retained
 members surviving Program teardown and release of external accounting-owner
 ownership. The reservation keeps that owner and its workspace alive. Range endpoints and
 rendering are preserved; its existing identity-sensitive equality is unchanged.
-Queue slots, source adapter admission, endpoint authority and sink acknowledgement
-are not covered by this native prerequisite.
+Native typed queue tests cover capacity and retained-payload bounds independently,
+foreign schema owners, unchanged ticket identity after rejection, waiting receivers,
+pending cancellation, close/drain, abort dispositions and already-received leases.
+Fault injection exercises 25 queue creation/admission allocation sites in addition
+to the 56 snapshot sites. Saved-program queue probes retain received members past
+lease release, source/Program teardown and queue destruction. Native module,
+ASan/UBSan and 2659 native allocation-failure cases pass. Bytecode validation passed
+in 82 seconds (the historical 15-second advisory remains). Source adapter admission,
+endpoint authority and sink acknowledgement remain outside this checkpoint.

@@ -548,7 +548,14 @@ Configured workspace is separate from payload quota: at most 4096 nodes and
 1048576 traversal steps, plus the existing 65536 schema-work bound. The accounting
 owner retains its fixed workspace until all snapshots are gone. It exposes usage
 and workspace sizes separately; closing prevents new snapshots. This is a native
-prerequisite, not a queue or source endpoint adapter.
+primitive; queue admission is owned by `worker_queue.c`.
+
+Native fixed-schema queues now use these snapshots through the existing FIFO,
+cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
+consume neither ticket sequence nor payload quota. Slot reclamation and payload
+charges are independent: an escaped received field can keep quota occupied after
+all message slots are free, and remains valid after queue destruction. Byte queues
+retain their existing behaviour; source workers remain byte-only.
 
 The in-progress typed transport branch adds a native schema owner (`schema.c`)
 independent of Program lifetime. It copies bounded record declarations and type

@@ -7,6 +7,7 @@
 #include "schema.h"
 #include "typed_native.h"
 #include "snapshot.h"
+#include "worker_queue.h"
 #include "render.h"
 #include <assert.h>
 #include <stdio.h>
@@ -357,6 +358,31 @@ int main(int argc, char **argv)
             assert(before.length == after.length && !memcmp(before.data, after.data, before.length));
             release(child); free(before.data); free(after.data);
             puts("typed saved snapshot: ok");
+        }
+        else if (!strcmp(argv[2], "queued-snapshot")) {
+            VM vm = {.program = &program};
+            Value *root = execute(&vm, program_function(&program, "main"), NULL);
+            assert(root && !vm.error && root->kind == V_RECORD && root->schema_type && root->as.named.count);
+            VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, root->schema_type, 256, 65536);
+            assert(queue);
+            VMQueueTicket sender, receiver, message;
+            assert(vm_worker_queue_send_value(queue, root, &sender) == QUEUE_COMMITTED);
+            assert(vm_worker_queue_receive(queue, &receiver) == QUEUE_RECEIVED);
+            assert(vm_worker_queue_receive_status(queue, receiver, &message) == QUEUE_RECEIVED);
+            Value *copy = NULL; assert(vm_worker_queue_value(queue, message, &copy));
+            assert(copy != root && value_equal(copy, root) == VALUE_EQUAL);
+            Value *child = retain(copy->as.named.values[0]);
+            Buffer before = {0}, after = {0}; assert(render(&before, child, false));
+            size_t charged = vm_worker_queue_usage(queue).bytes;
+            assert(vm_worker_queue_finish_receive(queue, receiver));
+            assert(vm_worker_queue_finish_send(queue, sender));
+            assert(vm_worker_queue_release(queue, message));
+            assert(vm_worker_queue_usage(queue).messages == 0 && vm_worker_queue_usage(queue).bytes == charged);
+            release(root); free_program(&program); vm_worker_queue_destroy(queue);
+            assert(render(&after, child, false));
+            assert(before.length == after.length && !memcmp(before.data, after.data, before.length));
+            release(child); free(before.data); free(after.data);
+            puts("typed saved queue snapshot: ok");
         }
         else if (!strcmp(argv[2], "native-results")) {
             VM vm = {.program = &program};

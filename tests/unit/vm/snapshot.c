@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "snapshot.h"
+#include "worker_queue.h"
 #include "value.h"
 #include "render.h"
 #include <assert.h>
@@ -195,6 +196,107 @@ static void shared_schema_limit(Fixture *f)
         vm_snapshot_budget_release(b);release(root);release(array);release(one);
     }
 }
+static VMQueueTicket received(VMWorkerQueue *queue)
+{
+    VMQueueTicket receiver,message;
+    assert(vm_worker_queue_receive(queue,&receiver)==QUEUE_RECEIVED);
+    assert(vm_worker_queue_receive_status(queue,receiver,&message)==QUEUE_RECEIVED);
+    assert(vm_worker_queue_finish_receive(queue,receiver));
+    return message;
+}
+static void typed_queue(Fixture *f)
+{
+    Value *text=value_data(V_STR,(const uint8_t*)"queue",5),*root=NULL,*copy=NULL;assert(text);
+    Value *fields[]={text,text};assert(vm_schema_record_create(f->types[17],fields,2,&root)==SCHEMA_OK);
+    VMSnapshotBudget *b=budget(SIZE_MAX);assert(vm_snapshot_create(b,f->types[17],root,&copy)==SNAPSHOT_OK);
+    size_t charge=vm_snapshot_budget_used(b);release(copy);vm_snapshot_budget_release(b);
+    VMWorkerQueue *q=vm_worker_queue_create_typed(1,1,1,charge,f->types[17],32,512);assert(q);
+    assert(vm_worker_queue_snapshot_workspace(q)>0);
+    VMQueueTicket first,second,message,receiver;size_t root_refs=root->refs,text_refs=text->refs;
+    assert(vm_worker_queue_send(q,(const uint8_t*)"x",1,&first)==QUEUE_INVALID&&!first.id);
+    assert(vm_worker_queue_send_value(q,text,&first)==QUEUE_INVALID&&!first.id);
+    assert(!vm_worker_queue_usage(q).messages&&!vm_worker_queue_usage(q).bytes);
+    Fixture foreign=fixture();Value *other=NULL;
+    assert(vm_schema_record_create(foreign.types[17],fields,2,&other)==SCHEMA_OK);
+    assert(vm_worker_queue_send_value(q,other,&first)==QUEUE_INVALID&&!first.id);
+    assert(!vm_worker_queue_usage(q).messages&&!vm_worker_queue_usage(q).bytes);
+    release(other);dispose(&foreign);
+    assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_COMMITTED&&first.id==1);
+    assert(root->refs==root_refs&&text->refs==text_refs);
+    assert(!vm_worker_queue_value(q,first,&copy)&&!copy);
+    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_LIMIT&&!second.id);
+    message=received(q);assert(message.id==first.id);
+    assert(vm_worker_queue_value(q,message,&copy)&&copy!=root);
+    Value *child=retain(copy->as.named.values[0]);assert(child!=text&&child==copy->as.named.values[1]);
+    const uint8_t *bytes=NULL;size_t length=0;
+    assert(!vm_worker_queue_data(q,message,&bytes,&length));
+    assert(vm_worker_queue_finish_send(q,first));assert(vm_worker_queue_release(q,message));
+    assert(!vm_worker_queue_value(q,message,&copy)&&!copy);
+    assert(vm_worker_queue_usage(q).messages==0&&vm_worker_queue_usage(q).bytes==charge);
+    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_LIMIT&&!second.id);
+    release(child);assert(vm_worker_queue_usage(q).bytes==0);
+    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_COMMITTED&&second.id==3);
+    message=received(q);assert(vm_worker_queue_value(q,message,&copy));child=retain(copy->as.named.values[0]);
+    assert(!vm_worker_queue_release(q,first));
+    vm_worker_queue_destroy(q);
+    assert(child->as.bytes.length==5&&!memcmp(child->as.bytes.data,"queue",5));release(child);
+
+    // A waiting receiver sees commitment during synchronous send publication.
+    q=vm_worker_queue_create_typed(3,1,2,charge*3,f->types[17],32,512);assert(q);
+    assert(vm_worker_queue_receive(q,&receiver)==QUEUE_PENDING);
+    assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_COMMITTED);
+    assert(vm_worker_queue_receive_status(q,receiver,&message)==QUEUE_RECEIVED);
+    assert(vm_worker_queue_finish_receive(q,receiver));
+    assert(vm_worker_queue_finish_send(q,first)&&vm_worker_queue_release(q,message));
+    assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_COMMITTED);
+    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_PENDING);
+    assert(root->refs==root_refs&&text->refs==text_refs);
+    assert(vm_worker_queue_usage(q).bytes==charge*2);
+    assert(!vm_worker_queue_cancel_send(q,first)&&vm_worker_queue_cancel_send(q,second));
+    assert(vm_worker_queue_usage(q).bytes==charge&&vm_worker_queue_usage(q).messages==2);
+    assert(vm_worker_queue_finish_send(q,second));
+    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_PENDING);
+    vm_worker_queue_close(q);
+    assert(vm_worker_queue_send_status(q,second)==QUEUE_CLOSED&&vm_worker_queue_usage(q).bytes==charge);
+    assert(vm_worker_queue_finish_send(q,second));message=received(q);
+    assert(vm_worker_queue_finish_send(q,first)&&vm_worker_queue_release(q,message));
+    assert(vm_worker_queue_receive(q,&receiver)==QUEUE_CLOSED);assert(vm_worker_queue_finish_receive(q,receiver));
+    assert(!vm_worker_queue_usage(q).bytes&&!vm_worker_queue_usage(q).messages);vm_worker_queue_destroy(q);
+
+    q=vm_worker_queue_create_typed(1,1,1,charge,f->types[17],32,512);assert(q);
+    assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_COMMITTED);
+    message=received(q);assert(vm_worker_queue_value(q,message,&copy));child=retain(copy->as.named.values[0]);
+    vm_worker_queue_abort(q);
+    VMQueueTicket disposition;
+    assert(!vm_worker_queue_discarded(q,&disposition));
+    assert(vm_worker_queue_value(q,message,&copy)&&copy->as.named.values[0]==child);
+    assert(vm_worker_queue_send_status(q,first)==QUEUE_COMMITTED&&!vm_worker_queue_cancel_send(q,first));
+    assert(vm_worker_queue_finish_send(q,first)&&vm_worker_queue_release(q,message));
+    assert(!vm_worker_queue_usage(q).messages&&vm_worker_queue_usage(q).bytes==charge);
+    release(child);assert(!vm_worker_queue_usage(q).bytes);vm_worker_queue_destroy(q);
+
+    q=vm_worker_queue_create_typed(3,2,1,charge*3,f->types[17],32,512);assert(q);
+    assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_COMMITTED);
+    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_COMMITTED);
+    VMQueueTicket pending;assert(vm_worker_queue_send_value(q,root,&pending)==QUEUE_PENDING);
+    vm_worker_queue_abort(q);
+    assert(vm_worker_queue_send_status(q,pending)==QUEUE_ABORTED);
+    assert(vm_worker_queue_finish_send(q,pending));assert(vm_worker_queue_usage(q).bytes==charge*2);
+    assert(!vm_worker_queue_release(q,first));
+    size_t discarded=0;
+    while(vm_worker_queue_discarded(q,&message)) {
+        assert(vm_worker_queue_value(q,message,&copy));child=retain(copy->as.named.values[0]);
+        assert(vm_worker_queue_finish_send(q,message)&&vm_worker_queue_release(q,message));
+        release(child);discarded++;
+    }
+    assert(discarded==2&&!vm_worker_queue_usage(q).bytes&&!vm_worker_queue_usage(q).messages);
+    assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_ABORTED&&!first.id);
+    vm_worker_queue_destroy(q);
+    VMWorkerQueue *plain=vm_worker_queue_create(1,1,1,16);assert(plain);
+    assert(vm_worker_queue_send_value(plain,root,&first)==QUEUE_INVALID&&!first.id);
+    assert(!vm_worker_queue_value(plain,(VMQueueTicket){0},&copy)&&!copy);
+    vm_worker_queue_destroy(plain);release(root);release(text);
+}
 #ifdef PANACK_TEST_INJECT
 static void sweep(Fixture *f, VMSchemaHandle *type, Value *root)
 {
@@ -213,11 +315,42 @@ static void sweep(Fixture *f, VMSchemaHandle *type, Value *root)
     }
     assert(sites>=5);printf("snapshot allocation failures: %zu checked\n",sites);
 }
+static void queue_allocation_failures(Fixture *f, Value *root)
+{
+    size_t sites=0,baseline=fault_live(),schema_used=vm_schema_budget_used(f->budget),refs=root->refs;
+    for(size_t failure=0;failure<=sites;failure++) {
+        fault_reset(failure);
+        VMWorkerQueue *q=vm_worker_queue_create_typed(2,1,1,SIZE_MAX,f->types[17],32,512);
+        if(q) {
+            VMQueueTicket first,second;
+            VMQueueStatus status=vm_worker_queue_send_value(q,root,&first);
+            if(status==QUEUE_COMMITTED) {
+                status=vm_worker_queue_send_value(q,root,&second);
+                if(status!=QUEUE_PENDING) {
+                    assert(status==QUEUE_NO_MEMORY&&fault_triggered()&&!second.id);
+                    assert(vm_worker_queue_usage(q).messages==1);
+                    fault_reset(0);
+                    assert(vm_worker_queue_send_value(q,root,&second)==QUEUE_PENDING&&second.id==2);
+                }
+            } else {
+                assert(status==QUEUE_NO_MEMORY&&fault_triggered()&&!first.id);
+                assert(!vm_worker_queue_usage(q).messages&&!vm_worker_queue_usage(q).bytes);
+                fault_reset(0);
+                assert(vm_worker_queue_send_value(q,root,&first)==QUEUE_COMMITTED&&first.id==1);
+            }
+            vm_worker_queue_destroy(q);
+        } else assert(fault_triggered());
+        if(!failure)sites=fault_attempts();
+        fault_reset(0);
+        assert(fault_live()==baseline&&vm_schema_budget_used(f->budget)==schema_used&&root->refs==refs);
+    }
+    assert(sites>10);printf("typed queue allocation failures: %zu checked\n",sites);
+}
 static void allocation_failures(Fixture *f)
 {
     Value *text=value_data(V_STR,(const uint8_t*)"failure",7),*root=NULL,*one=value_size(1);assert(text&&one);
     Value *fields[]={text,text};assert(vm_schema_record_create(f->types[17],fields,2,&root)==SCHEMA_OK);
-    sweep(f,f->types[17],root);release(root);
+    sweep(f,f->types[17],root);queue_allocation_failures(f,root);release(root);
     assert(vm_schema_variant_create(f->types[21],1,&one,1,&root)==SCHEMA_OK);
     sweep(f,f->types[21],root);release(root);
     Value *items[]={one,text};root=value_sequence(V_MAP,items,2);assert(root);
@@ -251,7 +384,7 @@ int main(int argc, char **argv)
 {
     Fixture f=fixture();
     if(argc==2&&!strcmp(argv[1],"--bench")){benchmark(&f);dispose(&f);return 0;}
-    assert(argc==1);scalars(&f);sharing(&f);collections(&f);rejection(&f);shared_schema_limit(&f);
+    assert(argc==1);scalars(&f);sharing(&f);collections(&f);rejection(&f);shared_schema_limit(&f);typed_queue(&f);
 #ifdef PANACK_TEST_INJECT
     allocation_failures(&f);
 #endif

@@ -107,7 +107,7 @@ pure readable_compiler_contracts(): [TestResult] {
   parsed: ParsedModule = ParsedModule(program, [], [])
   bindings: ModuleBindings = ModuleBindings(module_identity, [], [], map(), None())
   module: LoadedModule = LoadedModule("readability.panack", parsed, program, bindings, loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
-  context: BodyContext = BodyContext(ModuleBindingGraph([bindings], []), [module], [], owner, [], map(), false, None(), 0)
+  context: BodyContext = BodyContext(ModuleBindingGraph([bindings], []), [module], [], owner, [], map(), false, None(), 0, false)
   natural: SignatureType = SignatureType(SignatureCore("Nat"), [])
   integer: SignatureType = SignatureType(SignatureCore("Int"), [])
   text: SignatureType = SignatureType(SignatureCore("Str"), [])

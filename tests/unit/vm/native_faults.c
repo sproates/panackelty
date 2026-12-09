@@ -2,6 +2,7 @@
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
 #include "typed_state_fixture.h"
+#include "typed_guard_fixture.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -17,6 +18,7 @@
 #include "render.h"
 #include "state.h"
 #include "schema.h"
+#include "snapshot.h"
 #include "schema_bytes.h"
 #include "schema_variant_bytes.h"
 #include "tasks.h"
@@ -2227,6 +2229,39 @@ static void typed_state_allocations(void)
     release(read); release(cell);
 }
 
+static void typed_guard_allocations(void)
+{
+    TypedGuardFixture f;
+    if (!typed_guard_fixture_init(&f)) {
+        assert(fault_triggered()); typed_guard_fixture_destroy(&f); return;
+    }
+    VM vm = {.program = &f.program}; const char *error = NULL;
+    Value *number = execute(&vm, &f.functions[0], NULL), *view = NULL, *record = NULL;
+    Value *copy = NULL, *cell = NULL, *callback = NULL;
+    VMSnapshotBudget *snapshots = NULL; VMExecution *e = NULL;
+    if (!number) { assert(fault_triggered() && vm.error); goto done; }
+    assert(vm_schema_convert(f.nat, f.range, number, &view) == SCHEMA_OK && view == number);
+    if (vm_schema_record_create(f.box, &number, 1, &record) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    snapshots = vm_snapshot_budget_create(65536, 16, 128);
+    if (!snapshots) { assert(fault_triggered()); goto done; }
+    if (vm_snapshot_create(snapshots, f.box, record, &copy) != SNAPSHOT_OK) { assert(fault_triggered()); goto done; }
+    if (vm_schema_state_create(f.state, number, &cell) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    if (vm_schema_callable_create(f.callback, 1, "transform", &callback) != SCHEMA_OK) { assert(fault_triggered()); goto done; }
+    Value *args[] = {cell, callback};
+    e = vm_execution_create_async(&vm, &f.functions[2], args, NULL, NULL, &error);
+    if (!e) { assert(fault_triggered() && error); goto done; }
+    VMExecutionStatus status;
+    do { status = vm_execution_advance(e, 1); } while (status == VM_YIELDED);
+    if (status != VM_COMPLETED) assert(status == VM_TRAPPED && fault_triggered());
+    else assert(value_equal(vm_execution_result(e), number) == VALUE_EQUAL);
+ done:
+    if (e) assert(vm_execution_destroy(e));
+    if (cell) assert(!cell->as.state.reservation);
+    release(callback); release(record); release(view);
+    typed_guard_fixture_destroy(&f);
+    release(copy); release(cell); release(number); vm_snapshot_budget_release(snapshots);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
@@ -2278,6 +2313,7 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    sweep("typed guard owner, construction, snapshots and State callbacks", typed_guard_allocations);
     sweep("typed State creation, wait, retry and callback rollback", typed_state_allocations);
     sweep("typed closure creation, environment, conversion and invocation", typed_closure_allocations);
     sweep("typed callable construction, conversion and indirect execution", typed_callable_allocations);

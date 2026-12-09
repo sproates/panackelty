@@ -81,7 +81,8 @@ pub record BodyContext {
   facts: Map[Str, Bounds],
   retain_guard_conversions: Bool,
   return_type: Option[SignatureType],
-  loop_depth: Nat
+  loop_depth: Nat,
+  typed_numeric_guards: Bool
 }
 
 pub record BodyResult {

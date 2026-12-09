@@ -1,7 +1,7 @@
 pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
-import project/src/compiler/parser::{lex, parse_module_complete, indexed_program,
+import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, unlocated_expression,
   TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects}
@@ -18,7 +18,7 @@ import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIden
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync, SignatureEffect.SignatureOrdinary,
   check_module_signatures, substitute_signature_type}
-import project/src/compiler/module_bodies::{check_module_bodies_explained, body_anonymous_functions}
+import project/src/compiler/module_bodies::{check_typed_module_bodies, body_anonymous_functions}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
   BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
 import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
@@ -32,6 +32,85 @@ record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, termi
 record Choice { owner: DeclarationIdentity, name: Str, index: Nat, start: Nat, count: Nat }
 record LoopScope { head: Nat, stack: Nat }
 record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], intrinsics: [ModuleSignature], names: Map[DeclarationIdentity,Str], loop: Option[LoopScope] }
+record GuardCode { bytes: Bytes, count: Nat, root: Nat }
+
+pure guard_literal(expression: Expr): Result[Str, Str] {
+  value = unlocated_expression(expression)
+  mut negative = false
+  mut literal = value
+  match value {
+    Expr.UnaryExpr(operator, child) => {
+      if operator != "-" { return Error("unsupported typed guard constant") }
+      negative = true; literal = unlocated_expression(child)
+    },
+    Expr.NatExpr(n) => {},
+    Expr.LocatedExpr(s,v,t) => {}, Expr.DecimalExpr(n) => {}, Expr.StringExpr(s) => {}, Expr.BoolExpr(b) => {},
+    Expr.NameExpr(n) => {}, Expr.FunctionExpr(n) => {}, Expr.AnonymousExpr(e,p,r,b) => {}, Expr.ArrayExpr(v) => {},
+    Expr.BinaryExpr(o,l,r) => {}, Expr.CallExpr(n,a,t) => {}, Expr.DotCallExpr(v,n,a,t) => {},
+    Expr.OwnedCallExpr(v,n,a,t) => {}, Expr.FieldExpr(v,n) => {}, Expr.IndexExpr(v,i) => {},
+    Expr.IfExpr(c,y,n,h) => {}, Expr.BlockExpr(b) => {}, Expr.MatchExpr(v,a) => {}
+  }
+  match literal {
+    Expr.NatExpr(number) => {
+      text = "${number}"
+      if text.len() > 256 { return Error("typed guard constant limit") }
+      Ok(if negative && number != 0 { "-" + text } else { text })
+    },
+    Expr.LocatedExpr(s,v,t) => Error("unsupported typed guard constant"), Expr.DecimalExpr(n) => Error("unsupported typed guard constant"),
+    Expr.StringExpr(s) => Error("unsupported typed guard constant"), Expr.BoolExpr(b) => Error("unsupported typed guard constant"),
+    Expr.NameExpr(n) => Error("unsupported typed guard constant"), Expr.FunctionExpr(n) => Error("unsupported typed guard constant"),
+    Expr.AnonymousExpr(e,p,r,b) => Error("unsupported typed guard constant"), Expr.ArrayExpr(v) => Error("unsupported typed guard constant"),
+    Expr.UnaryExpr(o,v) => Error("unsupported typed guard constant"), Expr.BinaryExpr(o,l,r) => Error("unsupported typed guard constant"),
+    Expr.CallExpr(n,a,t) => Error("unsupported typed guard constant"), Expr.DotCallExpr(v,n,a,t) => Error("unsupported typed guard constant"),
+    Expr.OwnedCallExpr(v,n,a,t) => Error("unsupported typed guard constant"), Expr.FieldExpr(v,n) => Error("unsupported typed guard constant"),
+    Expr.IndexExpr(v,i) => Error("unsupported typed guard constant"), Expr.IfExpr(c,y,n,h) => Error("unsupported typed guard constant"),
+    Expr.BlockExpr(b) => Error("unsupported typed guard constant"), Expr.MatchExpr(v,a) => Error("unsupported typed guard constant")
+  }
+}
+pure guard_node(tag: Nat, left: Nat, right: Nat, literal: Str): Bytes {
+  buffers.empty().push(tag).join(encode_u32(left)).join(encode_u32(right)).join(encode_name(literal))
+}
+pure encode_guard(expression: Expr, binding: Str, offset: Nat, depth: Nat): Result[GuardCode, Str] {
+  if depth >= 64 { return Error("typed guard depth limit") }
+  match unlocated_expression(expression) {
+    Expr.BinaryExpr(operator, left, right) => {
+      if operator == "&&" || operator == "||" {
+        first <- encode_guard(left, binding, offset, depth + 1)
+        second <- encode_guard(right, binding, offset + first.count, depth + 1)
+        count = first.count + second.count + 1
+        if count > 64 { return Error("typed guard node limit") }
+        root = offset + first.count + second.count
+        return Ok(GuardCode(first.bytes.join(second.bytes).join(guard_node(if operator == "&&" { 6 } else { 7 }, first.root, second.root, "")), count, root))
+      }
+      mut tag = if operator == "<" { 0 } else if operator == "<=" { 1 } else if operator == ">" { 2 }
+        else if operator == ">=" { 3 } else if operator == "==" { 4 } else if operator == "!=" { 5 } else { 99 }
+      if tag == 99 { return Error("unsupported typed numeric guard") }
+      mut constant = right
+      if unlocated_expression(left) != Expr.NameExpr(binding) {
+        if unlocated_expression(right) != Expr.NameExpr(binding) { return Error("unsupported typed numeric guard") }
+        constant = left
+        tag = if tag == 0 { 2 } else if tag == 1 { 3 } else if tag == 2 { 0 } else if tag == 3 { 1 } else { tag }
+      }
+      text <- guard_literal(constant)
+      Ok(GuardCode(guard_node(tag, 0, 0, text), 1, offset))
+    },
+    Expr.UnaryExpr(operator, child) => {
+      if operator != "!" { return Error("unsupported typed numeric guard") }
+      inner <- encode_guard(child, binding, offset, depth + 1)
+      if inner.count >= 64 { return Error("typed guard node limit") }
+      Ok(GuardCode(inner.bytes.join(guard_node(8, inner.root, 0, "")), inner.count + 1, offset + inner.count))
+    },
+    Expr.LocatedExpr(s,v,t) => Error("unsupported typed numeric guard"), Expr.NatExpr(n) => Error("unsupported typed numeric guard"),
+    Expr.DecimalExpr(n) => Error("unsupported typed numeric guard"), Expr.StringExpr(s) => Error("unsupported typed numeric guard"),
+    Expr.BoolExpr(b) => Error("unsupported typed numeric guard"), Expr.NameExpr(n) => Error("unsupported typed numeric guard"),
+    Expr.FunctionExpr(n) => Error("unsupported typed numeric guard"), Expr.AnonymousExpr(e,p,r,b) => Error("unsupported typed numeric guard"),
+    Expr.ArrayExpr(v) => Error("unsupported typed numeric guard"), Expr.CallExpr(n,a,t) => Error("unsupported typed numeric guard"),
+    Expr.DotCallExpr(v,n,a,t) => Error("unsupported typed numeric guard"), Expr.OwnedCallExpr(v,n,a,t) => Error("unsupported typed numeric guard"),
+    Expr.FieldExpr(v,n) => Error("unsupported typed numeric guard"), Expr.IndexExpr(v,i) => Error("unsupported typed numeric guard"),
+    Expr.IfExpr(c,y,n,h) => Error("unsupported typed numeric guard"), Expr.BlockExpr(b) => Error("unsupported typed numeric guard"),
+    Expr.MatchExpr(v,a) => Error("unsupported typed numeric guard")
+  }
+}
 
 pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice, Str] {
   for choice in context.choices {
@@ -139,7 +218,8 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       if selected >= context.records || type.arguments.len() != context.declarations[selected].parameters.len() {
         return Error("unsupported typed nominal type")
       }
-      kind = 1; target = selected
+      kind = if context.declarations[selected].binding.kind == ModuleGuardedType() { 7 } else { 1 }
+      target = selected
     },
     SignatureParameter(owner, index) => {
       selected <- declaration_index(context, owner)
@@ -186,15 +266,27 @@ pure local_name(local: BodyLocalIdentity, owner: DeclarationIdentity): Result[St
 pure body_type(body: BoundBody): Result[SignatureType, Str] {
   match body.type { Some(type) => Ok(type), None() => Error("missing typed body type") }
 }
-pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Bool {
+pure guarded_base(context: Context, type: SignatureType): Option[SignatureType] {
+  for declaration in context.declarations {
+    if declaration.binding.kind == ModuleGuardedType() && type.identity == SignatureNominal(declaration.binding.identity) &&
+        type.arguments.len() == 0 && declaration.slots.len() == 1 { return Some(declaration.slots[0].type) }
+  }
+  None()
+}
+pure compatible(context: Context, actual: SignatureType, expected: SignatureType, depth: Nat): Bool {
   if depth >= 32 { return false }
   if actual == expected || (actual == SignatureType(SignatureCore("Nat"), []) &&
     expected == SignatureType(SignatureCore("Int"), [])) { return true }
+  source_base = guarded_base(context, actual)
+  target_base = guarded_base(context, expected)
+  if source_base != None() || target_base != None() {
+    return compatible(context, source_base.value_or(actual), target_base.value_or(expected), depth + 1)
+  }
   match actual.identity {
     SignatureNominal(identity) => {
       if expected.identity != actual.identity || actual.arguments.len() != expected.arguments.len() { return false }
       for index in 0..actual.arguments.len() {
-        if !compatible(actual.arguments[index], expected.arguments[index], depth + 1) { return false }
+        if !compatible(context, actual.arguments[index], expected.arguments[index], depth + 1) { return false }
       }
       true
     },
@@ -202,7 +294,7 @@ pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Boo
       if (name != "Array" && name != "Map" && name != "Set" && name != "Option" && name != "Result") || expected.identity != actual.identity ||
         actual.arguments.len() != expected.arguments.len() { return false }
       for index in 0..actual.arguments.len() {
-        if !compatible(actual.arguments[index], expected.arguments[index], depth + 1) { return false }
+        if !compatible(context, actual.arguments[index], expected.arguments[index], depth + 1) { return false }
       }
       true
     },
@@ -244,8 +336,9 @@ pure state_conversion(context: Context, actual: SignatureType, expected: Signatu
 }
 pure convert(context: Context, part: Lowered, actual: SignatureType, expected: SignatureType): Result[Lowered, Str] {
   if !state_conversion(context, actual, expected, [], 0) { return Error("typed State payload types are invariant") }
-  if !compatible(actual, expected, 0) { return Error("unsupported typed conversion") }
-  if actual == expected || actual == SignatureType(SignatureCore("Nat"), []) { return Ok(part) }
+  if !compatible(context, actual, expected, 0) { return Error("unsupported typed conversion") }
+  if actual == expected || (actual == SignatureType(SignatureCore("Nat"), []) &&
+      expected == SignatureType(SignatureCore("Int"), [])) { return Ok(part) }
   source <- intern_type(context, part.table, actual, 0)
   target <- intern_type(context, source.table, expected, 0)
   append_code(part, instruction(target.table, buffers.empty().push(26)
@@ -415,6 +508,12 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
           output = popped
         }
         index += 1
+      }
+      count = body.children.len()
+      if tail && output.pushes && count > 0 {
+        actual <- body_type(body.children[count - 1])
+        expected <- body_type(body)
+        return convert(context, output, actual, expected)
       }
       Ok(output)
     },
@@ -614,6 +713,16 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
             .join(encode_name(name)).push(arity), true, false))
         },
         BodyDeclaration(binding) => {
+          if binding.kind == ModuleGuardedType() {
+            if body.children.len() != 1 || types.len() != 0 { return Error("typed guard constructor arity") }
+            child = body.children[0]
+            part <- lower(context, function, table, child, depth + 1, position, stack)
+            if part.terminal { return Ok(part) }
+            if !part.pushes { return Error("unsupported typed guard argument") }
+            actual <- body_type(child)
+            expected <- body_type(body)
+            return convert(context, part, actual, expected)
+          }
           variant = match binding.kind {
             ModuleVariant(parent) => true,
             ModuleRecord() => false, ModuleFunction() => false, ModuleEnum() => false, ModuleGuardedType() => false
@@ -1123,7 +1232,7 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
         if parameters.len() > 64 || variants.len() > 64 { return Error("typed enum limit") }
         for variant in variants { if variant.payload.len() > 64 { return Error("typed variant payload limit") } }
       },
-      TypeDeclaration(name, base, guard_name, guard) => { return Error("typed guards are not supported yet") },
+      TypeDeclaration(name, base, guard_name, guard) => {},
       ImportDeclaration(path) => { return Error("typed imports are not supported yet") }
     }
   }
@@ -1145,7 +1254,7 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
         if p.len() > 64 || v.len() > 64 { return Error("typed core enum limit") }
         for variant in v { if variant.payload.len() > 64 { return Error("typed core variant limit") } }
       },
-      FunctionDeclaration(n,i,r,p,a,b,g) => {}, TypeDeclaration(n,b,g,e) => { return Error("typed core guards are not supported") }
+      FunctionDeclaration(n,i,r,p,a,b,g) => {}, TypeDeclaration(n,b,g,e) => {}
     }
   }
   core_bindings = collect_module_bindings(builtin_owner_module(), core_parsed)
@@ -1185,7 +1294,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
           if owner == entry_module && typed_native_name(n) { return Error("typed function name collides with native operation: " + n) }
           for input in i { if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") } }
         },
-        TypeDeclaration(n,b,g,e) => { return Error("typed guards are not supported yet") },
+        TypeDeclaration(n,b,g,e) => {},
         ImportDeclaration(path) => {}
       }
     }
@@ -1205,12 +1314,13 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
   if !seen.has(entry_module) { return Error("typed entry module missing") }
   mut records: [ModuleSignature] = []
   for signature in all_signatures {
-    if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() { records = records.append(signature) }
+    if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() ||
+        signature.binding.kind == ModuleGuardedType() { records = records.append(signature) }
   }
   mut checked_functions: [BoundFunctionBody] = []
   mut selected: [BoundFunctionBody] = []
   for source_module in modules {
-    checked = check_module_bodies_explained(graph, modules, all_signatures, source_module, true)
+    checked = check_typed_module_bodies(graph, modules, all_signatures, source_module)
     if checked.diagnostics.len() != 0 {
       return Error((if source_module.bindings.identity == builtin_owner_module() { "typed core body checking failed: " } else { "typed body checking failed: " }) + checked.diagnostics[0].message)
     }
@@ -1296,6 +1406,10 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
   mut enum_count: Nat = 0
   mut variant_count: Nat = 0
   mut payload_count: Nat = 0
+  mut guard_bytes = buffers.empty()
+  mut guard_nodes = buffers.empty()
+  mut guard_count: Nat = 0
+  mut guard_node_count: Nat = 0
   for declaration in declarations { binders = binders.join(encode_u32(declaration.parameters.len())) }
   for index in 0..records.len() {
     record = records[index]
@@ -1317,9 +1431,36 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
       package_name.encode_utf8().length() + package_version.encode_utf8().length() + 4
     record_bytes = record_bytes.push(package_kind).join(encode_name(package_name)).join(encode_name(package_version))
       .join(encode_name(module_path)).join(encode_name(name)).join(encode_u32(index))
-      .join(encode_u32(if record.binding.kind == ModuleEnum() { 0 } else { fields }))
-      .join(encode_u32(if record.binding.kind == ModuleEnum() { 0 } else { record.slots.len() }))
-    if record.binding.kind == ModuleEnum() {
+      .join(encode_u32(if record.binding.kind != ModuleRecord() { 0 } else { fields }))
+      .join(encode_u32(if record.binding.kind != ModuleRecord() { 0 } else { record.slots.len() }))
+    if record.binding.kind == ModuleGuardedType() {
+      if record.parameters.len() != 0 || record.slots.len() != 1 ||
+          (record.slots[0].type != SignatureType(SignatureCore("Nat"), []) &&
+           record.slots[0].type != SignatureType(SignatureCore("Int"), [])) { return Error("unsupported typed guard base") }
+      mut predicate: Option[GuardCode] = None()
+      for source_module in modules {
+        if source_module.bindings.identity == record.binding.identity.module {
+          for declaration in source_module.parsed.program.declarations {
+            match declaration {
+              TypeDeclaration(n,b,g,e) => if n == name {
+                encoded <- encode_guard(e, g, 0, 0)
+                predicate = Some(encoded)
+              },
+              RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},
+              FunctionDeclaration(n,i,r,p,a,b,g) => {}, ImportDeclaration(p) => {}
+            }
+          }
+        }
+      }
+      encoded <- match predicate { Some(value) => Ok(value), None() => Error("missing typed guard declaration") }
+      if guard_node_count + encoded.count > 4096 { return Error("typed guard node table limit") }
+      base <- intern_type(context, table, record.slots[0].type, 0)
+      table = base.table
+      guard_bytes = guard_bytes.join(encode_u32(index)).join(encode_u32(base.index))
+        .join(encode_u32(guard_node_count)).join(encode_u32(encoded.count))
+      guard_nodes = guard_nodes.join(encoded.bytes)
+      guard_count += 1; guard_node_count += encoded.count
+    } else if record.binding.kind == ModuleEnum() {
       mut local_count: Nat = 0
       first_variant = variant_count
       for choice in choices {
@@ -1400,9 +1541,13 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     if code.length() > 16777216 { return Error("typed artifact limit") }
   }
   if !has_main { return Error("typed main missing") }
-  schemas = encode_u32(records.len()).join(encode_u32(table.types.len())).join(encode_u32(table.argument_count))
+  mut schemas = encode_u32(records.len()).join(encode_u32(table.types.len())).join(encode_u32(table.argument_count))
     .join(encode_u32(fields)).join(encode_u32(declarations.len())).join(record_bytes).join(table.bytes)
     .join(table.arguments).join(field_bytes).join(binders)
+  if guard_count > 0 {
+    schemas = schemas.join("GRD1".encode_utf8()).join(encode_u32(guard_count)).join(encode_u32(guard_node_count))
+      .join(guard_bytes).join(guard_nodes)
+  }
   function_schemas = encode_u32(functions.len()).join(encode_u32(parameter_count)).join(contracts).join(parameters)
   variants = encode_u32(enum_count).join(encode_u32(variant_count)).join(encode_u32(payload_count))
     .join(enum_bytes).join(variant_bytes).join(payload_bytes)

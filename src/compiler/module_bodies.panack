@@ -318,7 +318,9 @@ pure body_call(
     BodyDeclaration(binding) => if binding.kind == ModuleGuardedType() {
       type = SignatureType(SignatureNominal(binding.identity), [])
       match body_guard_spec(context, type) {
-        Some(spec) => if domain_base(spec.base) || record_guard(spec.base) { guarded = Some(type) },
+        Some(spec) => if domain_base(spec.base) || record_guard(spec.base) || (context.typed_numeric_guards && (spec.base == "Nat" || spec.base == "Int")) {
+          guarded = Some(type)
+        },
         None() => {}
       }
     },
@@ -1511,6 +1513,35 @@ pure bind_record_value(context: BodyContext, expression: Expr, span: SourceSpan,
   }
 }
 
+// A numeric proof belongs to the context where the value was checked. Retain
+// that established refinement before a branch or array join loses its facts.
+// Keep the raw child so typed emission can independently check the conversion.
+pure retain_numeric_guard(context: BodyContext, checked: BodyResult,
+  expected: Option[SignatureType]): BodyResult {
+  if !context.typed_numeric_guards { return checked }
+  match expected {
+    None() => checked,
+    Some(target) => {
+      if checked.body.type == Some(target) { return checked }
+      match body_guard_spec(context, target) {
+        None() => checked,
+        Some(spec) => {
+          if spec.base != "Nat" && spec.base != "Int" { return checked }
+          match body_guard_conversion(context, checked.body, target) {
+            None() => checked,
+            Some(decision) => {
+              if decision.proven != Some(true) { return checked }
+              refined = body_refine(context, checked, target)
+              BodyResult(BoundBody(BodyBlock(true, Some(checked.body.span), []), checked.body.span,
+                [refined.body], Some(target), [], [], [], [], [], []), refined.diagnostics, refined.deferred)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 pure bind_body_expression_expected(
   context: BodyContext, expression: Expr, origin: SourceSpan,
   locals: Map[Str, BodyLocal], path: [Nat], expected: Option[SignatureType]
@@ -1609,8 +1640,8 @@ pure bind_body_expression_expected(
     },
   }
   match result {
-    Some(checked) => checked,
-    None() => bind_body_expression(context, expression, origin, locals, path)
+    Some(checked) => retain_numeric_guard(context, checked, expected),
+    None() => retain_numeric_guard(context, bind_body_expression(context, expression, origin, locals, path), expected)
   }
 }
 
@@ -1623,7 +1654,7 @@ pure bind_anonymous_body(
   for component in path { name = name + "$" + body_nat_text(component) }
   owner = DeclarationIdentity(outer.owner.module, name)
   mut context = BodyContext(outer.graph, outer.modules, outer.signatures, owner,
-    outer.parameters, map(), outer.retain_guard_conversions, None(), 0)
+    outer.parameters, map(), outer.retain_guard_conversions, None(), 0, outer.typed_numeric_guards)
   mut locals: Map[Str, BodyLocal] = outer_locals
   mut bound_parameters: [BodyLocal] = []
   mut slots: [SignatureSlot] = []
@@ -1695,7 +1726,7 @@ pure bind_anonymous_body(
       }
     }
     context = BodyContext(context.graph, context.modules, context.signatures, context.owner,
-      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0)
+      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0, context.typed_numeric_guards)
     checked = bind_body_expression_expected(context, expression, span, locals, [1], declared_result)
     match declared_result {
       None() => {},
@@ -2551,7 +2582,7 @@ pure bind_body_block_expected(
         loop_context = BodyContext(facts_context.graph, facts_context.modules,
           facts_context.signatures, facts_context.owner, facts_context.parameters,
           facts_context.facts, facts_context.retain_guard_conversions,
-          facts_context.return_type, facts_context.loop_depth + 1)
+          facts_context.return_type, facts_context.loop_depth + 1, facts_context.typed_numeric_guards)
         checked_body: BodyResult = bind_body_expression(
           loop_context,
           BlockExpr(body),
@@ -2601,7 +2632,7 @@ pure bind_body_block_expected(
         loop_context = BodyContext(current_context.graph, current_context.modules,
           current_context.signatures, current_context.owner, current_context.parameters,
           current_context.facts, current_context.retain_guard_conversions,
-          current_context.return_type, current_context.loop_depth + 1)
+          current_context.return_type, current_context.loop_depth + 1, current_context.typed_numeric_guards)
         nested: BodyResult = bind_body_block(
           loop_context,
           body,
@@ -2685,7 +2716,7 @@ pub pure check_module_bodies(
   signatures: [ModuleSignature],
   module: LoadedModule
 ): CheckedModuleBodies {
-  check_module_bodies_mode(graph, modules, signatures, module, false)
+  check_module_bodies_mode(graph, modules, signatures, module, false, false)
 }
 
 // Guard predicates are declaration contracts. Their synthetic bodies are used
@@ -2714,7 +2745,7 @@ pub pure check_module_guards(graph: ModuleBindingGraph, modules: [LoadedModule],
         match body_signature(signatures, owner) {
           None() => {},
           Some(signature) => {
-            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0)
+            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0, false)
             local: BodyLocal = BodyLocal(BodyLocalIdentity(owner, [0], guard_name), Some(signature.slots[0].type), false)
             checked: BodyResult = bind_body_expression(context, guard, signature.binding.span, map().put(guard_name, local), [1])
             required: BodyResult = body_require_value(context, checked.body, SignatureType(SignatureCore("Bool"), []), "type guard")
@@ -2746,7 +2777,12 @@ pub pure check_module_bodies_explained(
   module: LoadedModule,
   retain_guard_conversions: Bool
 ): CheckedModuleBodies {
-  check_module_bodies_mode(graph, modules, signatures, module, retain_guard_conversions)
+  check_module_bodies_mode(graph, modules, signatures, module, retain_guard_conversions, false)
+}
+
+pub pure check_typed_module_bodies(graph: ModuleBindingGraph, modules: [LoadedModule],
+  signatures: [ModuleSignature], module: LoadedModule): CheckedModuleBodies {
+  check_module_bodies_mode(graph, modules, signatures, module, true, true)
 }
 
 pure check_module_bodies_mode(
@@ -2754,7 +2790,8 @@ pure check_module_bodies_mode(
   modules: [LoadedModule],
   signatures: [ModuleSignature],
   module: LoadedModule,
-  retain_guard_conversions: Bool
+  retain_guard_conversions: Bool,
+  typed_numeric_guards: Bool
 ): CheckedModuleBodies {
   mut functions: [BoundFunctionBody] = []
   mut initial_facts = domain_initial_flow(signatures)
@@ -2777,7 +2814,7 @@ pure check_module_bodies_mode(
               diagnostic_start: Nat = diagnostics.len()
               context: BodyContext = BodyContext(
                 graph, modules, signatures, owner, type_parameters, initial_facts, retain_guard_conversions,
-                Some(signature.slots[parameters.len()].type), 0
+                Some(signature.slots[parameters.len()].type), 0, typed_numeric_guards
               )
               mut locals: Map[Str, BodyLocal] = map()
               mut bound_parameters: [BodyLocal] = []
@@ -4877,7 +4914,7 @@ pure bind_body_match(
     mut checked: BodyResult = bind_body_expression_expected(
       if looping && index == 1 {
         BodyContext(context.graph, context.modules, context.signatures, context.owner, context.parameters,
-          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1)
+          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1, context.typed_numeric_guards)
       } else { context },
       arm.body,
       span,

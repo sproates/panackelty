@@ -260,7 +260,7 @@ pure module_local_functions(graph: ModuleBindingGraph, modules: [LoadedModule],
     for function in body_functions_with_anonymous(functions) {
       identity = function.signature.binding.identity
       if function.status != BodyInvalid() && function.signature.effect == Some(SignatureOrdinary()) && !known.has(identity) {
-        context = BodyContext(graph, modules, signatures, identity, function.signature.parameters, map(), false, None(), 0)
+        context = BodyContext(graph, modules, signatures, identity, function.signature.parameters, map(), false, None(), 0, false)
         summary = module_local_body(context, function.body, known, retain)
         if summary.safe && summary.local {
           if retain { reasons = reasons.put(identity, summary.dependencies) }
@@ -535,7 +535,7 @@ pub pure check_module_effects(
         function.signature.binding.identity,
         function.signature.parameters,
         map(),
-        false, None(), 0
+        false, None(), 0, false
       )
       context: ModuleEffectContext = ModuleEffectContext(
         body_context,
@@ -729,7 +729,7 @@ pub pure check_function_effect_facts(
     changed = false
     for function in functions {
       if function.status != BodyInvalid() && function.effect == Some(SignatureOrdinary()) && !known.has(function.identity) {
-        context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0)
+        context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0, false)
         mut safe = true
         mut local = false
         for call in function.local_calls {
@@ -751,7 +751,7 @@ pub pure check_function_effect_facts(
     valid = function.status != BodyInvalid()
     function_types = function_types.put(function.identity.name, valid && function.status == BodyIdentityChecked())
     if valid {
-      context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0)
+      context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0, false)
       checking = ModuleEffectContext(context, function.identity.name, function.owner_file,
         module_effect_mode(function.effect), known, map())
       for check in function.checks {
@@ -876,7 +876,7 @@ pub pure check_state_payload_facts(graph: ModuleBindingGraph, modules: [LoadedMo
   }
   mut diagnostics: [Diagnostic] = []
   for function in functions {
-    context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0)
+    context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0, false)
     for call in function.state_calls {
       if required.has(call.target) {
         for index in required.get(call.target) {

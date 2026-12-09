@@ -1,3 +1,6 @@
+import project/src/compiler/module_bodies::{check_module_bodies, check_module_bodies_explained}
+import project/src/compiler/module_signatures::{ModuleSignature, check_module_signatures}
+import project/src/compiler/body_model::{BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred}
 import project/tests/runner/typed_module_inputs::{compile_package_fixture}
 import project/src/compiler/loader::{load_project_sources, loaded_package_binding_graph}
 import project/src/compiler/project_frontend::{namespace_gate_diagnostic}
@@ -19,7 +22,7 @@ pure hex(data: Bytes): Str {
 main(): Void {
   args = host.arguments()
   if args.len() != 1 && args.len() != 2 { return host.exit(2) }
-  if args.len() == 2 && (args[0] == "--project" || args[0] == "--package-project") {
+  if args.len() == 2 && (args[0] == "--project" || args[0] == "--package-project" || args[0] == "--ordinary-check") {
     source = load_project_sources(args[1])
     for diagnostic in source.loaded.diagnostics {
       if !namespace_gate_diagnostic(diagnostic) { print(diagnostic.message); return host.exit(3) }
@@ -27,6 +30,30 @@ main(): Void {
     context = source.context
     graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
       context.package_confined, context.package_root_identity, context.dependencies)
+    if args[0] == "--ordinary-check" {
+      mut signatures: [ModuleSignature] = []
+      for module in source.loaded.modules {
+        checked = check_module_signatures(graph, source.loaded.modules, module)
+        for diagnostic in checked.diagnostics { print(diagnostic.message); return host.exit(3) }
+        signatures = signatures.concat(checked.declarations)
+      }
+      for module in source.loaded.modules {
+        if module.bindings.identity == context.entry {
+          for explained in [false, true] {
+            checked = if explained { check_module_bodies_explained(graph, source.loaded.modules, signatures, module, true) }
+              else { check_module_bodies(graph, source.loaded.modules, signatures, module) }
+            print(if explained { "explained:" } else { "ordinary:" })
+            for diagnostic in checked.diagnostics { print("diagnostic: " + diagnostic.message) }
+            for function in checked.functions {
+              print(function.signature.binding.identity.name + ": " +
+                if function.status == BodyIdentityChecked() { "checked" }
+                else if function.status == BodyDeferred() { "deferred" } else { "invalid" })
+            }
+          }
+        }
+      }
+      return host.exit(0)
+    }
     compiled = if args[0] == "--package-project" { compile_package_fixture(graph, source.loaded.modules, context.entry) }
       else { compile_checked_typed_modules(graph, source.loaded.modules, context.entry) }
     bytes <- compiled or problem { print(problem); return host.exit(4) }

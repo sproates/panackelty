@@ -438,6 +438,47 @@ schemas are not transferable, even in empty collections or unused variants.
 The typed writer rejects mutable payload widening without changing raw-v9 State
 compatibility or equality semantics.
 
+Guard schema tag 7 refers to a non-generic guarded declaration and has no type
+arguments. The declaration has no record fields and cannot also be referenced
+as an ordinary nominal type or enum. This development profile supports Nat and
+Int guards formed from candidate-to-integer-literal comparisons, parentheses,
+`&&`, `||` and `!`. Other guarded bases and arithmetic predicates remain outside
+the profile and reject explicitly.
+
+The schema section may end with a `GRD1` extension: four ASCII bytes, a u32
+guard count and a u32 predicate-node count, followed by the descriptors and nodes.
+Each descriptor contains four u32 values: declaration index, base type-expression
+index, node start and node count. Descriptors are ordered by declaration index
+and partition the node table. A guard has 1–64 nodes, with at most 4096 nodes
+overall. Its last node is the root; all nodes must be reachable from it.
+The base expression is a closed Nat or Int core type.
+The existing 256 KiB schema-section limit also applies. Decoder literal scratch
+storage is bounded separately from the 64 KiB declaration-name budget.
+
+Each node contains a u8 tag, u32 left and right indexes, and a u16-length UTF-8
+literal. Comparison tags 0–5 mean `<`, `<=`, `>`, `>=`, `==` and `!=`; both
+indexes are zero. Their literals are canonical signed decimal integers, with at
+most 256 digits excluding the optional minus sign. Leading zeros, plus signs,
+negative zero and whitespace reject. Tags 6 and 7 mean AND and OR; tag 8 means
+NOT. Boolean nodes have empty literals and refer only to earlier nodes within
+their guard; NOT uses only the left index and has a zero right index. Partial,
+unknown or trailing extension data rejects. Older v10 schemas without guards
+need no extension.
+
+Guard metadata and parsed constants belong to the retained schema owner and its
+budget. Predicate evaluation uses bounded work without executing callbacks.
+Guarded values retain their ordinary scalar representation. Checked admission,
+conversion, return, State and snapshot boundaries recheck the predicate against
+the value. Source compilation still requires the existing proof for implicit
+conversions; these runtime checks do not replace it. Explicit `validate` retains
+its canonical `ValidationError` result and ordered conjunct diagnostics.
+The typed checker explicitly retains proven numeric constructors, branch results
+and array elements. Ordinary v9 identity checking keeps its existing path.
+Generic constructor inference and whole-container guard widening retain their
+existing identity-checking limits. For example, construct `Small(8)` before
+passing it to `Some`; an inferred conversion of `Some(8)` to `Option[Small]`
+is not admitted by this profile.
+
 Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
 type-expression index. It consumes one value and produces one converted value.
 Both expressions resolve in the caller's hidden environment. Verification rejects
@@ -455,8 +496,10 @@ supported schema. The structural-only native predicate remains structural-only.
 Widening creates new records, recursively converting stored nominal fields and
 sharing unchanged scalar values. Original aliases retain their identities. Nat
 representation remains unchanged, preserving equality and numeric key hashing.
-Conversions do not adopt untyped lookalikes, cross universes, narrow Int to Nat,
-or support guards or mutable State payload widening. Same-enum widening converts the selected
+Conversions do not adopt untyped nominal lookalikes, cross universes, narrow Int
+to Nat, or support mutable State payload widening. Supported scalar guard
+conversions recheck the target predicate and preserve the underlying value.
+Same-enum widening converts the selected
 variant's payloads recursively and retains its variant name; empty variants still
 retain their full generic identity. Records and variants share the header quota.
 
@@ -686,7 +729,7 @@ The ordinary compiler's naming behaviour is unchanged.
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify guards or native callback bridges beyond State updates. Worker binding and
+does not yet certify broader guards or native callback bridges beyond State updates. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
 and execution semantics; a v9 artifact cannot contain opcodes 24 through 33.

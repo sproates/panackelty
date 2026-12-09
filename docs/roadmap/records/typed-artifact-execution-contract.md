@@ -82,8 +82,20 @@ operations enforce its payload contract even when reached through native code.
 State-bearing schemas remain excluded from snapshots, including empty containers
 and unused variants. Immutable read results may widen; cells and aliases may not.
 The typed writer rejects hidden State widening through nominal fields and joins
-without changing ordinary v9 compatibility. Guards and broader native callback
-bridges remain outside this checkpoint.
+without changing ordinary v9 compatibility. Broader native callback bridges remain
+outside this checkpoint.
+
+The typed profile now admits bounded Nat/Int guards made from literal comparisons
+and Boolean combinations. Schema tag 7 and the optional GRD1 metadata extension
+retain declaration identity and predicates independently of Program lifetime.
+Guarded values keep their ordinary scalar representation. Runtime boundaries
+recheck the predicate, including conversions, returns, State and snapshots;
+source conversions still require the checker's proof. Explicit validate retains
+canonical structured errors and written-conjunct order. Arithmetic predicates and
+other guarded bases remain unsupported in this profile. Existing generic-constructor
+inference and whole-container guard widening limits remain explicit; callers can
+construct guarded values before placing them in generic containers. Default
+emission and ordinary identity checking stay on their v9 path.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and

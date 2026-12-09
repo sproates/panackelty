@@ -1,5 +1,17 @@
 # Specification coverage
 
+Typed numeric guard coverage combines `typed_guards.cjs` source fixtures with
+independent `typed_guard_contracts.cjs` saved-artifact vectors and the native
+`guard-contracts` harness. The bounded Nat/Int profile covers literal comparisons,
+Boolean combinations, transparent scalar conversion, structured validation,
+generic/container use and State. Independent vectors cover every comparison
+boundary, signed values, maximum literal/node sizes, multiple guard-table offsets,
+literal storage beyond the name budget and malformed metadata. Native checks
+cover shared work limits, exact owner quotas, failed State commits, snapshot
+rejection and metadata retained beyond the Program. Allocation-failure sweeps
+exercise owner construction, callbacks, State and snapshots. Broader guard forms
+remain outside this development profile; default v9 semantics are unchanged.
+
 Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
 asynchronous library APIs, generic captured aliases, immutable read widening and
 updates. Rejection fixtures cover direct, nominal, collection, branch and recursive

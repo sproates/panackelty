@@ -30,7 +30,10 @@ enum {
     VM_SCHEMA_MAX_NAME = 1024,
     VM_SCHEMA_MAX_TEXT = 65536,
     VM_SCHEMA_MAX_COMPARE_WORK = 65536,
-    VM_SCHEMA_MAX_VALUE_WORK = 65536
+    VM_SCHEMA_MAX_VALUE_WORK = 65536,
+    VM_SCHEMA_MAX_GUARD_NODES = 4096,
+    VM_SCHEMA_MAX_GUARD_RULE = 64,
+    VM_SCHEMA_MAX_GUARD_DIGITS = 256
 };
 
 #define VM_SCHEMA_CLOSED UINT32_MAX
@@ -46,7 +49,7 @@ typedef enum {
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
 typedef enum {
-    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE
+    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE, SCHEMA_GUARD
 } VMSchemaTypeKind;
 
 typedef enum { SCHEMA_ARRAY, SCHEMA_MAP, SCHEMA_SET } VMSchemaCollection;
@@ -141,6 +144,18 @@ typedef struct {
     size_t payload_count;
 } VMSchemaVariants;
 
+/* Declarative scalar refinements: node references are local predecessors; the
+ * final node is the root. Comparison literals are canonical signed decimal.
+ * Guard declarations have zero fields and a closed Nat/Int base expression. */
+typedef enum { GUARD_LT, GUARD_LE, GUARD_GT, GUARD_GE, GUARD_EQ, GUARD_NE,
+               GUARD_AND, GUARD_OR, GUARD_NOT } VMSchemaGuardOp;
+typedef struct { uint32_t declaration, base, node_start, node_count; } VMSchemaGuard;
+typedef struct { VMSchemaGuardOp op; uint32_t left, right; const char *literal; } VMSchemaGuardNode;
+typedef struct {
+    const VMSchemaGuard *guards; size_t guard_count;
+    const VMSchemaGuardNode *nodes; size_t node_count;
+} VMSchemaGuards;
+
 /* One fixed-size budget controller, retained by every live schema owner.
  * used counts the exact requested owner allocation sizes, including all names,
  * arrays and alignment padding. The controller includes one reusable heap
@@ -168,6 +183,10 @@ VMSchemaOwner *vm_schema_owner_create_with_functions(VMSchemaBudget *budget,
  * field and variant names share the aggregate text limit and one owner charge. */
 VMSchemaOwner *vm_schema_owner_create_full(VMSchemaBudget *budget, const VMSchemaInput *input,
     const VMSchemaFunctions *functions, const VMSchemaVariants *variants, VMSchemaStatus *status);
+VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSchemaInput *input,
+    const VMSchemaFunctions *functions, const VMSchemaVariants *variants,
+    const VMSchemaGuards *guards, VMSchemaStatus *status);
+const VMSchemaGuard *vm_schema_guard(const VMSchemaOwner *owner, uint32_t declaration);
 bool vm_schema_owner_retain(VMSchemaOwner *owner);
 void vm_schema_owner_release(VMSchemaOwner *owner);
 size_t vm_schema_owner_charge(const VMSchemaOwner *owner);

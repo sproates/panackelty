@@ -98,6 +98,26 @@ static char *schema_text(Reader *r, char *arena, size_t capacity, size_t *used,
     return name;
 }
 
+/* Predicate literals have their own bounded scratch arena. Declaration names
+ * retain their independent aggregate text quota. The schema section still has
+ * its existing byte ceiling, including this optional extension. */
+static char *guard_literal(Reader *r, char *arena, size_t capacity, size_t *used,
+                           VMSchemaStatus *status)
+{
+    uint16_t length; const uint8_t *bytes;
+    if (!u16(r, &length)) return NULL;
+    if (length > VM_SCHEMA_MAX_GUARD_DIGITS + 1) {
+        *status = SCHEMA_LIMIT; fail(r, "guard literal exceeds limit"); return NULL;
+    }
+    if (!take(r, length, &bytes)) return NULL;
+    if ((size_t)length + 1 > capacity - *used || memchr(bytes, 0, length)) {
+        fail(r, "invalid guard literal"); return NULL;
+    }
+    char *literal = arena + *used;
+    memcpy(literal, bytes, length); literal[length] = 0; *used += (size_t)length + 1;
+    return literal;
+}
+
 static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     const VMSchemaFunctions *functions, const VMSchemaVariants *variants,
     VMSchemaBudget *budget, VMSchemaOwner **out)
@@ -118,6 +138,9 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     size_t minimum = (size_t)records * 21 + (size_t)types * 17 +
                      (size_t)arguments * 4 + (size_t)fields * 6 + (size_t)binders * 4;
     if (minimum > r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaGuard *guard = NULL; VMSchemaGuardNode *node = NULL;
+    char *literal_arena = NULL; size_t literal_capacity = 0, literal_used = 0;
+    uint32_t guard_count = 0, node_count = 0;
     VMSchemaRecord *record = records ? calloc(records, sizeof(*record)) : NULL;
     VMSchemaType *type = types ? calloc(types, sizeof(*type)) : NULL;
     uint32_t *argument = arguments ? calloc(arguments, sizeof(*argument)) : NULL;
@@ -152,7 +175,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     for (size_t i = 0; i < types && !r.error; i++) {
         uint8_t kind;
         if (!u8(&r, &kind)) break;
-        if (kind > SCHEMA_STATE) { fail(&r, "unknown schema type"); break; }
+        if (kind > SCHEMA_GUARD) { fail(&r, "unknown schema type"); break; }
         type[i].kind = (VMSchemaTypeKind)kind;
         if (!u32(&r, &type[i].target) || !u32(&r, &type[i].binder) ||
             !u32(&r, &type[i].argument_start) || !u32(&r, &type[i].argument_count)) break;
@@ -163,11 +186,38 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
         if (r.error || !u32(&r, &field[i].type)) break;
     }
     for (size_t i = 0; i < binders && !r.error; i++) u32(&r, &binder[i]);
+    if (!r.error && r.at != r.len) {
+        const uint8_t *magic = NULL;
+        if (!take(&r, 4, &magic) || memcmp(magic, "GRD1", 4) ||
+            !u32(&r, &guard_count) || !u32(&r, &node_count)) goto cleanup;
+        if (guard_count > VM_SCHEMA_MAX_DECLARATIONS || node_count > VM_SCHEMA_MAX_GUARD_NODES) {
+            status = SCHEMA_LIMIT; goto cleanup;
+        }
+        if ((size_t)guard_count * 16 + (size_t)node_count * 11 > r.len - r.at) goto cleanup;
+        guard = guard_count ? calloc(guard_count, sizeof(*guard)) : NULL;
+        node = node_count ? calloc(node_count, sizeof(*node)) : NULL;
+        literal_capacity = (size_t)node_count * (VM_SCHEMA_MAX_GUARD_DIGITS + 2);
+        if (literal_capacity > r.len - r.at) literal_capacity = r.len - r.at;
+        literal_arena = node_count ? malloc(literal_capacity) : NULL;
+        if ((node_count && !literal_arena) || (guard_count && !guard) || (node_count && !node)) { status = SCHEMA_NO_MEMORY; goto cleanup; }
+        for (size_t i = 0; i < guard_count && !r.error; i++) {
+            u32(&r, &guard[i].declaration); u32(&r, &guard[i].base);
+            u32(&r, &guard[i].node_start); u32(&r, &guard[i].node_count);
+        }
+        for (size_t i = 0; i < node_count && !r.error; i++) {
+            uint8_t op;
+            if (!u8(&r, &op) || !u32(&r, &node[i].left) || !u32(&r, &node[i].right)) break;
+            node[i].op = (VMSchemaGuardOp)op;
+            node[i].literal = guard_literal(&r, literal_arena, literal_capacity, &literal_used, &status);
+        }
+    }
     if (r.error || r.at != r.len) goto cleanup;
     VMSchemaInput input = {record, records, type, types, argument, arguments,
                             field, fields, binder, binders};
-    *out = vm_schema_owner_create_full(budget, &input, functions, variants, &status);
+    VMSchemaGuards guards = {guard, guard_count, node, node_count};
+    *out = vm_schema_owner_create_guarded(budget, &input, functions, variants, &guards, &status);
 cleanup:
+    free(guard); free(node); free(literal_arena);
     free(record);
     free(type);
     free(argument);

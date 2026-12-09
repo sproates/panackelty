@@ -10,6 +10,7 @@
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
 #include "typed_state_fixture.h"
+#include "typed_guard_fixture.h"
 #include "builtins.h"
 #include "snapshot.h"
 #include "worker_queue.h"
@@ -1091,8 +1092,120 @@ static void state_contracts(void)
     puts("typed State: invariant payloads, native rejection, waiting/retry, cancellation, quotas and escaped lifetime passed");
 }
 
+static void guard_metadata_limits(void)
+{
+    enum { GROUPS = VM_SCHEMA_MAX_GUARD_NODES / VM_SCHEMA_MAX_GUARD_RULE };
+    VMSchemaGuard *guards = calloc(GROUPS, sizeof(*guards));
+    VMSchemaGuardNode *nodes = calloc(VM_SCHEMA_MAX_GUARD_NODES, sizeof(*nodes));
+    VMSchemaRecord *records = calloc(GROUPS, sizeof(*records));
+    char names[GROUPS][16]; uint32_t binders[GROUPS];
+    assert(guards && nodes && records);
+    for (size_t i = 0; i < GROUPS; i++) {
+        snprintf(names[i], sizeof(names[i]), "Guard%zu", i); binders[i] = 0;
+        records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "limits", names[i], (uint32_t)i, 0, 0};
+        guards[i] = (VMSchemaGuard){(uint32_t)i, 0, (uint32_t)(i * VM_SCHEMA_MAX_GUARD_RULE), VM_SCHEMA_MAX_GUARD_RULE};
+        for (size_t j = 0; j < VM_SCHEMA_MAX_GUARD_RULE; j++)
+            nodes[i * VM_SCHEMA_MAX_GUARD_RULE + j] = j ?
+                (VMSchemaGuardNode){GUARD_NOT, (uint32_t)(j - 1), 0, ""} :
+                (VMSchemaGuardNode){GUARD_GE, 0, 0, "0"};
+    }
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}};
+    VMSchemaInput input = {records, GROUPS, types, 2, NULL, 0, NULL, 0, binders, GROUPS};
+    VMSchemaGuards predicates = {guards, GROUPS, nodes, VM_SCHEMA_MAX_GUARD_NODES};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &predicates, &status);
+    assert(owner && status == SCHEMA_OK);
+    VMSchemaHandle *handle = NULL;
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+    Value *zero = value_size(0); bool matches = true; size_t work = 0;
+    assert(zero && vm_schema_runtime_check_work(handle, zero, &matches, &work) == SCHEMA_OK && !matches);
+    assert(work == VM_SCHEMA_MAX_GUARD_RULE + 1);
+    release(zero); vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    predicates.node_count++;
+    assert(!vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &predicates, &status) && status == SCHEMA_LIMIT);
+    predicates.node_count--; guards[0].node_count++;
+    assert(!vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &predicates, &status) && status == SCHEMA_LIMIT);
+    vm_schema_budget_release(budget); free(guards); free(nodes); free(records);
+}
+
+static void guard_contracts(void)
+{
+    TypedGuardFixture f; assert(typed_guard_fixture_init(&f));
+    VM vm = {.program = &f.program};
+    Value *seven = execute(&vm, &f.functions[0], NULL), *zero = value_size(0), *out = NULL;
+    assert(seven && zero && seven->kind == V_NAT && !seven->schema_type);
+    bool matches = false;
+    assert(vm_schema_runtime_check(f.range, seven, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.range, zero, &matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_runtime_check(f.other, seven, &matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_runtime_check(f.other, zero, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_convert(f.nat, f.range, seven, &out) == SCHEMA_OK && out == seven); release(out); out = NULL;
+    assert(vm_schema_convert(f.range, f.integer, seven, &out) == SCHEMA_OK && out == seven); release(out); out = NULL;
+    assert(vm_schema_convert(f.nat, f.range, zero, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_convert(f.range, f.other, seven, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_record_create(f.box, &zero, 1, &out) == SCHEMA_INVALID && !out);
+    Value *record = NULL;
+    assert(vm_schema_record_create(f.box, &seven, 1, &record) == SCHEMA_OK);
+    Value *items[] = {seven, seven}, *array = value_sequence(V_ARRAY, items, 2); assert(array);
+    size_t work = 0, scalar_work = 0;
+    assert(vm_schema_runtime_check_work(f.range, seven, &matches, &scalar_work) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check_work(f.array, array, &matches, &work) == SCHEMA_OK && matches && work > scalar_work * 2);
+    work = VM_SCHEMA_MAX_VALUE_WORK - 2;
+    assert(vm_schema_runtime_check_work(f.range, seven, &matches, &work) == SCHEMA_LIMIT && !matches);
+    /* A huge scalar's limb work is bounded before the comparison reads limbs. */
+    Value huge = {.kind = V_NAT}; huge.as.integer.len = VM_SCHEMA_MAX_VALUE_WORK;
+    work = 0;
+    assert(vm_schema_runtime_check_work(f.range, &huge, &matches, &work) == SCHEMA_LIMIT && !matches);
+    Value *bad_array = value_sequence(V_ARRAY, &zero, 1); assert(bad_array);
+    assert(vm_schema_runtime_check(f.array, bad_array, &matches) == SCHEMA_OK && !matches);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(65536, 16, 128); assert(snapshots);
+    assert(vm_schema_snapshot_eligible(f.range));
+    assert(vm_snapshot_create(snapshots, f.range, zero, &out) == SNAPSHOT_INVALID && !out);
+    assert(vm_snapshot_create(snapshots, f.array, bad_array, &out) == SNAPSHOT_INVALID && !out);
+    assert(vm_snapshot_create(snapshots, f.range, seven, &out) == SNAPSHOT_OK && value_equal(seven, out) == VALUE_EQUAL);
+    release(out); out = NULL;
+    assert(vm_snapshot_create(snapshots, f.box, record, &out) == SNAPSHOT_OK);
+    release(out); out = NULL; assert(!vm_snapshot_budget_used(snapshots)); vm_snapshot_budget_release(snapshots);
+    /* Runtime arguments and returns cannot rely on the writer's static proof. */
+    assert(!execute(&vm, &f.functions[1], &zero) && vm.error); vm.error = NULL;
+    Instruction original = f.main[0]; f.main[0] = (Instruction){.op = OP_CONST};
+    assert(!execute(&vm, &f.functions[0], NULL) && vm.error); vm.error = NULL; f.main[0] = original;
+    Value *cell = NULL, *callback = NULL;
+    assert(vm_schema_state_create(f.state, zero, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_state_create(f.state, seven, &cell) == SCHEMA_OK);
+    assert(vm_schema_callable_create(f.callback, 1, "transform", &callback) == SCHEMA_OK);
+    StateReservation held = {0}; StateStatus state_status;
+    assert(state_reserve(cell, &held) == STATE_OK && state_commit(&held, zero) == STATE_INVALID && held.cell == cell);
+    state_abort(&held); out = state_read(cell, &state_status); assert(out == seven); release(out); out = NULL;
+    f.transform[0] = (Instruction){.op = OP_CONST};
+    Value *args[] = {cell, callback}; const char *error = NULL;
+    VMExecution *e = vm_execution_create_async(&vm, &f.functions[2], args, NULL, NULL, &error);
+    assert(e && vm_execution_advance(e, 3) == VM_YIELDED && cell->as.state.reservation);
+    assert(vm_execution_advance(e, 100) == VM_TRAPPED && vm.error && vm_execution_destroy(e));
+    out = state_read(cell, &state_status); assert(out == seven && !cell->as.state.reservation); release(out); out = NULL;
+    release(callback); release(array); release(bad_array); release(record);
+    size_t owner_charge = vm_schema_owner_charge(f.program.schema_owner);
+    VMSchemaHandle *escaped = f.range; assert(vm_schema_handle_retain(escaped));
+    vm_schema_budget_close(f.budget); typed_guard_fixture_destroy(&f);
+    assert(vm_schema_runtime_check(escaped, seven, &matches) == SCHEMA_OK && matches);
+    out = state_read(cell, &state_status); assert(out == seven); release(out);
+    release(cell); release(seven); release(zero); vm_schema_handle_release(escaped);
+    /* An exact owner budget admits all copied constants and descriptors; one
+     * byte less rejects before publishing any owner or retaining charges. */
+    assert(!typed_guard_fixture_init_limit(&f, owner_charge - 1));
+    assert(!f.program.schema_owner && !vm_schema_budget_used(f.budget)); typed_guard_fixture_destroy(&f);
+    assert(!typed_guard_fixture_init_limit(&f, owner_charge));
+    assert(f.program.schema_owner && vm_schema_budget_used(f.budget) == owner_charge); typed_guard_fixture_destroy(&f);
+    guard_metadata_limits();
+    puts("typed guards: transparent values, native/frame/State/snapshot rejection, work/quota limits and escaped metadata passed");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "guard-contracts")) { guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "state-contracts")) { state_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "closure-contracts")) { closure_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "callable-contracts")) { callable_contracts(); return 0; }

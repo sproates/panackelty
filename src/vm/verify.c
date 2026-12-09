@@ -226,6 +226,15 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     if (!from || !to) return false;
     /* A parameter-dependent relation is checked after frame substitution. */
     if (from->kind == SCHEMA_PARAMETER || to->kind == SCHEMA_PARAMETER) return true;
+    if (from->kind == SCHEMA_GUARD || to->kind == SCHEMA_GUARD) {
+        if (invariant) return from->kind == to->kind && from->target == to->target;
+        const VMSchemaGuard *a = from->kind == SCHEMA_GUARD ? vm_schema_guard(owner, from->target) : NULL;
+        const VMSchemaGuard *b = to->kind == SCHEMA_GUARD ? vm_schema_guard(owner, to->target) : NULL;
+        const VMSchemaType *left = a ? vm_schema_type(owner, a->base) : from;
+        const VMSchemaType *right = b ? vm_schema_type(owner, b->base) : to;
+        return left && right && left->kind == SCHEMA_CORE && right->kind == SCHEMA_CORE &&
+            (left->target == right->target || (left->target == SCHEMA_NAT && right->target == SCHEMA_INT));
+    }
     if (from->kind != to->kind) return false;
     if (from->kind == SCHEMA_CORE)
         return from->target == to->target || (!invariant && from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
@@ -287,7 +296,8 @@ static bool verify_typed_profile(const Program *p, const char **error)
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
         if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION ||
-            type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE) continue;
+            type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE ||
+            type->kind == SCHEMA_GUARD) continue;
         if (type->kind != SCHEMA_NOMINAL) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {

@@ -15,8 +15,20 @@ a typed queue with the exact payload schema. The stamped endpoint retains budget
 metadata independently of the service; that metadata proves type identity, not
 live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
 in snapshots, and current byte source operations reject stamped endpoints before
-registration. The executable typed profile still rejects endpoint descriptors;
-compiler emission, async verification and checked Result completions remain pending.
+registration. The native v10 profile now permits endpoint descriptors and direct
+worker send/receive awaits. Each await must match the enclosing function’s declared
+canonical Result type: Result[Unit,Str] for sends and Result[T,Str] for receives,
+with T exactly matching the endpoint payload. Arbitrary typed await expression
+placement and compiler emission remain pending.
+
+Typed admission copies or rejects the payload synchronously before suspension.
+The pending operation does not retain the original input. Live invocation and
+grants are checked after reconciling cancellation across all groups. Completion
+constructs a checked canonical Result, retaining the received snapshot without
+copying it again. Cancellation releases the retained result contract, including
+when a wake is already queued. Native tests cover malformed completion values,
+closed and quota-limited queues, cancellation, and allocation failure at each
+admission/completion allocation site.
 No new source spelling or public generic channel is introduced by this checkpoint.
 
 Native owners can now dispatch a live typed received lease into an unstarted
@@ -30,7 +42,7 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Source endpoints and typed language completions remain pending.
+sink acknowledgement. Source endpoint emission and general typed await contracts remain pending.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and
@@ -62,8 +74,9 @@ until the final snapshot reference is released. Schema metadata retains its own
 existing budget; nominal header quotas and snapshot quotas overlap conservatively.
 The snapshot primitive does not reserve queue slots itself. Native fixed-schema
 queues now check a free message slot before copying and publish without further
-allocation. Typed async completion, endpoint binding, composite source sends,
-broader typed eligibility and final acceptance remain outstanding.
+allocation. Native endpoint binding and typed async completion are implemented.
+Composite source sends, broader typed eligibility and final acceptance remain
+outstanding.
 
 Native tests cover the full data-kind whitelist, exact charges, aliases, malformed
 layouts, mixed-schema aliases, copy-phase work exhaustion and 56 allocation-failure

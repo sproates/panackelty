@@ -32,6 +32,8 @@ struct VMTasks {
     size_t registered, released;
     bool pumping;
     uint64_t worker_owner;
+    VMWorkerAdmission worker_admission;
+    void *worker_context;
 };
 
 /* This experiment, including session creation, belongs to one owning thread.
@@ -92,11 +94,23 @@ static bool register_worker(void *context, VMWorkerOperation operation, Value *e
         *error = "VM trap: worker service is unavailable";
         return false;
     }
-    if (!register_request(context, input, error)) {
+    bool typed = endpoint->schema_type != NULL;
+    if (typed && !task->owner->worker_admission) {
+        *error = "VM trap: typed worker admission unavailable";
+        return false;
+    }
+    if (!register_request(context, typed ? NULL : input, error)) {
         return false;
     }
     task->endpoint = retain(endpoint);
     task->worker_operation = operation;
+    if (typed && !task->owner->worker_admission(task->owner->worker_context,
+        (VMOperationId){{task->owner->identity, task->slot}, task->generation},
+        operation, endpoint, input)) {
+        release_request(task);
+        *error = "VM trap: typed worker admission failed";
+        return false;
+    }
     return true;
 }
 
@@ -550,5 +564,20 @@ bool vm_tasks_worker_owner(VMTasks *tasks, uint64_t owner, bool enable)
         return false;
     }
     tasks->worker_owner = enable ? owner : 0;
+    if (!enable) {
+        tasks->worker_admission = NULL;
+        tasks->worker_context = NULL;
+    }
+    return true;
+}
+
+bool vm_tasks_worker_admission(VMTasks *tasks, uint64_t owner,
+                               VMWorkerAdmission admission, void *context)
+{
+    if (!tasks || !owner || tasks->pumping || tasks->worker_owner != owner || !admission ||
+        (tasks->worker_admission &&
+         (tasks->worker_admission != admission || tasks->worker_context != context))) return false;
+    tasks->worker_admission = admission;
+    tasks->worker_context = context;
     return true;
 }

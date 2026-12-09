@@ -279,13 +279,13 @@ static bool verify_typed_profile(const Program *p, const char **error)
     for (size_t i = 0;; i++) {
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
-        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION) continue;
+        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION || type->kind == SCHEMA_ENDPOINT) continue;
         if (type->kind != SCHEMA_NOMINAL) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {
         const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
         uint32_t arity;
-        if (!contract || contract->function != i || p->functions[i].is_async ||
+        if (!contract || contract->function != i ||
             !vm_schema_binder(p->schema_owner, contract->binder, &arity) ||
             (!strcmp(p->functions[i].name, "main") && arity)) goto invalid;
         for (size_t j = 0; j < p->functions[i].ins_count; j++) {
@@ -321,6 +321,9 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_UNARY: if (in->code > 1) goto invalid; break;
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
+            case OP_AWAIT_CALL:
+                if (!in->name || (strcmp(in->name, "worker_send_async") && strcmp(in->name, "worker_receive_async"))) goto invalid;
+                break; /* Common verification checks async effects and native arity. */
             case OP_TYPED_CALL:
             case OP_CALL: {
                 if (!in->name) goto invalid;

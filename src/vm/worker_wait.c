@@ -7,7 +7,7 @@ typedef struct {
     VMWorkerWaitOutcome outcome;
     VMQueueTicket ticket;
     Value *result;
-    bool used, done, read, prepared;
+    bool used, done, read, prepared, typed;
     VMWorkerOperation source;
 } Wait;
 
@@ -89,6 +89,22 @@ bool vm_worker_waits_source(VMWorkerWaits *waits, VMOperationId operation, VMWor
     if (send) {
         record->outcome.message = record->ticket;
     }
+    return true;
+}
+
+bool vm_worker_waits_source_value(VMWorkerWaits *waits, VMOperationId operation,
+                                 VMWorkerQueue *queue, bool send, const Value *value)
+{
+    if (!vm_worker_queue_is_typed(queue) || (send && !value)) return false;
+    Wait *record = reserve_kind(waits, operation, queue,
+        send ? TASK_WAIT_WORKER_SEND : TASK_WAIT_WORKER_RECEIVE);
+    if (!record) return false;
+    record->typed = true;
+    record->source = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
+    record->outcome.receive = !send;
+    record->outcome.status = send ? vm_worker_queue_send_value(queue, value, &record->ticket)
+                                  : vm_worker_queue_receive(queue, &record->ticket);
+    if (send) record->outcome.message = record->ticket;
     return true;
 }
 
@@ -190,6 +206,11 @@ static void prepare_read(Wait *record)
         Value *payload = value_unit();
         record->result = named_value(V_VARIANT, "Ok", NULL, &payload, 1);
         release(payload);
+        return;
+    } else if (success && record->typed) {
+        Value *payload = NULL;
+        if (vm_worker_queue_value(record->outcome.queue, record->outcome.message, &payload))
+            record->result = named_value(V_VARIANT, "Ok", NULL, &payload, 1);
         return;
     } else if (success) {
         if (!vm_worker_queue_data(record->outcome.queue, record->outcome.message, &bytes,

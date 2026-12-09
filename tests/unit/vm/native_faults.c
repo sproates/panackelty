@@ -1,3 +1,4 @@
+#include "typed_worker_fixture.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -2023,6 +2024,58 @@ static void typed_worker_allocations(bool generic)
     printf("typed handler allocation failures: %zu checked\n", sites);
 }
 
+static void typed_async_allocations(void)
+{
+    size_t sites = 0, baseline = fault_live();
+    for (size_t failure = 0; failure <= sites; failure++) {
+        fault_reset(0);
+        TypedWorkerFixture f; assert(typed_worker_fixture_init(&f));
+        VM vm = {.program = &f.program}; const char *error = NULL;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error); assert(group);
+        VMWorkerQueueLimits limits = {1, 1, 1, 4096};
+        VMWorkerQueueSchema schema = {f.payload, 16, 128};
+        VMWorkerService *service = vm_worker_service_create_configured(&group, 1, 2, &limits, &schema, 1);
+        assert(service);
+        uint8_t grants[] = {VM_SERVICE_SEND | VM_SERVICE_RECEIVE};
+        VMServiceInvocation token[2]; Value *endpoint[2]; VMTaskId task[2];
+        Value *text = value_data(V_STR, (const uint8_t *)"typed", 5);
+        Value *data = value_sequence(V_ARRAY, &text, 1); assert(text && data);
+        for (size_t n = 0; n < 2; n++) {
+            assert(vm_worker_service_prepare(service, 0, grants, 1, &token[n]));
+            endpoint[n] = vm_worker_service_endpoint_typed(service, token[n], 0, f.endpoint);
+            Value *args[] = {endpoint[n], data};
+            task[n] = vm_worker_group_add(group, &f.functions[n ? 1 : 2], args, UINT64_MAX, &error);
+            assert(task[n].slot && vm_worker_service_bind(service, token[n], task[n]));
+            assert(vm_worker_group_expect_completion(group, task[n]));
+            release(endpoint[n]);
+        }
+        release(data); release(text);
+        assert(vm_worker_group_start(group));
+        fault_reset(failure);
+        for (size_t turn = 0; turn < 6; turn++) {
+            assert(vm_worker_group_pump(group, 0, 100));
+            vm_worker_service_source_poll(service);
+        }
+        if (!failure) { sites = fault_attempts(); assert(vm_worker_group_done(group) && !vm_worker_group_failed(group)); }
+        else assert(fault_triggered());
+        fault_reset(0);
+        vm_worker_group_stop(group); vm_worker_service_source_poll(service);
+        VMServiceOutcome outcome;
+        while (vm_worker_service_next(service, &outcome)) {
+            if (outcome.receive && outcome.message.id)
+                assert(vm_worker_service_release(service, 0, outcome.message));
+        }
+        assert(vm_worker_service_abort(service, 0));
+        VMQueueTicket discarded;
+        while (vm_worker_service_discarded(service, 0, &discarded))
+            assert(vm_worker_service_release(service, 0, discarded));
+        assert(vm_worker_service_destroy(service));
+        vm_worker_group_destroy(group); typed_worker_fixture_destroy(&f);
+        assert(fault_live() == baseline);
+    }
+    printf("typed async admission/completion failures: %zu checked\n", sites);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
@@ -2202,6 +2255,7 @@ int main(int argc, char **argv)
         check_artifact(argv[1], argv[2]);
         return 0;
     }
+    typed_async_allocations();
     sweep("TCP request and completion", tcp_allocations);
     cpu_resource_faults();
     sweep("HTTP transport ownership", http_allocations);

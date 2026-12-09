@@ -2098,7 +2098,7 @@ static void typed_collection_values(void) {
 }
 
 
-static void endpoint_profile_stays_closed(void)
+static void endpoint_profile_async_boundary(void)
 {
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_BOOL, VM_SCHEMA_CLOSED, 0, 0},
         {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 0, 1}};
@@ -2121,6 +2121,9 @@ static void endpoint_profile_stays_closed(void)
     owner = vm_schema_owner_create_with_functions(budget, &input, &contracts, &status);
     assert(owner);
     program.schema_owner = owner;
+    assert(verify(&program, &error) && program.verified_typed);
+    /* Other async native operations remain outside this profile. */
+    code[0] = (Instruction){.op = OP_AWAIT_CALL, .name = "async_fake_read", .arity = 1};
     assert(!verify(&program, &error) && !program.verified_typed);
     assert(error && !strcmp(error, "unsupported typed execution profile"));
     vm_schema_owner_release(owner);
@@ -2199,7 +2202,7 @@ void schema_contracts(void) {
   scalar_value_contracts();
   record_member_schemas();
   collection_schemas();
-  endpoint_profile_stays_closed();
+  endpoint_profile_async_boundary();
   endpoint_descriptors();
   collection_schema_bytes_and_depth();
   schema_captured_frame_admission();

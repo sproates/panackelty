@@ -6,8 +6,11 @@ a typed queue with the exact payload schema. The stamped endpoint retains budget
 metadata independently of the service; that metadata proves type identity, not
 live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
 in snapshots, and current byte source operations reject stamped endpoints before
-registration. The executable typed profile still rejects endpoint descriptors;
-compiler emission, async verification and checked Result completions remain pending.
+registration. Native v10 execution now accepts typed worker send/receive awaits
+with checked canonical Result completions. Admission copies or rejects the input
+before suspension, and pending operations retain no original send input. The await
+uses the enclosing function’s declared Result[Unit,Str] or Result[T,Str] contract;
+arbitrary typed await placement and compiler emission remain pending.
 No new source spelling or public generic channel is introduced by this checkpoint.
 
 Native owners can now dispatch a live typed received lease into an unstarted
@@ -21,10 +24,9 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Source endpoints and typed language completions remain pending. The next boundary
-requires coordinated endpoint type metadata, async verifier/emitter support and
-checked Result completions; the existing byte-only endpoint must not be widened
-without those contracts.
+sink acknowledgement. Source endpoint emission and general typed await contracts remain pending.
+The native completion boundary is implemented; the existing byte-only source API
+must not be widened before the compiler emits matching contracts.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and
@@ -56,8 +58,9 @@ until the final snapshot reference is released. Schema metadata retains its own
 existing budget; nominal header quotas and snapshot quotas overlap conservatively.
 The snapshot primitive does not reserve queue slots itself. Native fixed-schema
 queues now check a free message slot before copying and publish without further
-allocation. Typed async completion, endpoint binding, composite source sends,
-broader typed eligibility and final acceptance remain outstanding.
+allocation. Native endpoint binding and typed async completion are implemented.
+Composite source sends, broader typed eligibility and final acceptance remain
+outstanding.
 
 Review and recheck found no remaining implementation issues after shared-work
 accounting and copy-phase limit regressions were added. Focused snapshot and typed

@@ -17,6 +17,7 @@ typedef struct {
 } SourceWait;
 
 static uint64_t last_service;
+static bool source_admit(void *, VMOperationId, VMWorkerOperation, Value *, Value *);
 
 struct VMWorkerService {
     VMWorkerWaits **waits;
@@ -544,6 +545,8 @@ bool vm_worker_service_prepare(VMWorkerService *service, size_t group, const uin
         if (!vm_worker_group_source_owner(service->groups[group], service->identity, true)) {
             return false;
         }
+        if (!vm_worker_group_source_admission(service->groups[group], service->identity,
+                                               source_admit, service)) return false;
         service->source_groups[group] = true;
         invocation->generation = ++service->generation;
         invocation->task = (VMTaskId){0};
@@ -598,6 +601,64 @@ Value *vm_worker_service_endpoint_typed(VMWorkerService *service, VMServiceInvoc
     return value;
 }
 
+static bool source_payload_matches(VMWorkerService *service, size_t queue, const Value *endpoint)
+{
+    if (!endpoint->schema_type) return !vm_worker_queue_is_typed(service->queues[queue]);
+    if (vm_schema_handle_kind(endpoint->schema_type) != SCHEMA_ENDPOINT) return false;
+    bool equal = false;
+    return vm_schema_handle_equal(vm_worker_queue_type(service->queues[queue]),
+        vm_schema_handle_argument(endpoint->schema_type, 0), &equal) == SCHEMA_OK && equal;
+}
+
+static void source_transfer(VMWorkerService *service, size_t group, SourceWait *wait,
+                            VMOperationId operation, VMWorkerOperation kind,
+                            Value *endpoint, Value *input)
+{
+    bool send = kind == VM_WORKER_SEND;
+    *wait = (SourceWait){.operation = operation,
+                         .kind = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE};
+    VMServiceInvocation token = {endpoint->as.worker_endpoint.service,
+                                 endpoint->as.worker_endpoint.generation};
+    Invocation *invocation = lookup_invocation(service, token);
+    size_t queue = endpoint->as.worker_endpoint.queue;
+    if (!invocation || invocation->group != group ||
+        !same_task(invocation->task, operation.task) || !valid_queue(service, queue) ||
+        !source_payload_matches(service, queue, endpoint)) {
+        wait->rejection = service->rejections[0];
+    } else if (!(invocation->grants[queue] &
+                 (send ? VM_SERVICE_SEND : VM_SERVICE_RECEIVE))) {
+        wait->rejection = service->rejections[1];
+    } else if (!(endpoint->schema_type
+        ? vm_worker_waits_source_value(service->waits[group], operation, service->queues[queue], send, input)
+        : vm_worker_waits_source(service->waits[group], operation, service->queues[queue], send,
+            send ? input->as.bytes.data : NULL, send ? input->as.bytes.length : 0))) {
+        wait->rejection = service->rejections[2];
+    } else {
+        service->outstanding++;
+    }
+}
+
+static bool source_admit(void *context, VMOperationId operation, VMWorkerOperation kind,
+                          Value *endpoint, Value *input)
+{
+    VMWorkerService *service = context;
+    vm_worker_service_poll(service); /* Reconcile all groups before admission. */
+    size_t index = 0;
+    for (size_t group = 0; group < service->group_count; group++) {
+        VMWorkerGroup *workers = service->groups[group];
+        size_t capacity = vm_worker_group_capacity(workers);
+        for (size_t i = 0; service->source_groups[group] && i < capacity; i++) {
+            if (same_task(vm_worker_group_at(workers, i), operation.task)) {
+                source_transfer(service, group, &service->source_waits[index + i],
+                                operation, kind, endpoint, input);
+                return true;
+            }
+        }
+        index += capacity;
+    }
+    return false;
+}
+
 void vm_worker_service_source_poll(VMWorkerService *service)
 {
     if (!service) {
@@ -627,27 +688,9 @@ void vm_worker_service_source_poll(VMWorkerService *service)
                 if (kind != TASK_WAIT_WORKER_SEND && kind != TASK_WAIT_WORKER_RECEIVE) {
                     continue;
                 }
-                bool send = kind == TASK_WAIT_WORKER_SEND;
-                *wait = (SourceWait){.operation = operation,
-                                     .kind = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE};
-                VMServiceInvocation token = {endpoint->as.worker_endpoint.service,
-                                             endpoint->as.worker_endpoint.generation};
-                Invocation *invocation = lookup_invocation(service, token);
-                size_t queue = endpoint->as.worker_endpoint.queue;
-                if (!invocation || invocation->group != group ||
-                    !same_task(invocation->task, task) || !valid_queue(service, queue)) {
-                    wait->rejection = service->rejections[0];
-                } else if (!(invocation->grants[queue] &
-                             (send ? VM_SERVICE_SEND : VM_SERVICE_RECEIVE))) {
-                    wait->rejection = service->rejections[1];
-                } else if (!vm_worker_waits_source(service->waits[group], operation,
-                                                   service->queues[queue], send,
-                                                   send ? input->as.bytes.data : NULL,
-                                                   send ? input->as.bytes.length : 0)) {
-                    wait->rejection = service->rejections[2];
-                } else {
-                    service->outstanding++;
-                }
+                source_transfer(service, group, wait, operation,
+                    kind == TASK_WAIT_WORKER_SEND ? VM_WORKER_SEND : VM_WORKER_RECEIVE,
+                    endpoint, input);
             }
         }
         index += capacity;

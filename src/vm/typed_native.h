@@ -10,4 +10,8 @@ bool typed_native_result_schema(const VMSchemaOwner *owner, int operation, uint3
 bool typed_native_find_result(const VMSchemaOwner *owner, int operation, uint32_t *expression);
 VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t expression,
                                   const Value *native, Value **out);
+/* Native worker completion wrappers require canonical Result contracts.
+ * Live endpoint authority is checked separately by the owning service. */
+bool typed_worker_result_contract(VMSchemaHandle *result, VMSchemaHandle *endpoint, bool send);
+VMSchemaStatus typed_worker_result(VMSchemaHandle *result, const Value *native, Value **out);
 #endif

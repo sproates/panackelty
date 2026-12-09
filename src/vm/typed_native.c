@@ -111,3 +111,35 @@ VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t
     vm_schema_handle_release(type);
     return status;
 }
+
+static bool worker_result_type(VMSchemaHandle *type)
+{
+    static const char *const names[] = {"Ok", "Error"};
+    if (!type || vm_schema_handle_kind(type) != SCHEMA_NOMINAL || vm_schema_handle_arity(type) != 2 ||
+        !enum_contract(vm_schema_handle_owner(type), vm_schema_handle_target(type), "Result", 2,
+                       names, 2, false, true)) return false;
+    VMSchemaHandle *failure = vm_schema_handle_argument(type, 1);
+    return vm_schema_handle_kind(failure) == SCHEMA_CORE && vm_schema_handle_target(failure) == SCHEMA_STR;
+}
+
+bool typed_worker_result_contract(VMSchemaHandle *result, VMSchemaHandle *endpoint, bool send)
+{
+    if (!worker_result_type(result) || vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT ||
+        vm_schema_handle_owner(result) != vm_schema_handle_owner(endpoint)) return false;
+    VMSchemaHandle *success = vm_schema_handle_argument(result, 0);
+    if (send) return vm_schema_handle_kind(success) == SCHEMA_CORE && vm_schema_handle_target(success) == SCHEMA_UNIT;
+    bool equal = false;
+    return vm_schema_handle_equal(success, vm_schema_handle_argument(endpoint, 0), &equal) == SCHEMA_OK && equal;
+}
+
+VMSchemaStatus typed_worker_result(VMSchemaHandle *type, const Value *native, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!worker_result_type(type)) return SCHEMA_INVALID;
+    size_t variant;
+    if (raw_variant(native, "Ok", 1)) variant = 0;
+    else if (raw_variant(native, "Error", 1)) variant = 1;
+    else return SCHEMA_INVALID;
+    return vm_schema_variant_create(type, variant, native->as.named.values, 1, out);
+}

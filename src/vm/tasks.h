@@ -89,6 +89,10 @@ bool vm_tasks_worker_request(const VMTasks *, VMTaskId, VMOperationId *, Value *
 bool vm_tasks_complete_worker(VMTasks *, VMOperationId, VMWorkerOperation, Value *);
 /* One native source adapter per task session. Nonzero owners cannot replace
  * another live owner. Clear only the matching owner's grant on teardown. */
+/* Called synchronously during registration with borrowed input, before suspension.
+ * The owner must decide admission without retaining the original input. */
+typedef bool (*VMWorkerAdmission)(void *, VMOperationId, VMWorkerOperation, Value *, Value *);
+bool vm_tasks_worker_admission(VMTasks *, uint64_t, VMWorkerAdmission, void *);
 bool vm_tasks_worker_owner(VMTasks *, uint64_t, bool);
 VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation);
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error);

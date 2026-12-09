@@ -339,3 +339,9 @@ bool vm_worker_group_complete_worker(VMWorkerGroup *group, VMOperationId operati
 {
     return group && vm_tasks_complete_worker(group->tasks, operation, kind, result);
 }
+
+bool vm_worker_group_source_admission(VMWorkerGroup *group, uint64_t owner,
+                                      VMWorkerAdmission admission, void *context)
+{
+    return group && vm_tasks_worker_admission(group->tasks, owner, admission, context);
+}

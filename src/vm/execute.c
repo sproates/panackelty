@@ -77,6 +77,7 @@ struct VMExecution {
     VMServiceWait print_wait, read_wait;
     bool waiting_read, fake_fail, network_enabled, server_read_enabled;
     VMWorkerOperation worker_operation;
+    VMSchemaHandle *worker_result;
     VMWorkerWait worker_wait;
     void *worker_context;
     VMTcpExchange *tcp;
@@ -405,6 +406,8 @@ static void coverage_complete_pending(VMExecution *execution)
 
 static void frames_clear(VMExecution *execution)
 {
+    vm_schema_handle_release(execution->worker_result);
+    execution->worker_result = NULL;
     state_abort(&execution->state_reservation);
     release(execution->state_waiting);
     release(execution->state_transform);
@@ -935,17 +938,25 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (entry->dispatch == BUILTIN_WORKER_SEND || entry->dispatch == BUILTIN_WORKER_RECEIVE) {
         bool send = entry->dispatch == BUILTIN_WORKER_SEND;
         VMWorkerOperation operation = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
-        if (arguments[0]->kind != V_WORKER_ENDPOINT || arguments[0]->schema_type ||
-            (send && arguments[1]->kind != V_BYTES)) {
+        bool typed = vm->program && vm->program->verified_typed;
+        VMSchemaHandle *result_type = typed && execution->frame_count
+            ? vm_schema_call_result(execution->frames[execution->frame_count - 1].schema_call) : NULL;
+        if (arguments[0]->kind != V_WORKER_ENDPOINT ||
+            (typed ? !typed_worker_result_contract(result_type, arguments[0]->schema_type, send)
+                   : arguments[0]->schema_type || (send && arguments[1]->kind != V_BYTES))) {
             vm->error = "VM trap: invalid worker operation arguments";
         } else if (!execution->worker_wait) {
             vm->error = "VM trap: worker service is unavailable";
+        } else if (typed && !vm_schema_handle_retain(result_type)) {
+            vm->error = "VM trap: typed worker result reference limit";
         } else if (execution->worker_wait(execution->worker_context, operation, arguments[0],
                                           send ? arguments[1] : NULL, &vm->error)) {
+            execution->worker_result = typed ? result_type : NULL;
             execution->worker_operation = operation;
             execution->status = VM_WAITING;
-        } else if (!vm->error) {
-            vm->error = "VM trap: worker registration failed";
+        } else {
+            if (typed) vm_schema_handle_release(result_type);
+            if (!vm->error) vm->error = "VM trap: worker registration failed";
         }
         return NULL;
     }
@@ -2025,9 +2036,13 @@ bool vm_execution_complete_worker(VMExecution *execution, VMWorkerOperation oper
         return false;
     }
     execution->worker_operation = VM_WORKER_NONE;
-    bool valid = result && result->kind == V_VARIANT && result->as.named.count == 1 &&
-                 result->as.named.values[0];
-    if (valid) {
+    Value *checked = NULL;
+    bool typed = execution->worker_result != NULL;
+    VMSchemaStatus checked_status = typed && result
+        ? typed_worker_result(execution->worker_result, result, &checked) : SCHEMA_INVALID;
+    bool valid = typed ? checked_status == SCHEMA_OK :
+        result && result->kind == V_VARIANT && result->as.named.count == 1 && result->as.named.values[0];
+    if (valid && !typed) {
         Value *payload = result->as.named.values[0];
         valid = (!strcmp(result->as.named.name, "Error") && payload->kind == V_STR) ||
                 (!strcmp(result->as.named.name, "Ok") &&
@@ -2035,10 +2050,13 @@ bool vm_execution_complete_worker(VMExecution *execution, VMWorkerOperation oper
     }
     if (!valid) {
         execution->vm->error =
-            result ? "VM trap: invalid worker completion type" : "native VM out of memory";
-    } else if (!stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
+            !result || (typed && checked_status == SCHEMA_NO_MEMORY) ? "native VM out of memory" : "VM trap: invalid worker completion type";
+    } else if (!stack_push(&execution->frames[execution->frame_count - 1], retain(typed ? checked : result))) {
         execution->vm->error = "native VM out of memory";
     }
+    release(checked);
+    vm_schema_handle_release(execution->worker_result);
+    execution->worker_result = NULL;
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
     if (execution->vm->error) {
         vm_coverage_terminal(execution->vm->coverage, 2);

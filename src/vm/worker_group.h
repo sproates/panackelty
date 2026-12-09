@@ -68,6 +68,7 @@ size_t vm_worker_group_capacity(const VMWorkerGroup *);
 VMTaskId vm_worker_group_at(const VMWorkerGroup *, size_t);
 bool vm_worker_group_request(const VMWorkerGroup *, VMTaskId, VMOperationId *, Value **, Value **);
 bool vm_worker_group_complete_worker(VMWorkerGroup *, VMOperationId, VMWorkerOperation, Value *);
+bool vm_worker_group_source_admission(VMWorkerGroup *, uint64_t, VMWorkerAdmission, void *);
 bool vm_worker_group_source_owner(VMWorkerGroup *, uint64_t, bool);
 
 #endif

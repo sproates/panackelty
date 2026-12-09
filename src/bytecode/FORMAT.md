@@ -419,7 +419,8 @@ typed-transport performance acceptance; this checkpoint claims correctness, not 
 completed performance assessment.
 
 The native profile supports generic record, collection and core contracts, non-async
-functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
+functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
+MAKE_RANGE, direct CALL,
 TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
@@ -446,6 +447,16 @@ the enclosing operation. Earlier operands remain owned by the frame and are
 released on return. The checked body's existing type requirements still apply;
 for example, an all-returning match subject has no enum type and is rejected by
 the body checker before lowering.
+
+Unary negation/not, arithmetic, comparisons, equality and range construction use
+the existing VM operators and retain their numeric and equality semantics. Boolean
+AND/OR lower to conditional jumps, so a skipped operand cannot assign or return.
+The checked body must still provide compatible operator operand types, including
+a Bool type for Boolean operands. Local reassignment uses retained assignment
+evidence and converts the value to the declared local contract before STORE.
+This rebinds a local; it does not mutate a stored record or change mutable
+container conversion rules. The writer retains checker evidence for this purpose;
+ordinary compiler output remains unchanged.
 
 The standalone writer includes the canonical Option/Result declaration shapes under
 the toolchain `core.panack` identity. SignatureCore Option/Result applications become

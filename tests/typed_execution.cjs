@@ -117,10 +117,14 @@ try {
   const legacy = Buffer.concat([Buffer.from('PANACKBC\0'), Buffer.from([0,9,0,1,0,4]),
     Buffer.from('main'), Buffer.from([0,0,0,0,0,1,24,0,0,0,0,255,255])]);
   rejectBytes(legacy, /unknown bytecode opcode/);
+  fs.writeFileSync(input, source.replace('Message("hello")', 'Message("hel" + "lo")'));
+  fs.writeFileSync(artifact, Buffer.from(run('./panack-vm', ['run', writer, input]).trim(), 'hex'));
+  fs.unlinkSync(input);
+  run('./panack-vm', ['run', artifact]);
+  assert.match(run(probe, [artifact]), /typed saved execution:/);
   for (const invalid of [
     source.replace('Message("hello")', 'Message(1)'),
     source.replace('pure make(): Message', 'pure make[T](): Message'),
-    source.replace('Message("hello")', 'Message("hello" + "world")'),
     source.replace('pure main(): Envelope { pass(Envelope(make())) }', 'main(): Void {}'),
   ]) {
     fs.writeFileSync(input, invalid);

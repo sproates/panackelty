@@ -240,7 +240,25 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error) && program.verified_typed);
     if (argc == 3) {
-        if (!strcmp(argv[2], "answer")) {
+        if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators")) {
+            if (!strcmp(argv[2], "operators")) {
+                size_t unary = 0, binary = 0;
+                for (size_t f = 0; f < program.count; f++) {
+                    for (size_t i = 0; i < program.functions[f].ins_count; i++) {
+                        uint8_t op = program.functions[f].ins[i].op;
+                        if (op != OP_UNARY && op != OP_BINARY) continue;
+                        if (op == OP_UNARY) unary++; else binary++;
+                        Program bad = {0}; const char *failure = NULL;
+                        assert(decode(bytes, (size_t)size, &bad, &failure));
+                        bad.functions[f].ins[i].code = op == OP_UNARY ? 2 : 13;
+                        assert(!verify(&bad, &failure));
+                        assert(failure && !strcmp(failure, "unsupported typed execution profile"));
+                        free_program(&bad);
+                    }
+                }
+                // Includes both kinds in the branch that the fixture never executes.
+                assert(unary >= 2 && binary >= 3);
+            }
             VM vm = {.program = &program};
             Value *root = execute(&vm, program_function(&program, "main"), NULL), *one = value_size(1);
             assert(root && !vm.error && root->kind == V_RECORD && root->as.named.count == 1 && one);

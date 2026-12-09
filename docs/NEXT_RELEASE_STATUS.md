@@ -87,8 +87,18 @@ output and uses the existing VM conditional opcode; final performance acceptance
 remains part of the coordinated batch. Independent review and focused typed,
 bytecode and native checks pass, including allocation-failure sweeps and sanitizers.
 
+Unary and binary operators now reuse the native arithmetic, comparison, equality
+and range operations. Boolean AND/OR short-circuit, including operands that can
+return or reassign locals. Checked local assignment retains the declared type
+contract and converts before rebinding, including generic and nominal values.
+The writer retains assignment evidence; that adds opt-in checking metadata.
+Instruction work remains bounded, and default v9 output is unchanged. Final
+performance, bootstrap and full acceptance remain pending. Independent review,
+focused typed/native checks and sanitizer allocation sweeps pass. Malformed
+operator tests cover decoder and verifier bounds, including untaken branches.
+
 The restricted profile excludes async/indirect/unapproved native calls, source core
-methods, general imports, loops, assignment, other operators, guarded types, mutable
+methods, general imports, loops, interpolation, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

@@ -47,7 +47,10 @@ pinned core declarations and typed constructors with per-artifact ownership.
 Returning arms and supported propagation lowering check the enclosing function
 result without an unreachable end jump. Conditional branches now preserve checked
 value joins, statement results and early returns; terminal operands stop enclosing
-operations and retain normal frame cleanup. Source core methods, guarded and mutable
+operations and retain normal frame cleanup. Unary/binary operators and ranges
+use existing native semantics; Boolean operators short-circuit. Local assignment
+uses retained checker evidence and conversion before rebinding. Source core
+methods, guarded and mutable
 conversion rules remain unimplemented.
 The profile excludes async, indirect and other builtin calls,
 guards and their conversions. It is one executable subset of the broader

@@ -15,10 +15,10 @@ import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIden
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync,
   check_module_signatures, substitute_signature_type}
-import project/src/compiler/module_bodies::{check_module_bodies}
+import project/src/compiler/module_bodies::{check_module_bodies_explained}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
   BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
-import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction}
+import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
 import project/src/bytecode/codec::{encode_u16, encode_u32, encode_name, encode_instruction}
 import project/src/bytecode/typed_constants::{typed_constant_valid}
 
@@ -354,7 +354,15 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       }
     },
     BodyNode.BodyUnary(operator) => {
-      if operator != "$return" || body.children.len() != 1 { return Error("unsupported typed unary instruction") }
+      if body.children.len() != 1 || (operator != "$return" && operator != "-" && operator != "!") {
+        return Error("unsupported typed unary instruction")
+      }
+      if operator != "$return" {
+        operand <- lower(context, function, table, body.children[0], depth + 1, position)
+        if operand.terminal { return Ok(operand) }
+        if !operand.pushes { return Error("unsupported typed unary operand") }
+        return append_code(operand, instruction(operand.table, encode_instruction(Instruction.UnaryInstruction(operator)), true, false))
+      }
       actual <- body_type(body.children[0])
       expected = function.signature.slots[function.parameters.len()].type;
       part <- lower(context, function, table, body.children[0], depth + 1, position)
@@ -382,7 +390,44 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       }
       append_code(output, instruction(output.table, encode_instruction(Instruction.MakeArrayInstruction(body.children.len())), true, false))
     },
-    BodyNode.BodyBinary(operator) => Error("unsupported typed binary instruction"),
+    BodyNode.BodyBinary(operator) => {
+      if body.children.len() != 2 { return Error("typed binary shape") }
+      if operator != "+" && operator != "-" && operator != "*" && operator != "/" && operator != "%" &&
+        operator != "==" && operator != "!=" && operator != "<" && operator != "<=" && operator != ">" &&
+        operator != ">=" && operator != "&&" && operator != "||" && operator != ".." {
+        return Error("unsupported typed binary instruction")
+      }
+      left <- lower(context, function, table, body.children[0], depth + 1, position)
+      if left.terminal { return Ok(left) }
+      if !left.pushes { return Error("unsupported typed binary operand") }
+      if operator == "&&" || operator == "||" {
+        conjunction = operator == "&&"
+        right_at = position + left.count + (if conjunction { 1 } else { 3 })
+        right <- lower(context, function, left.table, body.children[1], depth + 1, right_at)
+        if !right.pushes && !right.terminal { return Error("unsupported typed Boolean operand") }
+        fallback = instruction(right.table, encode_instruction(ConstInstruction(BoolConstant(!conjunction))), true, false)
+        if conjunction {
+          fallback_at = right_at + right.count + (if right.terminal { 0 } else { 1 })
+          tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(fallback_at)), false, false))
+          evaluated <- append_code(tested, right)
+          skipped <- if right.terminal { Ok(evaluated) } else {
+            append_code(evaluated, instruction(right.table, buffers.empty().push(19).join(encode_u32(fallback_at + 1)), false, false))
+          }
+          return append_code(skipped, fallback)
+        }
+        tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(right_at)), false, false))
+        selected <- append_code(tested, fallback)
+        skipped <- append_code(selected, instruction(right.table, buffers.empty().push(19).join(encode_u32(right_at + right.count)), false, false))
+        joined <- append_code(skipped, right)
+        return Ok(Lowered(joined.table, joined.bytes, joined.count, true, false))
+      }
+      right <- lower(context, function, left.table, body.children[1], depth + 1, position + left.count)
+      joined <- append_code(left, right)
+      if right.terminal { return Ok(joined) }
+      if !right.pushes { return Error("unsupported typed binary operand") }
+      opcode = if operator == ".." { Instruction.MakeRangeInstruction() } else { Instruction.BinaryInstruction(operator) }
+      append_code(joined, instruction(joined.table, encode_instruction(opcode), true, false))
+    },
     BodyNode.BodyIndex() => {
       if body.children.len() != 2 { return Error("unsupported typed index") }
       mut output = empty
@@ -502,7 +547,19 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       if count + 1 > 1000000 || output.length() + 1 > 16777216 { return Error("typed match instruction limit") }
       Ok(Lowered(current, output.push(16), count + 1, !terminal, terminal))
     },
-    BodyNode.BodyAssignment(local, evidence) => Error("unsupported typed assignment"),
+    BodyNode.BodyAssignment(local, evidence) => {
+      if body.children.len() != 1 { return Error("typed assignment shape") }
+      contract <- match evidence { Some(value) => Ok(value), None() => Error("missing typed assignment evidence") }
+      if contract.accepted != Some(true) { return Error("unchecked typed assignment") }
+      expected <- match contract.expected { Some(type) => Ok(type), None() => Error("missing typed assignment contract") }
+      part <- lower(context, function, table, body.children[0], depth + 1, position)
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed assignment value") }
+      actual <- body_type(body.children[0])
+      converted <- convert(context, part, actual, expected)
+      name <- local_name(local)
+      append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
+    },
     BodyNode.BodyWhile() => Error("unsupported typed loop"),
     BodyNode.BodyFor(local) => Error("unsupported typed loop"),
     BodyNode.BodyEmpty() => Error("unsupported typed empty expression")
@@ -558,7 +615,7 @@ pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
   core_signatures = check_module_signatures(graph, modules, core_module)
   if core_signatures.diagnostics.len() != 0 { return Error("typed core registry signatures failed") }
   all_signatures = signatures.declarations.concat(core_signatures.declarations)
-  checked = check_module_bodies(graph, modules, all_signatures, module)
+  checked = check_module_bodies_explained(graph, modules, all_signatures, module, true)
   if checked.diagnostics.len() != 0 { return Error("typed body checking failed: " + checked.diagnostics[0].message) }
   if check_module_effects(graph, modules, all_signatures, checked.functions, false).diagnostics.len() != 0 {
     return Error("typed effect checking failed")

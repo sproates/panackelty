@@ -3088,3 +3088,13 @@ native result checks and allocation-failure sweeps exercise early return with an
 already allocated argument on the stack. Wrong condition, branch and return types
 remain rejected. The existing checker also rejects a match subject whose type is
 only no-completion. These cases run in `tests/typed_core_enums.cjs`.
+
+Typed operator coverage (`tests/typed_operators.cjs`) exercises exact arithmetic,
+unary operators, comparisons, equality, inferred Range passage, all Boolean
+short-circuit outcomes, skipped and evaluated assignments/returns, compound
+assignment and generic local rebinding. Invalid types, immutable assignment and
+shadowing remain rejected. The core-enum fixture also checks nominal assignment
+widening with native schema assertions. Saved execution and allocation-failure
+sweeps cover these cases; retained operator semantics are not redefined. Saved
+mutations test invalid operator codes, jumps and runtime operand types. Native
+mutations after decoding independently test verifier bounds in untaken branches.

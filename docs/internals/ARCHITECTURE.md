@@ -322,7 +322,10 @@ function result and exit directly; mixed and all-returning matches retain correc
 branch destinations. Conditional lowering uses existing conditional jumps,
 converts value branches and discards statement results. Terminal children stop
 operand lowering, leaving earlier stack values to frame cleanup. Empty statement
-blocks emit no code. Canonical Option/Result use minimal declarations pinned to
+blocks emit no code. Operators reuse native arithmetic, equality and range
+instructions; Boolean operators use short-circuit branches. The writer retains
+assignment evidence and converts local rebindings to their declared contracts.
+Canonical Option/Result use minimal declarations pinned to
 the core library and encoded under its toolchain identity, with the same per-artifact
 ownership and limits. Their unqualified constructors and supported propagation
 lowerings use typed variant instructions. Source core methods, guards and mutable

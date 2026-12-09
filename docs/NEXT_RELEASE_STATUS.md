@@ -14,7 +14,7 @@ and remains retained across suspension. Typed named function references now also
 support checked indirect calls and awaits. Captured anonymous functions retain
 their values and checked generic environments through the same call boundary.
 Generic named function references still require a non-generic source wrapper.
-HTTP callback bridges remain pending. The composite native
+Routed HTTP callback support is described below. The composite native
 operations and new typed opcodes reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
@@ -40,8 +40,16 @@ bounded servers, streaming workers, continuous services and worker chunk reads.
 Admission checks exact callback effects and payloads, invariant worker/context
 agreement, and canonical limits, readiness and summary records. Pending operations
 retain their resolved contracts; native completion stamps only the known freshly
-constructed wrappers. Public Duration/TcpError adapters use the same path. HTTP
-callbacks and their opaque host-state contracts remain outside this checkpoint.
+constructed wrappers. Public Duration/TcpError adapters use the same path.
+
+Routed HTTP state, connection and writer operations now use invariant retained
+host contracts and checked native signatures. Registration and listening preserve
+handler/context relationships; request handles retain execution ownership and
+expire with the request. Native completions preserve canonical result identity,
+and route handlers return through checked frames. Public package fixtures use
+the resolved-project/package loader and saved execution after source removal. Effect
+checking spans imported wrappers as in the ordinary loader. Outbound HTTP
+transport/stream bridges and decimal guards remain outside this checkpoint.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
@@ -83,7 +91,7 @@ State-bearing schemas remain excluded from snapshots, including empty containers
 and unused variants. Immutable read results may widen; cells and aliases may not.
 The typed writer rejects hidden State widening through nominal fields and joins
 without changing ordinary v9 compatibility. TCP callback support is described above;
-HTTP bridges remain outside this checkpoint.
+Routed HTTP support is described above.
 
 The typed profile now admits bounded Nat/Int literal-comparison guards, string
 requirements, Array/Map/Set cardinality and direct record-field relationships.

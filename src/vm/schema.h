@@ -51,8 +51,10 @@ typedef enum {
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
 typedef enum {
-    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE, SCHEMA_GUARD
+    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE, SCHEMA_GUARD, SCHEMA_HOST
 } VMSchemaTypeKind;
+
+typedef enum { SCHEMA_HTTP_SERVER, SCHEMA_HTTP_CONNECTION, SCHEMA_HTTP_RESPONSE } VMSchemaHost;
 
 typedef enum { SCHEMA_ARRAY, SCHEMA_MAP, SCHEMA_SET } VMSchemaCollection;
 
@@ -281,6 +283,10 @@ VMSchemaStatus vm_schema_convert(VMSchemaHandle *source, VMSchemaHandle *target,
  * also satisfy the existing immutable-data admission rules. */
 VMSchemaStatus vm_schema_state_create(VMSchemaHandle *, Value *initial, Value **out);
 /* Trusted native owner only. Metadata alone never validates live service authority. */
+/* Allocate a fresh empty opaque shell Value; native HTTP code initializes its
+ * backing state before publication. This never adopts an existing raw value. */
+VMSchemaStatus vm_schema_http_response_type(VMSchemaOwner *owner, VMSchemaHandle **out);
+VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out);
 VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *, uint64_t service,
     uint64_t generation, size_t queue, Value **out);
 /* Value destruction only: drops its charged header and retained type. */

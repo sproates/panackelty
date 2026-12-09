@@ -1,4 +1,6 @@
 #include "typed_tcp_fixture.h"
+#include "typed_http_fixture.h"
+#include "console_write.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
@@ -2410,6 +2412,60 @@ static void typed_tcp_allocations(void)
     typed_tcp_fixture_destroy(&f);
 }
 
+static size_t typed_http_cancel;
+static void typed_http_allocations(void)
+{
+    TypedHttpFixture f;
+    if(!typed_http_fixture_init(&f)){assert(fault_triggered());typed_http_fixture_destroy(&f);return;}
+    VM vm={.program=&f.program};Value *address=NULL,*port=NULL,*state=NULL,*worker=NULL,*handler=NULL,*method=NULL,*path=NULL;
+    VMTcpServer *server=NULL;int peer=-1;bool received=false,reached=false;
+    address=value_data(V_STR,(const uint8_t *)"127.0.0.1",9);if(!address){assert(fault_triggered());goto done;}
+    struct sockaddr_in socket_address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    int reservation=socket(AF_INET,SOCK_STREAM,0);assert(reservation>=0);
+    assert(!bind(reservation,(struct sockaddr *)&socket_address,sizeof(socket_address)));
+    socklen_t length=sizeof(socket_address);assert(!getsockname(reservation,(struct sockaddr *)&socket_address,&length));close(reservation);
+    port=value_size(ntohs(socket_address.sin_port));if(!port){assert(fault_triggered());goto done;}
+    state=typed_http_server(&f,address,port);if(!state){assert(fault_triggered());goto done;}
+    if(vm_schema_callable_create(f.types[HTTP_WORKER],2,"worker",&worker)!=SCHEMA_OK ||
+       vm_schema_callable_create(f.types[HTTP_HANDLER],0,"handler",&handler)!=SCHEMA_OK){assert(fault_triggered());goto done;}
+    method=value_data(V_STR,(const uint8_t *)"GET",3);path=value_data(V_STR,(const uint8_t *)"/",1);
+    if(!method||!path){assert(fault_triggered());goto done;}
+    if(!http_state_register(state->as.http_state,method,path,handler)){assert(fault_triggered());goto done;}
+    server=tcp_server_start_http(&vm,(VMCallable){&f.functions[2],worker},state,false);
+    if(!server){assert(fault_triggered());goto done;}
+    if(tcp_server_error(server)){assert(fault_triggered());goto done;}
+    if(typed_http_cancel==1)goto done;
+    peer=socket(AF_INET,SOCK_STREAM,0);assert(peer>=0);
+    assert(!connect(peer,(struct sockaddr *)&socket_address,sizeof(socket_address)));
+    assert(fcntl(peer,F_SETFL,O_NONBLOCK)==0);
+    assert(write(peer,"GET / HTTP/1.0\r\n\r\n",18)==18);
+    size_t descriptors=fault_descriptors(),listener_charge=vm_schema_budget_used(f.budget);
+    for(size_t turn=0;turn<2000&&!received&&!tcp_server_error(server);turn++){
+        tcp_server_poll(server,0);
+        if(typed_http_cancel==2&&fault_descriptors()>descriptors){reached=true;goto done;}
+        tcp_server_advance(server,1);
+        if(typed_http_cancel==3&&vm_schema_budget_used(f.budget)>listener_charge){reached=true;goto done;}
+        char response[512];ssize_t count=read(peer,response,sizeof(response));
+        if(count>0)received=true;
+        else if(count==0)break;
+        else if(errno==ECONNRESET)break;
+        else assert(errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR);
+    }
+    if(tcp_server_error(server)){assert(fault_triggered());goto done;}
+    assert(received||fault_triggered());
+ done:
+    if(typed_http_cancel>=2&&!fault_triggered())assert(reached);
+    if(peer>=0)close(peer);
+    tcp_server_destroy(server);
+    release(state);release(address);release(port);release(worker);release(handler);release(method);release(path);
+    typed_http_fixture_destroy(&f);
+    /* HTTP error logging uses a detached bounded console write. Quiesce it
+     * before the allocation baseline and next injected allocation schedule. */
+    struct timespec delay={.tv_nsec=1000000};
+    for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&delay,NULL);
+    assert(!console_write_active_count());
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
@@ -2464,6 +2520,8 @@ int main(int argc, char **argv)
     }
     sweep("typed arithmetic guard metadata and allocation-free admission", typed_arithmetic_guard_allocations);
     sweep("typed domain guards, base graphs, widening rollback and Rat snapshots", typed_domain_guard_allocations);
+    for(typed_http_cancel=0;typed_http_cancel<4;typed_http_cancel++)
+        sweep("typed HTTP host construction, retained routes, request ownership and cancellation",typed_http_allocations);
     typed_tcp_ready_failure=false; sweep("typed TCP callback errors and native outcome construction", typed_tcp_allocations);
     typed_tcp_ready_failure=true; sweep("typed TCP readiness failure and native completion", typed_tcp_allocations);
     sweep("typed guard owner, construction, snapshots and State callbacks", typed_guard_allocations);

@@ -109,6 +109,7 @@ typedef enum {
     OP_TYPED_CLOSURE = 32,
     OP_TYPED_STATE_CREATE = 33,
     OP_TYPED_TCP_AWAIT = 34,
+    OP_TYPED_HTTP_CALL = 35,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

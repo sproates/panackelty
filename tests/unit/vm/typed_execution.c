@@ -6,6 +6,8 @@
 #include "vm.h"
 #include "schema.h"
 #include "typed_native.h"
+#include "http_runtime.h"
+#include "typed_http_fixture.h"
 #include "typed_tcp_fixture.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
@@ -1657,8 +1659,130 @@ static void tcp_source_entry(Program *program, bool worker_error)
 }
 #endif
 
+#ifndef __wasi__
+static void http_source_entry(Program *program, bool setup_only)
+{
+    struct VMHttpRuntime runtime={0}; VM vm={.program=program,.http_runtime=&runtime}; const char *error=NULL;
+    Value *port=value_size(typed_tcp_port()); assert(port);
+    VMExecution *execution=vm_execution_create_async(&vm,program_function(program,"entry"),&port,NULL,NULL,&error);
+    assert(execution && vm_execution_enable_tcp(execution) && vm_execution_enable_server(execution));
+    runtime.owner=execution;
+    VMExecutionStatus state=VM_YIELDED; size_t turns=0;
+    bool observed[3]={false,false,false};
+    do {
+        bool active=http_runtime_active(&runtime);
+        bool network=state==VM_WAITING && vm_execution_poll_network(execution,0);
+        observed[0] |= active;
+        observed[1] |= active && state==VM_WAITING && network;
+        observed[2] |= active && state==VM_WAITING && !network;
+        http_runtime_pump(&runtime,1,state==VM_WAITING?1:0);
+        state=vm_execution_advance(execution,1);
+        if(vm.error || runtime.error) fprintf(stderr,"typed HTTP source: %s / %s\n",vm.error?vm.error:"ok",runtime.error?runtime.error:"ok");
+        assert(!runtime.error && !vm.error && ++turns<40000);
+    } while(state==VM_YIELDED || state==VM_WAITING);
+    assert(state==VM_COMPLETED && !http_runtime_active(&runtime));
+    if(setup_only) assert(!observed[0]&&!observed[1]&&!observed[2]);
+    else assert(observed[0]&&observed[1]&&observed[2]);
+    Value *result=vm_execution_result(execution),*expected=value_size(7); assert(expected);
+    assert(result && result->kind==V_RECORD && result->schema_type && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    release(expected); http_runtime_destroy(&runtime); assert(vm_execution_destroy(execution));
+    /* Cover caller cancellation before and during listener ownership; a bounded
+     * prefix avoids replaying all parser instructions for each source fixture. */
+    for(size_t stop=1;stop<=64;stop++) {
+        runtime=(struct VMHttpRuntime){0}; vm.error=NULL;
+        execution=vm_execution_create_async(&vm,program_function(program,"entry"),&port,NULL,NULL,&error);
+        assert(execution && vm_execution_enable_tcp(execution) && vm_execution_enable_server(execution)); runtime.owner=execution;
+        state=vm_execution_advance(execution,stop); assert(state==VM_YIELDED || state==VM_WAITING || state==VM_COMPLETED);
+        if(http_runtime_active(&runtime)) http_runtime_pump(&runtime,1,0);
+        http_runtime_destroy(&runtime); assert(vm_execution_destroy(execution));
+    }
+    for(size_t stage=0;stage<3;stage++) if(observed[stage]) {
+        runtime=(struct VMHttpRuntime){0};vm.error=NULL;
+        execution=vm_execution_create_async(&vm,program_function(program,"entry"),&port,NULL,NULL,&error);
+        assert(execution&&vm_execution_enable_tcp(execution)&&vm_execution_enable_server(execution));runtime.owner=execution;
+        state=VM_YIELDED;bool reached=false;
+        for(size_t step=0;step<40000 && !reached;step++) {
+            bool active=http_runtime_active(&runtime);
+            bool network=state==VM_WAITING&&vm_execution_poll_network(execution,0);
+            reached=active && (stage==0 || (state==VM_WAITING && (stage==1?network:!network)));
+            if(reached)break;
+            http_runtime_pump(&runtime,1,state==VM_WAITING?1:0);
+            state=vm_execution_advance(execution,1);
+            assert(!runtime.error&&!vm.error&&(state==VM_YIELDED||state==VM_WAITING));
+        }
+        assert(reached); /* Listener, live client/read, or pending close/destroy. */
+        http_runtime_destroy(&runtime);assert(vm_execution_destroy(execution));
+    }
+    release(port); puts("typed HTTP source: routed callbacks, host lifecycle, budget-one scheduling and cancellation passed");
+}
+#endif
+
+static void http_contracts(void)
+{
+    TypedHttpFixture f,foreign;assert(typed_http_fixture_init(&f)&&typed_http_fixture_init(&foreign));
+    VM vm={.program=&f.program},other_vm={.program=&foreign.program};const char *error=NULL;
+    Value *address=value_data(V_STR,(const uint8_t *)"127.0.0.1",9),*port=value_size(12345),*handler=NULL;
+    assert(address&&port&&vm_schema_callable_create(f.types[HTTP_HANDLER],0,"handler",&handler)==SCHEMA_OK);
+    Value *server=typed_http_server(&f,address,port);assert(server&&server->key_forbidden);
+    Value *method=value_data(V_STR,(const uint8_t *)"GET",3),*path=value_data(V_STR,(const uint8_t *)"/",1);assert(method&&path);
+    Value *args[]={server,method,path,handler};Value *done=builtin_call(&vm,"http_state_register",args);
+    assert(done&&!vm.error&&server->as.http_state->route_count==1);release(done);
+    args[3]=port;assert(!builtin_call(&vm,"http_state_register",args)&&vm.error);vm.error=NULL;
+    assert(!http_state_register(server->as.http_state,method,path,port)&&server->as.http_state->route_count==1);
+    assert(!builtin_call(&other_vm,"http_state_context",args)&&other_vm.error);
+    Program legacy={0};VM legacy_vm={.program=&legacy};assert(!builtin_call(&legacy_vm,"http_state_context",args)&&legacy_vm.error);
+    Value *raw=value_new(V_HTTP_STATE);assert(raw);raw->as.http_state=http_state_create(address,port,value_unit());assert(raw->as.http_state);
+    args[0]=raw;assert(!builtin_call(&vm,"http_state_context",args)&&vm.error);vm.error=NULL;release(raw);
+    VMExecution *execution=vm_execution_create(&vm,&f.functions[1],NULL,NULL,NULL,&error);assert(execution);
+    vm.execution=execution;
+    Value *connection=NULL,*writer=NULL;
+    assert(vm_schema_host_create(f.types[HTTP_CONNECTION],&connection)==SCHEMA_OK);
+    connection->as.http_connection=calloc(1,sizeof(VMHttpConnection));assert(connection->as.http_connection);
+    assert(vm_schema_host_create(f.types[HTTP_RESPONSE],&writer)==SCHEMA_OK);
+    writer->as.http_writer=http_writer_create();assert(writer->as.http_writer&&http_value_bind(writer)&&http_value_bind(connection));
+    connection->as.http_connection->server=server->as.http_state;
+    connection->as.http_connection->execution=execution;connection->as.http_connection->writer=retain(writer);
+    writer->as.http_writer->execution=execution;
+    args[0]=writer;Value *status=builtin_call(&vm,"http_writer_get_status",args);assert(status&&!vm.error);release(status);
+    vm.execution=NULL;assert(!builtin_call(&vm,"http_writer_get_status",args)&&vm.error);vm.error=NULL;vm.execution=execution;
+    other_vm.error=NULL;
+    assert(!builtin_call(&other_vm,"http_writer_get_status",args)&&other_vm.error);
+    vm.execution=NULL;args[0]=connection;
+    assert(!builtin_call(&vm,"http_body",args)&&vm.error);vm.error=NULL;vm.execution=execution;args[0]=writer;
+    http_connection_end(connection->as.http_connection);
+    assert(!builtin_call(&vm,"http_writer_get_status",args)&&vm.error);vm.error=NULL;
+    args[0]=connection;assert(!builtin_call(&vm,"http_body",args)&&vm.error);vm.error=NULL;
+    vm.execution=NULL;assert(vm_execution_destroy(execution));
+    assert(!vm_schema_snapshot_eligible(f.types[HTTP_SERVER])&&!vm_schema_snapshot_eligible(f.types[HTTP_ARRAY])&&
+           !vm_schema_snapshot_eligible(f.types[HTTP_CHOICE]));
+    Value *empty=value_sequence(V_ARRAY,NULL,0),*none=NULL,*copy=NULL;assert(empty);
+    assert(vm_schema_variant_create(f.types[HTTP_CHOICE],0,NULL,0,&none)==SCHEMA_OK);
+    VMSnapshotBudget *snapshots=vm_snapshot_budget_create(65536,16,128);assert(snapshots);
+    assert(vm_snapshot_create(snapshots,f.types[HTTP_ARRAY],empty,&copy)!=SNAPSHOT_OK&&!copy);
+    assert(vm_snapshot_create(snapshots,f.types[HTTP_CHOICE],none,&copy)!=SNAPSHOT_OK&&!copy);
+    vm_snapshot_budget_release(snapshots);release(empty);release(none);
+    vm_schema_budget_close(f.budget);bool matches=false;
+    assert(vm_schema_runtime_check(f.types[HTTP_SERVER],server,&matches)==SCHEMA_OK&&matches);
+    assert(vm_schema_host_create(f.types[HTTP_RESPONSE],&copy)==SCHEMA_CLOSED&&!copy);
+    release(handler);release(method);release(path);release(port);release(address);release(connection);
+    typed_http_fixture_destroy(&f);typed_http_fixture_destroy(&foreign);
+    /* Both expired writer and retained route/context metadata release safely
+     * after the executable program and explicit owner reference are gone. */
+    release(writer);release(server);
+    assert(typed_http_fixture_init(&f));size_t charge=vm_schema_budget_used(f.budget);typed_http_fixture_destroy(&f);
+    for(size_t spare=sizeof(Value)-1;spare<=sizeof(Value);spare++) {
+        assert(typed_http_fixture_init_limit(&f,charge+spare));
+        VMSchemaStatus result=vm_schema_host_create(f.types[HTTP_RESPONSE],&copy);
+        assert(result==(spare<sizeof(Value)?SCHEMA_LIMIT:SCHEMA_OK));release(copy);copy=NULL;
+        assert(vm_schema_budget_used(f.budget)==charge);typed_http_fixture_destroy(&f);
+    }
+    puts("typed HTTP native ownership, expired aliases, registration, snapshot exclusion, quota and lifetime contracts passed");
+}
+
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "http-contracts")) { http_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "tcp-contracts")) { tcp_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "domain-guard-contracts")) { domain_guard_contracts(); return 0; }
@@ -1800,6 +1924,8 @@ int main(int argc, char **argv)
 #ifndef __wasi__
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-http-source")) { http_source_entry(&program, false); }
         else if (!strcmp(argv[2], "typed-tcp-source")) { tcp_source_entry(&program, false); }
 #endif
         else if (!strcmp(argv[2], "typed-tcp-errors")) { tcp_error_entry(&program, false); }

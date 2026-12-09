@@ -369,7 +369,7 @@ $(BUILD_DIR)/fault/injection.o: tests/unit/vm/fault_injection.c tests/unit/vm/fa
 	@mkdir -p "$(@D)"
 	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -c $< -o $@
 
-$(BUILD_DIR)/fault/test_faults: tests/unit/vm/native_faults.c tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h tests/unit/vm/schema_bytes.h tests/unit/vm/schema_variant_bytes.h
+$(BUILD_DIR)/fault/test_faults: tests/unit/vm/native_faults.c tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h tests/unit/vm/typed_http_fixture.h tests/unit/vm/schema_bytes.h tests/unit/vm/schema_variant_bytes.h
 	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
 
 .PHONY: native-fault-build native-fault
@@ -768,7 +768,7 @@ native-contract-proof: native
 
 # Opt-in typed artifact execution profile; the default compiler remains v9.
 .PHONY: typed-execution-check
-$(BUILD_DIR)/vm/test_typed_execution: tests/unit/vm/typed_execution.c $(VM_LIBRARY_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h
+$(BUILD_DIR)/vm/test_typed_execution: tests/unit/vm/typed_execution.c $(VM_LIBRARY_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h tests/unit/vm/typed_http_fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
 
 typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DIR)/fault/test_faults
@@ -777,6 +777,7 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	node tests/typed_generic_execution.cjs "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_native_await.cjs
 	node tests/typed_tcp_contracts.cjs
+	node tests/typed_http_contracts.cjs
 	node tests/typed_callable_contracts.cjs
 	node tests/typed_closure_contracts.cjs
 	node tests/typed_state_contracts.cjs
@@ -790,6 +791,7 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	"$(BUILD_DIR)/vm/test_typed_execution" domain-guard-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" arithmetic-guard-contracts
 	"$(BUILD_DIR)/vm/test_typed_execution" tcp-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" http-contracts
 	node tests/typed_callables.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_closures.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_collection_callbacks.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
@@ -798,6 +800,7 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	node tests/typed_domain_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_arithmetic_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_tcp.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_http.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_source_generics.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_conversions.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
 	node tests/typed_collections.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"

@@ -79,6 +79,7 @@ struct VMExecution {
     VMWorkerOperation worker_operation;
     VMSchemaHandle *worker_result;
     VMSchemaHandle *tcp_result;
+    int http_result_operation;
     VMWorkerWait worker_wait;
     void *worker_context;
     VMTcpExchange *tcp;
@@ -420,10 +421,13 @@ static void coverage_complete_pending(VMExecution *execution)
     }
 }
 
+static bool tcp_complete_push(VMExecution *execution, Value *result);
+
 static void frames_clear(VMExecution *execution)
 {
     vm_schema_handle_release(execution->tcp_result);
     execution->tcp_result = NULL;
+    execution->http_result_operation = 0;
     vm_schema_handle_release(execution->worker_result);
     execution->worker_result = NULL;
     state_abort(&execution->state_reservation);
@@ -753,6 +757,21 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
                                 bool *called_function, VMSchemaHandle *await_result)
 {
+    if (execution->vm->program->verified_typed && !strcmp(entry->name,"http_state_create")) {
+        Value *value=NULL;
+        VMSchemaStatus status=vm_schema_host_create(await_result,&value);
+        if (status==SCHEMA_OK) {
+            value->as.http_state=http_state_create(arguments[0],arguments[1],arguments[2]);
+            if (!value->as.http_state) status=SCHEMA_NO_MEMORY;
+            else if (!http_value_bind(value)) status=SCHEMA_LIMIT;
+        }
+        if (status!=SCHEMA_OK) {
+            release(value);
+            execution->vm->error=status==SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed HTTP creation";
+            return NULL;
+        }
+        return value;
+    }
     *called_function = false;
     if (entry->dispatch == BUILTIN_STATE_CREATE) {
         if (execution->vm->program && execution->vm->program->verified_typed) {
@@ -805,7 +824,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_HTTP_CLOSE || entry->dispatch == BUILTIN_HTTP_DESTROY) {
         VM *vm = execution->vm;
-        if (arguments[0]->kind != V_HTTP_STATE || !arguments[0]->as.http_state ||
+        if (arguments[0]->kind != V_HTTP_STATE || !arguments[0]->as.http_state || !typed_http_owner(vm,arguments[0]) ||
             !http_runtime_request_close(vm->http_runtime, arguments[0], entry->dispatch == BUILTIN_HTTP_DESTROY)) {
             vm->error = "VM trap: invalid HTTP shutdown handle";
             return NULL;
@@ -1099,8 +1118,9 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
     if (execution->status == VM_WAITING && execution->http_waiting &&
         !execution->http_waiting->as.http_state->resource) {
         Value *result = http_unit_result();
-        if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
-            execution->vm->error = "native VM out of memory";
+        bool pushed = tcp_complete_push(execution, result);
+        release(result);
+        if (!pushed) {
             execution->status = VM_TRAPPED;
             vm_coverage_terminal(execution->vm->coverage, 2);
             frames_clear(execution);
@@ -1584,6 +1604,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             break;
         }
         case OP_TYPED_STATE_CREATE:
+        case OP_TYPED_HTTP_CALL:
         case OP_TYPED_TCP_AWAIT:
         case OP_TYPED_NATIVE_AWAIT:
         case OP_AWAIT_CALL:
@@ -1591,7 +1612,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         case OP_TYPED_CALL:
         case OP_CALL: {
             if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
-                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_STATE_CREATE) &&
+                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE) &&
                 (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
                  vm->program->typed_version != 10)) {
                 vm->error = "VM trap: invalid typed call environment";
@@ -1621,7 +1642,8 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
-            if ((instruction->op == OP_TYPED_TCP_AWAIT && (!built || typed_tcp_native(instruction->name) < 0)) ||
+            if ((instruction->op == OP_TYPED_HTTP_CALL && (!built || typed_http_native(instruction->name) < 0)) ||
+                (instruction->op == OP_TYPED_TCP_AWAIT && (!built || typed_tcp_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_STATE_CREATE && (!built || !typed_state_creator(instruction->name))) ||
                 (instruction->op == OP_TYPED_NATIVE_AWAIT && (!built || !typed_worker_native(instruction->name))) ||
                 ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) && built) || (!built && !called) ||
@@ -1630,20 +1652,21 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                                   builtin_is_async(built), builtin_is_local_state(built),
                                   (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                                    instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
-                                   (instruction->op == OP_TYPED_STATE_CREATE && builtin_is_async(built))))) {
+                                   ((instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HTTP_CALL) && builtin_is_async(built))))) {
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
                 VMSchemaHandle *await_result = NULL;
-                VMSchemaStatus result_status = instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_STATE_CREATE
+                VMSchemaStatus result_status = instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE
                     ? vm_schema_call_resolve(frame->schema_call, instruction->target, &await_result) : SCHEMA_OK;
-                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_TCP_AWAIT) {
+                if (result_status == SCHEMA_OK && (instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL)) {
                     VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
                     if (instruction->count != instruction->arity || !instruction->type_arguments || execution->tcp_result)
                         result_status = SCHEMA_INVALID;
                     for (size_t i = 0; result_status == SCHEMA_OK && i < instruction->arity; i++)
                         result_status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &types[i]);
-                    if (result_status == SCHEMA_OK && !typed_tcp_contract(typed_tcp_native(instruction->name),
-                        types, instruction->arity, await_result)) result_status = SCHEMA_INVALID;
+                    if (result_status == SCHEMA_OK && !(instruction->op == OP_TYPED_HTTP_CALL
+                        ? typed_http_contract(typed_http_native(instruction->name), types, instruction->arity, await_result)
+                        : typed_tcp_contract(typed_tcp_native(instruction->name), types, instruction->arity, await_result))) result_status = SCHEMA_INVALID;
                     size_t work = 0;
                     for (size_t i = 0; result_status == SCHEMA_OK && i < instruction->arity; i++) {
                         bool matches = false;
@@ -1652,7 +1675,10 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     }
                     if (result_status == SCHEMA_OK) {
                         if (!vm_schema_handle_retain(await_result)) result_status = SCHEMA_LIMIT;
-                        else execution->tcp_result = await_result;
+                        else {
+                            execution->tcp_result = await_result;
+                            execution->http_result_operation = instruction->op == OP_TYPED_HTTP_CALL ? typed_http_native(instruction->name) + 1 : 0;
+                        }
                     }
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
@@ -1660,16 +1686,19 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     v = execution_builtin(execution, built, args, &called_function, await_result);
                 else vm->error = result_status == SCHEMA_NO_MEMORY
                     ? "native VM out of memory" : "VM trap: invalid typed native await result";
-                if (instruction->op == OP_TYPED_TCP_AWAIT && execution->status != VM_WAITING) {
+                if ((instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL) && execution->status != VM_WAITING) {
                     if (v && !vm->error) {
                         Value *checked = NULL;
-                        VMSchemaStatus status = typed_tcp_result(execution->tcp_result, v, &checked);
+                        VMSchemaStatus status = execution->http_result_operation
+                            ? typed_http_result(execution->http_result_operation - 1, execution->tcp_result, v, &checked)
+                            : typed_tcp_result(execution->tcp_result, v, &checked);
                         release(v); v = checked;
                         if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
-                            ? "native VM out of memory" : "VM trap: invalid typed TCP result";
+                            ? "native VM out of memory" : "VM trap: invalid typed native result";
                     }
                     vm_schema_handle_release(execution->tcp_result);
                     execution->tcp_result = NULL;
+                    execution->http_result_operation = 0;
                 }
                 vm_schema_handle_release(await_result);
                 int native_result = vm->program->verified_typed ? typed_native_result_id(instruction->name) : -1;
@@ -2198,13 +2227,16 @@ static bool tcp_complete_push(VMExecution *execution, Value *result)
 {
     Value *checked = NULL;
     VMSchemaStatus status = SCHEMA_OK;
-    if (execution->tcp_result) status = typed_tcp_result(execution->tcp_result, result, &checked);
+    if (execution->tcp_result) status = execution->http_result_operation
+        ? typed_http_result(execution->http_result_operation - 1, execution->tcp_result, result, &checked)
+        : typed_tcp_result(execution->tcp_result, result, &checked);
     else checked = retain(result);
     vm_schema_handle_release(execution->tcp_result);
     execution->tcp_result = NULL;
+    execution->http_result_operation = 0;
     if (status != SCHEMA_OK || !checked) {
         execution->vm->error = status == SCHEMA_NO_MEMORY || !result ? "native VM out of memory"
-            : "VM trap: invalid typed TCP completion";
+            : "VM trap: invalid typed native completion";
         release(checked);
         return false;
     }

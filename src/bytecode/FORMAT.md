@@ -406,6 +406,40 @@ callback-owned records. Callback entry and return continue through checked frame
 including captured generic environments. HTTP host-state callbacks remain outside
 this bridge.
 
+Opcode 35 is `TYPED_HTTP_CALL`, with the same name, argument count, argument
+schema indexes and result schema index encoding as opcode 34. It admits the 24
+existing HTTP state, writer, connection, body and lifecycle natives through a
+fixed signature/effect table. `http_state_context` is pure; connection invocation,
+listening, continuation, close and destroy require an async caller. Other entries
+are ordinary operations. The existing pure `http_bytes_slice` stays on its scalar
+helper path. Outbound HTTP transport and stream operations are separate.
+
+The complete signature ties Server[T,H] to its context and registered handler,
+and Connection[R,W] to request, writer and connection-worker contracts. Ordinary
+and contextual listen operations check their distinct handler shapes. Creation
+may retain an unconstrained H; listening requires the exact async callable shape.
+Native `http_connection_continue` returns Result[Bytes,Str]; its source wrapper
+maps successful completion to Unit. Known fresh native Option/Result wrappers
+receive canonical stamps. Invoked route handlers return through checked frames,
+without reinterpreting their already checked results as fresh native values.
+
+Schema tag 8 is an invariant HTTP host contract: target 0 is
+HttpServerState[T,H], target 1 is HttpConnectionState[R,W], and target 2 is
+HttpResponseState with no arguments. Hosts cannot name a binder themselves;
+their arguments follow the existing predecessor, scope and depth rules. Host
+contracts are excluded from structural-only checks and transferable snapshots,
+including when hidden inside empty collections or unused variants. Existing
+capture and collection-key restrictions remain in force.
+
+Only the trusted native creation paths stamp fresh host values. Raw or foreign
+handles cannot acquire authority through matching names or ordinary conversions.
+Shells retain their closed contracts independently of Program lifetime. Connection
+and writer access also checks request execution ownership and expiration; a type
+stamp does not revive an ended request. Registration, invocation and lifecycle
+operations check actual values before mutation. Pending native completions retain
+their result contracts until completion, cancellation or cleanup. V9 behavior is
+unchanged, and v9 artifacts reject opcode 35 and the typed schema sections.
+
 Opcode 31 is `TYPED_FUNCTION`: a function name in the usual u16-length encoding,
 then a u32 callable type-expression index. Callable schema tag 5 uses target 0
 (ordinary), 1 (pure) or 2 (async), with parameter types followed by the result
@@ -640,7 +674,7 @@ The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
 CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_STATE_CREATE, TYPED_CALL, TYPED_AWAIT_CALL,
-TYPED_NATIVE_AWAIT, TYPED_TCP_AWAIT, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
+TYPED_NATIVE_AWAIT, TYPED_TCP_AWAIT, TYPED_HTTP_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
@@ -829,11 +863,12 @@ The ordinary compiler's naming behaviour is unchanged.
 Field and array-element extraction preserve retained typed children. Equality/rendering continue to
 use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
-does not yet certify decimal guard terms or HTTP callback bridges. State updates
-and the TCP callback family use the checked bridges described above. Worker binding and
+does not yet certify decimal guard terms or outbound HTTP transport/stream bridges.
+State updates, TCP callbacks and routed HTTP callbacks use the checked bridges
+described above. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 34.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 35.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

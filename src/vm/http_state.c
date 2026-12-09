@@ -1,4 +1,5 @@
 #include "http_state.h"
+#include "schema.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +45,13 @@ VMHttpState *http_state_create(Value *address, Value *port, Value *context)
 
 bool http_state_register(VMHttpState *state, Value *method, Value *path, Value *handler)
 {
+    if (state->contract) {
+        bool matches = false;
+        if (vm_schema_handle_kind(vm_schema_handle_argument(state->contract,1)) != SCHEMA_CALLABLE ||
+            !handler || handler->kind != V_CLOSURE ||
+            vm_schema_runtime_check(vm_schema_handle_argument(state->contract, 1), handler, &matches) != SCHEMA_OK || !matches)
+            return false;
+    }
     if (!method->as.bytes.length) {
         if (state->fallback) http_state_set_error(state, "duplicate fallback");
         else state->fallback = retain(handler);
@@ -86,6 +94,7 @@ void http_state_free(VMHttpState *state)
         release(state->routes[i].handler);
     }
     free(state->routes);
+    vm_schema_handle_release(state->contract);
     free(state);
 }
 
@@ -104,6 +113,7 @@ void http_writer_free(VMHttpWriter *writer)
     if (!writer) return;
     release(writer->headers);
     release(writer->wire);
+    vm_schema_handle_release(writer->contract);
     free(writer);
 }
 
@@ -120,6 +130,7 @@ void http_connection_end(VMHttpConnection *connection)
     connection->execution = NULL;
     if (connection->writer && connection->writer->as.http_writer) {
         connection->writer->as.http_writer->ended = true;
+        connection->writer->as.http_writer->execution = NULL;
     }
 }
 
@@ -129,5 +140,28 @@ void http_connection_free(VMHttpConnection *connection)
     http_connection_end(connection);
     release(connection->writer);
     free(connection->body);
+    vm_schema_handle_release(connection->contract);
     free(connection);
+}
+
+VMSchemaHandle *http_value_contract(const Value *value)
+{
+    if (!value) return NULL;
+    if (value->kind == V_HTTP_STATE && value->as.http_state) return value->as.http_state->contract;
+    if (value->kind == V_HTTP_CONNECTION && value->as.http_connection) return value->as.http_connection->contract;
+    if (value->kind == V_HTTP_WRITER && value->as.http_writer) return value->as.http_writer->contract;
+    return NULL;
+}
+
+bool http_value_bind(Value *value)
+{
+    if (!value || !value->schema_type || http_value_contract(value) ||
+        vm_schema_handle_kind(value->schema_type) != SCHEMA_HOST) return false;
+    VMSchemaHandle **slot = NULL;
+    if (value->kind == V_HTTP_STATE && value->as.http_state) slot = &value->as.http_state->contract;
+    else if (value->kind == V_HTTP_CONNECTION && value->as.http_connection) slot = &value->as.http_connection->contract;
+    else if (value->kind == V_HTTP_WRITER && value->as.http_writer) slot = &value->as.http_writer->contract;
+    if (!slot || !vm_schema_handle_retain(value->schema_type)) return false;
+    *slot = value->schema_type;
+    return true;
 }

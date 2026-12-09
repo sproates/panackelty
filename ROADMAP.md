@@ -24,8 +24,9 @@ or source proof requirements. Nat/Int arithmetic guards now retain exact fractio
 intermediates, Euclidean remainder and lazy Boolean evaluation under bounded
 scratch and work limits. Typed TCP bridges now connect exchange, bounded and
 streaming workers, service readiness and worker reads with explicit argument and
-result contracts. Decimal guard terms and HTTP callback bridges remain part of
-the compiler work.
+result contracts. Routed HTTP callbacks now use invariant server, connection and
+writer contracts, with checked registration, invocation and lifecycle handling.
+Decimal guard terms and the broader compiler transition remain pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

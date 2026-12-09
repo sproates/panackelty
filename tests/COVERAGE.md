@@ -1,5 +1,26 @@
 # Specification coverage
 
+Typed routed HTTP coverage uses independent `typed_http_contracts.cjs` vectors
+for all 24 host operations, canonical Option/Result wrappers, invariant host
+arguments, caller binders, callback relationships, effects and operand bounds.
+These format checks open no sockets. `typed_http.cjs` loads the real HTTP package
+through resolved manifest identities, then removes source before saved execution.
+Loopback fixtures cover ordinary captured handlers, generic contextual State,
+headers, body reads, fallback, callback errors, setup failures and server aliases
+after close/destroy. An Expect:100-continue request with a truncated body checks
+the native Bytes result and public Unit adapter without invoking the route.
+Source negatives reject recursively widened host arguments and resource capture;
+an unrelated numeric field may still widen beside an unchanged host contract.
+Imported blocking operations remain forbidden in async callers, and HTTP
+mutation remains forbidden in pure callers after cross-module effect checking.
+
+Native HTTP contracts check raw, foreign and legacy ownership rejection,
+expired request aliases, route registration, hidden-host snapshot exclusion,
+quota rollback and metadata lifetime after Program release. Source cancellation
+requires observed listener, pending client and shutdown states. Native allocation
+sweeps cover host creation, accepted requests and checked worker frames; detached
+diagnostic logging must finish before allocation baselines are compared.
+
 Typed TCP bridge coverage uses independent `typed_tcp_contracts.cjs` metadata
 vectors for all five operations, caller-bound generic context and readiness
 contracts. Negative cases cover callback effects, invariant context agreement,

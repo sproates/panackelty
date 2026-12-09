@@ -16,6 +16,13 @@ typedef struct {
     size_t messages, buffered, receivers, bytes;
 } VMWorkerQueueLimits;
 
+/* Optional per-queue configuration. NULL type selects the byte queue and requires
+ * zero snapshot limits. A non-NULL type is retained by the native typed queue. */
+typedef struct {
+    VMSchemaHandle *type;
+    size_t max_nodes, max_work;
+} VMWorkerQueueSchema;
+
 typedef struct {
     size_t group, queue;
     VMOperationId operation;
@@ -65,6 +72,21 @@ bool vm_worker_service_invoke_receive(VMWorkerService *service, VMServiceInvocat
 VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t group_count,
                                           size_t waits_per_group, const VMWorkerQueueLimits *queues,
                                           size_t queue_count);
+/* schemas is NULL for all-byte service, or has exactly queue_count entries.
+ * Typed queues currently expose native Void readiness and borrowed value leases,
+ * not language Result completions. As with native byte sends, error readiness
+ * traps the native waiting task; queue facts remain in owner outcomes. Source
+ * endpoint minting refuses typed queues. */
+VMWorkerService *vm_worker_service_create_configured(VMWorkerGroup *const *, size_t, size_t,
+    const VMWorkerQueueLimits *, const VMWorkerQueueSchema *, size_t);
+bool vm_worker_service_send_value(VMWorkerService *, size_t, size_t, VMOperationId, const Value *);
+bool vm_worker_service_receive_value(VMWorkerService *, size_t, size_t, VMOperationId);
+bool vm_worker_service_invoke_send_value(VMWorkerService *, VMServiceInvocation,
+    VMOperationId, size_t, const Value *);
+bool vm_worker_service_invoke_receive_value(VMWorkerService *, VMServiceInvocation,
+    VMOperationId, size_t);
+/* Borrowed snapshot; retain it or a member before releasing the lease. */
+bool vm_worker_service_value(const VMWorkerService *, size_t, VMQueueTicket, Value **);
 /* Registration reserves one bounded outcome slot; false has no transfer effect.
  * These trusted-owner entry points refuse tasks with an active invocation;
  * use invoke_send/invoke_receive for those. Send binds Void; receive binds Result[Bytes,Str]. Read
@@ -86,8 +108,9 @@ bool vm_worker_service_data(const VMWorkerService *service, size_t queue, VMQueu
 bool vm_worker_service_release(VMWorkerService *service, size_t queue, VMQueueTicket message);
 VMQueueUsage vm_worker_service_usage(const VMWorkerService *service, size_t queue);
 /* Refuses active invocations, waits, unreported outcomes, buffered messages and
- * unreleased leases. End invocations or stop groups, poll/drain outcomes, abort/drain buffered
- * data, release leases, then destroy. No group or pending effect is silently discarded. */
+ * unreleased leases. Escaped typed aliases may outlive a drained service. End
+ * invocations or stop groups, poll/drain outcomes, abort/drain buffered data, release
+ * leases, then destroy. No group or pending effect is silently discarded. */
 bool vm_worker_service_destroy(VMWorkerService *service);
 
 #endif

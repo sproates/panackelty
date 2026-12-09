@@ -17,6 +17,12 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 native service observation (9 December 2026): configured queues reuse the
+existing service and wait records; no per-message wrapper or additional scan is
+introduced. Typed sends incur the already recorded snapshot copy. Native receives
+report readiness and borrow the retained snapshot rather than copy its payload
+again. This does not measure future typed language completion or handler dispatch.
+
 GI#789 native queue observation (9 December 2026): typed admission adds bounded
 snapshot planning/copy to the existing queue lifecycle, with no scheduler change.
 A mode-selected payload union preserves the 40-byte message slot; the queue

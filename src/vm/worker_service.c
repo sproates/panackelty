@@ -38,6 +38,13 @@ VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t g
                                           size_t capacity, const VMWorkerQueueLimits *limits,
                                           size_t queue_count)
 {
+    return vm_worker_service_create_configured(groups, group_count, capacity, limits, NULL, queue_count);
+}
+
+VMWorkerService *vm_worker_service_create_configured(VMWorkerGroup *const *groups, size_t group_count,
+    size_t capacity, const VMWorkerQueueLimits *limits, const VMWorkerQueueSchema *schemas,
+    size_t queue_count)
+{
     if (!groups || !limits || !group_count || !queue_count || !capacity ||
         group_count > SIZE_MAX / sizeof(VMWorkerWaits *) ||
         queue_count > SIZE_MAX / sizeof(VMWorkerQueue *) || capacity > SIZE_MAX / group_count ||
@@ -79,8 +86,12 @@ VMWorkerService *vm_worker_service_create(VMWorkerGroup *const *groups, size_t g
     }
     for (size_t i = 0; i < queue_count; i++) {
         const VMWorkerQueueLimits *limit = &limits[i];
-        service->queues[i] = vm_worker_queue_create(limit->messages, limit->buffered,
-                                                    limit->receivers, limit->bytes);
+        const VMWorkerQueueSchema *schema = schemas ? &schemas[i] : NULL;
+        if (schema && !schema->type && (schema->max_nodes || schema->max_work)) goto fail;
+        service->queues[i] = schema && schema->type
+            ? vm_worker_queue_create_typed(limit->messages, limit->buffered, limit->receivers,
+                limit->bytes, schema->type, schema->max_nodes, schema->max_work)
+            : vm_worker_queue_create(limit->messages, limit->buffered, limit->receivers, limit->bytes);
         if (!service->queues[i]) {
             goto fail;
         }
@@ -351,7 +362,7 @@ bool vm_worker_service_destroy(VMWorkerService *service)
     }
     for (size_t i = 0; i < service->queue_count; i++) {
         VMQueueUsage usage = vm_worker_queue_usage(service->queues[i]);
-        if (usage.messages || usage.receivers || usage.bytes) {
+        if (usage.messages || usage.receivers) {
             return false;
         }
     }
@@ -560,7 +571,8 @@ bool vm_worker_service_bind(VMWorkerService *service, VMServiceInvocation token,
 Value *vm_worker_service_endpoint(VMWorkerService *service, VMServiceInvocation token, size_t queue)
 {
     vm_worker_service_poll(service);
-    if (!valid_queue(service, queue) || !lookup_invocation(service, token)) {
+    if (!valid_queue(service, queue) || vm_worker_queue_is_typed(service->queues[queue]) ||
+        !lookup_invocation(service, token)) {
         return NULL;
     }
     Value *endpoint = value_new(V_WORKER_ENDPOINT);
@@ -627,4 +639,66 @@ void vm_worker_service_source_poll(VMWorkerService *service)
         index += capacity;
     }
     vm_worker_service_poll(service); /* Publish newly committed transfer completions. */
+}
+
+/* Native typed transfers share authority checks and the cross-group cancellation
+ * barrier with byte transfers. The bridge wakes Void waits; the owner obtains
+ * the payload only through a received/discarded lease. */
+static bool submit_value(VMWorkerService *service, size_t group, size_t queue,
+                         VMOperationId operation, const Value *value, bool receive)
+{
+    if (!valid_queue(service, queue) || group >= service->group_count ||
+        !vm_worker_queue_is_typed(service->queues[queue])) return false;
+    vm_worker_service_poll(service);
+    bool accepted = receive
+        ? vm_worker_waits_receive(service->waits[group], operation, service->queues[queue])
+        : vm_worker_waits_send_value(service->waits[group], operation, service->queues[queue], value);
+    if (accepted) service->outstanding++;
+    return accepted;
+}
+
+bool vm_worker_service_send_value(VMWorkerService *service, size_t group, size_t queue,
+                                  VMOperationId caller, const Value *value)
+{
+    if (!service) return false;
+    vm_worker_service_poll(service);
+    return !task_invocation(service, caller.task) && submit_value(service, group, queue, caller, value, false);
+}
+
+bool vm_worker_service_receive_value(VMWorkerService *service, size_t group, size_t queue,
+                                     VMOperationId caller)
+{
+    if (!service) return false;
+    vm_worker_service_poll(service);
+    return !task_invocation(service, caller.task) && submit_value(service, group, queue, caller, NULL, true);
+}
+
+static bool invoke_value(VMWorkerService *service, VMServiceInvocation token,
+                         VMOperationId caller, size_t queue, const Value *value, bool receive)
+{
+    if (!valid_queue(service, queue)) return false;
+    vm_worker_service_poll(service);
+    Invocation *invocation = lookup_invocation(service, token);
+    if (!invocation || !same_task(caller.task, invocation->task) ||
+        !(invocation->grants[queue] & (receive ? VM_SERVICE_RECEIVE : VM_SERVICE_SEND))) return false;
+    return submit_value(service, invocation->group, queue, caller, value, receive);
+}
+
+bool vm_worker_service_invoke_send_value(VMWorkerService *service, VMServiceInvocation token,
+                                        VMOperationId caller, size_t queue, const Value *value)
+{
+    return invoke_value(service, token, caller, queue, value, false);
+}
+
+bool vm_worker_service_invoke_receive_value(VMWorkerService *service, VMServiceInvocation token,
+                                           VMOperationId caller, size_t queue)
+{
+    return invoke_value(service, token, caller, queue, NULL, true);
+}
+
+bool vm_worker_service_value(const VMWorkerService *service, size_t queue,
+                             VMQueueTicket message, Value **value)
+{
+    if (value) *value = NULL;
+    return valid_queue(service, queue) && vm_worker_queue_value(service->queues[queue], message, value);
 }

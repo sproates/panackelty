@@ -263,6 +263,11 @@ bool vm_worker_queue_value(const VMWorkerQueue *queue, VMQueueTicket id, Value *
     return true;
 }
 
+bool vm_worker_queue_is_typed(const VMWorkerQueue *queue)
+{
+    return queue && queue->snapshots;
+}
+
 size_t vm_worker_queue_snapshot_workspace(const VMWorkerQueue *queue)
 {
     return queue ? vm_snapshot_budget_workspace(queue->snapshots) : 0;

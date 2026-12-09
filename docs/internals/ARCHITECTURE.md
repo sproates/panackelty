@@ -550,6 +550,14 @@ owner retains its fixed workspace until all snapshots are gone. It exposes usage
 and workspace sizes separately; closing prevents new snapshots. This is a native
 primitive; queue admission is owned by `worker_queue.c`.
 
+The native worker service now accepts mixed byte and fixed-schema queues. Typed
+transfers use the same bounded wait records, cross-group cancellation barrier and
+task-bound invocation grants. Native Void completions report readiness; the owner
+reads values through received/discarded leases. Byte read completions and source
+endpoint minting refuse typed queues before transfer. A drained service can be
+destroyed while escaped typed values retain their accounting owner. Typed language
+completions, source endpoints and saved-handler dispatch remain outstanding.
+
 Native fixed-schema queues now use these snapshots through the existing FIFO,
 cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
 consume neither ticket sequence nor payload quota. Slot reclamation and payload

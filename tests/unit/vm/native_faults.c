@@ -1791,6 +1791,67 @@ static void worker_source_allocations(void)
     release(endpoint);
 }
 
+static void worker_snapshot_service_allocations(void)
+{
+    size_t sites = 0;
+    for (size_t failure = 0; failure <= sites; failure++) {
+        fault_reset(0);
+        VMSchemaType type = {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+        VMSchemaInput input = {.types = &type, .type_count = 1};
+        VMSchemaStatus status;
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+        VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+        VMSchemaHandle *handle = NULL;
+        assert(owner && vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &handle) == SCHEMA_OK);
+        char *params[] = {"value"};
+        Instruction code[] = {{.op = OP_LOAD, .name = "value"},
+            {.op = OP_CALL, .name = "print", .arity = 1}, {.op = OP_RETURN}};
+        Function function = {.name = "send", .params = params, .param_count = 1, .ins = code, .ins_count = 3};
+        Program program = {.functions = &function, .count = 1};
+        VM vm = {.program = &program};
+        const char *error;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+        Value *value = value_data(V_STR, (const uint8_t *)"payload", 7);
+        VMTaskId task = vm_worker_group_add(group, &function, &value, UINT64_MAX, &error);
+        assert(task.slot && vm_worker_group_expect_completion(group, task));
+        assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+        VMOperationId operation;
+        Value *borrowed;
+        assert(vm_worker_group_pending(group, task, &operation, &borrowed));
+        size_t refs = value->refs;
+        VMWorkerQueueLimits limits[] = {{1, 1, 1, 4096}, {1, 1, 1, 4}};
+        VMWorkerQueueSchema schemas[] = {{handle, 16, 128}, {0}};
+        fault_reset(failure);
+        VMWorkerService *service = vm_worker_service_create_configured(&group, 1, 1, limits, schemas, 2);
+        if (service) {
+            assert(vm_worker_service_send_value(service, 0, 0, operation, value));
+            assert(value->refs == refs);
+        } else assert(fault_triggered());
+        if (!failure) sites = fault_attempts();
+        else { assert(fault_triggered()); sweeps++; }
+        fault_reset(0);
+        vm_worker_group_stop(group);
+        if (service) {
+            vm_worker_service_poll(service);
+            VMServiceOutcome outcome;
+            assert(vm_worker_service_next(service, &outcome));
+            assert(outcome.status == QUEUE_COMMITTED || outcome.status == QUEUE_NO_MEMORY);
+            if (outcome.status == QUEUE_NO_MEMORY)
+                assert(!vm_worker_service_usage(service, 0).bytes && !vm_worker_service_usage(service, 0).messages);
+            assert(vm_worker_service_abort(service, 0));
+            VMQueueTicket discarded;
+            while (vm_worker_service_discarded(service, 0, &discarded))
+                assert(vm_worker_service_release(service, 0, discarded));
+            assert(vm_worker_service_destroy(service));
+        }
+        vm_worker_group_destroy(group); release(value);
+        vm_schema_handle_release(handle); vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+        assert(!fault_live());
+    }
+    printf("typed service allocation failures: %zu checked\n", sites);
+}
+
 static void worker_source_send_allocations(void)
 {
     size_t sites = 0;
@@ -1933,6 +1994,7 @@ int main(int argc, char **argv)
     }
     sweep("worker source owner, admission and completion", worker_source_allocations);
     worker_source_send_allocations();
+    worker_snapshot_service_allocations();
     if (argc == 2 && !strcmp(argv[1], "worker-source")) {
         assert(fault_live() == 0);
         puts("worker source allocation failures: ok");

@@ -3219,3 +3219,17 @@ lease release, source/Program teardown and queue destruction. Native module,
 ASan/UBSan and 2659 native allocation-failure cases pass. Bytecode validation passed
 in 82 seconds (the historical 15-second advisory remains). Source adapter admission,
 endpoint authority and sink acknowledgement remain outside this checkpoint.
+
+### Native typed worker-service integration
+
+Native service contracts cover mixed byte/typed configuration, task-bound grants,
+wrong-mode and duplicate submission rejection, source endpoint refusal, a stopped
+producer reconciled before another group receives, committed effects after token
+expiry, exact committed/cancelled send outcomes, abort/discard draining and aliases
+surviving service destruction. Schema/quota rejections compete with successful
+wakes under a one-event ring, with exactly-once outcomes and no rejected payload
+charge. Native readiness errors trap the waiting task; source Result semantics are
+not enabled by this owner-facing API. The
+allocation sweep covers 39 service setup/snapshot admission sites, including partial
+construction cleanup and unchanged source references; the native fault total is
+2698. These are native owner/lease contracts, not typed source completion coverage.

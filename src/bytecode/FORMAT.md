@@ -371,6 +371,17 @@ trap and cancellation release that environment through normal frame cleanup.
 Ordinary AWAIT_CALL remains the non-generic form. Both typed call opcodes are
 exclusive to v10; v9 rejects them during decoding.
 
+Opcode 30 is `TYPED_NATIVE_AWAIT`: a function name in the usual u16-length
+encoding, u8 ordinary argument count (at most 64), then one u32 result
+type-expression index. It accepts only the four worker natives listed below,
+in an async function. The result must be canonical Result[Unit,Str] for send or
+Result[T,Str] for receive, with all parameters scoped to the caller's binder.
+The VM resolves that expression in the current frame and checks it against the
+endpoint before registration. The pending operation retains the resolved schema
+until completion or cleanup; it does not borrow the frame's enclosing return type.
+This extends the unreleased v10 profile, not the version number. V9 and older
+experimental readers without opcode 30 reject it; use the matching development VM.
+
 Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
 type-expression index. It consumes one value and produces one converted value.
 Both expressions resolve in the caller's hidden environment. Verification rejects
@@ -429,7 +440,7 @@ completed performance assessment.
 The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
-TYPED_CALL, TYPED_AWAIT_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
+TYPED_CALL, TYPED_AWAIT_CALL, TYPED_NATIVE_AWAIT, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
@@ -527,11 +538,12 @@ must bind that descriptor to an exact typed queue and live token. A raw legacy
 endpoint is not implicitly upgraded. The generic source adapter is internal and
 requires opt-in v10 compilation; default output remains v9.
 
-The worker natives derive their canonical Result contract from the current frame:
+The writer emits TYPED_NATIVE_AWAIT with the checked call's own Result contract:
 Result[Unit,Str] for send and Result[T,Str] for receive, matching endpoint payload T.
-The source writer rejects a direct native await with a different enclosing return
-contract. Awaiting the adapter from another function has no such restriction:
-the adapter's checked result returns through the ordinary typed frame boundary.
+The enclosing function may handle that result and return a different type.
+Legacy v10 AWAIT_CALL worker instructions still derive their canonical Result
+contract from the enclosing function. Adapter calls return through the ordinary
+typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. Indirect awaits and other async
 natives remain unsupported.
 
@@ -606,7 +618,7 @@ Nested checked records and extracted fields can outlive their Program. This prof
 does not yet certify guards, mutable State or callback bridges. Worker binding and
 composite queue admission use the checked internal adapter described above.
 Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 29.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 30.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

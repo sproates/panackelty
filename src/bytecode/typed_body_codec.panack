@@ -380,8 +380,10 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
             result_type <- body_type(body)
             result <- intern_type(context, output.table, result_type, 0)
             output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
-            return append_code(output, instruction(output.table, buffers.empty().push(if awaiting { 22 } else { 17 })
-              .join(encode_name(name)).push(body.children.len()), true, false))
+            mut opcode = buffers.empty().push(if awaiting { 30 } else { 17 })
+              .join(encode_name(name)).push(body.children.len())
+            if awaiting { opcode = opcode.join(encode_u32(result.index)) }
+            return append_code(output, instruction(output.table, opcode, true, false))
           }
           if core_choice_name(name) {
             choice <- choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
@@ -532,12 +534,6 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
           BodyNode.BodyFor(i) => Error("typed await requires a direct call"),
           BodyNode.BodyEmpty() => Error("typed await requires a direct call"),
           BodyNode.BodyBlock(v,s,o) => Error("typed await requires a direct call")
-        }
-        if typed_worker_name(name) {
-          result <- body_type(call)
-          if result != function.signature.slots[function.parameters.len()].type {
-            return Error("typed worker native await requires the enclosing Result contract")
-          }
         }
         return lower_mode(context, function, table, call, depth + 1, position, stack, false, true)
       }

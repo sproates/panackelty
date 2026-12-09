@@ -513,6 +513,12 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         if (!u32(r, &in->target) || !u32(r, &ignored)) return false;
         in->count = ignored;
         return true;
+    case OP_TYPED_NATIVE_AWAIT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        if (!in->name || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
+        if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
+        return true;
     case OP_TYPED_AWAIT_CALL:
     case OP_TYPED_CALL: {
         uint8_t generics;

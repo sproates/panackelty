@@ -112,6 +112,27 @@ VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t
     return status;
 }
 
+bool typed_worker_native(const char *name)
+{
+    return name && (!strcmp(name, "worker_send_async") || !strcmp(name, "worker_receive_async") ||
+        !strcmp(name, "worker_send_value_async") || !strcmp(name, "worker_receive_value_async"));
+}
+
+bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression, bool send)
+{
+    static const char *const names[] = {"Ok", "Error"};
+    const VMSchemaType *type = vm_schema_type(owner, expression);
+    uint32_t success, failure;
+    if (!type || type->kind != SCHEMA_NOMINAL || type->argument_count != 2 ||
+        !enum_contract(owner, type->target, "Result", 2, names, 2, false, true) ||
+        !vm_schema_argument(owner, type->argument_start, &success) ||
+        !vm_schema_argument(owner, type->argument_start + 1, &failure)) return false;
+    const VMSchemaType *error = vm_schema_type(owner, failure);
+    const VMSchemaType *value = vm_schema_type(owner, success);
+    return error && error->kind == SCHEMA_CORE && error->target == SCHEMA_STR &&
+        (!send || (value && value->kind == SCHEMA_CORE && value->target == SCHEMA_UNIT));
+}
+
 static bool worker_result_type(VMSchemaHandle *type)
 {
     static const char *const names[] = {"Ok", "Error"};

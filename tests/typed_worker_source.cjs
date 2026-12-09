@@ -2,14 +2,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panack-typed-worker-source-'));
-function run(command, args, status = 0) {
-  const result = spawnSync(command, args, {encoding: 'utf8', timeout: 90000, env: {...process.env, PANACKELTY_STDLIB_PATH: path.resolve('src/stdlib'), PANACKELTY_BOOTSTRAP_ROOT: dir}});
+function run(command, args, status = 0, stdlib = path.resolve('src/stdlib')) {
+  const result = spawnSync(command, args, {encoding: 'utf8', timeout: 90000, env: {...process.env, PANACKELTY_STDLIB_PATH: stdlib, PANACKELTY_BOOTSTRAP_ROOT: dir}});
   assert.ifError(result.error); assert.equal(result.status, status, result.stdout + result.stderr);
   return result.stdout;
 }
 try {
   const source = path.join(dir, 'main.panack'), artifact = path.join(dir, 'saved.bc');
-  fs.writeFileSync(source, `import stdlib/internal/worker/async as workers
+  const byteSource = `import stdlib/internal/worker/async as workers
 record Envelope[T] {endpoint:WorkerEndpoint, count:T}
 pure widen(value:Envelope[Nat]):Envelope[Int] {value}
 record Endpoints {one:WorkerEndpoint, many:[WorkerEndpoint], optional:Option[WorkerEndpoint]}
@@ -43,7 +43,8 @@ async consume(endpoint:WorkerEndpoint):Bool {
   }
 }
 pure main():Bool {true}
-`);
+`;
+  fs.writeFileSync(source, byteSource);
   const wire = Buffer.from(run('./panack-vm', ['run', path.resolve(process.argv[2]), '--project', source]).trim(), 'hex');
   fs.unlinkSync(source); fs.writeFileSync(artifact, wire);
   run('./panack-vm', ['check', artifact]);
@@ -99,6 +100,50 @@ pure main():Bool {true}
   fs.writeFileSync(artifact, compositeWire); fs.unlinkSync(source);
   run('./panack-vm',['check',artifact]);
   assert.match(run(path.resolve(process.argv[3]),[artifact,'worker-composite']), /typed saved worker source/);
+  // Keep native access restricted to the designated owner paths and names.
+  // These isolated adapters inspect native Results but return Bool, including
+  // receive[T], whose awaited Result[T,Str] depends on its own generic frame.
+  for (const [adapter, generic, original, mode] of [
+    ['async', false, byteSource, 'worker-source'],
+    ['typed', true, composite, 'worker-composite'],
+  ]) {
+    const stdlib = path.join(dir, 'stdlib');
+    fs.cpSync(path.resolve('src/stdlib'), stdlib, {recursive: true});
+    const parameters = generic ? '[T]' : '';
+    const endpoint = generic ? 'WorkerEndpoint[T]' : 'WorkerEndpoint';
+    const payload = generic ? 'T' : 'Bytes';
+    const suffix = generic ? '_value' : '';
+    fs.writeFileSync(path.join(stdlib, 'internal/worker', adapter + '.panack'), `
+pub async send${parameters}(endpoint:${endpoint},data:${payload}):Bool {
+  match await worker_send${suffix}_async(endpoint,data) {
+    Ok(done) => true,
+    Error(problem) => false
+  }
+}
+pub async receive${parameters}(endpoint:${endpoint}):Bool {
+  match await worker_receive${suffix}_async(endpoint) {
+    Ok(data) => true,
+    Error(problem) => false
+  }
+}
+`);
+    const prefix = original.slice(0, original.indexOf('\nasync '));
+    fs.writeFileSync(source, prefix + `
+async produce(endpoint:${generic ? 'WorkerEndpoint[Batch[Nat]]' : 'WorkerEndpoint'},data:${generic ? 'Batch[Nat]' : 'Bytes'}):Result[Unit,Str] {
+  if await workers.send(endpoint,data) {Ok(())} else {Error("send failed")}
+}
+async consume(endpoint:${generic ? 'WorkerEndpoint[Batch[Nat]]' : 'WorkerEndpoint'}):Bool {
+  await workers.receive(endpoint)
+}
+pure main():Bool {true}
+`);
+    const contractWire = Buffer.from(run('./panack-vm', ['run', path.resolve(process.argv[2]), '--project', source], 0, stdlib).trim(), 'hex');
+    fs.writeFileSync(artifact, contractWire);
+    fs.unlinkSync(source); fs.rmSync(stdlib, {recursive: true});
+    run('./panack-vm', ['check', artifact]);
+    // The harness checks Ok, closed queues, denied grants and cancellation.
+    assert.match(run(path.resolve(process.argv[3]), [artifact, mode]), /typed saved worker source/);
+  }
   // Independent legacy wire must not gain an untyped route to composite operations.
   const u16 = n => {const b = Buffer.alloc(2); b.writeUInt16BE(n); return b;};
   const u32 = n => {const b = Buffer.alloc(4); b.writeUInt32BE(n); return b;};
@@ -136,5 +181,5 @@ pure main():Bool {true}
     assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',source],4),
       /typed body checking failed: .*incompatible endpoint types/);
   }
-  console.log('typed worker source: byte and composite adapters, source-free execution and rejection boundaries passed');
+  console.log('typed worker source: byte and composite adapters, independent native await contracts, source-free execution and rejection boundaries passed');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

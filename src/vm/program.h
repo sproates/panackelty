@@ -24,6 +24,7 @@ typedef struct {
     char *name, *name2;
     size_t count;
     /* CALL target caches a verified native-result schema, never serialized. */
+    /* TYPED_NATIVE_AWAIT uses target for its result schema expression. */
     /* TYPED_CONVERT uses target/count for source/target schema expressions. */
     /* TYPED_VARIANT: target schema, arity variant, count payloads.
      * TYPED_MATCH: count schema, arity variant, target mismatch branch. */
@@ -103,6 +104,7 @@ typedef enum {
     OP_TYPED_VARIANT = 27,
     OP_TYPED_MATCH = 28,
     OP_TYPED_AWAIT_CALL = 29,
+    OP_TYPED_NATIVE_AWAIT = 30,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

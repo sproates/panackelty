@@ -681,7 +681,7 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
 }
 
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
-                                bool *called_function)
+                                bool *called_function, VMSchemaHandle *await_result)
 {
     *called_function = false;
     if (entry->dispatch == BUILTIN_STATE_CREATE) {
@@ -944,8 +944,11 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
             vm->error = "VM trap: composite worker operations require typed bytecode";
             return NULL;
         }
-        VMSchemaHandle *result_type = typed && execution->frame_count
-            ? vm_schema_call_result(execution->frames[execution->frame_count - 1].schema_call) : NULL;
+        /* The instruction handle is borrowed here; a registered wait retains it.
+         * Legacy typed AWAIT_CALL continues to use its enclosing result. */
+        VMSchemaHandle *result_type = await_result;
+        if (!result_type && typed && execution->frame_count)
+            result_type = vm_schema_call_result(execution->frames[execution->frame_count - 1].schema_call);
         if (arguments[0]->kind != V_WORKER_ENDPOINT ||
             (typed ? !typed_worker_result_contract(result_type, arguments[0]->schema_type, send)
                    : arguments[0]->schema_type || (send && arguments[1]->kind != V_BYTES))) {
@@ -1456,11 +1459,13 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         case OP_MATCH_FAIL:
             vm->error = "VM trap: enum match was not exhaustive";
             break;
+        case OP_TYPED_NATIVE_AWAIT:
         case OP_AWAIT_CALL:
         case OP_TYPED_AWAIT_CALL:
         case OP_TYPED_CALL:
         case OP_CALL: {
-            if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) &&
+            if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                 instruction->op == OP_TYPED_NATIVE_AWAIT) &&
                 (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
                  vm->program->typed_version != 10)) {
                 vm->error = "VM trap: invalid typed call environment";
@@ -1490,14 +1495,23 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
-            if (((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) && built) || (!built && !called) ||
+            if ((instruction->op == OP_TYPED_NATIVE_AWAIT && (!built || !typed_worker_native(instruction->name))) ||
+                ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) && built) || (!built && !called) ||
                 instruction->arity != (built ? built->arity : called->param_count) ||
                 !verify_call_edge(function, called, built && built->pure,
                                   builtin_is_async(built), builtin_is_local_state(built),
-                                  (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL))) {
+                                  (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                                   instruction->op == OP_TYPED_NATIVE_AWAIT))) {
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
-                v = execution_builtin(execution, built, args, &called_function);
+                VMSchemaHandle *await_result = NULL;
+                VMSchemaStatus result_status = instruction->op == OP_TYPED_NATIVE_AWAIT
+                    ? vm_schema_call_resolve(frame->schema_call, instruction->target, &await_result) : SCHEMA_OK;
+                if (result_status == SCHEMA_OK)
+                    v = execution_builtin(execution, built, args, &called_function, await_result);
+                else vm->error = result_status == SCHEMA_NO_MEMORY
+                    ? "native VM out of memory" : "VM trap: invalid typed native await result";
+                vm_schema_handle_release(await_result);
                 int native_result = vm->program->verified_typed ? typed_native_result_id(instruction->name) : -1;
                 if (v && !vm->error && native_result >= 0) {
                     Value *typed = NULL;
@@ -1653,7 +1667,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         : "VM trap: invalid async callable effect";
                 } else {
                     if (built) {
-                        v = execution_builtin(execution, built, args, &called_function);
+                        v = execution_builtin(execution, built, args, &called_function, NULL);
                     } else {
                         called_function = true;
                         frame_push(execution, called, args);

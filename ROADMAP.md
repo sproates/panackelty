@@ -10,6 +10,8 @@ explicit closed generic environments. Native endpoint descriptors now bind exact
 payload schemas to live invocation tokens. Typed async completion and the internal
 `WorkerEndpoint[T]` source adapter now connect composite payloads through generic
 async calls in saved v10 artifacts. The existing byte adapter remains unchanged.
+Native awaits now carry their own checked Result schemas, allowing owner wrappers
+to handle those results and return another type, including across generic suspension.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

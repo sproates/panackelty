@@ -2034,12 +2034,18 @@ static void typed_worker_allocations(bool generic)
     printf("typed handler allocation failures: %zu checked\n", sites);
 }
 
-static void typed_async_allocations(void)
+static void typed_async_allocations(bool explicit_result)
 {
     size_t sites = 0, baseline = fault_live();
     for (size_t failure = 0; failure <= sites; failure++) {
         fault_reset(0);
         TypedWorkerFixture f; assert(typed_worker_fixture_init(&f));
+        if (explicit_result) {
+            f.receive_code[1].op = OP_TYPED_NATIVE_AWAIT; f.receive_code[1].target = 6;
+            f.send_code[2].op = OP_TYPED_NATIVE_AWAIT; f.send_code[2].target = 7;
+            const char *verification_error = NULL;
+            assert(verify(&f.program, &verification_error));
+        }
         VM vm = {.program = &f.program}; const char *error = NULL;
         VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error); assert(group);
         VMWorkerQueueLimits limits = {1, 1, 1, 4096};
@@ -2083,7 +2089,8 @@ static void typed_async_allocations(void)
         vm_worker_group_destroy(group); typed_worker_fixture_destroy(&f);
         assert(fault_live() == baseline);
     }
-    printf("typed async admission/completion failures: %zu checked\n", sites);
+    printf("typed async %s admission/completion failures: %zu checked\n",
+           explicit_result ? "explicit-result" : "legacy", sites);
 }
 
 int main(int argc, char **argv)
@@ -2266,7 +2273,8 @@ int main(int argc, char **argv)
         check_artifact(argv[1], argv[2]);
         return 0;
     }
-    typed_async_allocations();
+    typed_async_allocations(false);
+    typed_async_allocations(true);
     sweep("TCP request and completion", tcp_allocations);
     cpu_resource_faults();
     sweep("HTTP transport ownership", http_allocations);

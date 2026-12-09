@@ -65,7 +65,8 @@ static bool infer_local_effects(Program *program)
         for (size_t j = 0; j < function->ins_count; j++) {
             Instruction *instruction = &function->ins[j];
             if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
-                (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL)) {
+                instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                instruction->op == OP_TYPED_NATIVE_AWAIT) {
                 node->blocked = true;
             } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL) {
                 const Builtin *entry = builtin(instruction->name);
@@ -321,6 +322,16 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_UNARY: if (in->code > 1) goto invalid; break;
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
+            case OP_TYPED_NATIVE_AWAIT: {
+                const Builtin *native = in->name ? builtin(in->name) : NULL;
+                size_t work = 0;
+                if (!native || !typed_worker_native(in->name) || in->count || in->type_arguments ||
+                    in->arity > VM_SCHEMA_MAX_ARITY ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    !typed_worker_result_schema(p->schema_owner, in->target,
+                                               native->dispatch == BUILTIN_WORKER_SEND)) goto invalid;
+                break;
+            }
             case OP_AWAIT_CALL:
             case OP_TYPED_AWAIT_CALL:
             case OP_TYPED_CALL:
@@ -328,9 +339,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
                 if (!in->name) goto invalid;
                 if (builtin(in->name)) {
                     int native_result = typed_native_result_id(in->name);
-                    if (in->op == OP_AWAIT_CALL &&
-                        (!strcmp(in->name, "worker_send_async") || !strcmp(in->name, "worker_receive_async") ||
-                         !strcmp(in->name, "worker_send_value_async") || !strcmp(in->name, "worker_receive_value_async"))) break;
+                    if (in->op == OP_AWAIT_CALL && typed_worker_native(in->name)) break;
                     if (in->op != OP_CALL) goto invalid;
                     if (native_result >= 0) {
                         if (native_results[native_result] == UINT32_MAX &&
@@ -454,14 +463,16 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
+                 (instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_RECORD ||
+                  instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
                   instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;
             }
             if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
-                instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL) {
+                instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                instruction->op == OP_TYPED_NATIVE_AWAIT) {
                 const Builtin *b = builtin(instruction->name);
                 if (b && p->typed_version != 10 &&
                     (!strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
@@ -482,7 +493,8 @@ bool verify(Program *p, const char **error)
                 }
                 if (!verify_call_edge(function, b ? NULL : called, b && b->pure,
                                       builtin_is_async(b), builtin_is_local_state(b),
-                                      (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL))) {
+                                      (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                                       instruction->op == OP_TYPED_NATIVE_AWAIT))) {
                     *error = function->pure ? "pure function calls impure function" : "invalid async call effect";
                     return false;
                 }

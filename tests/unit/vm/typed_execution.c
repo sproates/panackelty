@@ -6,6 +6,7 @@
 #include "vm.h"
 #include "schema.h"
 #include "typed_native.h"
+#include "typed_worker_fixture.h"
 #include "snapshot.h"
 #include "worker_queue.h"
 #include "worker_service.h"
@@ -40,8 +41,81 @@ static void generic_async_entry(Program *program)
     puts("typed generic async entry: results and destruction at every yield passed");
 }
 
+typedef struct {
+    VMExecution *execution;
+    bool reject;
+    size_t calls;
+} NativeAwaitWait;
+
+static bool native_await_wait(void *context, VMWorkerOperation operation, Value *endpoint,
+                              Value *data, const char **error)
+{
+    NativeAwaitWait *wait = context;
+    assert(operation == VM_WORKER_RECEIVE && endpoint && !data);
+    wait->calls++;
+    assert(vm_execution_advance(wait->execution, 100) == VM_BUSY);
+    assert(!vm_execution_destroy(wait->execution));
+    assert(!vm_execution_complete_worker(wait->execution, operation, NULL));
+    if (wait->reject) *error = "registration rejected";
+    return !wait->reject;
+}
+
+static void native_await_contracts(void)
+{
+    for (size_t mode = 0; mode < 10; mode++) {
+        TypedWorkerFixture fixture; assert(typed_worker_fixture_init(&fixture));
+        fixture.receive_code[1].op = OP_TYPED_NATIVE_AWAIT;
+        fixture.receive_code[1].target = mode == 9 ? 7 : 6;
+        const char *error = NULL;
+        assert(verify(&fixture.program, &error));
+        Value *endpoint = NULL;
+        assert(vm_schema_endpoint_create(fixture.endpoint, 1, 1, 0, &endpoint) == SCHEMA_OK);
+        Value *text = value_data(V_STR, (const uint8_t *)"closed", 6);
+        Value *payload = value_sequence(V_ARRAY, &text, 1);
+        Value *raw = mode == 4 ? named_value(V_VARIANT, "Ok", NULL, NULL, 0)
+            : named_value(V_VARIANT, mode == 1 || mode == 3 ? "Error" : "Ok", NULL,
+                          mode == 1 || mode == 2 ? &text : &payload, 1);
+        assert(text && payload && raw);
+        if (mode == 5) {
+            release(raw); raw = NULL;
+            assert(vm_schema_variant_create(fixture.received, 0, &payload, 1, &raw) == SCHEMA_OK);
+        }
+        size_t baseline = vm_schema_budget_used(fixture.budget);
+        VM vm = {.program = &fixture.program};
+        VMExecution *execution = vm_execution_create_async(&vm, &fixture.functions[1], &endpoint,
+                                                           NULL, NULL, &error);
+        assert(execution && !error);
+        NativeAwaitWait wait = {execution, mode == 7, 0};
+        assert(vm_execution_enable_worker(execution, native_await_wait, &wait));
+        assert(vm_execution_advance(execution, 1) == VM_YIELDED);
+        VMExecutionStatus status = vm_execution_advance(execution, 1);
+        assert(wait.calls == (mode == 9 ? 0 : 1));
+        if (mode >= 7 && mode != 8) {
+            assert(status == VM_TRAPPED && vm.error);
+        } else {
+            assert(status == VM_WAITING);
+            if (mode != 8) {
+                assert(!vm_execution_complete_worker(execution, VM_WORKER_SEND, raw));
+                assert(vm_execution_complete_worker(execution, VM_WORKER_RECEIVE, mode == 6 ? NULL : raw));
+                assert(!vm_execution_complete_worker(execution, VM_WORKER_RECEIVE, raw));
+                status = vm_execution_advance(execution, 1);
+                if (mode < 2) {
+                    assert(status == VM_COMPLETED && !vm.error);
+                    Value *result = vm_execution_result(execution);
+                    assert(result && result->schema_type && !strcmp(result->as.named.name, mode ? "Error" : "Ok"));
+                } else assert(status == VM_TRAPPED && vm.error);
+            }
+        }
+        assert(vm_execution_destroy(execution));
+        assert(vm_schema_budget_used(fixture.budget) == baseline);
+        release(raw); release(payload); release(text); release(endpoint);
+        typed_worker_fixture_destroy(&fixture);
+    }
+}
+
 static void worker_source(Program *program, const uint8_t *wire, size_t length, bool composite)
 {
+    native_await_contracts();
     const char *error = NULL;
     Function *sender = program_function(program, "produce");
     Function *receiver = program_function(program, "consume");

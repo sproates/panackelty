@@ -7,9 +7,11 @@ native owner still creates the queue and its endpoints; there is no source
 constructor. Nullary `WorkerEndpoint` retains its legacy Bytes meaning and v9
 behaviour. Generic and non-generic async functions
 and direct awaited calls retain checked parameter and result contracts. A caller may handle
-an adapter Result and return another type. Direct native worker awaits still
-require the enclosing function's matching Result contract. Indirect awaits remain
-pending. The two composite native operations reject in v9 bytecode.
+an adapter Result and return another type. Direct native worker awaits now carry
+their own checked Result schema in opcode 30, independently of the enclosing
+function's return type. That schema resolves in the current generic environment
+and remains retained across suspension. Indirect awaits remain pending. The two
+composite native operations and opcode 30 reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
 and exercise success, closed queues and denied send permission with a one-event
@@ -25,6 +27,9 @@ descriptors still reject. Composite source fixtures carry records containing arr
 and Option values through generic wrappers. Source checks reject endpoint widening,
 including nested record widening, mismatched sends, independently chosen receive
 types, incorrect endpoint arity and calls outside the designated native owner.
+Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
+functions, including generic receives. Native tests cover invalid completions,
+registration failure, cancellation, callback reentry and retained-schema cleanup.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
@@ -35,8 +40,8 @@ in snapshots. Legacy untyped execution rejects stamped endpoints before
 registration. Native v10 execution now accepts typed worker send/receive awaits
 with checked canonical Result completions. Admission copies or rejects the input
 before suspension, and pending operations retain no original send input. The await
-uses the enclosing function’s declared Result[Unit,Str] or Result[T,Str] contract;
-arbitrary direct native await placement remains pending.
+uses its explicit Result[Unit,Str] or Result[T,Str] contract. Legacy v10 opcode 22
+retains its enclosing-function result rule; new worker awaits emit opcode 30.
 The generic endpoint spelling is an internal v10 implementation contract; no public
 generic channel or default artifact transition is introduced by this checkpoint.
 

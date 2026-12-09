@@ -17,9 +17,11 @@ native owner still creates the queue and its endpoints; there is no source
 constructor. Nullary `WorkerEndpoint` retains its legacy Bytes meaning and v9
 behaviour. Generic and non-generic async functions
 and direct awaited calls retain checked parameter and result contracts. A caller may handle
-an adapter Result and return another type. Direct native worker awaits still
-require the enclosing function's matching Result contract. Indirect awaits remain
-pending. The two composite native operations reject in v9 bytecode.
+an adapter Result and return another type. Direct native worker awaits now carry
+their own checked Result schema in opcode 30, independently of the enclosing
+function's return type. That schema resolves in the current generic environment
+and remains retained across suspension. Indirect awaits remain pending. The two
+composite native operations and opcode 30 reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
 and exercise success, closed queues and denied send permission with a one-event
@@ -35,6 +37,9 @@ descriptors still reject. Composite source fixtures carry records containing arr
 and Option values through generic wrappers. Source checks reject endpoint widening,
 including nested record widening, mismatched sends, independently chosen receive
 types, incorrect endpoint arity and calls outside the designated native owner.
+Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
+functions, including generic receives. Native tests cover invalid completions,
+registration failure, cancellation, callback reentry and retained-schema cleanup.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
@@ -43,10 +48,10 @@ metadata independently of the service; that metadata proves type identity, not
 live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
 in snapshots. Legacy untyped execution rejects stamped endpoints before
 registration. The native v10 profile now permits endpoint descriptors and direct
-worker send/receive awaits. Each await must match the enclosing function’s declared
+worker send/receive awaits. Opcode 30 carries its own
 canonical Result type: Result[Unit,Str] for sends and Result[T,Str] for receives,
-with T exactly matching the endpoint payload. Direct native awaits with a different
-enclosing Result contract remain pending.
+with T exactly matching the endpoint payload. Legacy v10 opcode 22 retains its
+enclosing-function result rule; new worker awaits emit opcode 30.
 
 Typed admission copies or rejects the payload synchronously before suspension.
 The pending operation does not retain the original input. Live invocation and

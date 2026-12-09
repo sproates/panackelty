@@ -17,6 +17,20 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 native snapshot observation (9 December 2026):
+Preliminary local cost evidence: `build/vm/test_snapshot --bench` took 4.286 ms
+for 1000 snapshots of a 64-Nat array, versus 0.151 ms for shallow array construction
+retaining the original elements. These perform different work; the latter provides
+no isolation or retained-payload bound. The snapshot charged 6508 bytes, with
+540752 bytes of separately reported workspace for the test configuration. The
+reservation pointer increases Value headers from 80 to 88 bytes on this Mac.
+This affects ordinary values too and remains a batch-end memory/performance
+review item. The delivery maintainer owns representative workload measurements
+and the final disposition; retaining this simple ownership model during development
+is proposed, not final performance acceptance. No new numeric gate is introduced.
+
+See the [snapshot checkpoint](composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).
+
 Strings/local updates observation (3 December 2026): final paired compilation
 of the same compiler source produced identical bytecode in 15.39s with the
 baseline and 16.08s with the candidate. The 0.69s increase is a limited observation,

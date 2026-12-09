@@ -709,11 +709,11 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
     return structural_check(type, value, matches, &work, false);
 }
 
-static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value *value,
+VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Value *value,
                                          bool *matches, size_t *work);
 
 static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_t variant,
-                                    Value *const *values, size_t count, bool *matches)
+                                    Value *const *values, size_t count, bool *matches, size_t *work)
 {
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
@@ -730,7 +730,6 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
     }
     if (count != expected) return SCHEMA_INVALID;
     if (owner->budget->closed) return SCHEMA_CLOSED;
-    size_t work = 0;
     bool all_accepted = true;
     for (size_t i = 0; i < count; i++) {
         VMSchemaHandle *member = NULL;
@@ -739,8 +738,8 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
         if (status != SCHEMA_OK) return status;
         bool accepted = false;
         if (member->kind == SCHEMA_COLLECTION || (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type))
-            status = runtime_check_work(member, values[i], &accepted, &work);
-        else status = structural_check(member, values[i], &accepted, &work, false);
+            status = vm_schema_runtime_check_work(member, values[i], &accepted, work);
+        else status = structural_check(member, values[i], &accepted, work, false);
         vm_schema_handle_release(member);
         if (status != SCHEMA_OK) return status;
         all_accepted = all_accepted && accepted;
@@ -752,21 +751,24 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
 VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const *fields,
                                             size_t count, bool *matches)
 {
-    return members_check(type, false, 0, fields, count, matches);
+    size_t work = 0;
+    return members_check(type, false, 0, fields, count, matches, &work);
 }
 
 VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
                                                Value *const *payloads, size_t count, bool *matches)
 {
-    return members_check(type, true, variant, payloads, count, matches);
+    size_t work = 0;
+    return members_check(type, true, variant, payloads, count, matches, &work);
 }
 
-static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value *value,
+VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Value *value,
                                          bool *matches, size_t *work)
 {
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
-    if (!type || !value) return SCHEMA_INVALID;
+    if (!type || !value || !work) return SCHEMA_INVALID;
+    if (*work >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
     if (type->kind == SCHEMA_COLLECTION) return structural_check(type, value, matches, work, true);
     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
     if (type->kind == SCHEMA_CORE) {
@@ -779,10 +781,18 @@ static VMSchemaStatus runtime_check_work(const VMSchemaHandle *type, const Value
     return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
 }
 
+VMSchemaStatus vm_schema_nominal_members_check_work(VMSchemaHandle *type, const Value *value,
+                                                    size_t variant, bool *matches, size_t *work)
+{
+    if (!value || !work || (value->kind != V_RECORD && value->kind != V_VARIANT)) return SCHEMA_INVALID;
+    return members_check(type, value->kind == V_VARIANT, variant, value->as.named.values,
+                         value->as.named.count, matches, work);
+}
+
 VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches)
 {
     size_t work = 0;
-    return runtime_check_work(type, value, matches, &work);
+    return vm_schema_runtime_check_work(type, value, matches, &work);
 }
 
 static VMSchemaStatus record_value(VMSchemaHandle *type, Value *const *fields,
@@ -839,6 +849,19 @@ VMSchemaStatus vm_schema_variant_create(VMSchemaHandle *type, size_t variant,
     return matches ? variant_value(type, variant, payloads, count, out) : SCHEMA_INVALID;
 }
 
+VMSchemaStatus vm_schema_snapshot_copy_work(VMSchemaHandle *type, bool is_variant, size_t variant,
+    Value *const *values, size_t count, Value **out, size_t *work)
+{
+    if (!out || !work) return SCHEMA_INVALID;
+    *out = NULL;
+    bool matches = false;
+    VMSchemaStatus status = members_check(type, is_variant, variant, values, count, &matches, work);
+    if (status != SCHEMA_OK) return status;
+    if (!matches) return SCHEMA_INVALID;
+    return is_variant ? variant_value(type, variant, values, count, out) : record_value(type, values, count, out);
+}
+
+
 VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t variant,
                                      const Value *value, bool *matches)
 {
@@ -880,7 +903,7 @@ static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *targ
     if (depth >= VM_SCHEMA_MAX_DEPTH || *work >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
     (*work)++;
     bool matches = false;
-    VMSchemaStatus status = runtime_check_work(source, value, &matches, work);
+    VMSchemaStatus status = vm_schema_runtime_check_work(source, value, &matches, work);
     if (status != SCHEMA_OK || !matches) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
     status = conversion_types(source, target, 0, work);
     if (status != SCHEMA_OK) return status;

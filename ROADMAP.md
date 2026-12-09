@@ -1,5 +1,11 @@
 # Roadmap
 
+The native composite snapshot prerequisite now copies the admitted data whitelist
+with exact retained-allocation charging, shared-node preservation and escaped-alias
+lifetime. Queue-slot integration, typed source adapter binding, sink acknowledgement
+and final acceptance remain pending under GI#789. Source workers remain byte-only.
+See the [snapshot checkpoint](docs/roadmap/records/composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).
+
 An opt-in v10 record execution checkpoint now connects a Panackelty writer,
 native verification, checked construction/calls/returns and retained field identity
 in source-free saved execution. The native profile now supports generic direct

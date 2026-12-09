@@ -6,6 +6,7 @@
 #include "vm.h"
 #include "schema.h"
 #include "typed_native.h"
+#include "snapshot.h"
 #include "render.h"
 #include <assert.h>
 #include <stdio.h>
@@ -336,6 +337,26 @@ int main(int argc, char **argv)
             assert(value_equal(root->as.named.values[0], one) == VALUE_EQUAL);
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
+        }
+        else if (!strcmp(argv[2], "snapshot")) {
+            VM vm = {.program = &program};
+            Value *root = execute(&vm, program_function(&program, "main"), NULL);
+            assert(root && !vm.error && root->kind == V_RECORD && root->schema_type && root->as.named.count);
+            VMSnapshotBudget *budget = vm_snapshot_budget_create(1048576, 256, 65536);
+            assert(budget);
+            Value *copy = NULL;
+            assert(vm_snapshot_create(budget, root->schema_type, root, &copy) == SNAPSHOT_OK);
+            assert(copy != root && value_equal(copy, root) == VALUE_EQUAL);
+            Value *child = retain(copy->as.named.values[0]);
+            Buffer before = {0}, after = {0}; assert(render(&before, child, false));
+            size_t charged = vm_snapshot_budget_used(budget);
+            release(copy); release(root); free_program(&program);
+            assert(vm_snapshot_budget_used(budget) == charged);
+            vm_snapshot_budget_close(budget); vm_snapshot_budget_release(budget);
+            assert(render(&after, child, false));
+            assert(before.length == after.length && !memcmp(before.data, after.data, before.length));
+            release(child); free(before.data); free(after.data);
+            puts("typed saved snapshot: ok");
         }
         else if (!strcmp(argv[2], "native-results")) {
             VM vm = {.program = &program};

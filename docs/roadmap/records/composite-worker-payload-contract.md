@@ -7,6 +7,41 @@ Design proposal, 6 December 2026, for
 transport boundary for review. The existing source operations remain byte-only;
 this document introduces no implemented generic queue API or release allocation.
 
+## Native development checkpoint, 9 December 2026
+
+The native snapshot boundary now copies data graphs under a closed schema and a
+retained-allocation budget. Planning rejects unsupported values and cycles, checks
+logical layouts and exact nominal identities, and reserves the complete payload
+charge before copying. Shared nodes are copied once; every copied node retains
+the reservation, so an escaped field keeps the whole message charge alive. Array
+backing suffixes and collection caches are not copied, and snapshot maps/sets
+cannot allocate lookup caches during reads. Bool and Unit receive owned copies.
+
+Root/member validation and copy construction share one schema-work allowance.
+Physical graph traversal reserves copy lookup work in advance. Fixed workspace
+is reported separately from payload charges and remains with its accounting owner
+until the final snapshot reference is released. Schema metadata retains its own
+existing budget; nominal header quotas and snapshot quotas overlap conservatively.
+The internal API does not reserve queue slots, bind endpoints, or enable composite
+source sends. Those integrations, broader typed eligibility and final acceptance
+remain outstanding.
+
+Native tests cover the full data-kind whitelist, exact charges, aliases, malformed
+layouts, mixed-schema aliases, copy-phase work exhaustion and 56 allocation-failure
+sites. Saved-program probes retain copied members after source values, Program and
+external budget ownership are released. Source workers remain byte-only.
+
+Preliminary local cost evidence: `build/vm/test_snapshot --bench` took 4.286 ms
+for 1000 snapshots of a 64-Nat array, versus 0.151 ms for shallow array construction
+retaining the original elements. These perform different work; the latter provides
+no isolation or retained-payload bound. The snapshot charged 6508 bytes, with
+540752 bytes of separately reported workspace for the test configuration. The
+reservation pointer increases Value headers from 80 to 88 bytes on this Mac.
+This affects ordinary values too and remains a batch-end memory/performance
+review item. The delivery maintainer owns representative workload measurements
+and the final disposition; retaining this simple ownership model during development
+is proposed, not final performance acceptance. No new numeric gate is introduced.
+
 ## Purpose and recommendation
 
 The crawler needs to carry request data, application context and extracted items
@@ -291,7 +326,10 @@ Sink acknowledgement/finalisation, crawler follow/admission policy, composed
 request/response/output progress and real host cancellation remain later gates.
 No website publication or release allocation follows from this internal proposal.
 
-## Evidence for this proposal
+## Historical proposal evidence, 6 December 2026
+
+The observations below describe the original design-only revision. The native
+development checkpoint above supersedes its implementation-status statements.
 
 The [executable prototype](../../../tests/experiments/worker_payload/README.md)
 checks alias lifetime and connects exported record/Str schemas to saved handlers

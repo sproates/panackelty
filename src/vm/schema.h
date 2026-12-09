@@ -215,6 +215,14 @@ VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t var
 /* Typed execution profile: core values, checked record/enum identities and recursively
  * checked Array/Map/Set contents, with bounded depth and shared traversal work.
  * No implicit nominal conversion or structural adoption of ordinary records. */
+/* Snapshot admission shares one VM_SCHEMA_MAX_VALUE_WORK counter across the
+ * root and all stored nominal members; initialise work to zero. */
+VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Value *value,
+                                           bool *matches, size_t *work);
+VMSchemaStatus vm_schema_nominal_members_check_work(VMSchemaHandle *type, const Value *value,
+                                                    size_t variant, bool *matches, size_t *work);
+VMSchemaStatus vm_schema_snapshot_copy_work(VMSchemaHandle *type, bool is_variant, size_t variant,
+    Value *const *values, size_t count, Value **out, size_t *work);
 VMSchemaStatus vm_schema_runtime_check(const VMSchemaHandle *type, const Value *value, bool *matches);
 VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *fields,
                                      size_t count, Value **out);

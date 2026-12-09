@@ -307,7 +307,7 @@ logical contents, including checked nominal children, under the same work allowa
 Same-kind collection widening copies the logical sequence and converts each child;
 source storage, key equality and numeric representation remain intact. Collection
 payload storage is ordinary value memory, separate from retained schema quotas and
-future snapshot accounting. Array literals and indexing use the existing instructions
+snapshot accounting when admitted. Array literals and indexing use the existing instructions
 and preserve child handles. A fixed allowlist admits 40 callback-free native
 operations for collections, text, bytes, numbers and time values through ordinary
 CALL, with normal arity/effect checks. They cannot construct nominal identity or
@@ -534,6 +534,22 @@ compilers and require byte-identical artifacts.
 
 ## VM model
 
+The internal `snapshot.c` boundary takes borrowed data and a closed schema, then
+plans and copies the logical graph synchronously. Its bounded iterative traversal
+rejects cycles and unsupported kinds, preserves shared nodes and computes exact
+requested allocation sizes. Root, member and copy checks share the schema work
+limit; copying lookup work is included in the physical traversal limit. Each copied
+Value retains a reservation independent of queue/service lifetime. Iterative value
+destruction releases that charge only after the last copied node dies. Snapshot
+containers never gain lookup caches; application-created containers retain normal
+behaviour. Source array backing stores and hidden suffixes are omitted.
+
+Configured workspace is separate from payload quota: at most 4096 nodes and
+1048576 traversal steps, plus the existing 65536 schema-work bound. The accounting
+owner retains its fixed workspace until all snapshots are gone. It exposes usage
+and workspace sizes separately; closing prevents new snapshots. This is a native
+prerequisite, not a queue or source endpoint adapter.
+
 The in-progress typed transport branch adds a native schema owner (`schema.c`)
 independent of Program lifetime. It copies bounded record declarations and type
 expressions, validates names, generic arities and binder scopes, and resolves
@@ -541,7 +557,7 @@ internal closed handles under an explicitly supplied environment. Owner and hand
 allocations remain charged until their final references disappear; iterative release
 does not need the original Program. Comparisons distinguish foreign universes and
 phantom arguments and have a separate work bound. The v9 decoder does not populate
-this metadata, and execution does not yet use it for typed values or calls. It is
+this metadata, and the opt-in v10 path uses it for typed values and calls. It is
 the ownership foundation for the coordinated typed-artifact implementation, not
 delivered composite transport or a new bytecode format.
 

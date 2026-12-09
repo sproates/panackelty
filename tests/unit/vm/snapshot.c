@@ -1,0 +1,263 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "snapshot.h"
+#include "value.h"
+#include "render.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#ifdef PANACK_TEST_INJECT
+#include "fault_injection.h"
+#endif
+
+typedef struct { VMSchemaBudget *budget; VMSchemaOwner *owner; VMSchemaHandle *types[23]; } Fixture;
+static Fixture fixture(void)
+{
+    Fixture f = {0};
+    VMSchemaType types[23];
+    for (uint32_t i = 0; i < 12; i++) types[i] = (VMSchemaType){SCHEMA_CORE,i,VM_SCHEMA_CLOSED,0,0};
+    types[12] = (VMSchemaType){SCHEMA_PARAMETER,0,0,0,0};
+    types[13] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1};
+    types[14] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,1,1};
+    types[15] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_MAP,VM_SCHEMA_CLOSED,2,2};
+    types[16] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_SET,VM_SCHEMA_CLOSED,4,1};
+    types[17] = (VMSchemaType){SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,5,1};
+    types[18] = (VMSchemaType){SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,6,1};
+    types[19] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,7,1};
+    types[20] = (VMSchemaType){SCHEMA_PARAMETER,0,1,0,0};
+    types[21] = (VMSchemaType){SCHEMA_NOMINAL,1,VM_SCHEMA_CLOSED,8,1};
+    types[22] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_MAP,VM_SCHEMA_CLOSED,9,2};
+    VMSchemaRecord records[] = {
+        {SCHEMA_STANDALONE,"","","main","Pair",0,0,2},
+        {SCHEMA_STANDALONE,"","","main","Choice",1,0,0}};
+    VMSchemaField fields[] = {{"left",12},{"right",12}};
+    uint32_t arguments[] = {0,5,0,5,0,5,13,17,0,0,1}, binders[] = {1,1}, payloads[] = {20};
+    VMSchemaInput input = {records,2,types,23,arguments,11,fields,2,binders,2};
+    VMSchemaEnum group = {1,0,2};
+    VMSchemaVariant variants[] = {{"None",0,0},{"Some",0,1}};
+    VMSchemaVariants choices = {&group,1,variants,2,payloads,1};
+    VMSchemaFunctions functions = {0};
+    VMSchemaStatus status;
+    f.budget = vm_schema_budget_create(SIZE_MAX); assert(f.budget);
+    f.owner = vm_schema_owner_create_full(f.budget,&input,&functions,&choices,&status);
+    assert(f.owner && status == SCHEMA_OK);
+    for (uint32_t i=0;i<23;i++) if(i!=12 && i!=20)
+        assert(vm_schema_resolve(f.owner,i,VM_SCHEMA_CLOSED,NULL,0,&f.types[i])==SCHEMA_OK);
+    return f;
+}
+static void dispose(Fixture *f)
+{
+    for(size_t i=0;i<23;i++) vm_schema_handle_release(f->types[i]);
+    vm_schema_owner_release(f->owner);
+    assert(!vm_schema_budget_used(f->budget)); vm_schema_budget_release(f->budget);
+}
+static VMSnapshotBudget *budget(size_t limit) {
+    VMSnapshotBudget *b=vm_snapshot_budget_create(limit,256,65536);assert(b);return b;
+}
+static void equivalent(VMSchemaHandle *type,Value *source)
+{
+    VMSnapshotBudget *b=budget(SIZE_MAX);Value *copy=NULL;
+    assert(vm_snapshot_create(b,type,source,&copy)==SNAPSHOT_OK);
+    assert(copy && copy!=source && copy->snapshot && copy->refs!=SIZE_MAX);
+    if(source->kind==V_RANGE) {
+        assert(!pn_big_compare(&source->as.range.start,&copy->as.range.start));
+        assert(!pn_big_compare(&source->as.range.end,&copy->as.range.end));
+    } else assert(value_equal(source,copy)==VALUE_EQUAL);
+    Buffer left={0},right={0};assert(render(&left,source,false)&&render(&right,copy,false));
+    assert(left.length==right.length&&!memcmp(left.data,right.data,left.length));
+    free(left.data);free(right.data);
+    size_t charge=vm_snapshot_budget_used(b);assert(charge>=sizeof(Value));
+    release(copy);assert(!vm_snapshot_budget_used(b));vm_snapshot_budget_release(b);
+    b=budget(charge-1);copy=(Value*)1;
+    assert(vm_snapshot_create(b,type,source,&copy)==SNAPSHOT_LIMIT&&!copy&&!vm_snapshot_budget_used(b));
+    vm_snapshot_budget_release(b);
+    b=budget(charge);assert(vm_snapshot_create(b,type,source,&copy)==SNAPSHOT_OK);
+    assert(vm_snapshot_budget_used(b)==charge);release(copy);vm_snapshot_budget_release(b);
+}
+static void scalars(Fixture *f)
+{
+    for(size_t i=0;i<12;i++) {
+        Value *v=NULL;
+        switch(i) {
+        case SCHEMA_NAT: case SCHEMA_INT: case SCHEMA_DURATION: case SCHEMA_INSTANT:
+            v=value_size(123456789);v->kind=i==SCHEMA_NAT?V_NAT:i==SCHEMA_INT?V_INT:i==SCHEMA_DURATION?V_DURATION:V_INSTANT;break;
+        case SCHEMA_DEC:
+            v=value_new(V_DEC);assert(v);assert(pn_big_from_u64(&v->as.decimal.coefficient,0));v->as.decimal.negative_zero=true;v->as.decimal.exponent=-7;break;
+        case SCHEMA_RAT:
+            v=value_new(V_RAT);assert(v);assert(pn_big_from_u64(&v->as.rational.numerator,1));assert(pn_big_from_u64(&v->as.rational.denominator,3));break;
+        case SCHEMA_BOOL:v=value_bool(true);break;
+        case SCHEMA_UNIT:v=value_unit();break;
+        case SCHEMA_STR:v=value_data(V_STR,(const uint8_t*)"a\0b",3);break;
+        case SCHEMA_BYTES:v=value_data(V_BYTES,(const uint8_t*)"\377\0",2);break;
+        case SCHEMA_PATH:v=value_data(V_PATH,(const uint8_t*)"/\377",2);break;
+        case SCHEMA_RANGE:
+            v=value_new(V_RANGE);assert(v);assert(pn_big_from_u64(&v->as.range.start,0));assert(pn_big_from_u64(&v->as.range.end,UINT64_MAX));break;
+        }
+        assert(v);equivalent(f->types[i],v);release(v);
+    }
+}
+static void sharing(Fixture *f)
+{
+    Value *text=value_data(V_STR,(const uint8_t*)"text",4),*pair=NULL;assert(text);
+    Value *fields[]={text,text};assert(vm_schema_record_create(f->types[17],fields,2,&pair)==SCHEMA_OK);
+    equivalent(f->types[17],pair);
+    VMSnapshotBudget *b=budget(SIZE_MAX);Value *copy=NULL;
+    assert(vm_snapshot_create(b,f->types[17],pair,&copy)==SNAPSHOT_OK);
+    Value *child=retain(copy->as.named.values[0]);
+    assert(child==copy->as.named.values[1]&&child!=text);
+    size_t charged=vm_snapshot_budget_used(b);
+    VMSnapshotBudget *scalar=budget(SIZE_MAX);Value *unit=NULL;
+    assert(vm_snapshot_create(scalar,f->types[8],value_unit(),&unit)==SNAPSHOT_OK);
+    size_t reservation=vm_snapshot_budget_used(scalar)-sizeof(Value);
+    size_t expected=reservation+2*sizeof(Value)+5+5+5+6+2*sizeof(char*)+2*sizeof(Value*);
+    assert(charged==expected);release(unit);vm_snapshot_budget_release(scalar);
+    release(copy);release(pair);release(text);
+    assert(vm_snapshot_budget_used(b)==charged);
+    vm_snapshot_budget_close(b);copy=(Value*)1;
+    assert(vm_snapshot_create(b,f->types[5],child,&copy)==SNAPSHOT_CLOSED&&!copy);
+    assert(child->as.bytes.length==4);release(child);assert(!vm_snapshot_budget_used(b));vm_snapshot_budget_release(b);
+    // The reservation itself keeps the accounting owner alive after external release.
+    b=budget(SIZE_MAX);assert(vm_snapshot_create(b,f->types[8],value_unit(),&copy)==SNAPSHOT_OK);
+    vm_snapshot_budget_close(b);vm_snapshot_budget_release(b);assert(copy->kind==V_UNIT);release(copy);
+    Value *one=value_size(1),*choice=NULL;assert(one);
+    assert(vm_schema_variant_create(f->types[21],1,&one,1,&choice)==SCHEMA_OK);
+    equivalent(f->types[21],choice);release(choice);release(one);
+}
+static void collections(Fixture *f)
+{
+    Value *one=value_size(1),*empty=value_sequence(V_ARRAY,NULL,0);assert(one&&empty);
+    Value *prefix=value_array_append(empty,one);assert(prefix);
+    Value *hidden=value_data(V_STR,(const uint8_t*)"hidden",6);assert(hidden);
+    Value *extension=value_array_append(prefix,hidden);assert(extension);
+    VMSnapshotBudget *b=budget(SIZE_MAX);Value *copy=NULL;
+    assert(vm_snapshot_create(b,f->types[13],prefix,&copy)==SNAPSHOT_OK);
+    assert(copy->as.sequence.count==1&&!copy->as.sequence.storage);
+    assert(copy->as.sequence.items!=prefix->as.sequence.items&&copy->as.sequence.items[0]!=one);
+    release(copy);vm_snapshot_budget_release(b);release(extension);release(hidden);release(prefix);release(empty);
+    Value *items[64];for(size_t i=0;i<64;i++){items[i]=value_size(i);assert(items[i]);}
+    Value *set=value_sequence(V_SET,items,64);assert(set);equivalent(f->types[16],set);
+    b=budget(SIZE_MAX);assert(vm_snapshot_create(b,f->types[16],set,&copy)==SNAPSHOT_OK);
+    size_t charged=vm_snapshot_budget_used(b);
+    for(size_t i=0;i<16;i++){assert(value_collection_find(copy,items[17])==17);assert(value_collection_find(set,items[17])==17);}
+    assert(!copy->as.sequence.index&&set->as.sequence.index&&vm_snapshot_budget_used(b)==charged);
+    release(copy);release(set);vm_snapshot_budget_release(b);
+    Value *text=value_data(V_STR,(const uint8_t*)"x",1),*pairs[]={one,text};assert(text);
+    Value *map=value_sequence(V_MAP,pairs,2);assert(map);equivalent(f->types[15],map);release(map);release(text);
+    for(size_t i=0;i<64;i++)release(items[i]);release(one);
+}
+static void rejection(Fixture *f)
+{
+    VMSnapshotBudget *b=budget(SIZE_MAX);Value *out=NULL,*one=value_size(1);assert(one);
+    assert(vm_snapshot_create(b,f->types[1],one,&out)==SNAPSHOT_OK);release(out);
+    assert(vm_snapshot_create(b,f->types[5],one,&out)==SNAPSHOT_INVALID&&!out);
+    Value *aliases[]={one,one},*map=value_sequence(V_MAP,aliases,2);assert(map);
+    assert(vm_snapshot_create(b,f->types[22],map,&out)==SNAPSHOT_OK);
+    assert(out->as.sequence.items[0]==out->as.sequence.items[1]);release(out);
+    assert(vm_snapshot_create(b,f->types[15],map,&out)==SNAPSHOT_INVALID&&!out);release(map);
+    Value *cycle=value_sequence(V_ARRAY,&one,1);assert(cycle);cycle->as.sequence.items[0]=cycle;
+    assert(vm_snapshot_create(b,f->types[13],cycle,&out)==SNAPSHOT_INVALID&&!out);
+    cycle->as.sequence.items[0]=one;release(cycle);
+    for(ValueKind kind=V_VOID;kind<=V_WORKER_ENDPOINT;kind++) {
+        if(kind==V_RANGE||kind==V_ARRAY||kind==V_RECORD||kind==V_VARIANT||kind==V_MAP||kind==V_SET||kind==V_BYTES)continue;
+        Value resource={.refs=1,.kind=kind};
+        assert(vm_snapshot_create(b,f->types[0],&resource,&out)==SNAPSHOT_INVALID&&!out);
+    }
+    Value *odd=value_sequence(V_MAP,&one,1);assert(odd);
+    assert(vm_snapshot_create(b,f->types[15],odd,&out)==SNAPSHOT_INVALID&&!out);release(odd);
+    assert(!vm_snapshot_budget_used(b));vm_snapshot_budget_release(b);
+    b=vm_snapshot_budget_create(SIZE_MAX,1,100);assert(b);
+    Value *array=value_sequence(V_ARRAY,&one,1);assert(array);
+    assert(vm_snapshot_create(b,f->types[13],array,&out)==SNAPSHOT_LIMIT&&!out);
+    vm_snapshot_budget_release(b);b=vm_snapshot_budget_create(SIZE_MAX,2,1);assert(b);
+    assert(vm_snapshot_create(b,f->types[13],array,&out)==SNAPSHOT_LIMIT&&!out);
+    release(array);release(one);vm_snapshot_budget_release(b);
+}
+static void shared_schema_limit(Fixture *f)
+{
+    // Only three physical nodes, but both fields and both phases must check
+    // every logical array member. The larger case reaches the limit in copying.
+    for(size_t count=16000;count<=17000;count+=1000) {
+        Value *one=value_size(1);assert(one);
+        Value **items=calloc(count,sizeof(Value*));assert(items);
+        for(size_t i=0;i<count;i++)items[i]=one;
+        Value *array=value_sequence(V_ARRAY,items,count),*root=NULL;free(items);assert(array);
+        Value *fields[]={array,array};assert(vm_schema_record_create(f->types[18],fields,2,&root)==SCHEMA_OK);
+        size_t refs=one->refs,array_refs=array->refs,schema=vm_schema_budget_used(f->budget);
+        VMSnapshotBudget *b=vm_snapshot_budget_create(SIZE_MAX,32,262144);assert(b);Value *copy=NULL;
+        VMSnapshotStatus status=vm_snapshot_create(b,f->types[18],root,&copy);
+        if(count==16000){assert(status==SNAPSHOT_OK&&copy);release(copy);}
+        else assert(status==SNAPSHOT_LIMIT&&!copy);
+        assert(!vm_snapshot_budget_used(b)&&vm_schema_budget_used(f->budget)==schema);
+        assert(one->refs==refs&&array->refs==array_refs);
+        vm_snapshot_budget_release(b);release(root);release(array);release(one);
+    }
+}
+#ifdef PANACK_TEST_INJECT
+static void sweep(Fixture *f, VMSchemaHandle *type, Value *root)
+{
+    size_t sites=0,baseline=fault_live(),schema_used=vm_schema_budget_used(f->budget);
+    for(size_t failure=0;failure<=sites;failure++) {
+        fault_reset(failure);
+        VMSnapshotBudget *b=vm_snapshot_budget_create(SIZE_MAX,32,512);
+        Value *copy=NULL;
+        if(b){VMSnapshotStatus status=vm_snapshot_create(b,type,root,&copy);
+            if(status==SNAPSHOT_OK){assert(copy&&!fault_triggered());release(copy);}
+            else assert(status==SNAPSHOT_NO_MEMORY&&fault_triggered()&&!copy);
+            assert(!vm_snapshot_budget_used(b));vm_snapshot_budget_release(b);
+        } else assert(fault_triggered());
+        if(!failure)sites=fault_attempts();
+        fault_reset(0);assert(fault_live()==baseline&&vm_schema_budget_used(f->budget)==schema_used);
+    }
+    assert(sites>=5);printf("snapshot allocation failures: %zu checked\n",sites);
+}
+static void allocation_failures(Fixture *f)
+{
+    Value *text=value_data(V_STR,(const uint8_t*)"failure",7),*root=NULL,*one=value_size(1);assert(text&&one);
+    Value *fields[]={text,text};assert(vm_schema_record_create(f->types[17],fields,2,&root)==SCHEMA_OK);
+    sweep(f,f->types[17],root);release(root);
+    assert(vm_schema_variant_create(f->types[21],1,&one,1,&root)==SCHEMA_OK);
+    sweep(f,f->types[21],root);release(root);
+    Value *items[]={one,text};root=value_sequence(V_MAP,items,2);assert(root);
+    sweep(f,f->types[15],root);release(root);
+    root=value_new(V_RAT);assert(root);
+    assert(pn_big_from_u64(&root->as.rational.numerator,1)&&pn_big_from_u64(&root->as.rational.denominator,3));
+    sweep(f,f->types[3],root);release(root);
+    root=value_new(V_RANGE);assert(root);
+    assert(pn_big_from_u64(&root->as.range.start,1)&&pn_big_from_u64(&root->as.range.end,UINT64_MAX));
+    sweep(f,f->types[11],root);release(root);
+    sweep(f,f->types[8],value_unit());release(text);release(one);
+}
+
+#endif
+static void benchmark(Fixture *f)
+{
+    Value *items[64];for(size_t i=0;i<64;i++){items[i]=value_size(i);assert(items[i]);}
+    Value *source=value_sequence(V_ARRAY,items,64);assert(source);
+    VMSnapshotBudget *b=budget(SIZE_MAX);Value *copy=NULL;
+    assert(vm_snapshot_create(b,f->types[13],source,&copy)==SNAPSHOT_OK);
+    size_t charged=vm_snapshot_budget_used(b);release(copy);
+    clock_t start=clock();
+    for(size_t i=0;i<1000;i++){assert(vm_snapshot_create(b,f->types[13],source,&copy)==SNAPSHOT_OK);release(copy);}
+    double snapshots=(double)(clock()-start)/CLOCKS_PER_SEC;start=clock();
+    for(size_t i=0;i<1000;i++){copy=value_sequence(V_ARRAY,items,64);assert(copy);release(copy);}
+    double shallow=(double)(clock()-start)/CLOCKS_PER_SEC;
+    printf("snapshot benchmark: 1000 x 64 Nat nodes %.6fs; shallow retained-array baseline %.6fs; payload %zu; workspace %zu; Value %zu bytes\n",snapshots,shallow,charged,vm_snapshot_budget_workspace(b),sizeof(Value));
+    release(source);for(size_t i=0;i<64;i++)release(items[i]);vm_snapshot_budget_release(b);
+}
+int main(int argc, char **argv)
+{
+    Fixture f=fixture();
+    if(argc==2&&!strcmp(argv[1],"--bench")){benchmark(&f);dispose(&f);return 0;}
+    assert(argc==1);scalars(&f);sharing(&f);collections(&f);rejection(&f);shared_schema_limit(&f);
+#ifdef PANACK_TEST_INJECT
+    allocation_failures(&f);
+#endif
+    dispose(&f);
+#ifdef PANACK_TEST_INJECT
+    assert(!fault_live());
+#endif
+    puts("snapshot contracts: ok");return 0;
+}

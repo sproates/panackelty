@@ -4,6 +4,7 @@
 #include "gzip_stream.h"
 #include "value.h"
 #include "schema.h"
+#include "snapshot.h"
 
 #include "numeric.h"
 #include "http_state.h"
@@ -66,6 +67,7 @@ void release(Value *v)
         release_pending = dead->release_next;
         release_contents(dead);
         vm_schema_value_release(dead->schema_type);
+        vm_snapshot_value_release(dead->snapshot);
         free(dead);
     }
     release_draining = false;
@@ -505,7 +507,7 @@ size_t value_collection_find(Value *collection, const Value *key)
     Sequence *sequence = &collection->as.sequence;
     size_t stride = collection->kind == V_MAP ? 2 : 1;
     /* Trial thresholds: avoid allocating for small or briefly queried values. */
-    if (!sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
+    if (!collection->snapshot && !sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
         if (++sequence->lookup_count >= 8) {
             sequence->index = collection_index_build(collection, stride);
             if (!sequence->index) sequence->lookup_count = SIZE_MAX;

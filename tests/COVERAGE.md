@@ -3194,3 +3194,21 @@ source removal with checked Answer inspection and allocation-failure sweeps.
 The native result probe checks both constructor adapters against all PathError
 variants and rejects already-stamped results. Numeric assertions preserve the
 existing representation-sensitive Nat/Int equality contract.
+
+### Native composite snapshot prerequisite
+
+`make snapshot-check` covers all 12 scalar kinds, logical arrays/maps/sets, checked
+records/variants, physical sharing, exact known charges and one-byte-short rejection.
+Escaped fields retain the full charge after root release; owned Bool/Unit copies
+release normally. Hidden array suffixes are omitted. Snapshot lookup caches stay
+absent while ordinary containers still cache. Cycles, unsupported resources, odd
+map layouts, node/work limits and inconsistent schemas reject. A three-node graph
+with 16000 repeated elements succeeds; 17000 exhausts the shared schema-work limit
+during copying and restores payload/schema charges and source reference counts.
+Fault injection checks 56 allocation sites across record, variant, map, Rat, Range
+and Unit snapshots. `typed_snapshots.cjs` adds saved-program values and retained
+members surviving Program teardown and release of external accounting-owner
+ownership. The reservation keeps that owner and its workspace alive. Range endpoints and
+rendering are preserved; its existing identity-sensitive equality is unchanged.
+Queue slots, source adapter admission, endpoint authority and sink acknowledgement
+are not covered by this native prerequisite.

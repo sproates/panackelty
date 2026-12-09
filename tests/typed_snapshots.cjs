@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {spawnSync}=require('node:child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'panack-snapshot-'));
+function run(cmd,args){const r=spawnSync(cmd,args,{encoding:'utf8',timeout:90000,env:{...process.env,PANACKELTY_BOOTSTRAP_ROOT:dir,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib')}});assert.ifError(r.error);assert.equal(r.status,0,r.stdout+r.stderr);return r.stdout;}
+try {
+  const input=path.join(dir,'main.panack'),artifact=path.join(dir,'saved.bc');
+  const cases=[
+    'record Box[T] {value:T} record Envelope {values:[Box[Str]], result:Result[Box[Unit],Str]} pure main():Envelope {box=Box("text"); Envelope([box,box],Ok(Box(())))}',
+    'record Envelope {table:Map[Nat,Option[Str]], keys:Set[Nat]} pure main():Envelope {Envelope(map().put(1,Some("one")).put(2,None()),set().add(1).add(2))}',
+    'record Envelope {path:Path, duration:Duration, raw:Bytes} pure main():Envelope {p=paths.from_native(buffers.empty().push(255)).value_or(paths.current()); Envelope(p,time.nanoseconds(42),buffers.empty().push(0).push(255))}'
+  ];
+  for(const source of cases){
+    fs.writeFileSync(input,'import stdlib/path as paths\nimport stdlib/time as time\nimport stdlib/bytes as buffers\n'+source);
+    const wire=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',input]).trim(),'hex');
+    fs.writeFileSync(artifact,wire);fs.unlinkSync(input);
+    run(path.resolve(process.argv[3]),[artifact,'snapshot']);
+  }
+  console.log('typed snapshots: saved nominal/collection/scalar values and escaped lifetime passed');
+} finally {fs.rmSync(dir,{recursive:true,force:true});}

@@ -155,7 +155,7 @@ static void variant_contracts(Program *program)
     puts("typed variants: generic identity, nested conversion, matching and lifetime passed");
 }
 
-static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t length, bool nominal_error)
+static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t length, bool nominal_error, bool branch_value)
 {
     VM vm = {.program = program};
     Value *root = execute(&vm, program_function(program, "main"), NULL);
@@ -182,9 +182,16 @@ static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t l
     assert(values[0] != values[1] && value_equal(values[0], values[1]) == VALUE_EQUAL);
     bool equal = true;
     assert(vm_schema_handle_equal(values[0]->schema_type, values[1]->schema_type, &equal) == SCHEMA_OK && !equal);
-    assert(values[5] == values[1]->as.named.values[0]);
+    Value *widened_child = values[1]->as.named.values[0];
+    if (branch_value) {
+        assert(values[5] != widened_child);
+        assert(value_equal(values[5], widened_child) == VALUE_EQUAL);
+        assert(vm_schema_handle_equal(values[5]->schema_type, widened_child->schema_type, &equal) == SCHEMA_OK && equal);
+    } else {
+        assert(values[5] == widened_child);
+        assert(values[0]->as.named.values[0]->as.named.values[0] == values[5]->as.named.values[0]);
+    }
     assert(values[5]->as.named.values[0]->kind == V_NAT);
-    assert(values[0]->as.named.values[0]->as.named.values[0] == values[5]->as.named.values[0]);
     assert(vm_schema_runtime_check(values[1]->schema_type, values[2], &equal) == SCHEMA_OK && !equal);
     Program other = {0}; const char *error = NULL;
     assert(decode(bytes, length, &other, &error) && verify(&other, &error));
@@ -251,8 +258,8 @@ int main(int argc, char **argv)
             }
             variant_contracts(&program);
         }
-        else if (!strcmp(argv[2], "core-enums") || !strcmp(argv[2], "core-error"))
-            core_enum_contracts(&program, bytes, (size_t)size, !strcmp(argv[2], "core-error"));
+        else if (!strcmp(argv[2], "core-enums") || !strcmp(argv[2], "core-error") || !strcmp(argv[2], "core-branch"))
+            core_enum_contracts(&program, bytes, (size_t)size, !strcmp(argv[2], "core-error"), !strcmp(argv[2], "core-branch"));
         else conversion_contracts(&program, bytes, (size_t)size);
         free(bytes); return 0;
     }

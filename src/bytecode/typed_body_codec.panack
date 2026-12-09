@@ -224,7 +224,6 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
         }
         index += 1
       }
-      if !output.pushes { return Error("unsupported typed empty block") }
       Ok(output)
     },
     BodyNode.BodyBinding(local, annotated, mutable, inferred, evidence) => {
@@ -232,7 +231,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       expected <- match annotated { Some(type) => Ok(type), None() => Error("missing typed local contract") }
       actual <- body_type(body.children[0])
       part <- lower(context, function, table, body.children[0], depth + 1, position)
-      if !part.pushes || part.terminal { return Error("unsupported typed initializer") }
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed initializer") }
       converted <- convert(context, part, actual, expected)
       name <- local_name(local)
       append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
@@ -240,7 +240,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
     BodyNode.BodyField(name) => {
       if body.children.len() != 1 || name.encode_utf8().length() > 1024 { return Error("unsupported typed field") }
       part <- lower(context, function, table, body.children[0], depth + 1, position)
-      if !part.pushes || part.terminal { return Error("unsupported typed field target") }
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed field target") }
       append_code(part, instruction(part.table, buffers.empty().push(13).join(encode_name(name)), true, false))
     },
     BodyNode.BodyCall(target, types, evidence) => {
@@ -262,7 +263,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
               actual <- body_type(child)
               expected = result.arguments[if name == "Error" { 1 } else { 0 }]
               part <- lower(context, function, output.table, child, depth + 1, position + output.count)
-              if !part.pushes || part.terminal { return Error("unsupported typed core payload") }
+              if part.terminal { return append_code(output, part) }
+              if !part.pushes { return Error("unsupported typed core payload") }
               converted <- convert(context, part, actual, expected)
               joined <- append_code(output, converted)
               output = joined
@@ -288,7 +290,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
               actual <- body_type(child)
               expected = if index == 0 { receiver } else { receiver.arguments[index - 1] }
               part <- lower(context, function, output.table, child, depth + 1, position + output.count)
-              if !part.pushes || part.terminal { return Error("unsupported typed collection argument") }
+              if part.terminal { return append_code(output, part) }
+              if !part.pushes { return Error("unsupported typed collection argument") }
               converted <- convert(context, part, actual, expected)
               joined <- append_code(output, converted)
               output = joined
@@ -321,7 +324,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
             expected <- substitute_signature_type(signature.slots[choice.start + index].type, choice.owner, types)
             actual <- body_type(child)
             part <- lower(context, function, output.table, child, depth + 1, position + output.count)
-            if !part.pushes || part.terminal { return Error("unsupported typed argument") }
+            if part.terminal { return append_code(output, part) }
+            if !part.pushes { return Error("unsupported typed argument") }
             converted <- convert(context, part, actual, expected)
             joined <- append_code(output, converted)
             output = joined
@@ -354,7 +358,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       actual <- body_type(body.children[0])
       expected = function.signature.slots[function.parameters.len()].type;
       part <- lower(context, function, table, body.children[0], depth + 1, position)
-      if !part.pushes || part.terminal { return Error("unsupported typed return") }
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed return") }
       converted <- convert(context, part, actual, expected)
       append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
     },
@@ -369,7 +374,8 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       for child in body.children {
         actual <- body_type(child)
         part <- lower(context, function, output.table, child, depth + 1, position + output.count)
-        if !part.pushes || part.terminal { return Error("unsupported typed array item") }
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed array item") }
         converted <- convert(context, part, actual, result.arguments[0])
         joined <- append_code(output, converted)
         output = joined
@@ -382,17 +388,62 @@ pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body
       mut output = empty
       for child in body.children {
         part <- lower(context, function, output.table, child, depth + 1, position + output.count)
-        if !part.pushes || part.terminal { return Error("unsupported typed index operand") }
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed index operand") }
         joined <- append_code(output, part)
         output = joined
       }
       append_code(output, instruction(output.table, buffers.empty().push(8), true, false))
     },
-    BodyNode.BodyIf(other) => Error("unsupported typed branch"),
+    BodyNode.BodyIf(other) => {
+      if body.children.len() != 3 { return Error("typed branch shape") }
+      condition <- lower(context, function, table, body.children[0], depth + 1, position)
+      if condition.terminal { return Ok(condition) }
+      if !condition.pushes { return Error("unsupported typed condition") }
+      result <- body_type(body)
+      value = other && result.identity != SignatureCore("Void")
+      yes <- lower(context, function, condition.table, body.children[1], depth + 1, position + condition.count + 1)
+      mut left = yes
+      if !yes.terminal {
+        if value {
+          if !yes.pushes { return Error("unsupported typed branch value") }
+          actual <- body_type(body.children[1])
+          converted <- convert(context, yes, actual, result)
+          left = converted
+        } else if yes.pushes {
+          popped <- append_code(yes, instruction(yes.table, buffers.empty().push(3), false, false))
+          left = popped
+        }
+      }
+      alternate = position + condition.count + 1 + left.count + (if other && !left.terminal { 1 } else { 0 })
+      no <- if other { lower(context, function, left.table, body.children[2], depth + 1, alternate) }
+        else { Ok(Lowered(left.table, buffers.empty(), 0, false, false)) }
+      mut right = no
+      if !no.terminal {
+        if value {
+          if !no.pushes { return Error("unsupported typed branch value") }
+          actual <- body_type(body.children[2])
+          converted <- convert(context, no, actual, result)
+          right = converted
+        } else if no.pushes {
+          popped <- append_code(no, instruction(no.table, buffers.empty().push(3), false, false))
+          right = popped
+        }
+      }
+      tested <- append_code(condition, instruction(condition.table, buffers.empty().push(18).join(encode_u32(alternate)), false, false))
+      first <- append_code(tested, left)
+      skipped <- if other && !left.terminal {
+        append_code(first, instruction(first.table, buffers.empty().push(19).join(encode_u32(alternate + right.count)), false, false))
+      } else { Ok(first) }
+      joined <- append_code(skipped, right)
+      terminal = other && left.terminal && right.terminal
+      Ok(Lowered(joined.table, joined.bytes, joined.count, value && !terminal, terminal))
+    },
     BodyNode.BodyMatch(targets, locals, spans) => {
       if body.children.len() != targets.len() + 1 || locals.len() != targets.len() { return Error("typed match shape") }
       subject <- lower(context, function, table, body.children[0], depth + 1, position)
-      if !subject.pushes || subject.terminal { return Error("unsupported typed match subject") }
+      if subject.terminal { return Ok(subject) }
+      if !subject.pushes { return Error("unsupported typed match subject") }
       type <- body_type(body.children[0])
       result <- body_type(body)
       entry <- intern_type(context, subject.table, type, 0)

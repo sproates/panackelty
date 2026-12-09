@@ -421,7 +421,7 @@ completed performance assessment.
 The native profile supports generic record, collection and core contracts, non-async
 functions, constants except Void, LOAD, STORE, POP, FIELD_GET, direct CALL,
 TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
-TYPED_MATCH, JUMP and MATCH_FAIL. Every function must have exactly one matching
+TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
 source writer lowers checked module bodies, retaining inferred and explicit generic
@@ -436,9 +436,16 @@ uses absolute instruction positions, and payload locals are stored in reverse st
 order. Returning arms use the enclosing function's result contract and exit without
 an end jump; fall-through arms convert to the common match result. All-returning
 matches are terminal, so the writer does not append an unreachable result conversion.
-An all-returning match can terminate a function body or another match arm; operand
-contexts that require a value, such as call arguments, still reject it. This is a
-restriction of the opt-in lowerer, not a change to source-language return semantics.
+Conditional expressions use existing JUMP_FALSE/JUMP instructions and absolute
+instruction positions. Value-producing branches convert to the checked common
+result; statement branches discard unused values. Returning branches terminate
+without a join jump. No-else branches fall through on a false condition. Empty
+statement blocks emit no instructions.
+Terminal children propagate through supported operand positions without emitting
+the enclosing operation. Earlier operands remain owned by the frame and are
+released on return. The checked body's existing type requirements still apply;
+for example, an all-returning match subject has no enum type and is rejected by
+the body checker before lowering.
 
 The standalone writer includes the canonical Option/Result declaration shapes under
 the toolchain `core.panack` identity. SignatureCore Option/Result applications become

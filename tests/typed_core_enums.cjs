@@ -44,6 +44,10 @@ try{
   assert.ok(bytes.includes(Buffer.from('core.panack')));
   compile(source.replace('failure:Result[Box[Int],Str],','failure:Result[Str,Box[Int]],')
     .replace('failure:Result[Box[Int],Str]=Error("failed")','failure:Result[Str,Box[Nat]]=Error(Box(1))'),'core-error');
+  compile(source.replace('match value { Some(item)=>{ return item }, None()=>Box(9) }',
+    'if true {Box(1)} else {Box(9)}'),'core-branch');
+  compile(source.replace('match value { Some(item)=>{ return item }, None()=>Box(9) }',
+    'if false {Box(9)} else {Box(1)}'),'core-branch');
   const prefix='record Answer { value:Nat }\n';
   for(const program of [
     'pure read(v:Option[Nat]):Nat { match v { Some(n)=>{return n}, None()=>{return 1} } } pure main():Answer { Answer(read(None())) }',
@@ -63,7 +67,11 @@ try{
     'pure main():Option[Nat] { Some("wrong") }',
     'pure main():Result[Nat,Str] { Error(1) }',
     'pure read(v:Option[Nat]):Nat {match v {Some(n)=>{return "wrong"},None()=>1}} pure main():Nat {read(Some(1))}',
-    'pure main():Nat { value:Option[Nat]=Some(1); value.value_or(2) }'
+    'pure main():Nat { value:Option[Nat]=Some(1); value.value_or(2) }',
+    'pure main():Nat {if 1 {1} else {2}}',
+    'pure main():Nat {if true {1} else {"wrong"}}',
+    'pure main():Nat {if true {return "wrong"}; 1}',
+    'pure main():Nat {match (if true {return 1} else {return 2}) {Some(n)=>n,None()=>1}}'
   ]){
     fs.writeFileSync(input,bad);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed/);
   }
@@ -74,7 +82,32 @@ try{
     if(count===254){fs.writeFileSync(artifact,Buffer.from(output,'hex'));run('./panack-vm',['run',artifact]);}
     else assert.match(output,/typed declaration limit/);
   }
-  fs.writeFileSync(input,'record Answer {value:Nat} pure take(n:Nat):Answer {Answer(n)} pure main():Answer { take(match Some(1) {Some(n)=>{return Answer(n)},None()=>{return Answer(9)}}) }');
-  assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/unsupported typed argument/);
-  console.log('typed core enums: canonical schemas, construction, conversion and returning matches passed');
+  for(const program of [
+    'pure take(n:Nat):Answer {Answer(n)} pure main():Answer { take(match Some(1) {Some(n)=>{return Answer(n)},None()=>{return Answer(9)}}) }',
+    'pure main():Answer { n:Nat=match Some(1) {Some(n)=>{return Answer(n)},None()=>{return Answer(9)}}; Answer(n) }',
+    'pure read(b:Bool):Nat { if b {1} else {9} } pure main():Answer {Answer(read(true))}',
+    'pure read(b:Bool):Nat { if b {9} else {1} } pure main():Answer {Answer(read(false))}',
+    'pure read(b:Bool):Nat { if b {return 1} else {9} } pure main():Answer {Answer(read(true))}',
+    'pure read(b:Bool):Nat { if b {9} else {return 1} } pure main():Answer {Answer(read(false))}',
+    'pure read(b:Bool):Nat { if b {return 1} else {return 9} } pure main():Answer {Answer(read(true))}',
+    'pure read(b:Bool):Nat { if b {return 9} else {return 1} } pure main():Answer {Answer(read(false))}',
+    'pure read(b:Bool):Nat { if b {return 1}; 9 } pure main():Answer {Answer(read(true))}',
+    'pure read(b:Bool):Nat { if b {return 9}; 1 } pure main():Answer {Answer(read(false))}',
+    'pure main():Answer {if true {9}; if false {}; Answer(1)}',
+    'pure main():Answer {Answer(if true {if false {9} else {1}} else {9})}',
+    'pure read[T](b:Bool,a:T,z:T):T {if b {a} else {z}} pure main():Answer {read(false,Answer(9),Answer(1))}',
+    'record Box[T] {value:T} pure read(b:Bool):Box[Int] {if b {Box(1)} else {Box(9)}} pure main():Answer {box=read(true); Answer(match Some(box) {Some(v)=>1,None()=>9})}',
+    'pure take(a:Answer,n:Nat):Answer {Answer(9)} pure main():Answer {take(Answer(9),if true {return Answer(1)} else {return Answer(9)})}',
+    'pure main():Answer {values:[Nat]=[9,if false {return Answer(9)} else {return Answer(1)}]; Answer(values[0])}',
+    'pure main():Answer {value:Option[Nat]=Some(if true {return Answer(1)} else {return Answer(9)}); Answer(9)}',
+    'enum Item {Pair(Answer,Nat)} pure main():Answer {value=Item.Pair(Answer(9),if true {return Answer(1)} else {return Answer(9)}); Answer(9)}',
+    'pure main():Answer {values:[Nat]=[9]; Answer(values[if true {return Answer(1)} else {return Answer(9)}])}',
+    'pure main():Answer {values:Map[Str,Nat]=map(); updated=values.put("x",if true {return Answer(1)} else {return Answer(9)}); Answer(9)}',
+    'pure main():Answer {return if true {return Answer(1)} else {return Answer(9)}}',
+    'pure main():Answer {if (if true {return Answer(1)} else {return Answer(9)}) {Answer(9)} else {Answer(9)}}',
+    'pure main():Answer {Answer(match (if true {return Answer(1)} else {Some(9)}) {Some(n)=>n,None()=>9})}',
+    'pure main():Answer {Answer(match Some(1) {Some(n)=>if false {9} else {n},None()=>9})}',
+    'pure main():Answer {Answer(if false {9} else {match Some(1) {Some(n)=>n,None()=>9}})}'
+  ])compile(prefix+program,'answer');
+  console.log('typed core enums: canonical schemas, conversion, conditional branches and terminal operands passed');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}

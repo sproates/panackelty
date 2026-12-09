@@ -3080,3 +3080,11 @@ types, reserved core-name declarations and unsupported core methods reject. The
 the existing 256-declaration limit.
 An Error payload widening from Box[Nat] to Box[Int] checks the nested target identity;
 an all-returning match in a call argument retains its explicit subset rejection.
+
+Typed conditional execution now covers both branch outcomes, nested conditionals
+and matches, mixed and all-returning branches, no-else and empty statements,
+generic results and nominal widening. Saved artifacts run after source removal;
+native result checks and allocation-failure sweeps exercise early return with an
+already allocated argument on the stack. Wrong condition, branch and return types
+remain rejected. The existing checker also rejects a match subject whose type is
+only no-completion. These cases run in `tests/typed_core_enums.cjs`.

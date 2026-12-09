@@ -16,7 +16,9 @@ children, with source array construction/indexing and map/set construction, pers
 updates and lookup. Declared generic enums now support checked construction,
 matching, extraction and widening in saved execution. Canonical Option/Result,
 returning match arms and supported error propagation now use that same path.
-Broader control flow, source core methods and the transport boundary remain pending.
+Conditional branches and terminal operands now preserve those checked contracts.
+Loops, assignment, other operators, source core methods and the transport boundary
+remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 
 ## HTML toolkit supporting runtime: initial implementation

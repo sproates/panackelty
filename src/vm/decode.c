@@ -513,6 +513,7 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         if (!u32(r, &in->target) || !u32(r, &ignored)) return false;
         in->count = ignored;
         return true;
+    case OP_TYPED_AWAIT_CALL:
     case OP_TYPED_CALL: {
         uint8_t generics;
         if (!typed) { fail(r, "unknown bytecode opcode"); return false; }

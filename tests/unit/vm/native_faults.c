@@ -1944,7 +1944,7 @@ static void worker_source_send_allocations(void)
 
 static uint8_t *typed_artifact;
 static size_t typed_artifact_length;
-static bool typed_native_artifact;
+static bool typed_native_artifact, typed_async_artifact;
 static void typed_execution_allocations(void)
 {
     Program program = {0}; const char *error = NULL;
@@ -1964,7 +1964,17 @@ static void typed_execution_allocations(void)
                 free_program(&program); return;
             }
         }
-        Value *result = execute(&vm, program_function(&program, typed_native_artifact ? "exercise" : "main"),
+        Value *result = NULL;
+        if (typed_async_artifact) {
+            VMExecution *execution = vm_execution_create_async(&vm, program_function(&program, "entry"),
+                                                               NULL, NULL, NULL, &error);
+            if (execution) {
+                VMExecutionStatus state; size_t turns = 0;
+                do { state = vm_execution_advance(execution, 1); assert(++turns < 1000); } while (state == VM_YIELDED);
+                if (state == VM_COMPLETED) result = retain(vm_execution_result(execution));
+                assert(vm_execution_destroy(execution));
+            } else vm.error = error;
+        } else result = execute(&vm, program_function(&program, typed_native_artifact ? "exercise" : "main"),
                                 typed_native_artifact ? args : NULL);
         for (size_t i = 0; i < 4; i++) release(args[i]);
         if (result) {
@@ -2078,8 +2088,9 @@ static void typed_async_allocations(void)
 
 int main(int argc, char **argv)
 {
-    if (argc == 3 && (!strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
+    if (argc == 3 && (!strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
         typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
+        typed_async_artifact = !strcmp(argv[1], "typed-async-artifact");
         fault_reset(0);
         FILE *file = fopen(argv[2], "rb"); assert(file);
         assert(!fseek(file, 0, SEEK_END)); long length = ftell(file); assert(length > 0 && length < MAX_ARTIFACT);

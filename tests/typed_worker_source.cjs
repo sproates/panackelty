@@ -17,16 +17,27 @@ pure wrap(endpoint:WorkerEndpoint):Endpoints {Endpoints(endpoint,[endpoint],Some
 pure unwrap(box:Endpoints):WorkerEndpoint {
   match box.optional {Some(endpoint)=>box.many[0],None()=>box.one}
 }
+pure identity[T](value:T):T {value}
+async transmit[T](endpoint:WorkerEndpoint,data:Bytes,context:T):Result[Unit,Str] {
+  result = await workers.send(endpoint,data)
+  kept = identity(context)
+  result
+}
+async relay[T](endpoint:WorkerEndpoint,data:Bytes,context:T):Result[Unit,Str] {
+  await transmit(endpoint,data,[context])
+}
 async produce(endpoint:WorkerEndpoint, data:Bytes):Result[Unit,Str] {
   wider = widen(Envelope(endpoint,1))
   wrapped = wrap(wider.endpoint)
-  await workers.send(unwrap(wrapped), data)
+  await relay[Endpoints](unwrap(wrapped), data, wrapped)
 }
-async receive(endpoint:WorkerEndpoint):Result[Bytes,Str] {
-  await workers.receive(endpoint)
+async receive[T](endpoint:WorkerEndpoint,context:T):Result[Bytes,Str] {
+  result = await workers.receive(endpoint)
+  kept = identity(context)
+  result
 }
 async consume(endpoint:WorkerEndpoint):Bool {
-  match await receive(endpoint) {
+  match await receive(endpoint,Envelope(endpoint,1)) {
     Ok(data) => data.length() == 5,
     Error(problem) => false
   }
@@ -53,7 +64,10 @@ pure main():Bool {true}
     const rejected = spawnSync('./panack-vm', ['check', artifact], {encoding: 'utf8'});
     assert.equal(rejected.status, 1); assert.match(rejected.stderr + rejected.stdout, /invalid typed schemas/);
   }
-  fs.writeFileSync(source, 'async identity[T](value:T):T {value} async caller():Nat {await identity(1)} pure main():Nat {1}');
-  assert.match(run('./panack-vm', ['run', path.resolve(process.argv[2]), source], 4), /typed generic await is not supported yet/);
+  fs.writeFileSync(source, 'record Box[T] {value:T} async identity[T](value:T):T {value} async forward[T](value:T):T {await identity(value)} async entry():Box[Nat] {await forward(Box(7))} pure main():Box[Nat] {Box(1)}');
+  const generic = Buffer.from(run('./panack-vm', ['run', path.resolve(process.argv[2]), source]).trim(), 'hex');
+  fs.writeFileSync(artifact,generic); fs.unlinkSync(source); run('./panack-vm',['check',artifact]);
+  assert.match(run(path.resolve(process.argv[3]), [artifact,'async-generic']), /typed generic async entry/);
+  if (process.argv[4]) assert.match(run(path.resolve(process.argv[4]), ['typed-async-artifact',artifact]), /allocation failures: ok/);
   console.log('typed worker source: source-free async adapters and rejection boundaries passed');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

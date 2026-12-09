@@ -1452,9 +1452,10 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             vm->error = "VM trap: enum match was not exhaustive";
             break;
         case OP_AWAIT_CALL:
+        case OP_TYPED_AWAIT_CALL:
         case OP_TYPED_CALL:
         case OP_CALL: {
-            if (instruction->op == OP_TYPED_CALL &&
+            if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) &&
                 (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
                  vm->program->typed_version != 10)) {
                 vm->error = "VM trap: invalid typed call environment";
@@ -1484,11 +1485,11 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
-            if ((instruction->op == OP_TYPED_CALL && built) || (!built && !called) ||
+            if (((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) && built) || (!built && !called) ||
                 instruction->arity != (built ? built->arity : called->param_count) ||
                 !verify_call_edge(function, called, built && built->pure,
                                   builtin_is_async(built), builtin_is_local_state(built),
-                                  instruction->op == OP_AWAIT_CALL)) {
+                                  (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL))) {
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
                 v = execution_builtin(execution, built, args, &called_function);
@@ -1501,7 +1502,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
                         "native VM out of memory" : "VM trap: invalid typed native result";
                 }
-            } else if (instruction->op == OP_TYPED_CALL) {
+            } else if (instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) {
                 VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
                 VMSchemaStatus status = frame->schema_call && instruction->count <= VM_SCHEMA_MAX_ARITY &&
                     (!instruction->count || instruction->type_arguments) ? SCHEMA_OK : SCHEMA_INVALID;

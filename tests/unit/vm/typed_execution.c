@@ -16,6 +16,30 @@
 #include <string.h>
 
 
+static void generic_async_entry(Program *program)
+{
+    const char *error = NULL;
+    VM vm = {.program = program};
+    Function *entry = program_function(program, "entry"); assert(entry && entry->is_async);
+    VMExecution *execution = vm_execution_create_async(&vm, entry, NULL, NULL, NULL, &error);
+    assert(execution && !error);
+    VMExecutionStatus state; size_t steps = 0;
+    do { state = vm_execution_advance(execution, 1); assert(++steps < 1000); } while (state == VM_YIELDED);
+    assert(state == VM_COMPLETED);
+    Value *result = vm_execution_result(execution);
+    assert(result && result->kind == V_RECORD && result->schema_type);
+    Value *expected = value_size(7); assert(expected);
+    assert(value_equal(result->as.named.values[0], expected) == VALUE_EQUAL); release(expected);
+    assert(vm_execution_destroy(execution));
+    for (size_t stop = 1; stop < steps; stop++) {
+        vm.error = NULL;
+        execution = vm_execution_create_async(&vm, entry, NULL, NULL, NULL, &error);
+        assert(execution && vm_execution_advance(execution, stop) == VM_YIELDED);
+        assert(vm_execution_destroy(execution));
+    }
+    puts("typed generic async entry: results and destruction at every yield passed");
+}
+
 static void worker_source(Program *program, const uint8_t *wire, size_t length)
 {
     const char *error = NULL;
@@ -37,7 +61,7 @@ static void worker_source(Program *program, const uint8_t *wire, size_t length)
     assert(vm_schema_resolve(foreign_program.schema_owner, expression, VM_SCHEMA_CLOSED, NULL, 0, &foreign_type) == SCHEMA_OK);
     Value *foreign_endpoint = NULL;
     assert(vm_schema_endpoint_create(foreign_type, 1, 1, 0, &foreign_endpoint) == SCHEMA_OK);
-    for (size_t mode = 0; mode < 3; mode++) {
+    for (size_t mode = 0; mode < 5; mode++) {
         VM vm = {.program = program};
         VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error); assert(group);
         VMWorkerQueueLimits limits = {1, 1, 1, 4096};
@@ -77,17 +101,33 @@ static void worker_source(Program *program, const uint8_t *wire, size_t length)
         release(send_endpoint); release(receive_endpoint); release(bytes);
         if (mode == 1) assert(vm_worker_service_close(service, 0));
         assert(vm_worker_group_start(group));
+        if (mode >= 3) {
+            assert(vm_worker_group_pump(group, 0, 100));
+            assert(vm_worker_group_status(group, send) == TASK_WAITING);
+            assert(vm_worker_group_status(group, receive) == TASK_WAITING);
+            if (mode == 4) vm_worker_service_source_poll(service);
+            vm_worker_group_stop(group);
+            vm_worker_service_source_poll(service);
+        }
         for (size_t turn = 0; turn < 100 && !vm_worker_group_done(group); turn++) {
             assert(vm_worker_group_pump(group, 0, 3));
             vm_worker_service_source_poll(service);
             if (mode == 2 && vm_worker_group_status(group, send) == TASK_COMPLETED)
                 assert(vm_worker_service_close(service, 0));
         }
-        assert(vm_worker_group_done(group) && !vm_worker_group_failed(group));
-        Value *sent = vm_worker_group_result(group, send), *received = vm_worker_group_result(group, receive);
-        assert(sent && sent->schema_type && sent->kind == V_VARIANT);
-        assert(!strcmp(sent->as.named.name, mode ? "Error" : "Ok"));
-        assert(received && received->kind == V_BOOL && received->as.boolean == !mode);
+        assert(vm_worker_group_done(group));
+        if (mode >= 3) {
+            assert(vm_worker_group_status(group, send) == TASK_CANCELLED);
+            assert(vm_worker_group_status(group, receive) == TASK_CANCELLED);
+            assert(!vm_worker_group_result(group, send) && !vm_worker_group_result(group, receive));
+        }
+        if (mode < 3) {
+            assert(!vm_worker_group_failed(group));
+            Value *sent = vm_worker_group_result(group, send), *received = vm_worker_group_result(group, receive);
+            assert(sent && sent->schema_type && sent->kind == V_VARIANT);
+            assert(!strcmp(sent->as.named.name, mode ? "Error" : "Ok"));
+            assert(received && received->kind == V_BOOL && received->as.boolean == !mode);
+        }
         VMServiceOutcome outcome;
         while (vm_worker_service_next(service, &outcome)) {
             if (outcome.receive && outcome.message.id) assert(vm_worker_service_release(service, 0, outcome.message));
@@ -508,6 +548,9 @@ int main(int argc, char **argv)
     plain_main.ins = raw_call;
     assert(!execute(&incomplete_vm, &plain_main, NULL));
     assert(incomplete_vm.error && strstr(incomplete_vm.error, "typed call environment"));
+    raw_call[0].op = OP_TYPED_AWAIT_CALL; incomplete_vm.error = NULL;
+    assert(!execute(&incomplete_vm, &plain_main, NULL));
+    assert(incomplete_vm.error && strstr(incomplete_vm.error, "typed call environment"));
     assert(argc == 2 || argc == 3);
     FILE *file = fopen(argv[1], "rb"); assert(file);
     assert(!fseek(file, 0, SEEK_END)); long size = ftell(file); assert(size > 0 && size < MAX_ARTIFACT);
@@ -613,6 +656,7 @@ int main(int argc, char **argv)
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
         }
+        else if (!strcmp(argv[2], "async-generic")) { generic_async_entry(&program); }
         else if (!strcmp(argv[2], "worker-source")) { worker_source(&program, bytes, (size_t)size); }
         else if (!strcmp(argv[2], "worker-snapshot")) {
             worker_snapshot(&program, bytes, (size_t)size, false);

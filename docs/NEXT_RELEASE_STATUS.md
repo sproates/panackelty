@@ -2,18 +2,23 @@
 
 The opt-in v10 writer now compiles the existing byte worker adapter. Source
 WorkerEndpoint emits an endpoint descriptor bound to Bytes; its source spelling
-and ordinary v9 behaviour are unchanged. Non-generic async functions and direct
-awaited calls retain checked parameter and result contracts. A caller may handle
+and ordinary v9 behaviour are unchanged. Generic and non-generic async functions
+and direct awaited calls retain checked parameter and result contracts. A caller may handle
 an adapter Result and return another type. Direct native worker awaits still
-require the enclosing function's matching Result contract. Generic async calls,
-indirect awaits and composite source endpoint spelling remain pending.
+require the enclosing function's matching Result contract. Indirect awaits and
+composite source endpoint spelling remain pending.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
 and exercise success, closed queues and denied send permission with a one-event
 completion ring. Local records, variants and collections preserve exact endpoint
 identity, including when unrelated generic fields widen. Endpoint payload types
 remain invariant; raw and foreign endpoints reject, and endpoint-bearing snapshots
-remain forbidden. Malformed endpoint descriptors and generic awaited calls reject.
+remain forbidden. Generic awaits carry bounded type arguments through nested calls
+and real worker suspension; cancellation releases their hidden environments before
+and after wake publication. Independent wire tests reject invalid type arity,
+binder scope and async effects, including unreachable calls. Allocation sweeps and
+destruction at every instruction yield cover generic async entry. Malformed endpoint
+descriptors still reject.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and

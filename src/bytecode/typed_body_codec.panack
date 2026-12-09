@@ -471,7 +471,8 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               entry <- intern_type(context, current, type, 0)
               current = entry.table; arguments = arguments.join(encode_u32(entry.index))
             }
-            opcode = if awaiting { 22 } else if types.len() == 0 { 17 } else { 25 }
+            opcode = if awaiting { if types.len() == 0 { 22 } else { 29 } }
+              else if types.len() == 0 { 17 } else { 25 }
             mut encoded = buffers.empty().push(opcode).join(encode_name(typed_function_name(binding, context.names))).push(body.children.len())
             if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
             append_code(output, instruction(current, encoded, true, false))
@@ -502,7 +503,6 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         call = body.children[0]
         name <- match call.node {
           BodyNode.BodyCall(target, types, evidence) => {
-            if types.len() != 0 { return Error("typed generic await is not supported yet") }
             match target {
               BodyCore(native) => if typed_worker_name(native) { Ok(native) }
                 else { Error("unsupported typed async native") },

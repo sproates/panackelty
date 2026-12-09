@@ -65,7 +65,7 @@ static bool infer_local_effects(Program *program)
         for (size_t j = 0; j < function->ins_count; j++) {
             Instruction *instruction = &function->ins[j];
             if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
-                instruction->op == OP_AWAIT_CALL) {
+                (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL)) {
                 node->blocked = true;
             } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL) {
                 const Builtin *entry = builtin(instruction->name);
@@ -322,6 +322,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
             case OP_AWAIT_CALL:
+            case OP_TYPED_AWAIT_CALL:
             case OP_TYPED_CALL:
             case OP_CALL: {
                 if (!in->name) goto invalid;
@@ -342,10 +343,10 @@ static bool verify_typed_profile(const Program *p, const char **error)
                     (size_t)(target - p->functions)) : NULL;
                 uint32_t generics;
                 if (!callee || !vm_schema_binder(p->schema_owner, callee->binder, &generics) ||
-                    generics != (in->op == OP_TYPED_CALL ? in->count : 0) ||
-                    (in->op == OP_TYPED_CALL && in->count && !in->type_arguments)) goto invalid;
+                    generics != ((in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL) ? in->count : 0) ||
+                    ((in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL) && in->count && !in->type_arguments)) goto invalid;
                 size_t work = 0;
-                if (in->op == OP_TYPED_CALL)
+                if (in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL)
                     for (size_t k = 0; k < in->count; k++)
                         if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k],
                                                        contract->binder, 0, &work)) goto invalid;
@@ -452,13 +453,14 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_CONVERT ||
+                 (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
                   instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;
             }
-            if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL || instruction->op == OP_AWAIT_CALL) {
+            if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
+                instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL) {
                 const Builtin *b = builtin(instruction->name);
                 Function *called = b ? NULL : program_function(&ordered, instruction->name);
                 if (!b && !called) {
@@ -474,7 +476,7 @@ bool verify(Program *p, const char **error)
                 }
                 if (!verify_call_edge(function, b ? NULL : called, b && b->pure,
                                       builtin_is_async(b), builtin_is_local_state(b),
-                                      instruction->op == OP_AWAIT_CALL)) {
+                                      (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL))) {
                     *error = function->pure ? "pure function calls impure function" : "invalid async call effect";
                     return false;
                 }

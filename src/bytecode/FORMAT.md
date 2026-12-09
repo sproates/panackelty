@@ -363,6 +363,14 @@ scope, including nested type expressions. Ordinary CALL can target only a
 non-generic function. Native entry without a hidden environment cannot enter a
 generic function, and main must be non-generic.
 
+Opcode 29 is `TYPED_AWAIT_CALL`. It has exactly the operands and bounds of
+`TYPED_CALL`, and requires both caller and callee to be async. It cannot target a
+native operation. Hidden arguments resolve in the caller's environment before
+callee entry, then remain owned by the callee frame across suspension. Return,
+trap and cancellation release that environment through normal frame cleanup.
+Ordinary AWAIT_CALL remains the non-generic form. Both typed call opcodes are
+exclusive to v10; v9 rejects them during decoding.
+
 Opcode 26 is `TYPED_CONVERT`: u32 source type-expression index, then u32 target
 type-expression index. It consumes one value and produces one converted value.
 Both expressions resolve in the caller's hidden environment. Verification rejects
@@ -421,7 +429,7 @@ completed performance assessment.
 The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
-TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
+TYPED_CALL, TYPED_AWAIT_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
 environment; phantom arguments remain part of nominal identity. The standalone
@@ -522,7 +530,8 @@ Result[Unit,Str] for send and Result[T,Str] for receive, matching endpoint paylo
 The source writer rejects a direct native await with a different enclosing return
 contract. Awaiting the adapter from another function has no such restriction:
 the adapter's checked result returns through the ordinary typed frame boundary.
-Typed generic awaits, indirect awaits and other async natives remain unsupported.
+TYPED_AWAIT_CALL supports generic async functions. Indirect awaits and other async
+natives remain unsupported.
 
 The approved ordinary native CALL targets are the 40 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,
@@ -533,7 +542,7 @@ The approved ordinary native CALL targets are the 40 callback-free operations:
 `instant_difference`, `instant_before`, `http_bytes_slice`, `duration_nanoseconds`,
 `path_native_bytes`, `path_display`, `path_absolute`, `path_directory`, `bytes`, `$unit` and `path_current`.
 Common verification checks exact
-arity and effect. TYPED_CALL cannot target a native operation. These operations
+arity and effect. Neither typed call opcode can target a native operation. These operations
 produce scalar/structural values or retain stored children; none creates nominal
 identity or invokes a callback. Incorrect operand kinds and invalid inputs trap
 in the existing implementations. Wrong nominal contents cannot pass a later typed
@@ -594,7 +603,7 @@ use the existing value representation and ignore the internal schema handle.
 Nested checked records and extracted fields can outlive their Program. This profile
 does not yet certify guards, mutable State, callback bridges,
 worker binding or composite queue admission. Version 9 retains its original format
-and execution semantics; a v9 artifact cannot contain opcodes 24 through 28.
+and execution semantics; a v9 artifact cannot contain opcodes 24 through 29.
 
 The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
 accepts up to 256 complete source modules and their ordered resolved binding graph.

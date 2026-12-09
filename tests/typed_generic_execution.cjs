@@ -20,7 +20,7 @@ const load = n => cat(u8(1), name(n));
 const field = n => cat(u8(13), name(n));
 const construct = t => cat(u8(24), u32(t), u16(1));
 const call = (n, types, arity = 1, op = 25) => cat(u8(op), name(n), u8(arity),
-  op === 25 ? cat(u8(types.length), types.map(u32)) : Buffer.alloc(0));
+  (op === 25 || op === 29) ? cat(u8(types.length), types.map(u32)) : Buffer.alloc(0));
 const fn = (n, parameters, code, flags = 1) => cat(name(n), u8(flags), u8(parameters.length),
   parameters.map(name), u32(code.length), code);
 const ret = u8(20);
@@ -32,20 +32,20 @@ function artifact(options = {}) {
     type(1, 0, closed, 0, 1), type(1, 0, closed, 1, 1), type(1, 1, closed, 2, 1),
     type(1, 0, closed, 3, 1), type(1, 0, closed, 4, 1), type(2, 0, 7),
     [0, 1, 6, 4, 5].map(u32), name('text'), u32(0), name('message'), u32(3),
-    [1, 1, 1, 1, options.mainGeneric ?? 0, 0, 0, options.identityGenerics ?? 2].map(u32));
+    [1, 1, options.factoryGenerics ?? 1, 1, options.mainGeneric ?? 0, 0, 0, options.identityGenerics ?? 2].map(u32));
   const contracts = cat(u32(6), u32(5),
-    contract(0, 2, 0, 1, 9, options.factoryEffect ?? 1), contract(1, 3, 1, 1, 10), contract(2, 7, 2, 1, 11),
+    contract(0, 2, 0, 1, 9, options.factoryEffect ?? 1), contract(1, 3, 1, 1, 10, options.forwardEffect ?? 1), contract(2, 7, 2, 1, 11),
     contract(3, 4, 3, 0, 8), contract(4, 5, 3, 1, 8), contract(5, 6, 4, 1, 0), [0, 0, 11, 8, 8].map(u32));
   const variants = cat(u32(0), u32(0), u32(0));
   return cat(Buffer.from('PANACKBC\0'), u16(options.version ?? 10), u16(6),
     [schemas, contracts, variants].map(s => cat(u32(s.length), s)),
     fn('factory', ['text'], [load('text'), construct(options.factoryType ?? 9), ret], options.factoryFlags ?? 1),
-    fn('forward', ['text'], [load('text'), call('factory', options.forwardTypes ?? [5],
+    fn('forward', ['text'], [load('text'), call(options.forwardTarget ?? 'factory', options.forwardTypes ?? [5],
       options.forwardArity ?? 1, options.forwardOpcode ?? 25),
-      call('identity', options.identityTypes ?? [10, 0]), ret]),
+      call('identity', options.identityTypes ?? [10, 0]), ret], options.forwardFlags ?? 1),
     fn('identity', ['value'], [load('value'), ret]),
     fn('main', [], [cat(u8(0), u8(3), u32(5), Buffer.from('hello')),
-      call('forward', options.mainTypes ?? [0]), construct(8), call('pass', []), ret]),
+      options.mainDirect ? construct(6) : call('forward', options.mainTypes ?? [0]), construct(8), call('pass', []), ret]),
     fn('pass', ['value'], [load('value'), ret]),
     fn('read', ['value'], [load('value'), field('message'), field('text'), ret]));
 }
@@ -90,9 +90,31 @@ try {
     fs.writeFileSync(file, artifact(options));
     run('./panack-vm', ['run', file], false, diagnostic);
   }
+  const asyncBase = {factoryFlags:2, factoryEffect:2, forwardFlags:2, forwardEffect:2,
+    forwardOpcode:29, mainDirect:true};
+  fs.writeFileSync(file, artifact(asyncBase)); run('./panack-vm', ['check',file]);
+  fs.writeFileSync(file, artifact({...asyncBase,factoryGenerics:64,forwardTypes:[5,...Array(63).fill(0)]}));
+  run('./panack-vm',['check',file]);
+  for (const [options, diagnostic] of [
+    [{forwardTypes:[]}, /unsupported typed execution profile/],
+    [{forwardTypes:[5,5]}, /unsupported typed execution profile/],
+    [{forwardTypes:[4]}, /unsupported typed execution profile/],
+    [{forwardTypes:[999]}, /unsupported typed execution profile/],
+    [{forwardTypes:Array(65).fill(5)}, /typed call arity exceeds limit/],
+    [{forwardArity:0}, /call arity mismatch/],
+    [{forwardTarget:'print'}, /unsupported typed execution profile/],
+    [{forwardFlags:1,forwardEffect:1}, /pure function calls impure function/],
+    [{factoryFlags:1,factoryEffect:1}, /invalid async call effect/],
+    [{forwardOpcode:25}, /invalid async call effect/],
+  ]) {
+    fs.writeFileSync(file, artifact({...asyncBase,...options}));
+    run('./panack-vm', ['check',file], false, diagnostic);
+  }
   // v9 cannot consume the extra call operands, even without schema sections.
-  const legacy = cat(Buffer.from('PANACKBC\0'), u16(9), u16(1), fn('main', [], [call('main', [])]));
-  fs.writeFileSync(file, legacy);
-  run('./panack-vm', ['run', file], false, /unknown bytecode opcode/);
+  for (const opcode of [25,29]) {
+    const legacy = cat(Buffer.from('PANACKBC\0'), u16(9), u16(1), fn('main', [], [call('main', [],0,opcode)]));
+    fs.writeFileSync(file, legacy);
+    run('./panack-vm', ['run', file], false, /unknown bytecode opcode/);
+  }
   console.log('typed generic execution: saved calls, hidden environments, phantom identity and rejection passed');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

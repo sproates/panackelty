@@ -227,14 +227,18 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     if (from->kind != to->kind) return false;
     if (from->kind == SCHEMA_CORE)
         return from->target == to->target || (!invariant && from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
-    if ((from->kind != SCHEMA_NOMINAL && from->kind != SCHEMA_COLLECTION && from->kind != SCHEMA_ENDPOINT) ||
-        from->target != to->target || from->argument_count != to->argument_count)
+    if ((from->kind != SCHEMA_NOMINAL && from->kind != SCHEMA_COLLECTION &&
+         from->kind != SCHEMA_ENDPOINT && from->kind != SCHEMA_CALLABLE) ||
+        (from->target != to->target && !(from->kind == SCHEMA_CALLABLE && !invariant &&
+            from->target == SCHEMA_PURE && to->target == SCHEMA_IMPURE)) ||
+        from->argument_count != to->argument_count)
         return false;
     for (size_t i = 0; i < from->argument_count; i++) {
         uint32_t a, b;
         if (!vm_schema_argument(owner, from->argument_start + i, &a) ||
             !vm_schema_argument(owner, to->argument_start + i, &b) ||
-            !typed_conversion_possible(owner, a, b, depth + 1, work, invariant || from->kind == SCHEMA_ENDPOINT)) return false;
+            !typed_conversion_possible(owner, a, b, depth + 1, work,
+                invariant || from->kind == SCHEMA_ENDPOINT || from->kind == SCHEMA_CALLABLE)) return false;
     }
     return true;
 }
@@ -280,7 +284,8 @@ static bool verify_typed_profile(const Program *p, const char **error)
     for (size_t i = 0;; i++) {
         const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
         if (!type) break;
-        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION || type->kind == SCHEMA_ENDPOINT) continue;
+        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION ||
+            type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE) continue;
         if (type->kind != SCHEMA_NOMINAL) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {
@@ -322,6 +327,17 @@ static bool verify_typed_profile(const Program *p, const char **error)
             case OP_UNARY: if (in->code > 1) goto invalid; break;
             case OP_BINARY: if (in->code > 12) goto invalid; break;
             case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
+            case OP_TYPED_FUNCTION: {
+                Function *target = in->name && !builtin(in->name) ? program_function(&ordered, in->name) : NULL;
+                if (!target || in->count || in->type_arguments ||
+                    !vm_schema_callable_expression(p->schema_owner, in->target,
+                                                    (uint32_t)(target - p->functions))) goto invalid;
+                break;
+            }
+            case OP_CALL_VALUE:
+            case OP_AWAIT_VALUE:
+                if (in->arity > VM_SCHEMA_MAX_ARITY) goto invalid;
+                break;
             case OP_TYPED_NATIVE_AWAIT: {
                 const Builtin *native = in->name ? builtin(in->name) : NULL;
                 size_t work = 0;
@@ -463,7 +479,8 @@ bool verify(Program *p, const char **error)
                 return false;
             }
             if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
-                 (instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_RECORD ||
+                 (instruction->op == OP_TYPED_FUNCTION || instruction->op == OP_TYPED_NATIVE_AWAIT ||
+                  instruction->op == OP_TYPED_RECORD ||
                   instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
                   instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {

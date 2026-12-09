@@ -105,6 +105,7 @@ typedef enum {
     OP_TYPED_MATCH = 28,
     OP_TYPED_AWAIT_CALL = 29,
     OP_TYPED_NATIVE_AWAIT = 30,
+    OP_TYPED_FUNCTION = 31,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

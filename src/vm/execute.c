@@ -470,6 +470,16 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
     if (!vm || !vm->program || !callable.function) return false;
     if (program_function(vm->program, callable.function->name) != callable.function ||
         builtin(callable.function->name)) return false;
+    if (vm->program->typed_version == 10) {
+        Value *value = callable.closure;
+        if (!vm->program->verified_typed || !value || value->kind != V_CLOSURE ||
+            !value->schema_type || value->as.named.count || !value->as.named.name ||
+            strcmp(value->as.named.name, callable.function->name) ||
+            vm_schema_handle_owner(value->schema_type) != vm->program->schema_owner ||
+            arity != callable.function->param_count) return false;
+        return vm_schema_callable_contract(value->schema_type,
+            (uint32_t)(callable.function - vm->program->functions));
+    }
     size_t count = 0;
     if (callable.closure) {
         if (callable.closure->kind != V_CLOSURE ||
@@ -483,7 +493,9 @@ VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity)
 {
     VMCallable result = {0};
     if (!vm || !vm->program || !value || (value->kind != V_STR && value->kind != V_CLOSURE)) return result;
+    if (vm->program->typed_version == 10 && value->kind != V_CLOSURE) return result;
     if (value->kind == V_CLOSURE) {
+        if (!value->as.named.name) return result;
         result = (VMCallable){program_function(vm->program, value->as.named.name), value};
         return vm_callable_valid(vm, result, arity) ? result : (VMCallable){0};
     }
@@ -1459,6 +1471,22 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         case OP_MATCH_FAIL:
             vm->error = "VM trap: enum match was not exhaustive";
             break;
+        case OP_TYPED_FUNCTION: {
+            Function *target = instruction->name && !builtin(instruction->name)
+                ? program_function(vm->program, instruction->name) : NULL;
+            VMSchemaHandle *type = NULL;
+            VMSchemaStatus status = frame->schema_call && vm->program->verified_typed && target &&
+                vm_schema_callable_expression(vm->program->schema_owner, instruction->target,
+                    (uint32_t)(target - vm->program->functions))
+                ? vm_schema_call_resolve(frame->schema_call, instruction->target, &type) : SCHEMA_INVALID;
+            if (status == SCHEMA_OK)
+                status = vm_schema_callable_create(type, (uint32_t)(target - vm->program->functions), target->name, &v);
+            vm_schema_handle_release(type);
+            if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed function reference";
+            else if (!stack_push(frame, v)) goto oom;
+            break;
+        }
         case OP_TYPED_NATIVE_AWAIT:
         case OP_AWAIT_CALL:
         case OP_TYPED_AWAIT_CALL:
@@ -1621,7 +1649,21 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 release(callable);
                 break;
             }
-            if (callable && callable->kind == V_CLOSURE) {
+            if (vm->program->typed_version == 10) {
+                VMCallable resolved = vm_resolve_callable(vm, callable, instruction->arity);
+                if (!resolved.function) vm->error = "VM trap: invalid typed callable";
+                else {
+                    uint32_t effect = vm_schema_handle_target(callable->schema_type);
+                    Function declared = {.pure = effect == SCHEMA_PURE, .is_async = effect == SCHEMA_ASYNC};
+                    if (!verify_call_edge(function, &declared, false, false, false,
+                                          instruction->op == OP_AWAIT_VALUE))
+                        vm->error = "VM trap: invalid typed callable effect";
+                    else {
+                        called_function = true;
+                        frame_push(execution, resolved.function, args);
+                    }
+                }
+            } else if (callable && callable->kind == V_CLOSURE) {
                 Function *called = program_function(vm->program, callable->as.named.name);
                 size_t captures = callable->as.named.count;
                 if (!called || builtin(callable->as.named.name)) {

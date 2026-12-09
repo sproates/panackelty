@@ -33,9 +33,10 @@ pure hidden():Nat {9}`;
   compile({'main.panack':'import project/facade::{make,Box}\n'+main('box:Box[Int]=make(1); Answer(if box.read()>0 {1} else {9})'),
     'facade.panack':'pub import project/models::{make,Box}\n','models.panack':library});
   compile({'main.panack':'import project/models as m\n'+main('Answer(m.first_value([1]))'),'models.panack':library});
-  const pruning=library+'\npure compare(n:Nat,m:Nat):Bool {n<m} pub pure unsupported():[Nat] {[1].sort_by(@compare)}';
+  const pruning=library+'\npure compare(n:Nat,m:Nat):Bool {n<m} pub pure sorted():[Nat] {[3,1,2].sort_by(@compare)} pub pure unsupported():[Nat] {[1].map(@reverse)}';
   const pruned=compile({'main.panack':'import project/models as m\n'+main('Answer(m.reverse(1))'),'models.panack':pruning});
   assert.equal(pruned.readUInt16BE(11),2,'only entry and reached imported function are emitted');
+  compile({'main.panack':'import project/models as m\n'+main('Answer(if m.sorted()==[1,2,3] {1} else {9})'),'models.panack':pruning});
   compile({'main.panack':'import project/models as m\n'+main('Answer(m.unsupported().len())'),'models.panack':pruning},/unsupported typed/);
   const twins={'left.panack':'pub record Box {value:Nat} pub pure make():Box {Box(1)}',
     'right.panack':'pub record Box {value:Nat} pub pure make():Box {Box(2)} pub pure read(value:Box):Nat {value.value}'};

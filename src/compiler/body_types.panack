@@ -126,25 +126,37 @@ pure body_argument_compatibility(
   }
 }
 
-// Numeric widening of a nominal argument must also preserve endpoints hidden in
-// its fields. Unrelated fields may still widen. For recursive declarations only
-// the set of changed parameters matters, not their concrete expansion.
-record EndpointConversionVisit { identity: DeclarationIdentity, changed: [Bool] }
-pure body_endpoint_conversion(context: BodyContext, actual: SignatureType,
-  expected: SignatureType, visited: [EndpointConversionVisit]): Bool {
-  if actual == expected { return true }
-  if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return true }
-  if actual.identity == SignatureCore("WorkerEndpoint") { return false }
+// Numeric widening of a nominal argument must preserve endpoint payloads and
+// callable signature slots hidden in its fields. Unrelated fields may still
+// widen. For recursive declarations only the set of changed parameters matters,
+// not their concrete expansion.
+record InvariantConversionVisit { identity: DeclarationIdentity, changed: [Bool] }
+pure body_invariant_conversion(context: BodyContext, actual: SignatureType,
+  expected: SignatureType, visited: [InvariantConversionVisit]): Option[Str] {
+  if actual == expected { return None() }
+  // Contextual inference resolves empty collections and anonymous functions
+  // later. A missing type is not evidence of a changed callable contract.
+  if body_is_hole(actual) || body_is_hole(expected) { return None() }
+  if body_is_callable(actual) || body_is_callable(expected) {
+    if actual.identity == SignatureCallable(SignaturePure()) &&
+        expected.identity == SignatureCallable(SignatureOrdinary()) && actual.arguments == expected.arguments {
+      return None()
+    }
+    return Some("callable")
+  }
+  if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return None() }
+  if actual.identity == SignatureCore("WorkerEndpoint") { return Some("endpoint") }
   for index in 0..actual.arguments.len() {
-    if !body_endpoint_conversion(context, actual.arguments[index], expected.arguments[index], visited) { return false }
+    problem = body_invariant_conversion(context, actual.arguments[index], expected.arguments[index], visited)
+    if problem != None() { return problem }
   }
   mut next = visited
   match actual.identity {
     SignatureNominal(identity) => {
       mut changed: [Bool] = []
       for index in 0..actual.arguments.len() { changed = changed.append(actual.arguments[index] != expected.arguments[index]) }
-      current = EndpointConversionVisit(identity, changed)
-      for prior in visited { if prior == current { return true } }
+      current = InvariantConversionVisit(identity, changed)
+      for prior in visited { if prior == current { return None() } }
       next = next.append(current)
     },
     SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
@@ -157,10 +169,13 @@ pure body_endpoint_conversion(context: BodyContext, actual: SignatureType,
         Some(signature) => {
           for slot in signature.slots {
             match substitute_signature_type(slot.type, identity, actual.arguments) {
-              Error(message) => { return false },
+              Error(message) => { return Some("invariant") },
               Ok(from) => match substitute_signature_type(slot.type, identity, expected.arguments) {
-                Error(message) => { return false },
-                Ok(to) => { if !body_endpoint_conversion(context, from, to, next) { return false } }
+                Error(message) => { return Some("invariant") },
+                Ok(to) => {
+                  problem = body_invariant_conversion(context, from, to, next)
+                  if problem != None() { return problem }
+                }
               }
             }
           }
@@ -170,7 +185,7 @@ pure body_endpoint_conversion(context: BodyContext, actual: SignatureType,
     SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
     SignatureCallable(effect) => {}, SignatureHole(owner, path, index) => {}
   }
-  true
+  None()
 }
 
 pure body_concrete_compatibility(
@@ -190,7 +205,7 @@ pure body_concrete_compatibility(
       if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() {
         Some(false)
       } else {
-        if !body_endpoint_conversion(context, actual, expected, []) {
+        if body_invariant_conversion(context, actual, expected, []) != None() {
           Some(false)
         } else {
           body_argument_compatibility(context, actual.arguments, expected.arguments)
@@ -378,10 +393,13 @@ pub pure body_join(
               Ok(None())
             } else {
               result = SignatureType(left.identity, joined)
-              if !body_endpoint_conversion(context, left, result, []) ||
-                  !body_endpoint_conversion(context, right, result, []) {
-                Error("incompatible endpoint types " + body_type_text(left) + " and " + body_type_text(right))
-              } else { Ok(Some(result)) }
+              left_problem = body_invariant_conversion(context, left, result, [])
+              problem = if left_problem != None() { left_problem }
+                else { body_invariant_conversion(context, right, result, []) }
+              match problem {
+                Some(kind) => Error("incompatible " + kind + " types " + body_type_text(left) + " and " + body_type_text(right)),
+                None() => Ok(Some(result))
+              }
             }
           }
         } else {

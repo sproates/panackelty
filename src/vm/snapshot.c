@@ -206,6 +206,7 @@ VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *ty
     *out = NULL;
     if (!budget || !type || !source || budget->busy) return SNAPSHOT_INVALID;
     if (budget->closed) return SNAPSHOT_CLOSED;
+    if (!vm_schema_snapshot_eligible(type)) return SNAPSHOT_INVALID;
     budget->busy = true;
     size_t count = 1, ordered = 0, current = 0, work = 0, copy_work = 0;
     size_t total = sizeof(VMSnapshotReservation), limit = budget->limit - budget->used;

@@ -6,7 +6,7 @@ const canonical=fs.readFileSync('src/stdlib/core.panack','utf8');
 function run(cmd,args,status=0){const r=spawnSync(cmd,args,{encoding:'utf8',timeout:90000});assert.ifError(r.error);assert.equal(r.status,status,r.stdout+r.stderr);return r.stdout;}
 try {
   const input=path.join(dir,'input.panack'),core=path.join(dir,'core.panack'),artifact=path.join(dir,'saved.bc');
-  function compile(source,mode='answer',library=canonical,failure=null){
+  function compile(source,mode='answer',library=canonical,failure=null,usesSort=false){
     fs.writeFileSync(input,source);fs.writeFileSync(core,library);
     let wire;
     try {wire=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input,core]).trim(),'hex');}
@@ -16,7 +16,7 @@ try {
     run('./panack-vm',['run',artifact]);
     run(path.resolve(process.argv[3]),[artifact,mode]);
     if(process.argv[4])assert.match(run(path.resolve(process.argv[4]),['typed-artifact',artifact]),/allocation failures: ok/);
-    assert.ok(!wire.includes(Buffer.from('sort_by')),'unused callback method emitted');
+    assert.equal(wire.includes(Buffer.from('sort_by')),usesSort,'callback method reachability');
     return wire;
   }
   const answer=body=>'record Answer {value:Nat} pure main():Answer {'+body+'}';
@@ -74,8 +74,9 @@ pure main():Aliases {original=[Box(1),Box(2)]; converted:[Box[Int]]=original; Al
   ]){fs.writeFileSync(input,answer(library.includes('many_args')?'Answer("x".many_args())':'Answer(1)'));fs.writeFileSync(core,library);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input,core],4),diagnostic);}
   // Recursive core dependencies are retained once and execute normally.
   compile(answer('Answer("x".count_down(2))'),'answer',canonical+'\nimpl Str {pub pure count_down(n:Nat):Nat {if n>0 {self.count_down(0)} else {1}}}');
+  // Source-defined callbacks are now supported, including generic core methods.
+  compile('pure ascending(n:Nat,m:Nat):Bool {n<m} '+answer('sorted=[3,1,2].sort_by(@ascending); Answer(if sorted==[1,2,3] {1} else {9})'),'answer',canonical,null,true);
   for(const [source,library,diagnostic] of [
-    ['pure inc(n:Nat,m:Nat):Bool {n<m} pure main():[Nat] {[1].sort_by(@inc)}',canonical,/unsupported typed/],
     [answer('Answer(1)'),canonical+'\nimport stdlib/bytes as bytes',/typed core imports/],
     [answer('Answer(1)'),canonical+'\npure broken():Nat {"bad"}',/typed core body checking/]
   ]){fs.writeFileSync(input,source);fs.writeFileSync(core,library);assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input,core],4),diagnostic);}

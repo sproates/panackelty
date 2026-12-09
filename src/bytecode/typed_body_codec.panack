@@ -16,7 +16,7 @@ import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering, OwnedIn
 import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
-  SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync,
+  SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync, SignatureEffect.SignatureOrdinary,
   check_module_signatures, substitute_signature_type}
 import project/src/compiler/module_bodies::{check_module_bodies_explained}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
@@ -138,7 +138,11 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       }
       kind = 2; target = index; binder = selected
     },
-    SignatureCallable(effect) => { return Error("unsupported typed callable") },
+    SignatureCallable(effect) => {
+      if type.arguments.len() == 0 || type.arguments.len() > 65 { return Error("typed callable arity") }
+      kind = 5
+      target = if effect == SignaturePure() { 1 } else if effect == SignatureAsync() { 2 } else { 0 }
+    },
     SignatureHole(owner, path, index) => { return Error("unresolved typed type") }
   }
   mut current = table
@@ -157,7 +161,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
     return Error("typed type table limit")
   }
   encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
-    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
+    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
     current.arguments.join(arguments), current.argument_count + children.len()), current.types.len()))
 }
@@ -192,7 +196,9 @@ pure compatible(actual: SignatureType, expected: SignatureType, depth: Nat): Boo
       true
     },
     SignatureParameter(owner, index) => false,
-    SignatureCallable(effect) => false, SignatureHole(owner, path, index) => false
+    SignatureCallable(effect) => effect == SignaturePure() && expected.identity == SignatureCallable(SignatureOrdinary()) &&
+      actual.arguments == expected.arguments,
+    SignatureHole(owner, path, index) => false
   }
 }
 pure convert(context: Context, part: Lowered, actual: SignatureType, expected: SignatureType): Result[Lowered, Str] {
@@ -310,6 +316,49 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       append_code(part, instruction(part.table, buffers.empty().push(13).join(encode_name(name)), true, false))
     },
     BodyNode.BodyCall(target, types, evidence) => {
+      indirect = match target {
+        BodyCore(name) => name == "$intrinsic_call",
+        BodyDeclaration(binding) => match binding.intrinsic {
+          Some(id) => owned_intrinsic_lowering(id) == "$intrinsic_call",
+          None() => false
+        }
+      }
+      if indirect {
+        if body.children.len() == 0 || body.children.len() > 65 || evidence.len() + 1 != body.children.len() || types.len() != 0 {
+          return Error("missing typed indirect call contracts")
+        }
+        callable <- body_type(body.children[0])
+        effect <- match callable.identity {
+          SignatureCallable(value) => Ok(value),
+          SignatureCore(n) => Error("typed indirect target is not callable"),
+          SignatureNominal(i) => Error("typed indirect target is not callable"),
+          SignatureParameter(o,i) => Error("typed indirect target is not callable"),
+          SignatureHole(o,p,i) => Error("typed indirect target is not callable")
+        }
+        if callable.arguments.len() != body.children.len() || awaiting != (effect == SignatureAsync()) {
+          return Error("typed indirect call effect or arity mismatch")
+        }
+        receiver <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+        mut output = receiver
+        if output.terminal { return Ok(output) }
+        if !output.pushes { return Error("unsupported typed indirect target") }
+        for index in 0..evidence.len() {
+          contract = evidence[index]
+          if contract.accepted != Some(true) || contract.expected != callable.arguments[index] {
+            return Error("unchecked typed indirect argument")
+          }
+          child = body.children[index + 1]
+          part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index + 1)
+          if part.terminal { return append_code(output, part) }
+          if !part.pushes { return Error("unsupported typed indirect argument") }
+          actual <- body_type(child)
+          converted <- convert(context, part, actual, contract.expected)
+          joined <- append_code(output, converted)
+          output = joined
+        }
+        return append_code(output, instruction(output.table, buffers.empty().push(if awaiting { 23 } else { 21 })
+          .push(evidence.len()), true, false))
+      }
       intrinsic = match target {
         BodyCore(name) => None(),
         BodyDeclaration(binding) => match binding.intrinsic {
@@ -509,11 +558,15 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         name <- match call.node {
           BodyNode.BodyCall(target, types, evidence) => {
             match target {
-              BodyCore(native) => if typed_worker_name(native) { Ok(native) }
+              BodyCore(native) => if typed_worker_name(native) || native == "$intrinsic_call" { Ok(native) }
                 else { Error("unsupported typed async native") },
               BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
                 Ok(typed_function_name(binding, context.names))
-              } else { Error("unsupported typed await target") }
+              } else { match binding.intrinsic {
+                Some(id) => if owned_intrinsic_lowering(id) == "$intrinsic_call" { Ok("$intrinsic_call") }
+                  else { Error("unsupported typed await target") },
+                None() => Error("unsupported typed await target")
+              } }
             }
           },
           BodyNode.BodyLiteral(v) => Error("typed await requires a direct call"),
@@ -579,7 +632,15 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       append_code(output, instruction(output.table, encode_instruction(Instruction.InterpolateInstruction(parts)), true, false))
     },
-    BodyNode.BodyFunction(value) => Error("unsupported typed function value"),
+    BodyNode.BodyFunction(value) => {
+      if value.kind != ModuleFunction() || value.intrinsic != None() { return Error("unsupported typed function target") }
+      selected <- declaration_index(context, value.identity)
+      if context.declarations[selected].parameters.len() != 0 { return Error("unsupported typed generic function reference") }
+      type <- body_type(body)
+      entry <- intern_type(context, table, type, 0)
+      Ok(instruction(entry.table, buffers.empty().push(31).join(encode_name(typed_function_name(value, context.names)))
+        .join(encode_u32(entry.index)), true, false))
+    },
     BodyNode.BodyAnonymousFunction(value) => Error("unsupported typed closure"),
     BodyNode.BodyArray() => {
       if body.children.len() > 65535 { return Error("typed array literal limit") }
@@ -846,7 +907,10 @@ pure typed_called_functions(body: BoundBody, depth: Nat, known: Set[DeclarationI
       }
     },
     BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
-    BodyNode.BodyFunction(b) => {}, BodyNode.BodyAnonymousFunction(a) => {}, BodyNode.BodyArray() => {},
+    BodyNode.BodyFunction(b) => {
+      if b.kind == ModuleFunction() && b.intrinsic == None() { calls = calls.add(b.identity) }
+    },
+    BodyNode.BodyAnonymousFunction(a) => {}, BodyNode.BodyArray() => {},
     BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {},
     BodyNode.BodyIndex() => {}, BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {},
     BodyNode.BodyBinding(i,t,m,n,e) => {}, BodyNode.BodyAssignment(i,e) => {},

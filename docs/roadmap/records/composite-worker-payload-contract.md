@@ -20,8 +20,10 @@ and direct awaited calls retain checked parameter and result contracts. A caller
 an adapter Result and return another type. Direct native worker awaits now carry
 their own checked Result schema in opcode 30, independently of the enclosing
 function's return type. That schema resolves in the current generic environment
-and remains retained across suspension. Indirect awaits remain pending. The two
-composite native operations and opcode 30 reject in v9 bytecode.
+and remains retained across suspension. Typed named function references now also
+support checked indirect calls and awaits. Captured closures, generic function
+references and native callback bridges remain pending. The composite native
+operations and new typed opcodes reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
 and exercise success, closed queues and denied send permission with a one-event
@@ -40,6 +42,14 @@ types, incorrect endpoint arity and calls outside the designated native owner.
 Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
 functions, including generic receives. Native tests cover invalid completions,
 registration failure, cancellation, callback reentry and retained-schema cleanup.
+
+Named non-generic function references carry a retained callable schema and artifact
+identity. Calls check the target, effect, arguments and result through the typed
+frame boundary; ordinary text and unstamped or foreign closures cannot grant call
+authority. Callable values may be stored and passed through records, arrays and
+generic helpers. Pure-to-ordinary conversion preserves identical parameter and
+result slots. Callable-bearing schemas remain ineligible for queue snapshots, and
+callables remain forbidden as collection keys. V9 callable behaviour is unchanged.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
@@ -75,7 +85,8 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Indirect awaits and broader typed compiler coverage remain pending.
+sink acknowledgement. Captured closures, generic function references and broader typed compiler
+coverage remain pending.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and

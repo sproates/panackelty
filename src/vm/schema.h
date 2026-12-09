@@ -45,7 +45,9 @@ typedef enum {
 
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
-typedef enum { SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT } VMSchemaTypeKind;
+typedef enum {
+    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE
+} VMSchemaTypeKind;
 
 typedef enum { SCHEMA_ARRAY, SCHEMA_MAP, SCHEMA_SET } VMSchemaCollection;
 
@@ -64,7 +66,9 @@ typedef enum {
     SCHEMA_RANGE
 } VMSchemaCore;
 
-/* Endpoint target is zero and has one payload argument; it carries no authority.
+/* Callable target is a VMSchemaEffect; arguments are parameters then result
+ * (one through 65 slots). Callable contracts carry no executable authority.
+ * Endpoint target is zero and has one payload argument; it carries no authority.
  * Core target is a VMSchemaCore; collection target is a VMSchemaCollection
  * (Array/Set take one argument, Map takes key then value); nominal target is a declaration index;
  * parameter target is an index in binder. Only parameters may name a binder.
@@ -214,7 +218,8 @@ VMSchemaStatus vm_schema_record_fields_check(VMSchemaHandle *type, Value *const 
 VMSchemaStatus vm_schema_variant_payloads_check(VMSchemaHandle *type, size_t variant,
                                                Value *const *payloads, size_t count, bool *matches);
 /* Typed execution profile: core values, checked record/enum identities and recursively
- * checked Array/Map/Set contents, with bounded depth and shared traversal work.
+ * checked endpoint/callable stamps and Array/Map/Set contents, with bounded depth
+ * and shared traversal work.
  * No implicit nominal conversion or structural adoption of ordinary records. */
 /* Snapshot admission shares one VM_SCHEMA_MAX_VALUE_WORK counter across the
  * root and all stored nominal members; initialise work to zero. */
@@ -234,7 +239,8 @@ VMSchemaStatus vm_schema_variant_create(VMSchemaHandle *type, size_t variant,
 VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t variant,
                                      const Value *value, bool *matches);
 /* Immutable core/record/variant/collection conversion within one owner. Only Nat-to-Int,
- * same-declaration generic widening and same-kind collection widening are supported.
+ * same-declaration generic widening, same-kind collection widening and PureFn-to-Fn
+ * with invariant parameter/result slots are supported.
  * New record views retain target
  * identities; source aliases and numeric representation remain unchanged. One work
  * allowance and a 32-level stored-value depth bound cover the whole conversion.
@@ -256,6 +262,18 @@ void vm_schema_value_release(VMSchemaHandle *type);
 VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,
                                  VMSchemaHandle *const *arguments, size_t count,
                                  VMSchemaHandle **out);
+/* Named callable construction checks a non-generic function contract. Values own
+ * the target name and retain their contract, never a pointer into Program. The
+ * native caller supplies the executable name for that function index; invocation
+ * independently checks its actual target. Expression checks require exact effect;
+ * closed contract checks also accept the explicit PureFn-to-Fn widening. */
+bool vm_schema_callable_expression(const VMSchemaOwner *, uint32_t expression, uint32_t function);
+bool vm_schema_callable_contract(const VMSchemaHandle *, uint32_t function);
+VMSchemaStatus vm_schema_callable_create(VMSchemaHandle *, uint32_t function,
+                                         const char *name, Value **out);
+/* Closed contract graph, including unused variants and empty containers.
+ * Callables and endpoints are excluded. Bounded scratch space is owner-local. */
+bool vm_schema_snapshot_eligible(const VMSchemaHandle *);
 bool vm_schema_handle_retain(VMSchemaHandle *handle);
 void vm_schema_handle_release(VMSchemaHandle *handle);
 VMSchemaOwner *vm_schema_handle_owner(const VMSchemaHandle *handle);

@@ -19,8 +19,10 @@ and direct awaited calls retain checked parameter and result contracts. A caller
 an adapter Result and return another type. Direct native worker awaits now carry
 their own checked Result schema in opcode 30, independently of the enclosing
 function's return type. That schema resolves in the current generic environment
-and remains retained across suspension. Indirect awaits remain pending. The two
-composite native operations and opcode 30 reject in v9 bytecode.
+and remains retained across suspension. Typed named function references now also
+support checked indirect calls and awaits. Captured closures, generic function
+references and native callback bridges remain pending. The composite native
+operations and new typed opcodes reject in v9 bytecode.
 
 Saved-artifact tests compile the real internal worker adapter, remove the source,
 and exercise success, closed queues and denied send permission with a one-event
@@ -39,6 +41,14 @@ types, incorrect endpoint arity and calls outside the designated native owner.
 Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
 functions, including generic receives. Native tests cover invalid completions,
 registration failure, cancellation, callback reentry and retained-schema cleanup.
+
+Named non-generic function references carry a retained callable schema and artifact
+identity. Calls check the target, effect, arguments and result through the typed
+frame boundary; ordinary text and unstamped or foreign closures cannot grant call
+authority. Callable values may be stored and passed through records, arrays and
+generic helpers. Pure-to-ordinary conversion preserves identical parameter and
+result slots. Callable-bearing schemas remain ineligible for queue snapshots, and
+callables remain forbidden as collection keys. V9 callable behaviour is unchanged.
 
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
@@ -74,7 +84,8 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Indirect awaits and broader typed compiler coverage remain pending.
+sink acknowledgement. Captured closures, generic function references and broader typed compiler
+coverage remain pending.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and
@@ -310,7 +321,10 @@ Entries follow in that same order:
 A name is a `u16` byte length followed by UTF-8 bytes, without an encoded terminator.
 Embedded NUL and malformed UTF-8 reject. Package tags are standalone=0, manifest=1
 and toolchain=2; type tags are core=0, nominal=1, parameter=2, collection=3 and
-endpoint=4. Endpoint descriptors require target zero and exactly one payload type
+endpoint=4 and callable=5. Callable target is the effect (ordinary=0, pure=1,
+async=2); its arguments are up to 64 parameter types followed by exactly one
+result type, so its slot count is 1 through 65. Other application limits remain
+unchanged. Endpoint descriptors require target zero and exactly one payload type
 argument; the opt-in writer emits this from WorkerEndpoint[T]. Core targets are
 Nat=0, Int=1, Dec=2, Rat=3, Bool=4, Str=5, Bytes=6, Path=7, Unit=8, Duration=9 and
 Instant=10 and Range=11. Collection targets are Array=0, Map=1 and Set=2;
@@ -577,11 +591,12 @@ by index: binder-scoped references are remapped when the call environment is mad
 Nested and recursive calls own their environments; suspending execution retains
 the handles until completion or cancellation.
 
-Direct generic calls are the first implementation boundary. Generic closures and
-indirect calls require callable values carrying the verified function contract and
-any captured type environment. Until implemented, reject those paths when they
-would create or consume typed values. Do not infer generic metadata from a function
-name string or silently fall back to an untyped call.
+Direct generic calls retain their hidden environments. Named non-generic function
+references now carry checked callable contracts and support indirect invocation,
+including through generic higher-order helpers. Generic function references and
+captured closures still require additional captured-environment support and reject
+in this profile. Do not infer callable authority or generic metadata from an
+ordinary string or silently fall back to an untyped call.
 
 Legacy string-based callable invocation remains usable only within its existing
 untyped contract. A typed entry point must not be reached through that path unless

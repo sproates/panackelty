@@ -1,4 +1,5 @@
 #include "typed_worker_fixture.h"
+#include "typed_callable_fixture.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -2093,6 +2094,40 @@ static void typed_async_allocations(bool explicit_result)
            explicit_result ? "explicit-result" : "legacy", sites);
 }
 
+static void typed_callable_allocations(void)
+{
+    TypedCallableFixture fixture;
+    if (!typed_callable_fixture_init(&fixture)) {
+        assert(fault_triggered()); typed_callable_fixture_destroy(&fixture); return;
+    }
+    VM vm = {.program = &fixture.program};
+    Value *function = NULL, *widened = NULL, *async = NULL, *number = NULL;
+    VMExecution *execution = NULL;
+    const char *error = NULL;
+    function = execute(&vm, &fixture.functions[1], NULL);
+    if (!function) { assert(fault_triggered() && vm.error); goto done; }
+    if (vm_schema_convert(fixture.pure, fixture.ordinary, function, &widened) != SCHEMA_OK) {
+        assert(fault_triggered() && !widened); goto done;
+    }
+    if (vm_schema_callable_create(fixture.async, 0, "async_fn", &async) != SCHEMA_OK) {
+        assert(fault_triggered() && !async); goto done;
+    }
+    number = value_size(7);
+    if (!number) { assert(fault_triggered()); goto done; }
+    Value *args[] = {async, number};
+    execution = vm_execution_create_async(&vm, &fixture.functions[4], args, NULL, NULL, &error);
+    if (!execution) { assert(fault_triggered() && error); goto done; }
+    VMExecutionStatus state;
+    do { state = vm_execution_advance(execution, 1); } while (state == VM_YIELDED);
+    if (state != VM_COMPLETED) assert(fault_triggered() && state == VM_TRAPPED && vm.error);
+    else assert(vm_execution_result(execution)->kind == V_NAT);
+ done:
+    if (execution) assert(vm_execution_destroy(execution));
+    release(number); release(async); release(widened);
+    typed_callable_fixture_destroy(&fixture);
+    release(function); /* Escaped callable release after owner/program teardown. */
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && (!strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") || !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
@@ -2141,6 +2176,7 @@ int main(int argc, char **argv)
         puts("worker source allocation failures: ok");
         return 0;
     }
+    sweep("typed callable construction, conversion and indirect execution", typed_callable_allocations);
     sweep("local-effect inference", effect_inference_allocations);
     depth_allocation_contracts();
     if (argc == 2 && !strcmp(argv[1], "value-depth")) {

@@ -7,6 +7,8 @@
 #include "schema.h"
 #include "typed_native.h"
 #include "typed_worker_fixture.h"
+#include "typed_callable_fixture.h"
+#include "builtins.h"
 #include "snapshot.h"
 #include "worker_queue.h"
 #include "worker_service.h"
@@ -600,8 +602,158 @@ static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t l
     puts("typed core enums: canonical metadata, aliases, universe isolation and lifetime passed");
 }
 
+static void callable_maximum_arity(void)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CALLABLE, SCHEMA_PURE, VM_SCHEMA_CLOSED, 0, 65}};
+    uint32_t arguments[65] = {0}, parameters[128] = {0}, binders[] = {0, 0, 0};
+    VMSchemaInput input = {NULL, 0, types, 2, arguments, 65, NULL, 0, binders, 3};
+    VMSchemaFunction contracts[] = {{0, 0, 0, 64, 0, SCHEMA_PURE},
+        {1, 1, 64, 0, 1, SCHEMA_PURE}, {2, 2, 64, 64, 0, SCHEMA_PURE}};
+    VMSchemaFunctions signatures = {contracts, 3, parameters, 128};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &signatures, &status);
+    assert(owner && status == SCHEMA_OK);
+    VMSchemaHandle *type = NULL;
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+    assert(vm_schema_handle_arity(type) == 65 && vm_schema_handle_argument(type, 64));
+    char parameter_names[64][16], *names[64];
+    Instruction entry_code[67] = {{.op = OP_TYPED_FUNCTION, .name = "target", .target = 1}};
+    for (size_t i = 0; i < 64; i++) {
+        snprintf(parameter_names[i], sizeof(parameter_names[i]), "argument%zu", i);
+        names[i] = parameter_names[i];
+        entry_code[i + 1] = (Instruction){.op = OP_LOAD, .name = names[i]};
+    }
+    entry_code[65] = (Instruction){.op = OP_CALL_VALUE, .arity = 64};
+    entry_code[66] = (Instruction){.op = OP_RETURN};
+    Instruction main_code[] = {{.op = OP_TYPED_FUNCTION, .name = "target", .target = 1}, {.op = OP_RETURN}};
+    Instruction target_code[] = {{.op = OP_LOAD, .name = names[63]}, {.op = OP_RETURN}};
+    Function functions[] = {
+        {.name = "entry", .pure = true, .param_count = 64, .params = names, .ins = entry_code, .ins_count = 67},
+        {.name = "main", .pure = true, .ins = main_code, .ins_count = 2},
+        {.name = "target", .pure = true, .param_count = 64, .params = names, .ins = target_code, .ins_count = 2}};
+    Program program = {.functions = functions, .count = 3, .schema_owner = owner, .typed_version = 10};
+    const char *error = NULL; assert(verify(&program, &error));
+    VM vm = {.program = &program};
+    Value *reference = execute(&vm, &functions[1], NULL);
+    assert(reference && !vm.error && vm_resolve_callable(&vm, reference, 64).function == &functions[2]);
+    assert(!vm_resolve_callable(&vm, reference, 65).function);
+    Value *values[64];
+    for (size_t i = 0; i < 64; i++) { values[i] = value_size(i); assert(values[i]); }
+    Value *result = execute(&vm, &functions[0], values);
+    assert(result && !vm.error && value_equal(result, values[63]) == VALUE_EQUAL);
+    for (size_t i = 0; i < 64; i++) release(values[i]);
+    release(result); release(reference); vm_schema_handle_release(type);
+    vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void callable_contracts(void)
+{
+    callable_maximum_arity();
+    TypedCallableFixture f, foreign;
+    assert(typed_callable_fixture_init(&f) && typed_callable_fixture_init(&foreign));
+    size_t initial_charge = vm_schema_budget_used(f.budget);
+    TypedCallableFixture limited; assert(typed_callable_fixture_init_limit(&limited, initial_charge));
+    Value *limited_value = NULL;
+    assert(vm_schema_callable_create(limited.pure, 3, "pure_fn", &limited_value) == SCHEMA_LIMIT && !limited_value);
+    assert(vm_schema_budget_used(limited.budget) == initial_charge);
+    typed_callable_fixture_destroy(&limited);
+    VM vm = {.program = &f.program}, other = {.program = &foreign.program};
+    Value *function = execute(&vm, &f.functions[1], NULL);
+    Value *foreign_function = execute(&other, &foreign.functions[1], NULL);
+    assert(function && function->kind == V_CLOSURE && function->schema_type && function->key_forbidden);
+    assert(foreign_function && !vm.error && !other.error);
+    bool matches = false;
+    assert(vm_schema_runtime_check(f.pure, function, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(f.pure, foreign_function, &matches) == SCHEMA_OK && !matches);
+    assert(vm_resolve_callable(&vm, function, 1).function == &f.functions[3]);
+    assert(!vm_resolve_callable(&vm, function, 0).function);
+    assert(!vm_resolve_callable(&vm, foreign_function, 1).function);
+    assert(!vm_callable_valid(&vm, (VMCallable){&f.functions[3], NULL}, 1));
+    CaptureCheck capture;
+    Value *raw = value_closure("pure_fn", NULL, 0, &capture);
+    Value *text = value_data(V_STR, (const uint8_t *)"pure_fn", 7);
+    assert(raw && text && !vm_resolve_callable(&vm, raw, 1).function && !vm_resolve_callable(&vm, text, 1).function);
+    assert(vm_schema_runtime_check(f.pure, raw, &matches) == SCHEMA_OK && !matches);
+    Value *rejected = NULL;
+    assert(vm_schema_callable_create(f.wrong, 3, "pure_fn", &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_callable_create(f.pure, 2, "ordinary", &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_callable_create(f.pure, 0, "async_fn", &rejected) == SCHEMA_INVALID && !rejected);
+    Value *widened = NULL;
+    assert(vm_schema_convert(f.pure, f.ordinary, function, &widened) == SCHEMA_OK && widened != function);
+    assert(vm_schema_runtime_check(f.ordinary, widened, &matches) == SCHEMA_OK && matches);
+    assert(vm_resolve_callable(&vm, widened, 1).function == &f.functions[3]);
+    assert(vm_schema_convert(f.ordinary, f.pure, widened, &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_convert(f.pure, f.wrong, function, &rejected) == SCHEMA_INVALID && !rejected);
+    assert(vm_schema_convert(f.pure, f.async, function, &rejected) == SCHEMA_INVALID && !rejected);
+    Value *array = value_sequence(V_ARRAY, &function, 1), *empty = value_sequence(V_ARRAY, NULL, 0), *none = NULL;
+    assert(array && empty && vm_schema_variant_create(f.option, 0, NULL, 0, &none) == SCHEMA_OK);
+    assert(vm_schema_runtime_check(f.array, array, &matches) == SCHEMA_OK && matches);
+    Value *set = value_sequence(V_SET, NULL, 0), *map = value_sequence(V_MAP, NULL, 0);
+    Value *key_args[] = {set, function, text};
+    assert(set && map && !builtin_call(&vm, "set_add", key_args) && vm.error);
+    vm.error = NULL; key_args[0] = map; key_args[1] = array;
+    assert(!builtin_call(&vm, "map_put", key_args) && vm.error);
+    vm.error = NULL; release(set); release(map);
+    VMSnapshotBudget *snapshots = vm_snapshot_budget_create(65536, 16, 128); assert(snapshots);
+    Value *copy = NULL;
+    assert(vm_snapshot_create(snapshots, f.pure, function, &copy) == SNAPSHOT_INVALID && !copy);
+    assert(vm_snapshot_create(snapshots, f.array, array, &copy) == SNAPSHOT_INVALID && !copy);
+    assert(vm_snapshot_create(snapshots, f.array, empty, &copy) == SNAPSHOT_INVALID && !copy);
+    assert(vm_snapshot_create(snapshots, f.option, none, &copy) == SNAPSHOT_INVALID && !copy);
+    Value *endpoint_none = NULL;
+    assert(vm_schema_variant_create(f.endpoint_option, 0, NULL, 0, &endpoint_none) == SCHEMA_OK);
+    assert(vm_snapshot_create(snapshots, f.endpoint_array, empty, &copy) == SNAPSHOT_INVALID && !copy);
+    assert(vm_snapshot_create(snapshots, f.endpoint_option, endpoint_none, &copy) == SNAPSHOT_INVALID && !copy);
+    release(endpoint_none);
+    VMSchemaHandle *fixed_types[] = {f.fixed_callable, f.fixed_endpoint};
+    for (size_t i = 0; i < 2; i++) {
+        Value *unused = NULL;
+        assert(vm_schema_variant_create(fixed_types[i], 0, NULL, 0, &unused) == SCHEMA_OK);
+        assert(vm_snapshot_create(snapshots, fixed_types[i], unused, &copy) == SNAPSHOT_INVALID && !copy);
+        release(unused);
+    }
+    assert(!vm_snapshot_budget_used(snapshots)); vm_snapshot_budget_release(snapshots);
+    VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 65536, f.array, 16, 128);
+    assert(queue); VMQueueTicket ticket;
+    assert(vm_worker_queue_send_value(queue, empty, &ticket) == QUEUE_INVALID);
+    assert(!vm_worker_queue_usage(queue).bytes); vm_worker_queue_destroy(queue);
+    Value *async = NULL, *number = value_size(7);
+    assert(number && vm_schema_callable_create(f.async, 0, "async_fn", &async) == SCHEMA_OK);
+    Value *args[] = {async, number};
+    const char *error = NULL;
+    size_t baseline = vm_schema_budget_used(f.budget);
+    for (size_t stop = 0; stop <= 6; stop++) {
+        VMExecution *execution = vm_execution_create_async(&vm, &f.functions[4], args, NULL, NULL, &error);
+        assert(execution && !error);
+        VMExecutionStatus state = vm_execution_advance(execution, stop);
+        if (stop < 6) assert(state == VM_YIELDED);
+        else assert(state == VM_COMPLETED && vm_execution_result(execution)->kind == V_NAT);
+        assert(vm_execution_destroy(execution));
+        assert(vm_schema_budget_used(f.budget) == baseline);
+    }
+    VMCallable resolved = vm_resolve_callable(&vm, async, 1);
+    VMExecution *execution = vm_execution_create_callable_async(&vm, resolved, &number, 1, NULL, NULL, &error);
+    assert(execution && vm_execution_advance(execution, 2) == VM_COMPLETED);
+    assert(vm_execution_destroy(execution));
+    assert(!vm_execution_create_callable_async(&vm, resolved, &text, 1, NULL, NULL, &error) && error);
+    assert(!vm_execution_create_callable_async(&vm, (VMCallable){&f.functions[0], raw}, &number, 1, NULL, NULL, &error));
+    assert(vm_schema_budget_used(f.budget) == baseline);
+    vm_schema_budget_close(f.budget);
+    assert(vm_schema_callable_create(f.pure, 3, "pure_fn", &rejected) == SCHEMA_CLOSED && !rejected);
+    release(async); release(number); release(array); release(empty); release(none);
+    release(raw); release(text); release(widened); release(foreign_function);
+    typed_callable_fixture_destroy(&foreign); typed_callable_fixture_destroy(&f);
+    /* The surviving callable owns its name and schema universe after teardown. */
+    assert(!strcmp(function->as.named.name, "pure_fn") && vm_schema_handle_kind(function->schema_type) == SCHEMA_CALLABLE);
+    release(function);
+    puts("typed callable native authority, lifetimes and snapshot exclusions passed");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "callable-contracts")) { callable_contracts(); return 0; }
     /* An incomplete typed marker must not fall through to legacy native entry. */
     Instruction plain_code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}}, {.op = OP_RETURN}};
     Function plain_main = {.name = "main", .ins = plain_code, .ins_count = 2};

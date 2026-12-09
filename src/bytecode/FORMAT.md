@@ -498,8 +498,9 @@ legacy native constructors. A consistency test pins the minimal declarations to
 count towards the normal limits, even when unused. They remain local to each loaded
 artifact; a core name does not grant cross-universe identity or toolchain authority.
 Generic widening, nested matches, early returns and the supported `<-`/`or` lowering
-use the same checked identities. Unsupported core methods and general imports remain
-outside this standalone profile.
+use the same checked identities. Unsupported core methods remain outside this
+profile. The two source-string entry points reject imports; resolved imports are
+accepted through the module-input entry described below.
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
 unapproved builtin calls, indirect calls, async instructions and
 other opcodes reject during verification. All frame-entry routes require verified
@@ -578,3 +579,17 @@ Nested checked records and extracted fields can outlive their Program. This prof
 does not yet certify guards, mutable State, callback bridges,
 worker binding or composite queue admission. Version 9 retains its original format
 and execution semantics; a v9 artifact cannot contain opcodes 24 through 28.
+
+The module-input entry `compile_checked_typed_modules(graph, modules, entry_module)`
+accepts up to 256 complete source modules and their ordered resolved binding graph.
+Duplicate module identities, mismatched graph bindings, unavailable bodies and
+invalid graphs reject. All module signatures, bodies and effects are checked.
+Every entry function is a root; only directly reached functions from other modules
+are emitted. Their executable names use `$moduleN_` prefixes, while canonical core
+names retain `$core_`. Schemas include all loaded record/enum declarations and
+preserve standalone, toolchain or manifest package identity, including exact
+package name and version. Unsupported nominal declarations still reject even
+when unused; unsupported function operations reject when reached. The existing
+loader owns path resolution, visibility and import edges. The pure writer adds
+no filesystem or manifest-discovery policy. This entry enables supported module
+imports without broadening the native, callback, async or guarded-type profile.

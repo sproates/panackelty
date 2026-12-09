@@ -1,0 +1,32 @@
+// Construct package-version inputs without adding filesystem policy to the writer.
+pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule}
+import project/src/compiler/module_bindings::{
+  ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
+  ModuleBindings, collect_module_bindings, loaded_module_declaration_index}
+pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import project/src/compiler/module_resolution::{ModuleImportEdge}
+import project/src/bytecode/typed_codec::{compile_checked_typed_modules}
+
+pure package_identity(identity: ModuleIdentity): ModuleIdentity {
+  if identity.package == StandaloneModulePackage() {
+    if identity.path == "left.panack" { return ModuleIdentity(ManifestModulePackage("sample", "1.0"), "model.panack") }
+    if identity.path == "right.panack" { return ModuleIdentity(ManifestModulePackage("sample", "2.0"), "model.panack") }
+  }
+  identity
+}
+
+pub pure compile_package_fixture(graph: ModuleBindingGraph, modules: [LoadedModule], entry: ModuleIdentity): Result[Bytes,Str] {
+  mut mapped: [LoadedModule] = []
+  for source in modules {
+    bindings = collect_module_bindings(package_identity(source.bindings.identity), source.parsed)
+    mapped = mapped.append(LoadedModule(source.source_path, source.parsed, source.execution_program,
+      bindings, loaded_module_declaration_index(source.parsed), source.body_availability, source.uses_validation))
+  }
+  mut edges: [ModuleImportEdge] = []
+  for edge in graph.edges {
+    edges = edges.append(ModuleImportEdge(package_identity(edge.owner), edge.index, package_identity(edge.target)))
+  }
+  mut bindings: [ModuleBindings] = []
+  for source in mapped { bindings = bindings.append(source.bindings) }
+  compile_checked_typed_modules(ModuleBindingGraph(bindings, edges), mapped, package_identity(entry))
+}

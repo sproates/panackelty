@@ -9,3 +9,5 @@ pub pure compile_typed_source(source: Str): Result[Bytes, Str] {
 pub pure compile_typed_source_with_core(source: Str, core_source: Str): Result[Bytes, Str] {
   compile_checked_typed_source_with_core(source, core_source)
 }
+
+pub import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules}

@@ -356,7 +356,12 @@ core source as a separate pure input, checks all its bodies and retains function
 reached through checked direct calls. All project functions remain roots; recursive
 core calls are visited once. Executable core names use a separate prefix while
 nominal identities remain unchanged. This enables supported source core methods
-without admitting unused callback algorithms. General imports, callback execution,
+without admitting unused callback algorithms. The module-input writer accepts the
+existing loader's graph and complete source modules, checks every module, and
+retains entry roots plus reachable direct dependencies. Imported executable names
+use module-index prefixes; nominal metadata retains original package/version,
+module and declaration identity. The pure writer performs no filesystem loading.
+Callback execution,
 unapproved native helpers, guards and mutable conversions remain outside this
 profile. The original enum-only entry retains its standalone behaviour.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).

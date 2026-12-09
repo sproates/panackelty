@@ -3174,3 +3174,13 @@ name mutations. The writer is checked for discarded native results and reserved
 name collisions. `typed-native-artifact` allocation sweeps include input creation,
 verification, every success/error adapter branch and cleanup. V9 remains covered by
 the existing native/bytecode regression suites.
+
+`tests/typed_modules.cjs` covers loader-resolved typed module inputs: namespace
+and selective imports, re-exports, generic records/methods, distinct same-named
+nominals, native-spelling imported functions, imported core methods and supported
+stdlib calls. Missing/cyclic/private imports and invalid unused bodies reject.
+A test-only package-input adapter exercises two versions of the same package
+and same module/type name; an independent wire reader checks exact manifest
+metadata and cross-version calls reject. Unused unsupported functions are pruned;
+reached ones reject. Repeated compilation is deterministic. Sources are removed
+before native saved execution, checked Answer inspection and allocation sweeps.

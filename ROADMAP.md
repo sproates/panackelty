@@ -26,7 +26,9 @@ now support arrays, text, bytes, numbers and time values using canonical argumen
 contracts. An explicit core-source input now connects reachable source-defined
 methods, including first/value_or and string predicates. Scalar helpers now add
 byte slicing, Duration arithmetic/ratio and Path inspection. Canonical native-result
-adapters now enable Path conversion/join/filename and Duration division. Remaining callback/native
+adapters now enable Path conversion/join/filename and Duration division. Loader-resolved
+module inputs now preserve imported function and package/version type identities
+through saved execution, including generic methods and re-exports. Remaining callback/native
 helper support and the transport boundary remain pending.
 See [current status](docs/NEXT_RELEASE_STATUS.md).
 

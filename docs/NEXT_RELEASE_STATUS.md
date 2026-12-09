@@ -1,5 +1,22 @@
 # Next release status
 
+The opt-in typed writer now accepts loader-resolved module graphs through
+`compile_checked_typed_modules`. It checks signatures, bodies and effects across
+all supplied modules, then emits every entry function and its reachable direct
+dependencies. Namespace imports, selective imports, re-exports and imported
+generic methods retain declaration identity. Saved nominal metadata preserves
+standalone, toolchain and manifest package/version identities. Source-only entry
+points remain available; this does not change default v9 compilation.
+
+Review and recheck found no remaining findings after adding package-version and
+unused-dependency cases and correcting stale status text. Focused typed execution,
+allocation sweeps, sanitizer module probes, bytecode validation, repository policy
+and browser source-bundle checks pass. Bytecode validation took 55 seconds, with
+its historical 15-second advisory. This adds compile-time module checking and
+bounded dependency selection; saved execution uses existing instructions and
+schema contracts. Full bootstrap/integration and transport performance acceptance
+remain batch-end work. There is no published website impact.
+
 Four native result adapters now enable core Path text conversion, joining and
 filename extraction, and Duration division in typed saved execution. Verification
 requires complete canonical Result/Option/error schemas; execution reconstructs
@@ -7,7 +24,7 @@ only fresh results from these selected helpers. Tests cover exact error variants
 foreign or structurally changed schemas, wrong scalar payloads, cached-index
 validation, escaped result lifetime and allocation rollback across all branches.
 No new opcode or general untyped-value adoption is introduced. Other native
-helpers, imports, callbacks and composite transport remain outside this checkpoint.
+helpers, callbacks and composite transport remain outside this checkpoint.
 
 Independent review requested stronger identity and exact-error assertions; these
 are implemented and rechecked with no remaining findings. Focused typed execution,
@@ -43,7 +60,7 @@ and transitive calls retain their identities. Canonical `first()`, Option/Result
 now execute from saved artifacts after both source inputs are removed. Core
 nominal declarations retain toolchain identity, including PathError/DurationError
 and ControlCharacterPosition. The original enum-only entry remains available for
-standalone callers without a core-source input. General imports, callbacks,
+standalone callers without a core-source input. Callbacks,
 unsupported native helpers and composite transport remain pending.
 
 Independent review and recheck found no remaining issues. Suggested boundary and
@@ -63,7 +80,7 @@ projections/division and Duration/Instant operations join the map/set methods.
 Canonical registry signatures drive operand conversions, including generic
 receiver arguments and the checked concatenation join. A fixed 37-operation
 native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
-remaining core methods, imports and composite transport remain pending.
+remaining core methods and composite transport remain pending.
 
 Independent review found a concatenation join issue; it is fixed, with no
 remaining findings on re-review. Focused typed execution, bytecode checks,
@@ -207,7 +224,7 @@ and full acceptance remain pending. Independent review, focused typed/native
 checks, allocation sweeps and sanitizers pass.
 
 The restricted profile excludes async/indirect/unapproved native calls, unsupported core
-methods, general imports, guarded types, mutable
+methods, guarded types, mutable
 conversions and worker binding. Ordinary compiler output
 and the Panackelty bytecode decoder remain v9. The full data whitelist,
 broader conversion support, snapshot/accounting integration, sink acknowledgement and final

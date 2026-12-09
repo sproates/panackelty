@@ -1,14 +1,17 @@
+pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule}
+pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
 import project/src/compiler/parser::{lex, parse_module_complete, indexed_program,
   TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects}
-import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity, LoadedModule,
-  ModulePackageIdentity.StandaloneModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
+import project/src/compiler/module_bindings::{DeclarationIdentity,
+  ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
+  ModulePackageIdentity.ToolchainModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
   ModuleDeclarationBinding, ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction,
   ModuleDeclarationKind.ModuleEnum, ModuleDeclarationKind.ModuleVariant, ModuleDeclarationKind.ModuleGuardedType,
   collect_module_bindings, module_binding_diagnostics, loaded_module_declaration_index}
-import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import project/src/compiler/module_resolution::{module_graph_diagnostics}
 import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering, OwnedIntrinsic.ArrayConcat}
 import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature,
   SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
@@ -28,7 +31,7 @@ record TypeEntry { table: TypeTable, index: Nat }
 record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
 record Choice { owner: DeclarationIdentity, name: Str, index: Nat, start: Nat, count: Nat }
 record LoopScope { head: Nat, stack: Nat }
-record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], intrinsics: [ModuleSignature], loop: Option[LoopScope] }
+record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], intrinsics: [ModuleSignature], names: Map[DeclarationIdentity,Str], loop: Option[LoopScope] }
 
 pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice, Str] {
   for choice in context.choices {
@@ -49,9 +52,9 @@ pure choice_type(choice: Choice): SignatureTypeIdentity {
   else { SignatureNominal(choice.owner) }
 }
 
-pure typed_function_name(binding: ModuleDeclarationBinding): Str {
-  if binding.identity.module == builtin_owner_module() { "$core_" + binding.identity.name }
-  else { binding.identity.name }
+pure typed_index_text(index: Nat): Str { "${index}" }
+pure typed_function_name(binding: ModuleDeclarationBinding, names: Map[DeclarationIdentity,Str]): Str {
+  names.get(binding.identity)
 }
 
 pure core_names(): [Str] {
@@ -457,7 +460,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               current = entry.table; arguments = arguments.join(encode_u32(entry.index))
             }
             opcode = if types.len() == 0 { 17 } else { 25 }
-            mut encoded = buffers.empty().push(opcode).join(encode_name(typed_function_name(binding))).push(body.children.len())
+            mut encoded = buffers.empty().push(opcode).join(encode_name(typed_function_name(binding, context.names))).push(body.children.len())
             if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
             append_code(output, instruction(current, encoded, true, false))
           }
@@ -675,7 +678,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         }
         child = body.children[index + 1]
         nested = if looping_match && index == 0 {
-          Context(context.declarations, context.records, context.choices, context.intrinsics, Some(LoopScope(position, stack)))
+          Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(position, stack)))
         } else { context }
         part <- lower(nested, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
         if value && !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
@@ -730,7 +733,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       condition <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if condition.terminal { return Ok(condition) }
       if !condition.pushes { return Error("unsupported typed while condition") }
-      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, Some(LoopScope(position, stack)))
+      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(position, stack)))
       part <- lower(nested, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
       mut body_code = part
       if part.pushes {
@@ -756,7 +759,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       initialized <- append_code(iterable, instruction(iterable.table,
         encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
       head = position + initialized.count
-      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, Some(LoopScope(head, stack)))
+      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(head, stack)))
       part <- lower(nested, function, initialized.table, body.children[1], depth + 1, head + 1, stack)
       mut body_code = part
       if part.pushes {
@@ -869,36 +872,79 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
     loaded_module_declaration_index(core_parsed), CompleteModuleBodies(), false)
   modules = [module, core_module]
   graph = ModuleBindingGraph([bindings, core_bindings], [])
-  signatures = check_module_signatures(graph, modules, module)
-  if signatures.diagnostics.len() != 0 { return Error("typed signature checking failed") }
-  core_signatures = check_module_signatures(graph, modules, core_module)
-  if core_signatures.diagnostics.len() != 0 { return Error("typed core registry signatures failed") }
-  all_signatures = signatures.declarations.concat(core_signatures.declarations)
-  checked = check_module_bodies_explained(graph, modules, all_signatures, module, true)
-  if checked.diagnostics.len() != 0 { return Error("typed body checking failed: " + checked.diagnostics[0].message) }
-  if check_module_effects(graph, modules, all_signatures, checked.functions, false).diagnostics.len() != 0 {
-    return Error("typed effect checking failed")
+  compile_checked_typed_modules(graph, modules, identity)
+}
+
+// The existing loader supplies source modules and resolved import edges. This
+// writer checks all modules, then emits entry roots and their direct dependencies.
+pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[Bytes, Str] {
+  if modules.len() == 0 || modules.len() > 256 || graph.modules.len() != modules.len() {
+    return Error("typed module count")
   }
+  if module_graph_diagnostics(graph).len() != 0 { return Error("typed module graph checking failed") }
+  mut seen: Set[ModuleIdentity] = set()
+  mut all_signatures: [ModuleSignature] = []
+  mut intrinsics: [ModuleSignature] = []
+  mut names: Map[DeclarationIdentity,Str] = map()
+  for module_index in 0..modules.len() {
+    source_module = modules[module_index]
+    owner = source_module.bindings.identity
+    if seen.has(owner) || graph.modules[module_index] != source_module.bindings ||
+       source_module.body_availability != CompleteModuleBodies() { return Error("typed module identity or body mismatch") }
+    seen = seen.add(owner)
+    for declaration in source_module.parsed.program.declarations {
+      match declaration {
+        RecordDeclaration(n,p,f) => { if p.len() > 64 || f.len() > 64 { return Error("typed record limit") } },
+        EnumDeclaration(n,p,v) => {
+          if p.len() > 64 || v.len() > 64 { return Error("typed enum limit") }
+          for variant in v { if variant.payload.len() > 64 { return Error("typed variant limit") } }
+        },
+        FunctionDeclaration(n,i,r,p,a,b,g) => {
+          if owner == entry_module && typed_native_name(n) { return Error("typed function name collides with native operation: " + n) }
+          for input in i { if input.fields.len() != 0 { return Error("unsupported typed parameter destructuring") } }
+        },
+        TypeDeclaration(n,b,g,e) => { return Error("typed guards are not supported yet") },
+        ImportDeclaration(path) => {}
+      }
+    }
+    signatures = check_module_signatures(graph, modules, source_module)
+    if signatures.diagnostics.len() != 0 { return Error("typed signature checking failed: " + signatures.diagnostics[0].message) }
+    all_signatures = all_signatures.concat(signatures.declarations)
+    if owner == builtin_owner_module() { intrinsics = signatures.declarations }
+    for signature in signatures.declarations {
+      if signature.binding.kind == ModuleFunction() {
+        name = signature.binding.identity.name
+        emitted_name = if owner == builtin_owner_module() { "$core_" + name }
+          else if owner == entry_module { name } else { "$module" + typed_index_text(module_index) + "_" + name }
+        names = names.put(signature.binding.identity, emitted_name)
+      }
+    }
+  }
+  if !seen.has(entry_module) { return Error("typed entry module missing") }
   mut records: [ModuleSignature] = []
-  for signature in signatures.declarations {
+  for signature in all_signatures {
     if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() { records = records.append(signature) }
   }
-  for signature in core_signatures.declarations {
-    if signature.binding.kind == ModuleEnum() || signature.binding.kind == ModuleRecord() { records = records.append(signature) }
+  mut checked_functions: [BoundFunctionBody] = []
+  mut selected: [BoundFunctionBody] = []
+  for source_module in modules {
+    checked = check_module_bodies_explained(graph, modules, all_signatures, source_module, true)
+    if checked.diagnostics.len() != 0 {
+      return Error((if source_module.bindings.identity == builtin_owner_module() { "typed core body checking failed: " } else { "typed body checking failed: " }) + checked.diagnostics[0].message)
+    }
+    if check_module_effects(graph, modules, all_signatures, checked.functions, false).diagnostics.len() != 0 {
+      return Error("typed effect checking failed")
+    }
+    checked_functions = checked_functions.concat(checked.functions)
+    if source_module.bindings.identity == entry_module { selected = checked.functions }
   }
-  core_checked = check_module_bodies_explained(graph, modules, all_signatures, core_module, true)
-  if core_checked.diagnostics.len() != 0 { return Error("typed core body checking failed: " + core_checked.diagnostics[0].message) }
-  if check_module_effects(graph, modules, all_signatures, core_checked.functions, false).diagnostics.len() != 0 {
-    return Error("typed core effect checking failed")
-  }
-  mut selected = checked.functions
   mut reached: Set[DeclarationIdentity] = set()
   for function in selected { reached = reached.add(function.signature.binding.identity) }
   mut cursor: Nat = 0
   while cursor < selected.len() {
     if selected.len() > 1024 { return Error("typed declaration limit") }
     calls <- typed_called_functions(selected[cursor].body, 0, set())
-    for function in core_checked.functions {
+    for function in checked_functions {
       called_identity = function.signature.binding.identity
       if calls.has(called_identity) && !reached.has(called_identity) {
         selected = selected.append(function); reached = reached.add(called_identity)
@@ -911,7 +957,7 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
     mut ordered: [BoundFunctionBody] = []
     mut inserted: Bool = false
     for existing in functions {
-      if !inserted && typed_function_name(function.signature.binding) < typed_function_name(existing.signature.binding) {
+      if !inserted && typed_function_name(function.signature.binding, names) < typed_function_name(existing.signature.binding, names) {
         ordered = ordered.append(function); inserted = true
       }
       ordered = ordered.append(existing)
@@ -938,7 +984,7 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
       TypeDeclaration(name, base, guard_name, guard) => {}, ImportDeclaration(path) => {}
     }
   } }
-  context = Context(declarations, records.len(), choices, core_signatures.declarations, None())
+  context = Context(declarations, records.len(), choices, intrinsics, names, None())
   mut table = TypeTable([], buffers.empty(), buffers.empty(), 0)
   for name in core_names() {
     entry <- intern_type(context, table, SignatureType(SignatureCore(name), []), 0)
@@ -966,10 +1012,21 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
     record = records[index]
     name = record.binding.identity.name
     if name.encode_utf8().length() > 1024 { return Error("typed record name limit") }
-    core = record.binding.identity.module == builtin_owner_module()
+    mut package_kind: Nat = 0
+    mut package_name: Str = ""
+    mut package_version: Str = ""
+    match record.binding.identity.module.package {
+      StandaloneModulePackage() => {},
+      ToolchainModulePackage() => { package_kind = 2 },
+      ManifestModulePackage(n,v) => { package_kind = 1; package_name = n; package_version = v }
+    }
     module_path = record.binding.identity.module.path
-    text_bytes += name.encode_utf8().length() + module_path.encode_utf8().length() + 4
-    record_bytes = record_bytes.push(if core { 2 } else { 0 }).join(encode_name("")).join(encode_name(""))
+    for text in [package_name, package_version, module_path] {
+      if text.encode_utf8().length() > 1024 { return Error("typed module identity text limit") }
+    }
+    text_bytes += name.encode_utf8().length() + module_path.encode_utf8().length() +
+      package_name.encode_utf8().length() + package_version.encode_utf8().length() + 4
+    record_bytes = record_bytes.push(package_kind).join(encode_name(package_name)).join(encode_name(package_version))
       .join(encode_name(module_path)).join(encode_name(name)).join(encode_u32(index))
       .join(encode_u32(if record.binding.kind == ModuleEnum() { 0 } else { fields }))
       .join(encode_u32(if record.binding.kind == ModuleEnum() { 0 } else { record.slots.len() }))
@@ -1011,7 +1068,7 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
   for index in 0..functions.len() {
     function = functions[index]
     signature = function.signature
-    name = typed_function_name(signature.binding)
+    name = typed_function_name(signature.binding, names)
     if function.parameters.len() > 64 || signature.parameters.len() > 64 ||
        function.status != BodyIdentityChecked() || signature.effect == Some(SignatureAsync()) ||
        signature.slots.len() != function.parameters.len() + 1 { return Error("unsupported typed checked function") }

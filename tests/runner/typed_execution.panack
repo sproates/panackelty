@@ -1,8 +1,11 @@
+import project/tests/runner/typed_module_inputs::{compile_package_fixture}
+import project/src/compiler/loader::{load_project_sources, loaded_package_binding_graph}
+import project/src/compiler/project_frontend::{namespace_gate_diagnostic}
 import stdlib/host as host
 import stdlib/filesystem as files
 import stdlib/path as paths
 import stdlib/encoding/utf8 as utf8
-import project/src/bytecode/typed_codec::{compile_typed_source, compile_typed_source_with_core}
+import project/src/bytecode/typed_codec::{compile_typed_source, compile_typed_source_with_core, compile_checked_typed_modules}
 
 pure hex(data: Bytes): Str {
   alphabet = "0123456789abcdef"
@@ -16,6 +19,19 @@ pure hex(data: Bytes): Str {
 main(): Void {
   args = host.arguments()
   if args.len() != 1 && args.len() != 2 { return host.exit(2) }
+  if args.len() == 2 && (args[0] == "--project" || args[0] == "--package-project") {
+    source = load_project_sources(args[1])
+    for diagnostic in source.loaded.diagnostics {
+      if !namespace_gate_diagnostic(diagnostic) { print(diagnostic.message); return host.exit(3) }
+    }
+    context = source.context
+    graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
+      context.package_confined, context.package_root_identity, context.dependencies)
+    compiled = if args[0] == "--package-project" { compile_package_fixture(graph, source.loaded.modules, context.entry) }
+      else { compile_checked_typed_modules(graph, source.loaded.modules, context.entry) }
+    bytes <- compiled or problem { print(problem); return host.exit(4) }
+    print(hex(bytes)); return host.exit(0)
+  }
   path <- paths.from_text(args[0]) or problem { print("invalid input path"); return host.exit(3) }
   data <- files.read(path, 1048576) or problem { print(problem.render()); return host.exit(3) }
   source <- utf8.decode(data) or problem { print(problem.render()); return host.exit(3) }

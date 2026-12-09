@@ -9,6 +9,21 @@ a completed implementation, or a release allocation.
 
 ## Current development execution checkpoint
 
+The opt-in v10 writer now compiles the existing byte worker adapter. Source
+WorkerEndpoint emits an endpoint descriptor bound to Bytes; its source spelling
+and ordinary v9 behaviour are unchanged. Non-generic async functions and direct
+awaited calls retain checked parameter and result contracts. A caller may handle
+an adapter Result and return another type. Direct native worker awaits still
+require the enclosing function's matching Result contract. Generic async calls,
+indirect awaits and composite source endpoint spelling remain pending.
+
+Saved-artifact tests compile the real internal worker adapter, remove the source,
+and exercise success, closed queues and denied send permission with a one-event
+completion ring. Local records, variants and collections preserve exact endpoint
+identity, including when unrelated generic fields widen. Endpoint payload types
+remain invariant; raw and foreign endpoints reject, and endpoint-bearing snapshots
+remain forbidden. Malformed endpoint descriptors and generic awaited calls reject.
+
 Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
 one payload argument). A trusted owner can bind it only to a live invocation and
 a typed queue with the exact payload schema. The stamped endpoint retains budgeted
@@ -18,8 +33,8 @@ in snapshots, and current byte source operations reject stamped endpoints before
 registration. The native v10 profile now permits endpoint descriptors and direct
 worker send/receive awaits. Each await must match the enclosing function’s declared
 canonical Result type: Result[Unit,Str] for sends and Result[T,Str] for receives,
-with T exactly matching the endpoint payload. Arbitrary typed await expression
-placement and compiler emission remain pending.
+with T exactly matching the endpoint payload. Direct native awaits with a different enclosing Result contract and composite
+endpoint emission remain pending.
 
 Typed admission copies or rejects the payload synchronously before suspension.
 The pending operation does not retain the original input. Live invocation and
@@ -42,7 +57,7 @@ rejects mismatched empty collections as well as foreign nominal types. The exist
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
 release and expected completion remain explicit owner actions, and neither implies
-sink acknowledgement. Source endpoint emission and general typed await contracts remain pending.
+sink acknowledgement. Composite source endpoint emission and general typed await contracts remain pending.
 
 The native worker service now accepts mixed byte and fixed-schema queues. Typed
 transfers use the same bounded wait records, cross-group cancellation barrier and

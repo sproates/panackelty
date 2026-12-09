@@ -2164,7 +2164,28 @@ static void endpoint_descriptors(void)
     assert(vm_schema_resolve(other, 1, VM_SCHEMA_CLOSED, NULL, 0, &foreign) == SCHEMA_OK);
     assert(vm_schema_runtime_check(foreign, endpoint, &matches) == SCHEMA_OK && !matches);
     Value *copy = (Value *)1;
+    assert(vm_schema_convert(type, type, endpoint, &copy) == SCHEMA_OK && copy == endpoint);
+    release(copy);
     assert(vm_schema_convert(type, foreign, endpoint, &copy) == SCHEMA_INVALID && !copy);
+    /* Endpoint payloads are invariant even when their scalar types can widen. */
+    VMSchemaType invariant_types[] = {
+        {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 1, 1}};
+    uint32_t invariant_arguments[] = {0, 1};
+    VMSchemaInput invariant_input = {NULL, 0, invariant_types, 4, invariant_arguments, 2, NULL, 0, NULL, 0};
+    VMSchemaStatus status;
+    VMSchemaOwner *invariant_owner = vm_schema_owner_create(budget, &invariant_input, &status);
+    assert(invariant_owner);
+    VMSchemaHandle *natural_endpoint = NULL, *integer_endpoint = NULL;
+    assert(vm_schema_resolve(invariant_owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &natural_endpoint) == SCHEMA_OK);
+    assert(vm_schema_resolve(invariant_owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &integer_endpoint) == SCHEMA_OK);
+    Value *natural = NULL;
+    assert(vm_schema_endpoint_create(natural_endpoint, 1, 1, 0, &natural) == SCHEMA_OK);
+    assert(vm_schema_convert(natural_endpoint, integer_endpoint, natural, &copy) == SCHEMA_INVALID && !copy);
+    release(natural); vm_schema_handle_release(natural_endpoint); vm_schema_handle_release(integer_endpoint);
+    vm_schema_owner_release(invariant_owner);
     assert(vm_schema_endpoint_create(text, 1, 1, 0, &copy) == SCHEMA_INVALID && !copy);
     assert(vm_schema_endpoint_create(type, 0, 1, 0, &copy) == SCHEMA_INVALID && !copy);
     VMSnapshotBudget *snapshots = vm_snapshot_budget_create(4096, 16, 128); assert(snapshots);

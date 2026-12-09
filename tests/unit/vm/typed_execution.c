@@ -16,6 +16,90 @@
 #include <string.h>
 
 
+static void worker_source(Program *program, const uint8_t *wire, size_t length)
+{
+    const char *error = NULL;
+    Function *sender = program_function(program, "produce");
+    Function *receiver = program_function(program, "consume");
+    assert(sender && receiver && sender->is_async && receiver->is_async);
+    const VMSchemaFunction *contract = vm_schema_function(program->schema_owner,
+        (size_t)(sender - program->functions));
+    uint32_t expression;
+    assert(contract && vm_schema_parameter(program->schema_owner, contract->parameter_start, &expression));
+    VMSchemaHandle *endpoint_type = NULL;
+    assert(vm_schema_resolve(program->schema_owner, expression, VM_SCHEMA_CLOSED, NULL, 0, &endpoint_type) == SCHEMA_OK);
+    assert(vm_schema_handle_kind(endpoint_type) == SCHEMA_ENDPOINT);
+    VMSchemaHandle *payload = vm_schema_handle_argument(endpoint_type, 0);
+    assert(vm_schema_handle_kind(payload) == SCHEMA_CORE && vm_schema_handle_target(payload) == SCHEMA_BYTES);
+    Program foreign_program = {0};
+    assert(decode(wire, length, &foreign_program, &error) && verify(&foreign_program, &error));
+    VMSchemaHandle *foreign_type = NULL;
+    assert(vm_schema_resolve(foreign_program.schema_owner, expression, VM_SCHEMA_CLOSED, NULL, 0, &foreign_type) == SCHEMA_OK);
+    Value *foreign_endpoint = NULL;
+    assert(vm_schema_endpoint_create(foreign_type, 1, 1, 0, &foreign_endpoint) == SCHEMA_OK);
+    for (size_t mode = 0; mode < 3; mode++) {
+        VM vm = {.program = program};
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error); assert(group);
+        VMWorkerQueueLimits limits = {1, 1, 1, 4096};
+        VMWorkerQueueSchema schema = {payload, 16, 128};
+        VMWorkerService *service = vm_worker_service_create_configured(&group, 1, 2, &limits, &schema, 1);
+        assert(service);
+        VMServiceInvocation send_token, receive_token;
+        uint8_t send_grant[] = {mode == 2 ? 0 : VM_SERVICE_SEND}, receive_grant[] = {VM_SERVICE_RECEIVE};
+        assert(vm_worker_service_prepare(service, 0, send_grant, 1, &send_token));
+        assert(vm_worker_service_prepare(service, 0, receive_grant, 1, &receive_token));
+        Value *send_endpoint = vm_worker_service_endpoint_typed(service, send_token, 0, endpoint_type);
+        Value *receive_endpoint = vm_worker_service_endpoint_typed(service, receive_token, 0, endpoint_type);
+        Value *bytes = value_data(V_BYTES, (const uint8_t *)"hello", 5);
+        assert(send_endpoint && receive_endpoint && bytes);
+        Value *wrapped = execute(&vm, program_function(program, "wrap"), &send_endpoint);
+        assert(wrapped && wrapped->schema_type && !vm.error);
+        VMSnapshotBudget *budget = vm_snapshot_budget_create(4096, 16, 128); assert(budget);
+        Value *snapshot = NULL;
+        assert(vm_snapshot_create(budget, wrapped->schema_type, wrapped, &snapshot) == SNAPSHOT_INVALID && !snapshot);
+        assert(!vm_snapshot_budget_used(budget)); vm_snapshot_budget_release(budget);
+        VMSchemaHandle *array_type = NULL;
+        assert(vm_schema_record_field(wrapped->schema_type, 1, &array_type) == SCHEMA_OK);
+        Value *raw_endpoint = value_new(V_WORKER_ENDPOINT);
+        Value *raw_array = value_sequence(V_ARRAY, &raw_endpoint, 1); assert(raw_endpoint && raw_array);
+        bool matches = true;
+        assert(vm_schema_runtime_check(array_type, raw_array, &matches) == SCHEMA_OK && !matches);
+        release(raw_array); release(raw_endpoint);
+        Value *foreign_array = value_sequence(V_ARRAY, &foreign_endpoint, 1); assert(foreign_array);
+        assert(vm_schema_runtime_check(array_type, foreign_array, &matches) == SCHEMA_OK && !matches);
+        release(foreign_array); vm_schema_handle_release(array_type); release(wrapped);
+        Value *args[] = {send_endpoint, bytes};
+        VMTaskId send = vm_worker_group_add(group, sender, args, UINT64_MAX, &error);
+        VMTaskId receive = vm_worker_group_add(group, receiver, &receive_endpoint, UINT64_MAX, &error);
+        assert(send.slot && receive.slot && vm_worker_service_bind(service, send_token, send));
+        assert(vm_worker_service_bind(service, receive_token, receive));
+        assert(vm_worker_group_expect_completion(group, send) && vm_worker_group_expect_completion(group, receive));
+        release(send_endpoint); release(receive_endpoint); release(bytes);
+        if (mode == 1) assert(vm_worker_service_close(service, 0));
+        assert(vm_worker_group_start(group));
+        for (size_t turn = 0; turn < 100 && !vm_worker_group_done(group); turn++) {
+            assert(vm_worker_group_pump(group, 0, 3));
+            vm_worker_service_source_poll(service);
+            if (mode == 2 && vm_worker_group_status(group, send) == TASK_COMPLETED)
+                assert(vm_worker_service_close(service, 0));
+        }
+        assert(vm_worker_group_done(group) && !vm_worker_group_failed(group));
+        Value *sent = vm_worker_group_result(group, send), *received = vm_worker_group_result(group, receive);
+        assert(sent && sent->schema_type && sent->kind == V_VARIANT);
+        assert(!strcmp(sent->as.named.name, mode ? "Error" : "Ok"));
+        assert(received && received->kind == V_BOOL && received->as.boolean == !mode);
+        VMServiceOutcome outcome;
+        while (vm_worker_service_next(service, &outcome)) {
+            if (outcome.receive && outcome.message.id) assert(vm_worker_service_release(service, 0, outcome.message));
+        }
+        assert(vm_worker_service_destroy(service));
+        vm_worker_group_destroy(group);
+    }
+    release(foreign_endpoint); vm_schema_handle_release(foreign_type); free_program(&foreign_program);
+    vm_schema_handle_release(endpoint_type);
+    puts("typed saved worker source: async calls, admission, checked recovery and ownership passed");
+}
+
 static void worker_snapshot(Program *program, const uint8_t *bytes, size_t length, bool generic)
 {
     VM vm = {.program = program};
@@ -529,6 +613,7 @@ int main(int argc, char **argv)
             release(root); release(one); free_program(&program);
             puts("typed variant answer: 1");
         }
+        else if (!strcmp(argv[2], "worker-source")) { worker_source(&program, bytes, (size_t)size); }
         else if (!strcmp(argv[2], "worker-snapshot")) {
             worker_snapshot(&program, bytes, (size_t)size, false);
         }

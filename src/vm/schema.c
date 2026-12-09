@@ -655,7 +655,7 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
         if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
         const VMSchemaHandle *next = pending[--count];
         if (next->kind == SCHEMA_CORE) continue;
-        if (nominal && next->kind == SCHEMA_NOMINAL) continue;
+        if (nominal && (next->kind == SCHEMA_NOMINAL || next->kind == SCHEMA_ENDPOINT)) continue;
         if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
         for (size_t i = 0; i < next->count; i++) {
             if (count == VM_SCHEMA_MAX_DEPTH + 1) return SCHEMA_LIMIT;
@@ -677,8 +677,9 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                 depth--;
                 continue;
             }
-            if (expected->kind == SCHEMA_NOMINAL) {
-                ValueKind kind = vm_schema_enum(expected->owner, expected->target) ? V_VARIANT : V_RECORD;
+            if (expected->kind == SCHEMA_NOMINAL || expected->kind == SCHEMA_ENDPOINT) {
+                ValueKind kind = expected->kind == SCHEMA_ENDPOINT ? V_WORKER_ENDPOINT :
+                    vm_schema_enum(expected->owner, expected->target) ? V_VARIANT : V_RECORD;
                 if (actual->kind != kind || !actual->schema_type) return SCHEMA_OK;
                 bool equal = false;
                 VMSchemaStatus status = handle_equal_work(expected, actual->schema_type, &equal,
@@ -739,7 +740,7 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
                                             vm_schema_record_field(type, i, &member);
         if (status != SCHEMA_OK) return status;
         bool accepted = false;
-        if (member->kind == SCHEMA_COLLECTION || (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type))
+        if (member->kind == SCHEMA_COLLECTION || member->kind == SCHEMA_ENDPOINT || (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type))
             status = vm_schema_runtime_check_work(member, values[i], &accepted, work);
         else status = structural_check(member, values[i], &accepted, work, false);
         vm_schema_handle_release(member);
@@ -894,6 +895,11 @@ static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSch
     if (source->kind == SCHEMA_CORE)
         return source->target == target->target || (source->target == SCHEMA_NAT && target->target == SCHEMA_INT)
             ? SCHEMA_OK : SCHEMA_INVALID;
+    if (source->kind == SCHEMA_ENDPOINT) {
+        bool equal = false;
+        VMSchemaStatus status = handle_equal_work(source, target, &equal, work, VM_SCHEMA_MAX_VALUE_WORK);
+        return status == SCHEMA_OK && !equal ? SCHEMA_INVALID : status;
+    }
     if ((source->kind != SCHEMA_NOMINAL && source->kind != SCHEMA_COLLECTION) || source->target != target->target ||
         source->count != target->count) return SCHEMA_INVALID;
     for (size_t i = 0; i < source->count; i++) {

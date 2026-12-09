@@ -418,9 +418,9 @@ The runtime costs of generic resolution still require measurement as part of fin
 typed-transport performance acceptance; this checkpoint claims correctness, not a
 completed performance assessment.
 
-The native profile supports generic record, collection and core contracts, non-async
-functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
-MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL,
+The native profile supports generic record, collection and core contracts,
+synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
+MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
 TYPED_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,
 TYPED_MATCH, JUMP, JUMP_FALSE and MATCH_FAIL. Every function must have exactly one matching
 contract at its executable index. Constructor types resolve in the current frame's
@@ -502,12 +502,27 @@ use the same checked identities. Unsupported core methods remain outside this
 profile. The two source-string entry points reject imports; resolved imports are
 accepted through the module-input entry described below.
 Nat values can satisfy Int contracts without changing representation. Ordinary record/variant construction,
-unapproved builtin calls, indirect calls, async instructions and
+unapproved builtin calls, indirect calls, unsupported async instructions and
 other opcodes reject during verification. All frame-entry routes require verified
 typed eligibility and matching actual arguments. Results are checked before return.
 There is no implicit adoption of an untyped record, same-spelled foreign universe,
 or structurally similar nominal type. Nat remains compatible with Int without
 changing the stored numeric representation.
+
+Typed AWAIT_CALL accepts non-generic async functions and the two worker natives,
+worker_send_async and worker_receive_async. Async effects and arity must match
+both the function contract and executable metadata. The source writer emits the
+existing WorkerEndpoint as tag 4 with target zero and exactly one Bytes argument.
+The native owner must bind that descriptor to a typed byte queue and live token.
+A raw legacy endpoint is not implicitly upgraded. Other payload schemas remain
+available to native owners but have no composite source endpoint spelling yet.
+
+The worker natives derive their canonical Result contract from the current frame:
+Result[Unit,Str] for send and Result[T,Str] for receive, matching endpoint payload T.
+The source writer rejects a direct native await with a different enclosing return
+contract. Awaiting the adapter from another function has no such restriction:
+the adapter's checked result returns through the ordinary typed frame boundary.
+Typed generic awaits, indirect awaits and other async natives remain unsupported.
 
 The approved ordinary native CALL targets are the 40 callback-free operations:
 `map`, `set`, `map_put`, `map_get`, `map_has`, `set_add`, `set_has`,

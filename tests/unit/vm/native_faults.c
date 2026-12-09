@@ -2,6 +2,7 @@
 #include "typed_filesystem_fixture.h"
 #include "typed_console_process_fixture.h"
 #include "typed_cpu_resources_fixture.h"
+#include "typed_filesystem_staging_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2326,6 +2327,96 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static unsigned staging_fault_mode;
+static size_t staging_fault_entries(const char *path)
+{
+    DIR *dir=opendir(path);assert(dir);size_t count=0;struct dirent *entry;
+    while((entry=readdir(dir)))if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,".."))count++;
+    assert(!closedir(dir));return count;
+}
+static void typed_staging_lost_acknowledgement(void)
+{
+    fault_reset(0);
+    TypedStageFixture quota_fixture;assert(typed_stage_fixture_init(&quota_fixture,"stage_create",SIZE_MAX));
+    size_t base=vm_schema_budget_used(quota_fixture.budget);typed_stage_fixture_destroy(&quota_fixture);
+    for(unsigned header=0;header<2;header++) {
+        assert(typed_stage_fixture_init(&quota_fixture,"stage_create",base+header*sizeof(Value)));
+        char root[]="/tmp/panack-stage-quota-XXXXXX";assert(mkdtemp(root));
+        Value *path=value_data(V_PATH,(const uint8_t *)root,strlen(root));assert(path);VM vm={.program=&quota_fixture.program};
+        Value *raw=filesystem_stage_resource_checked(&vm,"stage_create",&path),*checked=NULL;assert(raw&&!strcmp(raw->as.named.name,"Ok"));
+        assert(filesystem_stage_result(&vm,quota_fixture.types[STG_RESULT_STAGE],raw,&checked)==SCHEMA_LIMIT&&!checked);
+        assert(vm_schema_budget_used(quota_fixture.budget)==base&&!filesystem_stage_value_contract(raw->as.named.values[0]));
+        filesystem_stage_discard_created(&vm,raw->as.named.values[0]);assert(!staging_fault_entries(root));
+        release(raw);release(path);filesystem_stage_destroy(&vm);typed_stage_fixture_destroy(&quota_fixture);assert(!rmdir(root));
+    }
+
+    for(unsigned publish=0;publish<2;publish++) {
+        TypedStageFixture f;assert(typed_stage_fixture_init(&f,publish?"stage_publish_async":"stage_create_async",SIZE_MAX));
+        char root[]="/tmp/panack-stage-ack-XXXXXX";assert(mkdtemp(root));char destination[256];snprintf(destination,sizeof(destination),"%s/published",root);
+        Value *path=value_data(V_PATH,(const uint8_t *)root,strlen(root)),*raw=NULL,*created=NULL,*args[3]={0};assert(path);
+        VM vm={.program=&f.program};
+        if(publish) {
+            raw=filesystem_stage_resource_checked(&vm,"stage_create",&path);assert(raw);
+            assert(filesystem_stage_result(&vm,f.types[STG_RESULT_STAGE],raw,&created)==SCHEMA_OK);release(raw);raw=NULL;
+            args[0]=retain(created->as.named.values[0]);args[1]=value_data(V_PATH,(const uint8_t *)"published",9);args[2]=value_bool(false);assert(args[1]&&args[2]);
+        } else args[0]=retain(path);
+        const char *error=NULL;VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],args,NULL,NULL,&error);assert(execution&&vm_execution_enable_filesystem(execution));
+        assert(vm_execution_advance(execution,1000)==VM_WAITING);
+        vm_schema_budget_close(f.budget); /* Retained contract exists; new checked headers cannot be charged. */
+        VMExecutionStatus state=VM_WAITING;struct timespec delay={0,1000000};
+        for(size_t i=0;i<5000&&state==VM_WAITING;i++){assert(vm_execution_poll_filesystem(execution));state=vm_execution_advance(execution,1000);nanosleep(&delay,NULL);}
+        assert(state==VM_TRAPPED&&vm.error);
+        if(publish) {
+            struct stat info;assert(!stat(destination,&info)&&S_ISDIR(info.st_mode));
+            vm.error=NULL;Value *stale=filesystem_stage_resource_call(&vm,"stage_path",args);assert(stale&&!strcmp(stale->as.named.name,"Error"));release(stale);
+        }
+        assert(vm_execution_destroy(execution));release(created);for(size_t i=0;i<3;i++)release(args[i]);release(path);typed_stage_fixture_destroy(&f);
+        for(size_t i=0;i<5000&&(root_read_active_count()||filesystem_stage_pending_cleanup());i++)nanosleep(&delay,NULL);
+        assert(!root_read_active_count()&&!filesystem_stage_pending_cleanup());
+        assert(staging_fault_entries(root)==(publish?1u:0u));if(publish)assert(!rmdir(destination));assert(!rmdir(root));
+    }
+    fault_reset(0);
+}
+
+static void typed_staging_allocations(void)
+{
+    char directory[]="/tmp/panack-typed-stage-fault-XXXXXX";assert(mkdtemp(directory));
+    TypedStageFixture f;VM vm={0};Value *path=NULL,*raw=NULL,*result=NULL;VMExecution *execution=NULL;
+    if(!typed_stage_fixture_init(&f,staging_fault_mode<2?"stage_create":"stage_create_async",SIZE_MAX)){assert(fault_triggered());goto done;}
+    vm.program=&f.program;path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));if(!path){assert(fault_triggered());goto done;}
+    const char *error=NULL;
+    if(staging_fault_mode==0) {
+        raw=filesystem_stage_resource_checked(&vm,"stage_create",&path);
+        if(!raw||strcmp(raw->as.named.name,"Ok")){assert(fault_triggered()&&!staging_fault_entries(directory));goto done;}
+        if(filesystem_stage_result(&vm,f.types[STG_RESULT_STAGE],raw,&result)!=SCHEMA_OK) {
+            assert(fault_triggered());filesystem_stage_discard_created(&vm,raw->as.named.values[0]);assert(!staging_fault_entries(directory));
+        }
+    } else if(staging_fault_mode==1)result=execute(&vm,&f.functions[1],&path);
+    else {
+        execution=vm_execution_create_async(&vm,&f.functions[1],&path,NULL,NULL,&error);
+        if(!execution){assert(fault_triggered());goto done;}
+        assert(vm_execution_enable_filesystem(execution));VMExecutionStatus state=vm_execution_advance(execution,1000);
+        if(state==VM_TRAPPED){assert(fault_triggered());goto done;}
+        assert(state==VM_WAITING);struct timespec delay={0,1000000};
+        if(staging_fault_mode==2) {
+            for(size_t i=0;i<5000&&!staging_fault_entries(directory)&&!fault_triggered();i++)nanosleep(&delay,NULL);
+            assert(fault_triggered()||staging_fault_entries(directory)==1);goto done;
+        }
+        for(size_t i=0;i<5000&&(state==VM_WAITING||state==VM_YIELDED);i++) {
+            if(state==VM_WAITING){assert(vm_execution_poll_filesystem(execution));nanosleep(&delay,NULL);}
+            state=vm_execution_advance(execution,1);
+        }
+        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));else assert(state==VM_TRAPPED&&fault_triggered());
+    }
+    if(!fault_triggered())assert(result&&result->schema_type&&!vm.error&&!error&&!strcmp(result->as.named.name,"Ok")&&result->as.named.values[0]->kind==V_DIRECTORY_STAGE);
+ done:
+    release(result);release(raw);release(path);
+    if(execution)assert(vm_execution_destroy(execution));else filesystem_stage_destroy(&vm);
+    typed_stage_fixture_destroy(&f);
+    struct timespec delay={0,1000000};for(size_t i=0;i<5000&&(root_read_active_count()||filesystem_stage_pending_cleanup());i++)nanosleep(&delay,NULL);
+    assert(!root_read_active_count()&&!filesystem_stage_pending_cleanup()&&!staging_fault_entries(directory));assert(!rmdir(directory));
+}
+
 static unsigned cpu_fault_mode;
 static void typed_cpu_resource_allocations(void)
 {
@@ -2947,6 +3038,9 @@ int main(int argc, char **argv)
         return 0;
     }
     root_read_faults();
+    /* The root-read suite tests the cleanup service's first startup failure. */
+    typed_staging_lost_acknowledgement();
+    for(staging_fault_mode=0;staging_fault_mode<4;staging_fault_mode++)sweep("typed staging create publication and cancellation",typed_staging_allocations);
     console_write_faults();
     console_read_faults();
     process_async_faults();

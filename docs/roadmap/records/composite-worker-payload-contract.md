@@ -91,8 +91,16 @@ identity through ordinary and async calls. Failed result publication closes a ne
 resource or invalidates a dispatched mutation whose acknowledgement was lost.
 Closed aliases retain their type identity without regaining access to the resource.
 The bounded one-shot SHA-256 hash uses the existing pure native path. Legacy
-numeric digest/gzip handles and staged filesystem operations remain unsupported
-by the typed writer.
+numeric digest/gzip handles remain unsupported by the typed writer.
+
+Modern filesystem staging now carries DirectoryStage identity through all seven
+ordinary and async operations. Filesystem workers keep raw results; the VM thread
+constructs checked values and accepts a new stage only after stack publication.
+Cancellation or failed publication cleans up an unaccepted stage. Publishing
+retains its existing filesystem effects even if its acknowledgement is lost.
+Type metadata is released on the VM thread before deferred filesystem cleanup;
+escaped handles retain identity without reviving a consumed stage. Legacy numeric
+staging handles remain outside the typed bridge.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed

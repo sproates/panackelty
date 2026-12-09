@@ -61,6 +61,14 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed filesystem staging coverage combines `typed_filesystem_staging.cjs`
+source parity and independent `typed_filesystem_staging_contracts.cjs` metadata
+vectors with native lifecycle and allocation-failure tests. All fourteen operations
+retain canonical error results, DirectoryStage identity and effect restrictions.
+Tests use owned temporary directories for publish/discard, alias expiry and
+cancellation. Native cases check worker/VM ownership boundaries, unaccepted
+creation cleanup and retained filesystem effects after acknowledgement failure.
+
 Typed CPU-resource coverage combines `typed_cpu_resources.cjs` source parity,
 independent `typed_cpu_resources_contracts.cjs` metadata vectors and native
 ownership/failure tests. Contracts cover all fourteen resource operations,

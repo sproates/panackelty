@@ -543,8 +543,12 @@ int typed_host_native(const char *name)
         "sha256_create", "sha256_create_async", "sha256_update", "sha256_update_async",
         "sha256_finish", "sha256_finish_async", "sha256_close", "sha256_close_async",
         "gzip_decoder_create", "gzip_decoder_create_async", "gzip_decoder_decode", "gzip_decoder_decode_async",
-        "gzip_decoder_close", "gzip_decoder_close_async"};
-    if (name) for (int i = 0; i < 52; i++) if (!strcmp(name, names[i])) return i;
+        "gzip_decoder_close", "gzip_decoder_close_async",
+        "stage_create", "stage_create_async", "stage_path", "stage_path_async",
+        "stage_directory", "stage_directory_async", "stage_write", "stage_write_async",
+        "stage_symlink", "stage_symlink_async", "stage_publish", "stage_publish_async",
+        "stage_discard", "stage_discard_async"};
+    if (name) for (int i = 0; i < 66; i++) if (!strcmp(name, names[i])) return i;
     return -1;
 }
 
@@ -582,13 +586,24 @@ static bool host_record(TcpType type, unsigned shape)
 }
 static bool host_signature(int operation, TcpType *arguments, size_t count, TcpType result)
 {
-    static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1};
+    static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1,1,1,2,4,3,3,1};
     static const char *const variants[] = {"Ok", "Error"};
-    if (operation < 0 || operation >= 52 || count != arities[operation / 2] ||
+    if (operation < 0 || operation >= 66 || count != arities[operation / 2] ||
         tcp_kind(result) != SCHEMA_NOMINAL || tcp_arity(result) != 2 ||
         !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
         !host_record(tcp_child(result, 1), 0)) return false;
     unsigned op = (unsigned)operation / 2;
+    if(op>=26) {
+        for(size_t i=0;i<count;i++)if(arguments[i].owner!=result.owner)return false;
+        TcpType success=tcp_child(result,0);
+        if(op==26)return tcp_core(arguments[0],SCHEMA_PATH)&&http_host(success,SCHEMA_DIRECTORY_STAGE);
+        if(!http_host(arguments[0],SCHEMA_DIRECTORY_STAGE))return false;
+        for(size_t i=1;i<count;i++) {
+            VMSchemaCore core=op==29&&i==2?SCHEMA_BYTES:op==29&&i==3?SCHEMA_NAT:op==31&&i==2?SCHEMA_BOOL:SCHEMA_PATH;
+            if(!tcp_core(arguments[i],core))return false;
+        }
+        return tcp_core(success,op==27?SCHEMA_PATH:SCHEMA_UNIT);
+    }
     if(op>=19) {
         for(size_t i=0;i<count;i++)if(arguments[i].owner!=result.owner)return false;
         TcpType success=tcp_child(result,0);
@@ -704,10 +719,10 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
         !tcp_core(payload, SCHEMA_BOOL) && !tcp_core(payload, SCHEMA_PATH) &&
         !host_record(payload, 1) && !host_record(payload, 2) && !host_record(payload, 3) &&
         !host_record(payload, 5) && !host_record(payload, 6) && !http_option(payload, SCHEMA_BYTES) &&
-        !http_host(payload, SCHEMA_SHA256_CONTEXT) && !http_host(payload, SCHEMA_GZIP_DECODER) &&
+        !http_host(payload, SCHEMA_SHA256_CONTEXT) && !http_host(payload, SCHEMA_GZIP_DECODER) && !http_host(payload, SCHEMA_DIRECTORY_STAGE) &&
         !(tcp_kind(payload) == SCHEMA_COLLECTION && tcp_target(payload) == SCHEMA_ARRAY &&
           tcp_arity(payload) == 1 && tcp_core(tcp_child(payload, 0), SCHEMA_PATH))) return SCHEMA_INVALID;
-    if(native&&native->schema_type&&(http_host(payload,SCHEMA_SHA256_CONTEXT)||http_host(payload,SCHEMA_GZIP_DECODER))) {
+    if(native&&native->schema_type&&(http_host(payload,SCHEMA_SHA256_CONTEXT)||http_host(payload,SCHEMA_GZIP_DECODER)||http_host(payload,SCHEMA_DIRECTORY_STAGE))) {
         /* Resource creators alone atomically stamp before publishing their slot. */
         bool matches=false;VMSchemaStatus status=vm_schema_runtime_check(type,native,&matches);
         if(status==SCHEMA_OK&&matches)*out=retain((Value *)native);
@@ -718,7 +733,7 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
 
 bool typed_host_resource_result_type(VMSchemaHandle *type,VMSchemaHost resource)
 {
-    if(!type||(resource!=SCHEMA_SHA256_CONTEXT&&resource!=SCHEMA_GZIP_DECODER))return false;
+    if(!type||(resource!=SCHEMA_SHA256_CONTEXT&&resource!=SCHEMA_GZIP_DECODER&&resource!=SCHEMA_DIRECTORY_STAGE))return false;
     TcpType result={vm_schema_handle_owner(type),type,UINT32_MAX};
     static const char *const variants[]={"Ok","Error"};
     return tcp_kind(result)==SCHEMA_NOMINAL&&tcp_arity(result)==2&&

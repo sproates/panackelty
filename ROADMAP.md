@@ -35,6 +35,8 @@ Existing record parameter destructuring also uses checked emission. Eight consol
 and process operations now retain checked host results, including input acceptance
 after checked publication. Modern SHA-256 and gzip resources now preserve checked
 opaque ownership and lost-acknowledgement cleanup; the one-shot hash remains pure.
+Modern filesystem staging now preserves DirectoryStage ownership across ordinary
+and async calls, checked publication and deferred cleanup.
 The broader compiler transition remains pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;

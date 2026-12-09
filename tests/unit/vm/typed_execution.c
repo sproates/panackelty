@@ -9,6 +9,8 @@
 #include "typed_filesystem_fixture.h"
 #include "typed_console_process_fixture.h"
 #include "typed_cpu_resources_fixture.h"
+#include "typed_filesystem_staging_fixture.h"
+#include "filesystem_stage.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
@@ -1539,6 +1541,69 @@ static void decimal_guard_contracts(void)
     puts("typed decimal guards: exact arithmetic, scales, work/exponent limits, lazy branches and escaped admission passed");
 }
 
+static void staging_quiescent(void)
+{
+    struct timespec delay={0,1000000};
+    for(size_t i=0;i<5000&&(root_read_active_count()||filesystem_stage_pending_cleanup());i++)nanosleep(&delay,NULL);
+    assert(!root_read_active_count()&&!filesystem_stage_pending_cleanup());
+}
+static size_t staging_entries(const char *path)
+{
+    DIR *dir=opendir(path);assert(dir);size_t count=0;struct dirent *entry;
+    while((entry=readdir(dir)))if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,".."))count++;
+    assert(!closedir(dir));return count;
+}
+static void filesystem_staging_contracts(void)
+{
+    TypedStageFixture f,foreign;assert(typed_stage_fixture_init(&f,"stage_create_async",SIZE_MAX));
+    assert(typed_stage_fixture_init(&foreign,"stage_create_async",SIZE_MAX));
+    char directory[]="/tmp/panack-typed-staging-XXXXXX";assert(mkdtemp(directory));
+    Value *path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));assert(path);
+    VM vm={.program=&f.program};Value *raw=filesystem_stage_resource_checked(&vm,"stage_create",&path),*checked=NULL;
+    assert(raw&&!strcmp(raw->as.named.name,"Ok")&&filesystem_stage_result(&vm,f.types[STG_RESULT_STAGE],raw,&checked)==SCHEMA_OK);
+    Value *handle=retain(checked->as.named.values[0]);release(checked);release(raw);
+    bool matches=false;assert(vm_schema_runtime_check(f.types[STG_STAGE],handle,&matches)==SCHEMA_OK&&matches);
+    assert(handle->key_forbidden&&value_capture_check(&handle,1)==CAPTURE_REJECTED);
+    for(size_t i=STG_ARRAY;i<=STG_OPTION;i++)assert(!vm_schema_snapshot_eligible(f.types[i]));
+    VMSchemaHandle *stamp=handle->schema_type;handle->schema_type=NULL;
+    Value *failure=NULL;assert(!filesystem_stage_acquire(&vm,handle,&failure)&&failure);release(failure);
+    handle->schema_type=foreign.types[STG_STAGE];assert(vm_schema_handle_retain(handle->schema_type));
+    assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&!matches);
+    assert(!filesystem_stage_acquire(&vm,handle,&failure)&&failure);release(failure);vm_schema_handle_release(handle->schema_type);handle->schema_type=stamp;
+    VM other={.program=&f.program};assert(!filesystem_stage_acquire(&other,handle,&failure)&&failure);release(failure);
+    other=vm;other.program=&foreign.program;assert(!filesystem_stage_acquire(&other,handle,&failure)&&failure);release(failure);
+    Program legacy={0};other=vm;other.program=&legacy;assert(!filesystem_stage_acquire(&other,handle,&failure)&&failure);release(failure);
+    Value *number=value_size(handle->as.directory_stage.slot);assert(number);failure=filesystem_stage_call(&vm,"fs_stage_path",&number);assert(failure&&!strcmp(failure->as.named.name,"Error"));release(failure);release(number);
+    VMStageLease *lease=filesystem_stage_acquire(&vm,handle,&failure);assert(lease&&!failure);
+    filesystem_stage_destroy_deferred(&vm);
+    Value *result=filesystem_stage_leased_call(lease,"fs_stage_path",NULL);assert(result&&!strcmp(result->as.named.name,"Ok"));release(result);filesystem_stage_lease_release(lease);
+    staging_quiescent();assert(!staging_entries(directory));
+    vm_schema_budget_close(f.budget);typed_stage_fixture_destroy(&f);memset(&f,0,sizeof(f));typed_stage_fixture_destroy(&foreign);
+    assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);release(handle);release(path);assert(!rmdir(directory));
+    for(unsigned mode=0;mode<3;mode++) {
+        assert(typed_stage_fixture_init(&f,"stage_create_async",SIZE_MAX));
+        char root[]="/tmp/panack-typed-staging-XXXXXX";assert(mkdtemp(root));path=value_data(V_PATH,(const uint8_t *)root,strlen(root));assert(path);
+        vm=(VM){.program=&f.program};const char *error=NULL;VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],&path,NULL,NULL,&error);assert(execution);
+        if(mode)assert(vm_execution_enable_filesystem(execution));
+        VMExecutionStatus state=vm_execution_advance(execution,1000);
+        if(!mode)assert(state==VM_TRAPPED&&!staging_entries(root));
+        else {
+            assert(state==VM_WAITING);struct timespec delay={0,1000000};
+            for(size_t i=0;i<5000&&!staging_entries(root);i++)nanosleep(&delay,NULL);
+            assert(staging_entries(root)==1);
+            if(mode==2) {
+                for(size_t i=0;i<5000&&state==VM_WAITING;i++){assert(vm_execution_poll_filesystem(execution));state=vm_execution_advance(execution,1000);nanosleep(&delay,NULL);}
+                assert(state==VM_COMPLETED);
+                checked=vm_execution_result(execution);assert(checked&&checked->schema_type&&!strcmp(checked->as.named.name,"Ok"));handle=retain(checked->as.named.values[0]);
+            }
+        }
+        assert(vm_execution_destroy(execution));staging_quiescent();assert(!staging_entries(root));typed_stage_fixture_destroy(&f);
+        if(mode==2){assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);release(handle);}
+        release(path);assert(!rmdir(root));
+    }
+    puts("typed staging contracts: authority, metadata lifetime, leases, capability and create cancellation passed");
+}
+
 static void cpu_resource_quota(unsigned gzip)
 {
     TypedCpuFixture f;const char *operation=gzip?"gzip_decoder_create":"sha256_create";
@@ -2259,11 +2324,11 @@ static void filesystem_contracts(void)
     assert(!rmdir(directory));puts("typed filesystem contracts: fresh nominal results, capability gates, temporary ownership and cancellation passed");
 }
 
-static void filesystem_source(Program *program)
+static void filesystem_source(Program *program, bool staging)
 {
     char directory[]="/tmp/panack-typed-filesystem-XXXXXX"; assert(mkdtemp(directory));
     char seed[256],link[256];snprintf(seed,sizeof(seed),"%s/seed.txt",directory);snprintf(link,sizeof(link),"%s/link",directory);
-    FILE *file=fopen(seed,"wb");assert(file&&fwrite("hello",1,5,file)==5&&!fclose(file)); assert(!symlink("seed.txt",link));
+    if(!staging) {FILE *file=fopen(seed,"wb");assert(file&&fwrite("hello",1,5,file)==5&&!fclose(file)); assert(!symlink("seed.txt",link));}
     Value *path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));assert(path);
     VM vm={.program=program};const char *error=NULL;Function *entry=program_function(program,"entry");
     if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++) {
@@ -2274,8 +2339,9 @@ static void filesystem_source(Program *program)
     if(!entry->is_async) {
         Value *result=execute(&vm,entry,&path),*expected=value_size(7);release(path);assert(expected);
         if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
+        if(result&&result->kind==V_RECORD){size_t code=0;if(value_index(result->as.named.values[0],&code)&&code!=7)fprintf(stderr,"filesystem source result: %zu\n",code);}
         assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL&&!vm.error);
-        release(expected);release(result);assert(!unlink(link)&&!unlink(seed)&&!rmdir(directory));
+        release(expected);release(result);if(!staging)assert(!unlink(link)&&!unlink(seed));assert(!rmdir(directory));
         puts("typed filesystem source: ordinary checked native results passed");return;
     }
     VMExecution *execution=vm_execution_create_async(&vm,entry,&path,NULL,NULL,&error);
@@ -2291,8 +2357,8 @@ static void filesystem_source(Program *program)
     Value *result=vm_execution_result(execution),*expected=value_size(7);assert(expected);
     assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected);assert(vm_execution_destroy(execution));
-    for(size_t i=0;i<5000&&root_read_active_count();i++)nanosleep(&delay,NULL);
-    assert(!root_read_active_count());assert(!unlink(link)&&!unlink(seed)&&!rmdir(directory));
+    for(size_t i=0;i<5000&&(root_read_active_count()||filesystem_stage_pending_cleanup());i++)nanosleep(&delay,NULL);
+    assert(!root_read_active_count()&&!filesystem_stage_pending_cleanup());if(!staging)assert(!unlink(link)&&!unlink(seed));assert(!rmdir(directory));
     puts("typed filesystem source: checked ordinary/async results and isolated temporary paths passed");
 }
 
@@ -2404,6 +2470,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "console-process-contracts")) { console_process_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "filesystem-staging-contracts")) { filesystem_staging_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "cpu-resources-contracts")) { cpu_resources_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "decimal-guard-contracts")) { decimal_guard_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "arithmetic-guard-contracts")) { arithmetic_guard_contracts(); return 0; }
@@ -2446,9 +2513,9 @@ int main(int argc, char **argv)
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error));
 #ifndef __wasi__
-    if (argc == 3 && (!strcmp(argv[2], "legacy-filesystem-sync") || !strcmp(argv[2], "legacy-filesystem-async"))) {
+    if (argc == 3 && (!strcmp(argv[2], "legacy-filesystem-sync") || !strcmp(argv[2], "legacy-filesystem-async") || !strcmp(argv[2], "legacy-filesystem-staging-sync") || !strcmp(argv[2], "legacy-filesystem-staging-async"))) {
         assert(program.typed_version != 10 && !program.verified_typed);
-        filesystem_source(&program); free_program(&program); free(bytes); return 0;
+        filesystem_source(&program,strstr(argv[2],"staging")!=NULL); free_program(&program); free(bytes); return 0;
     }
 #endif
 #ifndef __wasi__
@@ -2564,7 +2631,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-cpu-resources-sync") || !strcmp(argv[2], "typed-cpu-resources-async")) { cpu_resources_source(&program); }
         else if (!strcmp(argv[2], "typed-console-process-sync") || !strcmp(argv[2], "typed-console-process-async")) { console_process_source(&program,argv[0]); }
-        else if (!strcmp(argv[2], "typed-filesystem-sync") || !strcmp(argv[2], "typed-filesystem-async")) { filesystem_source(&program); }
+        else if (!strcmp(argv[2], "typed-filesystem-sync") || !strcmp(argv[2], "typed-filesystem-async") || !strcmp(argv[2], "typed-filesystem-staging-sync") || !strcmp(argv[2], "typed-filesystem-staging-async")) { filesystem_source(&program,strstr(argv[2],"staging")!=NULL); }
         else if (!strcmp(argv[2], "typed-http-transport-sync") || !strcmp(argv[2], "typed-http-transport-async")) { http_transport_source(&program, false); }
         else if (!strcmp(argv[2], "typed-http-transport-errors")) { http_transport_source(&program, true); }
         else if (!strcmp(argv[2], "typed-http-source")) { http_source_entry(&program, false); }

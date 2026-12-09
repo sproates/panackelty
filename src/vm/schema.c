@@ -2,6 +2,7 @@
 #include "http_state.h"
 #include "digest.h"
 #include "gzip_stream.h"
+#include "filesystem_stage.h"
 
 #include "utf8.h"
 #include "value.h"
@@ -15,13 +16,14 @@
 
 static ValueKind host_value_kind(uint32_t target)
 {
-    static const ValueKind kinds[]={V_HTTP_STATE,V_HTTP_CONNECTION,V_HTTP_WRITER,V_HTTP_STREAM,V_SHA256_CONTEXT,V_GZIP_DECODER};
-    return target<=SCHEMA_GZIP_DECODER?kinds[target]:V_UNIT;
+    static const ValueKind kinds[]={V_HTTP_STATE,V_HTTP_CONNECTION,V_HTTP_WRITER,V_HTTP_STREAM,V_SHA256_CONTEXT,V_GZIP_DECODER,V_DIRECTORY_STAGE};
+    return target<=SCHEMA_DIRECTORY_STAGE?kinds[target]:V_UNIT;
 }
 static VMSchemaHandle *host_value_contract(const Value *value)
 {
     if(value&&value->kind==V_SHA256_CONTEXT)return digest_value_contract(value);
     if(value&&value->kind==V_GZIP_DECODER)return gzip_value_contract(value);
+    if(value&&value->kind==V_DIRECTORY_STAGE)return filesystem_stage_value_contract(value);
     return http_value_contract(value);
 }
 
@@ -243,7 +245,7 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
                 if (type->target > SCHEMA_ASYNC || !type->argument_count ||
                     type->argument_count > VM_SCHEMA_MAX_ARITY + 1) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_HOST) {
-                if (type->target > SCHEMA_GZIP_DECODER || type->argument_count != (type->target >= SCHEMA_HTTP_RESPONSE ? 0u : 2u)) return SCHEMA_INVALID;
+                if (type->target > SCHEMA_DIRECTORY_STAGE || type->argument_count != (type->target >= SCHEMA_HTTP_RESPONSE ? 0u : 2u)) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE) {
                 if (type->target || type->argument_count != 1) return SCHEMA_INVALID;
             } else if (type->target > SCHEMA_SET ||
@@ -1839,7 +1841,7 @@ VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out)
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
-    if (!type || type->kind != SCHEMA_HOST || type->target > SCHEMA_GZIP_DECODER) return SCHEMA_INVALID;
+    if (!type || type->kind != SCHEMA_HOST || type->target > SCHEMA_DIRECTORY_STAGE) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
     if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;

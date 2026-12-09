@@ -1101,6 +1101,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (!execution->embedded || entry->pure || builtin_is_local_state(entry)) {
         int cpu=await_result?typed_host_native(entry->name):-1;
         if(await_result&&cpu>=38&&cpu<52)return cpu<46?digest_resource_checked(vm,entry->name,arguments,await_result):gzip_resource_checked(vm,entry->name,arguments,await_result);
+        if(await_result&&cpu>=52&&cpu<66)return filesystem_stage_resource_checked(vm,entry->name,arguments);
         return entry->call(vm, entry->name, arguments);
     }
     if (entry->dispatch == BUILTIN_RUN_BYTECODE || entry->dispatch == BUILTIN_RUN_BYTECODE_ARGS) {
@@ -1703,7 +1704,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     }
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
-                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && typed_host_native(instruction->name) < 30 && execution->embedded && !execution->filesystem_enabled) {
+                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && (typed_host_native(instruction->name) < 30 || typed_host_native(instruction->name)>=52) && execution->embedded && !execution->filesystem_enabled) {
                     vm->error = "VM trap: filesystem service is unavailable in this execution";
                 } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
                            typed_host_native(instruction->name) == 30 && !execution->embedded) {
@@ -1718,7 +1719,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     ? "native VM out of memory" : "VM trap: invalid typed native await result";
                 if(v&&instruction->op==OP_TYPED_HOST_CALL&&v->kind==V_VARIANT&&v->as.named.count==1&&!strcmp(v->as.named.name,"Ok")) {
                     int cpu=typed_host_native(instruction->name);
-                    if(cpu==38||cpu==39||cpu==46||cpu==47)cpu_resource=retain(v->as.named.values[0]);
+                    if(cpu==38||cpu==39||cpu==46||cpu==47||cpu==52)cpu_resource=retain(v->as.named.values[0]);
                     else if(cpu==40||cpu==41||cpu==48||cpu==49)cpu_resource=retain(args[0]);
                 }
                 if (v && instruction->op == OP_TYPED_HOST_CALL &&
@@ -1727,7 +1728,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     if (v && !vm->error) {
                         Value *checked = NULL;
                         VMSchemaStatus status = execution->host_result_operation
-                            ? typed_host_result(execution->tcp_result, v, &checked) : execution->http_result_operation
+                            ? (execution->host_result_operation==53?filesystem_stage_result(vm,execution->tcp_result,v,&checked):typed_host_result(execution->tcp_result, v, &checked)) : execution->http_result_operation
                             ? typed_http_result(execution->http_result_operation - 1, execution->tcp_result, v, &checked)
                             : typed_tcp_result(execution->tcp_result, v, &checked);
                         release(v); v = checked;
@@ -1770,10 +1771,10 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 host_temporary_discard(instruction->name, temporary_result);
                 release(temporary_result);
                 console_read_destroy(synchronous_input);
-                digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);release(cpu_resource);
+                digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);filesystem_stage_discard_created(vm,cpu_resource);release(cpu_resource);
                 goto oom;
             }
-            if(vm->error){digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);}
+            if(vm->error){digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);filesystem_stage_discard_created(vm,cpu_resource);}
             release(cpu_resource);
             if (synchronous_input) {
                 if (!vm->error) console_read_accept(synchronous_input);
@@ -2279,7 +2280,7 @@ static bool tcp_complete_push(VMExecution *execution, Value *result)
     Value *checked = NULL;
     VMSchemaStatus status = SCHEMA_OK;
     if (execution->tcp_result) status = execution->host_result_operation
-        ? typed_host_result(execution->tcp_result, result, &checked) : execution->http_result_operation
+        ? (execution->host_result_operation==54?filesystem_stage_result(execution->vm,execution->tcp_result,result,&checked):typed_host_result(execution->tcp_result, result, &checked)) : execution->http_result_operation
         ? typed_http_result(execution->http_result_operation - 1, execution->tcp_result, result, &checked)
         : typed_tcp_result(execution->tcp_result, result, &checked);
     else checked = retain(result);

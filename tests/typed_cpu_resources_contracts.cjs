@@ -74,9 +74,9 @@ try {
   check({badField:field},false,'field '+field);
   check({badFieldType:field},false,'field type '+field);
  }
- for(const mutation of [{shortChunk:true},{extraChunk:true},{swapChunk:true},{shaArgument:true},{gzipArgument:true},{shaTarget:6},{gzipTarget:6},{hostBinder:0},
+ for(const mutation of [{shortChunk:true},{extraChunk:true},{swapChunk:true},{shaArgument:true},{gzipArgument:true},{shaTarget:7},{gzipTarget:7},{hostBinder:0},
   {operation:0,shaTarget:5},{operation:1,shaTarget:5},{operation:4,gzipTarget:4},{operation:5,gzipTarget:4},
-  {operation:0,shaTarget:3},{operation:4,gzipTarget:3},{argumentIndex:0,unknownArgument:true},
+  {operation:0,shaTarget:3},{operation:4,gzipTarget:3},{operation:0,shaTarget:6},{operation:4,gzipTarget:6},{argumentIndex:0,unknownArgument:true},
   {name:'sha256_hash'},{name:'sha256_hash_async'},{name:'digest_sha256_open'},{opcode:35}])check(mutation,false,JSON.stringify(mutation));
  console.log('typed CPU resources: fourteen signatures, operands, effects, opaque families and canonical GzipChunk passed');
 } finally {fs.rmSync(directory,{recursive:true,force:true});}

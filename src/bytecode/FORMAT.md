@@ -464,6 +464,30 @@ before dispatch does not invalidate a resource. Async operations perform one
 bounded CPU step and retain their existing scheduler yield. Legacy numeric
 digest/gzip operations remain outside this bridge.
 
+Fourteen modern staging operations extend the host table to 66 entries. Each
+name also has an `_async` form:
+
+| Operation | Arguments | Success type |
+| --- | --- | --- |
+| `stage_create` | Path parent | DirectoryStage |
+| `stage_path` | DirectoryStage | Path |
+| `stage_directory` | DirectoryStage, Path relative | Unit |
+| `stage_write` | DirectoryStage, Path relative, Bytes, Nat offset | Unit |
+| `stage_symlink` | DirectoryStage, Path relative, Path target | Unit |
+| `stage_publish` | DirectoryStage, Path name, Bool replace | Unit |
+| `stage_discard` | DirectoryStage | Unit |
+
+Stage operations retain invocation ownership and filesystem capability checks.
+Async workers produce raw values; only the VM thread constructs checked headers
+and results. Creation is accepted after checked stack publication. Unaccepted
+creation is cleaned up through the existing worker protocol. Slot reservations
+remain monotonic, including failed async creation. Published filesystem effects
+are not undone if result publication fails; the original stage stays consumed.
+VM teardown releases retained type metadata before handing filesystem cleanup to
+a worker. Escaped checked values keep their own stamps alive; backing tokens
+retain contract identities for comparison without dereferencing released metadata.
+Legacy numeric staging operations remain unsupported in this profile.
+
 All results are canonical `Result[Success,HostError]`. Ordinary names require an
 ordinary caller; `_async` names require an async caller. Legacy CALL/AWAIT_CALL
 cannot bypass these contracts. All schema expressions must be valid in the
@@ -515,7 +539,7 @@ without reinterpreting their already checked results as fresh native values.
 Schema tag 8 is an invariant host contract: target 0 is
 HttpServerState[T,H], target 1 is HttpConnectionState[R,W], target 2 is
 HttpResponseState, target 3 is HttpStream, target 4 is Sha256Context and target 5
-is GzipDecoder. Targets 2–5 have no arguments.
+is GzipDecoder, and target 6 is DirectoryStage. Targets 2–6 have no arguments.
 Hosts cannot name a binder themselves;
 their arguments follow the existing predecessor, scope and depth rules. Host
 contracts are excluded from structural-only checks and transferable snapshots,
@@ -897,8 +921,8 @@ contract from the enclosing function. Adapter calls return through the ordinary
 typed frame boundary.
 TYPED_AWAIT_CALL supports generic async functions. AWAIT_VALUE supports checked
 named async references and captured async closures. Asynchronous State creation,
-read and update use the paths described above. TCP, HTTP and the stateless
-filesystem, console, process, SHA-256 and gzip natives use their explicit contract
+read and update use the paths described above. TCP, HTTP, filesystem (including
+staging), console, process, SHA-256 and gzip natives use their explicit contract
 bridges; other async natives remain unsupported.
 
 The pure native CALL allowlist contains these 41 callback-free operations:

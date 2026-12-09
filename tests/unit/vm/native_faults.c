@@ -1955,7 +1955,7 @@ static void typed_execution_allocations(void)
     free_program(&program);
 }
 
-static void typed_worker_allocations(void)
+static void typed_worker_allocations(bool generic)
 {
     size_t sites = 0, baseline = fault_live();
     for (size_t failure = 0; failure <= sites; failure++) {
@@ -1975,8 +1975,10 @@ static void typed_worker_allocations(void)
         VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error); assert(group);
         size_t live = fault_live();
         fault_reset(failure);
-        VMTaskId task = vm_worker_group_add_received(group, queue, lease,
-            program_function(&program, "handler"), UINT64_MAX, &error);
+        VMSchemaHandle *types[] = {root->schema_type};
+        Function *handler = program_function(&program, generic ? "snapshot_forward" : "handler");
+        VMTaskId task = vm_worker_group_add_received_typed(group, queue, lease,
+            handler, generic ? types : NULL, generic ? 1 : 0, UINT64_MAX, &error);
         if (!failure) { sites = fault_attempts(); assert(task.slot == 1 && !error); }
         else {
             assert(fault_triggered() && !task.slot && error);
@@ -1984,8 +1986,8 @@ static void typed_worker_allocations(void)
             assert(fault_live() == live);
         }
         fault_reset(0);
-        if (!task.slot) task = vm_worker_group_add_received(group, queue, lease,
-            program_function(&program, "handler"), UINT64_MAX, &error);
+        if (!task.slot) task = vm_worker_group_add_received_typed(group, queue, lease,
+            handler, generic ? types : NULL, generic ? 1 : 0, UINT64_MAX, &error);
         assert(task.slot == 1 && !error);
         assert(vm_worker_group_expect_completion(group, task));
         vm_worker_queue_destroy(queue); release(root);
@@ -2009,7 +2011,7 @@ int main(int argc, char **argv)
         rewind(file); typed_artifact_length = (size_t)length;
         typed_artifact = malloc(typed_artifact_length); assert(typed_artifact);
         assert(fread(typed_artifact, 1, typed_artifact_length, file) == typed_artifact_length); fclose(file);
-        if (!strcmp(argv[1], "typed-worker-artifact")) typed_worker_allocations();
+        if (!strcmp(argv[1], "typed-worker-artifact")) { typed_worker_allocations(false); typed_worker_allocations(true); }
         else sweep("typed saved execution", typed_execution_allocations);
         free(typed_artifact); assert(!fault_live());
         puts("typed saved execution allocation failures: ok");

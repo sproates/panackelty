@@ -10,8 +10,12 @@ a completed implementation, or a release allocation.
 ## Current development execution checkpoint
 
 Native owners can now dispatch a live typed received lease into an unstarted
-worker group. Admission requires a non-generic, single-parameter handler from that
-group’s verified v10 Program and exact equality with the declared queue schema. This
+worker group. Admission requires a single-parameter synchronous handler from that
+group’s verified v10 Program and exact equality with the declared queue schema.
+Generic handler entry takes explicit closed type arguments in the same artifact
+universe. The checked frame retains its own environment; arguments are neither
+inferred from data nor supplied as ordinary source values. Missing, extra, mismatched
+and foreign type arguments reject without consuming a worker slot. This
 rejects mismatched empty collections as well as foreign nominal types. The existing
 execution path checks actual arguments and returns; handlers can call generic
 helpers. Successful admission retains the payload without copying it again. Lease
@@ -24,7 +28,7 @@ task-bound invocation grants. Native Void completions report readiness; the owne
 reads values through received/discarded leases. Byte read completions and source
 endpoint minting refuse typed queues before transfer. A drained service can be
 destroyed while escaped typed values retain their accounting owner. Typed language
-completions, source endpoints and generic handler entry remain outstanding.
+completions and source endpoints remain outstanding.
 
 Native fixed-schema queues now use copied snapshots through the existing FIFO,
 cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
@@ -48,7 +52,7 @@ until the final snapshot reference is released. Schema metadata retains its own
 existing budget; nominal header quotas and snapshot quotas overlap conservatively.
 The snapshot primitive does not reserve queue slots itself. Native fixed-schema
 queues now check a free message slot before copying and publish without further
-allocation. Generic handler entry, endpoint binding, composite source sends,
+allocation. Typed async completion, endpoint binding, composite source sends,
 broader typed eligibility and final acceptance remain outstanding.
 
 Review and recheck found no remaining implementation issues after shared-work

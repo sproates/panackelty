@@ -92,6 +92,9 @@ bool vm_worker_service_value(const VMWorkerService *, size_t, VMQueueTicket, Val
  * the lease and marks expected completion explicitly. No source authority is minted. */
 VMTaskId vm_worker_service_dispatch_received(VMWorkerService *, size_t queue,
     VMQueueTicket, size_t group, Function *, uint64_t deadline, const char **error);
+VMTaskId vm_worker_service_dispatch_received_typed(VMWorkerService *, size_t queue,
+    VMQueueTicket, size_t group, Function *, VMSchemaHandle *const *, size_t,
+    uint64_t deadline, const char **error);
 /* Registration reserves one bounded outcome slot; false has no transfer effect.
  * These trusted-owner entry points refuse tasks with an active invocation;
  * use invoke_send/invoke_receive for those. Send binds Void; receive binds Result[Bytes,Str]. Read

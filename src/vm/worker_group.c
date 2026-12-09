@@ -94,9 +94,16 @@ VMTaskId vm_worker_group_add_received(VMWorkerGroup *group, VMWorkerQueue *queue
                                      VMQueueTicket message, Function *function,
                                      uint64_t deadline, const char **error)
 {
+    return vm_worker_group_add_received_typed(group, queue, message, function, NULL, 0, deadline, error);
+}
+
+VMTaskId vm_worker_group_add_received_typed(VMWorkerGroup *group, VMWorkerQueue *queue,
+    VMQueueTicket message, Function *function, VMSchemaHandle *const *types, size_t type_count,
+    uint64_t deadline, const char **error)
+{
     *error = "typed worker admission rejected";
     if (!group || group->started || group->stopping || group->count == group->capacity ||
-        !function || function->param_count != 1) return (VMTaskId){0};
+        !function || function->param_count != 1 || function->is_async || (type_count && !types)) return (VMTaskId){0};
     Program *program = group->program;
     if (!program || !program->verified_typed || program->typed_version != 10 || !program->schema_owner)
         return (VMTaskId){0};
@@ -107,7 +114,7 @@ VMTaskId vm_worker_group_add_received(VMWorkerGroup *group, VMWorkerQueue *queue
     VMSchemaHandle *type = NULL;
     if (!vm_worker_queue_received_value(queue, message, &value, &type)) return (VMTaskId){0};
     VMSchemaCall *call = NULL;
-    VMSchemaStatus status = vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call);
+    VMSchemaStatus status = vm_schema_call_create(program->schema_owner, (uint32_t)index, types, type_count, &call);
     bool equal = false;
     if (status == SCHEMA_OK) status = vm_schema_handle_equal(type, vm_schema_call_parameter(call, 0), &equal);
     vm_schema_call_release(call);
@@ -115,7 +122,10 @@ VMTaskId vm_worker_group_add_received(VMWorkerGroup *group, VMWorkerQueue *queue
         if (status == SCHEMA_NO_MEMORY) *error = "native VM out of memory";
         return (VMTaskId){0};
     }
-    return vm_worker_group_add(group, function, &value, deadline, error);
+    VMTaskId task = vm_tasks_spawn_typed(group->tasks, (VMTaskId){0}, function, &value,
+                                         types, type_count, deadline, error);
+    if (task.slot) group->workers[group->count++].task = task;
+    return task;
 }
 
 bool vm_worker_group_start(VMWorkerGroup *group)

@@ -17,6 +17,12 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 generic handler observation (9 December 2026): native entry passes closed
+type arguments through the existing checked call environment. The frame owns
+retained handles and releases them on completion, cancellation or failed setup.
+No scheduler, message-slot or payload-copy cost is added. Generic call metadata
+uses the existing schema budget; final workload acceptance remains pending.
+
 GI#789 handler admission observation (9 December 2026): dispatch retains the
 existing snapshot rather than copying it again. Admission resolves a temporary
 closed call contract for exact schema comparison, followed by ordinary checked

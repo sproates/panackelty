@@ -11,12 +11,13 @@ try {
     'record Envelope {path:Path, duration:Duration, raw:Bytes} pure main():Envelope {p=paths.from_native(buffers.empty().push(255)).value_or(paths.current()); Envelope(p,time.nanoseconds(42),buffers.empty().push(0).push(255))}'
   ];
   for(const source of cases){
-    fs.writeFileSync(input,'import stdlib/path as paths\nimport stdlib/time as time\nimport stdlib/bytes as buffers\n'+source+' pure snapshot_forward[T](value:T):T {value} pure handler(value:Envelope):Envelope {snapshot_forward(value)} pure wrong_handler(value:Str):Str {value} pure array_nat(value:[Nat]):[Nat] {value} pure array_str(value:[Str]):[Str] {value}');
+    fs.writeFileSync(input,'import stdlib/path as paths\nimport stdlib/time as time\nimport stdlib/bytes as buffers\n'+source+' pure snapshot_forward[T](value:T):T {value} pure phantom_handler[T,U](value:T):T {snapshot_forward(value)} pure handler(value:Envelope):Envelope {snapshot_forward(value)} pure wrong_handler(value:Str):Str {value} pure array_nat(value:[Nat]):[Nat] {value} pure array_str(value:[Str]):[Str] {value}');
     const wire=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',input]).trim(),'hex');
     fs.writeFileSync(artifact,wire);fs.unlinkSync(input);
     run(path.resolve(process.argv[3]),[artifact,'snapshot']);
     run(path.resolve(process.argv[3]),[artifact,'queued-snapshot']);
     run(path.resolve(process.argv[3]),[artifact,'worker-snapshot']);
+    run(path.resolve(process.argv[3]),[artifact,'worker-generic-snapshot']);
     if(process.argv[4]) {
       const evidence=run(path.resolve(process.argv[4]),['typed-worker-artifact',artifact]);
       assert.match(evidence,/typed handler allocation failures: [1-9][0-9]* checked/);

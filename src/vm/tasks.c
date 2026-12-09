@@ -141,7 +141,8 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
 }
 
 static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Value **arguments,
-                      size_t arity, bool captured, uint64_t deadline, const char **error)
+                      size_t arity, bool captured, uint64_t deadline, const char **error,
+                      bool typed, VMSchemaHandle *const *types, size_t type_count)
 {
     *error = NULL;
     Function *function = callable.function;
@@ -170,7 +171,9 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
     task->vm.coverage = vm_coverage_run_collector(task->vm.coverage_run);
     task->async_read = function->is_async;
     task->execution =
-        captured ? vm_execution_create_callable_async(&task->vm, callable, arguments, arity,
+        typed ? vm_execution_create_typed_pending(&task->vm, function, arguments, types, type_count,
+                                                   register_request, task, error)
+        : captured ? vm_execution_create_callable_async(&task->vm, callable, arguments, arity,
                                                       register_request, task, error)
         : function->is_async ? vm_execution_create_async(&task->vm, function, arguments,
                                                          register_request, task, error)
@@ -192,7 +195,14 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
                         uint64_t deadline, const char **error)
 {
     return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
-                 function ? function->param_count : 0, false, deadline, error);
+                 function ? function->param_count : 0, false, deadline, error, false, NULL, 0);
+}
+
+VMTaskId vm_tasks_spawn_typed(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
+    VMSchemaHandle *const *types, size_t type_count, uint64_t deadline, const char **error)
+{
+    return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
+                 function ? function->param_count : 0, false, deadline, error, true, types, type_count);
 }
 
 VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *value, Value **arguments,
@@ -205,7 +215,7 @@ VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *value, 
         *error = "invalid async worker callable";
         return (VMTaskId){0};
     }
-    return spawn(tasks, parent, callable, arguments, arity, true, deadline, error);
+    return spawn(tasks, parent, callable, arguments, arity, true, deadline, error, false, NULL, 0);
 }
 
 static bool descendant(const VMTasks *tasks, const Task *task, size_t parent)

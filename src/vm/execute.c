@@ -1690,7 +1690,8 @@ oom:
 }
 
 static VMExecution *execution_create_captured(VM *vm, Function *function, Value *closure, Value **arguments,
-                                VMHostCall host_call, void *host_context, const char **error)
+                                VMHostCall host_call, void *host_context, const char **error,
+                                VMSchemaHandle *const *types, size_t type_count)
 {
     *error = NULL;
     if (vm->execution) {
@@ -1710,7 +1711,7 @@ static VMExecution *execution_create_captured(VM *vm, Function *function, Value 
     vm_coverage_start(vm->coverage, vm->program);
     if (!(closure ? frame_push_captured(execution, function, arguments, closure->as.named.values,
                                        closure->as.named.count)
-                  : frame_push(execution, function, arguments))) {
+                  : frame_push_typed(execution, function, arguments, types, type_count))) {
         *error = vm->error;
         vm_coverage_terminal(vm->coverage, 2);
         vm_execution_destroy(execution);
@@ -1726,6 +1727,18 @@ VMExecution *vm_execution_create_pending(VM *vm, Function *function, Value **arg
     if (execution) {
         execution->print_wait = wait;
     }
+    return execution;
+}
+
+VMExecution *vm_execution_create_typed_pending(VM *vm, Function *function, Value **arguments,
+    VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
+{
+    *error = "invalid typed worker entry";
+    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+        !function || function->is_async || (type_count && !types)) return NULL;
+    VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
+        NULL, context, error, types, type_count);
+    if (execution) execution->print_wait = wait;
     return execution;
 }
 
@@ -1912,7 +1925,7 @@ Value *execute(VM *vm, Function *function, Value **arguments)
 VMExecution *vm_execution_create(VM *vm, Function *function, Value **arguments,
                                 VMHostCall host_call, void *context, const char **error)
 {
-    return execution_create_captured(vm, function, NULL, arguments, host_call, context, error);
+    return execution_create_captured(vm, function, NULL, arguments, host_call, context, error, NULL, 0);
 }
 
 VMExecution *vm_execution_create_callable_async(VM *vm, VMCallable callable, Value **arguments,
@@ -1923,7 +1936,7 @@ VMExecution *vm_execution_create_callable_async(VM *vm, VMCallable callable, Val
         return NULL;
     }
     VMExecution *execution = execution_create_captured(vm, callable.function, callable.closure,
-                                                       arguments, NULL, context, error);
+                                                       arguments, NULL, context, error, NULL, 0);
     if (execution) execution->read_wait = wait;
     return execution;
 }

@@ -3240,16 +3240,21 @@ Saved artifacts pass records, nested collections and scalar fields through a mix
 native service into verified single-parameter handlers, including generic helper
 calls. The service and source value are destroyed before handler execution; a
 returned field remains valid after group and Program teardown. Rejections cover
-wrong parameter types, wrong arity, generic entry functions, unverified programs,
+wrong parameter types, wrong arity, generic entries without type arguments, unverified programs,
 foreign function pointers/artifact universes,
 discarded/released leases and empty arrays with mismatched declared element types.
 Deadline cancellation releases frame-held quota. Three saved-artifact allocation
-sweeps each cover nine admission sites and reject each
+sweeps each cover nine non-generic and five generic admission sites and reject each
 admission failure without leaking references or consuming the first worker slot,
 then retry and execute successfully. This is native owner dispatch; source async
-completion and generic handler entry are not enabled.
+completion is not enabled. Generic handlers additionally run with explicit closed
+type arguments, rejecting missing, extra, wrong and foreign environments. Both
+entry modes retain their checked frame environment independently of the caller
+and run through allocation-failure/retry sweeps. An independent phantom type
+argument loses its caller-owned handle before execution, and a generic deadline
+case releases its caller-owned environment before cancellation.
 
 Native modules, snapshot contracts, 2698 existing native allocation-failure cases,
-the saved-handler sweeps and ASan/UBSan pass. Bytecode validation passed in 84
+the saved-handler sweeps and ASan/UBSan pass. Bytecode validation passed in 76
 seconds with the historical 15-second advisory. Final bootstrap/full integration
 and representative workload acceptance remain batch-end work.

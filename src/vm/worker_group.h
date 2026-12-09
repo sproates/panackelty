@@ -38,6 +38,10 @@ VMTaskId vm_worker_group_add_callable(VMWorkerGroup *group, Value *callable, Val
  * acknowledges a sink. Failure consumes no worker slot. Program outlives group. */
 VMTaskId vm_worker_group_add_received(VMWorkerGroup *, VMWorkerQueue *, VMQueueTicket,
     Function *, uint64_t deadline, const char **error);
+/* Explicit hidden generic arguments must be closed handles in the handler's
+ * artifact universe. They are not ordinary source arguments or inferred from data. */
+VMTaskId vm_worker_group_add_received_typed(VMWorkerGroup *, VMWorkerQueue *, VMQueueTicket,
+    Function *, VMSchemaHandle *const *, size_t, uint64_t, const char **);
 bool vm_worker_group_start(VMWorkerGroup *group);
 /* Mark before pumping an operation that may normally terminate this worker.
  * Only normal completion is expected; a trap/exit/deadline remains a failure. */

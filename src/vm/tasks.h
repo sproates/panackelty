@@ -44,6 +44,9 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
  */
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
                         uint64_t deadline, const char **error);
+/* Native synchronous typed entry with a closed generic environment. */
+VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,
+    VMSchemaHandle *const *, size_t, uint64_t, const char **);
 /* Admit a named/closure async callable from this verified program. Explicit arity
  * excludes captures. Successful admission retains captures/arguments in the frame;
  * the caller may release the callable immediately. No capture/State rules change. */

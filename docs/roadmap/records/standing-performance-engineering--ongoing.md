@@ -17,6 +17,17 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
+[performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
+Next action is to audit earlier optimisations and capture comparable baselines
+before the default writer transition. Compare pre-concurrency and current v9
+runtime costs as well as current v9/v10 execution, then profile and fix measured
+regressions. Compiler workloads, representative programs and composed concurrency
+require final remeasurement. Performance parity remains unverified; no material
+regression or acceptance decision is inferred from output equivalence or typed
+memory charges. Record measured regressions and their proposed dispositions here
+for explicit owner acceptance before programme acceptance.
+
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains
 the descriptor and charges one Value header; binding compares the declared payload

@@ -1,5 +1,12 @@
 # Next release status
 
+GI#789 performance acceptance now has an explicit
+[analysis and optimisation checklist](roadmap/records/typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance),
+agreed on 10 December 2026. Auditing earlier optimisations, comparative compiler
+and VM measurements, profiling, regression fixes and final remeasurement remain
+pending. Capture baselines before changing the default writer. No performance
+parity or acceptance is claimed by the existing execution-equivalence checks.
+
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
 queue's exact payload type through generic `send` and `receive` wrappers. The

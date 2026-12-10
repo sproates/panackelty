@@ -1075,8 +1075,59 @@ coverage must include explicit/inferred generics, unused parameters, nested stor
 arguments, regular recursion, all conversion sites, equal map/set keys, source-free
 execution and aliases outliving Program/service/frame teardown.
 
-Measure construction, field access, generic calls, conversion, equality/key lookup,
-snapshot admission and retained schema memory against the untyped baseline. Record
-regressions and their disposition before production acceptance. The development
-implementation requires the batch-end seed transition and performance acceptance.
+### Performance analysis and optimisation before acceptance
+
+Owner direction, 10 December 2026: GI#789 must include explicit analysis and
+optimisation work to preserve earlier compiler and VM performance improvements.
+The following tasks are pending acceptance work within this programme. The delivery
+maintainer owns the measurements, fixes and evidence; the owner decides whether
+remaining trade-offs are acceptable. Begin baseline capture before changing the
+default writer, and repeat the comparisons on the final candidate.
+
+1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
+   from history and their regression cases. Check array prefix sharing and copy
+   behaviour, compiler caches, verifier traversal, call dispatch and allocation
+   behaviour, plus any other affected optimisation found in that audit. Record
+   which benefits remain demonstrated and which need new evidence.
+2. **Establish comparable baselines.** Compare the same workloads under the
+   pre-concurrency VM and the current VM using compatible v9 artifacts, then
+   compare v9 and v10 on the current VM. This separates common runtime overhead
+   from typed execution overhead. Pin revisions, compiler artifacts, build flags,
+   hardware, inputs and cache state. Where a historical revision cannot execute a
+   workload, use a compatible common case and state the coverage gap. Historical
+   timings from different machines or sources are context, not paired evidence.
+3. **Measure compiler and VM workloads.** Include full compiler self-compilation,
+   standard-library compilation, small incremental changes and unchanged cached
+   builds. Separate cold application caches from warm caches without claiming an
+   operating-system cold start unless controlled. Measure saved-program startup
+   and representative execution, including construction, field access, generic
+   calls, conversion, equality/key lookup and large collections. For concurrency,
+   measure snapshot admission, queue throughput and latency, backpressure, worker
+   scaling, cancellation and drain/finalisation once those paths are available.
+   Compare equivalent work and report isolation/copy costs explicitly.
+4. **Profile and optimise measured costs.** Record elapsed and CPU time, peak RSS,
+   allocation counts/bytes where instrumentation permits, retained schema charges
+   and post-teardown retention separately. Attribute material costs to validation,
+   schema resolution, metadata lifetime, copying or scheduling before selecting
+   fixes. Investigate repeated traversal, avoidable allocations and algorithmic
+   scaling. Preserve verification, exact semantics, isolation, cancellation and
+   resource bounds; raising a budget is not an optimisation result.
+5. **Verify improvements and decide acceptance.** Use repeated, alternating runs
+   with controlled background load; retain commands, raw samples, spread and
+   output-equivalence checks in the evidence linked from
+   [VALIDATION_PROFILE.md](../../../tests/VALIDATION_PROFILE.md). Review fixes
+   independently, address findings, rerun affected comparisons and add meaningful
+   regression coverage. Repeat the representative end-to-end comparisons after
+   the final writer/seed transition and product changes settle. Keep each material
+   regression visible in the [RM#123 scorecard](standing-performance-engineering--ongoing.md#rm-123)
+   with its responsible role, next action and proposed disposition. Unresolved
+   regressions require explicit owner acceptance; silence, passing correctness
+   tests or an invented numerical threshold do not establish acceptance.
+
+The current byte-identical self-compilation result establishes execution
+equivalence, not performance parity. The observed 160,001,070-byte typed charge is
+metadata/value-header accounting, not RSS or a measured increase over v9. The
+256 MiB limit remains a runtime bound, not a performance acceptance target.
+The development implementation still requires the batch-end seed transition,
+full validation and this performance acceptance.
 Website publication and release allocation remain outside this checkpoint.

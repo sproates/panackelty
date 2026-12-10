@@ -103,6 +103,13 @@ retains received snapshots through completion. The internal source endpoint adap
 now uses that path. Focused checks apply during development; broader compiler
 coverage, seed refresh, complete validation and integration remain batch-end gates.
 
+Performance acceptance includes an explicit
+[analysis and optimisation checklist](docs/roadmap/records/typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance):
+audit earlier compiler/VM optimisations, capture comparable pre-concurrency/v9/v10
+baselines, profile representative workloads, fix measured regressions and repeat
+the comparisons on the final candidate. These tasks remain pending within GI#789;
+correctness and byte-identical output do not establish performance parity.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

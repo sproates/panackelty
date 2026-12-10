@@ -97,9 +97,18 @@ failures pass normally and under sanitizers. Final paired tree medians improve
 1.1%/1.7% for v9/v10 and arrays improve 7.9%/3.3%. All 80 observations across the
 initial, follow-up and final series retain correct outputs. Final compiler wall
 medians are +0.1%/-1.2%, with instruction counts +0.5%/+0.1%; the earlier mixed
-compiler results remain visible, so compiler speed is inconclusive. The next
-investigation targets residual call-contract/validation/allocation costs while
-retaining ordinary-v9 concerns. Performance acceptance and promotion remain held.
+compiler results remain visible, so compiler speed is inconclusive. Ordinary-v9
+concerns, performance acceptance and promotion remain held.
+
+The [live call-contract checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-live-call-contract-sharing-10-december-2026)
+shares immutable nongeneric environments only while callers retain them, with
+charged owner-local weak slots. Reviewed quota, lifetime and failure/retry tests
+pass; existing work limits and value checks remain intact. All 36 measured outputs
+match. Typed tree median time improves 12.0%, with instructions down 12.1%; compiler
+v10 time improves 1.2%, with instructions down 1.8%; arrays are unchanged. Ordinary
+v9 medians worsen 1.4–2.4% with overlapping ranges, so that concern
+remains open. Controlled v9 comparisons and updated residual typed-cost profiles
+are next. Performance acceptance, final full checks and promotion remain held.
 
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains

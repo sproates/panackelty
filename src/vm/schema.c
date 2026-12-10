@@ -76,11 +76,13 @@ struct VMSchemaOwner {
     VMSchemaHandle **nominal_handles;
     /* Core leaves likewise share only while a caller retains their handle. */
     VMSchemaHandle *core_handles[SCHEMA_VOID + 1];
+    /* Weak slots indexed by function-table position, not sparse function IDs. */
+    VMSchemaCall **calls;
     uint64_t arithmetic_guards[(VM_SCHEMA_MAX_DECLARATIONS + 63) / 64];
 };
 
 typedef struct {
-    size_t size, records, types, arguments, fields, binders, text, functions, parameters;
+    size_t size, records, types, arguments, fields, binders, text, functions, parameters, calls;
     size_t enums, variants, payloads, guards, guard_nodes, guard_limbs, guard_index, nominal_handles;
 } Layout;
 
@@ -694,6 +696,8 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
         !area(&layout, input->binder_count, sizeof(uint32_t), alignof(uint32_t), &layout.binders) ||
         !area(&layout, functions->function_count, sizeof(VMSchemaFunction),
               alignof(VMSchemaFunction), &layout.functions) ||
+        !area(&layout, functions->function_count, sizeof(VMSchemaCall *),
+              alignof(VMSchemaCall *), &layout.calls) ||
         !area(&layout, functions->parameter_count, sizeof(uint32_t), alignof(uint32_t),
               &layout.parameters) ||
         !area(&layout, variants->enum_count, sizeof(VMSchemaEnum), alignof(VMSchemaEnum), &layout.enums) ||
@@ -718,6 +722,9 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
     }
     uint8_t *bytes = (uint8_t *)owner;
     *owner = (VMSchemaOwner){.refs = 1, .charge = layout.size, .budget = budget, .tables = *input};
+    owner->calls = (VMSchemaCall **)(bytes + layout.calls);
+    if (functions->function_count)
+        memset(owner->calls, 0, functions->function_count * sizeof(VMSchemaCall *));
     owner->nominal_handles = (VMSchemaHandle **)(bytes + layout.nominal_handles);
     if (input->record_count)
         memset(owner->nominal_handles, 0, input->record_count * sizeof(VMSchemaHandle *));
@@ -2006,6 +2013,10 @@ void vm_schema_call_release(VMSchemaCall *call)
 {
     if (!call || --call->refs) return;
     VMSchemaOwner *owner = call->owner;
+    if (!call->generic_count) {
+        size_t index = (size_t)(call->function - owner->functions.functions);
+        if (owner->calls[index] == call) owner->calls[index] = NULL;
+    }
     size_t count = call->generic_count + call->function->parameter_count + 1;
     for (size_t i = 0; i < count; i++) vm_schema_handle_release(call->types[i]);
     owner->budget->used -= call->charge;
@@ -2064,6 +2075,12 @@ VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
     for (size_t i = 0; i < count; i++) {
         if (!arguments[i] || arguments[i]->owner != owner) return SCHEMA_INVALID;
     }
+    if (!count && owner->calls[low]) {
+        VMSchemaCall *shared = owner->calls[low];
+        if (!vm_schema_call_retain(shared)) return SCHEMA_LIMIT;
+        *out = shared;
+        return SCHEMA_OK;
+    }
     /* Validated arities cap this at 129 pointers, including the result slot. */
     size_t charge = sizeof(VMSchemaCall) +
         (count + contract->parameter_count + 1) * sizeof(VMSchemaHandle *);
@@ -2091,6 +2108,9 @@ VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
     status = vm_schema_call_resolve(call, contract->result,
                                     &call->types[count + contract->parameter_count]);
     if (status != SCHEMA_OK) goto failed;
+    /* Publish only complete environments. Shared compound handles still pass
+     * every value check; identity comparisons can consume less bounded work. */
+    if (!count) owner->calls[low] = call;
     *out = call;
     return SCHEMA_OK;
 failed:

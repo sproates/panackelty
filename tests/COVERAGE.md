@@ -1,5 +1,14 @@
 # Specification coverage
 
+Live nongeneric call-contract sharing is covered by native schema tests for sparse
+function IDs, distinct owners/functions, unchanged generic calls, validation before
+reuse, closed-budget rejection, overlapping references and owner-first teardown.
+Every quota shortfall through complete construction is checked, including reuse
+at a fully charged budget. Allocation preflight sweeps parameter/result failures,
+retries on the same owner, verifies allocation-free live hits and restores the
+owner-only charge after final release. Existing aggregate-work limits and their
+assertions remain unchanged.
+
 Constructor operand ownership is covered by the native fault suite for typed and
 legacy records and variants at arities 0, 1, 8, 9 and 16. Successful cases check
 member order, field names, schema stamps and retained references. Nonzero arities

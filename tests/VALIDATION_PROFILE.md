@@ -6,6 +6,219 @@
 
 # Validation profiling baseline
 
+## GI#789 live call-contract sharing, 10 December 2026
+
+Nongeneric call environments now share an existing immutable instance while a
+frame or closure retains it. Recursive calls previously allocated and resolved
+the same parameter/result metadata repeatedly. The owner holds only weak lookup
+slots, so no call stays alive solely for future reuse. A sequential call without
+an overlapping frame or closure still constructs a fresh environment.
+
+The slot key is the validated function-table position, not its potentially sparse
+executable ID. Creation retains the original output, owner, closed-budget,
+function, binder-count and argument-owner checks before looking for a live call.
+A hit uses saturating call retain and adds no owner/type reference or metadata
+charge. Publication happens only after every parameter and result resolves.
+Final release clears the slot only if it still identifies that call, before
+releasing child handles and the owner. Partial failure therefore cannot publish
+a usable environment or clear another live one. Generic calls are unchanged.
+
+VMSchemaCall contains immutable contract/type metadata and a reference count;
+invocation values remain in frames and closures. Argument, capture and result
+checks still execute on every relevant call. Existing schema pointer-identity
+shortcuts can avoid comparison work for shared compound types, so a former
+work-limit failure may now succeed by doing less work. Configured limits and
+actual value, collection, guard and ownership checks are unchanged. Existing
+aggregate-work test fixtures and assertions did not need adjustment.
+
+The owning-thread requirement is unchanged; there is no global or cross-owner
+cache and no new synchronisation. On this arm64 build the owner grows from 360
+to 368 bytes, alignment 8 unchanged, plus 8 bytes per function-table slot in its
+existing charged allocation. At 4,096 functions the slots occupy 32 KiB.
+Even zero-function owners include the additional pointer. No allocation is added
+for the index itself, and VMSchemaCall and Value layouts are unchanged. This is
+a bounded metadata-cost trade-off, not a claim that every owner uses less memory.
+
+### Validation and evidence scope
+
+New schema cases cover sparse IDs 7/257/4095, separate functions and owners,
+unchanged distinct generic calls, validation before warm reuse, closed-budget
+rejection, overlapping references, owner-first teardown, final-release eviction
+and recreation. Every quota byte from one below owner admission through complete
+call construction is checked, including a successful hit at an exhausted quota.
+The allocation preflight sweeps construction of both compound parameters and the
+result, checks owner-only rollback, retries on the same owner, verifies that warm
+hits make no allocation attempt, and restores the allocator baseline after release.
+Reference-count saturation follows the existing checked retain helper and was
+inspected; it was not stress-tested with SIZE_MAX live references.
+
+Normal and ASan/UBSan schema checks, full native module suites and the default
+fault sweeps pass. Each default sweep reports 7,192 allocation failures; the new
+call-sharing preflight additionally exercises every call/parameter/result
+allocation site and its retry path. Native snapshot normal/fault checks, the
+complete make typed-execution-check target, policy and browser-runtime bundle
+checks also pass. Existing snapshots, closures, queues, async calls and source-free
+worker execution retain their regression coverage. Full sanitizer sweeps use
+detect_leaks=0 and halt_on_error=1, with injected allocator baselines checking
+cleanup. Independent design, code and regression reviews found no actionable
+issues. Final evidence review verified all 36 observations, calculations, hashes,
+reproduction commands and programme consistency with no outstanding findings.
+Documentation and local-link checks pass. Canonical bootstrap/full acceptance and explicit performance
+acceptance remain open; no seed, release or default-v10 promotion occurs here.
+There is no website impact because this changes internal metadata reuse only.
+
+The earlier retained-tree diagnostic profile and a caller audit identify repeated
+call setup as a concrete source of work. Those sampled stacks use the older
+core-sharing binary and are not timing evidence for this candidate. This series
+instead compares the immediately preceding constructor-shared VM at a5de5b9c,
+SHA-256 `585c80c5b7626ade190adcfd782fad5fe60159c2e3befa7a61b327508028323c`, with the new VM retained as
+build/performance-remediation/call-sharing-vm, SHA-256
+`94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80`.
+
+### Paired measurements
+
+The saved 10-body retention and 50-body array programs are unchanged from the
+[earlier workload report](#gi789-cached-builds-and-saved-workloads-10-december-2026),
+including its source/artifact hashes and exact output checks. They are in-process
+workloads with shared allocator/schema-owner lifetimes, not independent launches.
+The same saved v9 and v10 compilers run full self-compilation; both emit identical
+v9 output equal byte for byte to the validated candidate. Compiler source and
+artifacts are unchanged. Three rotated rounds compare before9/after9/before10/
+after10 for each workload: 36 observations, including 12 checked compiler outputs.
+
+Hardware, default-O2 build, libraries and toolchain are unchanged. All checks
+finish before the serial measurements start; no other project tests, builds or
+benchmarks run alongside them. OS caches, CPU frequency and desktop activity are
+uncontrolled. There is no application compilation cache or historical arm in
+this series. Three observations support exploratory local comparisons, not
+statistical confidence, portable guarantees or a causal explanation for every
+change. Ordinary v9 never executes the new call-sharing path; code placement and
+measurement effects may change its timing independently.
+
+| Workload | Variant | Wall median (range), seconds | User median | Peak RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| retention | before9 | 1.67 (1.67–1.74) | 1.66 | 62.52 | 42438736347 |
+| retention | after9 | 1.71 (1.66–1.98) | 1.68 | 62.53 | 42851426835 |
+| retention | before10 | 2.34 (2.32–2.35) | 2.32 | 62.64 | 62406426707 |
+| retention | after10 | 2.06 (2.03–2.10) | 2.04 | 62.61 | 54875477844 |
+| arrays | before9 | 0.69 (0.67–0.70) | 0.68 | 26.05 | 19272204448 |
+| arrays | after9 | 0.70 (0.68–0.73) | 0.69 | 26.00 | 19261900219 |
+| arrays | before10 | 0.84 (0.84–0.86) | 0.84 | 26.09 | 23848154821 |
+| arrays | after10 | 0.84 (0.84–0.85) | 0.83 | 26.08 | 23850541143 |
+| compiler | before9 | 19.27 (18.73–19.86) | 19.02 | 520.13 | 446452387858 |
+| compiler | after9 | 19.64 (18.91–19.82) | 19.28 | 520.58 | 446439367125 |
+| compiler | before10 | 23.67 (23.21–24.08) | 23.43 | 519.55 | 526457742673 |
+| compiler | after10 | 23.38 (22.77–23.62) | 23.11 | 520.27 | 517181060762 |
+
+Typed retained-tree median wall time falls from 2.34 to 2.06s (12.0%), with
+user time and retired instructions each down 12.1%. All three typed tree pairs
+improve and their wall ranges do not overlap. Compiler v10 median time falls
+23.67 to 23.38s (1.2%), user time falls 1.4% and instructions fall 1.8%; all
+three pairs improve, but the aggregate wall ranges overlap. Typed arrays retain
+a 0.84s median and near-identical instructions. This supports the overlapping-call
+mechanism without suggesting that all calls or applications benefit equally.
+
+Ordinary-v9 wall medians rise 2.4% for trees, 1.4% for arrays and 1.9% for the
+compiler, with overlapping ranges. Tree and compiler pairs move in both
+directions; array pairs are slower or tied. V9 tree instructions rise 1.0%,
+while array/compiler instruction counts are near unchanged. These results
+are retained as an unresolved concern; the fact that v9 skips sharing does not
+establish that the whole candidate has no v9 performance effect. RSS medians
+remain close in this series, without a general memory-improvement claim.
+
+Current typed execution still takes 20.5% longer than v9 for these repeated trees,
+20.0% for arrays and 19.0% for compiler self-compilation. Earlier historical and
+candidate series remain separate evidence, not a pooled cumulative speedup.
+The delivery maintainer retains GI#789/RM#123 ownership of ordinary-v9 time/RSS
+attribution and remaining typed costs. The next action is controlled ordinary-v9
+comparison and updated profiles of residual call setup, validation and allocation.
+The proposed disposition is to retain the reviewed live-contract reuse on the
+development branch, while withholding performance acceptance and promotion.
+Broader application/cache and worker-scaling acceptance, final canonical bootstrap/
+full checks and the owner's explicit acceptance remain required.
+
+### Raw observations and reproduction
+
+Rows preserve execution order. Times are seconds; RSS is bytes. Peak RSS is never
+divided by the in-process repetition count. The exact runner pins the inputs,
+checks all outputs and records the VM hashes before and after the series.
+
+```csv
+id,wall,user,sys,rss,instructions,artifactSha256
+1-before9-retention,1.67,1.64,0.01,65617920,42598658438,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+1-before9-arrays,0.69,0.68,0,28360704,19280014241,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+1-before9-compiler,19.27,19.02,0.13,546881536,446274201903,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+1-after9-retention,1.98,1.75,0.01,65568768,42869668654,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+1-after9-arrays,0.73,0.73,0,27279360,19261900219,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+1-after9-compiler,19.82,19.54,0.2,547586048,446439367125,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+1-before10-retention,2.35,2.32,0.02,65716224,62412948491,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+1-before10-arrays,0.84,0.83,0,27492352,23846692738,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+1-before10-compiler,24.08,23.74,0.19,552534016,526457742673,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+1-after10-retention,2.06,2.04,0.01,65683456,54575767460,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+1-after10-arrays,0.84,0.83,0,27639808,23863867663,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+1-after10-compiler,23.62,23.25,0.23,544915456,517181060762,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+2-after10-retention,2.1,2.08,0.01,65650688,55067110917,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+2-after10-arrays,0.85,0.84,0,27344896,23850541143,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+2-after10-compiler,23.38,23.11,0.19,546406400,517145558193,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+2-before10-retention,2.34,2.32,0.01,65650688,62258555231,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+2-before10-arrays,0.86,0.85,0,27361280,23848154821,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+2-before10-compiler,23.67,23.43,0.15,543391744,526641816324,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+2-after9-retention,1.71,1.68,0.01,65585152,42480270633,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+2-after9-arrays,0.68,0.67,0,27262976,19276947553,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+2-after9-compiler,19.64,19.28,0.21,545865728,446776717466,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+2-before9-retention,1.74,1.72,0.01,65552384,42438736347,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+2-before9-arrays,0.67,0.67,0,27312128,19260728082,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+2-before9-compiler,19.86,19.43,0.21,544915456,446456937121,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+3-before10-retention,2.32,2.31,0.01,65683456,62406426707,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+3-before10-arrays,0.84,0.84,0,27148288,23859668547,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+3-before10-compiler,23.21,22.97,0.15,544784384,526175039931,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+3-after10-retention,2.03,2.01,0.01,65650688,54875477844,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+3-after10-arrays,0.84,0.83,0,27328512,23843850410,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+3-after10-compiler,22.77,22.5,0.15,545538048,517222628128,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+3-after9-retention,1.66,1.65,0,65568768,42851426835,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+3-after9-arrays,0.7,0.69,0,27115520,19256688941,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+3-after9-compiler,18.91,18.7,0.13,542212096,446195089980,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+3-before9-retention,1.67,1.66,0.01,65552384,42435237879,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+3-before9-arrays,0.7,0.69,0,27131904,19272204448,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+3-before9-compiler,18.73,18.53,0.12,545390592,446452387858,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+```
+
+Save the runner as /tmp/panack-call-sharing-pairs.cjs and run it from the checkout
+with the pinned inputs and a fresh output directory. It reuses the prepared
+saved-program provenance from the earlier workload report. This is informational
+reproduction evidence, not a new test-suite entry point.
+
+Runner SHA-256: `09608e882e6dd57b52d6cce6b84334026164cc75bb95d1c68699bd521af439c2`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-call-sharing-pairs';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/constructor-shared-vm'),after=path.resolve('build/performance-remediation/call-sharing-vm');
+assert.equal(hash(before),'585c80c5b7626ade190adcfd782fad5fe60159c2e3befa7a61b327508028323c');
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=1;round<=3;round++)for(const variant of [['before9','after9','before10','after10'],['after10','before10','after9','before9'],['before10','after10','after9','before9']][round-1])for(const workload of ['retention','arrays','compiler']){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
 ## GI#789 constructor operand scratch, 10 December 2026
 
 Record and variant construction now uses a fixed eight-pointer local operand

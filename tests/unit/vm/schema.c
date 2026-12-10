@@ -2700,7 +2700,118 @@ static void uniform_nominal_arrays(void) {
   vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static VMSchemaOwner *shared_call_owner(VMSchemaBudget *budget, bool invalid_binder,
+                                        VMSchemaStatus *status)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t argument = 0, binders[] = {0, 0, 1}, parameter = 1;
+    VMSchemaInput input = {.types = types,
+                           .type_count = 2,
+                           .arguments = &argument,
+                           .argument_count = 1,
+                           .binders = binders,
+                           .binder_count = 3};
+    VMSchemaFunction contracts[] = {{7, 0, 0, 1, 1, SCHEMA_PURE},
+                                    {257, 1, 0, 1, 1, SCHEMA_PURE},
+                                    {4095, 2, 0, 1, 1, SCHEMA_PURE}};
+    if (invalid_binder) {
+        contracts[0].binder = 3;
+    }
+    VMSchemaFunctions functions = {contracts, 3, &parameter, 1};
+    return vm_schema_owner_create_with_functions(budget, &input, &functions, status);
+}
+
+static void shared_call_environments(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    assert(!shared_call_owner(budget, true, &status) && status == SCHEMA_INVALID);
+    assert(!vm_schema_budget_used(budget));
+    VMSchemaOwner *owner = shared_call_owner(budget, false, &status);
+    assert(owner && status == SCHEMA_OK);
+    size_t owner_charge = vm_schema_owner_charge(owner);
+    VMSchemaCall *first = NULL, *again = NULL, *other = NULL;
+    assert(vm_schema_call_create(owner, 7, NULL, 0, &first) == SCHEMA_OK);
+    size_t complete = vm_schema_budget_used(budget);
+    assert(vm_schema_call_create(owner, 7, NULL, 0, &again) == SCHEMA_OK && first == again);
+    assert(vm_schema_budget_used(budget) == complete);
+    assert(vm_schema_call_create(owner, 257, NULL, 0, &other) == SCHEMA_OK && other != first);
+    assert(vm_schema_call_function(other)->function == 257);
+    vm_schema_call_release(other);
+    assert(vm_schema_budget_used(budget) == complete);
+    VMSchemaOwner *foreign = shared_call_owner(budget, false, &status);
+    assert(foreign);
+    assert(vm_schema_call_create(foreign, 7, NULL, 0, &other) == SCHEMA_OK && other != first);
+    VMSchemaHandle *nat = NULL, *foreign_nat = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+    assert(vm_schema_resolve(foreign, 0, VM_SCHEMA_CLOSED, NULL, 0, &foreign_nat) == SCHEMA_OK);
+    call_rejected(owner, budget, 7, &nat, 1, SCHEMA_INVALID);
+    call_rejected(owner, budget, 7, NULL, 1, SCHEMA_INVALID);
+    call_rejected(owner, budget, 0, NULL, 0, SCHEMA_INVALID);
+    call_rejected(owner, budget, 4095, NULL, 0, SCHEMA_INVALID);
+    call_rejected(owner, budget, 4095, &foreign_nat, 1, SCHEMA_INVALID);
+    VMSchemaCall *generic = NULL, *generic_again = NULL;
+    assert(vm_schema_call_create(owner, 4095, &nat, 1, &generic) == SCHEMA_OK);
+    assert(vm_schema_call_create(owner, 4095, &nat, 1, &generic_again) == SCHEMA_OK);
+    assert(generic != generic_again);
+    vm_schema_call_release(generic);
+    vm_schema_call_release(generic_again);
+    vm_schema_handle_release(nat);
+    vm_schema_handle_release(foreign_nat);
+    vm_schema_owner_release(foreign);
+    vm_schema_call_release(other);
+    vm_schema_call_release(first);
+    assert(vm_schema_budget_used(budget) == complete);
+    vm_schema_call_release(again);
+    assert(vm_schema_budget_used(budget) == owner_charge);
+    assert(vm_schema_call_create(owner, 7, NULL, 0, &first) == SCHEMA_OK);
+    vm_schema_owner_release(owner); /* The live call keeps its owner and contract alive. */
+    assert(vm_schema_call_create(owner, 7, NULL, 0, &again) == SCHEMA_OK && again == first);
+    vm_schema_budget_close(budget);
+    call_rejected(owner, budget, 7, NULL, 0, SCHEMA_CLOSED);
+    assert(vm_schema_call_function(first)->function == 7);
+    vm_schema_call_release(first);
+    vm_schema_call_release(again);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+
+    /* Cover every partial charge, including parameter and result construction.
+     * Failed construction must never publish a usable weak slot. */
+    for (size_t limit = owner_charge - 1; limit <= complete; limit++) {
+        budget = vm_schema_budget_create(limit);
+        assert(budget);
+        owner = shared_call_owner(budget, false, &status);
+        if (limit < owner_charge) {
+            assert(!owner && status == SCHEMA_LIMIT);
+        } else {
+            assert(owner && status == SCHEMA_OK);
+            if (limit < complete) {
+                call_rejected(owner, budget, 7, NULL, 0, SCHEMA_LIMIT);
+                call_rejected(owner, budget, 7, NULL, 0, SCHEMA_LIMIT);
+            } else {
+                assert(vm_schema_call_create(owner, 7, NULL, 0, &first) == SCHEMA_OK);
+                assert(vm_schema_budget_used(budget) == limit);
+                assert(vm_schema_call_create(owner, 7, NULL, 0, &again) == SCHEMA_OK &&
+                       again == first);
+                assert(vm_schema_budget_used(budget) == limit);
+                vm_schema_call_release(first);
+                vm_schema_call_release(again);
+                assert(vm_schema_budget_used(budget) == owner_charge);
+                assert(vm_schema_call_create(owner, 7, NULL, 0, &first) == SCHEMA_OK);
+                vm_schema_call_release(first);
+            }
+            assert(vm_schema_budget_used(budget) == owner_charge);
+            vm_schema_owner_release(owner);
+        }
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+    }
+}
+
 void schema_contracts(void) {
+  shared_call_environments();
   shared_core_handles();
   resolution_workspace_reuse();
   uniform_nominal_arrays();

@@ -238,6 +238,17 @@ simple comparisons, but its cost and any benefit from separation are unmeasured.
 Exact comparison and allocation behaviour must remain unchanged. Performance
 acceptance and promotion remain held.
 
+The [terminal equality investigation](tests/VALIDATION_PROFILE.md#gi789-terminal-equality-10-december-2026)
+tested two distinct implementations; both were rejected. The first slowed
+compiler medians 7.81% (v9) and 5.90% (v10). The second variant inlined its
+classifier but still worsened medians 5.74% and 4.54%, despite lower instruction
+counts. Separate focused tests showed terminal gains but
+continued deep-equality losses. The runtime is restored; endpoint, mixed-value
+and exact traversal-growth regression tests are retained. Next, characterise
+root kinds, terminal decisions, nested visits and depth/allocation frequencies
+in the retained compiler workloads before another refactor. Diagnostic counts
+will require byte parity and are not performance evidence. Acceptance remains open.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

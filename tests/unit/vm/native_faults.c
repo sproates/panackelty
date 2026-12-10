@@ -2087,8 +2087,62 @@ static void deep_render_allocations(void)
     assert(depth_fixture->refs == 1);
 }
 
+static void equality_growth_boundaries(void)
+{
+    const size_t depths[] = {31, 32, 33, 64, 65};
+    const size_t mismatch_levels[] = {0, 31, 32, 33, 64};
+    for (size_t d = 0; d < sizeof(depths) / sizeof(*depths); d++) {
+        size_t depth = depths[d];
+        Value a[65] = {0}, b[65] = {0};
+        Value *left[65], *right[65];
+        Value yes = {.kind = V_BOOL, .as.boolean = true};
+        Value peer = {.kind = V_BOOL, .as.boolean = true};
+        for (size_t i = 0; i < depth; i++) {
+            left[i] = i ? &a[i - 1] : &yes;
+            right[i] = i ? &b[i - 1] : &peer;
+            a[i] = (Value){.kind = V_ARRAY, .as.sequence = {.count = 1, .items = &left[i]}};
+            b[i] = (Value){.kind = V_ARRAY, .as.sequence = {.count = 1, .items = &right[i]}};
+        }
+        /* Equal and deepest-leaf unequal walks use the same growth schedule.
+         * Header mismatches do not push their own frame or allocate for it. */
+        for (size_t mode = 0; mode < 7; mode++) {
+            size_t frames = depth, changed = SIZE_MAX;
+            if (mode >= 2) {
+                size_t level = mismatch_levels[mode - 2];
+                if (level >= depth) {
+                    continue;
+                }
+                frames = level;
+                changed = depth - 1 - level;
+                b[changed].kind = V_SET;
+            }
+            peer.as.boolean = mode != 1;
+            size_t allocations = frames > 64 ? 2 : frames > 32 ? 1 : 0;
+            for (size_t failure = 0; failure <= allocations + 1; failure++) {
+                size_t live = fault_live();
+                fault_reset(failure);
+                ValueEquality result = value_equal(&a[depth - 1], &b[depth - 1]);
+                bool failed = failure && failure <= allocations;
+                assert(result == (failed ? VALUE_EQUALITY_ERROR
+                                  : mode ? VALUE_UNEQUAL
+                                         : VALUE_EQUAL));
+                assert(fault_attempts() == (failed ? failure : allocations));
+                assert(fault_triggered() == failed && fault_live() == live);
+            }
+            if (changed != SIZE_MAX) {
+                b[changed].kind = V_ARRAY;
+            }
+        }
+        fault_reset(1);
+        assert(value_equal(&a[depth - 1], &a[depth - 1]) == VALUE_EQUAL);
+        assert(!fault_attempts() && !fault_triggered());
+    }
+    fault_reset(0);
+}
+
 static void depth_allocation_contracts(void)
 {
+    equality_growth_boundaries();
     fault_reset(0);
     depth_fixture = value_bool(true);
     for (size_t i = 0; i < 256; i++) {

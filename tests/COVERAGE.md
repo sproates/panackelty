@@ -1,5 +1,11 @@
 # Specification coverage
 
+Terminal equality regressions cover exact scalar and byte comparisons, empty
+named/sequence values, resource identity, mixed and shared children, and ordered
+array/set/map comparisons. Depth-boundary fault tests at 31/32/33/64/65 frames
+check exact growth attempts, early and deepest mismatches, rollback and identity
+shortcuts. Existing 30,000-deep values and worker-endpoint tests remain.
+
 Call-environment regressions cover 64 generic arguments and 64 parameters,
 including first/last aliases, invalid final arguments, public resolver validation
 and output clearing, closed-budget error precedence, partial parameter/result

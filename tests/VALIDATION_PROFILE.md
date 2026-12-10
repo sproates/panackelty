@@ -6,6 +6,1402 @@
 
 # Validation profiling baseline
 
+## GI#789 terminal equality, 10 December 2026
+
+Both variants are rejected. Production runtime source is restored to 76a23978;
+only regression tests and evidence are retained. Terminal-frame deferral was
+confirmed in assembly, but neither variant improved compiler performance.
+
+The equality routine previously reserved its structural-traversal workspace
+before checking identity, kinds or scalar values. The first variant below separates
+allocation-free pair comparison from the iterative structural walker. Terminal
+roots, including empty named and sequence values, return without entering that
+walker; nonempty equal-header roots carry their already-compared child spans
+into it. Each pair is classified once.
+
+Endpoint containment is still rejected before identity and kind checks. Exact
+numeric helpers, byte comparisons, named-header order and ordered collection
+semantics are unchanged. Root accounting retains capacity 32 and the same
+32-to-64-to-128 growth points, allocation order and cleanup. Values remain
+borrowed; there is no schema, layout, cache or bytecode-version change.
+
+### Validation
+
+New tests cover scalar identities and kind distinctions, exact decimal values
+and negative zero, embedded-NUL bytes, empty named/sequence values, resource
+identity, mixed siblings, shared nested children and ordered array/set/map
+comparisons. Endpoint flags reject before identity, kind mismatch and child
+access, with actual flag propagation also covered by existing worker tests.
+
+Fault tests at structural depths 31, 32, 33, 64 and 65 assert exact growth
+attempts, failure results and allocation cleanup, including early and deepest
+mismatches and identity shortcuts. Existing 30,000-deep graph and collection
+caller tests remain. The new assertions also pass against the unchanged baseline
+value implementation in isolated normal/fault links.
+
+Focused normal and ASan/UBSan value-depth module/fault suites and full native
+module suites pass, including real worker endpoint checks. Fault value-depth
+mode also executes its existing preceding service checks. Broader default fault,
+typed-execution, snapshot, policy and bundle checks were gated on a worthwhile
+performance result; they were not run for this rejected variant. Native sanitizer
+module runs use detect_leaks=0 and halt_on_error=1. Canonical full programme
+acceptance remains pending.
+
+### Assembly check
+
+The first ordinary-static split and a standard `static inline` classifier both
+left the traversal walker inlined into `value_equal`. Object assembly still
+showed eager large-frame setup, so neither form was benchmarked. A private
+GCC/Clang-guarded `noinline` annotation on the walker now preserves the intended
+boundary. Other compilers have a plain-C fallback with identical semantics;
+frame deferral is not guaranteed there. No global compiler flags change.
+
+Final linked binary inspection uses the same before/candidate binaries pinned
+below. Exact commands, from the core checkout:
+
+```sh
+otool -tvV build/performance-remediation/direct-call-index-vm | sed -n '/^_value_equal:/,/^_copy_text:/p' > /tmp/panack-terminal-equality-before.asm
+otool -tvV build/performance-remediation/terminal-equality-vm | sed -n '/^_value_equal:/,/^_copy_text:/p' > /tmp/panack-terminal-equality-linked-vm.asm
+```
+
+The baseline reserves `0x60 + 0x410 = 0x470` (1,136 bytes) and sets up its stack
+canary before endpoint/identity checks. The candidate rejects endpoint flags
+before reserving any frame. Other terminal paths reserve `0x30` in `value_equal`
+and `0x30` in its called classifier; only equal nonempty roots enter the private
+walker, whose own reservation is `0x40 + 0x430 = 0x470`. These figures describe
+the named functions' frames, excluding other callees.
+
+This is terminal-frame deferral, not a reduction in structural traversal's
+maximum stack usage. Public, walker and classifier frames can coexist, and
+structural pairs gain helper-call overhead. Assembly proves code structure on
+this build, not elapsed-time benefit. The paired measurements decide retention.
+
+Candidate entry excerpt:
+
+```text
+_value_equal:
+0000000100037a00	cbz	x0, 0x100037a0c
+0000000100037a04	ldrb	w8, [x0, #0xc]
+0000000100037a08	tbnz	w8, #0x0, 0x100037a18
+0000000100037a0c	cbz	x1, 0x100037a20
+0000000100037a10	ldrb	w8, [x1, #0xc]
+0000000100037a14	tbz	w8, #0x0, 0x100037a20
+0000000100037a18	mov	w0, #0x2
+0000000100037a1c	ret
+0000000100037a20	sub	sp, sp, #0x30
+0000000100037a24	stp	x29, x30, [sp, #0x20]
+0000000100037a28	add	x29, sp, #0x20
+0000000100037a2c	mov	x2, sp
+0000000100037a30	bl	_equality_pair
+0000000100037a34	cbz	w0, 0x100037a48
+0000000100037a38	ldr	x8, [sp, #0x10]
+0000000100037a3c	cbz	x8, 0x100037a48
+0000000100037a40	mov	x0, sp
+0000000100037a44	bl	_equality_walk
+0000000100037a48	ldp	x29, x30, [sp, #0x20]
+0000000100037a4c	add	sp, sp, #0x30
+0000000100037a50	ret
+_equality_pair:
+```
+
+
+### Measurements and disposition
+
+Baseline revision: 76a23978b275c3c49635f55c7c50727509bc642f. Its runtime is
+identical to the preceding retained direct-call index checkpoint. Before VM
+SHA-256: `1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d`. Candidate VM SHA-256:
+`b8bb6bbf3ed95d458cd700c3e330ffc57dc7965acdcdd1b46564659491186a46`, retained locally as
+build/performance-remediation/terminal-equality-vm. Product source SHA-256:
+`b5a4431af512051b9514993f395f4e6377df9f8955f6e613abb05f346d872b26`.
+
+The saved workloads are unchanged: the 10-body tree program, 50-body array
+program and v9/v10 compiler self-compilation. Artifact hashes are checked by the
+runner and recorded in each row. Compiler source and toolchain remain unchanged
+from the preceding checkpoint: Apple M5 Pro, macOS 26.5, Apple Clang 21, default
+O2 and the same libraries. The v10 compiler also emits the identical v9 artifact.
+
+The fixed protocol uses 12 labelled warm-up launches, then 48 measured launches.
+Each workload/format has four adjacent before/after pairs with each order twice.
+No observations are excluded or pooled with earlier series. Medians average the
+middle two observations. Builds and checks finish before serial timing starts.
+OS activity, CPU frequency and binary placement remain uncontrolled; wall
+precision is 0.01 seconds. Exact stdout and emitted compiler bytes are asserted
+before each observation is recorded. Emitted copies are then deleted; runner
+assertions, completion and raw logs are the retained evidence for that equality.
+
+| Workload | VM | Wall median (range), s | User median, s | RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| retention | before9 | 1.675 (1.66–1.70) | 1.660 | 62.59 | 42640456645.5 |
+| retention | after9 | 1.715 (1.69–1.75) | 1.695 | 62.58 | 42563632811.5 |
+| retention | before10 | 2.045 (1.98–2.10) | 2.025 | 62.63 | 54691132252.5 |
+| retention | after10 | 2.020 (2.00–2.05) | 2.010 | 62.61 | 54405507757.5 |
+| arrays | before9 | 0.675 (0.65–0.69) | 0.665 | 25.91 | 19274405800 |
+| arrays | after9 | 0.675 (0.67–0.70) | 0.670 | 25.98 | 19274346478.5 |
+| arrays | before10 | 0.860 (0.81–0.86) | 0.845 | 26.72 | 23868625268 |
+| arrays | after10 | 0.825 (0.81–0.88) | 0.815 | 26.05 | 23870856515.5 |
+| compiler | before9 | 18.940 (18.86–18.99) | 18.775 | 528.34 | 445875829713 |
+| compiler | after9 | 20.420 (20.26–20.66) | 20.275 | 529.23 | 452185890643 |
+| compiler | before10 | 22.125 (21.91–22.30) | 21.955 | 523.36 | 512894310326 |
+| compiler | after10 | 23.430 (23.10–23.63) | 23.260 | 525.41 | 519464370114.5 |
+
+Changes are ratios of medians, not medians of paired effects. Positive means
+more time or instructions.
+
+| Workload | Format | Wall change | User change | Instruction change | Paired wall deltas, rounds 1–4 (s) |
+| --- | --- | --- | --- | --- | --- |
+| retention | v9 | 2.39% | 2.11% | -0.18% | +0.06, -0.01, +0.09, +0.02 |
+| retention | v10 | -1.22% | -0.74% | -0.52% | +0.05, -0.10, -0.05, +0.02 |
+| arrays | v9 | 0.00% | 0.75% | -0.00% | +0.05, +0.01, -0.02, -0.01 |
+| arrays | v10 | -4.07% | -3.55% | 0.01% | +0.02, +0.02, -0.04, -0.05 |
+| compiler | v9 | 7.81% | 7.99% | 1.42% | +1.43, +1.80, +1.29, +1.51 |
+| compiler | v10 | 5.90% | 5.94% | 1.28% | +1.19, +1.30, +1.31, +1.33 |
+
+The first variant is rejected. Compiler wall medians rise 7.81% for v9 and
+5.90% for v10; all four pairs for each format are slower. Compiler instructions
+rise 1.42% and 1.28% respectively. Typed tree/array medians improve, but those
+small-workload results do not justify the consistent compiler regressions.
+
+A separately predeclared synthetic comparison (below) shows terminal gains
+and structural losses. This supports investigating the observed classifier
+calls as a cost, but neither series isolates them as the cause of the complete
+workload regression. A distinct second variant inlines the classifier while
+keeping the walker separate; it receives fresh measurements against the same
+retained baseline. No first-variant observation is excluded or pooled.
+
+### First-variant source patch
+
+```diff
+diff --git a/src/vm/value.c b/src/vm/value.c
+index af47ac11..93e0f7d8 100644
+--- a/src/vm/value.c
++++ b/src/vm/value.c
+@@ -572,57 +572,71 @@ typedef struct {
+     size_t count, next;
+ } EqualityFrame;
+
+-/* Values are borrowed throughout. State/resources retain identity semantics;
+- * no traversal mutates a value or recursively consumes the native stack. */
+-ValueEquality value_equal(const Value *a, const Value *b)
+-{
+-    if ((a && a->worker_endpoint_contained) || (b && b->worker_endpoint_contained)) {
+-        return VALUE_EQUALITY_ERROR;
++/* Pair classification does not allocate or traverse children. Identity-bearing
++ * values retain their existing semantics, including nested pointer aliases. */
++static inline ValueEquality equality_pair(const Value *a, const Value *b, EqualityFrame *children)
++{
++    children->count = 0;
++    children->next = 1;
++    if (a == b) return VALUE_EQUAL;
++    if (a->kind != b->kind) return VALUE_UNEQUAL;
++    ValueEquality result = VALUE_EQUAL;
++    switch (a->kind) {
++    case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
++        result = pn_big_compare(&a->as.integer, &b->as.integer) == 0;
++        break;
++    case V_RAT:
++        result = pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
++                 pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
++        break;
++    case V_DEC:
++        result = decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
++        break;
++    case V_STR: case V_BYTES: case V_PATH:
++        result = a->as.bytes.length == b->as.bytes.length &&
++                 !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
++        break;
++    case V_BOOL:
++        result = a->as.boolean == b->as.boolean;
++        break;
++    case V_UNIT: case V_VOID:
++        break;
++    case V_ARRAY: case V_SET: case V_MAP:
++        result = a->as.sequence.count == b->as.sequence.count;
++        children->count = a->as.sequence.count;
++        children->left = a->as.sequence.items; children->right = b->as.sequence.items;
++        break;
++    case V_RECORD: case V_VARIANT: case V_CLOSURE:
++        result = !strcmp(a->as.named.name, b->as.named.name) && a->as.named.count == b->as.named.count;
++        children->count = a->as.named.count;
++        children->left = a->as.named.values; children->right = b->as.named.values;
++        break;
++    default:
++        result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */
++        break;
+     }
++    return result;
++}
++
++/* Values are borrowed throughout; traversal never recursively consumes the
++ * native stack. Count the root frame to retain the exact growth schedule. */
++/* Keep traversal scratch out of terminal equality. Other compilers remain
++ * correct but may merge this frame into the public entry. */
++#if defined(__GNUC__) || defined(__clang__)
++__attribute__((noinline))
++#endif
++static ValueEquality equality_walk(EqualityFrame root)
++{
+     EqualityFrame inline_frames[32], *frames = inline_frames;
+-    size_t used = 0, capacity = 32;
+-    ValueEquality result = VALUE_EQUAL;
++    size_t used = 1, capacity = 32;
++    frames[0] = root;
++    const Value *a = root.left[0], *b = root.right[0];
++    ValueEquality result;
+     for (;;) {
+-        Value *const *left = NULL, *const *right = NULL;
+-        size_t count = 0;
+-        if (a == b) goto advance;
+-        if (a->kind != b->kind) { result = VALUE_UNEQUAL; break; }
+-        switch (a->kind) {
+-        case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
+-            result = pn_big_compare(&a->as.integer, &b->as.integer) == 0;
+-            break;
+-        case V_RAT:
+-            result = pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
+-                     pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
+-            break;
+-        case V_DEC:
+-            result = decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
+-            break;
+-        case V_STR: case V_BYTES: case V_PATH:
+-            result = a->as.bytes.length == b->as.bytes.length &&
+-                     !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
+-            break;
+-        case V_BOOL:
+-            result = a->as.boolean == b->as.boolean;
+-            break;
+-        case V_UNIT: case V_VOID:
+-            break;
+-        case V_ARRAY: case V_SET: case V_MAP:
+-            result = a->as.sequence.count == b->as.sequence.count;
+-            count = a->as.sequence.count;
+-            left = a->as.sequence.items; right = b->as.sequence.items;
+-            break;
+-        case V_RECORD: case V_VARIANT: case V_CLOSURE:
+-            result = !strcmp(a->as.named.name, b->as.named.name) && a->as.named.count == b->as.named.count;
+-            count = a->as.named.count;
+-            left = a->as.named.values; right = b->as.named.values;
+-            break;
+-        default:
+-            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */
+-            break;
+-        }
++        EqualityFrame child;
++        result = equality_pair(a, b, &child);
+         if (result == VALUE_UNEQUAL) break;
+-        if (count) {
++        if (child.count) {
+             if (used == capacity) {
+                 if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { result = VALUE_EQUALITY_ERROR; break; }
+                 size_t next_capacity = capacity * 2;
+@@ -632,11 +646,10 @@ ValueEquality value_equal(const Value *a, const Value *b)
+                 if (frames != inline_frames) free(frames);
+                 frames = next; capacity = next_capacity;
+             }
+-            frames[used++] = (EqualityFrame){left, right, count, 1};
+-            a = left[0]; b = right[0];
++            frames[used++] = child;
++            a = child.left[0]; b = child.right[0];
+             continue;
+         }
+-advance:
+         while (used && frames[used - 1].next == frames[used - 1].count) used--;
+         if (!used) break;
+         EqualityFrame *frame = &frames[used - 1];
+@@ -646,6 +659,17 @@ advance:
+     return result;
+ }
+
++ValueEquality value_equal(const Value *a, const Value *b)
++{
++    if ((a && a->worker_endpoint_contained) || (b && b->worker_endpoint_contained)) {
++        return VALUE_EQUALITY_ERROR;
++    }
++    EqualityFrame root;
++    ValueEquality result = equality_pair(a, b, &root);
++    if (result == VALUE_UNEQUAL || !root.count) return result;
++    return equality_walk(root);
++}
++
+ char *copy_text(const char *text_value)
+ {
+     size_t n = strlen(text_value);
+```
+
+### Differential baseline reproduction
+
+Working directory: the core checkout.
+Baseline revision: 76a23978b275c3c49635f55c7c50727509bc642f; branch feature/typed-worker-transport.
+Only product source changed by this contribution is src/vm/value.c. Tests changed: tests/unit/vm/value_depth.c and tests/unit/vm/native_faults.c. No ABI/layout changes.
+
+#### Toolchain
+
+```
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+Target: arm64-apple-darwin25.5.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+```
+
+#### Candidate checks
+
+All commands exited 0, sequentially. Normal and ASan/UBSan module and fault value-depth suites passed. After adding endpoint ordering assertions, affected module binaries were rebuilt and both module checks repeated successfully. Fault tests were unchanged by that addition. There were no sanitizer diagnostics. Fault mode also runs its existing preceding native service checks (39 typed service allocation sites). Real worker-endpoint coverage is checked separately in the full native module suites.
+
+```sh
+make -j4 native-module-build native-fault-build
+build/vm/test_modules value-depth
+build/fault/test_faults value-depth
+make -j4 BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=halt_on_error=1 build/sanitize/vm/test_modules value-depth
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=halt_on_error=1 build/sanitize/fault/test_faults value-depth
+make -j4 native-module-build
+build/vm/test_modules value-depth
+make -j4 BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=halt_on_error=1 build/sanitize/vm/test_modules value-depth
+```
+
+Build logs: /tmp/panack-terminal-equality-build.log and /tmp/panack-terminal-equality-sanitize-build.log.
+
+#### Isolated baseline differential
+
+The baseline is the unchanged value.c implementation, compiled twice and linked with current other VM objects and the new tests. This is not a clean full baseline build. Main build outputs and tracked sources were not replaced. Captured link scripts each contained exactly one command and were inspected before execution. Both baseline checks exited 0, printing `native value-depth contracts: ok` and `value-depth allocation failures: ok`. Exact allocation assertions for 31/32/33/64/65 levels, mismatches and injected failures passed unchanged against baseline.
+
+```sh
+git show 76a23978b275c3c49635f55c7c50727509bc642f:src/vm/value.c > /tmp/panack-terminal-equality-baseline-value.c
+cc -O2 -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -c /tmp/panack-terminal-equality-baseline-value.c -o /tmp/panack-terminal-equality-baseline-value.o
+cc -O2 -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h -c /tmp/panack-terminal-equality-baseline-value.c -o /tmp/panack-terminal-equality-baseline-fault-value.o
+make -n -W tests/unit/vm/value_depth.c native-module-build | sed 's|build/vm/value.o|/tmp/panack-terminal-equality-baseline-value.o|g; s|build/vm/test_modules|/tmp/panack-terminal-equality-baseline-modules|g' > /tmp/panack-terminal-equality-baseline-module-link.sh
+make -n -W tests/unit/vm/native_faults.c native-fault-build | sed 's|build/fault/value.o|/tmp/panack-terminal-equality-baseline-fault-value.o|g; s|build/fault/test_faults|/tmp/panack-terminal-equality-baseline-faults|g' > /tmp/panack-terminal-equality-baseline-fault-link.sh
+sh /tmp/panack-terminal-equality-baseline-module-link.sh
+sh /tmp/panack-terminal-equality-baseline-fault-link.sh
+/tmp/panack-terminal-equality-baseline-modules value-depth
+/tmp/panack-terminal-equality-baseline-faults value-depth
+```
+
+Link log: /tmp/panack-terminal-equality-baseline-link.log.
+
+### Captured exact link commands
+
+```sh
+sh tests/profile_command.sh "native-build//tmp/panack-terminal-equality-baseline-modules" cc -I/opt/homebrew/opt/openssl@3/include  -pthread -O2 -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm  tests/unit/vm/native_modules.c tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o /tmp/panack-terminal-equality-baseline-value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-terminal-equality-baseline-modules -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+sh tests/profile_command.sh "native-build//tmp/panack-terminal-equality-baseline-faults" cc -I/opt/homebrew/opt/openssl@3/include  -pthread -O2 -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h  tests/unit/vm/native_faults.c tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c build/fault/bigint.o build/fault/buffer.o build/fault/builtins.o build/fault/builtins_collections.o build/fault/builtins_http_state.o build/fault/builtins_numeric.o build/fault/builtins_text.o build/fault/builtins_vm.o build/fault/console_read.o build/fault/console_write.o build/fault/coverage.o build/fault/coverage_session.o build/fault/decode.o build/fault/digest.o build/fault/execute.o build/fault/filesystem_stage.o build/fault/gzip_stream.o build/fault/host.o build/fault/host_capabilities.o build/fault/host_types.o build/fault/http_runtime.o build/fault/http_state.o build/fault/http_transport.o build/fault/numeric.o build/fault/process_async.o build/fault/program.o build/fault/render.o build/fault/root_read.o build/fault/schema.o build/fault/snapshot.o build/fault/state.o build/fault/tasks.o build/fault/tcp.o build/fault/tcp_server.o build/fault/typed_native.o build/fault/utf8.o /tmp/panack-terminal-equality-baseline-fault-value.o build/fault/verify.o build/fault/worker_group.o build/fault/worker_queue.o build/fault/worker_service.o build/fault/worker_wait.o build/fault/injection.o -o /tmp/panack-terminal-equality-baseline-faults -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+#### Assembly evidence
+
+Initial ordinary static helper split and subsequent standard inline classifier both retained eager 0x490 public stack reservation. Evidence: /tmp/panack-terminal-equality-initial-assembly.txt and /tmp/panack-terminal-equality-inline-assembly.txt. A narrowly guarded GCC/Clang noinline annotation on the private walker enforces the intended boundary, with a plain-C fallback. Unsupported compilers remain correct without a deferral guarantee.
+
+```sh
+make -j4 build/vm/value.o
+otool -tvV build/vm/value.o | sed -n '/^_value_equal:/,/^_copy_text:/p' > /tmp/panack-terminal-equality-final-assembly.txt
+otool -tvV build/vm/test_modules | sed -n '/^_value_equal:/,/^_copy_text:/p' > /tmp/panack-terminal-equality-linked-assembly.txt
+```
+
+Final object and linked test binary agree: endpoint rejection occurs before stack reservation; public entry reserves 0x30 and calls equality_pair (0x30), and only an equal nonempty structural root calls equality_walk (0x40+0x430=0x470). This demonstrates terminal traversal-frame deferral, not lower overall structural stack use or measured performance. Public, walker and classifier frames may coexist for structural comparisons. No benchmark was run.
+
+#### SHA-256 provenance
+
+Captured after passing checks, before broader native checks. Includes all linked other objects and directly compiled test sources.
+
+```
+b5a4431af512051b9514993f395f4e6377df9f8955f6e613abb05f346d872b26  src/vm/value.c
+b6927661a9684a8897aad081d719af80d497036d106c89449654bd17cf580a7e  /tmp/panack-terminal-equality-baseline-value.c
+b7cc0b3b1c3cceec727692c715b604b34729e8949b5b54b7e908e0cdc60f06b5  /tmp/panack-terminal-equality-baseline-value.o
+051c5f4780728ba6ca78e2d911053e0c5fb67d4f87c77a3f462cfcecdc1b8240  /tmp/panack-terminal-equality-baseline-fault-value.o
+5bdf845f1e7ed5371a2fed641565307a1900908d2e4a499d49aa15b4aaa40ad3  /tmp/panack-terminal-equality-baseline-modules
+edec340d1d53cb559eeeac5613e6d4c0d1df165854113c2d44e5692461b4205d  /tmp/panack-terminal-equality-baseline-faults
+9f13c40f4c2a8007eed6d12bd4f246fb55d5b6c8e2c7ceb55ddbfe5262c3db6e  build/vm/test_modules
+931d982fef3d14fffe4e1a1b4515ffd5d550bcdd4d1a03ad92832aa2ded03239  build/fault/test_faults
+5df25a9fe943ab5c9392f07f5051d48e01254fd135d4b6590c8dbc9b9baebb73  build/sanitize/vm/test_modules
+7491629b3bd5c4abcbf2cc26d9ea1ac4cb3e952b93862997bfcf4d5b38e48492  build/sanitize/fault/test_faults
+051ded2463633838187cdb17005c3dea878714962065e42ae790f825cc2ad884  /tmp/panack-terminal-equality-initial-assembly.txt
+051ded2463633838187cdb17005c3dea878714962065e42ae790f825cc2ad884  /tmp/panack-terminal-equality-inline-assembly.txt
+8450704702e6497f373a413562400d5770007c28f4664e26d194b48616c6e638  /tmp/panack-terminal-equality-final-assembly.txt
+a031a0dad7b5cf10d51527e00681300dc7d17a4764f1011c70ef2463a77be66c  /tmp/panack-terminal-equality-linked-assembly.txt
+c31914f99e933272f19bb9e02b025d6796856d0f77a2e600127136491dbabfe7  tests/unit/vm/native_modules.c
+4076417027b4c6b3211226cbe2d4b4c17e3a538acc7fb27dbe6ff0b62b0b9fab  tests/unit/vm/schema.c
+44233c3595528dd3cf5ae85c01876e1a5603a7ec827f295e6c5ce81826f254bc  tests/unit/vm/schema_variants.c
+b7d0606ae61964e7f0108a2f5103c29f74e85c1beb85150c7eb07c16c62c7e4c  tests/unit/vm/decimal_format.c
+47861607c45f3baa9d3741dec2632f719b1215a54d70977e29c13853c15b37a4  tests/unit/vm/value_depth.c
+3a854c5386d178661b8ca7a4696c6416d2055c242f1cedab2ebfadf190503fab  tests/unit/vm/resumable.c
+284fce4da29b9e5eda84205c8d2c8a3aceb735eaa08ff557416ceb48a5a6b4d0  tests/unit/vm/coverage.c
+890078abf15b7ee3b5501bdebf24cb0b7683600afa01c94d549bcbf9bb5a83d3  tests/unit/vm/coverage_session.c
+5cf9172cc74152a7d58894b413fef51aa46e05a06cc445f2d2bc2e8ec3f6a8d7  tests/unit/vm/tasks.c
+ce1f81358b164aa8998bb33b9942b7d7c2ce9a970247cc721f16078793e0d986  tests/unit/vm/worker_execution.c
+18e9d093c75bed54088e50f11d1a51796ca2a74d0f5c8682bb9551a2737fc3c0  tests/unit/vm/worker_service.c
+8f63d2ca698b125c009d2cdf529b582ec225a2bda4fa1b35c22e99b1e04efb88  tests/unit/vm/worker_callable.c
+db2ebf7358559b8318a74fec67f7520ada7f586bec99d8963a75cbf457c46ea8  tests/unit/vm/worker_source.c
+7e5dab0f27958c0b1803bf61b39512371870219f4a42fffd05f5c773f6a2482f  tests/unit/vm/async.c
+c8a0001bdb19d586dcc58a44136030f6704d42f22372e88eb17a7ec921a0ba43  tests/unit/vm/tcp.c
+102427a09a55255d8890772c36c1151070fea3e0ae877189c7e73110512bdc60  tests/unit/vm/http.c
+a5ab589b76b9280c7b553fb3a68796f914c7a0e444fdc41f778b2b3c96a90e17  tests/unit/vm/http_state.c
+1791f8f628141442aef8adeed639250595663a2470751c95cdc23c804d24d166  tests/unit/vm/root_read.c
+a4dc00c53bb4f43b2309b3600dd2af2680e4080384547f1072ace5a83185c5a1  tests/unit/vm/console_read.c
+a5f6936fae6fbd3fbe7b5576b35d22c3076015e149d335b15dfb4d7ec34b56d8  tests/unit/vm/console_write.c
+f17ecbecef2b34573675bfafbff6c4be7386b1b5adcec8bb72696d322c9524a3  tests/unit/vm/process_async.c
+a3e2fe118111b1f22d8620bd567adeaaccd8527e980ecba69438af0d6a72d1d3  tests/unit/vm/tcp_server.c
+455fbc7982f2e04c8d093da14ecea69c386d559880c26dbb68b94f8c37c817d3  tests/unit/vm/state.c
+9f705aee3ec90d8a3e7d2c3312383144545defa4102d54d69dd5a1beaa638bdb  build/vm/bigint.o
+5d1d31817c0fc8015ecfa061615d46493f935029251edf4be5a0ac351dc13c93  build/vm/buffer.o
+b46f03de1f3323a0578f0aa01a33bc8cb71b8c4a44614b2c869fb1e8676fc2ce  build/vm/builtins.o
+4c8369fd0c000d3fe28b69481843ff7649f4853dc7946f3f4292d26a06ad51e6  build/vm/builtins_collections.o
+b8675cbb65a6d5759d7c52538e899ba62090d236b0c8cd1e8487e467316f90b4  build/vm/builtins_http_state.o
+d6ccc6c12c2a499224a59d9db398457336901991dd04f3d76703d4c43a0a3362  build/vm/builtins_numeric.o
+a5bd110f18cf006c22ce1dcc04cc0daddafac3bf751e523e8b646a308dcad555  build/vm/builtins_text.o
+8b7ef94d540965e39a0289c563930f054301848a7da0fc05132d2f8c801975e2  build/vm/builtins_vm.o
+565fa3d21759fde8c7f62ae9d0787f6112fb0be07b09e2e12801f2262fd75946  build/vm/console_read.o
+5a8fe39715d2987ec0947e44c898dcfe7eb06af6bf17c9866bfdfe25d41c3a67  build/vm/console_write.o
+862610fa59394029466c1ce38c56a6510bde82f8fc576edffb40e9161cb648a6  build/vm/coverage.o
+0dc9da621ecebd1340b23dc73cf63bb38c435daba4ddeadb89e484e3066f0c0f  build/vm/coverage_session.o
+ff3311f1ed6d4e18aac1c098a74134936a66cff68380376b32ba3a4a6ceba424  build/vm/decode.o
+e78f2d51d3c45f21778b4653c75cefa83f2ad69ad7f509a7fbbf41055ae23f7f  build/vm/digest.o
+8cd53dd98bd205a3ac5b8f12a7e0880f041a82a289dbb417596f46e792b0f030  build/vm/execute.o
+b590181be57a26d6c4c8757b820ee07c4a314f9e4411378fd9a6fbfff8bd6978  build/vm/filesystem_stage.o
+7ac42f6c50430f69a41ff3d22aa23baf54777ef7fa7e79d010618610d972ec4b  build/vm/gzip_stream.o
+dab116c177587488317eb99d76f6f503b582dba1f44f46c9ee396e161a94ba88  build/vm/host.o
+ec0c5bddcf9697df43064838b81818f86b860bf7793fe7b6870d60d2bb90d41e  build/vm/host_capabilities.o
+e5f5aa0f0f8e90ba6c73fdb74609889d476f941993d1205e3d4873adca2ae54c  build/vm/host_types.o
+93b6ff4553889ca89d8d6855c6ce9e9a3e459420bd3209cda775f283c8f63096  build/vm/http_runtime.o
+4ca122cbfb898a514a3c86572eba4d861135852b5ff938ecf4fc6e61bdcf839a  build/vm/http_state.o
+8f6048d0b022a0516303f50aead3044ae363db6b1ce34ade001bd8310dd97287  build/vm/http_transport.o
+d017ad425231efb143fe638576f68ea3f3fcc1fb3c3478144c19abe1061bed24  build/vm/numeric.o
+f2e17f4508edb560581f4bf33977622fe53d6e32206364adf2d1beebd342e0ef  build/vm/process_async.o
+b5dc3f39b653cf18d220ada4e78f3512f497b73c5d2a57a11202b0d18125497a  build/vm/program.o
+325448e46dddd5d6d3ce32604202627a5ebadf03c841c1bd5d42ca64122b51fd  build/vm/render.o
+30dbb9814899aa4995c7458c4c911bf53524c6b1a0547cfdf15c740d3a61cf14  build/vm/root_read.o
+a363b7f83353d1ad5cc2cd44445a45ab0c0aba17bc1e473bbbc5865166600713  build/vm/schema.o
+ee48d0409bc9d493f05ae8a79d864071f51bdf872e074e85c9e68df1d3a8be8a  build/vm/snapshot.o
+fa7c3d8b2130b28d803829012cdde50b8c3b6a19c24f04ac385e225b0f7eae12  build/vm/state.o
+05546c7e58b58905e4a4555b68af61b2068754f5396a4618ec20b4ff6e5b7bab  build/vm/tasks.o
+14c525231628ba9be83f9f8c7ccf702d672041641415d62f5f741c9e8650754c  build/vm/tcp.o
+86416bae5fda7b9825111923e6965be3c94cd71115ead9aba28e8dfb85d05142  build/vm/tcp_server.o
+78e033a8be51de608cece96308220ad7dedd549f449138a12fcfdac47b3f7dba  build/vm/typed_native.o
+f7c7cfb3154c098a6a304a44f1c0fcf55974dcc04935dc15a120448dec4985d6  build/vm/utf8.o
+2d80b63b95d4ed109597f613304ee136b4dfd40a53d98cfb4fa8d5c020943d82  build/vm/verify.o
+7dd9dbfb247050c97118d61252f022606e5ff9457c6ee0fb1c6beb2ddddf26a3  build/vm/worker_group.o
+ca64852eac7b740e9e083b5eae9be0d2e02f4211b9ecb1c7652150c3e569d0cd  build/vm/worker_queue.o
+9ea6dcdcd2d87895a39539284da5e2b7da19c1b8c475df1e52f9689da53e002f  build/vm/worker_service.o
+96c41cc7008cb8210b5d0f71a3be6ce2c47e97b34a2f6f069fd177adf5d4615b  build/vm/worker_wait.o
+54c63927596e87067294cf32067738bdaf568b875c090401d1e5b40278ee17a9  tests/unit/vm/native_faults.c
+aa4598104c166ae7b3890112300ce59dcc92229af805d9c60abd347d69a457b9  tests/unit/vm/root_read_faults.c
+f4032d2ae0c634a84ea60d478d40bc9a0c93cc30e41070cd60e94f6eedde6aab  tests/unit/vm/console_read_faults.c
+4e26651b51c084a6b965cc9105891001952c237633045dc6499e4733d7141dd5  tests/unit/vm/console_write_faults.c
+b9135f521c2255e4e072dc157659b2b4ac66d14a60fc459484ecf4ad086c5a4d  build/fault/bigint.o
+f137587cab089745883494e923d33a6049f0e0293751f0a4b77b688e0878c6e5  build/fault/buffer.o
+6e13ababc6b4d5a51ac8c611752329348029bda43f1fd370b238eca4672a8d40  build/fault/builtins.o
+fa2faae2b049dfefc39071143bf565b9a46f579452a40168ba6c2f388ffdf5a0  build/fault/builtins_collections.o
+2c0fa0f5c09cec23ef1c617a38b9b5d898abfa047d95a49d4ec44d63e187e410  build/fault/builtins_http_state.o
+689690d54f6dde4f969dc90573e7d6dbbf41fc2de6bd1dc0f0f29729386cc830  build/fault/builtins_numeric.o
+d8abe57a502bbbdb3ade494c6ea5193e4664e0a79d3a906f5d37ebf917d0298b  build/fault/builtins_text.o
+1feeaa21a2499ce7ebbb7ca0fae1fe25e9ed29ae0fd3ab918c0f958e0d59858d  build/fault/builtins_vm.o
+6644beb1f5a3ca765a6b89dc0a7da81898eb3fbc56a007aaad5e3210b95307b4  build/fault/console_read.o
+979435b5f4b97feb9cc89317c38aee7563f7cf191cfc80158e95151183cba277  build/fault/console_write.o
+2fdac10ffc21f09013787266fdccad0745e3f7b4f82ed7f79db24a96082d0ea5  build/fault/coverage.o
+7be3d2468fe5b76cfe4570a039c465294a1e63f02d1de31dbd9eed1337233b59  build/fault/coverage_session.o
+2fdcf3f0594dea5febe4f0685a2d8405405bcd11008a9a39116396635491b2a3  build/fault/decode.o
+13220fbd98150330a169591eba7e7a6f407186a2f01f3b23c63edff9d568faa9  build/fault/digest.o
+b7b31fc43e2d68c284cefb6aa2488b07a4c1dc78abf94312fce1ceb9b9c9d93b  build/fault/execute.o
+7ba5651388d7f58f56a1a83ad2ce9d9251dd056a6f108f452dabf65e7ec07b1a  build/fault/filesystem_stage.o
+90b7bc399fd7d8991eef194184ea29d0630935e5dd34f6446e9771a968e2a574  build/fault/gzip_stream.o
+5435f3992b5a8ab2fcf5d91330bb0ba20aea1b33ad3a0c27a8a9a9b4e0e2ee83  build/fault/host.o
+6628cca96b62058b2238ea73229c029f147248fb7db0ecfe6b6ffd53ada0ce78  build/fault/host_capabilities.o
+551e7c811859f152d940ce0795c7967000ee7b1212a539540b305b2871c43a4e  build/fault/host_types.o
+5d53df149d96ebfa9143c99c62b993004d5d7aef51f8f8157f59d025bea48e51  build/fault/http_runtime.o
+909e879255673c9ffdaf760511ed2d6e1dc1a6aa824021ed0a9d4ef04c0e168b  build/fault/http_state.o
+e606f49b5cf46af232c4f885d9fddd8503bbdff1447dcffb9bf99fb8c62f8299  build/fault/http_transport.o
+d017ad425231efb143fe638576f68ea3f3fcc1fb3c3478144c19abe1061bed24  build/fault/numeric.o
+e21cb90012b3d75ae8fcb21c09fe544106d6cc65c879f52a6905d89e7f6c503a  build/fault/process_async.o
+afb5e07be5362500064c14a383f69f1dc98e8b775b2d4c9e243fb849542b4b35  build/fault/program.o
+7e70dff7212f5b7ed890a0c34252212e32ca0578939687095bdf2e42cd9ea8e5  build/fault/render.o
+31a1f0791821011938711d2b5bd49828474b9a7271fbc9d1b002d8cd2a5163ff  build/fault/root_read.o
+d32d589e468fbe0d638b472af3a350399f929252f777007f2865ca5251d23961  build/fault/schema.o
+b6ad3fb0cb458b3aea5178fc5c7e5fd5fd65ab9effc332bab326005eeb5a1416  build/fault/snapshot.o
+fa7c3d8b2130b28d803829012cdde50b8c3b6a19c24f04ac385e225b0f7eae12  build/fault/state.o
+1dee35cffb857198409987cebf4fbfaaef112c9c3e2b7c3f24895d267d4667ca  build/fault/tasks.o
+d734d3de5c4477af7341168487b9b1abb589d0acad2e2c6a31c0ed3c3ad9ce36  build/fault/tcp.o
+30301cb067a347e1c894784ffff7160e24aa47a86fef3fa294592840889dd99a  build/fault/tcp_server.o
+6c772c702a274560ed459bcf9edd83eb46901a65ad8eba0480c5beee2094645d  build/fault/typed_native.o
+f7c7cfb3154c098a6a304a44f1c0fcf55974dcc04935dc15a120448dec4985d6  build/fault/utf8.o
+f1a903b1ca67943b370abb83320a2f76c436b7d2b933b4e336df254b469623aa  build/fault/verify.o
+09d067a1a0828efe9f8b3269d7e3f6eff0ef88e78e443b69f20dc8e513dec5d0  build/fault/worker_group.o
+3aa6d1f98d487c98bc43271b4981323ef7fc55a90ac8825843a9571d7189a4c0  build/fault/worker_queue.o
+1ae5babc185114a83c5b8596eb573ef7084ad6986fe98cc8a90964aa9f146d5a  build/fault/worker_service.o
+efb91f4f951ef27467a705f2be7cdf1ace2a9949c723edeb29323e32712d7094  build/fault/worker_wait.o
+8ddd5186419b5a12bfa16db6bd7f46552bcb707005d36141f10bfd26c8dbe72d  build/fault/injection.o
+```
+
+
+### Exact timing runner and complete observations
+
+Run from the core checkout with pinned binaries/artifacts present. The output
+directory must not exist. Local raw timing logs and report.json remain under
+/tmp/panack-terminal-equality-pairs. Runner SHA-256:
+`44bb34419da5469af04e0cf537f252ec7547ca4555886dce400b22acfd34cdc3`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-terminal-equality-pairs';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/direct-call-index-vm'),after=path.resolve('build/performance-remediation/terminal-equality-vm');
+assert.equal(hash(before),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');
+assert.equal(hash(after),"b8bb6bbf3ed95d458cd700c3e330ffc57dc7965acdcdd1b46564659491186a46");
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=0;round<=4;round++)for(const workload of ['retention','arrays','compiler'])for(const variant of (round%2?['before9','after9','before10','after10']:['after10','before10','after9','before9'])){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,warmup:round===0,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+```jsonl
+{"id":"0-after10-retention","warmup":true,"round":0,"variant":"after10","workload":"retention","wall":2.32,"user":1.96,"sys":0.01,"rss":65732608,"instructions":54402499895,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"0-before10-retention","warmup":true,"round":0,"variant":"before10","workload":"retention","wall":1.96,"user":1.95,"sys":0,"rss":65699840,"instructions":54786619664,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"0-after9-retention","warmup":true,"round":0,"variant":"after9","workload":"retention","wall":1.64,"user":1.62,"sys":0,"rss":65634304,"instructions":42641899295,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"0-before9-retention","warmup":true,"round":0,"variant":"before9","workload":"retention","wall":1.63,"user":1.61,"sys":0,"rss":65650688,"instructions":42849521292,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"0-after10-arrays","warmup":true,"round":0,"variant":"after10","workload":"arrays","wall":0.81,"user":0.81,"sys":0,"rss":27213824,"instructions":23862075771,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"0-before10-arrays","warmup":true,"round":0,"variant":"before10","workload":"arrays","wall":0.83,"user":0.82,"sys":0,"rss":27181056,"instructions":23862358867,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"0-after9-arrays","warmup":true,"round":0,"variant":"after9","workload":"arrays","wall":0.63,"user":0.62,"sys":0,"rss":27344896,"instructions":19274728318,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"0-before9-arrays","warmup":true,"round":0,"variant":"before9","workload":"arrays","wall":0.65,"user":0.64,"sys":0,"rss":27164672,"instructions":19273953694,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"0-after10-compiler","warmup":true,"round":0,"variant":"after10","workload":"compiler","wall":22.49,"user":22.3,"sys":0.09,"rss":554631168,"instructions":519366765727,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"0-before10-compiler","warmup":true,"round":0,"variant":"before10","workload":"compiler","wall":21.58,"user":21.42,"sys":0.08,"rss":553730048,"instructions":512871949854,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"0-after9-compiler","warmup":true,"round":0,"variant":"after9","workload":"compiler","wall":19.59,"user":19.44,"sys":0.09,"rss":554090496,"instructions":452328572543,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"0-before9-compiler","warmup":true,"round":0,"variant":"before9","workload":"compiler","wall":18.79,"user":18.63,"sys":0.11,"rss":555401216,"instructions":445948064145,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before9-retention","warmup":false,"round":1,"variant":"before9","workload":"retention","wall":1.68,"user":1.67,"sys":0.01,"rss":65617920,"instructions":42643842732,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-after9-retention","warmup":false,"round":1,"variant":"after9","workload":"retention","wall":1.74,"user":1.72,"sys":0,"rss":65601536,"instructions":42646548145,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-before10-retention","warmup":false,"round":1,"variant":"before10","workload":"retention","wall":1.98,"user":1.97,"sys":0,"rss":65650688,"instructions":54383887451,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"1-after10-retention","warmup":false,"round":1,"variant":"after10","workload":"retention","wall":2.03,"user":2.02,"sys":0,"rss":65650688,"instructions":54396895238,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"1-before9-arrays","warmup":false,"round":1,"variant":"before9","workload":"arrays","wall":0.65,"user":0.64,"sys":0,"rss":27164672,"instructions":19274130480,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-after9-arrays","warmup":false,"round":1,"variant":"after9","workload":"arrays","wall":0.7,"user":0.7,"sys":0,"rss":27197440,"instructions":19273442940,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-before10-arrays","warmup":false,"round":1,"variant":"before10","workload":"arrays","wall":0.81,"user":0.8,"sys":0,"rss":27148288,"instructions":23861036275,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"1-after10-arrays","warmup":false,"round":1,"variant":"after10","workload":"arrays","wall":0.83,"user":0.82,"sys":0,"rss":27279360,"instructions":23870580793,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"1-before9-compiler","warmup":false,"round":1,"variant":"before9","workload":"compiler","wall":18.91,"user":18.74,"sys":0.09,"rss":553779200,"instructions":445858001301,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-after9-compiler","warmup":false,"round":1,"variant":"after9","workload":"compiler","wall":20.34,"user":20.21,"sys":0.09,"rss":555008000,"instructions":452158015395,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before10-compiler","warmup":false,"round":1,"variant":"before10","workload":"compiler","wall":21.91,"user":21.79,"sys":0.08,"rss":552615936,"instructions":512873843522,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"1-after10-compiler","warmup":false,"round":1,"variant":"after10","workload":"compiler","wall":23.1,"user":22.98,"sys":0.08,"rss":553123840,"instructions":519939025260,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-after10-retention","warmup":false,"round":2,"variant":"after10","workload":"retention","wall":2,"user":1.99,"sys":0,"rss":65650688,"instructions":54401164078,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"2-before10-retention","warmup":false,"round":2,"variant":"before10","workload":"retention","wall":2.1,"user":2.09,"sys":0,"rss":65667072,"instructions":54766600202,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"2-after9-retention","warmup":false,"round":2,"variant":"after9","workload":"retention","wall":1.69,"user":1.67,"sys":0.01,"rss":65617920,"instructions":42464721333,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-before9-retention","warmup":false,"round":2,"variant":"before9","workload":"retention","wall":1.7,"user":1.68,"sys":0.01,"rss":65699840,"instructions":42452168317,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-after10-arrays","warmup":false,"round":2,"variant":"after10","workload":"arrays","wall":0.88,"user":0.88,"sys":0,"rss":27328512,"instructions":23871132238,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"2-before10-arrays","warmup":false,"round":2,"variant":"before10","workload":"arrays","wall":0.86,"user":0.85,"sys":0,"rss":27279360,"instructions":23876214261,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"2-after9-arrays","warmup":false,"round":2,"variant":"after9","workload":"arrays","wall":0.68,"user":0.67,"sys":0,"rss":31506432,"instructions":19296060444,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-before9-arrays","warmup":false,"round":2,"variant":"before9","workload":"arrays","wall":0.67,"user":0.66,"sys":0,"rss":27164672,"instructions":19273235447,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-after10-compiler","warmup":false,"round":2,"variant":"after10","workload":"compiler","wall":23.47,"user":23.3,"sys":0.12,"rss":550993920,"instructions":519382029608,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-before10-compiler","warmup":false,"round":2,"variant":"before10","workload":"compiler","wall":22.17,"user":22,"sys":0.12,"rss":552927232,"instructions":513270604751,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-after9-compiler","warmup":false,"round":2,"variant":"after9","workload":"compiler","wall":20.66,"user":20.48,"sys":0.14,"rss":554762240,"instructions":452177907349,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-before9-compiler","warmup":false,"round":2,"variant":"before9","workload":"compiler","wall":18.86,"user":18.67,"sys":0.11,"rss":552992768,"instructions":445949093395,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before9-retention","warmup":false,"round":3,"variant":"before9","workload":"retention","wall":1.66,"user":1.64,"sys":0.01,"rss":65634304,"instructions":42637070559,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-after9-retention","warmup":false,"round":3,"variant":"after9","workload":"retention","wall":1.75,"user":1.73,"sys":0.01,"rss":65634304,"instructions":42650431663,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-before10-retention","warmup":false,"round":3,"variant":"before10","workload":"retention","wall":2.06,"user":2.04,"sys":0.01,"rss":65683456,"instructions":54767465346,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"3-after10-retention","warmup":false,"round":3,"variant":"after10","workload":"retention","wall":2.01,"user":2,"sys":0.01,"rss":65683456,"instructions":54579374692,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"3-before9-arrays","warmup":false,"round":3,"variant":"before9","workload":"arrays","wall":0.69,"user":0.68,"sys":0,"rss":27099136,"instructions":19288728575,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-after9-arrays","warmup":false,"round":3,"variant":"after9","workload":"arrays","wall":0.67,"user":0.66,"sys":0,"rss":27295744,"instructions":19274624193,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-before10-arrays","warmup":false,"round":3,"variant":"before10","workload":"arrays","wall":0.86,"user":0.85,"sys":0,"rss":28753920,"instructions":23884993837,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"3-after10-arrays","warmup":false,"round":3,"variant":"after10","workload":"arrays","wall":0.82,"user":0.81,"sys":0,"rss":27328512,"instructions":23861878885,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"3-before9-compiler","warmup":false,"round":3,"variant":"before9","workload":"compiler","wall":18.97,"user":18.81,"sys":0.11,"rss":554221568,"instructions":445878990899,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-after9-compiler","warmup":false,"round":3,"variant":"after9","workload":"compiler","wall":20.26,"user":20.1,"sys":0.12,"rss":554975232,"instructions":452193873937,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before10-compiler","warmup":false,"round":3,"variant":"before10","workload":"compiler","wall":22.08,"user":21.91,"sys":0.11,"rss":544948224,"instructions":512835659289,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"3-after10-compiler","warmup":false,"round":3,"variant":"after10","workload":"compiler","wall":23.39,"user":23.22,"sys":0.12,"rss":550879232,"instructions":519442537715,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-after10-retention","warmup":false,"round":4,"variant":"after10","workload":"retention","wall":2.05,"user":2.03,"sys":0.01,"rss":65601536,"instructions":54409851437,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"4-before10-retention","warmup":false,"round":4,"variant":"before10","workload":"retention","wall":2.03,"user":2.01,"sys":0.01,"rss":65732608,"instructions":54615664303,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"4-after9-retention","warmup":false,"round":4,"variant":"after9","workload":"retention","wall":1.69,"user":1.67,"sys":0.01,"rss":65617920,"instructions":42480717478,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-before9-retention","warmup":false,"round":4,"variant":"before9","workload":"retention","wall":1.67,"user":1.65,"sys":0.01,"rss":65634304,"instructions":42684443593,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-after10-arrays","warmup":false,"round":4,"variant":"after10","workload":"arrays","wall":0.81,"user":0.8,"sys":0,"rss":27295744,"instructions":23877206261,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"4-before10-arrays","warmup":false,"round":4,"variant":"before10","workload":"arrays","wall":0.86,"user":0.84,"sys":0,"rss":28753920,"instructions":23860640715,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"4-after9-arrays","warmup":false,"round":4,"variant":"after9","workload":"arrays","wall":0.67,"user":0.67,"sys":0,"rss":27181056,"instructions":19274068764,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-before9-arrays","warmup":false,"round":4,"variant":"before9","workload":"arrays","wall":0.68,"user":0.67,"sys":0,"rss":27181056,"instructions":19274681120,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-after10-compiler","warmup":false,"round":4,"variant":"after10","workload":"compiler","wall":23.63,"user":23.35,"sys":0.15,"rss":550830080,"instructions":519486202514,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-before10-compiler","warmup":false,"round":4,"variant":"before10","workload":"compiler","wall":22.3,"user":22.1,"sys":0.11,"rss":544079872,"instructions":512914777130,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-after9-compiler","warmup":false,"round":4,"variant":"after9","workload":"compiler","wall":20.5,"user":20.34,"sys":0.12,"rss":554909696,"instructions":453397953852,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-before9-compiler","warmup":false,"round":4,"variant":"before9","workload":"compiler","wall":18.99,"user":18.84,"sys":0.12,"rss":554237952,"instructions":445872668527,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+```
+
+
+### Second variant: inlined classifier
+
+The second variant adds a guarded always_inline annotation to the private
+classifier, retaining the guarded noinline walker. This removes the classifier
+calls observed in both first-variant paths; it is a distinct implementation,
+not a repeat of the same benchmark. Duplication of comparison code can itself
+affect instruction-cache and branch layout, so no speedup is inferred from
+assembly alone. The plain-C fallback preserves semantics without promising
+either code-generation boundary. Source SHA-256:
+`bbb505bb9b32cf13ac3e1008bed76a0e5d56fe2c8fe01b42c11ebe0e98460b7b`.
+
+Final VM assembly has no equality_pair symbol/calls. Its public entry reserves
+0x40 (64 bytes) before endpoint checks; endpoint checks still precede identity
+and kind comparisons. The private walker reserves 0x60+0x420=0x480 bytes.
+The large frame remains deferred, but this is not a reduction in structural
+maximum stack use. Exact inspection command:
+
+```sh
+otool -tvV build/performance-remediation/terminal-equality-inline-vm | sed -n '/^_value_equal:/,/^_copy_text:/p' > /tmp/panack-terminal-equality-v2-linked-vm.asm
+```
+
+Focused normal/ASan value-depth module and fault suites and full native module
+suites passed again. Tests are unchanged from the first variant. Broader checks
+remained gated on performance and were not run for this rejected variant.
+
+Before VM SHA-256: `1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d`. Candidate VM SHA-256:
+`b445052c79d8af5b4f8b98c4b7e5ed565b7ba83ddcf183ba52f4c0764842ae68`. The same fixed 12-warm-up/48-measurement protocol
+and unchanged saved workloads apply; this is a separate series, not pooled
+with the first variant.
+
+| Workload | VM | Wall median (range), s | User median, s | RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| retention | before9 | 1.670 (1.65–1.71) | 1.655 | 62.58 | 42650386117 |
+| retention | after9 | 1.720 (1.66–1.75) | 1.690 | 62.59 | 42470117319 |
+| retention | before10 | 2.050 (2.04–2.09) | 2.030 | 62.66 | 54619191910.5 |
+| retention | after10 | 2.015 (2.00–2.06) | 1.995 | 62.66 | 54420043518 |
+| arrays | before9 | 0.700 (0.69–0.71) | 0.685 | 26.69 | 19283579700.5 |
+| arrays | after9 | 0.685 (0.66–0.69) | 0.680 | 25.91 | 19281645870.5 |
+| arrays | before10 | 0.840 (0.82–0.88) | 0.830 | 26.02 | 23878905227.5 |
+| arrays | after10 | 0.855 (0.82–0.89) | 0.845 | 26.09 | 23860736155.5 |
+| compiler | before9 | 19.075 (18.78–19.30) | 18.860 | 528.91 | 445953017284 |
+| compiler | after9 | 20.170 (19.42–20.53) | 19.995 | 526.33 | 443966517842 |
+| compiler | before10 | 22.120 (21.97–24.20) | 21.925 | 525.31 | 513080609908.5 |
+| compiler | after10 | 23.125 (22.52–23.34) | 22.785 | 520.61 | 511175734703 |
+
+Changes are ratios of medians. Positive means more time or instructions.
+
+| Workload | Format | Wall change | User change | Instruction change | Paired wall deltas, s |
+| --- | --- | --- | --- | --- | --- |
+| retention | v9 | 2.99% | 2.11% | -0.42% | +0.04, +0.01, +0.04, +0.06 |
+| retention | v10 | -1.71% | -1.72% | -0.36% | -0.05, -0.04, -0.03, -0.02 |
+| arrays | v9 | -2.14% | -0.73% | -0.01% | -0.03, 0.00, -0.04, -0.01 |
+| arrays | v10 | 1.79% | 1.81% | -0.08% | -0.01, 0.00, +0.07, -0.02 |
+| compiler | v9 | 5.74% | 6.02% | -0.45% | +1.49, +1.45, +1.00, +0.12 |
+| compiler | v10 | 4.54% | 3.92% | -0.37% | +0.42, +1.37, +0.82, -0.91 |
+
+Exact runner, with literal binary/artifact pins:
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-terminal-equality-inline-pairs';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/direct-call-index-vm'),after=path.resolve('build/performance-remediation/terminal-equality-inline-vm');
+assert.equal(hash(before),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');
+assert.equal(hash(after),"b445052c79d8af5b4f8b98c4b7e5ed565b7ba83ddcf183ba52f4c0764842ae68");
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=0;round<=4;round++)for(const workload of ['retention','arrays','compiler'])for(const variant of (round%2?['before9','after9','before10','after10']:['after10','before10','after9','before9'])){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,warmup:round===0,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+Complete observations:
+
+```jsonl
+{"id":"0-after10-retention","warmup":true,"round":0,"variant":"after10","workload":"retention","wall":2.26,"user":1.94,"sys":0.01,"rss":65699840,"instructions":54418709158,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"0-before10-retention","warmup":true,"round":0,"variant":"before10","workload":"retention","wall":2.05,"user":2.02,"sys":0.01,"rss":65765376,"instructions":54810624229,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"0-after9-retention","warmup":true,"round":0,"variant":"after9","workload":"retention","wall":1.67,"user":1.65,"sys":0.01,"rss":65667072,"instructions":42488185518,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"0-before9-retention","warmup":true,"round":0,"variant":"before9","workload":"retention","wall":1.63,"user":1.62,"sys":0,"rss":65667072,"instructions":42552874130,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"0-after10-arrays","warmup":true,"round":0,"variant":"after10","workload":"arrays","wall":0.81,"user":0.8,"sys":0,"rss":28344320,"instructions":23876376184,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"0-before10-arrays","warmup":true,"round":0,"variant":"before10","workload":"arrays","wall":0.87,"user":0.86,"sys":0,"rss":27181056,"instructions":23863688474,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"0-after9-arrays","warmup":true,"round":0,"variant":"after9","workload":"arrays","wall":0.68,"user":0.67,"sys":0,"rss":27164672,"instructions":19288585349,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"0-before9-arrays","warmup":true,"round":0,"variant":"before9","workload":"arrays","wall":0.71,"user":0.7,"sys":0,"rss":33472512,"instructions":19279199811,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"0-after10-compiler","warmup":true,"round":0,"variant":"after10","workload":"compiler","wall":24.68,"user":24.42,"sys":0.14,"rss":545210368,"instructions":511276099474,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"0-before10-compiler","warmup":true,"round":0,"variant":"before10","workload":"compiler","wall":22.58,"user":22.4,"sys":0.1,"rss":552665088,"instructions":513032031795,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"0-after9-compiler","warmup":true,"round":0,"variant":"after9","workload":"compiler","wall":20.24,"user":20.07,"sys":0.08,"rss":553648128,"instructions":443794584674,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"0-before9-compiler","warmup":true,"round":0,"variant":"before9","workload":"compiler","wall":18.66,"user":18.53,"sys":0.09,"rss":555958272,"instructions":445906478293,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before9-retention","warmup":false,"round":1,"variant":"before9","workload":"retention","wall":1.65,"user":1.64,"sys":0.01,"rss":65617920,"instructions":42645585059,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-after9-retention","warmup":false,"round":1,"variant":"after9","workload":"retention","wall":1.69,"user":1.68,"sys":0,"rss":65585152,"instructions":42481472030,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-before10-retention","warmup":false,"round":1,"variant":"before10","workload":"retention","wall":2.05,"user":2.03,"sys":0.01,"rss":65732608,"instructions":54611420742,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"1-after10-retention","warmup":false,"round":1,"variant":"after10","workload":"retention","wall":2,"user":1.98,"sys":0.01,"rss":65634304,"instructions":54417654033,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"1-before9-arrays","warmup":false,"round":1,"variant":"before9","workload":"arrays","wall":0.71,"user":0.69,"sys":0,"rss":28770304,"instructions":19295102214,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-after9-arrays","warmup":false,"round":1,"variant":"after9","workload":"arrays","wall":0.68,"user":0.68,"sys":0,"rss":27164672,"instructions":19290974734,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-before10-arrays","warmup":false,"round":1,"variant":"before10","workload":"arrays","wall":0.88,"user":0.87,"sys":0,"rss":27279360,"instructions":23880535034,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"1-after10-arrays","warmup":false,"round":1,"variant":"after10","workload":"arrays","wall":0.87,"user":0.86,"sys":0,"rss":29917184,"instructions":23868694833,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"1-before9-compiler","warmup":false,"round":1,"variant":"before9","workload":"compiler","wall":18.78,"user":18.64,"sys":0.1,"rss":553795584,"instructions":445929294485,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-after9-compiler","warmup":false,"round":1,"variant":"after9","workload":"compiler","wall":20.27,"user":20.08,"sys":0.11,"rss":553631744,"instructions":443830152203,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before10-compiler","warmup":false,"round":1,"variant":"before10","workload":"compiler","wall":22.1,"user":21.98,"sys":0.09,"rss":552468480,"instructions":512962139102,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"1-after10-compiler","warmup":false,"round":1,"variant":"after10","workload":"compiler","wall":22.52,"user":22.36,"sys":0.08,"rss":545505280,"instructions":511107505487,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-after10-retention","warmup":false,"round":2,"variant":"after10","workload":"retention","wall":2,"user":1.98,"sys":0.01,"rss":65716224,"instructions":54419370635,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"2-before10-retention","warmup":false,"round":2,"variant":"before10","workload":"retention","wall":2.04,"user":2.03,"sys":0.01,"rss":65683456,"instructions":54766992061,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"2-after9-retention","warmup":false,"round":2,"variant":"after9","workload":"retention","wall":1.66,"user":1.65,"sys":0,"rss":65650688,"instructions":42441457073,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-before9-retention","warmup":false,"round":2,"variant":"before9","workload":"retention","wall":1.65,"user":1.64,"sys":0,"rss":65568768,"instructions":42472991863,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-after10-arrays","warmup":false,"round":2,"variant":"after10","workload":"arrays","wall":0.84,"user":0.83,"sys":0,"rss":27328512,"instructions":23861964881,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"2-before10-arrays","warmup":false,"round":2,"variant":"before10","workload":"arrays","wall":0.84,"user":0.83,"sys":0,"rss":27508736,"instructions":23861559148,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"2-after9-arrays","warmup":false,"round":2,"variant":"after9","workload":"arrays","wall":0.69,"user":0.68,"sys":0,"rss":27164672,"instructions":19288491528,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-before9-arrays","warmup":false,"round":2,"variant":"before9","workload":"arrays","wall":0.69,"user":0.68,"sys":0,"rss":27197440,"instructions":19273389490,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-after10-compiler","warmup":false,"round":2,"variant":"after10","workload":"compiler","wall":23.34,"user":23.16,"sys":0.13,"rss":549208064,"instructions":512165910671,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-before10-compiler","warmup":false,"round":2,"variant":"before10","workload":"compiler","wall":21.97,"user":21.76,"sys":0.12,"rss":546521088,"instructions":513098176684,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-after9-compiler","warmup":false,"round":2,"variant":"after9","workload":"compiler","wall":20.53,"user":20.35,"sys":0.14,"rss":555548672,"instructions":444044941138,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-before9-compiler","warmup":false,"round":2,"variant":"before9","workload":"compiler","wall":19.08,"user":18.86,"sys":0.14,"rss":557826048,"instructions":445976740083,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before9-retention","warmup":false,"round":3,"variant":"before9","workload":"retention","wall":1.71,"user":1.68,"sys":0.02,"rss":65617920,"instructions":42655187175,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-after9-retention","warmup":false,"round":3,"variant":"after9","workload":"retention","wall":1.75,"user":1.7,"sys":0.03,"rss":65617920,"instructions":42479547246,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-before10-retention","warmup":false,"round":3,"variant":"before10","workload":"retention","wall":2.09,"user":2.03,"sys":0.04,"rss":65716224,"instructions":54626963079,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"3-after10-retention","warmup":false,"round":3,"variant":"after10","workload":"retention","wall":2.06,"user":2.02,"sys":0.02,"rss":65732608,"instructions":54422928972,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"3-before9-arrays","warmup":false,"round":3,"variant":"before9","workload":"arrays","wall":0.7,"user":0.69,"sys":0,"rss":31408128,"instructions":19285360794,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-after9-arrays","warmup":false,"round":3,"variant":"after9","workload":"arrays","wall":0.66,"user":0.65,"sys":0,"rss":27328512,"instructions":19274593976,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-before10-arrays","warmup":false,"round":3,"variant":"before10","workload":"arrays","wall":0.82,"user":0.81,"sys":0,"rss":27295744,"instructions":23879046421,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"3-after10-arrays","warmup":false,"round":3,"variant":"after10","workload":"arrays","wall":0.89,"user":0.88,"sys":0,"rss":27312128,"instructions":23857484611,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"3-before9-compiler","warmup":false,"round":3,"variant":"before9","workload":"compiler","wall":19.07,"user":18.86,"sys":0.13,"rss":554647552,"instructions":446050253072,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-after9-compiler","warmup":false,"round":3,"variant":"after9","workload":"compiler","wall":20.07,"user":19.91,"sys":0.13,"rss":548421632,"instructions":443888094546,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before10-compiler","warmup":false,"round":3,"variant":"before10","workload":"compiler","wall":22.14,"user":21.87,"sys":0.18,"rss":549191680,"instructions":513063043133,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"3-after10-compiler","warmup":false,"round":3,"variant":"after10","workload":"compiler","wall":22.96,"user":22.65,"sys":0.21,"rss":546291712,"instructions":511111144435,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-after10-retention","warmup":false,"round":4,"variant":"after10","workload":"retention","wall":2.03,"user":2.01,"sys":0.01,"rss":65683456,"instructions":54420716401,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"4-before10-retention","warmup":false,"round":4,"variant":"before10","workload":"retention","wall":2.05,"user":2.03,"sys":0.01,"rss":65699840,"instructions":54583621892,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"4-after9-retention","warmup":false,"round":4,"variant":"after9","workload":"retention","wall":1.75,"user":1.72,"sys":0.02,"rss":65699840,"instructions":42460687392,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-before9-retention","warmup":false,"round":4,"variant":"before9","workload":"retention","wall":1.69,"user":1.67,"sys":0.01,"rss":65634304,"instructions":42842408475,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-after10-arrays","warmup":false,"round":4,"variant":"after10","workload":"arrays","wall":0.82,"user":0.82,"sys":0,"rss":27394048,"instructions":23859507430,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"4-before10-arrays","warmup":false,"round":4,"variant":"before10","workload":"arrays","wall":0.84,"user":0.83,"sys":0,"rss":27279360,"instructions":23878764034,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"4-after9-arrays","warmup":false,"round":4,"variant":"after9","workload":"arrays","wall":0.69,"user":0.68,"sys":0,"rss":27164672,"instructions":19274800213,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-before9-arrays","warmup":false,"round":4,"variant":"before9","workload":"arrays","wall":0.7,"user":0.68,"sys":0.01,"rss":27131904,"instructions":19281798607,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-after10-compiler","warmup":false,"round":4,"variant":"after10","workload":"compiler","wall":23.29,"user":22.92,"sys":0.19,"rss":540196864,"instructions":511240324971,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-before10-compiler","warmup":false,"round":4,"variant":"before10","workload":"compiler","wall":24.2,"user":23.93,"sys":0.16,"rss":554172416,"instructions":513183059907,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-after9-compiler","warmup":false,"round":4,"variant":"after9","workload":"compiler","wall":19.42,"user":19.2,"sys":0.14,"rss":550158336,"instructions":444059771567,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-before9-compiler","warmup":false,"round":4,"variant":"before9","workload":"compiler","wall":19.3,"user":19.13,"sys":0.14,"rss":554565632,"instructions":445928893323,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+```
+
+Reject the second variant too. Ordinary-v9 compiler wall median rises 5.74%,
+with all four pairs slower. Typed compiler median rises 4.54%, with three slower
+pairs and one faster pair; the 24.20-second baseline observation remains in the
+record. Compiler instructions fall 0.45% and 0.37%, which does not offset worse
+elapsed time. Typed trees improve, ordinary trees worsen, and array results are
+mixed. These outcomes do not establish a particular hardware or layout cause.
+
+The focused results below show substantial terminal and shallow-case gains,
+but 65-level structural equality remains slower in every pair. Those narrow
+gains cannot override the compiler regressions. No further variant or selective
+repeat is used to seek retention. Both rejected binaries and all observations
+remain separately identified.
+
+After rejection, src/vm/value.c is restored to 76a23978. Rebuilt panack-vm
+SHA-256 is exactly the retained baseline's
+`1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d`.
+Normal and ASan/UBSan value-depth module/fault suites pass with the retained
+new tests against that restored runtime. These are restored-baseline checks;
+checks described with each variant belong to that candidate. Candidate binaries,
+raw observations and source patches are retained as experiment evidence.
+First-variant source, normal/fault value objects and four test binaries are
+also archived in /tmp/panack-terminal-equality-v1-archive; paths in the hash
+records describe their state at capture, before later rebuilds. Independent
+review verified both implementations, all 200 observations and the disposition.
+
+### Second-variant reproduction patch
+
+This applies to the retained baseline. Neither experiment patch is retained
+as production code.
+
+```diff
+diff --git a/src/vm/value.c b/src/vm/value.c
+index af47ac11..4112b6bf 100644
+--- a/src/vm/value.c
++++ b/src/vm/value.c
+@@ -572,57 +572,76 @@ typedef struct {
+     size_t count, next;
+ } EqualityFrame;
+
+-/* Values are borrowed throughout. State/resources retain identity semantics;
+- * no traversal mutates a value or recursively consumes the native stack. */
+-ValueEquality value_equal(const Value *a, const Value *b)
+-{
+-    if ((a && a->worker_endpoint_contained) || (b && b->worker_endpoint_contained)) {
+-        return VALUE_EQUALITY_ERROR;
++/* Pair classification does not allocate or traverse children. Identity-bearing
++ * values retain their existing semantics, including nested pointer aliases. */
++/* Avoid an out-of-line call for every visited pair. The plain-C fallback
++ * preserves semantics without promising the same call overhead. */
++#if defined(__GNUC__) || defined(__clang__)
++__attribute__((always_inline))
++#endif
++static inline ValueEquality equality_pair(const Value *a, const Value *b, EqualityFrame *children)
++{
++    children->count = 0;
++    children->next = 1;
++    if (a == b) return VALUE_EQUAL;
++    if (a->kind != b->kind) return VALUE_UNEQUAL;
++    ValueEquality result = VALUE_EQUAL;
++    switch (a->kind) {
++    case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
++        result = pn_big_compare(&a->as.integer, &b->as.integer) == 0;
++        break;
++    case V_RAT:
++        result = pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
++                 pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
++        break;
++    case V_DEC:
++        result = decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
++        break;
++    case V_STR: case V_BYTES: case V_PATH:
++        result = a->as.bytes.length == b->as.bytes.length &&
++                 !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
++        break;
++    case V_BOOL:
++        result = a->as.boolean == b->as.boolean;
++        break;
++    case V_UNIT: case V_VOID:
++        break;
++    case V_ARRAY: case V_SET: case V_MAP:
++        result = a->as.sequence.count == b->as.sequence.count;
++        children->count = a->as.sequence.count;
++        children->left = a->as.sequence.items; children->right = b->as.sequence.items;
++        break;
++    case V_RECORD: case V_VARIANT: case V_CLOSURE:
++        result = !strcmp(a->as.named.name, b->as.named.name) && a->as.named.count == b->as.named.count;
++        children->count = a->as.named.count;
++        children->left = a->as.named.values; children->right = b->as.named.values;
++        break;
++    default:
++        result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */
++        break;
+     }
++    return result;
++}
++
++/* Values are borrowed throughout; traversal never recursively consumes the
++ * native stack. Count the root frame to retain the exact growth schedule. */
++/* Keep traversal scratch out of terminal equality. Other compilers remain
++ * correct but may merge this frame into the public entry. */
++#if defined(__GNUC__) || defined(__clang__)
++__attribute__((noinline))
++#endif
++static ValueEquality equality_walk(EqualityFrame root)
++{
+     EqualityFrame inline_frames[32], *frames = inline_frames;
+-    size_t used = 0, capacity = 32;
+-    ValueEquality result = VALUE_EQUAL;
++    size_t used = 1, capacity = 32;
++    frames[0] = root;
++    const Value *a = root.left[0], *b = root.right[0];
++    ValueEquality result;
+     for (;;) {
+-        Value *const *left = NULL, *const *right = NULL;
+-        size_t count = 0;
+-        if (a == b) goto advance;
+-        if (a->kind != b->kind) { result = VALUE_UNEQUAL; break; }
+-        switch (a->kind) {
+-        case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
+-            result = pn_big_compare(&a->as.integer, &b->as.integer) == 0;
+-            break;
+-        case V_RAT:
+-            result = pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
+-                     pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
+-            break;
+-        case V_DEC:
+-            result = decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
+-            break;
+-        case V_STR: case V_BYTES: case V_PATH:
+-            result = a->as.bytes.length == b->as.bytes.length &&
+-                     !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
+-            break;
+-        case V_BOOL:
+-            result = a->as.boolean == b->as.boolean;
+-            break;
+-        case V_UNIT: case V_VOID:
+-            break;
+-        case V_ARRAY: case V_SET: case V_MAP:
+-            result = a->as.sequence.count == b->as.sequence.count;
+-            count = a->as.sequence.count;
+-            left = a->as.sequence.items; right = b->as.sequence.items;
+-            break;
+-        case V_RECORD: case V_VARIANT: case V_CLOSURE:
+-            result = !strcmp(a->as.named.name, b->as.named.name) && a->as.named.count == b->as.named.count;
+-            count = a->as.named.count;
+-            left = a->as.named.values; right = b->as.named.values;
+-            break;
+-        default:
+-            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */
+-            break;
+-        }
++        EqualityFrame child;
++        result = equality_pair(a, b, &child);
+         if (result == VALUE_UNEQUAL) break;
+-        if (count) {
++        if (child.count) {
+             if (used == capacity) {
+                 if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { result = VALUE_EQUALITY_ERROR; break; }
+                 size_t next_capacity = capacity * 2;
+@@ -632,11 +651,10 @@ ValueEquality value_equal(const Value *a, const Value *b)
+                 if (frames != inline_frames) free(frames);
+                 frames = next; capacity = next_capacity;
+             }
+-            frames[used++] = (EqualityFrame){left, right, count, 1};
+-            a = left[0]; b = right[0];
++            frames[used++] = child;
++            a = child.left[0]; b = child.right[0];
+             continue;
+         }
+-advance:
+         while (used && frames[used - 1].next == frames[used - 1].count) used--;
+         if (!used) break;
+         EqualityFrame *frame = &frames[used - 1];
+@@ -646,6 +664,17 @@ advance:
+     return result;
+ }
+
++ValueEquality value_equal(const Value *a, const Value *b)
++{
++    if ((a && a->worker_endpoint_contained) || (b && b->worker_endpoint_contained)) {
++        return VALUE_EQUALITY_ERROR;
++    }
++    EqualityFrame root;
++    ValueEquality result = equality_pair(a, b, &root);
++    if (result == VALUE_UNEQUAL || !root.count) return result;
++    return equality_walk(root);
++}
++
+ char *copy_text(const char *text_value)
+ {
+     size_t n = strlen(text_value);
+```
+
+### Second-variant check provenance
+
+Base revision: 76a23978b275c3c49635f55c7c50727509bc642f, branch feature/typed-worker-transport.
+Working directory: the core checkout.
+
+Variant1 is archived at /tmp/panack-terminal-equality-v1-archive. Its source, objects, tests, runtime/microbenchmark binaries and measurement records were not modified. The second variant differs by five added lines in src/vm/value.c, consisting of a comment and GCC/Clang-guarded always_inline attribute on the existing private static inline equality_pair. The existing guarded noinline walker remains. Plain-C fallback preserves semantics without promising equivalent code generation. Tests are unchanged; this method records pre-measurement checks.
+
+#### Toolchain
+
+```
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+Target: arm64-apple-darwin25.5.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+```
+
+#### Commands and results
+
+Executed sequentially, all exit 0:
+
+```sh
+make -j4 native-module-build native-fault-build > /tmp/panack-terminal-equality-v2-build.log 2>&1
+otool -tvV build/vm/test_modules | sed -n '/^_value_equal:/,/^_copy_text:/p' > /tmp/panack-terminal-equality-v2-linked-assembly.txt
+nm build/vm/value.o > /tmp/panack-terminal-equality-v2-symbols.txt
+build/vm/test_modules value-depth > /tmp/panack-terminal-equality-v2-normal-tests.log 2>&1
+build/fault/test_faults value-depth >> /tmp/panack-terminal-equality-v2-normal-tests.log 2>&1
+make -j4 BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build > /tmp/panack-terminal-equality-v2-sanitize-build.log 2>&1
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=halt_on_error=1 build/sanitize/vm/test_modules value-depth > /tmp/panack-terminal-equality-v2-sanitize-tests.log 2>&1
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=halt_on_error=1 build/sanitize/fault/test_faults value-depth >> /tmp/panack-terminal-equality-v2-sanitize-tests.log 2>&1
+git diff --check
+```
+
+Both normal and sanitizer logs report:
+
+```
+native value-depth contracts: ok
+handler
+handler
+handler
+handler
+handler
+handler
+handler
+typed service allocation failures: 39 checked
+value-depth allocation failures: ok
+```
+
+Sanitizer log:
+
+```
+native value-depth contracts: ok
+handler
+handler
+handler
+handler
+handler
+handler
+handler
+typed service allocation failures: 39 checked
+value-depth allocation failures: ok
+```
+
+No sanitizer diagnostics. Existing tests include terminal/mixed comparisons, endpoint rejection order, deep iterative traversal and exact allocation/failure schedules at31/32/33/64/65. Baseline differential was established for these unchanged tests in /tmp/panack-terminal-equality-baseline-method.md; it was not rerun in this attribute-only iteration.
+
+#### Linked assembly observations
+
+No equality_pair symbol is present in normal value.o and no equality_pair call or symbol appears in the linked equality functions. Both public and walker paths contain classifier code inline.
+
+Public value_equal begins at0x100079f8c, reserves0x40, then checks root endpoint flags before pointer identity and kind. The only equality helper call is to equality_walk at0x10007a0ac, reachable for equal nonempty structural roots. Walker begins0x10007a11c and reserves0x60+0x420=0x480. Terminal comparisons therefore defer the large traversal frame; structural roots may have public and walker frames simultaneously. This is code-generation evidence, not a performance result. At this pre-measurement checkpoint, the full matrix and matching microbenchmark comparison had not yet run.
+
+#### SHA-256 pins
+
+Captured after checks completed and before broader native checks.
+
+```
+bbb505bb9b32cf13ac3e1008bed76a0e5d56fe2c8fe01b42c11ebe0e98460b7b  src/vm/value.c
+47861607c45f3baa9d3741dec2632f719b1215a54d70977e29c13853c15b37a4  tests/unit/vm/value_depth.c
+54c63927596e87067294cf32067738bdaf568b875c090401d1e5b40278ee17a9  tests/unit/vm/native_faults.c
+fd52b566488a3d1ec7c1ad49d91feee56177cc0942a28ca47a8d0c19c4ecdba3  build/vm/value.o
+fd738960a5441bc23db68064b2eb316aa119965325454fe9df30774c4b063fdb  build/fault/value.o
+870fdd44e64ec5d6ce41069f3480308a6f7faaac8a0658230ee79aa436ebc3ef  build/sanitize/vm/value.o
+956e3cda509cbccc534e7168eb4ba5a502df5ea2c3728d717868e0aae34196a6  build/sanitize/fault/value.o
+2de0b6697c6f6e54c111c79b9c0ddf4af99c09fb05671af44f0b7f89f144a2c8  build/vm/test_modules
+d3e6ab0ed1416084e53dbc075b8ac2cc184e172550109fc9b31073c3d318557e  build/fault/test_faults
+ef60c4f5e6a87b67b09fa3ff8c244fd88a65737ecab39cff62960fdf70a101a4  build/sanitize/vm/test_modules
+defcf976bc609ebf7b807e15990c3d1061adbedf3431c24edfa7f1c1280ae345  build/sanitize/fault/test_faults
+66d6a9dbcb00db4a9aaeaef28d861f309ac8c8f9a24c735d45ada1f5ec7842b8  /tmp/panack-terminal-equality-v2-linked-assembly.txt
+f54b93ac08c16a3a9fb43d801389369818030b6dce65c75dfe4f9e26dc9d3137  /tmp/panack-terminal-equality-v2-symbols.txt
+b5a4431af512051b9514993f395f4e6377df9f8955f6e613abb05f346d872b26  /tmp/panack-terminal-equality-v1-archive/value.c
+```
+
+### Focused equality measurements
+
+These comparisons were declared before inspecting the main matrix results.
+They run separately after each matrix, with no concurrent builds or tests.
+Each scenario uses equal distinct values: Bool, an empty variant with matching
+text in separate name buffers, a mixed eight-child array, and independent
+65-level arrays. Fixed loop counts are 50 million, 50 million, 8 million and
+1 million; depth 65 requires two ordinary traversal-growth allocations.
+
+The same separately compiled harness object and non-value VM objects are linked
+without LTO. An additional equality assertion precedes every timed loop.
+Construction and that assertion are outside the monotonic loop timer but inside
+whole-process timing and instruction counts. Every iteration asserts and consumes
+the result. Each series retains eight labelled warm-up launches and 32 measured
+launches, giving four adjacent pairs per scenario with each order twice.
+
+No results are excluded. Loop times are short; process-wall precision is
+0.01 seconds, and paired variation remains visible. These equal-only synthetic
+cases cannot characterise early mismatches or all equality workloads. Changes
+are ratios of medians. They supplement, rather than replace, the main matrix.
+
+#### First variant
+
+| Scenario | Baseline loop median, s | Candidate loop median, s | Loop change | Process instruction change | Paired loop deltas, s |
+| --- | --- | --- | --- | --- | --- |
+| scalar | 0.113258 | 0.096218 | -15.04% | -27.06% | -0.017475, -0.017118, -0.010395, -0.024104 |
+| empty-named | 0.209651 | 0.193248 | -7.82% | -13.32% | +0.010941, -0.057304, +0.035874, -0.043746 |
+| shallow8 | 0.162179 | 0.199896 | 23.26% | 19.69% | +0.044485, +0.041543, +0.032194, +0.039650 |
+| deep65 | 0.162396 | 0.281022 | 73.05% | 25.01% | +0.116162, +0.120399, +0.119189, +0.124150 |
+
+Binary SHA-256 pins (the runner reads these exact JSON contents):
+
+```json
+{
+  "baseline": "101d9bd9ee52ff764a270077d0295b37519083ea68e193a688d1dc78d7f1494b",
+  "candidate": "8c699b0b301e050bca4f97c5a110dfe9e9b6a7df242c6a1192000aa82b159f90"
+}
+```
+
+All observations, including warm-ups:
+
+```jsonl
+{"id":"0-candidate-scalar","round":0,"warmup":true,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.110325,"checksum":50000000,"wall":0.48,"user":0.11,"sys":0,"rss":6045696,"instructions":2831461439}
+{"id":"0-baseline-scalar","round":0,"warmup":true,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.122204,"checksum":50000000,"wall":0.42,"user":0.12,"sys":0,"rss":6029312,"instructions":3881398573}
+{"id":"0-candidate-empty-named","round":0,"warmup":true,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.181478,"checksum":50000000,"wall":0.18,"user":0.18,"sys":0,"rss":6045696,"instructions":4881057288}
+{"id":"0-baseline-empty-named","round":0,"warmup":true,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.191208,"checksum":50000000,"wall":0.19,"user":0.19,"sys":0,"rss":6029312,"instructions":5630748884}
+{"id":"0-candidate-shallow8","round":0,"warmup":true,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.202144,"checksum":8000000,"wall":0.2,"user":0.2,"sys":0,"rss":6045696,"instructions":5350763371}
+{"id":"0-baseline-shallow8","round":0,"warmup":true,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.164615,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4471095265}
+{"id":"0-candidate-deep65","round":0,"warmup":true,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.278727,"checksum":1000000,"wall":0.28,"user":0.27,"sys":0,"rss":6062080,"instructions":5487040798}
+{"id":"0-baseline-deep65","round":0,"warmup":true,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.161543,"checksum":1000000,"wall":0.16,"user":0.16,"sys":0,"rss":6062080,"instructions":4446820967}
+{"id":"1-baseline-scalar","round":1,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.110139,"checksum":50000000,"wall":0.11,"user":0.11,"sys":0,"rss":6029312,"instructions":3880783574}
+{"id":"1-candidate-scalar","round":1,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.092664,"checksum":50000000,"wall":0.09,"user":0.09,"sys":0,"rss":6045696,"instructions":2830747505}
+{"id":"1-baseline-empty-named","round":1,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.196577,"checksum":50000000,"wall":0.2,"user":0.19,"sys":0,"rss":6029312,"instructions":5630870174}
+{"id":"1-candidate-empty-named","round":1,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.207518,"checksum":50000000,"wall":0.21,"user":0.2,"sys":0,"rss":6045696,"instructions":4880904191}
+{"id":"1-baseline-shallow8","round":1,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.164943,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4471129177}
+{"id":"1-candidate-shallow8","round":1,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.209428,"checksum":8000000,"wall":0.21,"user":0.21,"sys":0,"rss":6045696,"instructions":5351266722}
+{"id":"1-baseline-deep65","round":1,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.163327,"checksum":1000000,"wall":0.16,"user":0.16,"sys":0,"rss":6062080,"instructions":4447261265}
+{"id":"1-candidate-deep65","round":1,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.279489,"checksum":1000000,"wall":0.28,"user":0.28,"sys":0,"rss":6078464,"instructions":5559116415}
+{"id":"2-candidate-scalar","round":2,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.099772,"checksum":50000000,"wall":0.1,"user":0.1,"sys":0,"rss":6045696,"instructions":2830730729}
+{"id":"2-baseline-scalar","round":2,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.11689,"checksum":50000000,"wall":0.12,"user":0.11,"sys":0,"rss":6029312,"instructions":3880856282}
+{"id":"2-candidate-empty-named","round":2,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.173548,"checksum":50000000,"wall":0.17,"user":0.17,"sys":0,"rss":6045696,"instructions":4880867303}
+{"id":"2-baseline-empty-named","round":2,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.230852,"checksum":50000000,"wall":0.23,"user":0.23,"sys":0,"rss":6029312,"instructions":5630976229}
+{"id":"2-candidate-shallow8","round":2,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.200957,"checksum":8000000,"wall":0.2,"user":0.2,"sys":0,"rss":6045696,"instructions":5350919439}
+{"id":"2-baseline-shallow8","round":2,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.159414,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4470822847}
+{"id":"2-candidate-deep65","round":2,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.282994,"checksum":1000000,"wall":0.28,"user":0.28,"sys":0,"rss":6078464,"instructions":5559058429}
+{"id":"2-baseline-deep65","round":2,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.162595,"checksum":1000000,"wall":0.16,"user":0.16,"sys":0,"rss":6062080,"instructions":4447130763}
+{"id":"3-baseline-scalar","round":3,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.111196,"checksum":50000000,"wall":0.11,"user":0.11,"sys":0,"rss":6029312,"instructions":3880657600}
+{"id":"3-candidate-scalar","round":3,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.100801,"checksum":50000000,"wall":0.1,"user":0.1,"sys":0,"rss":6045696,"instructions":2830722427}
+{"id":"3-baseline-empty-named","round":3,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.187917,"checksum":50000000,"wall":0.19,"user":0.18,"sys":0,"rss":6029312,"instructions":5630903969}
+{"id":"3-candidate-empty-named","round":3,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.223791,"checksum":50000000,"wall":0.22,"user":0.22,"sys":0,"rss":6045696,"instructions":4880970760}
+{"id":"3-baseline-shallow8","round":3,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.16664,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4470972244}
+{"id":"3-candidate-shallow8","round":3,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.198834,"checksum":8000000,"wall":0.2,"user":0.19,"sys":0,"rss":6045696,"instructions":5352762306}
+{"id":"3-baseline-deep65","round":3,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.162198,"checksum":1000000,"wall":0.16,"user":0.16,"sys":0,"rss":6045696,"instructions":4374806165}
+{"id":"3-candidate-deep65","round":3,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.281387,"checksum":1000000,"wall":0.28,"user":0.28,"sys":0,"rss":6062080,"instructions":5487044488}
+{"id":"4-candidate-scalar","round":4,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.091215,"checksum":50000000,"wall":0.09,"user":0.09,"sys":0,"rss":6045696,"instructions":2830679874}
+{"id":"4-baseline-scalar","round":4,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.115319,"checksum":50000000,"wall":0.11,"user":0.11,"sys":0,"rss":6029312,"instructions":3880685154}
+{"id":"4-candidate-empty-named","round":4,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.178979,"checksum":50000000,"wall":0.18,"user":0.17,"sys":0,"rss":6045696,"instructions":4880880125}
+{"id":"4-baseline-empty-named","round":4,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.222725,"checksum":50000000,"wall":0.22,"user":0.22,"sys":0,"rss":6029312,"instructions":5630948942}
+{"id":"4-candidate-shallow8","round":4,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.192217,"checksum":8000000,"wall":0.19,"user":0.19,"sys":0,"rss":6045696,"instructions":5350887956}
+{"id":"4-baseline-shallow8","round":4,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.152567,"checksum":8000000,"wall":0.15,"user":0.15,"sys":0,"rss":6029312,"instructions":4470828741}
+{"id":"4-candidate-deep65","round":4,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.280656,"checksum":1000000,"wall":0.28,"user":0.28,"sys":0,"rss":6078464,"instructions":5559489323}
+{"id":"4-baseline-deep65","round":4,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.156506,"checksum":1000000,"wall":0.15,"user":0.15,"sys":0,"rss":6062080,"instructions":4446877852}
+```
+
+#### Second variant
+
+| Scenario | Baseline loop median, s | Candidate loop median, s | Loop change | Process instruction change | Paired loop deltas, s |
+| --- | --- | --- | --- | --- | --- |
+| scalar | 0.112506 | 0.060916 | -45.86% | -45.09% | -0.046204, -0.050605, -0.058225, -0.047877 |
+| empty-named | 0.191552 | 0.156805 | -18.14% | -25.77% | -0.040121, -0.043337, -0.020900, -0.036374 |
+| shallow8 | 0.166979 | 0.151250 | -9.42% | -10.91% | -0.010354, -0.013686, -0.013664, -0.018429 |
+| deep65 | 0.167093 | 0.180244 | 7.87% | -3.39% | +0.022328, +0.009363, +0.011410, +0.011399 |
+
+Binary SHA-256 pins (the runner reads these exact JSON contents):
+
+```json
+{
+  "baseline": "101d9bd9ee52ff764a270077d0295b37519083ea68e193a688d1dc78d7f1494b",
+  "candidate": "3890f4f1bc8c7e865e5c663cbaec6d5edf8302a5ba7f628d80576840f6843c52"
+}
+```
+
+All observations, including warm-ups:
+
+```jsonl
+{"id":"0-candidate-scalar","round":0,"warmup":true,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.061195,"checksum":50000000,"wall":0.35,"user":0.06,"sys":0,"rss":6029312,"instructions":2131488509}
+{"id":"0-baseline-scalar","round":0,"warmup":true,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.118804,"checksum":50000000,"wall":0.12,"user":0.12,"sys":0,"rss":6029312,"instructions":3881625513}
+{"id":"0-candidate-empty-named","round":0,"warmup":true,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.151027,"checksum":50000000,"wall":0.15,"user":0.15,"sys":0,"rss":6029312,"instructions":4180890376}
+{"id":"0-baseline-empty-named","round":0,"warmup":true,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.190188,"checksum":50000000,"wall":0.19,"user":0.19,"sys":0,"rss":6029312,"instructions":5632093762}
+{"id":"0-candidate-shallow8","round":0,"warmup":true,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.14066,"checksum":8000000,"wall":0.14,"user":0.14,"sys":0,"rss":6029312,"instructions":3983010677}
+{"id":"0-baseline-shallow8","round":0,"warmup":true,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.163403,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4471164747}
+{"id":"0-candidate-deep65","round":0,"warmup":true,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.179733,"checksum":1000000,"wall":0.18,"user":0.18,"sys":0,"rss":6045696,"instructions":4190354732}
+{"id":"0-baseline-deep65","round":0,"warmup":true,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.162457,"checksum":1000000,"wall":0.16,"user":0.16,"sys":0,"rss":6062080,"instructions":4447035010}
+{"id":"1-baseline-scalar","round":1,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.113114,"checksum":50000000,"wall":0.11,"user":0.11,"sys":0,"rss":6029312,"instructions":3880829312}
+{"id":"1-candidate-scalar","round":1,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.06691,"checksum":50000000,"wall":0.07,"user":0.06,"sys":0,"rss":6029312,"instructions":2130864719}
+{"id":"1-baseline-empty-named","round":1,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.226747,"checksum":50000000,"wall":0.23,"user":0.22,"sys":0,"rss":6029312,"instructions":5632769440}
+{"id":"1-candidate-empty-named","round":1,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.186626,"checksum":50000000,"wall":0.19,"user":0.18,"sys":0,"rss":6029312,"instructions":4182649819}
+{"id":"1-baseline-shallow8","round":1,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.169227,"checksum":8000000,"wall":0.17,"user":0.16,"sys":0,"rss":6029312,"instructions":4476706333}
+{"id":"1-candidate-shallow8","round":1,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.158873,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":3988008908}
+{"id":"1-baseline-deep65","round":1,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.166652,"checksum":1000000,"wall":0.17,"user":0.16,"sys":0,"rss":6062080,"instructions":4447343815}
+{"id":"1-candidate-deep65","round":1,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.18898,"checksum":1000000,"wall":0.19,"user":0.18,"sys":0,"rss":6062080,"instructions":4265291683}
+{"id":"2-candidate-scalar","round":2,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.061292,"checksum":50000000,"wall":0.06,"user":0.06,"sys":0,"rss":6029312,"instructions":2131033731}
+{"id":"2-baseline-scalar","round":2,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.111897,"checksum":50000000,"wall":0.11,"user":0.11,"sys":0,"rss":6029312,"instructions":3880954389}
+{"id":"2-candidate-empty-named","round":2,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.147791,"checksum":50000000,"wall":0.15,"user":0.14,"sys":0,"rss":6029312,"instructions":4181078379}
+{"id":"2-baseline-empty-named","round":2,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.191128,"checksum":50000000,"wall":0.19,"user":0.19,"sys":0,"rss":6029312,"instructions":5631762512}
+{"id":"2-candidate-shallow8","round":2,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.150562,"checksum":8000000,"wall":0.15,"user":0.15,"sys":0,"rss":6029312,"instructions":3983706489}
+{"id":"2-baseline-shallow8","round":2,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.164248,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4470958316}
+{"id":"2-candidate-deep65","round":2,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.181707,"checksum":1000000,"wall":0.18,"user":0.18,"sys":0,"rss":6045696,"instructions":4189995798}
+{"id":"2-baseline-deep65","round":2,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.172344,"checksum":1000000,"wall":0.17,"user":0.17,"sys":0,"rss":6045696,"instructions":4374867326}
+{"id":"3-baseline-scalar","round":3,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.118765,"checksum":50000000,"wall":0.12,"user":0.11,"sys":0,"rss":6029312,"instructions":3880687597}
+{"id":"3-candidate-scalar","round":3,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.06054,"checksum":50000000,"wall":0.06,"user":0.06,"sys":0,"rss":6029312,"instructions":2131913054}
+{"id":"3-baseline-empty-named","round":3,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.178909,"checksum":50000000,"wall":0.18,"user":0.17,"sys":0,"rss":6029312,"instructions":5634280319}
+{"id":"3-candidate-empty-named","round":3,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.158009,"checksum":50000000,"wall":0.16,"user":0.15,"sys":0,"rss":6029312,"instructions":4181112235}
+{"id":"3-baseline-shallow8","round":3,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.165602,"checksum":8000000,"wall":0.16,"user":0.16,"sys":0,"rss":6029312,"instructions":4470890103}
+{"id":"3-candidate-shallow8","round":3,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.151938,"checksum":8000000,"wall":0.15,"user":0.15,"sys":0,"rss":6029312,"instructions":3982767126}
+{"id":"3-baseline-deep65","round":3,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.166805,"checksum":1000000,"wall":0.17,"user":0.16,"sys":0,"rss":6045696,"instructions":4374983473}
+{"id":"3-candidate-deep65","round":3,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.178215,"checksum":1000000,"wall":0.18,"user":0.17,"sys":0,"rss":6062080,"instructions":4261919025}
+{"id":"4-candidate-scalar","round":4,"warmup":false,"variant":"candidate","scenario":"scalar","iterations":50000000,"loopSeconds":0.060064,"checksum":50000000,"wall":0.06,"user":0.06,"sys":0,"rss":6029312,"instructions":2130669060}
+{"id":"4-baseline-scalar","round":4,"warmup":false,"variant":"baseline","scenario":"scalar","iterations":50000000,"loopSeconds":0.107941,"checksum":50000000,"wall":0.11,"user":0.1,"sys":0,"rss":6029312,"instructions":3880996468}
+{"id":"4-candidate-empty-named","round":4,"warmup":false,"variant":"candidate","scenario":"empty-named","iterations":50000000,"loopSeconds":0.155602,"checksum":50000000,"wall":0.15,"user":0.15,"sys":0,"rss":6029312,"instructions":4180858990}
+{"id":"4-baseline-empty-named","round":4,"warmup":false,"variant":"baseline","scenario":"empty-named","iterations":50000000,"loopSeconds":0.191976,"checksum":50000000,"wall":0.19,"user":0.19,"sys":0,"rss":6029312,"instructions":5630742891}
+{"id":"4-candidate-shallow8","round":4,"warmup":false,"variant":"candidate","scenario":"shallow8","iterations":8000000,"loopSeconds":0.149926,"checksum":8000000,"wall":0.15,"user":0.15,"sys":0,"rss":6029312,"instructions":3982924024}
+{"id":"4-baseline-shallow8","round":4,"warmup":false,"variant":"baseline","scenario":"shallow8","iterations":8000000,"loopSeconds":0.168355,"checksum":8000000,"wall":0.17,"user":0.16,"sys":0,"rss":6029312,"instructions":4470996156}
+{"id":"4-candidate-deep65","round":4,"warmup":false,"variant":"candidate","scenario":"deep65","iterations":1000000,"loopSeconds":0.17878,"checksum":1000000,"wall":0.18,"user":0.18,"sys":0,"rss":6062080,"instructions":4261704227}
+{"id":"4-baseline-deep65","round":4,"warmup":false,"variant":"baseline","scenario":"deep65","iterations":1000000,"loopSeconds":0.167381,"checksum":1000000,"wall":0.17,"user":0.16,"sys":0,"rss":6062080,"instructions":4447517838}
+```
+
+The first variant improves the Bool median 15.04% and empty-variant median
+7.82% (mixed pair directions), but worsens shallow equality 23.26% and deep
+equality 73.05%, both in every pair. The second variant improves Bool 45.86%,
+empty variant 18.14% and shallow equality 9.42%, each in every pair, but deep
+equality worsens 7.87% in every pair. Changed classifier calls are an observed
+mechanism; these comparisons do not isolate them from all other code-layout
+effects or explain the entire compiler outcome.
+
+#### Focused reproduction
+
+The final checkout contains the restored baseline value.c and value.o. Do not
+run the candidate link scripts against that baseline object. In an isolated
+checkout, prepare the common VM objects and baseline value object with the
+commands above. Apply the first-variant patch and rebuild build/vm/value.o
+with the recorded O2 flags before running the first micro build. Then restore
+value.c to the baseline, apply the second-variant patch and rebuild only
+build/vm/value.o before running the second micro build. Keep the harness,
+baseline object and all non-value objects unchanged between the two builds.
+The archived first-variant value.o may alternatively replace that candidate
+object in the first link command. Verify the recorded source and binary hashes.
+
+The first build compiles the shared harness and links both variants. The second
+reuses that harness object and the identical baseline binary, linking only a new
+candidate. Binary-pin JSON contents appear with each series above; save them
+to the paths read by the respective runners. Output directories must not exist.
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "value.h"
+#include <assert.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+/* Borrowed stack fixtures: never retain/release these Values. Build separately
+ * from value.o without LTO so each equality call remains an external call. */
+static double seconds(void)
+{
+    struct timespec now;
+    assert(clock_gettime(CLOCK_MONOTONIC, &now) == 0);
+    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s scalar|empty-named|shallow8|deep65\n", argv[0]);
+        return 2;
+    }
+    uint32_t left_limb = 17, right_limb = 17;
+    uint8_t left_bytes[] = {'a', 0, 'b'}, right_bytes[] = {'a', 0, 'b'};
+    char left_name[] = "Example.Empty", right_name[] = "Example.Empty";
+    Value left[8] = {
+        {.refs = 1, .kind = V_BOOL, .as.boolean = true},
+        {.refs = 1, .kind = V_NAT, .as.integer = {1, 1, &left_limb}},
+        {.refs = 1, .kind = V_INT, .as.integer = {-1, 1, &left_limb}},
+        {.refs = 1, .kind = V_STR, .as.bytes = {.length = 3, .characters = 3, .ascii = true, .data = left_bytes}},
+        {.refs = 1, .kind = V_BYTES, .as.bytes = {.length = 3, .data = left_bytes}},
+        {.refs = 1, .kind = V_UNIT},
+        {.refs = 1, .kind = V_ARRAY},
+        {.refs = 1, .kind = V_VARIANT, .as.named = {.name = left_name}}};
+    Value right[8];
+    memcpy(right, left, sizeof(right));
+    right[1].as.integer.limbs = &right_limb;
+    right[2].as.integer.limbs = &right_limb;
+    right[3].as.bytes.data = right_bytes;
+    right[4].as.bytes.data = right_bytes;
+    right[7].as.named.name = right_name;
+    Value *left_items[8], *right_items[8];
+    for (size_t i = 0; i < 8; i++) {
+        left_items[i] = &left[i];
+        right_items[i] = &right[i];
+    }
+    Value shallow_left = {.refs = 1, .kind = V_ARRAY, .as.sequence = {.count = 8, .items = left_items}};
+    Value shallow_right = {.refs = 1, .kind = V_ARRAY, .as.sequence = {.count = 8, .items = right_items}};
+    Value deep_left[65], deep_right[65];
+    Value *left_children[65], *right_children[65];
+    for (size_t i = 0; i < 65; i++) {
+        left_children[i] = i ? &deep_left[i - 1] : &left[0];
+        right_children[i] = i ? &deep_right[i - 1] : &right[0];
+        deep_left[i] = (Value){.refs = 1, .kind = V_ARRAY, .as.sequence = {.count = 1, .items = &left_children[i]}};
+        deep_right[i] = (Value){.refs = 1, .kind = V_ARRAY, .as.sequence = {.count = 1, .items = &right_children[i]}};
+    }
+    const Value *a, *b;
+    uint64_t iterations;
+    if (!strcmp(argv[1], "scalar")) {
+        a = &left[0]; b = &right[0]; iterations = UINT64_C(50000000);
+    } else if (!strcmp(argv[1], "empty-named")) {
+        a = &left[7]; b = &right[7]; iterations = UINT64_C(50000000);
+    } else if (!strcmp(argv[1], "shallow8")) {
+        a = &shallow_left; b = &shallow_right; iterations = UINT64_C(8000000);
+    } else if (!strcmp(argv[1], "deep65")) {
+        a = &deep_left[64]; b = &deep_right[64]; iterations = UINT64_C(1000000);
+    } else {
+        fprintf(stderr, "unknown scenario: %s\n", argv[1]);
+        return 2;
+    }
+    assert(a != b);
+    assert(value_equal(a, b) == VALUE_EQUAL);
+    uint64_t checksum = 0;
+    double start = seconds();
+    for (uint64_t i = 0; i < iterations; i++) {
+        ValueEquality result = value_equal(a, b);
+        assert(result == VALUE_EQUAL);
+        checksum += (uint64_t)result;
+    }
+    double elapsed = seconds() - start;
+    assert(checksum == iterations);
+    printf("%s,%" PRIu64 ",%.9f,%" PRIu64 "\n", argv[1], iterations, elapsed, checksum);
+    return 0;
+}
+```
+
+```sh
+#!/bin/sh
+set -eu
+# Run only after the fixed matrix finishes, from the core checkout. No make.
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread -c /tmp/panack-terminal-equality-micro.c -o /tmp/panack-terminal-equality-micro.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread /tmp/panack-terminal-equality-micro.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o /tmp/panack-terminal-equality-baseline-value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-terminal-equality-micro-baseline -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread /tmp/panack-terminal-equality-micro.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-terminal-equality-micro-candidate -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+
+#!/bin/sh
+set -eu
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread /tmp/panack-terminal-equality-micro.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-terminal-equality-inline-micro-candidate -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+```javascript
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const out='/tmp/panack-terminal-equality-micro-results';fs.mkdirSync(out);
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const binaries={baseline:'/tmp/panack-terminal-equality-micro-baseline',candidate:'/tmp/panack-terminal-equality-micro-candidate'};
+const pins=JSON.parse(fs.readFileSync('/tmp/panack-terminal-equality-micro-binaries.json'));
+for(const[v,p]of Object.entries(binaries))assert.equal(hash(p),pins[v]);
+const iterations={scalar:50000000,'empty-named':50000000,shallow8:8000000,deep65:1000000};
+const report={pins,rows:[],completed:false};
+for(let round=0;round<=4;round++)for(const scenario of Object.keys(iterations))for(const variant of(round%2?['baseline','candidate']:['candidate','baseline'])){
+ const id=`${round}-${variant}-${scenario}`;
+ const r=spawnSync('/usr/bin/time',['-l',binaries[variant],scenario],{encoding:'utf8',env:{...process.env,LC_ALL:'C'},timeout:180000});
+ fs.writeFileSync(`${out}/${id}.stdout`,r.stdout||'');fs.writeFileSync(`${out}/${id}.time`,r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ const fields=r.stdout.trim().split(',');assert.equal(fields[0],scenario);assert.equal(+fields[1],iterations[scenario]);assert.equal(+fields[3],iterations[scenario]);assert(Number.isFinite(+fields[2])&&+fields[2]>0);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,round,warmup:round===0,variant,scenario,iterations:+fields[1],loopSeconds:+fields[2],checksum:+fields[3],wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1]};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+for(const[v,p]of Object.entries(binaries))assert.equal(hash(p),pins[v]);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+```javascript
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const out='/tmp/panack-terminal-equality-inline-micro-results';fs.mkdirSync(out);
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const binaries={baseline:'/tmp/panack-terminal-equality-micro-baseline',candidate:'/tmp/panack-terminal-equality-inline-micro-candidate'};
+const pins=JSON.parse(fs.readFileSync('/tmp/panack-terminal-equality-inline-micro-binaries.json'));
+for(const[v,p]of Object.entries(binaries))assert.equal(hash(p),pins[v]);
+const iterations={scalar:50000000,'empty-named':50000000,shallow8:8000000,deep65:1000000};
+const report={pins,rows:[],completed:false};
+for(let round=0;round<=4;round++)for(const scenario of Object.keys(iterations))for(const variant of(round%2?['baseline','candidate']:['candidate','baseline'])){
+ const id=`${round}-${variant}-${scenario}`;
+ const r=spawnSync('/usr/bin/time',['-l',binaries[variant],scenario],{encoding:'utf8',env:{...process.env,LC_ALL:'C'},timeout:180000});
+ fs.writeFileSync(`${out}/${id}.stdout`,r.stdout||'');fs.writeFileSync(`${out}/${id}.time`,r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ const fields=r.stdout.trim().split(',');assert.equal(fields[0],scenario);assert.equal(+fields[1],iterations[scenario]);assert.equal(+fields[3],iterations[scenario]);assert(Number.isFinite(+fields[2])&&+fields[2]>0);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,round,warmup:round===0,variant,scenario,iterations:+fields[1],loopSeconds:+fields[2],checksum:+fields[3],wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1]};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+for(const[v,p]of Object.entries(binaries))assert.equal(hash(p),pins[v]);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+### Next diagnostic boundary
+
+Before another equality refactor, measure the retained compiler workloads
+more directly: root-kind frequencies, terminal versus structural comparisons,
+visited pairs, depth and growth-allocation counts. Distinguish public root
+calls from nested pairs and record terminal reasons (endpoint, identity, kind,
+header, empty or scalar), structural entries and maximum simultaneous frames.
+Use fixed bounded counters with explicit overflow and thread-scope treatment.
+Use a separate diagnostic
+build and exact emitted-byte parity. Instrumentation changes execution costs,
+so these counts are attribution evidence, not timing evidence. No such probe
+or subsequent optimisation is implemented by this checkpoint. Ordinary-v9
+concerns, final performance acceptance and default-v10 promotion remain open.
+
+
 ## GI#789 call-environment validation, 10 December 2026
 
 This experiment was rejected: the measured candidate does not improve the

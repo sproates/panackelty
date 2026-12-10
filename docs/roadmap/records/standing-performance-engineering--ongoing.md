@@ -87,8 +87,19 @@ medians fall 8.1%, 5.4% and 8.5%; typed arrays show no improvement. Current type
 execution still takes 33.7% longer than v9 on repeated trees, 21.3% on arrays,
 and 18.6%/18.0% on cold/edited builds. Warm builds take 0.04–0.07s, too close to
 timer resolution for fine percentage comparisons. Ordinary-v9 time/RSS concerns
-remain open. Paired profiles of the runtime workloads are next; performance
-acceptance, final full validation and default-v10 promotion remain held.
+remain open. Performance acceptance, final full validation and default-v10
+promotion remain held.
+
+The [constructor scratch checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-constructor-operand-scratch-10-december-2026)
+removes temporary heap operands for constructors of up to eight members and
+shares their dispatch block. Reviewed boundary/ownership tests and 7,192 allocation
+failures pass normally and under sanitizers. Final paired tree medians improve
+1.1%/1.7% for v9/v10 and arrays improve 7.9%/3.3%. All 80 observations across the
+initial, follow-up and final series retain correct outputs. Final compiler wall
+medians are +0.1%/-1.2%, with instruction counts +0.5%/+0.1%; the earlier mixed
+compiler results remain visible, so compiler speed is inconclusive. The next
+investigation targets residual call-contract/validation/allocation costs while
+retaining ordinary-v9 concerns. Performance acceptance and promotion remain held.
 
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains

@@ -1,5 +1,13 @@
 # Specification coverage
 
+Constructor operand ownership is covered by the native fault suite for typed and
+legacy records and variants at arities 0, 1, 8, 9 and 16. Successful cases check
+member order, field names, schema stamps and retained references. Nonzero arities
+also exercise runtime stack underflow. Every reached allocation failure must
+restore the allocator baseline and schema budget, across both the fixed local
+buffer and heap fallback. The focused `test_faults constructors` selection runs
+the same 36 cases included in the default suite.
+
 Typed outbound HTTP coverage uses `typed_http_transport_contracts.cjs` to check
 all ten native signatures independently of compiler emission. Cases distinguish
 legacy Nat tokens from opaque streams, Nat timeouts from Duration, blocking

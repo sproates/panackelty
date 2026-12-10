@@ -6,6 +6,379 @@
 
 # Validation profiling baseline
 
+## GI#789 constructor operand scratch, 10 December 2026
+
+Record and variant construction now uses a fixed eight-pointer local operand
+buffer, retaining the existing calloc path above eight members. Both typed and
+legacy constructors benefit. Each operand is assigned in the original reverse
+pop order, including NULL on underflow, before any read. Constructors still
+validate and retain/copy members into their own storage synchronously; the local
+array never escapes. Child release is unchanged and only heap scratch is freed.
+Zero-member construction reads no scratch slots and needs no temporary allocation.
+All four opcodes share the construction block; the legacy variant branch keeps
+its original error precedence after operand underflow.
+
+This removes one temporary allocation/free pair per small construction. It does
+not change retained Value layout, schema validation, accounting, work limits,
+field/payload ordering or bytecode. The buffer is bounded at 64 bytes on this
+arm64 host and is local to dispatch, not a new heap cache or per-value field.
+No variable-length array or borrowed frame-stack storage is introduced.
+
+### Diagnostic evidence and checks
+
+Four source-free diagnostic runs use the prior core-sharing binary, with exact
+output checks. They derive from the same pinned fixtures as the [earlier workload report](#gi789-cached-builds-and-saved-workloads-10-december-2026), repeating the complete retention body 100 times and the array
+body 1,000 times in one process. This changes process/schema-owner and allocator
+lifetimes and amortises startup. These longer programs are used only for sampling,
+not substituted into the before/after timing series.
+
+/usr/bin/sample starts 500ms after process launch, requests 30 seconds at 10ms,
+and finishes when each process exits. The table gives main-thread stack counts
+and selected top-of-stack counts for _xzm_xzone_malloc_tiny, _xzm_free and
+vm_execution_advance. Different execution windows mean these counts
+are not directly comparable elapsed-time measurements. Allocation and release
+are prominent in both formats; the audit identifies the removable constructor
+scratch specifically, without attributing every allocator sample to that scratch.
+
+| Workload/format | Sampled stacks | Tiny allocation | Allocator free | Dispatch |
+| --- | --- | --- | --- | --- |
+| retention/v9 | 1564 | 190 | 265 | 309 |
+| retention/v10 | 2182 | 251 | 335 | 338 |
+| arrays/v9 | 1430 | 208 | 296 | 102 |
+| arrays/v10 | 1668 | 237 | 301 | 134 |
+
+The new native fault cases cover all four constructor kinds at 0, 1, 8, 9 and
+16 members, plus runtime underflow at every nonzero size: 36 configurations.
+They verify order, field names, schema stamps, retained references, allocation
+rollback and complete schema-budget restoration. The focused constructors mode
+is also part of the default suite. It passes normally and under ASan/UBSan.
+The complete native module suite and all 7,192 reached allocation failures pass;
+the full failure sweep also passes under ASan/UBSan. The earlier 6,239-site total
+is not directly comparable because this batch adds constructor cases while
+removing allocations. No existing failure assertion or validation is weakened.
+
+The first candidate (49e9984a...) passed the complete make typed-execution-check
+target, native modules, both full fault sweeps, policy and browser-bundle checks.
+After consolidating dispatch, the final candidate (585c80c5...) again passed the
+native module suite, both complete 7,192-failure sweeps, focused constructors
+normally and under ASan/UBSan, and saved-program constructor, variant, retained-tree
+and large-array checks, plus the browser bundle. Existing complete typed-suite
+results are reused for paths unaffected by consolidation. Sanitizer full sweeps
+use detect_leaks=0 and halt_on_error=1; injected allocator baselines check cleanup.
+Independent code and regression reviews found no actionable issues. Final evidence
+review verified all 80 observations, calculations, hashes, reproduction scripts and
+validation scope with no outstanding findings. Documentation and local-link checks
+pass. Canonical bootstrap/
+full acceptance remains pending for the settled programme batch. No default-v10
+promotion, seed regeneration, stable installation or release occurs here.
+Website impact: none, because this is internal allocation and dispatch work.
+
+### Paired measurements
+
+The before binary is the pinned 9d102c61 core-sharing checkpoint, SHA-256
+`ddfe2a6235645a1ee119baf20e0662991e9f7bdc1af0509de1126cc1169e84e1`. The after binary is retained at
+build/performance-remediation/constructor-shared-vm, SHA-256
+`585c80c5b7626ade190adcfd782fad5fe60159c2e3befa7a61b327508028323c`.
+Compiler source and the saved v9/v10 artifacts are unchanged from 988c8868.
+The v9 compiler hash remains dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8;
+the executed v10 compiler hash remains fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8.
+Both emit identical v9 compiler output.
+
+Three rotated rounds compare before9, after9, before10 and after10 on retained
+trees, arrays and full compiler self-compilation. Saved workloads use the original
+10-body retention and 50-body array wrappers and hashes recorded in the linked
+workload report, not the longer diagnostic wrappers. Every saved run checks complete
+expected output; all 12 compiler outputs equal the validated candidate bytes.
+All 36 observations pass. Hardware, default-O2 flags and toolchain are unchanged.
+Checks finish before timings start and no other project builds/tests/benchmarks
+run alongside them. OS caches, desktop services and CPU frequency are uncontrolled.
+There is no application compilation cache and no historical arm in this series.
+Earlier historical comparisons remain separate evidence. Three rounds support
+exploratory comparison, not statistical confidence or portable guarantees;
+code placement may contribute alongside the eliminated allocation work.
+
+| Workload | Variant | Wall median (range), seconds | User median | Peak RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| retention | before9 | 1.78 (1.77–1.80) | 1.76 | 62.61 | 44472900715 |
+| retention | after9 | 1.76 (1.76–1.97) | 1.73 | 62.56 | 42598994013 |
+| retention | before10 | 2.39 (2.37–2.43) | 2.35 | 62.64 | 63963014528 |
+| retention | after10 | 2.35 (2.35–2.35) | 2.33 | 62.67 | 62409585763 |
+| arrays | before9 | 0.76 (0.73–0.77) | 0.74 | 26.03 | 20534542645 |
+| arrays | after9 | 0.70 (0.69–0.70) | 0.69 | 26.86 | 19280273030 |
+| arrays | before10 | 0.91 (0.91–0.93) | 0.89 | 27.61 | 25163821030 |
+| arrays | after10 | 0.88 (0.86–0.88) | 0.87 | 27.05 | 23862543040 |
+| compiler | before9 | 20.42 (19.83–20.48) | 20.12 | 527.64 | 444063533634 |
+| compiler | after9 | 20.45 (20.42–20.60) | 20.07 | 525.19 | 446386649136 |
+| compiler | before10 | 24.90 (24.82–25.25) | 24.50 | 516.56 | 525782021528 |
+| compiler | after10 | 24.59 (24.45–24.66) | 24.16 | 519.92 | 526496460897 |
+
+Final v9/v10 tree wall medians fall 1.1%/1.7%; array medians fall 7.9%/3.3%.
+Retired instructions fall 4.2%/2.4% for trees and 6.1%/5.2% for arrays. All typed
+tree pairs and all array pairs improve; v9 trees retain one slower elapsed run.
+The final compiler medians move 20.42 to 20.45s (+0.1%) for v9 and 24.90 to
+24.59s (-1.2%) for v10. User medians move 20.12 to 20.07s and 24.50 to 24.16s,
+while instruction medians rise 0.5% and 0.1%. The constructor allocation benefit
+is supported for these runtime workloads; compiler speed remains inconclusive
+across the initial and follow-up series. Do not claim general compiler acceleration
+or that this experiment proves the absence of a regression. RSS varies and Value
+size is unchanged; no general memory-reduction claim follows.
+
+Current typed execution still takes 33.5% longer than v9 for repeated trees,
+25.7% for arrays and 20.2% for compiler self-compilation in this final series.
+The delivery maintainer retains the ordinary-v9 time/RSS and compiler instruction
+concerns under GI#789/RM#123, with paired profiling of residual call-contract
+construction, validation and allocation as the next action. The proposed disposition
+is to retain this reviewed runtime allocation reduction on the development branch
+while withholding performance acceptance and default-v10 promotion. Broader cache,
+application and worker-scaling acceptance and final full validation remain open.
+
+### Earlier candidate and compiler follow-up
+
+The first candidate kept the legacy-variant and other constructor dispatch blocks
+separate, giving each block the same eight-pointer local scratch and conditional
+heap free. It is retained as constructor-vm, SHA-256
+`49e9984a8a0a0c412d09604a95f16e69fc74d503be67bd3fb0babc071eb7ae23`. Its 36-run series found v9/v10 tree wall
+medians down 3.3%/4.5% and arrays down 6.7%/4.4%. Compiler v9 fell 2.7%, but
+v10 rose 1.2% (user time +0.2%, instructions -1.3%). That compiler concern
+prompted an independent fixed eight-run comparison, ordered before/after,
+after/before, after/before, before/after. Both series remain below; neither is
+pooled with or replaced by the final shared-block measurements.
+
+| First-candidate series | Variant | Wall median, seconds | User median | RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| initial compiler | before10 | 24.920 | 24.500 | 521.69 | 525679877546 |
+| initial compiler | after10 | 25.220 | 24.550 | 521.31 | 519039909437 |
+| balanced compiler | before10 | 24.935 | 24.490 | 524.80 | 525579409776 |
+| balanced compiler | after10 | 25.055 | 24.470 | 515.62 | 519007791531 |
+
+The balanced four-observation medians average the two middle values. They move
+24.935 to 25.055s (+0.5%) elapsed, 24.49 to 24.47s (-0.1%) user, and reduce
+instructions 1.3%. Two pairs improve and two worsen. These results leave compiler
+speed uncertain. Disassembly of the original and first candidate shows the same
+dispatch prologue stack reservation (0x4a0 plus saved registers); two source-local
+arrays did not establish stack growth. Code placement, register allocation and
+system effects remain possible contributors, not demonstrated causes.
+
+The final revision consolidates all four constructor opcodes into one block,
+removing duplicate allocation/pop/release code. The explicit legacy-variant
+branch preserves its original construction/push failure precedence after operand
+underflow; the other constructors retain their early-error release. Tests now
+require the exact underflow diagnostic in all 16 non-fault underflow cases.
+This is a reviewed simplification and a separately measured candidate, not proof
+that source duplication caused the earlier compiler result.
+
+The first full workload runner is identical to the final runner except that its
+output directory is /tmp/panack-constructor-pairs and its after binary is
+build/performance-remediation/constructor-vm. Its SHA-256 is
+`d98fcf9d5d18a09f3766a7729582cd5cbe3d62f3984b2bc0e582b0f87466151b`.
+The exact balanced follow-up runner is retained below.
+
+#### First candidate, 36 observations
+
+```csv
+id,wall,user,sys,rss,instructions
+1-before9-retention,1.78,1.75,0.02,65634304,44480565480
+1-before9-arrays,0.75,0.74,0.01,30998528,20537225953
+1-before9-compiler,20.52,20.14,0.25,542801920,444376067804
+1-after9-retention,2.08,1.7,0.02,65601536,41950086180
+1-after9-arrays,0.69,0.68,0,27295744,19118314604
+1-after9-compiler,20.28,19.75,0.3,553009152,437812020719
+1-before10-retention,2.43,2.4,0.02,65699840,63959391082
+1-before10-arrays,0.91,0.89,0.01,30998528,25159693041
+1-before10-compiler,24.92,24.5,0.25,547028992,525679877546
+1-after10-retention,2.37,2.34,0.02,65732608,61774144750
+1-after10-arrays,0.87,0.85,0.01,28884992,23740167070
+1-after10-compiler,25.87,25.04,0.36,553680896,519141306943
+2-after10-retention,2.3,2.26,0.02,65667072,61785333812
+2-after10-arrays,0.87,0.85,0.01,27328512,23737000510
+2-after10-compiler,24.82,24.37,0.29,545144832,518607421901
+2-before10-retention,2.44,2.39,0.02,65748992,63959657717
+2-before10-arrays,0.91,0.89,0.01,27361280,25159160815
+2-before10-compiler,25.62,24.79,0.38,542654464,525736932071
+2-after9-retention,1.74,1.71,0.02,65634304,42103236152
+2-after9-arrays,0.7,0.68,0.01,27312128,19136975323
+2-after9-compiler,20.25,19.8,0.29,549224448,437585687175
+2-before9-retention,1.8,1.76,0.02,65617920,44145073397
+2-before9-arrays,0.74,0.73,0.01,27328512,20540660551
+2-before9-compiler,20.84,20.19,0.36,550879232,444959752845
+3-before10-retention,2.39,2.35,0.02,65748992,63921952131
+3-before10-arrays,0.94,0.91,0.01,30670848,25172505458
+3-before10-compiler,24.88,24.38,0.32,548880384,525523411228
+3-after10-retention,2.32,2.28,0.02,65732608,61739157945
+3-after10-arrays,0.85,0.83,0.01,27312128,23735269038
+3-after10-compiler,25.22,24.55,0.38,546635776,519039909437
+3-after9-retention,1.73,1.69,0.02,65650688,41940560034
+3-after9-arrays,0.73,0.7,0.01,30965760,19143528503
+3-after9-compiler,22.01,21.19,0.41,553205760,438050241500
+3-before9-retention,1.81,1.77,0.02,65585152,44111353524
+3-before9-arrays,0.76,0.73,0.01,27836416,20540922652
+3-before9-compiler,23.3,22.48,0.41,550813696,444465626021
+```
+
+#### First candidate, balanced compiler follow-up
+
+```csv
+id,wall,user,sys,rss,instructions
+1-before10-compiler,24.47,24.02,0.27,544145408,525716439848
+1-after10-compiler,25.29,24.71,0.35,542572544,519009455594
+2-after10-compiler,25.44,24.74,0.34,533643264,518885136388
+2-before10-compiler,24.87,24.44,0.28,548831232,525442379704
+3-after10-compiler,24.82,24.23,0.33,538755072,519006127468
+3-before10-compiler,25,24.54,0.3,552304640,525435937453
+4-before10-compiler,25.37,24.81,0.32,551763968,525969226126
+4-after10-compiler,24.62,24.06,0.33,543178752,519081438511
+```
+
+#### panack-constructor-compiler-followup.cjs
+
+Runner SHA-256: `ca9d0552d12fd78dbbf8ed8a0ddd98d630a417091a50b3924f8f282ddeb2f007`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-constructor-compiler-followup';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/core-sharing-vm'),after=path.resolve('build/performance-remediation/constructor-vm');
+assert.equal(hash(before),'ddfe2a6235645a1ee119baf20e0662991e9f7bdc1af0509de1126cc1169e84e1');
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=1;round<=4;round++)for(const variant of [['before10','after10'],['after10','before10'],['after10','before10'],['before10','after10']][round-1])for(const workload of ['compiler']){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+
+
+### Reproduction and raw observations
+
+Wall/user/system values are seconds; RSS is bytes. Rows preserve execution order.
+
+```csv
+id,wall,user,sys,rss,instructions,artifactSha256
+1-before9-retention,1.78,1.76,0.01,65650688,44480321503,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+1-before9-arrays,0.73,0.72,0,27295744,20531082909,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+1-before9-compiler,20.42,20.12,0.16,553271296,444040270966,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+1-after9-retention,1.97,1.74,0.01,65634304,42631055330,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+1-after9-arrays,0.69,0.68,0,27131904,19277576459,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+1-after9-compiler,20.42,20,0.19,555614208,446386649136,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+1-before10-retention,2.37,2.35,0.01,65667072,63944728730,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+1-before10-arrays,0.93,0.92,0,30064640,25161588758,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+1-before10-compiler,24.82,24.5,0.16,537935872,525782021528,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+1-after10-retention,2.35,2.33,0.01,65732608,62424265517,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+1-after10-arrays,0.88,0.87,0,30851072,23870097535,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+1-after10-compiler,24.45,24.05,0.18,544866304,526496460897,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+2-after10-retention,2.35,2.33,0.01,65683456,62409585763,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+2-after10-arrays,0.88,0.87,0.01,28360704,23855417492,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+2-after10-compiler,24.59,24.16,0.28,545177600,526655740835,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+2-before10-retention,2.43,2.39,0.02,65716224,63963282877,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+2-before10-arrays,0.91,0.89,0.01,28950528,25164275374,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+2-before10-compiler,25.25,24.74,0.32,541655040,525595771669,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+2-after9-retention,1.76,1.72,0.02,65585152,42456727710,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+2-after9-arrays,0.7,0.69,0.01,31801344,19282240744,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+2-after9-compiler,20.45,20.08,0.26,550699008,446321849403,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+2-before9-retention,1.77,1.74,0.02,65617920,44107085103,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+2-before9-arrays,0.77,0.75,0.01,27328512,20534542645,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+2-before9-compiler,20.48,20.12,0.28,553304064,444063533634,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+3-before10-retention,2.39,2.35,0.03,65683456,63963014528,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+3-before10-arrays,0.91,0.89,0.01,27623424,25163821030,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+3-before10-compiler,24.9,24.43,0.3,549634048,525839468685,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+3-after10-retention,2.35,2.32,0.03,65716224,62402696118,632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f
+3-after10-arrays,0.86,0.84,0.01,27148288,23862543040,e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38
+3-after10-compiler,24.66,24.23,0.3,550830080,526219388852,fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8
+3-after9-retention,1.76,1.73,0.02,65601536,42598994013,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+3-after9-arrays,0.7,0.69,0.01,28164096,19280273030,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+3-after9-compiler,20.6,20.07,0.33,544718848,446543043727,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+3-before9-retention,1.8,1.77,0.02,65650688,44472900715,78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797
+3-before9-arrays,0.76,0.74,0.01,27279360,20535697045,dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad
+3-before9-compiler,19.83,19.45,0.27,553271296,444210692349,dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8
+```
+
+Diagnostic artifacts and sampling files are independently hashed below.
+
+| Workload | Format | Diagnostic artifact SHA-256 | Sample report SHA-256 |
+| --- | --- | --- | --- |
+| retention | v9 | 6edd1b40bca237a7aa14a1d4d0f872778041da485c574b92b85630551d9a9a39 | 7ddea57b482dad9086e72aa8cd03e11b6406a7305f3ad9cfebc5d5b7b4dca6eb |
+| retention | v10 | 9a9e89f7cb71a404b59356b0f8e98d3b2fa5bb6632ac15ae9f584f4e234f7683 | 8ebeb61c374d39eb66b26c4f3c077ab7087e2573d5d8f690598d0eafdfbd0bf5 |
+| arrays | v9 | ffac038c016ddf716f1a3c1f238cb8cffa55407ab0c24eaee3f62b65079a93e0 | fae48c5f176d2919b4f9adac8d24816c8a0c32b3248d18071abd38f48ea6ee67 |
+| arrays | v10 | a41c8bc0537a8479a3a145597a260fe092e5108f4d502a419aa78fb52bf9dc6b | c055e2a0be223b197db9da574520453efb9d5877d4316129ef83fa865d5c8d96 |
+
+To prepare the diagnostic programs, use the preceding repeated-work preparation
+runner with output directory /tmp/panack-runtime-profile and repetition counts
+100 for retention and 1,000 for arrays. It still verifies every output and removes
+source before sampling. The exact sampling and timing runners follow. Save each
+under its stated /tmp filename and run from the checkout with the pinned inputs
+and fresh output directories. These are informational reproduction records, not
+new test-suite entry points.
+
+#### panack-runtime-profile-run.cjs
+
+Runner SHA-256: `42e5500fe58aa1ce4f0b4d2b67a61e5f4c1a710b4d940b9facb06446a9c4ca66`.
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict'),{spawn}=require('child_process');
+const out='/tmp/panack-runtime-profile',p=JSON.parse(fs.readFileSync(out+'/provenance.json'));
+const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+const rows=[];
+(async()=>{for(const workload of ['retention','arrays'])for(const variant of ['after9','after10']){
+ const v=p.variants[variant],f=p.fixtures[workload],a=f.artifacts[v.format],id=workload+'-'+variant;assert.equal(sha(v.file),v.sha256);assert.equal(sha(a.file),a.sha256);
+ const child=spawn(v.file,['run',a.file],{env,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';child.stdout.on('data',x=>stdout+=x);child.stderr.on('data',x=>stderr+=x);
+ let sampler, samplerDone;const timer=setTimeout(()=>{sampler=spawn('/usr/bin/sample',[String(child.pid),'30','10','-file',out+'/'+id+'.sample'],{stdio:'ignore'});samplerDone=new Promise((resolve,reject)=>{sampler.on('error',reject);sampler.on('close',code=>resolve(code));});},500);
+ await new Promise((resolve,reject)=>{child.on('error',reject);child.on('close',code=>{clearTimeout(timer);try{assert.equal(code,0,stderr);assert.equal(stdout,f.expected);resolve();}catch(e){reject(e);}});});
+ assert(samplerDone,'workload ended before sampling');const sampleExit=await samplerDone;assert.equal(sampleExit,0);assert(fs.readFileSync(out+'/'+id+'.sample','utf8').includes('Call graph:'));
+ rows.push({id,artifactSha256:a.sha256,vmSha256:v.sha256,sampleExit,outputSha256:crypto.createHash('sha256').update(stdout).digest('hex')});fs.writeFileSync(out+'/profiles.json',JSON.stringify(rows,null,2)+'\n');console.log(id+' profile and exact output passed');
+}})().catch(e=>{console.error(e);process.exitCode=1;});
+```
+
+#### panack-constructor-shared-pairs.cjs
+
+Runner SHA-256: `c95b74ce3c51ab4c1304c50acf9a7317b08b586c4b0c2c03d501d5e9438c2868`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-constructor-shared-pairs';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/core-sharing-vm'),after=path.resolve('build/performance-remediation/constructor-shared-vm');
+assert.equal(hash(before),'ddfe2a6235645a1ee119baf20e0662991e9f7bdc1af0509de1126cc1169e84e1');
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=1;round<=3;round++)for(const variant of [['before9','after9','before10','after10'],['after10','before10','after9','before9'],['before10','after10','after9','before9']][round-1])for(const workload of ['retention','arrays','compiler']){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
 ## GI#789 cached builds and saved workloads, 10 December 2026
 
 This checkpoint broadens the performance evidence beyond compiler self-compilation.

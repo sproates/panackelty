@@ -47,6 +47,7 @@ typedef struct {
 } Local;
 
 enum { INLINE_CALL_ARGUMENTS = 8 };
+enum { INLINE_CONSTRUCTOR_VALUES = 8 };
 
 typedef struct {
     Function *function;
@@ -1462,8 +1463,11 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         }
         case OP_TYPED_VARIANT:
         case OP_TYPED_RECORD:
+        case OP_MAKE_VARIANT:
         case OP_MAKE_RECORD: {
-            Value **values = calloc(instruction->count, sizeof(Value *));
+            Value *inline_values[INLINE_CONSTRUCTOR_VALUES];
+            Value **values = instruction->count <= INLINE_CONSTRUCTOR_VALUES ? inline_values :
+                calloc(instruction->count, sizeof(Value *));
             if (instruction->count && !values) {
                 goto oom;
             }
@@ -1482,12 +1486,22 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
                     "native VM out of memory" : (instruction->op == OP_TYPED_VARIANT ?
                     "VM trap: invalid typed variant construction" : "VM trap: invalid typed record construction");
-            } else v = named_value(V_RECORD, instruction->name, instruction->items, values, instruction->count);
+            } else if (instruction->op == OP_MAKE_VARIANT) {
+                v = named_value(V_VARIANT, instruction->name2, NULL, values, instruction->count);
+            } else {
+                v = named_value(V_RECORD, instruction->name, instruction->items, values, instruction->count);
+            }
             for (size_t i = 0; i < instruction->count; i++) {
                 release(values[i]);
             }
-            free(values);
-            if (vm->error) { release(v); break; }
+            if (values != inline_values) {
+                free(values);
+            }
+            /* Legacy variants retain their construction/push failure precedence after underflow. */
+            if (vm->error && instruction->op != OP_MAKE_VARIANT) {
+                release(v);
+                break;
+            }
             if (!v || !stack_push(frame, v)) {
                 goto oom;
             }
@@ -1516,24 +1530,6 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 goto oom;
             }
             break;
-        case OP_MAKE_VARIANT: {
-            Value **values = calloc(instruction->count, sizeof(Value *));
-            if (instruction->count && !values) {
-                goto oom;
-            }
-            for (size_t i = instruction->count; i-- > 0;) {
-                values[i] = stack_pop(frame, vm);
-            }
-            v = named_value(V_VARIANT, instruction->name2, NULL, values, instruction->count);
-            for (size_t i = 0; i < instruction->count; i++) {
-                release(values[i]);
-            }
-            free(values);
-            if (!v || !stack_push(frame, v)) {
-                goto oom;
-            }
-            break;
-        }
         case OP_TYPED_MATCH:
         case OP_MATCH_VARIANT:
             a = stack_pop(frame, vm);

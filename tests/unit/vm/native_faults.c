@@ -508,6 +508,115 @@ static void call_argument_allocations(void)
     release(result);
 }
 
+static size_t constructor_count;
+static bool constructor_typed, constructor_variant, constructor_underflow;
+
+static void constructor_operand_allocations(void)
+{
+    enum { MAX_MEMBERS = 16 };
+
+    char labels[MAX_MEMBERS][12], *names[MAX_MEMBERS];
+    uint32_t limbs[MAX_MEMBERS], payloads[MAX_MEMBERS] = {0};
+    VMSchemaField fields[MAX_MEMBERS];
+    Instruction code[MAX_MEMBERS + 2] = {0};
+    for (size_t i = 0; i < constructor_count; i++) {
+        snprintf(labels[i], sizeof(labels[i]), "field%zu", i);
+        names[i] = labels[i];
+        fields[i] = (VMSchemaField){names[i], 0};
+        limbs[i] = (uint32_t)i + 1;
+        code[i] = (Instruction){
+            .op = OP_CONST,
+            .constant = {.tag = 0, .number = {.sign = 1, .len = 1, .limbs = &limbs[i]}}};
+    }
+    /* A valid jump leaves one operand missing at runtime, including on the heap path. */
+    if (constructor_underflow) {
+        code[constructor_count - 1] =
+            (Instruction){.op = OP_JUMP, .target = (uint32_t)constructor_count};
+    }
+    code[constructor_count] = (Instruction){
+        .op = constructor_typed ? (constructor_variant ? OP_TYPED_VARIANT : OP_TYPED_RECORD)
+                                : (constructor_variant ? OP_MAKE_VARIANT : OP_MAKE_RECORD),
+        .name = constructor_variant ? "Choice" : "Box",
+        .name2 = "Item",
+        .items = names,
+        .count = constructor_count,
+        .target = 1};
+    code[constructor_count + 1] = (Instruction){.op = OP_RETURN};
+    Function function = {
+        .name = "main", .pure = true, .ins = code, .ins_count = constructor_count + 2};
+    Program program = {.functions = &function, .count = 1};
+    VMSchemaBudget *budget = NULL;
+    Value *result = NULL;
+    if (constructor_typed) {
+        uint32_t binders[] = {0, 0};
+        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0}};
+        VMSchemaRecord record = {SCHEMA_STANDALONE,
+                                 "",
+                                 "",
+                                 "fixture.panack",
+                                 constructor_variant ? "Choice" : "Box",
+                                 0,
+                                 0,
+                                 constructor_variant ? 0 : constructor_count};
+        VMSchemaInput input = {&record, 1, types,  2,
+                               NULL,    0, fields, constructor_variant ? 0 : constructor_count,
+                               binders, 2};
+        VMSchemaEnum group = {0, 0, 1};
+        VMSchemaVariant choice = {"Item", 0, constructor_count};
+        VMSchemaVariants variants = {&group, 1, &choice, 1, payloads, constructor_count};
+        VMSchemaFunction contract = {0, 1, 0, 0, 1, SCHEMA_PURE};
+        VMSchemaFunctions functions = {&contract, 1, NULL, 0};
+        budget = vm_schema_budget_create(SIZE_MAX);
+        if (!budget) {
+            assert(fault_triggered());
+            return;
+        }
+        VMSchemaStatus status;
+        program.schema_owner = vm_schema_owner_create_full(
+            budget, &input, &functions, constructor_variant ? &variants : NULL, &status);
+        if (!program.schema_owner) {
+            assert(fault_triggered() && status == SCHEMA_NO_MEMORY);
+            goto done;
+        }
+        program.typed_version = 10;
+    }
+    const char *error = NULL;
+    if (!verify(&program, &error)) {
+        assert(fault_triggered() && error);
+        goto done;
+    }
+    VM vm = {.program = &program};
+    result = execute(&vm, &function, NULL);
+    if (fault_triggered() || constructor_underflow) {
+        assert(!result && vm.error);
+        if (!fault_triggered()) {
+            assert(!strcmp(vm.error, "VM trap: operand stack underflow"));
+        }
+    } else {
+        assert(result && !vm.error);
+        assert(result->kind == (constructor_variant ? V_VARIANT : V_RECORD));
+        assert(result->as.named.count == constructor_count);
+        assert(!strcmp(result->as.named.name, constructor_variant ? "Item" : "Box"));
+        assert((result->schema_type != NULL) == constructor_typed);
+        for (size_t i = 0; i < constructor_count; i++) {
+            Value *member = result->as.named.values[i];
+            size_t number = 0;
+            assert(member && member->refs == 1 && value_index(member, &number) && number == i + 1);
+            if (!constructor_variant) {
+                assert(!strcmp(result->as.named.names[i], names[i]));
+            }
+        }
+    }
+done:
+    vm_schema_owner_release(program.schema_owner);
+    release(result);
+    if (budget) {
+        assert(vm_schema_budget_used(budget) == 0);
+    }
+    vm_schema_budget_release(budget);
+}
+
 static void collection_index_allocations(void)
 {
     Value *set = value_sequence(V_SET, index_fixture->as.sequence.items, index_fixture->as.sequence.count);
@@ -3114,6 +3223,26 @@ static void typed_http_transport_allocations(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "constructors"))) {
+        const size_t counts[] = {0, 1, 8, 9, 16};
+        for (size_t mode = 0; mode < 8; mode++) {
+            constructor_typed = (mode & 1) != 0;
+            constructor_variant = (mode & 2) != 0;
+            constructor_underflow = (mode & 4) != 0;
+            for (size_t i = 0; i < sizeof(counts) / sizeof(*counts); i++) {
+                constructor_count = counts[i];
+                if (constructor_underflow && !constructor_count) {
+                    continue;
+                }
+                sweep("constructor operand ownership", constructor_operand_allocations);
+            }
+        }
+        assert(fault_live() == 0);
+        if (argc == 2) {
+            puts("constructor operand allocation failures: ok");
+            return 0;
+        }
+    }
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
         !strcmp(argv[1], "typed-tcp-artifact") || !strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") ||
         !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {

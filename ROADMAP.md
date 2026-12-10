@@ -46,7 +46,12 @@ process-exit helpers. Checked nested invocation now verifies child v9/v10 artifa
 independently and preserves child resource lifetimes and existing exit semantics.
 Binder capacity now covers the measured compiler inventory. Bounded iterative
 dependency discovery and lazy lowering now handle its long flat Boolean chains.
-Full production compiler emission and acceptance remain pending.
+Compiler-cache and package checksums now use checked SHA-256 contexts. Generated
+intrinsic-cache decoding uses balanced tag dispatch without changing cache bytes.
+The opt-in writer now emits the full production compiler as a verified v10 artifact.
+That compiler passes an
+initial check/compile/run smoke test. Broader execution and bootstrap acceptance
+remain pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

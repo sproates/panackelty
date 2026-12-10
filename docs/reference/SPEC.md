@@ -2022,8 +2022,9 @@ specific cause from an ambiguous Git exit status. No machine-readable diagnostic
 mode is introduced. See the [verified examples](../design/PACKAGE_DIAGNOSTIC_EXAMPLES.md).
 
 The tool uses generic native modules `stdlib/filesystem_stage`,
-`stdlib/bounded_filesystem`, `stdlib/gzip` and `stdlib/digest`. Their bounded
-operations return `Result[..., HostError]`; handles belong to one VM invocation,
+`stdlib/bounded_filesystem`, `stdlib/gzip` and `stdlib/digest/sha256`. The filesystem
+and gzip operations return `Result[..., HostError]`; SHA-256 operations return
+`Result[..., Sha256Error]`, retaining the host error in `native`. Handles belong to one VM invocation,
 are never reused during it, and reject use after close. SHA-256 uses OpenSSL EVP,
 gzip uses zlib, and both operate on chunks of at most 64 KiB. Native filesystem
 staging publishes one complete directory atomically. See the

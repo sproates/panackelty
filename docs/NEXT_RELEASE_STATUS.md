@@ -124,10 +124,15 @@ uses a bounded iterative worklist, and flat left-associated Boolean chains retai
 the existing lazy branch layout without recursive lowering of each link. Schema
 scratch resets cover the current owner's tables; other schema limits and the
 8 MiB owner budget are unchanged.
-The production compiler now passes its former declaration and flat Boolean-chain
-limits, but emission still stops at legacy `digest_close`. The next transition
-step is to assess the compilation cache and package checksum callers against the
-modern checked digest API. No production v10 compiler artifact has been emitted.
+The compiler-cache and package checksum callers now use checked SHA-256 contexts,
+preserving chunking, lifecycle and diagnostic text. The generated intrinsic-cache
+decoder also uses balanced dispatch for its 37 tags, removing another body-depth
+obstacle without changing cache bytes. The opt-in writer emits the full production
+compiler as a 1,683,621-byte v10 artifact accepted by the VM verifier. It passes an initial
+check/compile/run smoke test and four selected functional cases. Compiling its own
+source exhausts the shared 8 MiB retained schema/value budget during lexing.
+Broader execution and final
+bootstrap acceptance remain pending; the compiler still emits v9 by default.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed

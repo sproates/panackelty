@@ -75,6 +75,15 @@ including loop exits with pending outer operands. Mixed and right-nested depth
 limits remain negative cases. Short-chain artifacts were compared byte-for-byte
 with the preceding writer during this change.
 
+`typed_compiler_digest.cjs` checks the real compilation-cache and package checksum
+callers against independently calculated SHA-256 values for empty, split and
+multi-chunk input. Saved v9/v10 programs exercise consumed aliases, explicit close,
+unchanged diagnostic text and sticky errors after source removal.
+`typed_cache_intrinsics.cjs` exercises the generated decoder for all 37 intrinsic
+tags, fixed wire values, invalid tags, truncated words and preserved reader state
+through source-free v9/v10 execution. The compiler cache integration harness also
+checks reuse, corruption fallback and input changes with the rebuilt candidate.
+
 Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
 independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
 lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free

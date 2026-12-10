@@ -12,6 +12,14 @@ redesign, closures and State support are released; see
 For the current bootstrap procedure, use [bootstrap/README.md](../../bootstrap/README.md).
 For ongoing work, use the [live next-release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
 
+The 10 December 2026 development checkpoint emits the full compiler as a verified
+v10 artifact. That saved compiler passes selected source, compile and bytecode
+functional cases, but compiling its own source exhausts the shared 8 MiB retained
+schema/value budget during lexing. This is not a new bootstrap fixed point or a
+seed replacement.
+The default writer still emits v9; the [typed execution record](../roadmap/records/typed-artifact-execution-contract.md)
+tracks the remaining transition and acceptance work.
+
 The milestones below preserve evidence from earlier stages. Their seed hashes,
 timings and statements such as “integration pending” describe those checkpoints,
 not the current seed or outstanding release work.

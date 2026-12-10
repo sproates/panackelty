@@ -146,12 +146,41 @@ After that increase, production emission reached the long Boolean OR chain in
 body_special_core_call. Iterative lowering now handles homogeneous left chains
 without changing their lazy instruction layout. Mixed and right-nested bodies
 still have the existing 64-level emission limit; schema depth remains 32. The
-production compiler now stops at `digest_close` in the legacy digest wrapper
-(1,212 functions, 220 nominals and 1,432 binders). The compilation cache and package
-checksum implementation still use numeric digest handles. Their migration needs
-assessment against the checked Sha256Context API; legacy-handle admission has not
-been widened. No full v10 compiler artifact or bootstrap acceptance is established
-by this checkpoint.
+next production compiler attempt stopped at `digest_close` in the legacy digest
+wrapper (1,212 functions, 220 nominals and 1,432 binders). The compilation cache and
+package checksum callers now use checked Sha256Context values, preserving chunking,
+finish consumption and error messages. Legacy-handle admission has not been widened.
+The next attempt reached 1,213 functions, 223 nominals and 1,436 binders before the
+37-way generated OwnedIntrinsic decoder exceeded body depth. Its generator now
+uses the balanced dispatch already used for BodyNode, with one range check and
+at most six dispatch comparisons. Wire values, invalid-input handling and reader
+metadata are unchanged. The opt-in writer now emits the full production compiler
+as a 1,683,621-byte v10 artifact accepted by
+the VM verifier. That saved compiler checks and compiles the arithmetic example;
+its output verifies and runs with the expected result. This is initial execution
+evidence, not final bootstrap acceptance. Selected functional cases for records
+and enums, ergonomic values, generic methods and CLI commands pass source,
+compile and saved-bytecode execution with this compiler. Compiling its own source
+still traps with `invalid typed record construction`. A diagnostic build locates
+SCHEMA_LIMIT while resolving SourcePos in advance_position: the shared retained
+schema/value budget holds 8,388,606 of its 8,388,608 bytes and rejects another
+64-byte schema handle. This is budget exhaustion, not a record-type mismatch.
+Retained metadata/value costs under compiler workloads are the next transition
+obstacle; the budget has not been increased. The compiler still emits v9 by default.
+A standalone 51,803-byte source containing 2,000 trivial functions reproduces the
+same budget exhaustion with the typed compiler; the ordinary v9 candidate accepts
+it. This supplies a smaller workload for the retained-cost investigation.
+
+Focused source-free v9/v10 fixtures check the real digest callers and every
+intrinsic tag, including invalid and truncated input. The rebuilt ordinary
+candidate passes the compiler-cache integration harness. All 4,033
+module-binding/cache tests also pass through the ordinary probe seed.
+The digest migration adds structured error conversion
+around the same bounded native operations; it makes no throughput claim. The
+decoder reduces worst-case tag comparisons from 37 to seven including the range
+check, but end-to-end compiler
+performance acceptance remains pending. These internal changes need no website
+update before the existing release documentation work.
 
 A local 200,000-call native API probe measured one-type schema resolution at
 0.0808 seconds before and 0.00523 seconds after narrowing scratch resets; with

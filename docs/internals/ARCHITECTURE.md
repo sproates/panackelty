@@ -675,6 +675,12 @@ the existing lazy branch layout without recursive lowering of each link. Schema
 scratch resets cover the current owner's tables; other schema limits and the
 8 MiB owner budget are unchanged.
 
+Compiler-cache and package checksums use checked SHA-256 contexts with the same
+chunking and consuming finish semantics. Package diagnostics retain the native
+error code through the structured digest error. The generated intrinsic-cache
+decoder uses balanced tag dispatch; the persisted tag values and cache format
+remain unchanged.
+
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
 frame boundary; ordinary text and unstamped or foreign closures cannot grant call

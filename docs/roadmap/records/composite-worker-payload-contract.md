@@ -135,6 +135,14 @@ the existing lazy branch layout without recursive lowering of each link. Schema
 scratch resets cover the current owner's tables; other schema limits and the
 8 MiB owner budget are unchanged.
 
+Compiler-cache and package checksums now use checked SHA-256 contexts, retaining
+64 KiB updates, consuming finish and existing package diagnostic text. The generated
+OwnedIntrinsic cache decoder uses the existing balanced-dispatch generator, reducing
+its 37-tag search to one range check and at most six dispatch comparisons without
+changing tags or reader state.
+Saved v9/v10 fixtures cover digest lifecycle and all intrinsic tags, including
+invalid and truncated cache input. Production compiler acceptance remains pending.
+
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed
 frame boundary; ordinary text and unstamped or foreign closures cannot grant call

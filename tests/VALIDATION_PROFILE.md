@@ -6,6 +6,1494 @@
 
 # Validation profiling baseline
 
+## GI#789 compiler equality census, 10 December 2026
+
+The retained compiler workload spends most of its `value_equal` calls entering
+shallow record comparisons. This isolated diagnostic census characterises the
+actual workload after the rejected terminal-equality experiments.
+This checkpoint changes no product code and claims no speed-up.
+
+Baseline: `d0f6520afd353cfb00d007257511a3010cd09cbb`. Runtime source is unchanged
+from the retained direct-call-index checkpoint; its saved VM SHA-256 is
+`1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d`.
+The probe instruments a copy of `src/vm/value.c`, preserving comparison order,
+endpoint rejection, identity shortcuts, numeric behaviour and allocation order.
+Primary build outputs are untouched.
+
+### Counts and scope
+
+Each phase runs v9, v10, v9, v10 in fresh processes, compiling the same compiler
+source to the same output path within that phase. Every output is compared
+byte-for-byte with the pinned v9 compiler. The two repetitions and both formats
+agree exactly on every base counter. Counters cover the enabled main thread,
+from entry to the original CLI through loading, verification and execution;
+other threads are excluded. They count `value_equal`, not every language equality
+or ordering operation. Instrumented execution supplies no timing evidence.
+
+| Observation per run | Count |
+| --- | ---: |
+| Public equality calls | 170,571,073 |
+| Roots entering nonempty structural traversal | 132,466,511 |
+| Visited nested pairs | 348,547,022 |
+| Record roots entering structural traversal | 131,659,793 |
+| Maximum simultaneously live traversal frames | 9 |
+| Traversal growth allocations or failures | 0 |
+| Final unequal results | 167,164,399 |
+| Final equal results | 3,406,674 |
+| Final error results | 0 |
+
+| Peak live frames per call | Calls |
+| --- | ---: |
+| 0 | 38,104,562 |
+| 1 | 26,452,812 |
+| 2–4 | 106,002,974 |
+| 5–8 | 10,723 |
+| 9–16 | 2 |
+| 17 or more | 0 |
+
+Root decisions are 132,466,511 structural, 31,766,726 scalar,
+4,910,654 unequal headers, 1,003,290 identity shortcuts and 423,892 empty
+structures. There are no root endpoint, kind-mismatch or distinct-resource
+classifications in these runs. Nested pairs include 106,279,247 structural,
+109,710,050 scalar, 104,359,164 empty, 22,503,828 unequal headers and
+5,694,733 identity shortcuts. A structural classification does not mean that the
+final result was equal.
+
+The measured maximum is below the existing 32-frame inline capacity. The earlier
+65-deep focused workload remains useful regression evidence but does not describe
+this compiler's traversal depths. Identical v9/v10 counts rule out a difference
+in these event frequencies for these runs; layout, representation and per-event
+cost can still differ.
+
+### Record-name refinement
+
+A separate probe labels admitted nonempty record roots after the existing header
+comparison. It uses 64 fixed slots, each holding up to 127 name bytes, and counts
+unlabelled events explicitly. The table retains the first distinct short names,
+not the most frequent names. Reports hex-encode bytes and reconcile label counts
+plus unlabelled events with the original record-root count. Pointer shortcuts,
+unequal headers, empty records and nested records are outside this breakdown.
+
+All four refinement runs pass exact compiler-byte and original-census parity.
+Both repetitions agree within each format. Four labels account for every eligible
+root; there are no overlong names, full-table misses or counter overflows.
+Runtime names differ between v9 and v10, so the table preserves both spellings:
+
+| v9 runtime name | v10 runtime name | Structural roots per run |
+| --- | --- | ---: |
+| `$module16_DeclarationIdentity` | `DeclarationIdentity` | 110,578,096 |
+| `$module16_ModuleIdentity` | `ModuleIdentity` | 20,800,687 |
+| `$module18_SignatureType` | `SignatureType` | 160,722 |
+| `$module22_ResourceVisit` | `ResourceVisit` | 120,288 |
+
+The two identity labels account for 99.79% of eligible record roots. These are
+runtime-string groups, not proven nominal identities or source call sites;
+unrelated record definitions can share a string. The raw reports retain the
+format-specific labels without normalisation. Source inspection finds the
+corresponding record declarations in `module_bindings.panack`,
+`module_signatures.panack` and `body_types.panack`. V9 emission constructs
+module-prefixed symbols, while typed record construction uses the schema record
+name. The differing labels do not imply different comparison counts.
+
+### Next experiment and acceptance
+
+`body_signature` in `src/compiler/body_types.panack` and
+`module_emission_signature` in `src/compiler/module_emission.panack` both scan
+signature arrays, compare full declaration identities and retain the last match.
+A declaration identity contains its module before its name, so ordinary structural
+comparison can traverse module identity before reaching the declaration name.
+These are concrete candidates for a name-mismatch prefilter before the existing
+full identity comparison. The prefilter would retain the full check for names
+that match, preserve scan order and last-match behaviour, and avoid introducing
+an index or changing generic equality semantics. The query name can be read once
+before the loop. Extra field reads and string checks still have a cost, and aliased
+identities currently benefit from an immediate pointer shortcut.
+
+This census does not establish how many comparisons come from those two functions
+or how much time they consume. The next bounded experiment must check missing,
+same-name/different-module, same-path/different-package and duplicate identities;
+compare unchanged-target compiler outputs; and measure both compiler formats
+against the retained baseline before accepting a change. A reduction in comparison
+counts alone is insufficient. No prefilter is implemented in this checkpoint.
+
+Performance acceptance, the final canonical validation cycle and promotion remain
+open. There is no website impact: this is internal diagnostic evidence and changes
+neither released behaviour nor published claims.
+
+### Verification and reproduction
+
+Counters use fixed thread-local storage and saturating UInt64 increments. The
+source transformer checks the baseline SHA and every replacement site. Known-count
+fixtures compare entire counter snapshots, including unused cells. They cover
+endpoint precedence, identity and all root decisions, nested mixed values,
+unknown kind buckets, every peak bin through depth 129, growth boundaries and
+allocation failures. Normal and sanitizer output matches the uninstrumented
+fixture binary exactly; the fault harness additionally checks allocation counts
+and cleanup. Usage-only VM checks preserve exit status, stdout and original
+stderr after removing diagnostic lines.
+
+The name refinement preserves the original comparison loop and counters. Its
+fixtures cover repeated names in different buffers, copied-label lifetime,
+identity/header/nonrecord/nested exclusions, child mismatch after admission,
+64/65 names, 127/128-byte boundaries, control-byte hex encoding, saturation and
+disabled secondary-thread counters. Normal, fault and ASan/UBSan checks pass.
+The completed workload reports have no counter overflow, no unlabelled eligible
+records and exact original-census parity.
+
+The runners use BigInt parsing, require complete reports and check root, outcome,
+peak, per-reason marginal and growth invariants. The refinement also checks name
+coverage and each corresponding phase-one report. Each phase retains all four
+outputs and raw reports before repeat comparisons. These are diagnostic fixtures
+and measurements, not full product or programme acceptance.
+
+Toolchain: Apple M5 Pro, macOS 26.5, Apple Clang 21.0.0, arm64. Instrumented
+value objects use the existing release flags; sanitizer fixtures use the existing
+sanitizer library objects. All other linked objects are unchanged. No primary
+object or binary is replaced. The counter instrumentation adds no explicit
+allocation or printing within `value_equal`; platform TLS setup may add overhead, so timings from these binaries
+are deliberately unused.
+
+Compiler v9/output SHA-256: `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+Compiler v10 SHA-256: `fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8`.
+
+| Phase | Run | Raw report SHA-256 |
+| --- | --- | --- |
+| census | v9-1 | `517e47fd3201577c90b1e4c4855d741c093b88ff155363a11e61b1595a49e6fe` |
+| census | v10-1 | `517e47fd3201577c90b1e4c4855d741c093b88ff155363a11e61b1595a49e6fe` |
+| census | v9-2 | `517e47fd3201577c90b1e4c4855d741c093b88ff155363a11e61b1595a49e6fe` |
+| census | v10-2 | `517e47fd3201577c90b1e4c4855d741c093b88ff155363a11e61b1595a49e6fe` |
+| records | v9-1 | `599e134d69fc94297c2e9053a3c98ccddfa18da5a68a2a6ca26ffc1421f34654` |
+| records | v10-1 | `64b54ac54f4540692f4969dfad3e898d0b67e4f4b9b8677ed3fe9a4222013abf` |
+| records | v9-2 | `599e134d69fc94297c2e9053a3c98ccddfa18da5a68a2a6ca26ffc1421f34654` |
+| records | v10-2 | `64b54ac54f4540692f4969dfad3e898d0b67e4f4b9b8677ed3fe9a4222013abf` |
+
+All eight output artifacts have the pinned v9 SHA above. The complete phase-one
+report below represents all four identical base reports. The name report is
+recorded separately in the result table above.
+
+```text
+CENSUS	kind-bucket	29	null-or-unknown
+CENSUS	scope	enabled-main-thread-only;other-threads-excluded
+CENSUS	summary	calls=170571073	structural_roots=132466511	max_frames=9	overflow=0
+CENSUS	growth	needed=0	overflow=0	malloc_attempts=0	success=0	failure=0
+CENSUS	result	0	167164399
+CENSUS	result	1	3406674
+CENSUS	result	2	0
+CENSUS	peak	0	38104562
+CENSUS	peak	1	26452812
+CENSUS	peak	2-4	106002974
+CENSUS	peak	5-8	10723
+CENSUS	peak	9-16	2
+CENSUS	peak	17-32	0
+CENSUS	peak	33-64	0
+CENSUS	peak	65-128	0
+CENSUS	peak	129+	0
+CENSUS	pair	root	kind=5	reason=identity	left=44952	right=44952
+CENSUS	pair	root	kind=5	reason=scalar	left=1083194	right=1083194
+CENSUS	pair	root	kind=8	reason=identity	left=152877	right=152877
+CENSUS	pair	root	kind=8	reason=scalar	left=30683532	right=30683532
+CENSUS	pair	root	kind=12	reason=identity	left=118578	right=118578
+CENSUS	pair	root	kind=13	reason=identity	left=659990	right=659990
+CENSUS	pair	root	kind=13	reason=structural	left=131659793	right=131659793
+CENSUS	pair	root	kind=14	reason=identity	left=26893	right=26893
+CENSUS	pair	root	kind=14	reason=header	left=4823368	right=4823368
+CENSUS	pair	root	kind=14	reason=empty	left=418134	right=418134
+CENSUS	pair	root	kind=14	reason=structural	left=806718	right=806718
+CENSUS	pair	root	kind=15	reason=header	left=87286	right=87286
+CENSUS	pair	root	kind=15	reason=empty	left=5758	right=5758
+CENSUS	pair	nested	kind=5	reason=identity	left=202516	right=202516
+CENSUS	pair	nested	kind=5	reason=scalar	left=45604	right=45604
+CENSUS	pair	nested	kind=8	reason=identity	left=212668	right=212668
+CENSUS	pair	nested	kind=8	reason=scalar	left=109664446	right=109664446
+CENSUS	pair	nested	kind=9	reason=identity	left=1	right=1
+CENSUS	pair	nested	kind=12	reason=identity	left=1038	right=1038
+CENSUS	pair	nested	kind=12	reason=header	left=159083	right=159083
+CENSUS	pair	nested	kind=12	reason=empty	left=117146	right=117146
+CENSUS	pair	nested	kind=12	reason=structural	left=75317	right=75317
+CENSUS	pair	nested	kind=13	reason=identity	left=5269546	right=5269546
+CENSUS	pair	nested	kind=13	reason=structural	left=105977281	right=105977281
+CENSUS	pair	nested	kind=14	reason=identity	left=8964	right=8964
+CENSUS	pair	nested	kind=14	reason=header	left=22344745	right=22344745
+CENSUS	pair	nested	kind=14	reason=empty	left=104242018	right=104242018
+CENSUS	pair	nested	kind=14	reason=structural	left=226649	right=226649
+CENSUS	complete	1
+```
+
+#### Exact diagnostic sources
+
+The following files are informational reproduction evidence. Save each under its
+labelled `/tmp` path. Use the pinned baseline checkout and unchanged normal, fault
+and sanitizer library objects. Before each build script, copy `src/vm/main.c` to
+that phase's `/tmp/panack-equality-{census,records}-main.c`. Build and run the
+fixture checks before executing either workload runner. Run the census first,
+then the refinement, with fresh result directories; neither runner overwrites an
+existing results directory. The runtime is intentionally instrumented only in
+these isolated copies. The scripts retain the local artifact paths used here.
+
+
+File: `/tmp/panack-equality-census.h`; SHA-256: `4a8d89ba60c0fb6594afb089fadfd61e97e39d60acc22eb18a194319286c7f4a`.
+
+```c
+#ifndef PANACK_EQUALITY_CENSUS_H
+#define PANACK_EQUALITY_CENSUS_H
+#include "value.h"
+#include <stdint.h>
+#include <stdbool.h>
+enum { CENSUS_ROOT, CENSUS_NESTED, CENSUS_SCOPES };
+enum { CENSUS_ENDPOINT, CENSUS_IDENTITY, CENSUS_KIND, CENSUS_HEADER,
+       CENSUS_EMPTY, CENSUS_SCALAR, CENSUS_RESOURCE, CENSUS_STRUCTURAL, CENSUS_REASONS };
+enum { CENSUS_KINDS = V_WORKER_ENDPOINT + 2, CENSUS_BINS = 9 };
+typedef struct {
+    uint64_t calls, left[CENSUS_SCOPES][CENSUS_KINDS][CENSUS_REASONS];
+    uint64_t right[CENSUS_SCOPES][CENSUS_KINDS][CENSUS_REASONS];
+    uint64_t structural_roots, maximum_frames, peaks[CENSUS_BINS];
+    uint64_t growth_needed, growth_overflow, growth_allocations, growth_success, growth_failure;
+    uint64_t results[3];
+    bool overflow;
+} EqualityCensus;
+void equality_census_begin(void);
+void equality_census_reset(void);
+void equality_census_snapshot(EqualityCensus *out);
+void equality_census_report(void);
+#endif
+```
+
+File: `/tmp/panack-equality-census-support.txt`; SHA-256: `77e02884f58ffd451ae7af9f6877cba77b1ca7bbad75471c926372fb176e87c9`.
+
+```c
+#include "/tmp/panack-equality-census.h"
+#include <inttypes.h>
+#include <stdio.h>
+
+/* Diagnostic scope: only the thread explicitly enabled by the wrapper.
+ * Other threads have disabled TLS and do not mutate or report this census. */
+static _Thread_local EqualityCensus equality_census;
+static _Thread_local bool equality_census_enabled;
+
+static void census_increment(uint64_t *counter)
+{
+    if (*counter == UINT64_MAX) equality_census.overflow = true;
+    else ++*counter;
+}
+
+static size_t census_kind(const Value *value)
+{
+    return value && (size_t)value->kind < CENSUS_KINDS - 1 ? (size_t)value->kind : CENSUS_KINDS - 1;
+}
+
+static void census_pair(const Value *a, const Value *b, bool nested, size_t reason)
+{
+    if (!equality_census_enabled) return;
+    size_t scope = nested ? CENSUS_NESTED : CENSUS_ROOT;
+    census_increment(&equality_census.left[scope][census_kind(a)][reason]);
+    census_increment(&equality_census.right[scope][census_kind(b)][reason]);
+    if (!nested && reason == CENSUS_STRUCTURAL) census_increment(&equality_census.structural_roots);
+}
+
+static void census_finish(size_t maximum, ValueEquality result)
+{
+    if (!equality_census_enabled) return;
+    static const size_t bounds[CENSUS_BINS - 1] = {0, 1, 4, 8, 16, 32, 64, 128};
+    size_t bin = 0;
+    while (bin < CENSUS_BINS - 1 && maximum > bounds[bin]) bin++;
+    census_increment(&equality_census.peaks[bin]);
+    if (maximum > equality_census.maximum_frames) equality_census.maximum_frames = maximum;
+    census_increment(&equality_census.results[result]);
+}
+
+void equality_census_reset(void)
+{
+    memset(&equality_census, 0, sizeof(equality_census));
+}
+
+void equality_census_begin(void)
+{
+    equality_census_reset();
+    equality_census_enabled = true;
+}
+
+void equality_census_snapshot(EqualityCensus *out)
+{
+    *out = equality_census;
+}
+
+void equality_census_report(void)
+{
+    if (!equality_census_enabled) {
+        fprintf(stderr, "CENSUS\tscope-unavailable\texit-thread-was-not-enabled\n");
+        return;
+    }
+    fprintf(stderr, "CENSUS\tkind-bucket\t%d\tnull-or-unknown\n", CENSUS_KINDS - 1);
+    static const char *reasons[] = {"endpoint", "identity", "kind", "header", "empty", "scalar", "resource", "structural"};
+    static const char *bins[] = {"0", "1", "2-4", "5-8", "9-16", "17-32", "33-64", "65-128", "129+"};
+    fprintf(stderr, "CENSUS\tscope\tenabled-main-thread-only;other-threads-excluded\n");
+    fprintf(stderr, "CENSUS\tsummary\tcalls=%" PRIu64 "\tstructural_roots=%" PRIu64 "\tmax_frames=%" PRIu64 "\toverflow=%u\n",
+            equality_census.calls, equality_census.structural_roots, equality_census.maximum_frames, equality_census.overflow ? 1u : 0u);
+    fprintf(stderr, "CENSUS\tgrowth\tneeded=%" PRIu64 "\toverflow=%" PRIu64 "\tmalloc_attempts=%" PRIu64 "\tsuccess=%" PRIu64 "\tfailure=%" PRIu64 "\n",
+            equality_census.growth_needed, equality_census.growth_overflow, equality_census.growth_allocations, equality_census.growth_success, equality_census.growth_failure);
+    for (size_t i = 0; i < 3; i++) fprintf(stderr, "CENSUS\tresult\t%zu\t%" PRIu64 "\n", i, equality_census.results[i]);
+    for (size_t i = 0; i < CENSUS_BINS; i++) fprintf(stderr, "CENSUS\tpeak\t%s\t%" PRIu64 "\n", bins[i], equality_census.peaks[i]);
+    for (size_t scope = 0; scope < CENSUS_SCOPES; scope++) {
+        for (size_t kind = 0; kind < CENSUS_KINDS; kind++) {
+            for (size_t reason = 0; reason < CENSUS_REASONS; reason++) {
+                uint64_t left = equality_census.left[scope][kind][reason];
+                uint64_t right = equality_census.right[scope][kind][reason];
+                if (left || right) fprintf(stderr, "CENSUS\tpair\t%s\tkind=%zu\treason=%s\tleft=%" PRIu64 "\tright=%" PRIu64 "\n",
+                        scope == CENSUS_ROOT ? "root" : "nested", kind, reasons[reason], left, right);
+            }
+        }
+    }
+    fprintf(stderr, "CENSUS\tcomplete\t1\n");
+}
+
+#ifdef CENSUS_SELFTEST
+void equality_census_seed_saturated(void)
+{
+    equality_census.calls = UINT64_MAX;
+    equality_census.structural_roots = UINT64_MAX;
+    equality_census.maximum_frames = UINT64_MAX;
+    equality_census.growth_needed = UINT64_MAX;
+    equality_census.growth_overflow = UINT64_MAX;
+    equality_census.growth_allocations = UINT64_MAX;
+    equality_census.growth_success = UINT64_MAX;
+    equality_census.growth_failure = UINT64_MAX;
+    for (size_t s = 0; s < CENSUS_SCOPES; s++) {
+        for (size_t k = 0; k < CENSUS_KINDS; k++) {
+            for (size_t r = 0; r < CENSUS_REASONS; r++) {
+                equality_census.left[s][k][r] = UINT64_MAX;
+                equality_census.right[s][k][r] = UINT64_MAX;
+            }
+        }
+    }
+    for (size_t i = 0; i < CENSUS_BINS; i++) equality_census.peaks[i] = UINT64_MAX;
+    for (size_t i = 0; i < 3; i++) equality_census.results[i] = UINT64_MAX;
+    equality_census.overflow = false;
+}
+#endif
+
+```
+
+File: `/tmp/panack-equality-census-generate.rb`; SHA-256: `188ace5a435cd1b87aaadd579e2561283ba4039f4b48caf14390b8699bed5199`.
+
+```ruby
+# Run from the core checkout. Only /tmp/panack-equality-census* outputs.
+require 'digest'
+source = File.read('src/vm/value.c')
+abort 'baseline value.c hash mismatch' unless Digest::SHA256.hexdigest(source) == 'b6927661a9684a8897aad081d719af80d497036d106c89449654bd17cf580a7e'
+a = source.index('/* Values are borrowed throughout.') or abort 'missing equality start'
+b = source.index("\nchar *copy_text", a) or abort 'missing equality end'
+original = source[a...b]
+body = original.dup
+# Require one exact insertion site for every transformation.
+def replace!(text, old, replacement)
+  abort "unexpected source count for #{old.inspect}" unless text.scan(old).length == 1
+  text.sub!(old, replacement)
+end
+replace!(body, "{\n    if ((a &&", "{\n    if (equality_census_enabled) census_increment(&equality_census.calls);\n    if ((a &&")
+replace!(body, '        return VALUE_EQUALITY_ERROR;', "        census_pair(a, b, false, CENSUS_ENDPOINT);\n        census_finish(0, VALUE_EQUALITY_ERROR);\n        return VALUE_EQUALITY_ERROR;")
+replace!(body, '    size_t used = 0, capacity = 32;', "    size_t used = 0, capacity = 32, census_maximum = 0;\n    bool census_nested = false;")
+replace!(body, '        if (a == b) goto advance;', "        if (a == b) { census_pair(a, b, census_nested, CENSUS_IDENTITY); goto advance; }")
+replace!(body, '        if (a->kind != b->kind) { result = VALUE_UNEQUAL; break; }', "        if (a->kind != b->kind) { census_pair(a, b, census_nested, CENSUS_KIND); result = VALUE_UNEQUAL; break; }\n        size_t census_reason = CENSUS_SCALAR;")
+replace!(body, '        case V_ARRAY: case V_SET: case V_MAP:', "        case V_ARRAY: case V_SET: case V_MAP:\n            census_reason = CENSUS_STRUCTURAL;")
+replace!(body, '        case V_RECORD: case V_VARIANT: case V_CLOSURE:', "        case V_RECORD: case V_VARIANT: case V_CLOSURE:\n            census_reason = CENSUS_STRUCTURAL;")
+replace!(body, '            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */', "            census_reason = CENSUS_RESOURCE;\n            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */")
+replace!(body, '        if (result == VALUE_UNEQUAL) break;', "        if (census_reason == CENSUS_STRUCTURAL) {\n            if (result == VALUE_UNEQUAL) census_reason = CENSUS_HEADER;\n            else if (!count) census_reason = CENSUS_EMPTY;\n        }\n        census_pair(a, b, census_nested, census_reason);\n        if (result == VALUE_UNEQUAL) break;")
+replace!(body, '            if (used == capacity) {', "            if (used == capacity) {\n                if (equality_census_enabled) census_increment(&equality_census.growth_needed);")
+replace!(body, '                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { result = VALUE_EQUALITY_ERROR; break; }', "                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) {\n                    if (equality_census_enabled) census_increment(&equality_census.growth_overflow);\n                    result = VALUE_EQUALITY_ERROR; break;\n                }")
+replace!(body, '                EqualityFrame *next = malloc(next_capacity * sizeof(*next));', "                if (equality_census_enabled) census_increment(&equality_census.growth_allocations);\n                EqualityFrame *next = malloc(next_capacity * sizeof(*next));")
+replace!(body, '                if (!next) { result = VALUE_EQUALITY_ERROR; break; }', "                if (!next) {\n                    if (equality_census_enabled) census_increment(&equality_census.growth_failure);\n                    result = VALUE_EQUALITY_ERROR; break;\n                }\n                if (equality_census_enabled) census_increment(&equality_census.growth_success);")
+replace!(body, '            frames[used++] = (EqualityFrame){left, right, count, 1};', "            frames[used++] = (EqualityFrame){left, right, count, 1};\n            if (used > census_maximum) census_maximum = used;\n            census_nested = true;")
+replace!(body, "    return result;\n}", "    census_finish(census_maximum, result);\n    return result;\n}")
+source[a...b] = File.read('/tmp/panack-equality-census-support.txt') + body
+File.write('/tmp/panack-equality-census-value.c', source)
+```
+
+File: `/tmp/panack-equality-census-wrapper.c`; SHA-256: `37c2f443f81bad85b57e8d6071e0bbd626d8eee58be273698e3de39e9f900f98`.
+
+```c
+#include "/tmp/panack-equality-census.h"
+#include <stdio.h>
+#include <stdlib.h>
+int census_original_main(int argc, char **argv);
+int main(int argc, char **argv)
+{
+    equality_census_begin();
+    if (atexit(equality_census_report)) {
+        fputs("CENSUS\terror\tatexit-registration-failed\n", stderr);
+        return 125;
+    }
+    return census_original_main(argc, argv);
+}
+```
+
+File: `/tmp/panack-equality-census-selfcheck.c`; SHA-256: `d58f2e12b334a59bbebac8402f63a43ac21101731d9f3e5c47975e9a872ea3e7`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "/tmp/panack-equality-census.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+#ifdef CENSUS_FAULT
+#include "fault_injection.h"
+#endif
+#ifdef CENSUS_SELFTEST
+void equality_census_seed_saturated(void);
+#endif
+static EqualityCensus expected;
+static void pair(size_t scope, size_t left, size_t right, size_t reason, uint64_t count)
+{
+    expected.left[scope][left][reason] += count;
+    expected.right[scope][right][reason] += count;
+    if (scope == CENSUS_ROOT && reason == CENSUS_STRUCTURAL) expected.structural_roots += count;
+}
+static void prepare(size_t peak, ValueEquality result)
+{
+    memset(&expected, 0, sizeof(expected));
+    expected.calls = 1;
+    expected.maximum_frames = peak;
+    size_t bounds[] = {0, 1, 4, 8, 16, 32, 64, 128}, bin = 0;
+    while (bin < 8 && peak > bounds[bin]) bin++;
+    expected.peaks[bin] = 1;
+    expected.results[result] = 1;
+}
+static void check(const char *name, const Value *a, const Value *b, ValueEquality result)
+{
+#ifdef CENSUS_SELFTEST
+    equality_census_reset();
+#endif
+    assert(value_equal(a, b) == result);
+#ifdef CENSUS_SELFTEST
+    EqualityCensus actual;
+    equality_census_snapshot(&actual);
+    if (memcmp(&actual, &expected, sizeof(actual))) {
+        fprintf(stderr, "selfcheck mismatch: %s\n", name);
+        equality_census_report();
+        assert(false);
+    }
+#endif
+    printf("%s:%d\n", name, result);
+}
+#ifdef CENSUS_SELFTEST
+static void *disabled_thread(void *unused)
+{
+    (void)unused;
+    Value a = {.kind = V_BOOL}, b = {.kind = V_BOOL};
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    EqualityCensus actual, zero = {0};
+    equality_census_snapshot(&actual);
+    assert(!memcmp(&actual, &zero, sizeof(actual)));
+    equality_census_report(); /* Explicit unavailable marker, no all-thread claim. */
+    return NULL;
+}
+#endif
+int main(void)
+{
+#ifdef CENSUS_SELFTEST
+    equality_census_begin();
+#endif
+    Value yes = {.kind = V_BOOL, .as.boolean = true};
+    Value other = {.kind = V_BOOL, .as.boolean = true};
+    Value unit = {.kind = V_UNIT};
+    Value endpoint = {.kind = V_ARRAY, .worker_endpoint_contained = true,
+                      .as.sequence = {.count = 1, .items = NULL}};
+    prepare(0, VALUE_EQUAL);
+    pair(CENSUS_ROOT, CENSUS_KINDS - 1, CENSUS_KINDS - 1, CENSUS_IDENTITY, 1);
+    check("null-identity", NULL, NULL, VALUE_EQUAL);
+    prepare(0, VALUE_EQUALITY_ERROR);
+    pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_ENDPOINT, 1);
+    check("endpoint-before-identity", &endpoint, &endpoint, VALUE_EQUALITY_ERROR);
+    prepare(0, VALUE_EQUALITY_ERROR);
+    pair(CENSUS_ROOT, V_UNIT, V_ARRAY, CENSUS_ENDPOINT, 1);
+    check("endpoint-before-kind", &unit, &endpoint, VALUE_EQUALITY_ERROR);
+    prepare(0, VALUE_EQUAL);
+    pair(CENSUS_ROOT, V_BOOL, V_BOOL, CENSUS_SCALAR, 1);
+    check("scalar", &yes, &other, VALUE_EQUAL);
+    Value empty = {.kind = V_ARRAY}, empty_peer = {.kind = V_ARRAY};
+    Value resource = {.kind = V_STATE}, resource_peer = {.kind = V_STATE};
+    Value named = {.kind = V_VARIANT, .as.named = {.name = "A"}};
+    Value named_peer = {.kind = V_VARIANT, .as.named = {.name = "B"}};
+prepare(0, VALUE_EQUAL);
+pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_EMPTY, 1);
+check("root-empty", &empty, &empty_peer, VALUE_EQUAL);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, V_STATE, V_STATE, CENSUS_RESOURCE, 1);
+check("root-resource", &resource, &resource_peer, VALUE_UNEQUAL);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, V_VARIANT, V_VARIANT, CENSUS_HEADER, 1);
+check("root-header", &named, &named_peer, VALUE_UNEQUAL);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, V_UNIT, V_BOOL, CENSUS_KIND, 1);
+check("root-kind", &unit, &yes, VALUE_UNEQUAL);
+Value unknown = {.kind = (ValueKind)-1}, unknown_peer = {.kind = (ValueKind)-1};
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, CENSUS_KINDS - 1, CENSUS_KINDS - 1, CENSUS_RESOURCE, 1);
+check("unknown-resource", &unknown, &unknown_peer, VALUE_UNEQUAL);
+unknown_peer.kind = (ValueKind)(V_WORKER_ENDPOINT + 10);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, CENSUS_KINDS - 1, CENSUS_KINDS - 1, CENSUS_KIND, 1);
+check("unknown-kind", &unknown, &unknown_peer, VALUE_UNEQUAL);
+    Value *left_items[] = {&yes, &yes, &empty, &resource};
+    Value *right_items[] = {&yes, &other, &empty_peer, &resource_peer};
+    Value left = {.kind = V_ARRAY, .as.sequence = {.count = 4, .items = left_items}};
+    Value right = {.kind = V_ARRAY, .as.sequence = {.count = 4, .items = right_items}};
+    for (size_t mode = 0; mode < 3; mode++) {
+        right_items[3] = mode == 0 ? &resource_peer : mode == 1 ? &unit : &named_peer;
+        left_items[3] = mode == 2 ? &named : &resource;
+        prepare(1, VALUE_UNEQUAL);
+        pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+        pair(CENSUS_NESTED, V_BOOL, V_BOOL, CENSUS_IDENTITY, 1);
+        pair(CENSUS_NESTED, V_BOOL, V_BOOL, CENSUS_SCALAR, 1);
+        pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_EMPTY, 1);
+        pair(CENSUS_NESTED, left_items[3]->kind, right_items[3]->kind,
+             mode == 0 ? CENSUS_RESOURCE : mode == 1 ? CENSUS_KIND : CENSUS_HEADER, 1);
+        check(mode == 0 ? "shallow-resource" : mode == 1 ? "shallow-kind" : "shallow-header", &left, &right, VALUE_UNEQUAL);
+    }
+    const size_t depths[] = {2, 5, 9, 17, 32, 33, 64, 65, 129};
+    for (size_t d = 0; d < sizeof(depths) / sizeof(*depths); d++) {
+        size_t depth = depths[d];
+        Value a[129], b[129];
+        Value *la[129], *lb[129];
+        for (size_t i = 0; i < depth; i++) {
+            la[i] = i ? &a[i - 1] : &yes; lb[i] = i ? &b[i - 1] : &other;
+            a[i] = (Value){.kind = V_ARRAY, .as.sequence = {.count = 1, .items = &la[i]}};
+            b[i] = (Value){.kind = V_ARRAY, .as.sequence = {.count = 1, .items = &lb[i]}};
+        }
+        size_t growth = depth > 128 ? 3 : depth > 64 ? 2 : depth > 32 ? 1 : 0;
+        prepare(depth, VALUE_EQUAL);
+        pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+        pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, depth - 1);
+        pair(CENSUS_NESTED, V_BOOL, V_BOOL, CENSUS_SCALAR, 1);
+        expected.growth_needed = expected.growth_allocations = expected.growth_success = growth;
+        check("deep-equal", &a[depth - 1], &b[depth - 1], VALUE_EQUAL);
+        if (depth >= 33) {
+            b[depth - 33].as.sequence.count = 0;
+            prepare(32, VALUE_UNEQUAL);
+            pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+            pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 31);
+            pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_HEADER, 1);
+            check("header-before-growth", &a[depth - 1], &b[depth - 1], VALUE_UNEQUAL);
+            b[depth - 33].as.sequence.count = 1;
+        }
+#ifdef CENSUS_FAULT
+        for (size_t failure = 1; failure <= growth; failure++) {
+            size_t peak = (size_t)32 << (failure - 1);
+            prepare(peak, VALUE_EQUALITY_ERROR);
+            pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+            pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, peak);
+            expected.growth_needed = expected.growth_allocations = failure;
+            expected.growth_success = failure - 1; expected.growth_failure = 1;
+            fault_reset(failure);
+            check("growth-failure", &a[depth - 1], &b[depth - 1], VALUE_EQUALITY_ERROR);
+            assert(fault_attempts() == failure && fault_triggered() && fault_live() == 0);
+            fault_reset(0);
+        }
+#endif
+    }
+#ifdef CENSUS_SELFTEST
+    equality_census_reset();
+    pthread_t thread;
+    assert(pthread_create(&thread, NULL, disabled_thread, NULL) == 0);
+    assert(pthread_join(thread, NULL) == 0);
+    EqualityCensus snapshot, zero = {0};
+    equality_census_snapshot(&snapshot);
+    assert(!memcmp(&snapshot, &zero, sizeof(snapshot)));
+    equality_census_seed_saturated();
+    assert(value_equal(&yes, &yes) == VALUE_EQUAL);
+    equality_census_snapshot(&snapshot);
+    assert(snapshot.calls == UINT64_MAX && snapshot.overflow);
+    assert(snapshot.left[CENSUS_ROOT][V_BOOL][CENSUS_IDENTITY] == UINT64_MAX);
+    assert(snapshot.results[VALUE_EQUAL] == UINT64_MAX && snapshot.peaks[0] == UINT64_MAX);
+    equality_census_reset();
+#endif
+    puts("equality census selfcheck: ok");
+    return 0;
+}
+```
+
+File: `/tmp/panack-equality-census-build.sh`; SHA-256: `264db864ac2367eda7ab9bbd580dac342bcb48d047e8227ae0ea44924c27de41`.
+
+```sh
+#!/bin/sh
+set -eu
+ruby /tmp/panack-equality-census-generate.rb
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -c /tmp/panack-equality-census-value.c -o /tmp/panack-equality-census-value.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST -c /tmp/panack-equality-census-value.c -o /tmp/panack-equality-census-test-value.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h -c /tmp/panack-equality-census-value.c -o /tmp/panack-equality-census-fault-value.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -Dmain\=census_original_main -c /tmp/panack-equality-census-main.c -o /tmp/panack-equality-census-main.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -c /tmp/panack-equality-census-wrapper.c -o /tmp/panack-equality-census-wrapper.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread /tmp/panack-equality-census-main.o /tmp/panack-equality-census-wrapper.o /tmp/panack-equality-census-value.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-census-vm -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread build/vm/main.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-census-baseline-vm -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST /tmp/panack-equality-census-selfcheck.c /tmp/panack-equality-census-test-value.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-census-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread /tmp/panack-equality-census-selfcheck.c build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-census-baseline-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST -DCENSUS_FAULT /tmp/panack-equality-census-selfcheck.c /tmp/panack-equality-census-fault-value.o build/fault/injection.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-census-fault-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+File: `/tmp/panack-equality-census-asan-build.sh`; SHA-256: `8bc90f8aebeaa6a993e99edc8c732d51672aa0372b32e351de841111ef7f44e1`.
+
+```sh
+#!/bin/sh
+set -eu
+cc -O1 -g -fno-omit-frame-pointer -fsanitize\=address,undefined -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST /tmp/panack-equality-census-selfcheck.c /tmp/panack-equality-census-value.c build/sanitize/vm/bigint.o build/sanitize/vm/buffer.o build/sanitize/vm/builtins.o build/sanitize/vm/builtins_collections.o build/sanitize/vm/builtins_http_state.o build/sanitize/vm/builtins_numeric.o build/sanitize/vm/builtins_text.o build/sanitize/vm/builtins_vm.o build/sanitize/vm/console_read.o build/sanitize/vm/console_write.o build/sanitize/vm/coverage.o build/sanitize/vm/coverage_session.o build/sanitize/vm/decode.o build/sanitize/vm/digest.o build/sanitize/vm/execute.o build/sanitize/vm/filesystem_stage.o build/sanitize/vm/gzip_stream.o build/sanitize/vm/host.o build/sanitize/vm/host_capabilities.o build/sanitize/vm/host_types.o build/sanitize/vm/http_runtime.o build/sanitize/vm/http_state.o build/sanitize/vm/http_transport.o build/sanitize/vm/numeric.o build/sanitize/vm/process_async.o build/sanitize/vm/program.o build/sanitize/vm/render.o build/sanitize/vm/root_read.o build/sanitize/vm/schema.o build/sanitize/vm/snapshot.o build/sanitize/vm/state.o build/sanitize/vm/tasks.o build/sanitize/vm/tcp.o build/sanitize/vm/tcp_server.o build/sanitize/vm/typed_native.o build/sanitize/vm/utf8.o build/sanitize/vm/verify.o build/sanitize/vm/worker_group.o build/sanitize/vm/worker_queue.o build/sanitize/vm/worker_service.o build/sanitize/vm/worker_wait.o -o /tmp/panack-equality-census-asan-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+File: `/tmp/panack-equality-census-smoke.rb`; SHA-256: `203030aa26f9b6faeb08f2a161c4f48f8262ef63aa99d8db576a053b7d87776e`.
+
+```ruby
+# No artifact is supplied: this only checks usage/exit/report plumbing.
+prefix='/tmp/panack-equality-census'
+statuses={}
+%w[baseline instrumented].each do |variant|
+  binary=variant=='baseline' ? prefix+'-baseline-vm' : prefix+'-vm'
+  system(binary, out: prefix+"-#{variant}-smoke.out", err: prefix+"-#{variant}-smoke.err")
+  statuses[variant]=$?.exitstatus
+end
+raise statuses.inspect unless statuses.values==[2,2]
+raise 'stdout changed' unless File.binread(prefix+'-baseline-smoke.out')==File.binread(prefix+'-instrumented-smoke.out')
+lines=File.readlines(prefix+'-instrumented-smoke.err')
+raise 'stderr changed' unless lines.reject{|l|l.start_with?("CENSUS\t")}.join==File.read(prefix+'-baseline-smoke.err')
+raise 'missing complete' unless lines.include?("CENSUS\tcomplete\t1\n")
+raise 'missing scope' unless lines.any?{|l|l=="CENSUS\tscope\tenabled-main-thread-only;other-threads-excluded\n"}
+puts 'usage exit2, stdout/stderr parity, complete main-thread report: ok'
+```
+
+File: `/tmp/panack-equality-census-run.cjs`; SHA-256: `8cde8b07be7b93553b8c33a5bc3629db5bedd01cae5b12ca4a3d2fab42838195`.
+
+```javascript
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const root=process.cwd(),out='/tmp/panack-equality-census-results';fs.mkdirSync(out);
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const vm='/tmp/panack-equality-census-vm',vmHash='30cf960099d04639c19f99cfd5697f748f6c7ce3c9333da00cea4310879eea84';assert.equal(hash(vm),vmHash);
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const pins={v9:'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',v10:'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8'};
+for(const[k,p]of Object.entries(compilers))assert.equal(hash(p),pins[k]);const expected=fs.readFileSync(compilers.v9);
+const reasons=['endpoint','identity','kind','header','empty','scalar','resource','structural'],bins=['0','1','2-4','5-8','9-16','17-32','33-64','65-128','129+'];
+const uint=s=>{assert(/^(0|[1-9][0-9]*)$/.test(s));const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+const sum=a=>a.reduce((s,x)=>s+uint(x),0n);
+function parse(raw){const c={results:{},peaks:{},pairs:[]},seen=new Set();for(const line of raw.trim().split('\n')){const p=line.split('\t');assert.equal(p.shift(),'CENSUS');const tag=p.shift();const fields=()=>{const entries=p.map(x=>{const i=x.indexOf('=');assert(i>0);return[x.slice(0,i),x.slice(i+1)];});assert.equal(new Set(entries.map(x=>x[0])).size,entries.length);return Object.fromEntries(entries);};if(tag==='pair'){const scope=p.shift();assert(['root','nested'].includes(scope));const f=fields();assert.deepEqual(Object.keys(f),['kind','reason','left','right']);uint(f.kind);uint(f.left);uint(f.right);assert(reasons.includes(f.reason));const key=[scope,f.kind,f.reason].join(':');assert(!seen.has(key));seen.add(key);assert(uint(f.left)+uint(f.right)>0n);c.pairs.push({scope,...f});}else if(tag==='result'||tag==='peak'){assert.equal(p.length,2);const target=tag==='result'?c.results:c.peaks;assert(!(p[0]in target));uint(p[1]);target[p[0]]=p[1];}else{assert(!(tag in c));if(tag==='summary'||tag==='growth'){const f=fields();for(const x of Object.values(f))uint(x);c[tag]=f;}else if(tag==='scope'){assert.deepEqual(p,['enabled-main-thread-only;other-threads-excluded']);c.scope=p[0];}else if(tag==='kind-bucket'){assert(!('kindBucket'in c));assert.equal(p.length,2);assert.equal(p[1],'null-or-unknown');uint(p[0]);c.kindBucket=p[0];}else if(tag==='complete'){assert.deepEqual(p,['1']);c.complete=true;}else assert.fail('unexpected census record '+tag);}}
+ assert.equal(raw.trim().split('\n').at(-1),'CENSUS\tcomplete\t1');assert(c.complete&&c.scope&&c.summary&&c.growth);assert.deepEqual(Object.keys(c.results),['0','1','2']);assert.deepEqual(Object.keys(c.peaks),bins);assert.deepEqual(Object.keys(c.summary),['calls','structural_roots','max_frames','overflow']);assert.deepEqual(Object.keys(c.growth),['needed','overflow','malloc_attempts','success','failure']);assert.equal(c.summary.overflow,'0');const calls=uint(c.summary.calls);assert(calls>0n);assert.equal(sum(Object.values(c.results)),calls);assert.equal(sum(Object.values(c.peaks)),calls);for(const scope of ['root','nested']){const ps=c.pairs.filter(x=>x.scope===scope);assert.equal(sum(ps.map(x=>x.left)),sum(ps.map(x=>x.right)));for(const reason of reasons){const group=ps.filter(x=>x.reason===reason);assert.equal(sum(group.map(x=>x.left)),sum(group.map(x=>x.right)));}if(scope==='root'){assert.equal(sum(ps.map(x=>x.left)),calls);assert.equal(sum(ps.filter(x=>x.reason==='structural').map(x=>x.left)),uint(c.summary.structural_roots));}}for(const p of c.pairs)assert(uint(p.kind)<=uint(c.kindBucket));assert.equal(calls-uint(c.peaks['0']),uint(c.summary.structural_roots));assert.equal(uint(c.growth.needed),uint(c.growth.overflow)+uint(c.growth.malloc_attempts));assert.equal(uint(c.growth.malloc_attempts),uint(c.growth.success)+uint(c.growth.failure));const bounds=[0n,1n,4n,8n,16n,32n,64n,128n];let maxBin=0;while(maxBin<8&&uint(c.summary.max_frames)>bounds[maxBin])maxBin++;assert.equal(Math.max(...bins.map((x,i)=>uint(c.peaks[x])?i:-1)),maxBin);return c;}
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];Object.assign(env,{PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root});
+const report={scope:'main thread only; other threads excluded',vmSha256:vmHash,compilerPins:pins,runs:[],completed:false};
+for(let repeat=1;repeat<=2;repeat++)for(const format of ['v9','v10']){const id=`${format}-${repeat}`,output=out+'/result.bc';assert(!fs.existsSync(output));const r=spawnSync(vm,['run',compilers[format],'compile','src/compiler/main.panack','-o',output],{env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});fs.writeFileSync(out+'/'+id+'.stdout',r.stdout||'');fs.writeFileSync(out+'/'+id+'.census.tsv',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected));const census=parse(r.stderr);const row={id,format,repeat,outputSha256:hash(output),census};fs.renameSync(output,out+'/'+id+'.bc');report.runs.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');if(repeat===2)assert.deepEqual(census,report.runs.find(x=>x.format===format).census);console.log(JSON.stringify({id,outputSha256:row.outputSha256,summary:census.summary,growth:census.growth}));}
+assert.equal(hash(vm),vmHash);for(const[k,p]of Object.entries(compilers))assert.equal(hash(p),pins[k]);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+Instrumented VM SHA-256: `30cf960099d04639c19f99cfd5697f748f6c7ce3c9333da00cea4310879eea84`.
+
+File: `/tmp/panack-equality-records.h`; SHA-256: `89a83bb77babb0f8d3584f5c584ee7cee96fa1a8747b04498bebd29485f1344a`.
+
+```c
+#ifndef PANACK_EQUALITY_CENSUS_H
+#define PANACK_EQUALITY_CENSUS_H
+#include "value.h"
+#include <stdint.h>
+#include <stdbool.h>
+enum { CENSUS_ROOT, CENSUS_NESTED, CENSUS_SCOPES };
+enum { CENSUS_ENDPOINT, CENSUS_IDENTITY, CENSUS_KIND, CENSUS_HEADER,
+       CENSUS_EMPTY, CENSUS_SCALAR, CENSUS_RESOURCE, CENSUS_STRUCTURAL, CENSUS_REASONS };
+enum { CENSUS_KINDS = V_WORKER_ENDPOINT + 2, CENSUS_BINS = 9 };
+typedef struct {
+    uint64_t calls, left[CENSUS_SCOPES][CENSUS_KINDS][CENSUS_REASONS];
+    uint64_t right[CENSUS_SCOPES][CENSUS_KINDS][CENSUS_REASONS];
+    uint64_t structural_roots, maximum_frames, peaks[CENSUS_BINS];
+    uint64_t growth_needed, growth_overflow, growth_allocations, growth_success, growth_failure;
+    uint64_t results[3];
+    bool overflow;
+} EqualityCensus;
+enum { RECORD_NAME_SLOTS = 64, RECORD_NAME_BYTES = 128 };
+typedef struct {
+    uint64_t eligible, overlong, table_full, unlabelled;
+    uint64_t counts[RECORD_NAME_SLOTS];
+    size_t used;
+    char names[RECORD_NAME_SLOTS][RECORD_NAME_BYTES];
+} RecordCensus;
+void equality_records_snapshot(RecordCensus *out);
+void equality_census_begin(void);
+
+void equality_census_reset(void);
+void equality_census_snapshot(EqualityCensus *out);
+void equality_census_report(void);
+#endif
+```
+
+File: `/tmp/panack-equality-records-support.txt`; SHA-256: `f2496cfbe4100af6b23b8d3592e3c2522bfd92ceca212287428908badfafc805`.
+
+```c
+#include "/tmp/panack-equality-records.h"
+#include <inttypes.h>
+#include <stdio.h>
+
+/* Diagnostic scope: only the thread explicitly enabled by the wrapper.
+ * Other threads have disabled TLS and do not mutate or report this census. */
+static _Thread_local EqualityCensus equality_census;
+static _Thread_local bool equality_census_enabled;
+
+static void census_increment(uint64_t *counter)
+{
+    if (*counter == UINT64_MAX) equality_census.overflow = true;
+    else ++*counter;
+}
+
+static _Thread_local RecordCensus equality_records;
+
+static void census_record_name(const char *name)
+{
+    census_increment(&equality_records.eligible);
+    size_t length = 0;
+    while (length < RECORD_NAME_BYTES && name[length]) length++;
+    if (length == RECORD_NAME_BYTES) {
+        census_increment(&equality_records.overlong);
+        census_increment(&equality_records.unlabelled);
+        return;
+    }
+    for (size_t i = 0; i < equality_records.used; i++) {
+        if (!strcmp(equality_records.names[i], name)) {
+            census_increment(&equality_records.counts[i]);
+            return;
+        }
+    }
+    if (equality_records.used == RECORD_NAME_SLOTS) {
+        census_increment(&equality_records.table_full);
+        census_increment(&equality_records.unlabelled);
+        return;
+    }
+    size_t slot = equality_records.used++;
+    memcpy(equality_records.names[slot], name, length + 1);
+    census_increment(&equality_records.counts[slot]);
+}
+
+void equality_records_snapshot(RecordCensus *out)
+{
+    *out = equality_records;
+}
+
+static size_t census_kind(const Value *value)
+{
+    return value && (size_t)value->kind < CENSUS_KINDS - 1 ? (size_t)value->kind : CENSUS_KINDS - 1;
+}
+
+static void census_pair(const Value *a, const Value *b, bool nested, size_t reason)
+{
+    if (!equality_census_enabled) return;
+    size_t scope = nested ? CENSUS_NESTED : CENSUS_ROOT;
+    census_increment(&equality_census.left[scope][census_kind(a)][reason]);
+    census_increment(&equality_census.right[scope][census_kind(b)][reason]);
+    if (!nested && reason == CENSUS_STRUCTURAL) {
+        census_increment(&equality_census.structural_roots);
+        if (a->kind == V_RECORD) census_record_name(a->as.named.name);
+    }
+}
+
+static void census_finish(size_t maximum, ValueEquality result)
+{
+    if (!equality_census_enabled) return;
+    static const size_t bounds[CENSUS_BINS - 1] = {0, 1, 4, 8, 16, 32, 64, 128};
+    size_t bin = 0;
+    while (bin < CENSUS_BINS - 1 && maximum > bounds[bin]) bin++;
+    census_increment(&equality_census.peaks[bin]);
+    if (maximum > equality_census.maximum_frames) equality_census.maximum_frames = maximum;
+    census_increment(&equality_census.results[result]);
+}
+
+void equality_census_reset(void)
+{
+    memset(&equality_census, 0, sizeof(equality_census));
+    memset(&equality_records, 0, sizeof(equality_records));
+}
+
+void equality_census_begin(void)
+{
+    equality_census_reset();
+    equality_census_enabled = true;
+}
+
+void equality_census_snapshot(EqualityCensus *out)
+{
+    *out = equality_census;
+}
+
+void equality_census_report(void)
+{
+    if (!equality_census_enabled) {
+        fprintf(stderr, "CENSUS\tscope-unavailable\texit-thread-was-not-enabled\n");
+        return;
+    }
+    fprintf(stderr, "CENSUS\tkind-bucket\t%d\tnull-or-unknown\n", CENSUS_KINDS - 1);
+    static const char *reasons[] = {"endpoint", "identity", "kind", "header", "empty", "scalar", "resource", "structural"};
+    static const char *bins[] = {"0", "1", "2-4", "5-8", "9-16", "17-32", "33-64", "65-128", "129+"};
+    fprintf(stderr, "CENSUS\tscope\tenabled-main-thread-only;other-threads-excluded\n");
+    fprintf(stderr, "CENSUS\tsummary\tcalls=%" PRIu64 "\tstructural_roots=%" PRIu64 "\tmax_frames=%" PRIu64 "\toverflow=%u\n",
+            equality_census.calls, equality_census.structural_roots, equality_census.maximum_frames, equality_census.overflow ? 1u : 0u);
+    fprintf(stderr, "CENSUS\tgrowth\tneeded=%" PRIu64 "\toverflow=%" PRIu64 "\tmalloc_attempts=%" PRIu64 "\tsuccess=%" PRIu64 "\tfailure=%" PRIu64 "\n",
+            equality_census.growth_needed, equality_census.growth_overflow, equality_census.growth_allocations, equality_census.growth_success, equality_census.growth_failure);
+    for (size_t i = 0; i < 3; i++) fprintf(stderr, "CENSUS\tresult\t%zu\t%" PRIu64 "\n", i, equality_census.results[i]);
+    for (size_t i = 0; i < CENSUS_BINS; i++) fprintf(stderr, "CENSUS\tpeak\t%s\t%" PRIu64 "\n", bins[i], equality_census.peaks[i]);
+    for (size_t scope = 0; scope < CENSUS_SCOPES; scope++) {
+        for (size_t kind = 0; kind < CENSUS_KINDS; kind++) {
+            for (size_t reason = 0; reason < CENSUS_REASONS; reason++) {
+                uint64_t left = equality_census.left[scope][kind][reason];
+                uint64_t right = equality_census.right[scope][kind][reason];
+                if (left || right) fprintf(stderr, "CENSUS\tpair\t%s\tkind=%zu\treason=%s\tleft=%" PRIu64 "\tright=%" PRIu64 "\n",
+                        scope == CENSUS_ROOT ? "root" : "nested", kind, reasons[reason], left, right);
+            }
+        }
+    }
+fprintf(stderr, "CENSUS\trecord-names\teligible=%" PRIu64 "\tused=%zu\tslots=%d\tmax_bytes=%d\toverlong=%" PRIu64 "\ttable_full=%" PRIu64 "\tunlabelled=%" PRIu64 "\n",
+        equality_records.eligible, equality_records.used, RECORD_NAME_SLOTS, RECORD_NAME_BYTES - 1,
+        equality_records.overlong, equality_records.table_full, equality_records.unlabelled);
+for (size_t i = 0; i < equality_records.used; i++) {
+    fprintf(stderr, "CENSUS\trecord-name\thex=");
+    for (size_t j = 0; equality_records.names[i][j]; j++)
+        fprintf(stderr, "%02x", (unsigned)(unsigned char)equality_records.names[i][j]);
+    fprintf(stderr, "\tcount=%" PRIu64 "\n", equality_records.counts[i]);
+}
+fprintf(stderr, "CENSUS\tcomplete\t1\n");
+
+}
+
+#ifdef CENSUS_SELFTEST
+void equality_records_seed_saturated(void)
+{
+    equality_records.eligible = UINT64_MAX;
+    equality_records.overlong = UINT64_MAX;
+    equality_records.table_full = UINT64_MAX;
+    equality_records.unlabelled = UINT64_MAX;
+    for (size_t i = 0; i < equality_records.used; i++) equality_records.counts[i] = UINT64_MAX;
+    equality_census.overflow = false;
+}
+
+void equality_census_seed_saturated(void)
+{
+    equality_census.calls = UINT64_MAX;
+    equality_census.structural_roots = UINT64_MAX;
+    equality_census.maximum_frames = UINT64_MAX;
+    equality_census.growth_needed = UINT64_MAX;
+    equality_census.growth_overflow = UINT64_MAX;
+    equality_census.growth_allocations = UINT64_MAX;
+    equality_census.growth_success = UINT64_MAX;
+    equality_census.growth_failure = UINT64_MAX;
+    for (size_t s = 0; s < CENSUS_SCOPES; s++) {
+        for (size_t k = 0; k < CENSUS_KINDS; k++) {
+            for (size_t r = 0; r < CENSUS_REASONS; r++) {
+                equality_census.left[s][k][r] = UINT64_MAX;
+                equality_census.right[s][k][r] = UINT64_MAX;
+            }
+        }
+    }
+    for (size_t i = 0; i < CENSUS_BINS; i++) equality_census.peaks[i] = UINT64_MAX;
+    for (size_t i = 0; i < 3; i++) equality_census.results[i] = UINT64_MAX;
+    equality_census.overflow = false;
+}
+#endif
+
+```
+
+File: `/tmp/panack-equality-records-generate.rb`; SHA-256: `be55d863a00d91849fccf36aff107cd2b7b9a3aa684a6b50ba8657fd89d1c6ee`.
+
+```ruby
+# Run from the core checkout. Only /tmp/panack-equality-records* outputs.
+require 'digest'
+source = File.read('src/vm/value.c')
+abort 'baseline value.c hash mismatch' unless Digest::SHA256.hexdigest(source) == 'b6927661a9684a8897aad081d719af80d497036d106c89449654bd17cf580a7e'
+a = source.index('/* Values are borrowed throughout.') or abort 'missing equality start'
+b = source.index("\nchar *copy_text", a) or abort 'missing equality end'
+original = source[a...b]
+body = original.dup
+# Require one exact insertion site for every transformation.
+def replace!(text, old, replacement)
+  abort "unexpected source count for #{old.inspect}" unless text.scan(old).length == 1
+  text.sub!(old, replacement)
+end
+replace!(body, "{\n    if ((a &&", "{\n    if (equality_census_enabled) census_increment(&equality_census.calls);\n    if ((a &&")
+replace!(body, '        return VALUE_EQUALITY_ERROR;', "        census_pair(a, b, false, CENSUS_ENDPOINT);\n        census_finish(0, VALUE_EQUALITY_ERROR);\n        return VALUE_EQUALITY_ERROR;")
+replace!(body, '    size_t used = 0, capacity = 32;', "    size_t used = 0, capacity = 32, census_maximum = 0;\n    bool census_nested = false;")
+replace!(body, '        if (a == b) goto advance;', "        if (a == b) { census_pair(a, b, census_nested, CENSUS_IDENTITY); goto advance; }")
+replace!(body, '        if (a->kind != b->kind) { result = VALUE_UNEQUAL; break; }', "        if (a->kind != b->kind) { census_pair(a, b, census_nested, CENSUS_KIND); result = VALUE_UNEQUAL; break; }\n        size_t census_reason = CENSUS_SCALAR;")
+replace!(body, '        case V_ARRAY: case V_SET: case V_MAP:', "        case V_ARRAY: case V_SET: case V_MAP:\n            census_reason = CENSUS_STRUCTURAL;")
+replace!(body, '        case V_RECORD: case V_VARIANT: case V_CLOSURE:', "        case V_RECORD: case V_VARIANT: case V_CLOSURE:\n            census_reason = CENSUS_STRUCTURAL;")
+replace!(body, '            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */', "            census_reason = CENSUS_RESOURCE;\n            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */")
+replace!(body, '        if (result == VALUE_UNEQUAL) break;', "        if (census_reason == CENSUS_STRUCTURAL) {\n            if (result == VALUE_UNEQUAL) census_reason = CENSUS_HEADER;\n            else if (!count) census_reason = CENSUS_EMPTY;\n        }\n        census_pair(a, b, census_nested, census_reason);\n        if (result == VALUE_UNEQUAL) break;")
+replace!(body, '            if (used == capacity) {', "            if (used == capacity) {\n                if (equality_census_enabled) census_increment(&equality_census.growth_needed);")
+replace!(body, '                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { result = VALUE_EQUALITY_ERROR; break; }', "                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) {\n                    if (equality_census_enabled) census_increment(&equality_census.growth_overflow);\n                    result = VALUE_EQUALITY_ERROR; break;\n                }")
+replace!(body, '                EqualityFrame *next = malloc(next_capacity * sizeof(*next));', "                if (equality_census_enabled) census_increment(&equality_census.growth_allocations);\n                EqualityFrame *next = malloc(next_capacity * sizeof(*next));")
+replace!(body, '                if (!next) { result = VALUE_EQUALITY_ERROR; break; }', "                if (!next) {\n                    if (equality_census_enabled) census_increment(&equality_census.growth_failure);\n                    result = VALUE_EQUALITY_ERROR; break;\n                }\n                if (equality_census_enabled) census_increment(&equality_census.growth_success);")
+replace!(body, '            frames[used++] = (EqualityFrame){left, right, count, 1};', "            frames[used++] = (EqualityFrame){left, right, count, 1};\n            if (used > census_maximum) census_maximum = used;\n            census_nested = true;")
+replace!(body, "    return result;\n}", "    census_finish(census_maximum, result);\n    return result;\n}")
+source[a...b] = File.read('/tmp/panack-equality-records-support.txt') + body
+File.write('/tmp/panack-equality-records-value.c', source)
+```
+
+File: `/tmp/panack-equality-records-wrapper.c`; SHA-256: `bde817ba44ea9429764fe4ff143fa144622feacaf7d21b3d72be5f6862058ec6`.
+
+```c
+#include "/tmp/panack-equality-records.h"
+#include <stdio.h>
+#include <stdlib.h>
+int census_original_main(int argc, char **argv);
+int main(int argc, char **argv)
+{
+    equality_census_begin();
+    if (atexit(equality_census_report)) {
+        fputs("CENSUS\terror\tatexit-registration-failed\n", stderr);
+        return 125;
+    }
+    return census_original_main(argc, argv);
+}
+```
+
+File: `/tmp/panack-equality-records-selfcheck.c`; SHA-256: `fea2e0693ff6bd2dbd7e52fb00500ff205f1eb1d34f7c7209ddf64d2b2bff4f9`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "/tmp/panack-equality-records.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+#ifdef CENSUS_FAULT
+#include "fault_injection.h"
+#endif
+#ifdef CENSUS_SELFTEST
+void equality_census_seed_saturated(void);
+#endif
+static EqualityCensus expected;
+static void pair(size_t scope, size_t left, size_t right, size_t reason, uint64_t count)
+{
+    expected.left[scope][left][reason] += count;
+    expected.right[scope][right][reason] += count;
+    if (scope == CENSUS_ROOT && reason == CENSUS_STRUCTURAL) expected.structural_roots += count;
+}
+static void prepare(size_t peak, ValueEquality result)
+{
+    memset(&expected, 0, sizeof(expected));
+    expected.calls = 1;
+    expected.maximum_frames = peak;
+    size_t bounds[] = {0, 1, 4, 8, 16, 32, 64, 128}, bin = 0;
+    while (bin < 8 && peak > bounds[bin]) bin++;
+    expected.peaks[bin] = 1;
+    expected.results[result] = 1;
+}
+static void check(const char *name, const Value *a, const Value *b, ValueEquality result)
+{
+#ifdef CENSUS_SELFTEST
+    equality_census_reset();
+#endif
+    assert(value_equal(a, b) == result);
+#ifdef CENSUS_SELFTEST
+    EqualityCensus actual;
+    equality_census_snapshot(&actual);
+    if (memcmp(&actual, &expected, sizeof(actual))) {
+        fprintf(stderr, "selfcheck mismatch: %s\n", name);
+        equality_census_report();
+        assert(false);
+    }
+#endif
+    printf("%s:%d\n", name, result);
+}
+#ifdef CENSUS_SELFTEST
+static void *disabled_thread(void *unused)
+{
+    (void)unused;
+    Value a = {.kind = V_BOOL}, b = {.kind = V_BOOL};
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    EqualityCensus actual, zero = {0};
+    equality_census_snapshot(&actual);
+    assert(!memcmp(&actual, &zero, sizeof(actual)));
+Value *children[] = {&a};
+Value record = {.kind = V_RECORD, .as.named = {.name = "Thread", .count = 1, .values = children}};
+Value copy = record;
+assert(value_equal(&record, &copy) == VALUE_EQUAL);
+RecordCensus records, no_records = {0};
+equality_records_snapshot(&records);
+assert(!memcmp(&records, &no_records, sizeof(records)));
+equality_census_report(); /* Explicit unavailable marker, no all-thread claim. */
+
+    return NULL;
+}
+#endif
+#ifdef CENSUS_SELFTEST
+void equality_records_seed_saturated(void);
+static void records_totals(uint64_t eligible, size_t used, uint64_t overlong, uint64_t full)
+{
+    RecordCensus records;
+    EqualityCensus base;
+    equality_records_snapshot(&records);
+    equality_census_snapshot(&base);
+    assert(records.eligible == eligible && records.used == used);
+    assert(records.overlong == overlong && records.table_full == full);
+    assert(records.unlabelled == overlong + full);
+    uint64_t labels = 0;
+    for (size_t i = 0; i < records.used; i++) labels += records.counts[i];
+    assert(labels + records.unlabelled == eligible);
+    assert(base.left[CENSUS_ROOT][V_RECORD][CENSUS_STRUCTURAL] == eligible);
+    assert(!base.overflow);
+}
+#endif
+static void record_name_contracts(void)
+{
+    Value yes = {.kind = V_BOOL, .as.boolean = true}, peer = {.kind = V_BOOL, .as.boolean = true};
+    Value *left_child[] = {&yes}, *right_child[] = {&peer};
+    char *fields[] = {"field"};
+    char left_name[129] = "First", right_name[129] = "First";
+    Value a = {.kind = V_RECORD, .as.named = {.name = left_name, .count = 1, .names = fields, .values = left_child}};
+    Value b = {.kind = V_RECORD, .as.named = {.name = right_name, .count = 1, .names = fields, .values = right_child}};
+#ifdef CENSUS_SELFTEST
+    equality_census_reset();
+#endif
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    strcpy(left_name, "Second"); strcpy(right_name, "Second");
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+#ifdef CENSUS_SELFTEST
+    records_totals(3, 2, 0, 0);
+    RecordCensus records;
+    equality_records_snapshot(&records);
+    assert(!strcmp(records.names[0], "First") && records.counts[0] == 2);
+    assert(!strcmp(records.names[1], "Second") && records.counts[1] == 1);
+#endif
+    assert(value_equal(&a, &a) == VALUE_EQUAL); /* Identity is excluded. */
+    strcpy(right_name, "Other");
+    assert(value_equal(&a, &b) == VALUE_UNEQUAL); /* Header mismatch. */
+    strcpy(right_name, left_name);
+    a.as.named.count = b.as.named.count = 0;
+    assert(value_equal(&a, &b) == VALUE_EQUAL); /* Empty is excluded. */
+    a.as.named.count = b.as.named.count = 1;
+    a.kind = b.kind = V_VARIANT;
+    assert(value_equal(&a, &b) == VALUE_EQUAL); /* Other named kind. */
+    a.kind = b.kind = V_RECORD;
+    Value *aa[] = {&a}, *bb[] = {&b};
+    Value outer_a = {.kind = V_ARRAY, .as.sequence = {.count = 1, .items = aa}};
+    Value outer_b = {.kind = V_ARRAY, .as.sequence = {.count = 1, .items = bb}};
+    assert(value_equal(&outer_a, &outer_b) == VALUE_EQUAL); /* Nested record excluded. */
+#ifdef CENSUS_SELFTEST
+    records_totals(3, 2, 0, 0);
+#endif
+    peer.as.boolean = false;
+    assert(value_equal(&a, &b) == VALUE_UNEQUAL); /* Eligible even if child differs. */
+    peer.as.boolean = true;
+#ifdef CENSUS_SELFTEST
+    records_totals(4, 2, 0, 0);
+    equality_census_reset();
+#endif
+    for (size_t i = 0; i < RECORD_NAME_SLOTS; i++) {
+        assert(snprintf(left_name, sizeof(left_name), "Label%02zu", i) > 0);
+        strcpy(right_name, left_name);
+        assert(value_equal(&a, &b) == VALUE_EQUAL);
+    }
+    strcpy(left_name, "Untracked"); strcpy(right_name, left_name);
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    strcpy(left_name, "Label00"); strcpy(right_name, left_name);
+    assert(value_equal(&a, &b) == VALUE_EQUAL); /* Existing label still counts when full. */
+#ifdef CENSUS_SELFTEST
+    records_totals(66, 64, 0, 1);
+    equality_records_snapshot(&records);
+assert(records.counts[0] == 2);
+equality_records_seed_saturated();
+strcpy(left_name, "Untracked"); strcpy(right_name, left_name);
+assert(value_equal(&a, &b) == VALUE_EQUAL);
+equality_records_snapshot(&records);
+EqualityCensus full_base;
+equality_census_snapshot(&full_base);
+assert(records.table_full == UINT64_MAX && records.unlabelled == UINT64_MAX && full_base.overflow);
+
+    equality_census_reset();
+#endif
+    memset(left_name, 'x', 127); left_name[127] = 0; strcpy(right_name, left_name);
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    left_name[127] = 'x'; left_name[128] = 0; strcpy(right_name, left_name);
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    strcpy(left_name, "line\t\n\xff"); strcpy(right_name, left_name);
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+#ifdef CENSUS_SELFTEST
+    records_totals(3, 2, 1, 0);
+    equality_records_snapshot(&records);
+    assert(strlen(records.names[0]) == 127);
+    assert(!strcmp(records.names[1], "line\t\n\xff"));
+    equality_census_report(); /* Reporter hex encoding is checked separately. */
+    equality_records_seed_saturated();
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    EqualityCensus base;
+    equality_records_snapshot(&records); equality_census_snapshot(&base);
+    assert(records.eligible == UINT64_MAX && records.counts[1] == UINT64_MAX && base.overflow);
+    memset(left_name, 'x', 128); left_name[128] = 0; strcpy(right_name, left_name);
+    assert(value_equal(&a, &b) == VALUE_EQUAL);
+    equality_records_snapshot(&records);
+    assert(records.overlong == UINT64_MAX && records.unlabelled == UINT64_MAX);
+    equality_census_reset();
+#endif
+    puts("record name census selfcheck: ok");
+}
+
+int main(void)
+{
+#ifdef CENSUS_SELFTEST
+    equality_census_begin();
+#endif
+    Value yes = {.kind = V_BOOL, .as.boolean = true};
+    Value other = {.kind = V_BOOL, .as.boolean = true};
+    Value unit = {.kind = V_UNIT};
+    Value endpoint = {.kind = V_ARRAY, .worker_endpoint_contained = true,
+                      .as.sequence = {.count = 1, .items = NULL}};
+    prepare(0, VALUE_EQUAL);
+    pair(CENSUS_ROOT, CENSUS_KINDS - 1, CENSUS_KINDS - 1, CENSUS_IDENTITY, 1);
+    check("null-identity", NULL, NULL, VALUE_EQUAL);
+    prepare(0, VALUE_EQUALITY_ERROR);
+    pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_ENDPOINT, 1);
+    check("endpoint-before-identity", &endpoint, &endpoint, VALUE_EQUALITY_ERROR);
+    prepare(0, VALUE_EQUALITY_ERROR);
+    pair(CENSUS_ROOT, V_UNIT, V_ARRAY, CENSUS_ENDPOINT, 1);
+    check("endpoint-before-kind", &unit, &endpoint, VALUE_EQUALITY_ERROR);
+    prepare(0, VALUE_EQUAL);
+    pair(CENSUS_ROOT, V_BOOL, V_BOOL, CENSUS_SCALAR, 1);
+    check("scalar", &yes, &other, VALUE_EQUAL);
+    Value empty = {.kind = V_ARRAY}, empty_peer = {.kind = V_ARRAY};
+    Value resource = {.kind = V_STATE}, resource_peer = {.kind = V_STATE};
+    Value named = {.kind = V_VARIANT, .as.named = {.name = "A"}};
+    Value named_peer = {.kind = V_VARIANT, .as.named = {.name = "B"}};
+prepare(0, VALUE_EQUAL);
+pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_EMPTY, 1);
+check("root-empty", &empty, &empty_peer, VALUE_EQUAL);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, V_STATE, V_STATE, CENSUS_RESOURCE, 1);
+check("root-resource", &resource, &resource_peer, VALUE_UNEQUAL);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, V_VARIANT, V_VARIANT, CENSUS_HEADER, 1);
+check("root-header", &named, &named_peer, VALUE_UNEQUAL);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, V_UNIT, V_BOOL, CENSUS_KIND, 1);
+check("root-kind", &unit, &yes, VALUE_UNEQUAL);
+Value unknown = {.kind = (ValueKind)-1}, unknown_peer = {.kind = (ValueKind)-1};
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, CENSUS_KINDS - 1, CENSUS_KINDS - 1, CENSUS_RESOURCE, 1);
+check("unknown-resource", &unknown, &unknown_peer, VALUE_UNEQUAL);
+unknown_peer.kind = (ValueKind)(V_WORKER_ENDPOINT + 10);
+prepare(0, VALUE_UNEQUAL);
+pair(CENSUS_ROOT, CENSUS_KINDS - 1, CENSUS_KINDS - 1, CENSUS_KIND, 1);
+check("unknown-kind", &unknown, &unknown_peer, VALUE_UNEQUAL);
+    Value *left_items[] = {&yes, &yes, &empty, &resource};
+    Value *right_items[] = {&yes, &other, &empty_peer, &resource_peer};
+    Value left = {.kind = V_ARRAY, .as.sequence = {.count = 4, .items = left_items}};
+    Value right = {.kind = V_ARRAY, .as.sequence = {.count = 4, .items = right_items}};
+    for (size_t mode = 0; mode < 3; mode++) {
+        right_items[3] = mode == 0 ? &resource_peer : mode == 1 ? &unit : &named_peer;
+        left_items[3] = mode == 2 ? &named : &resource;
+        prepare(1, VALUE_UNEQUAL);
+        pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+        pair(CENSUS_NESTED, V_BOOL, V_BOOL, CENSUS_IDENTITY, 1);
+        pair(CENSUS_NESTED, V_BOOL, V_BOOL, CENSUS_SCALAR, 1);
+        pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_EMPTY, 1);
+        pair(CENSUS_NESTED, left_items[3]->kind, right_items[3]->kind,
+             mode == 0 ? CENSUS_RESOURCE : mode == 1 ? CENSUS_KIND : CENSUS_HEADER, 1);
+        check(mode == 0 ? "shallow-resource" : mode == 1 ? "shallow-kind" : "shallow-header", &left, &right, VALUE_UNEQUAL);
+    }
+    const size_t depths[] = {2, 5, 9, 17, 32, 33, 64, 65, 129};
+    for (size_t d = 0; d < sizeof(depths) / sizeof(*depths); d++) {
+        size_t depth = depths[d];
+        Value a[129], b[129];
+        Value *la[129], *lb[129];
+        for (size_t i = 0; i < depth; i++) {
+            la[i] = i ? &a[i - 1] : &yes; lb[i] = i ? &b[i - 1] : &other;
+            a[i] = (Value){.kind = V_ARRAY, .as.sequence = {.count = 1, .items = &la[i]}};
+            b[i] = (Value){.kind = V_ARRAY, .as.sequence = {.count = 1, .items = &lb[i]}};
+        }
+        size_t growth = depth > 128 ? 3 : depth > 64 ? 2 : depth > 32 ? 1 : 0;
+        prepare(depth, VALUE_EQUAL);
+        pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+        pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, depth - 1);
+        pair(CENSUS_NESTED, V_BOOL, V_BOOL, CENSUS_SCALAR, 1);
+        expected.growth_needed = expected.growth_allocations = expected.growth_success = growth;
+        check("deep-equal", &a[depth - 1], &b[depth - 1], VALUE_EQUAL);
+        if (depth >= 33) {
+            b[depth - 33].as.sequence.count = 0;
+            prepare(32, VALUE_UNEQUAL);
+            pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+            pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 31);
+            pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_HEADER, 1);
+            check("header-before-growth", &a[depth - 1], &b[depth - 1], VALUE_UNEQUAL);
+            b[depth - 33].as.sequence.count = 1;
+        }
+#ifdef CENSUS_FAULT
+        for (size_t failure = 1; failure <= growth; failure++) {
+            size_t peak = (size_t)32 << (failure - 1);
+            prepare(peak, VALUE_EQUALITY_ERROR);
+            pair(CENSUS_ROOT, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, 1);
+            pair(CENSUS_NESTED, V_ARRAY, V_ARRAY, CENSUS_STRUCTURAL, peak);
+            expected.growth_needed = expected.growth_allocations = failure;
+            expected.growth_success = failure - 1; expected.growth_failure = 1;
+            fault_reset(failure);
+            check("growth-failure", &a[depth - 1], &b[depth - 1], VALUE_EQUALITY_ERROR);
+            assert(fault_attempts() == failure && fault_triggered() && fault_live() == 0);
+            fault_reset(0);
+        }
+#endif
+    }
+#ifdef CENSUS_SELFTEST
+    equality_census_reset();
+    pthread_t thread;
+    assert(pthread_create(&thread, NULL, disabled_thread, NULL) == 0);
+    assert(pthread_join(thread, NULL) == 0);
+    EqualityCensus snapshot, zero = {0};
+    equality_census_snapshot(&snapshot);
+    assert(!memcmp(&snapshot, &zero, sizeof(snapshot)));
+    equality_census_seed_saturated();
+    assert(value_equal(&yes, &yes) == VALUE_EQUAL);
+    equality_census_snapshot(&snapshot);
+    assert(snapshot.calls == UINT64_MAX && snapshot.overflow);
+    assert(snapshot.left[CENSUS_ROOT][V_BOOL][CENSUS_IDENTITY] == UINT64_MAX);
+    assert(snapshot.results[VALUE_EQUAL] == UINT64_MAX && snapshot.peaks[0] == UINT64_MAX);
+    equality_census_reset();
+#endif
+#ifdef CENSUS_FAULT
+    fault_reset(1);
+#endif
+    record_name_contracts();
+#ifdef CENSUS_FAULT
+    assert(!fault_attempts() && !fault_triggered() && !fault_live());
+    fault_reset(0);
+#endif
+    puts("equality census selfcheck: ok");
+    return 0;
+}
+```
+
+File: `/tmp/panack-equality-records-build.sh`; SHA-256: `0df41615a6b0c7509c44847e13c3f5776ebaaeec0c2f3a3f1906cd6e7412798b`.
+
+```sh
+#!/bin/sh
+set -eu
+ruby /tmp/panack-equality-records-generate.rb
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -c /tmp/panack-equality-records-value.c -o /tmp/panack-equality-records-value.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST -c /tmp/panack-equality-records-value.c -o /tmp/panack-equality-records-test-value.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h -c /tmp/panack-equality-records-value.c -o /tmp/panack-equality-records-fault-value.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -Dmain\=census_original_main -c /tmp/panack-equality-records-main.c -o /tmp/panack-equality-records-main.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -c /tmp/panack-equality-records-wrapper.c -o /tmp/panack-equality-records-wrapper.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread /tmp/panack-equality-records-main.o /tmp/panack-equality-records-wrapper.o /tmp/panack-equality-records-value.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-records-vm -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread build/vm/main.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-records-baseline-vm -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST /tmp/panack-equality-records-selfcheck.c /tmp/panack-equality-records-test-value.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-records-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread /tmp/panack-equality-records-selfcheck.c build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-records-baseline-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST -DCENSUS_FAULT /tmp/panack-equality-records-selfcheck.c /tmp/panack-equality-records-fault-value.o build/fault/injection.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-equality-records-fault-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+File: `/tmp/panack-equality-records-asan-build.sh`; SHA-256: `61a868afe35e7d9f863febb06d7ffde8eff0b6f200c31a60f512ac8c601d2782`.
+
+```sh
+#!/bin/sh
+set -eu
+cc -O1 -g -fno-omit-frame-pointer -fsanitize\=address,undefined -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -Itests/unit/vm -pthread -DCENSUS_SELFTEST /tmp/panack-equality-records-selfcheck.c /tmp/panack-equality-records-value.c build/sanitize/vm/bigint.o build/sanitize/vm/buffer.o build/sanitize/vm/builtins.o build/sanitize/vm/builtins_collections.o build/sanitize/vm/builtins_http_state.o build/sanitize/vm/builtins_numeric.o build/sanitize/vm/builtins_text.o build/sanitize/vm/builtins_vm.o build/sanitize/vm/console_read.o build/sanitize/vm/console_write.o build/sanitize/vm/coverage.o build/sanitize/vm/coverage_session.o build/sanitize/vm/decode.o build/sanitize/vm/digest.o build/sanitize/vm/execute.o build/sanitize/vm/filesystem_stage.o build/sanitize/vm/gzip_stream.o build/sanitize/vm/host.o build/sanitize/vm/host_capabilities.o build/sanitize/vm/host_types.o build/sanitize/vm/http_runtime.o build/sanitize/vm/http_state.o build/sanitize/vm/http_transport.o build/sanitize/vm/numeric.o build/sanitize/vm/process_async.o build/sanitize/vm/program.o build/sanitize/vm/render.o build/sanitize/vm/root_read.o build/sanitize/vm/schema.o build/sanitize/vm/snapshot.o build/sanitize/vm/state.o build/sanitize/vm/tasks.o build/sanitize/vm/tcp.o build/sanitize/vm/tcp_server.o build/sanitize/vm/typed_native.o build/sanitize/vm/utf8.o build/sanitize/vm/verify.o build/sanitize/vm/worker_group.o build/sanitize/vm/worker_queue.o build/sanitize/vm/worker_service.o build/sanitize/vm/worker_wait.o -o /tmp/panack-equality-records-asan-selfcheck -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+File: `/tmp/panack-equality-records-smoke.rb`; SHA-256: `569a832c3eb73cf4eec73b709cb6c5ddaceb5235cfce590e74f95243fd25f090`.
+
+```ruby
+# No artifact is supplied: this only checks usage/exit/report plumbing.
+prefix='/tmp/panack-equality-records'
+statuses={}
+%w[baseline instrumented].each do |variant|
+  binary=variant=='baseline' ? prefix+'-baseline-vm' : prefix+'-vm'
+  system(binary, out: prefix+"-#{variant}-smoke.out", err: prefix+"-#{variant}-smoke.err")
+  statuses[variant]=$?.exitstatus
+end
+raise statuses.inspect unless statuses.values==[2,2]
+raise 'stdout changed' unless File.binread(prefix+'-baseline-smoke.out')==File.binread(prefix+'-instrumented-smoke.out')
+lines=File.readlines(prefix+'-instrumented-smoke.err')
+raise 'stderr changed' unless lines.reject{|l|l.start_with?("CENSUS\t")}.join==File.read(prefix+'-baseline-smoke.err')
+raise 'missing complete' unless lines.include?("CENSUS\tcomplete\t1\n")
+raise 'missing scope' unless lines.any?{|l|l=="CENSUS\tscope\tenabled-main-thread-only;other-threads-excluded\n"}
+puts 'usage exit2, stdout/stderr parity, complete main-thread report: ok'
+```
+
+File: `/tmp/panack-equality-records-run.cjs`; SHA-256: `37b235640b3291d0045738ea092158e868ce189f497ace7ea67c02e3f7dbb7a2`.
+
+```javascript
+'use strict';
+// Four serial diagnostic compiler executions, not a timing benchmark.
+// The original census parser below is copied unchanged from the pinned phase1 runner.
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const reasons=['endpoint','identity','kind','header','empty','scalar','resource','structural'],bins=['0','1','2-4','5-8','9-16','17-32','33-64','65-128','129+'];
+const uint=s=>{assert(/^(0|[1-9][0-9]*)$/.test(s));const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+const sum=a=>a.reduce((s,x)=>s+uint(x),0n);
+function parse(raw){const c={results:{},peaks:{},pairs:[]},seen=new Set();for(const line of raw.trim().split('\n')){const p=line.split('\t');assert.equal(p.shift(),'CENSUS');const tag=p.shift();const fields=()=>{const entries=p.map(x=>{const i=x.indexOf('=');assert(i>0);return[x.slice(0,i),x.slice(i+1)];});assert.equal(new Set(entries.map(x=>x[0])).size,entries.length);return Object.fromEntries(entries);};if(tag==='pair'){const scope=p.shift();assert(['root','nested'].includes(scope));const f=fields();assert.deepEqual(Object.keys(f),['kind','reason','left','right']);uint(f.kind);uint(f.left);uint(f.right);assert(reasons.includes(f.reason));const key=[scope,f.kind,f.reason].join(':');assert(!seen.has(key));seen.add(key);assert(uint(f.left)+uint(f.right)>0n);c.pairs.push({scope,...f});}else if(tag==='result'||tag==='peak'){assert.equal(p.length,2);const target=tag==='result'?c.results:c.peaks;assert(!(p[0]in target));uint(p[1]);target[p[0]]=p[1];}else{assert(!(tag in c));if(tag==='summary'||tag==='growth'){const f=fields();for(const x of Object.values(f))uint(x);c[tag]=f;}else if(tag==='scope'){assert.deepEqual(p,['enabled-main-thread-only;other-threads-excluded']);c.scope=p[0];}else if(tag==='kind-bucket'){assert(!('kindBucket'in c));assert.equal(p.length,2);assert.equal(p[1],'null-or-unknown');uint(p[0]);c.kindBucket=p[0];}else if(tag==='complete'){assert.deepEqual(p,['1']);c.complete=true;}else assert.fail('unexpected census record '+tag);}}
+ assert.equal(raw.trim().split('\n').at(-1),'CENSUS\tcomplete\t1');assert(c.complete&&c.scope&&c.summary&&c.growth);assert.deepEqual(Object.keys(c.results),['0','1','2']);assert.deepEqual(Object.keys(c.peaks),bins);assert.deepEqual(Object.keys(c.summary),['calls','structural_roots','max_frames','overflow']);assert.deepEqual(Object.keys(c.growth),['needed','overflow','malloc_attempts','success','failure']);assert.equal(c.summary.overflow,'0');const calls=uint(c.summary.calls);assert(calls>0n);assert.equal(sum(Object.values(c.results)),calls);assert.equal(sum(Object.values(c.peaks)),calls);for(const scope of ['root','nested']){const ps=c.pairs.filter(x=>x.scope===scope);assert.equal(sum(ps.map(x=>x.left)),sum(ps.map(x=>x.right)));for(const reason of reasons){const group=ps.filter(x=>x.reason===reason);assert.equal(sum(group.map(x=>x.left)),sum(group.map(x=>x.right)));}if(scope==='root'){assert.equal(sum(ps.map(x=>x.left)),calls);assert.equal(sum(ps.filter(x=>x.reason==='structural').map(x=>x.left)),uint(c.summary.structural_roots));}}for(const p of c.pairs)assert(uint(p.kind)<=uint(c.kindBucket));assert.equal(calls-uint(c.peaks['0']),uint(c.summary.structural_roots));assert.equal(uint(c.growth.needed),uint(c.growth.overflow)+uint(c.growth.malloc_attempts));assert.equal(uint(c.growth.malloc_attempts),uint(c.growth.success)+uint(c.growth.failure));const bounds=[0n,1n,4n,8n,16n,32n,64n,128n];let maxBin=0;while(maxBin<8&&uint(c.summary.max_frames)>bounds[maxBin])maxBin++;assert.equal(Math.max(...bins.map((x,i)=>uint(c.peaks[x])?i:-1)),maxBin);return c;}
+
+function fields(parts, keys) {
+  assert.equal(parts.length,keys.length,'Unexpected field count');
+  const result={};
+  for(let i=0;i<keys.length;i++) {
+    assert(parts[i].startsWith(keys[i]+'='),`Expected ${keys[i]}`);
+    result[keys[i]]=parts[i].slice(keys[i].length+1);
+  }
+  return result;
+}
+function decodeName(hex) {
+  assert(/^(?:[0-9a-f]{2})*$/.test(hex),'Noncanonical hexadecimal name');
+  const bytes=Buffer.from(hex,'hex');
+  assert(bytes.length<=127 && !bytes.includes(0),'Name exceeds bound or contains NUL');
+  const escaped=[...bytes].map(b=>b===92?'\\\\':b>=32&&b<=126?String.fromCharCode(b):'\\x'+b.toString(16).padStart(2,'0')).join('');
+  let utf8=null;
+  try { utf8=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes); } catch(error) { assert(error instanceof TypeError); }
+  return {byteLength:bytes.length,escaped,utf8};
+}
+function parseRecords(raw) {
+  assert(raw.endsWith('\n'),'Missing final newline');
+  const lines=raw.slice(0,-1).split('\n');
+  assert(lines.every(line=>line.length>0),'Blank census row');
+  const original=[],labels=[],seen=new Set();let metadata=null,inNames=false,complete=false;
+  for(const line of lines) {
+    assert(!complete,'Rows after complete marker');
+    const parts=line.split('\t');assert.equal(parts.shift(),'CENSUS');
+    const tag=parts.shift();
+    if(tag==='record-names') {
+      assert(!metadata,'Repeated record summary');inNames=true;
+      metadata=fields(parts,['eligible','used','slots','max_bytes','overlong','table_full','unlabelled']);
+      for(const value of Object.values(metadata))uint(value);
+      assert.equal(metadata.slots,'64');assert.equal(metadata.max_bytes,'127');assert(uint(metadata.used)<=64n);
+    } else if(tag==='record-name') {
+      assert(inNames && metadata,'Label before record summary');
+      const f=fields(parts,['hex','count']);assert(!seen.has(f.hex),'Duplicate record label');seen.add(f.hex);
+      assert(uint(f.count)>0n,'Empty record bucket');
+      labels.push({...f,...decodeName(f.hex)});assert(labels.length<=64);
+    } else {
+      if(inNames)assert.equal(tag,'complete','Original counter after label section');
+      if(tag==='complete'){assert(metadata,'Missing record summary');complete=true;}
+      original.push(line);
+    }
+  }
+  assert(complete&&metadata,'Incomplete record census');
+  const originalRaw=original.join('\n')+'\n';
+  const census=parse(originalRaw);
+  assert.equal(census.summary.overflow,'0');
+  assert.equal(census.growth.overflow,'0','Frame-growth overflow must be absent');
+  const roots=census.pairs.filter(p=>p.scope==='root'&&p.kind==='13'&&p.reason==='structural');
+  assert(roots.length<=1);
+  const rootRecordStructural=sum(roots.map(p=>p.left));
+  assert.equal(sum(roots.map(p=>p.right)),rootRecordStructural);
+  assert.equal(uint(metadata.eligible),rootRecordStructural,'Eligibility differs from root record structural count');
+  assert.equal(uint(metadata.used),BigInt(labels.length));
+  assert.equal(uint(metadata.overlong)+uint(metadata.table_full),uint(metadata.unlabelled));
+  assert.equal(sum(labels.map(p=>p.count))+uint(metadata.unlabelled),uint(metadata.eligible));
+  assert.equal(sum(labels.map(p=>p.count))+uint(metadata.overlong)+uint(metadata.table_full),uint(metadata.eligible));
+  return {census,records:{metadata,labels},originalRaw};
+}
+function main() {
+  const root=process.cwd(),out='/tmp/panack-equality-records-results';
+  const phase1='/tmp/panack-equality-census-results',phase1ReportFile=path.join(phase1,'report.json');
+  const vm='/tmp/panack-equality-records-vm';
+  const vmHash='01fd1c3f322e38e0e242354c9e39bd61bfeb0a8e110a67c97464c6f37d3d3669';
+  const instrumentationSource='/tmp/panack-equality-records-value.c';
+  const instrumentationSourceHash='7ed071f15a4e05f82c0545328bff9b10a81a5bfabee434aeb263362a11b9e0f3';
+  const phase1ReportHash='bd93376ee05bd065f9105ac91a5d3115b072bbd00d2535359b15427bad6b82e9';
+  const phase1Runner='/tmp/panack-equality-census-run.cjs',phase1RunnerHash='8cde8b07be7b93553b8c33a5bc3629db5bedd01cae5b12ca4a3d2fab42838195';
+  const phase1Inputs='/tmp/panack-equality-records-phase1-inputs.sha256';
+  const phase1InputsHash='97923df0d91a58fe91d0497fc642dd238dcbc59a472f908b922b48099427ef96';
+  const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+  const pins={v9:'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',v10:'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8'};
+  function verifyPins(){assert.equal(hash(vm),vmHash);assert.equal(hash(instrumentationSource),instrumentationSourceHash);assert.equal(hash(phase1ReportFile),phase1ReportHash);assert.equal(hash(phase1Runner),phase1RunnerHash);assert.equal(hash(phase1Inputs),phase1InputsHash);for(const[k,p]of Object.entries(compilers))assert.equal(hash(p),pins[k]);}
+  verifyPins();
+  for(const line of fs.readFileSync(phase1Inputs,'utf8').trim().split('\n')) {
+    const m=line.match(/^([0-9a-f]{64})  (\/tmp\/panack-equality-census[^\n]+)$/);assert(m,'Unexpected phase1 checksum record');
+    assert.equal(hash(m[2]),m[1],`Phase1 input changed: ${m[2]}`);
+  }
+  const preserved=[];
+  function inventory(p){const stat=fs.lstatSync(p);assert(!stat.isSymbolicLink(),'Unexpected phase1 symlink');if(stat.isDirectory())for(const name of fs.readdirSync(p).sort())inventory(path.join(p,name));else{assert(stat.isFile());preserved.push({file:p,sha256:hash(p)});}}
+  for(const name of fs.readdirSync('/tmp').filter(name=>name.startsWith('panack-equality-census-')).sort())inventory(path.join('/tmp',name));
+  const phase1Report=JSON.parse(fs.readFileSync(phase1ReportFile,'utf8'));
+  assert.equal(phase1Report.completed,true);assert.equal(phase1Report.runs.length,4);assert.deepEqual(phase1Report.compilerPins,pins);
+  const ids=['v9-1','v10-1','v9-2','v10-2'];assert.deepEqual(phase1Report.runs.map(row=>row.id),ids);
+  const expected=fs.readFileSync(compilers.v9);
+  for(const row of phase1Report.runs){assert.equal(row.id,`${row.format}-${row.repeat}`);assert.equal(hash(path.join(phase1,row.id+'.bc')),row.outputSha256);assert(fs.readFileSync(path.join(phase1,row.id+'.bc')).equals(expected));assert.deepEqual(parse(fs.readFileSync(path.join(phase1,row.id+'.census.tsv'),'utf8')),row.census);}
+  const sourceInputs=[];
+  function sourceInventory(p){for(const name of fs.readdirSync(p).sort()){const file=path.join(p,name),stat=fs.lstatSync(file);assert(!stat.isSymbolicLink(),'Unexpected source symlink');if(stat.isDirectory())sourceInventory(file);else if(name.endsWith('.panack'))sourceInputs.push({file:path.relative(root,file),sha256:hash(file)});}}
+  for(const dir of ['src/compiler','src/bytecode','src/project_model','src/stdlib'])sourceInventory(path.join(root,dir));
+  const verifySources=()=>{for(const input of sourceInputs)assert.equal(hash(path.join(root,input.file)),input.sha256,`Source changed: ${input.file}`);};
+  fs.mkdirSync(out,{mode:0o700});
+  const report={scope:'main thread only; other threads excluded',measurement:'diagnostic census only; no timings',
+    vm,vmSha256:vmHash,instrumentationSource,instrumentationSourceHash,compilerPins:pins,runnerSha256:hash(__filename),phase1ReportHash,phase1RunnerHash,phase1InputsHash,
+    labelScope:'root structural equality comparisons of V_RECORD (kind13), runtime name bytes; not call sites or nominal identities',
+    labelEncoding:'canonical lowercase hex; escaped is lossless byte display; utf8 is null when invalid UTF-8',
+    sourceInputs,preservedPhase1Artifacts:preserved,runs:[],completed:false};
+  const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');save();
+  const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_')||k.startsWith('VALIDATION_PROFILE_'))delete env[k];
+  Object.assign(env,{PANACKELTY_STDLIB_PATH:path.join(root,'src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:root});
+  try {
+    for(let repeat=1;repeat<=2;repeat++)for(const format of ['v9','v10']) {
+      verifyPins();verifySources();
+      const id=`${format}-${repeat}`,output=path.join(out,'result.bc'),retainedOutput=path.join(out,id+'.bc');assert(!fs.existsSync(output)&&!fs.existsSync(retainedOutput));
+      const args=['run',compilers[format],'compile','src/compiler/main.panack','-o',output];
+      const r=spawnSync(vm,args,{cwd:root,env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});
+      fs.writeFileSync(path.join(out,id+'.stdout'),r.stdout||'');fs.writeFileSync(path.join(out,id+'.census.tsv'),r.stderr||'');
+      assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected),'Compiler output changed');
+      const parsed=parseRecords(r.stderr),prior=phase1Report.runs.find(row=>row.id===id);assert(prior);
+      assert.deepEqual(parsed.census,prior.census,`${id}: original census changed from corresponding phase1 row`);
+      assert.equal(parsed.originalRaw,fs.readFileSync(path.join(phase1,id+'.census.tsv'),'utf8'),`${id}: original raw census differs`);
+      fs.renameSync(output,retainedOutput);
+      const row={id,format,repeat,outputSha256:hash(retainedOutput),output:retainedOutput,stdoutSha256:hash(path.join(out,id+'.stdout')),rawCensusSha256:hash(path.join(out,id+'.census.tsv')),census:parsed.census,records:parsed.records,phase1Parity:true,args};
+      report.runs.push(row);save();
+      if(repeat===2){const first=report.runs.find(row=>row.format===format);assert.deepEqual(row.census,first.census);assert.deepEqual(row.records,first.records);}
+      console.log(JSON.stringify({id,outputSha256:row.outputSha256,recordSummary:row.records.metadata}));
+    }
+    verifyPins();verifySources();
+    for(const item of preserved)assert.equal(hash(item.file),item.sha256,`Phase1 artifact changed: ${item.file}`);
+    assert.equal(report.runs.length,4);report.completed=true;save();
+  } catch(error) {report.failure={message:error.message,stack:error.stack};save();throw error;}
+}
+module.exports={parseRecords,decodeName};
+if(require.main===module)main();
+```
+
+Instrumented VM SHA-256: `01fd1c3f322e38e0e242354c9e39bd61bfeb0a8e110a67c97464c6f37d3d3669`.
+
+#### Repeating the fixture checks
+
+For each prefix below, the recorded checks were the normal instrumented harness,
+its uninstrumented counterpart, the fault harness and the ASan/UBSan harness.
+The stderr scope-unavailable marker from the deliberately disabled thread is
+expected. The record-name fixtures also emit a controlled hex-label report.
+
+```sh
+set -eu
+for probe in census records; do
+  prefix="/tmp/panack-equality-$probe"
+  cp src/vm/main.c "$prefix-main.c"
+  sh "$prefix-build.sh"
+  "$prefix-selfcheck" > "$prefix-selfcheck.out" 2> "$prefix-selfcheck.err"
+  "$prefix-baseline-selfcheck" > "$prefix-baseline-selfcheck.out" 2> "$prefix-baseline-selfcheck.err"
+  cmp "$prefix-selfcheck.out" "$prefix-baseline-selfcheck.out"
+  "$prefix-fault-selfcheck" > "$prefix-fault-selfcheck.out" 2> "$prefix-fault-selfcheck.err"
+  sh "$prefix-asan-build.sh"
+  UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=halt_on_error=1 "$prefix-asan-selfcheck" > "$prefix-asan-selfcheck.out" 2> "$prefix-asan-selfcheck.err"
+  cmp "$prefix-selfcheck.out" "$prefix-asan-selfcheck.out"
+  ruby "$prefix-smoke.rb"
+done
+```
+
+The runner pins identify these local measured artifacts. Fresh builds, especially
+on another toolchain, can have different binary hashes. Reproduction therefore
+requires inspecting and recapturing the binary pins before execution, then the
+new phase-one report and runner pins before the refinement. Keep the baseline
+source guard and compiler/output pins unless deliberately changing the experiment.
+Do not remove verification to make a differing artifact pass.
+
+The refinement additionally expects a preservation manifest for the fresh
+phase-one files. Generate it after phase one, inspect its contents and put its
+SHA-256 into `phase1InputsHash` before running the refinement:
+
+```sh
+ruby -rdigest -e 'Dir["/tmp/panack-equality-census*"].select { |p| File.file?(p) }.sort.each { |p| puts "#{Digest::SHA256.file(p).hexdigest}  #{p}" }' > /tmp/panack-equality-records-phase1-inputs.sha256
+```
+
+The runner separately inventories phase-one directories recursively, including
+raw reports and retained bytecode, and verifies preservation after execution.
+Keep all phase-one files frozen while it runs. Its recorded source inventory is
+also checked between runs. These reproduction instructions describe a fresh
+experiment; the original measured files and pins remain unchanged.
+
+
 ## GI#789 terminal equality, 10 December 2026
 
 Both variants are rejected. Production runtime source is restored to 76a23978;

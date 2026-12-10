@@ -1212,6 +1212,18 @@ root kinds, terminal decisions, nested visits and depth/allocation frequencies
 in the retained compiler workloads before another refactor. Diagnostic counts
 will require byte parity and are not performance evidence. Acceptance remains open.
 
+The [compiler equality census](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-equality-census-10-december-2026)
+now supplies that diagnostic evidence. Four runs per probe preserve exact compiler
+bytes and base counts: 170,571,073 calls, 132,466,511 structural roots, at most nine
+live traversal frames and no traversal-growth allocations. The record-name
+refinement accounts for all eligible roots; declaration and module identity
+labels contribute 99.79%. Repeats agree within each format; v9 and v10 use
+different raw label spellings but have the same counts. Counts are main-thread
+events, not timings or source-call attribution. The next bounded experiment is
+a name-mismatch prefilter in the two signature-array lookups, retaining full
+identity checks and last-match behaviour. No product change or speed-up is claimed
+here; performance acceptance and promotion remain held.
+
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy
    behaviour, compiler caches, verifier traversal, call dispatch and allocation

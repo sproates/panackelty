@@ -6,6 +6,644 @@
 
 # Validation profiling baseline
 
+## GI#789 cached builds and saved workloads, 10 December 2026
+
+This checkpoint broadens the performance evidence beyond compiler self-compilation.
+It changes no product code. Three rotated rounds cover five VM/artifact variants,
+with exact output checks throughout. The historical VM already includes the
+preceding language ergonomics work; this comparison must not attribute all v9
+memory growth to concurrency.
+
+### Scope and method
+
+Source revision is 9d102c617e4fc70fd21ec031be43ce439be7db05. The same Apple M5 Pro,
+macOS 26.5, Apple Clang 21 and default-O2 binaries from the preceding checkpoint
+are used, with Node v26.14.0. No project builds, tests or other benchmarks run
+alongside these serial measurements. Desktop services, CPU frequency and operating-system caches remain
+uncontrolled. Three observations per configuration support bounded comparisons,
+not confidence intervals or a portable performance guarantee.
+
+The variants retain the previous meaning: historical/historical9 is d5bbd969 v9;
+before9/before10 use 668cdcc2; after9/after10 use 9d102c61. The suffix names the
+executed artifact format. Both saved compiler formats emit identical v9 output.
+The exact binary and compiler hashes are in the reproduction scripts below.
+The saved-program v10 writer SHA-256 is
+`c44c3891652f349c8c052c9c60828cdf1580193a3870b08b5b49b3b5c3e0b0d8`.
+
+Saved programs use hello_world and the source embedded in typed_retention.cjs and
+typed_large_arrays.cjs at the pinned revision. The retained-tree body builds and
+traverses two trees, each with 262,143 distinct live nominal values. The array body
+checks aliases, 70,000 distinct records, repeated calls, prefix preservation,
+append, concatenation and enum values. Preparation compiles v9/v10 artifacts,
+checks their versions and output, then removes their source before measurement.
+
+Hello uses three batches of 50 sequential launches per variant: 750 launches in
+15 measured batches. Batch timing includes Node process launch, capture and output
+assertion overhead as well as VM startup and execution. It is not a pure loader
+measurement and the 50 launches are not independent timing observations.
+Other saved runs use /usr/bin/time -l around the VM, including load, verification,
+execution and teardown but excluding preparation and the Node output assertion.
+
+Every original array wall sample was 0.02s, at the timer's 0.01s resolution.
+A separate derived workload therefore renames main to bench_once and calls it
+10 times for retention and 50 times for arrays. It preserves every assertion and
+checks the complete repeated output. These are new in-process workloads with an
+extra call, amortised startup and shared process/schema-owner/allocator lifetimes;
+they are not rescaled original samples. Peak RSS is a process maximum and is
+never divided by the repetition count. All 30 repeated runs and all 45 original
+rows passed their output checks.
+
+### Saved-program results
+
+Wall values below are medians with ranges; RSS is the median process peak in MiB.
+The hello table reports milliseconds per launch derived from each batch total.
+
+| Variant | Hello ms/launch median (range) |
+| --- | --- |
+| historical | 3.158 (2.985–3.653) |
+| before9 | 3.167 (3.111–3.289) |
+| after9 | 2.978 (2.947–3.284) |
+| before10 | 3.433 (3.200–3.495) |
+| after10 | 3.211 (3.147–3.847) |
+
+| Workload | Variant | Wall seconds median (range) | Peak RSS MiB | Retired instructions median |
+| --- | --- | --- | --- | --- |
+| retention ×10 | historical | 1.74 (1.72–1.79) | 54.31 | 43226632281 |
+| retention ×10 | before9 | 1.84 (1.80–1.94) | 62.55 | 44679068683 |
+| retention ×10 | after9 | 1.78 (1.77–1.79) | 62.59 | 44152529499 |
+| retention ×10 | before10 | 2.59 (2.57–2.61) | 62.69 | 69011475895 |
+| retention ×10 | after10 | 2.38 (2.36–2.38) | 62.67 | 63930691096 |
+| arrays ×50 | historical | 0.71 (0.71–0.71) | 23.77 | 20115240101 |
+| arrays ×50 | before9 | 0.75 (0.73–0.76) | 26.25 | 20522353636 |
+| arrays ×50 | after9 | 0.75 (0.74–0.76) | 27.05 | 20540068526 |
+| arrays ×50 | before10 | 0.90 (0.89–0.91) | 26.13 | 25099229607 |
+| arrays ×50 | after10 | 0.91 (0.90–0.95) | 26.19 | 25167926345 |
+
+The core-sharing candidate reduces the repeated typed retention median from
+2.59 to 2.38s (8.1%), with retired instructions down 7.4%. Typed arrays show no improvement:
+0.90 to 0.91s, with overlapping ranges. Current typed retention remains 33.7%
+slower than current v9; typed arrays remain 21.3% slower. Current v9 takes 2.3%
+longer than historical v9 on retention and 5.6% longer on arrays. These bounded
+workloads do not establish a common overhead rate for applications.
+
+The original retention median moves 0.27 to 0.26s for typed execution; every
+original array sample remains too short for a useful wall-time distinction.
+Hello batches overlap substantially and include harness costs, so they do not
+establish a meaningful startup speedup. Current v9 retention peak RSS is about
+15.2% above historical v9 in the repeated workload. Array RSS and timing vary;
+retain the raw observations rather than interpreting small differences as causes.
+Ordinary v9 does not execute the new schema-sharing path, so its before/after
+changes cannot directly measure that mechanism.
+
+### Compilation-cache results
+
+The runner copies all tracked compiler, bytecode, project-model and stdlib inputs
+from the pinned revision outside the checkout, verifies their hashes and imported
+closure, and copies immutable pinned tools. Source manifest SHA-256 is
+`ad991b714d9a823d0b6fa8d3b5d2df845bfdf15b56eeb47d3097ec639798c1dc` (129 files,
+594 checked project/stdlib imports).
+
+Each variant and round has its own empty private compilation cache. The phases
+are cold, unchanged warm, then edited. Cold means an empty application cache:
+source/tool hashing immediately before timing warms operating-system file pages.
+The edited phase changes exactly one PANACK-MODULE-2 marker to PANACK-MODULE-3
+in the isolated compiler/module_cache.panack and restores it afterwards. This is
+one bounded edit, not a representative distribution of developer changes.
+
+Two uncached reference compilations finish before the timed series. Every cold
+and warm output equals the original reference byte for byte and by SHA-256;
+every edited output equals the independently compiled edited reference. The
+original reference also equals the validated candidate. The original and edited
+hashes are respectively:
+
+- `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`
+- `9fc3c6f9b0e43673957d2452a0a97f4e730412f9a3511a685d461ffc817b4021`
+
+All 45 timed builds pass. Cold traces require zero module hits, unchanged warm
+traces require a whole-build/source-input hit, and edited traces require positive
+module/code reuse. Timings include startup, decoding, verification, cache I/O and
+output writing. They exclude reference compilation, source copying and hashing.
+The harness inherits the shell environment; no PANACKELTY_/PANACK_PROBE_ variables
+were present apart from those it explicitly sets. Reproduction should use the
+same clean environment. The historical VM passes the actual traces and byte
+comparisons as well as the preliminary cache-protocol source check.
+
+| Phase | Variant | Wall seconds median (range) | Peak RSS MiB | Retired instructions median |
+| --- | --- | --- | --- | --- |
+| cold | historical9 | 22.37 (22.08–22.46) | 498.08 | 475194192369 |
+| cold | before9 | 24.31 (23.19–24.83) | 566.64 | 488139158413 |
+| cold | after9 | 25.01 (24.49–25.37) | 543.34 | 488134397221 |
+| cold | before10 | 31.36 (28.71–32.54) | 553.94 | 608945063198 |
+| cold | after10 | 29.67 (29.21–29.95) | 542.13 | 583684614945 |
+| warm | historical9 | 0.04 (0.04–0.04) | 59.47 | 577817645 |
+| warm | before9 | 0.04 (0.04–0.04) | 57.73 | 582147454 |
+| warm | after9 | 0.04 (0.04–0.04) | 57.88 | 583310397 |
+| warm | before10 | 0.05 (0.05–0.05) | 58.16 | 681848698 |
+| warm | after10 | 0.04 (0.04–0.07) | 58.25 | 679682294 |
+| edited | historical9 | 7.41 (7.23–7.88) | 215.06 | 180019389908 |
+| edited | before9 | 8.17 (7.85–8.37) | 224.53 | 184565845724 |
+| edited | after9 | 8.26 (7.86–8.34) | 231.34 | 184462276075 |
+| edited | before10 | 10.66 (10.34–10.66) | 230.78 | 229418440216 |
+| edited | after10 | 9.75 (9.73–10.37) | 231.97 | 219495606676 |
+
+The typed cold-cache median falls from 31.36 to 29.67s (5.4%) and the edited
+median from 10.66 to 9.75s (8.5%). Retired-instruction medians fall 4.1% and
+4.3% respectively. Two of three cold pairs improve, with overlapping ranges;
+all three edited pairs improve. Current typed execution still takes 18.6%
+longer than current v9 for cold compilation and 18.0% longer for this edit.
+Current v9 medians are 11.8% and 11.5% above historical v9 respectively.
+Before/after ordinary-v9 medians rise 2.9% cold and 1.1% edited, with overlapping
+ranges and near-unchanged instruction counts; attribution remains unresolved.
+
+All edited runs report 59 module hits and 59 code-module hits. The cache still
+avoids substantial work for this edit, and unchanged builds consistently take
+0.04–0.07s across the full series. These warm timings approach the timer's 0.01s
+resolution: a 0.04 versus 0.05s result cannot establish a robust 25% variant
+effect or fine-grained parity. Cache reuse is demonstrated by traces and output
+validation, independently of those small timing differences.
+
+### Remaining work and validation boundary
+
+The next optimisation should use paired profiles of the repeated typed array and
+retention workloads to separate contract construction, validation, allocation
+and ordinary execution costs. The delivery maintainer also retains the separate
+ordinary-v9 time/RSS investigation. Cache benefits remain measurable, but do not
+excuse overhead in cold compilation or execution. Worker scaling, broader
+application workloads, standard-library compilation, final canonical bootstrap/
+full validation and explicit owner performance acceptance remain open. Neither
+default-v10 promotion nor a release is authorised by these measurements.
+
+This evidence-only checkpoint reuses the product validation recorded below.
+Independent review checked all 120 raw observations, reference outputs, source
+restoration, provenance, calculations and reproduction scripts with no outstanding
+findings. Informational documentation and local-link checks pass. There is no
+website impact because no published behaviour changes.
+
+### Raw observations and reproduction
+
+Rows retain measurement order. Wall/user/system values are seconds; RSS is bytes.
+Hello wall is the total for 50 launches, with no RSS or hardware counters.
+
+#### Original saved programs
+
+```csv
+id,wall,user,sys,rss,instructions,cycles
+hello-1-historical,0.182655041,,,,,
+retention-1-historical,0.18,0.17,0.01,56852480,4454506833,782044282
+arrays-1-historical,0.02,0.01,0,24264704,442250315,83563685
+hello-1-before9,0.164434917,,,,,
+retention-1-before9,0.19,0.17,0,65585152,4500689108,804389775
+arrays-1-before9,0.02,0.01,0,26689536,452266130,83690462
+hello-1-after9,0.147349042,,,,,
+retention-1-after9,0.19,0.18,0.01,65585152,4540833262,812225913
+arrays-1-after9,0.02,0.01,0,28229632,453211698,87724982
+hello-1-before10,0.171667083,,,,,
+retention-1-before10,0.27,0.25,0.01,65650688,6973655372,1146142626
+arrays-1-before10,0.02,0.02,0,27394048,549036254,101050118
+hello-1-after10,0.192364958,,,,,
+retention-1-after10,0.27,0.25,0.01,65650688,6476101373,1134168787
+arrays-1-after10,0.02,0.02,0,27049984,549849391,99137861
+hello-2-after10,0.160528583,,,,,
+retention-2-after10,0.26,0.25,0.01,65716224,6486432034,1112734949
+arrays-2-after10,0.02,0.02,0,26951680,544508093,99737652
+hello-2-before10,0.17473475,,,,,
+retention-2-before10,0.28,0.26,0.01,65683456,6977823729,1181926420
+arrays-2-before10,0.02,0.02,0,27082752,549555494,102100833
+hello-2-after9,0.148881542,,,,,
+retention-2-after9,0.18,0.17,0.01,65634304,4504478303,792610787
+arrays-2-after9,0.02,0.01,0,26722304,452215769,85033977
+hello-2-before9,0.155572959,,,,,
+retention-2-before9,0.2,0.18,0.01,65552384,4544026139,831920921
+arrays-2-before9,0.02,0.01,0,26738688,451994312,86330313
+hello-2-historical,0.149231292,,,,,
+retention-2-historical,0.19,0.18,0.01,56901632,4399553372,814759844
+arrays-2-historical,0.02,0.01,0,24281088,442717260,80437814
+hello-3-before9,0.158369125,,,,,
+retention-3-before9,0.19,0.18,0.01,65634304,4539811988,818580906
+arrays-3-before9,0.02,0.01,0,26771456,452103902,83288034
+hello-3-after9,0.164189208,,,,,
+retention-3-after9,0.19,0.17,0.01,65601536,4521064418,799966901
+arrays-3-after9,0.02,0.01,0,26656768,452837947,83952386
+hello-3-historical,0.157917542,,,,,
+retention-3-historical,0.18,0.17,0,56918016,4484519584,776005289
+arrays-3-historical,0.02,0.01,0,24330240,443120441,82102553
+hello-3-after10,0.157374375,,,,,
+retention-3-after10,0.25,0.23,0.01,65716224,6465406826,1055512897
+arrays-3-after10,0.02,0.02,0,26951680,550546494,101364655
+hello-3-before10,0.159998083,,,,,
+retention-3-before10,0.27,0.25,0.01,65667072,6981286885,1157909232
+arrays-3-before10,0.02,0.02,0,27033600,551878273,102730701
+```
+
+#### Repeated saved programs
+
+```csv
+id,wall,user,sys,rss,instructions,cycles
+retention-1-historical,1.79,1.73,0.03,56950784,43257419451,7509245122
+arrays-1-historical,0.71,0.7,0.01,24920064,20114683838,3043320248
+retention-1-before9,1.84,1.81,0.02,65585152,44679068683,7821043282
+arrays-1-before9,0.73,0.72,0,27262976,20516478084,3138970780
+retention-1-after9,1.78,1.75,0.02,65634304,44298098731,7593885926
+arrays-1-after9,0.76,0.75,0.01,27459584,20542626612,3233447549
+retention-1-before10,2.61,2.57,0.02,65683456,69011475895,11107279635
+arrays-1-before10,0.89,0.88,0.01,27394048,25099229607,3830943880
+retention-1-after10,2.36,2.33,0.02,65716224,63933303965,10096569282
+arrays-1-after10,0.91,0.89,0.01,27459584,25167926345,3868522545
+retention-2-after10,2.38,2.35,0.02,65716224,63930691096,10184305603
+arrays-2-after10,0.9,0.89,0.01,27361280,25160984575,3879199512
+retention-2-before10,2.57,2.53,0.03,65765376,68851613412,10947106288
+arrays-2-before10,0.91,0.89,0.01,27508736,25122250372,3870907874
+retention-2-after9,1.79,1.74,0.02,65634304,44152529499,7574461156
+arrays-2-after9,0.75,0.74,0.01,28360704,20537357406,3215160344
+retention-2-before9,1.94,1.81,0.04,65552384,44737990534,7861173345
+arrays-2-before9,0.75,0.73,0.01,27525120,20522353636,3199103211
+retention-2-historical,1.74,1.71,0.02,56950784,43225567718,7439224985
+arrays-2-historical,0.71,0.69,0.01,28114944,20115240101,3026919546
+retention-3-before9,1.8,1.77,0.02,65650688,44326026349,7676517937
+arrays-3-before9,0.76,0.74,0.01,29310976,20527601553,3214934010
+retention-3-after9,1.77,1.73,0.02,65683456,44143984133,7516402916
+arrays-3-after9,0.74,0.73,0.01,29442048,20540068526,3163747195
+retention-3-historical,1.72,1.69,0.01,56918016,43226632281,7322757522
+arrays-3-historical,0.71,0.7,0,24920064,20362893006,3060189099
+retention-3-after10,2.38,2.35,0.02,65650688,63930420462,10191691922
+arrays-3-after10,0.95,0.93,0.01,32014336,25174299805,4010600181
+retention-3-before10,2.59,2.53,0.03,65732608,69017165663,10988042640
+arrays-3-before10,0.9,0.89,0.01,27213824,25094874393,3866529237
+```
+
+#### Cached compiler runs
+
+```csv
+id,wall,user,sys,rss,instructions,trace
+round-1-before9-cold,23.19,22.43,0.34,595083264,487295482876,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-1-before9-warm,0.04,0.02,0.01,60719104,582147454,"compile cache: hit; compile cache: source inputs hit"
+round-1-before9-edited,8.37,8,0.21,235438080,184520249552,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-1-after9-cold,25.01,24.21,0.44,587857920,487732841600,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-1-after9-warm,0.04,0.02,0.01,60686336,583310397,"compile cache: hit; compile cache: source inputs hit"
+round-1-after9-edited,8.26,7.86,0.21,242581504,184543999225,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-1-before10-cold,32.54,31.41,0.59,585367552,609339652206,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-1-before10-warm,0.05,0.03,0.01,59850752,681848698,"compile cache: hit; compile cache: source inputs hit"
+round-1-before10-edited,10.34,9.93,0.21,241991680,229418440216,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-1-after10-cold,29.67,28.65,0.48,568459264,583421192173,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-1-after10-warm,0.04,0.03,0.01,60964864,677157771,"compile cache: hit; compile cache: source inputs hit"
+round-1-after10-edited,9.73,9.49,0.15,245776384,219249167375,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-1-historical9-cold,22.08,21.26,0.29,522272768,474969647121,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-1-historical9-warm,0.04,0.02,0.01,62357504,573293468,"compile cache: hit; compile cache: source inputs hit"
+round-1-historical9-edited,7.41,7.24,0.13,225509376,179932642097,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-2-historical9-cold,22.46,21.53,0.39,524058624,475194192369,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-2-historical9-warm,0.04,0.02,0.01,62423040,578278520,"compile cache: hit; compile cache: source inputs hit"
+round-2-historical9-edited,7.23,7.08,0.12,228229120,180019389908,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-2-after10-cold,29.95,27.39,0.61,568164352,583684614945,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-2-after10-warm,0.07,0.03,0.01,67502080,687271779,"compile cache: hit; compile cache: source inputs hit"
+round-2-after10-edited,9.75,9.2,0.22,243236864,219495606676,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-2-before10-cold,28.71,27.84,0.45,580845568,608945063198,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-2-before10-warm,0.05,0.03,0.01,60981248,681645506,"compile cache: hit; compile cache: source inputs hit"
+round-2-before10-edited,10.66,10.11,0.24,235290624,229555068876,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-2-after9-cold,25.37,24.16,0.6,564477952,488134397221,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-2-after9-warm,0.04,0.02,0.01,60293120,581839085,"compile cache: hit; compile cache: source inputs hit"
+round-2-after9-edited,8.34,7.94,0.22,234684416,184462276075,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-2-before9-cold,24.83,23.65,0.6,572522496,488226379214,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-2-before9-warm,0.04,0.02,0.01,60375040,581754410,"compile cache: hit; compile cache: source inputs hit"
+round-2-before9-edited,7.85,7.58,0.19,235683840,184775412252,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-3-before10-cold,31.36,30.09,0.66,572162048,608765502439,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-3-before10-warm,0.05,0.03,0.01,61095936,682068098,"compile cache: hit; compile cache: source inputs hit"
+round-3-before10-edited,10.66,10.01,0.29,251363328,229308367198,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-3-after10-cold,29.21,27.85,0.62,571621376,583930765223,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-3-after10-warm,0.04,0.03,0.01,61079552,679682294,"compile cache: hit; compile cache: source inputs hit"
+round-3-after10-edited,10.37,9.82,0.27,228425728,219503829015,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-3-historical9-cold,22.37,21.46,0.43,518144000,475285245928,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-3-historical9-warm,0.04,0.02,0.01,62160896,577817645,"compile cache: hit; compile cache: source inputs hit"
+round-3-historical9-edited,7.88,7.42,0.22,214171648,180158186293,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-3-before9-cold,24.31,23.2,0.6,594165760,488139158413,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-3-before9-warm,0.04,0.02,0.01,60538880,592718235,"compile cache: hit; compile cache: source inputs hit"
+round-3-before9-edited,8.17,7.69,0.25,234504192,184565845724,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+round-3-after9-cold,24.49,23.16,0.65,569737216,488328398733,"compile cache: source summary hits 0; compile cache: miss; compile cache: module hits 0; compile cache: code module hits 0; compile cache: stored"
+round-3-after9-warm,0.04,0.02,0.01,63127552,588325199,"compile cache: hit; compile cache: source inputs hit"
+round-3-after9-edited,7.86,7.58,0.19,244973568,184351861603,"compile cache: source summary hits 61; compile cache: miss; compile cache: module hits 59; compile cache: code module hits 59; compile cache: stored"
+```
+
+#### Saved artifacts
+
+| Series/workload | Source SHA-256 | Format | Bytes | Artifact SHA-256 |
+| --- | --- | --- | --- | --- |
+| original/hello | 3df82d98983719c0d45d5332e69bf61fbd1bc75f83d5e38d5a56f6f60cc9631a | v9 | 52 | 8d2d96ce704a62535b1df7bfa275c84f2b5b1a72d9c1935a2bb6a4f5c7634b83 |
+| original/hello | 3df82d98983719c0d45d5332e69bf61fbd1bc75f83d5e38d5a56f6f60cc9631a | v10 | 988 | e83c7454690792bc9fe03f28a775dd71f707202c6fdcee5476d2a5099c82ab52 |
+| original/retention | 879f259b35e6995dfb8ae58cce497dcca30c6868cdb5a1b1a6360fe399906ca9 | v9 | 999 | 0b7cef083c8721fae691ce37bbb8ea3ef4a2688558a57063fcc631e687487d3c |
+| original/retention | 879f259b35e6995dfb8ae58cce497dcca30c6868cdb5a1b1a6360fe399906ca9 | v10 | 1857 | 35c63c899519756bfe4fb4ba93d3b3bb7e1e1eddea82772becd35de5edf01212 |
+| original/arrays | 4aa927ae86161d82c9507e7d6a86ae25f4fbc6f765f2405578edec5dd7010dbf | v9 | 1745 | a72e105d95cdaf4feacc7cbcf0fad5834e5a7634745e2d4fca14a4fa0ca8bf28 |
+| original/arrays | 4aa927ae86161d82c9507e7d6a86ae25f4fbc6f765f2405578edec5dd7010dbf | v10 | 2700 | ea094cd6435033699d90bf1eec45d6423f5ace2208128e04be82a5c7216c7847 |
+| repeated/retention | dccf8b71f17ce688384668874a6101d9da46d8fa1a001c7516f5ec50b5df5f85 | v9 | 1098 | 78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797 |
+| repeated/retention | dccf8b71f17ce688384668874a6101d9da46d8fa1a001c7516f5ec50b5df5f85 | v10 | 1979 | 632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f |
+| repeated/arrays | 86aa2ac2b7d7452205cf45833d458d841701b531191739d5f2864339e57e56bc | v9 | 1844 | dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad |
+| repeated/arrays | 86aa2ac2b7d7452205cf45833d458d841701b531191739d5f2864339e57e56bc | v10 | 2822 | e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38 |
+
+The following are the exact measurement runners, retained as informational
+reproduction evidence rather than new test-suite entry points. Save each under
+the stated /tmp name, run from the pinned checkout with the pinned artifacts, and
+use fresh output directories. Preserve earlier results before choosing another
+destination. Run preparation first, then each measurement series sequentially.
+The scripts record artifact/source provenance; compare their recorded hashes
+against the pins in this report before interpreting any new run.
+
+#### panack-saved-comparison.cjs
+
+Arguments: prepare, then run. Runner SHA-256:
+`20c8c87f4b3a17b8be693444c216a114b037a285ff851a8482a9d4de24b75afb`.
+
+```js
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
+const root=process.cwd(),out='/tmp/panack-saved-comparison',sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const variants={historical:['build/performance-baseline-d5bbd969/panack-vm','v9'],before9:['build/performance-remediation/prefix-vm','v9'],after9:['build/performance-remediation/core-sharing-vm','v9'],before10:['build/performance-remediation/prefix-vm','v10'],after10:['build/performance-remediation/core-sharing-vm','v10']};
+const orders=[['historical','before9','after9','before10','after10'],['after10','before10','after9','before9','historical'],['before9','after9','historical','after10','before10']];
+const compiler=path.resolve('build/compiler/candidate.bc'),writer=path.resolve('build/probes/typed-execution.bc'),vm=path.resolve(variants.after9[0]);
+const fixtures={hello:{file:'tests/functional/cases/hello_world/main.panack',expected:fs.readFileSync('tests/functional/cases/hello_world/expected.stdout','utf8')},retention:{file:'tests/typed_retention.cjs',expected:'typed retention passed\n'},arrays:{file:'tests/typed_large_arrays.cjs',expected:'large typed arrays passed\n'}};
+function invoke(command,args,env){const r=spawnSync(command,args,{env,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});assert.ifError(r.error);assert.equal(r.status,0,r.stderr+r.stdout);return r;}
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+if(process.argv[2]==='prepare'){
+ fs.mkdirSync(out,{mode:0o700});const provenance={revision:invoke('git',['rev-parse','HEAD'],env).stdout.trim(),platform:process.platform,arch:process.arch,variants:{},compilers:{v9:sha(fs.readFileSync(compiler)),writer:sha(fs.readFileSync(writer))},fixtures:{}};
+ for(const [name,[file,format]]of Object.entries(variants))provenance.variants[name]={file:path.resolve(file),format,sha256:sha(fs.readFileSync(file))};
+ for(const [name,f]of Object.entries(fixtures)){
+  const original=fs.readFileSync(f.file,'utf8');let source=original;
+  if(name!=='hello'){const m=original.match(/fs\.writeFileSync\(input, `([\s\S]*?)`\);/);assert(m,'fixture source not found');source=m[1];assert(!source.includes('${')&&!source.includes('\\'),'fixture needs explicit template decoding');}
+  const dir=path.join(out,name);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source);
+  const compileEnv={...env,PANACKELTY_BOOTSTRAP_ROOT:dir,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib')};
+  invoke(vm,['run',compiler,'compile',input,'-o',path.join(dir,'v9.bc')],compileEnv);
+  const hex=invoke(vm,['run',writer,'--project',input],compileEnv).stdout.trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);fs.writeFileSync(path.join(dir,'v10.bc'),Buffer.from(hex,'hex'));
+  const artifacts={};for(const format of ['v9','v10']){const file=path.join(dir,format+'.bc'),bytes=fs.readFileSync(file);assert.equal(bytes.readUInt16BE(9),+format.slice(1));artifacts[format]={file,bytes:bytes.length,sha256:sha(bytes)};}
+  fs.unlinkSync(input);for(const format of ['v9','v10'])assert.equal(invoke(vm,['run',artifacts[format].file],env).stdout,f.expected);
+  provenance.fixtures[name]={origin:f.file,originSha256:sha(Buffer.from(original)),source,sourceSha256:sha(Buffer.from(source)),expected:f.expected,artifacts};
+ }
+ fs.writeFileSync(path.join(out,'provenance.json'),JSON.stringify(provenance,null,2)+'\n');console.log('Prepared six source-free saved artifacts and verified outputs.');
+}else if(process.argv[2]==='run'){
+ const provenance=JSON.parse(fs.readFileSync(path.join(out,'provenance.json')));const rows=[];assert(!fs.existsSync(path.join(out,'samples.json')),'fresh samples required');
+ for(const [name,v]of Object.entries(provenance.variants))assert.equal(sha(fs.readFileSync(v.file)),v.sha256,name+' VM drift');
+ for(const f of Object.values(provenance.fixtures))for(const a of Object.values(f.artifacts))assert.equal(sha(fs.readFileSync(a.file)),a.sha256,'artifact drift');
+ for(let round=1;round<=3;round++)for(const name of orders[round-1])for(const workload of ['hello','retention','arrays']){
+  const v=provenance.variants[name],f=provenance.fixtures[workload],artifact=f.artifacts[v.format];const id=`${workload}-${round}-${name}`;let row;
+  if(workload==='hello'){
+   const launches=50,start=process.hrtime.bigint();for(let i=0;i<launches;i++)assert.equal(invoke(v.file,['run',artifact.file],env).stdout,f.expected);
+   const wall=Number(process.hrtime.bigint()-start)/1e9;row={id,workload,variant:name,round,launches,wall,msPerLaunch:wall*1000/launches};
+  }else{
+   const r=invoke('/usr/bin/time',['-l',v.file,'run',artifact.file],env);assert.equal(r.stdout,f.expected);fs.writeFileSync(path.join(out,id+'.time'),r.stderr);
+   const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/),cycles=r.stderr.match(/(\d+)\s+cycles elapsed/);assert(t&&rss&&ins&&cycles);row={id,workload,variant:name,round,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],cycles:+cycles[1]};
+  }
+  row.artifactSha256=artifact.sha256;row.stdoutSha256=sha(Buffer.from(f.expected));rows.push(row);fs.writeFileSync(path.join(out,'samples.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
+ }
+ console.log('All saved-program measurements passed exact output checks.');
+}else throw Error('Expected prepare or run');
+```
+
+#### panack-saved-repeated-comparison.cjs
+
+Arguments: prepare, then run. Runner SHA-256:
+`3c3b4558ef8c1343c5bb4c55a921d623185d6871422a55bd7a2fbd8187a0dab8`.
+
+```js
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
+const root=process.cwd(),out='/tmp/panack-saved-repeated-comparison',sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const variants={historical:['build/performance-baseline-d5bbd969/panack-vm','v9'],before9:['build/performance-remediation/prefix-vm','v9'],after9:['build/performance-remediation/core-sharing-vm','v9'],before10:['build/performance-remediation/prefix-vm','v10'],after10:['build/performance-remediation/core-sharing-vm','v10']};
+const orders=[['historical','before9','after9','before10','after10'],['after10','before10','after9','before9','historical'],['before9','after9','historical','after10','before10']];
+const compiler=path.resolve('build/compiler/candidate.bc'),writer=path.resolve('build/probes/typed-execution.bc'),vm=path.resolve(variants.after9[0]);
+const fixtures={hello:{file:'tests/functional/cases/hello_world/main.panack',expected:fs.readFileSync('tests/functional/cases/hello_world/expected.stdout','utf8')},retention:{file:'tests/typed_retention.cjs',expected:'typed retention passed\n'},arrays:{file:'tests/typed_large_arrays.cjs',expected:'large typed arrays passed\n'}};
+function invoke(command,args,env){const r=spawnSync(command,args,{env,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});assert.ifError(r.error);assert.equal(r.status,0,r.stderr+r.stdout);return r;}
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+if(process.argv[2]==='prepare'){
+ fs.mkdirSync(out,{mode:0o700});const provenance={revision:invoke('git',['rev-parse','HEAD'],env).stdout.trim(),platform:process.platform,arch:process.arch,variants:{},compilers:{v9:sha(fs.readFileSync(compiler)),writer:sha(fs.readFileSync(writer))},fixtures:{}};
+ for(const [name,[file,format]]of Object.entries(variants))provenance.variants[name]={file:path.resolve(file),format,sha256:sha(fs.readFileSync(file))};
+ for(const [name,f]of Object.entries(fixtures).filter(([name])=>name!=='hello')){
+  const original=fs.readFileSync(f.file,'utf8');let source=original;
+  if(name!=='hello'){const m=original.match(/fs\.writeFileSync\(input, `([\s\S]*?)`\);/);assert(m,'fixture source not found');source=m[1];assert(!source.includes('${')&&!source.includes('\\'),'fixture needs explicit template decoding');}
+  const repetitions=name==='retention'?10:50;assert.equal(source.split('main(): Void {').length,2);source=source.replace('main(): Void {','bench_once(): Void {')+'\nmain(): Void {\n  for repeat in 0..'+repetitions+' { bench_once() }\n}\n';f.expected=f.expected.repeat(repetitions);
+  const dir=path.join(out,name);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source);
+  const compileEnv={...env,PANACKELTY_BOOTSTRAP_ROOT:dir,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib')};
+  invoke(vm,['run',compiler,'compile',input,'-o',path.join(dir,'v9.bc')],compileEnv);
+  const hex=invoke(vm,['run',writer,'--project',input],compileEnv).stdout.trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);fs.writeFileSync(path.join(dir,'v10.bc'),Buffer.from(hex,'hex'));
+  const artifacts={};for(const format of ['v9','v10']){const file=path.join(dir,format+'.bc'),bytes=fs.readFileSync(file);assert.equal(bytes.readUInt16BE(9),+format.slice(1));artifacts[format]={file,bytes:bytes.length,sha256:sha(bytes)};}
+  fs.unlinkSync(input);for(const format of ['v9','v10'])assert.equal(invoke(vm,['run',artifacts[format].file],env).stdout,f.expected);
+  provenance.fixtures[name]={origin:f.file,originSha256:sha(Buffer.from(original)),source,sourceSha256:sha(Buffer.from(source)),repetitions,expected:f.expected,artifacts};
+ }
+ fs.writeFileSync(path.join(out,'provenance.json'),JSON.stringify(provenance,null,2)+'\n');console.log('Prepared four source-free repeated-work artifacts and verified outputs.');
+}else if(process.argv[2]==='run'){
+ const provenance=JSON.parse(fs.readFileSync(path.join(out,'provenance.json')));const rows=[];assert(!fs.existsSync(path.join(out,'samples.json')),'fresh samples required');
+ for(const [name,v]of Object.entries(provenance.variants))assert.equal(sha(fs.readFileSync(v.file)),v.sha256,name+' VM drift');
+ for(const f of Object.values(provenance.fixtures))for(const a of Object.values(f.artifacts))assert.equal(sha(fs.readFileSync(a.file)),a.sha256,'artifact drift');
+ for(let round=1;round<=3;round++)for(const name of orders[round-1])for(const workload of ['retention','arrays']){
+  const v=provenance.variants[name],f=provenance.fixtures[workload],artifact=f.artifacts[v.format];const id=`${workload}-${round}-${name}`;let row;
+  if(workload==='hello'){
+   const launches=50,start=process.hrtime.bigint();for(let i=0;i<launches;i++)assert.equal(invoke(v.file,['run',artifact.file],env).stdout,f.expected);
+   const wall=Number(process.hrtime.bigint()-start)/1e9;row={id,workload,variant:name,round,launches,wall,msPerLaunch:wall*1000/launches};
+  }else{
+   const r=invoke('/usr/bin/time',['-l',v.file,'run',artifact.file],env);assert.equal(r.stdout,f.expected);fs.writeFileSync(path.join(out,id+'.time'),r.stderr);
+   const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/),cycles=r.stderr.match(/(\d+)\s+cycles elapsed/);assert(t&&rss&&ins&&cycles);row={id,workload,variant:name,round,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],cycles:+cycles[1]};
+  }
+  row.artifactSha256=artifact.sha256;row.stdoutSha256=sha(Buffer.from(f.expected));rows.push(row);fs.writeFileSync(path.join(out,'samples.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
+ }
+ console.log('All saved-program measurements passed exact output checks.');
+}else throw Error('Expected prepare or run');
+```
+
+#### panack-cache-comparison.cjs
+
+Arguments: --include-historical. Runner SHA-256:
+`d28108bd6d759ea4b9ebf8a11d2487e00e32cf69ff4abde61741ad85faa9b272`.
+
+```js
+'use strict';
+// Run from the pinned checkout: node /tmp/panack-cache-comparison.cjs --include-historical
+// Preparation and reference compilation are untimed. Never edits the checkout.
+const fs = require('node:fs');
+const path = require('node:path');
+const cp = require('node:child_process');
+const crypto = require('node:crypto');
+const assert = require('node:assert/strict');
+const repo = process.cwd();
+const destination = '/tmp/panack-cache-comparison';
+const sourceRevision = '9d102c617e4fc70fd21ec031be43ce439be7db05';
+const historicalRevision = 'd5bbd969';
+const sourceDirectories = ['src/compiler', 'src/bytecode', 'src/project_model', 'src/stdlib'];
+const pins = {
+  before: ['build/performance-remediation/prefix-vm', '860e78bee5ebb30cc828aee16d92ebf5a9a6dfc5271a607c6c387ab2cffd083d'],
+  after: ['build/performance-remediation/core-sharing-vm', 'ddfe2a6235645a1ee119baf20e0662991e9f7bdc1af0509de1126cc1169e84e1'],
+  v9: ['build/compiler/candidate.bc', 'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8'],
+  v10: ['build/probes/production-typed-compiler.bc', 'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8'],
+  historical: ['build/performance-baseline-d5bbd969/panack-vm', '1a172c666bb7a63b49710fc268fc847924a2d9af84b4422fedcea1f94c49f59d']
+};
+const options = process.argv.slice(2);
+assert(options.every(x => x === '--include-historical') && options.length <= 1, 'Only --include-historical is supported');
+const includeHistorical = options.includes('--include-historical');
+const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const hash = file => sha(fs.readFileSync(file));
+function git(args) { return cp.execFileSync('git', ['-C', repo, ...args], {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024}); }
+function mkdir(dir) { fs.mkdirSync(dir, {recursive: true, mode: 0o700}); fs.chmodSync(dir, 0o700); }
+function json(file, data) { fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', {mode: 0o600}); }
+function isInside(parent, child) { const relative = path.relative(parent, child); return relative !== '' && !relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative); }
+assert(!fs.existsSync(destination), 'Output directory already exists; preserve it and choose a new run explicitly');
+for (const [name, [relative, expected]] of Object.entries(pins)) {
+  assert(fs.lstatSync(path.join(repo, relative)).isFile(), `${name}: expected a regular pinned file`);
+  assert.equal(hash(path.join(repo, relative)), expected, `${name}: artifact pin changed`);
+}
+git(['diff', '--exit-code', sourceRevision, '--', ...sourceDirectories]);
+assert.equal(git(['ls-files', '--others', '--exclude-standard', '--', ...sourceDirectories]).trim(), '', 'Untracked source inputs require explicit pinning');
+const entries = git(['ls-tree', '-r', '-z', sourceRevision, '--', ...sourceDirectories]).split('\0').filter(Boolean).map(row => {
+  const match = row.match(/^(100644|100755) blob ([0-9a-f]+)\t(.+)$/);
+  assert(match, `Unsupported source entry: ${row}`);
+  return {mode: match[1], gitBlob: match[2], path: match[3], sha256: hash(path.join(repo, match[3]))};
+});
+assert(entries.some(x => x.path === 'src/compiler/main.panack'));
+const sourceNames = new Set(entries.map(entry => entry.path));
+let checkedImports = 0;
+for (const entry of entries.filter(entry => entry.path.endsWith('.panack'))) {
+  const source = fs.readFileSync(path.join(repo, entry.path), 'utf8');
+  for (const match of source.matchAll(/^\s*(?:pub\s+)?import\s+(project|stdlib)\/([A-Za-z0-9_./-]+)/gm)) {
+    const dependency = (match[1] === 'project' ? '' : 'src/stdlib/') + match[2] + '.panack';
+    assert(sourceNames.has(dependency), `${entry.path}: dependency outside copied source set: ${dependency}`);
+    checkedImports++;
+  }
+}
+// Historical source supports the same cache entry point and module-cache protocol.
+assert(git(['show', historicalRevision + ':src/compiler/driver.panack']).includes('"--local-compile-cache"'));
+assert.equal(git(['show', historicalRevision + ':src/compiler/module_cache.panack']),
+             git(['show', sourceRevision + ':src/compiler/module_cache.panack']), 'Historical module-cache protocol changed');
+mkdir(destination);
+const output = fs.realpathSync(destination), checkout = fs.realpathSync(repo);
+assert(!isInside(checkout, output) && output !== checkout);
+const workspace = path.join(output, 'workspace'), tools = path.join(output, 'tools'), logs = path.join(output, 'logs');
+mkdir(workspace); mkdir(tools); mkdir(logs);
+for (const entry of entries) {
+  const source = path.join(repo, entry.path), target = path.join(workspace, entry.path);
+  assert(fs.lstatSync(source).isFile() && isInside(workspace, target));
+  mkdir(path.dirname(target)); fs.copyFileSync(source, target); fs.chmodSync(target, entry.mode === '100755' ? 0o700 : 0o600);
+  assert.equal(hash(target), entry.sha256, 'Source changed during preparation');
+}
+const artifacts = {};
+for (const [name, [relative, expected]] of Object.entries(pins)) {
+  const file = path.join(tools, name + (name.startsWith('v') ? '.bc' : '-vm'));
+  fs.copyFileSync(path.join(repo, relative), file); fs.chmodSync(file, name.startsWith('v') ? 0o400 : 0o500);
+  assert.equal(hash(file), expected); artifacts[name] = file;
+}
+const editPath = path.join(workspace, 'src/compiler/module_cache.panack');
+assert(isInside(output, fs.realpathSync(editPath)) && !isInside(checkout, fs.realpathSync(editPath)));
+const original = fs.readFileSync(editPath, 'utf8');
+assert.equal(original.split('PANACK-MODULE-2').length, 2, 'Expected exactly one edit marker');
+const edited = original.replace('PANACK-MODULE-2', 'PANACK-MODULE-3');
+function setSource(text) { if (fs.readFileSync(editPath, 'utf8') !== text) fs.writeFileSync(editPath, text); }
+const variants = [
+  {id: 'before9', vm: 'before', compiler: 'v9'}, {id: 'after9', vm: 'after', compiler: 'v9'},
+  {id: 'before10', vm: 'before', compiler: 'v10'}, {id: 'after10', vm: 'after', compiler: 'v10'}
+];
+if (includeHistorical) variants.push({id: 'historical9', vm: 'historical', compiler: 'v9'});
+const orders = [variants, [...variants].reverse(), [...variants.slice(2), ...variants.slice(0, 2)]];
+const manifest = {
+  preparedAt: new Date().toISOString(), repo: checkout, sourceRevision, observedHead: git(['rev-parse', 'HEAD']).trim(),
+  sourceDirectories, checkedProjectAndStdlibImports: checkedImports,
+  sources: entries, sourceManifestSha256: sha(JSON.stringify(entries)),
+  pins, copiedArtifacts: artifacts, runnerSha256: hash(__filename), node: process.version,
+  platform: process.platform, architecture: process.arch,
+  historical: {included: includeHistorical, revision: git(['rev-parse', historicalRevision]).trim(),
+    compatibility: 'Source entry flag and module-cache protocol match; actual runs must also pass traces and output checks.',
+    gap: includeHistorical ? null : 'Historical v9 not measured; use --include-historical.'},
+  sequence: orders.map((order, i) => ({round: i + 1, variants: order.map(x => x.id), phases: ['cold', 'warm', 'edited']})),
+  intendedTimedRuns: variants.length * 9, references: [], samples: [], completed: false,
+  originalReference: {sha256: pins.v9[1], kind: 'validated candidate artifact'},
+  limitations: ['Compilation cache timings include process startup, decoding, verification, cache I/O and output writing.',
+    'All reference compilations are untimed and excluded from samples.',
+    'Both compiler execution formats are expected to emit identical output; no source-format equivalence is inferred from timing.',
+    'One isolated source location is reused sequentially; caches are private and separate for every variant and round.']
+};
+const report = path.join(output, 'report.json');
+const save = () => json(report, manifest);
+function assertInputs(expectedEdit) {
+  for (const entry of entries) assert.equal(hash(path.join(workspace, entry.path)),
+    entry.path === 'src/compiler/module_cache.panack' ? sha(expectedEdit) : entry.sha256, `Isolated input changed: ${entry.path}`);
+  for (const [name, file] of Object.entries(artifacts)) assert.equal(hash(file), pins[name][1], `${name} pin changed`);
+}
+function compile(id, variant, cache, timed) {
+  const file = path.join(output, id + '.bc');
+  const env = {...process.env, LC_ALL: 'C', PANACKELTY_BOOTSTRAP_ROOT: workspace,
+    PANACKELTY_STDLIB_PATH: path.join(workspace, 'src/stdlib'),
+    PANACKELTY_VM_PATH: artifacts[variant.vm], PANACKELTY_COMPILER_PATH: artifacts[variant.compiler],
+    PANACKELTY_COMPILE_CACHE_DIR: cache || '', PANACKELTY_COMPILE_CACHE_TRACE: '1'};
+  const args = ['run', artifacts[variant.compiler], ...(cache ? ['--local-compile-cache'] : []),
+    'compile', 'src/compiler/main.panack', '-o', file];
+  const command = timed ? '/usr/bin/time' : artifacts[variant.vm];
+  const commandArgs = timed ? ['-l', artifacts[variant.vm], ...args] : args;
+  const startedAt = new Date().toISOString();
+  const result = cp.spawnSync(command, commandArgs, {cwd: workspace, env, encoding: 'utf8', timeout: 300000, maxBuffer: 16 * 1024 * 1024});
+  fs.writeFileSync(path.join(logs, id + '.stdout'), result.stdout || '');
+  fs.writeFileSync(path.join(logs, id + '.stderr'), result.stderr || '');
+  assert.ifError(result.error); assert.equal(result.status, 0, `${id}: ${result.stderr}`);
+  assert.equal(result.stdout, `wrote ${file}\n`, `${id}: unexpected stdout`);
+  const trace = (result.stderr || '').split('\n').filter(line => line.startsWith('compile cache:'));
+  const row = {id, variant: variant.id, startedAt, command, args: commandArgs, cache, artifact: file,
+    sha256: hash(file), bytes: fs.statSync(file).size, trace, stdout: path.join(logs, id + '.stdout'), stderr: path.join(logs, id + '.stderr')};
+  if (timed) {
+    const time = result.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/);
+    const rss = result.stderr.match(/(\d+)\s+maximum resident set size/);
+    const instructions = result.stderr.match(/(\d+)\s+instructions retired/);
+    assert(time && rss && instructions, `${id}: missing required time -l metrics`);
+    Object.assign(row, {wall: +time[1], user: +time[2], sys: +time[3], rssBytes: +rss[1], instructionsRetired: instructions[1]});
+  }
+  return row;
+}
+function equalArtifact(row, reference) {
+  assert.equal(row.sha256, reference.sha256, `${row.id}: artifact hash differs from independent reference`);
+  assert(fs.readFileSync(row.artifact).equals(fs.readFileSync(reference.artifact)), `${row.id}: artifact bytes differ from independent reference`);
+}
+function requireTrace(row, phase) {
+  const text = row.trace.join('\n');
+  if (phase === 'cold') assert(/compile cache: module hits 0(?:\n|$)/.test(text), `${row.id}: empty cache did not report zero module hits`);
+  if (phase === 'warm') assert(/compile cache: (?:hit|source inputs hit)(?:\n|$)/.test(text), `${row.id}: expected whole-build cache hit`);
+  if (phase === 'edited') assert(/compile cache: (?:code )?module hits [1-9][0-9]*(?:\n|$)/.test(text), `${row.id}: expected positive edited module reuse`);
+}
+save();
+try {
+  assertInputs(original);
+  const originalReference = compile('reference-original', {id: 'reference-after9', vm: 'after', compiler: 'v9'}, null, false);
+  manifest.references.push(originalReference);
+  manifest.originalReference = {sha256: originalReference.sha256, artifact: originalReference.artifact,
+    kind: 'uncached isolated original source', validatedCandidateSha256: pins.v9[1],
+    matchesValidatedCandidate: fs.readFileSync(originalReference.artifact).equals(fs.readFileSync(artifacts.v9))};
+  save();
+  setSource(edited);
+  assertInputs(edited);
+  const reference = compile('reference-edited', {id: 'reference-after9', vm: 'after', compiler: 'v9'}, null, false);
+  manifest.references.push(reference); manifest.editedReferenceSha256 = reference.sha256;
+  assert.notEqual(reference.sha256, originalReference.sha256, 'Edit did not change the output');
+  setSource(original); save();
+  for (let round = 0; round < orders.length; round++) {
+    for (const variant of orders[round]) {
+      const cache = path.join(output, 'caches', `round-${round + 1}`, variant.id);
+      assert(!fs.existsSync(cache)); mkdir(cache);
+      assert.equal(fs.statSync(cache).mode & 0o777, 0o700); assert.equal(fs.readdirSync(cache).length, 0);
+      try {
+        for (const phase of ['cold', 'warm', 'edited']) {
+          setSource(phase === 'edited' ? edited : original);
+          assertInputs(phase === 'edited' ? edited : original);
+          const row = compile(`round-${round + 1}-${variant.id}-${phase}`, variant, cache, true);
+          requireTrace(row, phase);
+          equalArtifact(row, phase === 'edited' ? reference : originalReference);
+          assertInputs(phase === 'edited' ? edited : original);
+          manifest.samples.push({...row, round: round + 1, phase, order: manifest.samples.length + 1});
+          save(); console.log(JSON.stringify({id: row.id, wall: row.wall, instructionsRetired: row.instructionsRetired, sha256: row.sha256}));
+        }
+      } finally { setSource(original); }
+    }
+  }
+  assert.equal(manifest.samples.length, manifest.intendedTimedRuns);
+  assertInputs(original);
+  git(['diff', '--exit-code', sourceRevision, '--', ...sourceDirectories]);
+  manifest.completed = true; manifest.completedAt = new Date().toISOString(); save();
+} catch (error) {
+  manifest.failure = {message: error.message, stack: error.stack, at: new Date().toISOString()};
+  save(); throw error;
+} finally {
+  setSource(original);
+  assert.equal(hash(editPath), sha(original));
+}
+```
+
 ## GI#789 live core-handle sharing, 10 December 2026
 
 The next allocation experiment extends existing owner-local weak sharing from

@@ -1123,9 +1123,18 @@ typed-execution and focused sanitizer checks pass after independent review.
 Paired v10 median time falls 25.58 to 24.61s (3.8%) and retired instructions
 fall 3.9%; all 15 compiler outputs match. Ordinary-v9 median is 1.6% slower,
 and RSS medians rise slightly within overlapping ranges. Those concerns remain
-open. Final v10 is still 17.6% slower than v9 in this series. The next batch
-compares cached/edited compilation and saved startup/collection workloads;
-performance acceptance and default-v10 promotion remain held.
+open. Final v10 is still 17.6% slower than v9 in this series.
+
+The [cached-build and saved-workload follow-up](../../../tests/VALIDATION_PROFILE.md#gi789-cached-builds-and-saved-workloads-10-december-2026)
+records 120 observations across three rotated series, including 750 hello
+launches in 15 timed batches. All expected outputs and cache reference bytes
+match. Against the preceding VM, typed retained-tree, cold-cache and edited-build
+medians fall 8.1%, 5.4% and 8.5%; typed arrays show no improvement. Current typed
+execution still takes 33.7% longer than v9 on repeated trees, 21.3% on arrays,
+and 18.6%/18.0% on cold/edited builds. Warm builds take 0.04–0.07s, too close to
+timer resolution for fine percentage comparisons. Ordinary-v9 time/RSS concerns
+remain open. Paired profiles of the runtime workloads are next; performance
+acceptance, final full validation and default-v10 promotion remain held.
 
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy

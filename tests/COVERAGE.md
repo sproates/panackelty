@@ -1,5 +1,11 @@
 # Specification coverage
 
+Schema work and resolution regressions check identical-handle and root-scalar work charges,
+including exact-limit and overflow behaviour. Shallow resolution cases cover
+duplicate expression IDs, distinct expressions sharing handles, eight/nine-argument
+boundaries, foreign/closed owners, depth and exact quotas, and allocation failures
+before later binder errors. Existing guarded/nested resolution cases remain.
+
 Verifier-derived direct-call indices are covered for CALL, AWAIT_CALL, TYPED_CALL
 and TYPED_AWAIT_CALL at first/last function-table entries. Native schema tests
 reject out-of-range or mismatched indices and foreign, null or one-past cached

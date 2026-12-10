@@ -108,6 +108,17 @@ remain visible and ordinary-v9 acceptance is still open. Retain the candidate
 on the development branch and audit residual typed value-validation/metadata
 work next. Performance acceptance, final full checks and promotion remain held.
 
+The subsequent [schema fast-path experiment](../tests/VALIDATION_PROFILE.md#gi789-schema-fast-paths-10-december-2026)
+was rejected. Three shortcuts reduced typed compiler instructions by 1.33%,
+but a warmed 60-launch comparison (12 warm-ups, 48 measured observations)
+showed ordinary-v9 compiler median wall time up 3.97%, slower in all four pairs.
+Typed compiler wall time improved only 0.42%, with mixed paired results.
+The runtime is restored to the preceding direct-call index checkpoint; exact
+work-limit, resolution and allocation-order regression tests are retained.
+The evidence does not establish a cause for the slowdown. Repeated generic
+environment validation during call construction remains a candidate for audit,
+not an implemented optimisation. Acceptance and promotion remain held.
+
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
 queue's exact payload type through generic `send` and `receive` wrappers. The

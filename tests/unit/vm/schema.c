@@ -1906,6 +1906,176 @@ static void scalar_value_contracts(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static VMSchemaOwner *shallow_resolution_owner(VMSchemaBudget *budget)
+{
+    uint32_t binder = 1;
+    uint32_t arguments[] = {0, 0, 1, 2, 3, 4, 0, 2, 0, 0, 1, 2, 3, 4, 0, 2, 4, 5, 2};
+    VMSchemaType types[] = {{SCHEMA_HOST, SCHEMA_HTTP_RESPONSE, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_HOST, SCHEMA_HTTP_RESPONSE, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_PARAMETER, 0, 0, 0, 0},
+                            {SCHEMA_PARAMETER, 0, 0, 0, 0},
+                            {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_CALLABLE, SCHEMA_PURE, VM_SCHEMA_CLOSED, 0, 8},
+                            {SCHEMA_CALLABLE, SCHEMA_PURE, VM_SCHEMA_CLOSED, 8, 9},
+                            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 17, 1},
+                            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 18, 1}};
+    VMSchemaInput input = {.types = types,
+                           .type_count = 9,
+                           .arguments = arguments,
+                           .argument_count = 19,
+                           .binders = &binder,
+                           .binder_count = 1};
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+    assert(owner && status == SCHEMA_OK);
+    return owner;
+}
+
+static void shallow_resolution_contracts(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaOwner *owner = shallow_resolution_owner(budget);
+    VMSchemaHandle *nat = NULL, *root = NULL;
+    assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+    size_t baseline = vm_schema_budget_used(budget), complete[2];
+    for (size_t width = 0; width < 2; width++) {
+        assert(vm_schema_resolve(owner, (uint32_t)(5 + width), 0, &nat, 1, &root) == SCHEMA_OK);
+        complete[width] = vm_schema_budget_used(budget);
+        VMSchemaHandle *first = vm_schema_handle_argument(root, 0);
+        assert(first == vm_schema_handle_argument(root, 1));
+        assert(first == vm_schema_handle_argument(root, 6));
+        assert(first != vm_schema_handle_argument(root, 2));
+        bool equal = false;
+        assert(vm_schema_handle_equal(first, vm_schema_handle_argument(root, 2), &equal) ==
+                   SCHEMA_OK &&
+               equal);
+        for (size_t i = 3; i <= 5; i++) {
+            assert(vm_schema_handle_argument(root, i) == nat);
+        }
+        assert(vm_schema_handle_argument(root, 7) == nat);
+        vm_schema_handle_release(root);
+        assert(vm_schema_budget_used(budget) == baseline);
+        assert(vm_schema_resolve(owner, (uint32_t)(5 + width), VM_SCHEMA_CLOSED, NULL, 0, &root) ==
+                   SCHEMA_INVALID &&
+               !root);
+        assert(vm_schema_budget_used(budget) == baseline);
+    }
+    assert(complete[1] == complete[0] + sizeof(VMSchemaHandle *));
+    assert(vm_schema_resolve(owner, 7, 0, &nat, 1, &root) == SCHEMA_OK);
+    assert(vm_schema_handle_kind(vm_schema_handle_argument(root, 0)) == SCHEMA_CALLABLE);
+    vm_schema_handle_release(root);
+    VMSchemaOwner *foreign = shallow_resolution_owner(budget);
+    VMSchemaHandle *foreign_nat = NULL;
+    assert(vm_schema_resolve(foreign, 4, VM_SCHEMA_CLOSED, NULL, 0, &foreign_nat) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 5, 0, &foreign_nat, 1, &root) == SCHEMA_INVALID && !root);
+    vm_schema_handle_release(foreign_nat);
+    vm_schema_owner_release(foreign);
+    VMSchemaHandle *deep = nat;
+    assert(vm_schema_handle_retain(deep));
+    for (size_t depth = 1; depth < VM_SCHEMA_MAX_DEPTH; depth++) {
+        VMSchemaHandle *next = NULL;
+        assert(vm_schema_resolve(owner, 8, 0, &deep, 1, &next) == SCHEMA_OK);
+        vm_schema_handle_release(deep);
+        deep = next;
+    }
+    size_t deep_charge = vm_schema_budget_used(budget);
+    for (uint32_t expression = 5; expression <= 6; expression++) {
+        assert(vm_schema_resolve(owner, expression, 0, &deep, 1, &root) == SCHEMA_LIMIT && !root);
+        assert(vm_schema_budget_used(budget) == deep_charge);
+    }
+    vm_schema_handle_release(deep);
+    vm_schema_budget_close(budget);
+    assert(vm_schema_resolve(owner, 5, 0, &nat, 1, &root) == SCHEMA_CLOSED && !root);
+    vm_schema_handle_release(nat);
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+    for (size_t width = 0; width < 2; width++) {
+        for (size_t shortfall = 0; shortfall < 2; shortfall++) {
+            budget = vm_schema_budget_create(complete[width] - shortfall);
+            assert(budget);
+            owner = shallow_resolution_owner(budget);
+            assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+            assert(vm_schema_resolve(owner, (uint32_t)(5 + width), 0, &nat, 1, &root) ==
+                   (shortfall ? SCHEMA_LIMIT : SCHEMA_OK));
+            assert((root == NULL) == (shortfall != 0));
+            if (root) {
+                assert(vm_schema_budget_used(budget) == complete[width]);
+            }
+            vm_schema_handle_release(root);
+            assert(vm_schema_budget_used(budget) == baseline);
+            vm_schema_handle_release(nat);
+            vm_schema_owner_release(owner);
+            assert(!vm_schema_budget_used(budget));
+            vm_schema_budget_release(budget);
+        }
+    }
+}
+
+static void scalar_and_identity_work_boundaries(void)
+{
+    uint32_t binder = 0;
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0}};
+    VMSchemaRecord declaration = {SCHEMA_STANDALONE, "", "", "fixture", "Number", 0, 0, 1};
+    VMSchemaField field = {"value", 0};
+    VMSchemaInput input = {&declaration, 1, types, 2, NULL, 0, &field, 1, &binder, 1};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+    assert(owner);
+    VMSchemaHandle *scalar = NULL, *nominal = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &scalar) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &nominal) == SCHEMA_OK);
+    Value *number = value_size(1), *record = NULL;
+    assert(number);
+    assert(vm_schema_record_create(nominal, &number, 1, &record) == SCHEMA_OK);
+    size_t baseline = vm_schema_budget_used(budget);
+    const size_t seeds[] = {0, VM_SCHEMA_MAX_VALUE_WORK - 2, VM_SCHEMA_MAX_VALUE_WORK - 1,
+                            VM_SCHEMA_MAX_VALUE_WORK, SIZE_MAX};
+    for (size_t i = 0; i < sizeof(seeds) / sizeof(*seeds); i++) {
+        size_t work = seeds[i];
+        bool matches = true, fits = work <= VM_SCHEMA_MAX_VALUE_WORK - 2;
+        assert(vm_schema_runtime_check_work(nominal, record, &matches, &work) ==
+               (fits ? SCHEMA_OK : SCHEMA_LIMIT));
+        assert(matches == fits);
+        size_t expected =
+            seeds[i] >= VM_SCHEMA_MAX_VALUE_WORK ? seeds[i] : seeds[i] + (fits ? 2 : 1);
+        assert(work == expected);
+        for (size_t mismatch = 0; mismatch < 2; mismatch++) {
+            Value *member = mismatch ? value_bool(false) : number;
+            Value probe = {.kind = V_RECORD, .as.named = {.count = 1, .values = &member}};
+            work = seeds[i];
+            matches = true;
+            assert(vm_schema_nominal_members_check_work(nominal, &probe, 0, &matches, &work) ==
+                   (fits ? SCHEMA_OK : SCHEMA_LIMIT));
+            expected = seeds[i] >= VM_SCHEMA_MAX_VALUE_WORK ? seeds[i] + 1 : seeds[i] + 2;
+            assert(work == expected && matches == (fits && !mismatch));
+        }
+    }
+    Value *missing = NULL;
+    Value probe = {.kind = V_RECORD, .as.named = {.count = 1, .values = &missing}};
+    size_t work = 17;
+    bool matches = true;
+    assert(vm_schema_nominal_members_check_work(nominal, &probe, 0, &matches, &work) ==
+           SCHEMA_INVALID);
+    assert(!matches && work == 17);
+    assert(vm_schema_structural_check(NULL, number, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_structural_check(scalar, NULL, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_handle_equal(nominal, nominal, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_handle_equal(NULL, nominal, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_budget_used(budget) == baseline);
+    release(record);
+    release(number);
+    vm_schema_handle_release(scalar);
+    vm_schema_handle_release(nominal);
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void structural_value_contracts(void) {
   uint32_t args[] = {0, 1, 2, 0, 3, 4, 1, 4}, binder = 0;
   VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Item", 0, 0, 0};
@@ -3043,6 +3213,8 @@ void schema_contracts(void) {
   nominal_member_values();
   structural_depth_contracts();
   structural_value_contracts();
+  scalar_and_identity_work_boundaries();
+  shallow_resolution_contracts();
   scalar_value_contracts();
   record_member_schemas();
   collection_schemas();

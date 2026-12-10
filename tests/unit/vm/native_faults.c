@@ -205,6 +205,69 @@ static void schema_shared_calls_preflight(void)
     }
 }
 
+static void schema_shallow_preflight(void)
+{
+    for (uint32_t expression = 4; expression <= 5; expression++) {
+        fault_reset(0);
+        size_t baseline = fault_live();
+        uint32_t binder = 1;
+        uint32_t arguments[] = {0, 0, 1, 2, 2, 0, 1, 2, 0, 0, 1, 2, 2, 0, 1, 2, 2};
+        VMSchemaType types[] = {{SCHEMA_HOST, SCHEMA_HTTP_RESPONSE, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_HOST, SCHEMA_HTTP_RESPONSE, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_PARAMETER, 0, 0, 0, 0},
+                                {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_CALLABLE, SCHEMA_PURE, VM_SCHEMA_CLOSED, 0, 8},
+                                {SCHEMA_CALLABLE, SCHEMA_PURE, VM_SCHEMA_CLOSED, 8, 9}};
+        VMSchemaInput input = {.types = types,
+                               .type_count = 6,
+                               .arguments = arguments,
+                               .argument_count = 17,
+                               .binders = &binder,
+                               .binder_count = 1};
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+        assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+        assert(owner);
+        VMSchemaHandle *nat = NULL, *root = NULL;
+        assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+        size_t before = vm_schema_budget_used(budget), live = fault_live();
+        for (size_t failure = 0; failure <= 3; failure++) {
+            fault_reset(failure);
+            status = vm_schema_resolve(owner, expression, 0, &nat, 1, &root);
+            if (!failure) {
+                /* Two distinct host expression IDs, then the parent. Repeated
+                 * IDs must not introduce extra allocations or owned leaf refs. */
+                assert(status == SCHEMA_OK && root && fault_attempts() == 3);
+            } else {
+                assert(status == SCHEMA_NO_MEMORY && !root && fault_triggered());
+                assert(vm_schema_budget_used(budget) == before && fault_live() == live);
+                fault_reset(0);
+                assert(vm_schema_resolve(owner, expression, 0, &nat, 1, &root) == SCHEMA_OK);
+            }
+            vm_schema_handle_release(root);
+            assert(vm_schema_budget_used(budget) == before && fault_live() == live);
+        }
+        for (size_t failure = 0; failure <= 2; failure++) {
+            fault_reset(failure);
+            status = vm_schema_resolve(owner, expression, VM_SCHEMA_CLOSED, NULL, 0, &root);
+            /* The first-use host leaves precede the invalid parameter binder. */
+            assert(status == (failure ? SCHEMA_NO_MEMORY : SCHEMA_INVALID) && !root);
+            assert(fault_triggered() == (failure != 0));
+            if (!failure) {
+                assert(fault_attempts() == 2);
+            }
+            assert(vm_schema_budget_used(budget) == before && fault_live() == live);
+        }
+        fault_reset(0);
+        vm_schema_handle_release(nat);
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+        assert(fault_live() == baseline);
+    }
+}
+
 static void schema_scalar_preflight(void)
 {
     fault_reset(0);
@@ -229,6 +292,11 @@ static void schema_scalar_preflight(void)
     assert(vm_schema_structural_check(handle, nat, &matches) == SCHEMA_OK && matches);
     assert(vm_schema_structural_check(handle, value_void(), &matches) == SCHEMA_OK && !matches);
     assert(vm_schema_structural_check(array_type, array, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_handle_equal(handle, handle, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_handle_equal(array_type, array_type, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_structural_check(NULL, nat, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_structural_check(handle, NULL, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_handle_equal(NULL, handle, &matches) == SCHEMA_INVALID && !matches);
     assert(!fault_attempts() && !fault_triggered());
     assert(vm_schema_budget_used(budget) == before && fault_live() == live && nat->refs == 2);
     fault_reset(0);
@@ -3328,6 +3396,7 @@ int main(int argc, char **argv)
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
         schema_shared_calls_preflight();
+        schema_shallow_preflight();
         schema_scalar_preflight();
         schema_leaf_sharing_preflight(SCHEMA_NOMINAL);
         schema_leaf_sharing_preflight(SCHEMA_CORE);

@@ -1274,6 +1274,91 @@ static void distinct_call_arguments_and_charge(void) {
   }
 }
 
+static void maximum_call_environment(void)
+{
+    uint32_t binders[] = {VM_SCHEMA_MAX_ARITY, 1};
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_PARAMETER, 0, 0, 0, 0},
+                            {SCHEMA_PARAMETER, VM_SCHEMA_MAX_ARITY - 1, 0, 0, 0},
+                            {SCHEMA_PARAMETER, 0, 1, 0, 0}};
+    uint32_t parameters[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+        parameters[i] = i % 2 ? 3 : 2;
+    }
+    VMSchemaInput input = {.types = types, .type_count = 5, .binders = binders, .binder_count = 2};
+    VMSchemaFunction function = {257, 0, 0, VM_SCHEMA_MAX_ARITY, 3, SCHEMA_PURE};
+    VMSchemaFunctions functions = {&function, 1, parameters, VM_SCHEMA_MAX_ARITY};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    VMSchemaStatus status;
+    assert(budget);
+    VMSchemaOwner *owner =
+        vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+    VMSchemaOwner *foreign =
+        vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+    assert(owner && foreign);
+    VMSchemaHandle *nat = NULL, *text = NULL, *other = NULL, *resolved = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
+    assert(vm_schema_resolve(foreign, 0, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_OK);
+    VMSchemaHandle *arguments[VM_SCHEMA_MAX_ARITY];
+    for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+        arguments[i] = nat;
+    }
+    arguments[VM_SCHEMA_MAX_ARITY - 1] = NULL;
+    call_rejected(owner, budget, 257, arguments, VM_SCHEMA_MAX_ARITY, SCHEMA_INVALID);
+    assert(vm_schema_resolve(owner, 2, 0, arguments, VM_SCHEMA_MAX_ARITY, &resolved) ==
+               SCHEMA_INVALID &&
+           !resolved);
+    arguments[VM_SCHEMA_MAX_ARITY - 1] = other;
+    call_rejected(owner, budget, 257, arguments, VM_SCHEMA_MAX_ARITY, SCHEMA_INVALID);
+    assert(vm_schema_resolve(owner, 2, 0, arguments, VM_SCHEMA_MAX_ARITY, &resolved) ==
+               SCHEMA_INVALID &&
+           !resolved);
+    arguments[VM_SCHEMA_MAX_ARITY - 1] = text;
+    call_rejected(owner, budget, 257, NULL, VM_SCHEMA_MAX_ARITY, SCHEMA_INVALID);
+    call_rejected(owner, budget, 257, arguments, VM_SCHEMA_MAX_ARITY - 1, SCHEMA_INVALID);
+    size_t before = vm_schema_budget_used(budget);
+    VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(owner, 257, arguments, VM_SCHEMA_MAX_ARITY, &call) == SCHEMA_OK);
+    for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+        assert(vm_schema_call_generic(call, i) == arguments[i]);
+        assert(vm_schema_call_parameter(call, i) == (i % 2 ? text : nat));
+    }
+    assert(vm_schema_call_result(call) == text);
+    assert(vm_schema_call_resolve(call, 3, &resolved) == SCHEMA_OK && resolved == text);
+    vm_schema_handle_release(resolved);
+    resolved = nat;
+    assert(vm_schema_call_resolve(call, 4, &resolved) == SCHEMA_INVALID && !resolved);
+    vm_schema_call_release(call);
+    assert(vm_schema_budget_used(budget) == before);
+    assert(vm_schema_call_create(owner, 257, arguments, VM_SCHEMA_MAX_ARITY, &call) == SCHEMA_OK);
+    vm_schema_budget_close(budget);
+    /* Shape/output validation precedes closed; binder and element validation follow it. */
+    assert(vm_schema_resolve(owner, 5, 0, arguments, VM_SCHEMA_MAX_ARITY, &resolved) ==
+               SCHEMA_INVALID &&
+           !resolved);
+    assert(vm_schema_resolve(owner, 0, 0, NULL, VM_SCHEMA_MAX_ARITY, &resolved) == SCHEMA_INVALID &&
+           !resolved);
+    assert(vm_schema_resolve(owner, 0, 99, NULL, 0, &resolved) == SCHEMA_CLOSED && !resolved);
+    assert(vm_schema_resolve(owner, 0, 0, arguments, VM_SCHEMA_MAX_ARITY, NULL) == SCHEMA_INVALID);
+    arguments[VM_SCHEMA_MAX_ARITY - 1] = NULL;
+    call_rejected(owner, budget, 257, arguments, VM_SCHEMA_MAX_ARITY, SCHEMA_CLOSED);
+    call_rejected(owner, budget, 257, NULL, VM_SCHEMA_MAX_ARITY, SCHEMA_INVALID);
+    assert(vm_schema_call_resolve(call, 5, &resolved) == SCHEMA_INVALID && !resolved);
+    assert(vm_schema_call_resolve(call, 4, &resolved) == SCHEMA_CLOSED && !resolved);
+    assert(vm_schema_call_resolve(call, 3, &resolved) == SCHEMA_CLOSED && !resolved);
+    vm_schema_call_release(call);
+    assert(vm_schema_budget_used(budget) == before);
+    vm_schema_handle_release(nat);
+    vm_schema_handle_release(text);
+    vm_schema_handle_release(other);
+    vm_schema_owner_release(owner);
+    vm_schema_owner_release(foreign);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void schema_frame_admission(void) {
   Instruction instructions[] = {
     {.op = OP_CONST, .constant = {.tag = 4, .boolean = true}}, {.op = OP_RETURN}
@@ -3226,6 +3311,7 @@ void schema_contracts(void) {
   schema_direct_call_indices();
   schema_direct_call_native_target();
   schema_frame_admission();
+  maximum_call_environment();
   distinct_call_arguments_and_charge();
   call_environments();
   call_environment_rollback();

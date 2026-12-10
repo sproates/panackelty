@@ -1190,6 +1190,17 @@ The evidence does not establish a cause for the slowdown. Repeated generic
 environment validation during call construction remains a candidate for audit,
 not an implemented optimisation. Acceptance and promotion remain held.
 
+The [call-environment validation experiment](../../../tests/VALIDATION_PROFILE.md#gi789-call-environment-validation-10-december-2026)
+also failed to improve performance and was rejected. Its fixed warmed series
+shows typed compiler median time up 0.90%, slower in all four pairs, with
+instructions up 0.09%. The previous runtime is restored; maximum-arity, public
+validation and allocation-rollback tests are retained. Normal/sanitizer and
+complete typed-execution checks passed for the candidate. The next bounded
+experiment is terminal equality: assembly confirms traversal-stack setup before
+simple comparisons, but its cost and any benefit from separation are unmeasured.
+Exact comparison and allocation behaviour must remain unchanged. Performance
+acceptance and promotion remain held.
+
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy
    behaviour, compiler caches, verifier traversal, call dispatch and allocation

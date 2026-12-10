@@ -531,6 +531,75 @@ static void schema_call_preflight(void)
     }
 }
 
+static void schema_maximum_call_failures(void)
+{
+    size_t sites = 0;
+    for (size_t failure = 0; failure <= sites; failure++) {
+        fault_reset(0);
+        size_t baseline = fault_live();
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+        assert(budget);
+        uint32_t binder = VM_SCHEMA_MAX_ARITY, argument = 1, parameters[] = {2, 2};
+        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_PARAMETER, VM_SCHEMA_MAX_ARITY - 1, 0, 0, 0},
+                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
+        VMSchemaInput input = {.types = types,
+                               .type_count = 3,
+                               .arguments = &argument,
+                               .argument_count = 1,
+                               .binders = &binder,
+                               .binder_count = 1};
+        VMSchemaFunction function = {257, 0, 0, 2, 2, SCHEMA_PURE};
+        VMSchemaFunctions functions = {&function, 1, parameters, 2};
+        VMSchemaStatus status;
+        VMSchemaOwner *owner =
+            vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+        assert(owner);
+        VMSchemaHandle *nat = NULL;
+        assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &nat) == SCHEMA_OK);
+        VMSchemaHandle *arguments[VM_SCHEMA_MAX_ARITY];
+        for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+            arguments[i] = nat;
+        }
+        size_t before = vm_schema_budget_used(budget), live = fault_live();
+        VMSchemaCall *call = (VMSchemaCall *)budget;
+        arguments[VM_SCHEMA_MAX_ARITY - 1] = NULL;
+        fault_reset(1);
+        assert(vm_schema_call_create(owner, 257, arguments, VM_SCHEMA_MAX_ARITY, &call) ==
+                   SCHEMA_INVALID &&
+               !call);
+        assert(!fault_attempts() && !fault_triggered() && fault_live() == live);
+        arguments[VM_SCHEMA_MAX_ARITY - 1] = nat;
+        fault_reset(failure);
+        status = vm_schema_call_create(owner, 257, arguments, VM_SCHEMA_MAX_ARITY, &call);
+        if (!failure) {
+            assert(status == SCHEMA_OK && call);
+            sites = fault_attempts();
+            assert(sites >= 4); /* Call, two parameters and result. */
+        } else {
+            assert(status == SCHEMA_NO_MEMORY && !call && fault_triggered());
+            assert(vm_schema_budget_used(budget) == before && fault_live() == live);
+            fault_reset(0);
+            assert(vm_schema_call_create(owner, 257, arguments, VM_SCHEMA_MAX_ARITY, &call) ==
+                   SCHEMA_OK);
+        }
+        for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+            assert(vm_schema_call_generic(call, i) == nat);
+        }
+        assert(vm_schema_handle_argument(vm_schema_call_parameter(call, 0), 0) == nat);
+        assert(vm_schema_handle_argument(vm_schema_call_parameter(call, 1), 0) == nat);
+        assert(vm_schema_handle_argument(vm_schema_call_result(call), 0) == nat);
+        vm_schema_call_release(call);
+        assert(vm_schema_budget_used(budget) == before && fault_live() == live);
+        fault_reset(0);
+        vm_schema_handle_release(nat);
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+        assert(fault_live() == baseline);
+    }
+}
+
 static void schema_call_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -3404,6 +3473,7 @@ int main(int argc, char **argv)
             sweep("variant decoding and malformed rollback", variant_decode_allocations);
         variant_bad_section = 0;
         schema_call_preflight();
+        schema_maximum_call_failures();
         sweep("schema ownership", schema_allocations);
         sweep("schema final-binder ownership and generic call", schema_binder_capacity_allocations);
         sweep("schema collections", schema_collection_allocations);

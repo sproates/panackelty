@@ -1,5 +1,11 @@
 # Specification coverage
 
+Call-environment regressions cover 64 generic arguments and 64 parameters,
+including first/last aliases, invalid final arguments, public resolver validation
+and output clearing, closed-budget error precedence, partial parameter/result
+allocation failure, rollback and retry. Existing exact-budget and depth rollback
+cases remain in the same schema suite.
+
 Schema work and resolution regressions check identical-handle and root-scalar work charges,
 including exact-limit and overflow behaviour. Shallow resolution cases cover
 duplicate expression IDs, distinct expressions sharing handles, eight/nine-argument

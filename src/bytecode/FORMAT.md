@@ -521,8 +521,30 @@ that same checked publication path; cancellation releases its retained contract.
 lookup preserves missing versus empty values. Argument and output access retain
 the existing invocation grants. Output already written is not rolled back when
 its acknowledgement cannot be published. Legacy CALL/AWAIT_CALL cannot bypass
-these contracts. Process exit and nested bytecode invocation remain outside this
-typed bridge.
+these contracts.
+
+Eight ordinary compiler services extend the host table to 85 entries, ordered
+as follows after `host_stderr_async`:
+
+| Operation | Arguments | Result |
+| --- | --- | --- |
+| `path_resolve` | Str | Str |
+| `read_file` | Str | Str |
+| `read_bytes` | Str | Bytes |
+| `write_bytes` | Str, Bytes | Void |
+| `file_exists` | Str | Bool |
+| `print`, `eprint` | checked non-Void value | Void |
+| `process_exit` | Nat | terminal; Void descriptor |
+
+Printing retains the actual argument contract, including inferred generic and
+composite values. The Void descriptor for process exit supplies no runtime value:
+embedded execution ends with VM_EXITED and the existing status, while ordinary
+CLI execution retains its established exit and cleanup behaviour. Unreachable
+function epilogues satisfy the existing structural RETURN requirement.
+The five pure compiler lexical-path helpers (`path_join`, `path_suffix`,
+`path_parent`, `path_is_absolute` and `path_with_suffix`) use CALL with their
+existing native argument checks. No source API or v9 behaviour changes.
+Nested bytecode invocation remains outside this typed bridge.
 
 The verifier checks toolchain package/module identities and complete field and
 variant shapes: `host.panack` HostError has operation:Str, code:Str and

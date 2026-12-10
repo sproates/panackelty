@@ -41,8 +41,8 @@ Eleven invocation, time and environment operations now preserve checked results,
 including delayed timer completion and invocation argument/output grants.
 Checked Void returns now preserve the existing sentinel and support inferred
 generic completion without admitting Void as stored data. The broader compiler
-transition remains pending, including compiler file/path helpers, terminal
-process exit and nested bytecode invocation.
+transition now includes the thirteen native compiler file/path, output and
+process-exit helpers. Nested bytecode invocation remains pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

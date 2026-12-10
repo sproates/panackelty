@@ -550,8 +550,9 @@ int typed_host_native(const char *name)
         "stage_discard", "stage_discard_async",
         "host_sleep", "host_sleep_async", "instant_now", "instant_now_async",
         "environment_get", "environment_has", "environment_lookup_async", "command_args",
-        "host_arguments_async", "host_stdout_async", "host_stderr_async"};
-    if (name) for (int i = 0; i < 77; i++) if (!strcmp(name, names[i])) return i;
+        "host_arguments_async", "host_stdout_async", "host_stderr_async",
+        "path_resolve", "read_file", "read_bytes", "write_bytes", "file_exists", "print", "eprint", "process_exit"};
+    if (name) for (int i = 0; i < 85; i++) if (!strcmp(name, names[i])) return i;
     return -1;
 }
 
@@ -606,6 +607,19 @@ static bool host_signature(int operation, TcpType *arguments, size_t count, TcpT
 {
     static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1,1,1,2,4,3,3,1};
     static const char *const variants[] = {"Ok", "Error"};
+    if (operation >= 77 && operation < 85) {
+        if (count != (operation == 80 ? 2u : 1u)) return false;
+        for (size_t i = 0; i < count; i++) {
+            if (arguments[i].owner != result.owner) return false;
+        }
+        if (operation == 82 || operation == 83) {
+            return !tcp_core(arguments[0], SCHEMA_VOID) && tcp_core(result, SCHEMA_VOID);
+        }
+        if (!tcp_core(arguments[0], operation == 84 ? SCHEMA_NAT : SCHEMA_STR)) return false;
+        if (operation == 80 && !tcp_core(arguments[1], SCHEMA_BYTES)) return false;
+        return tcp_core(result, operation == 77 || operation == 78 ? SCHEMA_STR :
+            operation == 79 ? SCHEMA_BYTES : operation == 81 ? SCHEMA_BOOL : SCHEMA_VOID);
+    }
     if(operation>=66&&operation<77) {
         size_t arity=operation==68||operation==69||operation==73||operation==74?0:1;
         if(count!=arity)return false;
@@ -742,8 +756,11 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
     if (!type) return SCHEMA_INVALID;
     TcpType result = {vm_schema_handle_owner(type), type, UINT32_MAX};
     static const char *const variants[] = {"Ok", "Error"};
-    if(tcp_core(result,SCHEMA_STR)||tcp_core(result,SCHEMA_BOOL)||http_option(result,SCHEMA_STR)||host_string_array(result))
-        return host_fresh_value(type,native,out,0);
+    if (tcp_core(result, SCHEMA_STR) || tcp_core(result, SCHEMA_BOOL) ||
+        tcp_core(result, SCHEMA_BYTES) || tcp_core(result, SCHEMA_VOID) ||
+        http_option(result, SCHEMA_STR) || host_string_array(result)) {
+        return host_fresh_value(type, native, out, 0);
+    }
     if(tcp_kind(result)==SCHEMA_NOMINAL&&tcp_arity(result)==2&&
        enum_contract(result.owner,tcp_target(result),"Result",2,variants,2,false,true)&&
        tcp_core(tcp_child(result,0),SCHEMA_INSTANT)&&host_clock_error(tcp_child(result,1)))

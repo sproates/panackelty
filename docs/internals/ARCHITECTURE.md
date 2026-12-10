@@ -658,12 +658,13 @@ with inferred Void type arguments remain valid. Existing source restrictions
 on explicit async Void declarations, explicit Void type arguments and bare
 return remain unchanged.
 
-The production compiler inventory still includes thirteen native helpers for
-compiler paths, file access, printing and process exit. Terminal process exit
-remains separate from ordinary Void completion. Nested bytecode invocation
-needs its own execution-lifetime integration. These are remaining compiler
-transition work, alongside final bootstrap, composed concurrency and performance
-acceptance; the default writer remains v9.
+The thirteen remaining native compiler helpers now have checked emission:
+five pure lexical-path operations and eight ordinary file, path, output and
+process-exit operations. File writes and printing complete with Void; process
+exit preserves the existing terminal outcome without manufacturing a return value.
+Nested bytecode invocation still needs its own execution-lifetime integration,
+alongside final bootstrap, composed concurrency and performance acceptance.
+The default writer remains v9.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed

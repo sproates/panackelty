@@ -2045,7 +2045,10 @@ bool vm_execution_complete_print(VMExecution *execution, const char *error)
     vm->error = error;
     if (!error) {
         Value *acknowledgement = value_void();
-        if (!acknowledgement ||
+        if (execution->tcp_result) {
+            tcp_complete_push(execution, acknowledgement);
+            release(acknowledgement);
+        } else if (!acknowledgement ||
             !stack_push(&execution->frames[execution->frame_count - 1], acknowledgement)) {
             vm->error = "native VM out of memory";
         }

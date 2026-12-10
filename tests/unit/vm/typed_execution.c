@@ -12,6 +12,7 @@
 #include "typed_filesystem_staging_fixture.h"
 #include "typed_invocation_services_fixture.h"
 #include "typed_void_fixture.h"
+#include "typed_compiler_helpers_fixture.h"
 #include "filesystem_stage.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
@@ -2219,6 +2220,146 @@ static int host_helper(const char *mode)
     if(!strcmp(mode,"limit")){for(size_t i=0;i<4096;i++)fputc('x',stdout);return 0;}
     return 2;
 }
+typedef struct {
+    VMExecution *execution;
+    Value *seen;
+    bool reject;
+} CompilerPrintWait;
+
+static bool compiler_print_wait(void *context, Value *value, const char **error)
+{
+    CompilerPrintWait *wait = context;
+    assert(!wait->seen);
+    wait->seen = retain(value);
+    assert(vm_execution_advance(wait->execution, 1) == VM_BUSY);
+    if (wait->reject) *error = "print registration rejected";
+    return !wait->reject;
+}
+
+static Value *compiler_helper_adapter(void *context, const char *name,
+                                      Value **arguments, size_t count, const char **error)
+{
+    (void)error;
+    assert(!strcmp(name, "print") && count == 1 && arguments[0]->kind == V_RECORD);
+    (*(size_t *)context)++;
+    return value_unit(); /* Deliberately violates the checked Void completion. */
+}
+
+static void compiler_helpers_contracts(void)
+{
+    for (unsigned mode = 0; mode < 5; mode++) {
+        TypedCompilerHelpersFixture f;
+        assert(typed_compiler_helpers_fixture_init(&f, "print", CH_RECORD, SIZE_MAX));
+        Value *seven = value_size(7), *record = NULL;
+        assert(seven && vm_schema_record_create(f.types[CH_RECORD], &seven, 1, &record) == SCHEMA_OK);
+        size_t baseline = vm_schema_budget_used(f.budget);
+        VM vm = {.program = &f.program};
+        const char *error = NULL;
+        CompilerPrintWait wait = {.reject = mode == 3};
+        VMExecution *execution = vm_execution_create_pending(&vm, &f.functions[1], &record,
+                                                              compiler_print_wait, &wait, &error);
+        assert(execution && !error);
+        wait.execution = execution;
+        assert(vm_execution_advance(execution, 100) == (mode == 3 ? VM_TRAPPED : VM_WAITING));
+        assert(wait.seen == record);
+        if (mode != 1 && mode != 3) {
+            if (mode == 4) vm_schema_budget_close(f.budget);
+            assert(vm_execution_complete_print(execution, mode == 2 ? "print failed" : NULL));
+            assert(vm_execution_advance(execution, 100) == (mode == 2 ? VM_TRAPPED : VM_COMPLETED));
+            if (mode != 2) assert(vm_execution_result(execution)->kind == V_VOID && !vm.error);
+        }
+        assert(vm_execution_destroy(execution));
+        release(wait.seen);
+        assert(vm_schema_budget_used(f.budget) == baseline);
+        release(record); release(seven);
+        typed_compiler_helpers_fixture_destroy(&f);
+    }
+    TypedCompilerHelpersFixture f;
+    assert(typed_compiler_helpers_fixture_init(&f, "print", CH_RECORD, SIZE_MAX));
+    Value *seven = value_size(7), *record = NULL;
+    assert(vm_schema_record_create(f.types[CH_RECORD], &seven, 1, &record) == SCHEMA_OK);
+    VM vm = {.program = &f.program}; const char *error = NULL; size_t calls = 0;
+    VMExecution *execution = vm_execution_create(&vm, &f.functions[1], &record,
+                                                  compiler_helper_adapter, &calls, &error);
+    assert(execution && vm_execution_advance(execution, 100) == VM_TRAPPED && calls == 1 && vm.error);
+    assert(vm_execution_destroy(execution));
+    release(record); release(seven); typed_compiler_helpers_fixture_destroy(&f);
+    for (size_t status = 7; status <= 1024; status += 1017) {
+        assert(typed_compiler_helpers_fixture_init(&f, "process_exit", CH_NAT, SIZE_MAX));
+        Value *code = value_size(status); vm = (VM){.program = &f.program}; error = NULL;
+        size_t baseline = vm_schema_budget_used(f.budget);
+        execution = vm_execution_create(&vm, &f.functions[1], &code, NULL, NULL, &error);
+        assert(execution && vm_execution_advance(execution, 100) == VM_EXITED);
+        assert(vm_execution_exit_status(execution) == status && !vm_execution_result(execution) && !vm.error);
+        assert(vm_execution_advance(execution, 1) == VM_EXITED && vm_execution_destroy(execution));
+        assert(vm_schema_budget_used(f.budget) == baseline);
+        release(code); typed_compiler_helpers_fixture_destroy(&f);
+    }
+    assert(typed_compiler_helpers_fixture_init(&f, "read_file", CH_STR, SIZE_MAX));
+    Value *path = value_data(V_STR, (const uint8_t *)"/unused", 7); vm = (VM){.program = &f.program}; error = NULL;
+    execution = vm_execution_create(&vm, &f.functions[1], &path, NULL, NULL, &error);
+    assert(execution && vm_execution_enable_filesystem(execution));
+    assert(vm_execution_advance(execution, 100) == VM_TRAPPED && vm.error);
+    assert(vm_execution_destroy(execution)); release(path); typed_compiler_helpers_fixture_destroy(&f);
+    puts("compiler helpers: checked print completion, adapters, terminal exit and admission passed");
+}
+
+static void compiler_helpers_source(Program *program)
+{
+    char root[] = "/tmp/panack-typed-compiler-helpers-XXXXXX", path[PATH_MAX];
+    assert(mkdtemp(root));
+    const char *names[] = {"seed.txt", "binary.dat"};
+    const uint8_t binary[] = {0, 1, 255};
+    for (size_t i = 0; i < 2; i++) {
+        snprintf(path, sizeof(path), "%s/%s", root, names[i]);
+        FILE *file = fopen(path, "wb"); assert(file);
+        assert(fwrite(i ? (const void *)binary : (const void *)"hello", 1, i ? 3 : 5, file) == (i ? 3u : 5u));
+        assert(!fclose(file));
+    }
+    Function *entry = program_function(program, "entry");
+    if (!entry && program->typed_version != 10) {
+        for (size_t i = 0; i < program->count; i++) {
+            const char *name = program->functions[i].name; size_t n = strlen(name);
+            if (n >= 6 && !strcmp(name + n - 6, "_entry")) { assert(!entry); entry = &program->functions[i]; }
+        }
+    }
+    assert(entry);
+    int saved[] = {dup(STDOUT_FILENO), dup(STDERR_FILENO)};
+    FILE *output = tmpfile(), *errors = tmpfile();
+    assert(saved[0] >= 0 && saved[1] >= 0 && output && errors);
+    fflush(stdout); fflush(stderr);
+    assert(dup2(fileno(output), STDOUT_FILENO) >= 0 && dup2(fileno(errors), STDERR_FILENO) >= 0);
+    VM vm = {.program = program}; Value *argument = value_data(V_STR, (const uint8_t *)root, strlen(root));
+    Value *result = execute(&vm, entry, &argument);
+    fflush(stdout); fflush(stderr);
+    assert(dup2(saved[0], STDOUT_FILENO) >= 0 && dup2(saved[1], STDERR_FILENO) >= 0);
+    close(saved[0]); close(saved[1]);
+    if (vm.error) fprintf(stderr, "compiler helper source: %s\n", vm.error);
+    assert(result && !vm.error && result->kind == V_RECORD);
+    size_t code = 0; assert(value_index(result->as.named.values[0], &code));
+    if (code != 7) fprintf(stderr, "compiler helper source returned Box[%zu]\n", code);
+    assert(code == 7 && (program->typed_version != 10 || result->schema_type));
+    const char *box = "Box";
+    if (program->typed_version != 10) {
+        for (size_t i = 0; i < program->count; i++) for (size_t j = 0; j < program->functions[i].ins_count; j++) {
+            Instruction *instruction = &program->functions[i].ins[j];
+            if (instruction->op != OP_MAKE_RECORD || !instruction->name) continue;
+            size_t n = strlen(instruction->name);
+            if (n >= 4 && !strcmp(instruction->name + n - 4, "_Box")) box = instruction->name;
+        }
+    }
+    char expected[256], actual[256];
+    int length = snprintf(expected, sizeof(expected), "compiler helpers\n[1, 2]\n%s(value: 7)\n", box);
+    rewind(output); size_t n = fread(actual, 1, sizeof(actual), output);
+    assert(n == (size_t)length && !memcmp(actual, expected, n));
+    rewind(errors); n = fread(actual, 1, sizeof(actual), errors);
+    assert(n == 15 && !memcmp(actual, "compiler error\n", n));
+    assert(!fclose(output) && !fclose(errors)); release(result); release(argument);
+    for (size_t i = 0; i < 2; i++) { snprintf(path, sizeof(path), "%s/%s", root, names[i]); assert(!unlink(path)); }
+    assert(!rmdir(root));
+    puts("compiler helper source: scalar paths, file operations and rendering parity passed");
+}
+
 static void invocation_source(Program *program)
 {
     Function *entry=program_function(program,"entry");
@@ -2606,6 +2747,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "console-process-contracts")) { console_process_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "compiler-helpers-contracts")) { compiler_helpers_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "void-contracts")) { void_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "invocation-services-contracts")) { invocation_services_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-staging-contracts")) { filesystem_staging_contracts(); return 0; }
@@ -2666,6 +2808,7 @@ int main(int argc, char **argv)
     if(argc==3&&(!strcmp(argv[2],"legacy-cpu-resources-sync")||!strcmp(argv[2],"legacy-cpu-resources-async"))){
         assert(program.typed_version!=10&&!program.verified_typed);cpu_resources_source(&program);free_program(&program);free(bytes);return 0;
     }
+    if (argc == 3 && (!strcmp(argv[2], "legacy-compiler-helpers") || !strcmp(argv[2], "typed-compiler-helpers"))) { assert((program.typed_version == 10) == !strcmp(argv[2], "typed-compiler-helpers")); compiler_helpers_source(&program); free_program(&program); free(bytes); return 0; }
     assert(program.verified_typed);
     if (argc == 3) {
         if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time") || !strcmp(argv[2], "core-path")) {

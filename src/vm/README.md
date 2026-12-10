@@ -31,7 +31,7 @@ it is not an executable artifact entry point. Default compiler output and the Pa
 remain on v9; the native VM also executes the opt-in v10 profile. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
 for its provisional encoding, limits and ownership rules.
 
-The opt-in profile uses `typed_native.c` to reconstruct results from four approved
+The opt-in profile uses `typed_native.c` to reconstruct results from six approved
 Path/Duration helpers. Full canonical schema checks precede checked construction;
 it does not provide general adoption of untyped values. Verification-derived
 result indexes are not serialized. Native result allocation and schema ownership

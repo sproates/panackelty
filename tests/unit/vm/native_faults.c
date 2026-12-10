@@ -5,6 +5,7 @@
 #include "typed_filesystem_staging_fixture.h"
 #include "typed_invocation_services_fixture.h"
 #include "typed_void_fixture.h"
+#include "typed_compiler_helpers_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2364,6 +2365,101 @@ static void typed_void_allocations(void)
     release(result);release(record);release(closure);
 }
 
+static void compiler_helpers_io_allocations(void)
+{
+    size_t baseline = fault_live(), sites = 0;
+    for (unsigned writing = 0; writing < 2; writing++) {
+        for (size_t failure = 0; failure <= sites; failure++) {
+            fault_reset(0);
+            char path[] = "/tmp/panack-typed-helper-io-XXXXXX";
+            int fd = mkstemp(path); assert(fd >= 0);
+            assert(write(fd, "old", 3) == 3 && !close(fd));
+            TypedCompilerHelpersFixture f;
+            assert(typed_compiler_helpers_fixture_init(&f, writing ? "write_bytes" : "read_bytes", CH_STR, SIZE_MAX));
+            const uint8_t bytes[] = {'n', 0, 'w'};
+            Value *arguments[] = {value_data(V_STR, (const uint8_t *)path, strlen(path)), value_data(V_BYTES, bytes, sizeof(bytes))};
+            assert(arguments[0] && arguments[1]);
+            VM vm = {.program = &f.program};
+            fault_reset(failure);
+            Value *result = execute(&vm, &f.functions[1], arguments);
+            if (!failure) {
+                sites = fault_attempts();
+                assert(result && !vm.error);
+                if (writing) assert(result->kind == V_VOID);
+                else assert(result->kind == V_BYTES && result->as.bytes.length == 3 && !memcmp(result->as.bytes.data, "old", 3));
+            } else assert(fault_triggered());
+            fault_reset(0);
+            /* These scalar acknowledgements reuse Void and existing stack storage.
+             * Do not assume a failed execution rolls back a dispatched write. */
+            FILE *file = fopen(path, "rb"); assert(file);
+            uint8_t actual[4]; size_t count = fread(actual, 1, sizeof(actual), file);
+            assert(!fclose(file) && count == 3);
+            assert(!memcmp(actual, "old", 3) || (writing && !memcmp(actual, bytes, 3)));
+            if (!failure) assert(!memcmp(actual, writing ? (const void *)bytes : (const void *)"old", 3));
+            release(result); release(arguments[0]); release(arguments[1]);
+            typed_compiler_helpers_fixture_destroy(&f);
+            assert(!unlink(path) && fault_live() == baseline);
+        }
+        sites = 0;
+    }
+}
+
+static unsigned compiler_helpers_fault_mode;
+static bool compiler_helpers_fault_wait(void *context, Value *value, const char **error)
+{
+    (void)error;
+    assert(value->kind == V_RECORD && value->schema_type);
+    (*(size_t *)context)++;
+    return true;
+}
+
+static void typed_compiler_helpers_allocations(void)
+{
+    unsigned mode = compiler_helpers_fault_mode;
+    TypedCompilerHelpersFixture f;
+    VM vm = {0};
+    VMExecution *execution = NULL;
+    Value *number = NULL, *argument = NULL, *result = NULL;
+    const char *error = NULL;
+    size_t calls = 0;
+    if (!typed_compiler_helpers_fixture_init(&f, mode == 3 ? "process_exit" : "print",
+                                             CH_RECORD, SIZE_MAX)) {
+        assert(fault_triggered());
+        goto done;
+    }
+    vm.program = &f.program;
+    number = value_size(7);
+    if (!number) { assert(fault_triggered()); goto done; }
+    if (mode == 3) argument = retain(number);
+    else if (vm_schema_record_create(f.types[CH_RECORD], &number, 1, &argument) != SCHEMA_OK) {
+        assert(fault_triggered()); goto done;
+    }
+    execution = vm_execution_create_pending(&vm, &f.functions[1], &argument,
+                                             compiler_helpers_fault_wait, &calls, &error);
+    if (!execution) { assert(fault_triggered()); goto done; }
+    VMExecutionStatus state = vm_execution_advance(execution, 100);
+    if (mode == 3) {
+        if (!fault_triggered()) assert(state == VM_EXITED && vm_execution_exit_status(execution) == 7 && !vm_execution_result(execution) && !vm.error);
+        goto done;
+    }
+    if (state == VM_WAITING) {
+        assert(calls == 1);
+        if (mode == 1) goto done; /* Cancel the registered wait. */
+        assert(vm_execution_complete_print(execution, mode == 2 ? "print failed" : NULL));
+        state = vm_execution_advance(execution, 100);
+    }
+    if (state == VM_COMPLETED) result = retain(vm_execution_result(execution));
+    if (!fault_triggered()) {
+        assert(!error && calls == 1);
+        if (mode == 2) assert(state == VM_TRAPPED && vm.error);
+        else assert(state == VM_COMPLETED && result && result->kind == V_VOID && !vm.error);
+    }
+ done:
+    if (execution) assert(vm_execution_destroy(execution));
+    release(result); release(argument); release(number);
+    typed_compiler_helpers_fixture_destroy(&f);
+}
+
 static unsigned invocation_fault_mode;
 static void typed_invocation_allocations(void)
 {
@@ -3120,6 +3216,9 @@ int main(int argc, char **argv)
         return 0;
     }
     root_read_faults();
+    compiler_helpers_io_allocations();
+    for (compiler_helpers_fault_mode = 0; compiler_helpers_fault_mode < 4; compiler_helpers_fault_mode++)
+        sweep("typed compiler helper print completion and terminal exit", typed_compiler_helpers_allocations);
     for(void_fault_mode=0;void_fault_mode<6;void_fault_mode++)sweep("typed Void completion, generic async frames and retained callables",typed_void_allocations);
     for(invocation_fault_mode=0;invocation_fault_mode<10;invocation_fault_mode++)sweep("typed invocation timers, environment, arguments and clock errors",typed_invocation_allocations);
     /* The root-read suite tests the cleanup service's first startup failure. */

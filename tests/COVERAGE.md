@@ -61,6 +61,17 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed compiler-helper coverage combines `typed_compiler_helpers.cjs`, independent
+metadata vectors in `typed_compiler_helpers_contracts.cjs` and native execution
+fixtures. It covers five pure lexical-path helpers and eight ordinary file, path,
+output and exit services, saved source-free v9/v10 behaviour, file and encoding
+errors, generic output and effect restrictions. Native checks cover host-adapter
+admission, exact result contracts, suspended print acknowledgement and cancellation,
+and terminal exit without a returned value. Nominal rendering retains each
+profile's existing display convention; parity does not mean identical type names.
+Allocation-failure sweeps cover pending output, terminal exit and synchronous
+read/write calls, checking file contents and cleanup at each allocation site.
+
 Typed Void coverage combines `typed_void.cjs`, independent bytecode vectors in
 `typed_void_contracts.cjs` and native schema/execution fixtures. It checks exact
 Void versus Unit identity, empty and statement-only returns, direct and indirect

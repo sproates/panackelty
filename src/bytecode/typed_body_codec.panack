@@ -244,7 +244,8 @@ pure typed_native_names(): [Str] {
     "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
     "quotient", "nat", "dec", "duration_ticks",
     "instant_add", "instant_difference", "instant_before",
-    "sha256_hash", "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+    "sha256_hash", "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix",
+    "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
     "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_worker_name(name: Str): Bool {
@@ -277,7 +278,12 @@ pure typed_host_async(name: Str): Bool {
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }
   false
 }
+pure typed_compiler_host(name: Str): Bool {
+  name == "path_resolve" || name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
+    name == "file_exists" || name == "print" || name == "eprint" || name == "process_exit"
+}
 pure typed_host_name(name: Str): Bool {
+  if typed_compiler_host(name) { return true }
   if typed_invocation_name(name) { return true }
   for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
   false
@@ -316,7 +322,9 @@ pure typed_native_name(name: Str): Bool {
   false
 }
 pure typed_scalar_helper(name: Str): Bool {
-  name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+  name == "path_join" || name == "path_suffix" || name == "path_parent" ||
+    name == "path_is_absolute" || name == "path_with_suffix" ||
+    name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
     name == "path_native_bytes" || name == "path_display" ||
     name == "path_absolute" || name == "path_directory" ||
     name == "bytes" || name == "$unit" || name == "path_current"
@@ -833,6 +841,24 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       }
       match target {
         BodyCore(name) => {
+          if name == "print" || name == "eprint" {
+            if awaiting || body.children.len() != 1 || types.len() != 0 { return Error("typed print call shape") }
+            child = body.children[0]
+            actual <- body_type(child)
+            mut checked = false
+            for check in body.type_checks {
+              if check.context == name + " argument" && check.span == child.span &&
+                  check.actual == Some(actual) && check.accepted == Some(true) { checked = true }
+            }
+            if !checked || actual == SignatureType(SignatureCore("Void"), []) { return Error("missing typed print value contract") }
+            part <- lower(context, function, table, child, depth + 1, position, stack)
+            if part.terminal { return Ok(part) }
+            if !part.pushes { return Error("unsupported typed print operand") }
+            argument <- intern_type(context, part.table, actual, 0)
+            result <- intern_type(context, argument.table, SignatureType(SignatureCore("Void"), []), 0)
+            return append_code(part, instruction(result.table, buffers.empty().push(36).join(encode_name(name))
+              .push(1).join(encode_u32(argument.index)).join(encode_u32(result.index)), true, false))
+          }
           if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
             if typed_host_name(name) && awaiting != typed_host_async(name) { return Error("typed filesystem native effect mismatch") }
             if typed_http_name(name) && awaiting != typed_http_async(name) { return Error("typed HTTP native effect mismatch") }
@@ -861,12 +887,14 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
                 output = Lowered(argument.table,output.bytes,output.count,output.pushes,output.terminal,output.breaks)
               }
             }
-            result_type <- body_type(body)
+            checked_result <- body_type(body)
+            exiting = name == "process_exit"
+            result_type = if exiting { SignatureType(SignatureCore("Void"), []) } else { checked_result }
             result <- intern_type(context, output.table, result_type, 0)
             output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
             if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
               return append_code(output,instruction(output.table,buffers.empty().push(if typed_host_name(name) { 36 } else if typed_http_name(name) { 35 } else { 34 })
-                .join(encode_name(name)).push(body.children.len()).join(argument_schemas).join(encode_u32(result.index)),true,false))
+                .join(encode_name(name)).push(body.children.len()).join(argument_schemas).join(encode_u32(result.index)),!exiting,exiting))
             }
             if name == "state_create" || name == "state_create_async" {
               return append_code(output, instruction(output.table, buffers.empty().push(33)
@@ -988,7 +1016,8 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
               else if types.len() == 0 { 17 } else { 25 }
             mut encoded = buffers.empty().push(opcode).join(encode_name(typed_function_name(binding, context.names))).push(body.children.len())
             if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
-            append_code(output, instruction(current, encoded, true, false))
+            terminal = body.type == Some(SignatureType(SignatureCore("$NoCompletion"), []))
+            append_code(output, instruction(current, encoded, !terminal, terminal))
           }
         }
       }
@@ -1391,6 +1420,27 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
   }
 }
 
+// A declared result may replace the block's NoCompletion type. Retain the
+// checked terminal-call evidence when deciding whether the function needs a
+// structural (unreachable) RETURN for the bytecode verifier.
+pure has_terminal_call(body: BoundBody, depth: Nat): Bool {
+  if depth >= 64 { return false }
+  match body.node {
+    BodyNode.BodyCall(target, types, evidence) => {
+      if body.type == Some(SignatureType(SignatureCore("$NoCompletion"), [])) { return true }
+      match target { BodyCore(name) => { if name == "process_exit" { return true } }, BodyDeclaration(binding) => {} }
+    },
+    BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
+    BodyNode.BodyFunction(b) => {}, BodyNode.BodyAnonymousFunction(a) => {}, BodyNode.BodyArray() => {},
+    BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {}, BodyNode.BodyIndex() => {},
+    BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {}, BodyNode.BodyBinding(i,t,m,n,e) => {},
+    BodyNode.BodyAssignment(i,e) => {}, BodyNode.BodyWhile() => {}, BodyNode.BodyFor(i) => {},
+    BodyNode.BodyBlock(v,s,o) => {}, BodyNode.BodyEmpty() => {}
+  }
+  for child in body.children { if has_terminal_call(child, depth + 1) { return true } }
+  false
+}
+
 // Follow checked declaration identities, never textual method names. Restrict
 // traversal before emission so unused callback/host methods remain outside this
 // profile. All project functions remain roots, preserving standalone behaviour.
@@ -1754,6 +1804,13 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
       if !completion.pushes { return Error("unsupported typed return") }
       converted <- convert(context, completion, actual, result_type)
       returned <- append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
+      lowered = returned
+    }
+    // The wire verifier requires a RETURN even for functions proven to exit.
+    // This v9-compatible structural epilogue is unreachable: exit publishes no value.
+    if body.terminal && has_terminal_call(function.body, 0) {
+      completion <- append_code(lowered, instruction(lowered.table, buffers.empty().push(0).push(5), true, false))
+      returned <- append_code(completion, instruction(completion.table, buffers.empty().push(20), false, true))
       lowered = returned
     }
     table = lowered.table

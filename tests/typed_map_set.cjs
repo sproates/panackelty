@@ -76,13 +76,15 @@ try {
   rejected(b=>b.write('set',empty.at),/map_put requires Map/);
   const has=calls.find(c=>c.text==='map_has'); assert.ok(has);
   rejected(b=>b.write('map_get',has.at),/map key was not found/);
-  for (const bad of [
-    source.replace('Box(3)','"wrong"'),
-    'main():Nat { print("not admitted"); 1 }'
-  ]) {
+  for (const bad of [source.replace('Box(3)','"wrong"')]) {
     fs.writeFileSync(input,bad);
     assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed/);
   }
+  // Checked printing now accepts a map value; assert the saved artifact's output.
+  fs.writeFileSync(input,'main():Nat { values:Map[Nat,Nat]=map(); print(values.put(1,2)); 1 }');
+  fs.writeFileSync(artifact,Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input]).trim(),'hex'));
+  fs.unlinkSync(input);
+  assert.equal(run('./panack-vm',['run',artifact]),'{1: 2}\n');
   for (const bad of [
     'pure map_get(a:Nat,b:Nat):Nat { a } pure main():Nat { map_get(1,2) }',
     'pure map_has(a:Map[Nat,Nat],b:Nat):Bool { false } pure main():Bool { values:Map[Nat,Nat]=map(); map_has(values,1) }'

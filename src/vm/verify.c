@@ -265,7 +265,8 @@ static bool typed_native_builtin(const char *name)
         "quotient", "nat", "dec", "duration_ticks", "sha256_hash",
         "instant_add", "instant_difference", "instant_before",
         "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
-        "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"
+        "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current",
+        "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix"
     };
     for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); i++) {
         if (!strcmp(name, allowed[i])) return true;

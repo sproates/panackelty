@@ -142,6 +142,17 @@ cause. Remaining ordinary/typed execution costs and final acceptance stay open.
 Matching v9/v10 profiles and broader workload comparisons are next; default-v10
 promotion remains held.
 
+The [cleanup and HTTP classification checkpoint](tests/VALIDATION_PROFILE.md#gi789-empty-cleanup-calls-10-december-2026)
+removes empty metadata cleanup calls, releases only resolved generic arguments
+and rejects unrelated HTTP operation names before table lookup. Reviewed failure/
+retry and exact-ID tests pass. Separate paired series show modest reductions:
+cleanup v9/v10 wall medians improve 2.1%/1.5%; the HTTP follow-up v10 median
+improves from 26.46 to 25.52s (3.6%). The latter also changes v9 timing despite
+v9 skipping that runtime classifier, so code-placement/measurement uncertainty
+remains explicit. All 27 compiler outputs are identical. Final v10 still takes
+24.9% longer than v9 in the follow-up. Contract construction/allocation is the
+next measured target; broader comparisons and final acceptance remain open.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

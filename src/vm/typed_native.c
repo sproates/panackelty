@@ -360,6 +360,7 @@ VMSchemaStatus typed_tcp_result(VMSchemaHandle *type, const Value *native, Value
 
 int typed_http_native(const char *name)
 {
+    if (!name || strncmp(name, "http_", 5)) return -1;
     static const char *const names[] = {"http_state_create","http_state_context","http_state_setup_error",
         "http_state_fail_setup","http_state_register","http_writer_get_status","http_writer_get_headers",
         "http_writer_reject","http_writer_status","http_writer_headers","http_writer_commit",
@@ -369,7 +370,7 @@ int typed_http_native(const char *name)
         "http_transport_exchange","http_stream_open","http_stream_read","http_stream_close",
         "http_stream_open_typed","http_stream_read_typed","http_stream_close_typed",
         "http_stream_open_async","http_stream_read_async","http_stream_close_async"};
-    if (name) for (int i=0;i<34;i++) if (!strcmp(name,names[i])) return i;
+    for (int i=0;i<34;i++) if (!strcmp(name,names[i])) return i;
     return -1;
 }
 static bool http_host(TcpType t, VMSchemaHost kind)

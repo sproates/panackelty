@@ -6,6 +6,245 @@
 
 # Validation profiling baseline
 
+## GI#789 empty cleanup calls, 10 December 2026
+
+This experiment removes calls to no-op NULL cleanup paths without removing any
+owned resource release. Value destruction checks schema and snapshot pointers;
+closure/frame cleanup checks the retained call pointer. The common call path
+checks optional result/resource pointers. These are pointer checks, not v9/v10
+version checks: an embedded or snapshot-owned value still releases its actual
+ownership regardless of the program format. All non-NULL cleanup order and
+budget accounting are unchanged.
+
+Direct typed calls now clean up only the successfully resolved generic prefix.
+Resolution sets the output to NULL on failure and publishes ownership only on
+success. The count bound and generic-vector validation still precede indexing;
+zero generics read no array entries. This avoids clearing and releasing all 64
+possible slots for every call. It introduces no cache, extra retained memory,
+new limit or bytecode/compiler change.
+
+### Validation
+
+Native module contracts, all 6,828 allocation-failure cases and snapshot normal/
+fault checks passed normally and under ASan/UBSan. Source-free large-array and
+retained-tree v9/v10 checks also passed in both configurations. Public CLI
+collections and stdlib outputs match their fixtures. Focused typed source and
+saved generic artifacts pass; saved generic checks also pass under sanitizers.
+The new direct-call regression is part of closure-contracts, which passes in
+both configurations. It verifies partial generic-resolution failure, exact
+budget restoration, retry, count overflow, a missing vector and zero generics
+for both direct call opcodes. Its initial fixture omitted required main and was
+corrected before successful execution; no product correction was needed.
+
+Independent code and regression reviews found no actionable issues. Final
+evidence review verified all observations, hashes and calculations; its request
+to make each runner’s binary selection explicit is addressed below. Policy,
+browser-runtime bundle and documentation checks pass. The existing
+full bootstrap/validation and explicit performance acceptance remain pending.
+There is no website impact: no public syntax, API, format or release changes.
+
+### Measurement design
+
+The preceding compact-header VM is pinned from d3dee817 as
+`build/performance-remediation/packed-vm`, SHA-256
+`da01e0b9e5fa4457427033a6bfc660592650a580b385e0308b48bdf7454f7190`.
+The experiment VM SHA-256 is
+`8d6156f108b318c30e51fc1fbc632a67038d926d4f3455421aa32f4db39bf3cb`.
+The historical VM and identical saved v9/v10 compilers/source are the pinned
+inputs in the compact-header checkpoint below. Compiler artifacts were not
+regenerated or changed. Default-O2 flags, toolchain and libraries remain the same.
+
+A new ordinary-v9 profile used the previous checkpoint's diagnostic runner with
+candidate.bc as compiler, retaining the three-second delay and 10ms interval.
+It collected 1,662 main-thread stacks before exit and produced identical output.
+Top-of-stack counts include dispatch 486, release 192, value_equal 115, allocator
+free 99, strcmp 96, stack_push 89 and local_get 67. The v10 diagnostic below had
+2,331 stacks. Their sampling windows have different durations, so counts are
+not comparable timing percentages. Together with the source audit they motivate
+this bounded cleanup experiment; they do not prove it explains all overhead.
+
+The timed comparison rotates historical-v9, before-v9, after-v9, before-v10 and
+after-v10 over three rounds after checks complete, with no concurrent project
+builds or tests. Output must match the validated candidate.bc hash as well as
+match across runs. Desktop services, frequency and page-cache state remain
+uncontrolled. The v10 change combines pointer guards and prefix cleanup; any
+observed benefit cannot be assigned to either alone. Generated code and link
+layout also change. Ordinary v9 does not execute the typed prefix path.
+
+### Cleanup measurements
+
+All 15 outputs match the validated candidate.bc SHA-256
+`dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`,
+independently of within-series byte comparisons.
+
+| Configuration | Wall median (range), seconds | User median, seconds | Peak RSS median, MiB |
+| --- | --- | --- | --- |
+| historical | 18.73 (18.56–19.92) | 18.33 | 465.70 |
+| before9 | 21.17 (20.58–21.51) | 20.64 | 521.69 |
+| after9 | 20.72 (19.84–20.99) | 20.02 | 522.98 |
+| before10 | 26.85 (26.27–27.18) | 26.31 | 515.92 |
+| after10 | 26.45 (25.97–27.85) | 25.93 | 513.84 |
+
+Wall medians fall by 2.1% for v9 and 1.5% for v10; user medians fall by
+3.0% and 1.4%. Ranges overlap and individual pairs move in both directions.
+This is a modest provisional result, not demonstrated parity or recovery of
+the remaining overhead. Peak memory stays near the preceding compact-header
+levels. Compared within this series, cleanup-v9 remains 10.6% slower and 12.3%
+higher in median RSS than historical-v9; cleanup-v10 is 27.7% slower than
+cleanup-v9. Keep these residual concerns open.
+
+Raw observations in execution order; instructions and cycles are extracted
+from the same retained `/usr/bin/time -l` logs, not additional executions:
+
+| Run | Wall s | User s | System s | RSS bytes | Instructions | Cycles |
+| --- | --- | --- | --- | --- | --- | --- |
+| compiler-v9-1-historical | 18.73 | 18.33 | 0.17 | 488488960 | 433612618614 | 80370314573 |
+| compiler-v9-1-before9 | 21.51 | 20.78 | 0.21 | 547291136 | 444898010457 | 90634328490 |
+| compiler-v9-1-after9 | 20.99 | 20.69 | 0.17 | 551583744 | 444245343315 | 90179004991 |
+| compiler-v10-1-before10 | 26.27 | 25.86 | 0.2 | 539213824 | 563151431900 | 112868530572 |
+| compiler-v10-1-after10 | 26.45 | 25.93 | 0.28 | 538804224 | 564214233463 | 113284452195 |
+| compiler-v10-2-after10 | 25.97 | 25.51 | 0.26 | 535511040 | 564188663633 | 111614521388 |
+| compiler-v10-2-before10 | 26.85 | 26.31 | 0.32 | 540983296 | 563526946619 | 114824626906 |
+| compiler-v9-2-after9 | 19.84 | 19.46 | 0.24 | 541523968 | 444279424118 | 85486013462 |
+| compiler-v9-2-before9 | 21.17 | 20.64 | 0.31 | 547028992 | 444775563772 | 90106274015 |
+| compiler-v9-2-historical | 19.92 | 19.36 | 0.3 | 488325120 | 433456658310 | 84101543604 |
+| compiler-v9-3-before9 | 20.58 | 20.16 | 0.26 | 539230208 | 443574813637 | 87713618042 |
+| compiler-v9-3-after9 | 20.72 | 20.02 | 0.35 | 548388864 | 444768865646 | 87444101722 |
+| compiler-v9-3-historical | 18.56 | 18.22 | 0.21 | 485998592 | 433423667034 | 79419806039 |
+| compiler-v10-3-after10 | 27.85 | 27.13 | 0.33 | 539688960 | 564355706212 | 117716047089 |
+| compiler-v10-3-before10 | 27.18 | 26.67 | 0.3 | 548225024 | 563420069653 | 116174987192 |
+
+### Reproduction runner
+
+Run from the checkout with the pinned artifacts, after validation, in a fresh
+output directory. This first runner requires its two after variants to execute
+the cleanup-only VM hash `8d6156f108b318c30e51fc1fbc632a67038d926d4f3455421aa32f4db39bf3cb`.
+The executed script below used `./panack-vm` at that stage. To reproduce from
+the final checkout, replace only those two after-variant VM paths with
+`build/performance-remediation/cleanup-vm`; the final `./panack-vm` contains
+the later prefix candidate. The exact execution order is part of the runner:
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-empty-cleanup-pairs';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+const variants={historical:['build/performance-baseline-d5bbd969/panack-vm','v9'],before9:['build/performance-remediation/packed-vm','v9'],after9:['./panack-vm','v9'],before10:['build/performance-remediation/packed-vm','v10'],after10:['./panack-vm','v10']};
+for(let round=1;round<=3;round++)for(const variant of [['historical','before9','after9','before10','after10'],['after10','before10','after9','before9','historical'],['before9','after9','historical','after10','before10']][round-1]){
+ const workload='compiler',format=variants[variant][1];
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variants[variant][0];
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const row={id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 15 empty-cleanup comparisons passed with byte-identical outputs.');
+```
+
+### HTTP classification follow-up
+
+A second isolated step rejects non-`http_` names before scanning the existing
+34-name HTTP operation table. The v10 profile contains a 60-sample subtree under
+this classification, which every typed builtin currently requests. This change
+leaves the table, numeric operation IDs and full-name matching intact. NULL and
+short strings are handled by short-circuiting and strncmp. There is no new cache,
+metadata or retained allocation. Ordinary-v9 runtime calls skip this classifier;
+any v9 timing movement in this step is not evidence of faster HTTP classification.
+
+The preceding cleanup-only binary is pinned as
+`build/performance-remediation/cleanup-vm`, hash
+`8d6156f108b318c30e51fc1fbc632a67038d926d4f3455421aa32f4db39bf3cb`.
+The prefix candidate hash is
+`860e78bee5ebb30cc828aee16d92ebf5a9a6dfc5271a607c6c387ab2cffd083d`.
+This second comparison holds the cleanup changes fixed. It uses the same source,
+artifacts, toolchain and serial timing constraints, again retaining possible
+code-placement and desktop variation. This second runner requires `./panack-vm`
+to be the final prefix candidate hash
+`860e78bee5ebb30cc828aee16d92ebf5a9a6dfc5271a607c6c387ab2cffd083d`;
+its before variants use the pinned cleanup-only binary. The exact runner follows:
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-http-prefix-pairs';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+const variants={historical:['build/performance-baseline-d5bbd969/panack-vm','v9'],before9:['build/performance-remediation/cleanup-vm','v9'],after9:['./panack-vm','v9'],before10:['build/performance-remediation/cleanup-vm','v10'],after10:['./panack-vm','v10']};
+for(let round=1;round<=3;round++)for(const variant of [['before9','after9','before10','after10'],['after10','before10','after9','before9'],['before9','after9','after10','before10']][round-1]){
+ const workload='compiler',format=variants[variant][1];
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variants[variant][0];
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const row={id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 12 HTTP-prefix comparisons passed with byte-identical outputs.');
+```
+
+HTTP and closure native contracts pass normally and under ASan/UBSan on the
+final prefix candidate, including all 34 exact IDs and NULL/short/near-match
+rejections. Focused typed source execution also passes. Earlier native fault,
+module and source-retention results above belong to the cleanup-only build;
+they were not rerun solely for the subsequently reviewed classifier prefix check.
+
+All 12 follow-up outputs independently match the validated candidate.bc hash.
+Together the two experiments made 27 byte-identical full compiler compilations.
+
+| Configuration | Wall median (range), seconds | User median, seconds | Peak RSS median, MiB |
+| --- | --- | --- | --- |
+| before9 | 21.47 (21.13–22.02) | 20.68 | 526.27 |
+| after9 | 20.44 (19.72–20.85) | 20.00 | 519.00 |
+| before10 | 26.46 (26.22–27.64) | 25.92 | 519.41 |
+| after10 | 25.52 (25.28–25.94) | 24.87 | 517.30 |
+
+The v10 wall median falls 3.6%, from 26.46 to 25.52s, with a 4.1% user-time
+reduction. All three v10 pairs improve in this series. The v9 median also falls
+4.8%, from 21.47 to 20.44s, despite skipping the changed runtime classifier.
+This ordinary control warns against attributing the full measured difference
+to prefix rejection: code placement and measurement variability remain possible.
+The changes remove concrete redundant work, but the small local sample does not
+establish a universal speedup or performance acceptance. No significant retained
+memory cost is introduced; observed RSS remains close to the compact-header range.
+
+Final v10 is still 24.9% slower than final v9 in this series. The delivery
+maintainer owns the remaining investigation: repeated typed-call contract
+construction/resolution/allocation is the next profile-backed candidate. Assess
+bounded reuse of live immutable leaf contracts, with owner identity, closed-budget
+rejection, reference limits, allocation rollback and final release preserved.
+Do not bypass structural or mutable-value checks. The broader workload matrix,
+ordinary-v9 attribution, final bootstrap/full checks and explicit owner performance
+acceptance remain open. Default-v10 promotion stays held.
+
+Raw follow-up observations (same time-log hardware counters):
+
+| Run | Wall s | User s | System s | RSS bytes | Instructions | Cycles |
+| --- | --- | --- | --- | --- | --- | --- |
+| compiler-v9-1-before9 | 21.47 | 20.66 | 0.27 | 556089344 | 444360700402 | 90319084832 |
+| compiler-v9-1-after9 | 19.72 | 19.37 | 0.22 | 544210944 | 444103768101 | 84821034878 |
+| compiler-v10-1-before10 | 26.22 | 25.73 | 0.29 | 544555008 | 564267490242 | 112463661885 |
+| compiler-v10-1-after10 | 25.94 | 25.38 | 0.32 | 541786112 | 547243635900 | 110708311563 |
+| compiler-v10-2-after10 | 25.52 | 24.87 | 0.3 | 544686080 | 547181646467 | 108690797471 |
+| compiler-v10-2-before10 | 27.64 | 26.86 | 0.38 | 544636928 | 564281487604 | 116775289938 |
+| compiler-v9-2-after9 | 20.44 | 20 | 0.27 | 546881536 | 444317076833 | 87310226979 |
+| compiler-v9-2-before9 | 21.13 | 20.68 | 0.27 | 546521088 | 444242735473 | 90271828689 |
+| compiler-v9-3-before9 | 22.02 | 21.37 | 0.35 | 551829504 | 444384693049 | 93099518653 |
+| compiler-v9-3-after9 | 20.85 | 20.39 | 0.26 | 540672000 | 444512039452 | 88792076335 |
+| compiler-v10-3-after10 | 25.28 | 24.84 | 0.24 | 542425088 | 547063764812 | 108349609272 |
+| compiler-v10-3-before10 | 26.46 | 25.92 | 0.31 | 547061760 | 564339919769 | 113137923124 |
+
 ## GI#789 compact value header and code-placement investigation, 10 December 2026
 
 This checkpoint tests a bounded memory-layout change and investigates the earlier

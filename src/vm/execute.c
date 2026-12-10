@@ -207,7 +207,7 @@ static void frame_free(Frame *frame)
     free(frame->stack);
     free(frame->locals);
     free(frame->local_slots);
-    vm_schema_call_release(frame->schema_call);
+    if (frame->schema_call) vm_schema_call_release(frame->schema_call);
 }
 
 static Value *constant_value(const Constant *c)
@@ -1743,7 +1743,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     execution->http_result_operation = 0;
                     execution->host_result_operation = 0;
                 }
-                vm_schema_handle_release(await_result);
+                if (await_result) vm_schema_handle_release(await_result);
                 int native_result = vm->program->verified_typed ? typed_native_result_id(instruction->name) : -1;
                 if (v && !vm->error && native_result >= 0) {
                     Value *typed = NULL;
@@ -1754,14 +1754,19 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         "native VM out of memory" : "VM trap: invalid typed native result";
                 }
             } else if (instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) {
-                VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
+                VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY];
+                /* Resolution publishes only on success; cleanup owns this prefix. */
+                size_t resolved = 0;
                 VMSchemaStatus status = frame->schema_call && instruction->count <= VM_SCHEMA_MAX_ARITY &&
                     (!instruction->count || instruction->type_arguments) ? SCHEMA_OK : SCHEMA_INVALID;
-                for (size_t i = 0; status == SCHEMA_OK && i < instruction->count; i++)
-                    status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &types[i]);
+                while (status == SCHEMA_OK && resolved < instruction->count) {
+                    status = vm_schema_call_resolve(frame->schema_call,
+                        instruction->type_arguments[resolved], &types[resolved]);
+                    if (status == SCHEMA_OK) resolved++;
+                }
                 if (status == SCHEMA_OK) frame_push_typed(execution, called, args, types, instruction->count);
                 else vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
-                for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
+                for (size_t i = 0; i < resolved; i++) vm_schema_handle_release(types[i]);
             } else {
                 frame_push(execution, called, args);
             }
@@ -1778,13 +1783,13 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 goto oom;
             }
             if(vm->error){digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);filesystem_stage_discard_created(vm,cpu_resource);}
-            release(cpu_resource);
+            if (cpu_resource) release(cpu_resource);
             if (synchronous_input) {
                 if (!vm->error) console_read_accept(synchronous_input);
                 console_read_destroy(synchronous_input);
             }
             if (vm->error) host_temporary_discard(instruction->name, temporary_result);
-            release(temporary_result);
+            if (temporary_result) release(temporary_result);
             break;
         }
         case OP_JUMP_FALSE:

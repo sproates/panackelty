@@ -1312,6 +1312,12 @@ schema and snapshot quotas continue charging the actual `sizeof(Value)` and
 release the same charge. Host-specific size and allocator measurements belong in
 the [performance record](../../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026).
 
+Optional schema/snapshot ownership is released only when its pointer is present,
+without gating cleanup on the program version. Direct typed-call scratch owns
+only the successfully resolved generic prefix; failure releases that prefix and
+never reads unused slots. This avoids empty cleanup calls without changing
+non-null ownership or quota accounting.
+
 Value lifetime, exact arithmetic, rendering, UTF-8 traversal, and host services
 are separate translation units. Builtins are grouped into text, collections,
 numerics, nested execution, and host services. One registry supplies arity, purity,

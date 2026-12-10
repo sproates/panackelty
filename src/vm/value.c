@@ -66,8 +66,12 @@ void release(Value *v)
         Value *dead = release_pending;
         release_pending = dead->release_next;
         release_contents(dead);
-        vm_schema_value_release(dead->schema_type);
-        vm_snapshot_value_release(dead->snapshot);
+        if (dead->schema_type) {
+            vm_schema_value_release(dead->schema_type);
+        }
+        if (dead->snapshot) {
+            vm_snapshot_value_release(dead->snapshot);
+        }
         free(dead);
     }
     release_draining = false;
@@ -149,7 +153,9 @@ static void release_contents(Value *v)
     case V_RECORD:
     case V_VARIANT:
     case V_CLOSURE:
-        if (v->kind == V_CLOSURE) vm_schema_call_release(v->as.named.schema_call);
+        if (v->kind == V_CLOSURE && v->as.named.schema_call) {
+            vm_schema_call_release(v->as.named.schema_call);
+        }
         for (size_t i = 0; i < v->as.named.count; i++) {
             free(v->as.named.names ? v->as.named.names[i] : NULL);
             release(v->as.named.values ? v->as.named.values[i] : NULL);

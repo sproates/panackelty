@@ -77,6 +77,19 @@ restoration and a successful retry, covering cleanup of only the completed
 resolution prefix. Native fault cases retain partial-parent allocation rollback
 and failed leaf allocation checks. No schema budget or validation bound is relaxed.
 
+HTTP operation classification checks all 34 fixed operation IDs and rejects
+NULL, empty/short strings, unrelated builtins, case/prefix/suffix near matches,
+backend aliases and unknown HTTP helpers. These run within the native HTTP
+contracts; an early namespace check must not change exact-name admission.
+
+Direct typed-call cleanup coverage resolves an owned Array[Nat] handle before
+a later generic expression fails, then requires exact budget restoration and a
+successful retry. Both synchronous and awaited direct calls also exercise a
+count above the bound, a missing generic vector and zero generic arguments.
+The regression is part of the existing native closure contracts. Nullable
+metadata cleanup retains the ownership, snapshot and fault coverage above;
+there is no program-version shortcut for releasing actual resources.
+
 The compact Value header is covered by rerunning native module contracts, all
 6,828 native allocation-failure cases and snapshot normal/fault tests, normally
 and under ASan/UBSan. Source-free large-array and retained nominal-tree v9/v10

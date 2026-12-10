@@ -818,6 +818,87 @@ static void callable_contracts(void)
     puts("typed callable native authority, lifetimes and snapshot exclusions passed");
 }
 
+static void direct_call_generic_cleanup(void)
+{
+    for (unsigned async = 0; async < 2; async++) {
+        VMSchemaType types[] = {
+            {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
+        uint32_t arguments[] = {0}, binders[] = {0, 0, 2, 0};
+        VMSchemaInput input = {NULL, 0, types, 2, arguments, 1, NULL, 0, binders, 4};
+        VMSchemaFunction contracts[] = {
+            {0, 0, 0, 0, 0, async ? SCHEMA_ASYNC : SCHEMA_PURE},
+            {1, 1, 0, 0, 0, SCHEMA_PURE},
+            {2, 2, 0, 0, 0, async ? SCHEMA_ASYNC : SCHEMA_PURE},
+            {3, 3, 0, 0, 0, async ? SCHEMA_ASYNC : SCHEMA_PURE}};
+        VMSchemaFunctions signatures = {contracts, 4, NULL, 0};
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &signatures, &status);
+        assert(owner && status == SCHEMA_OK);
+        uint32_t generics[] = {1, 0};
+        Instruction entry_code[] = {
+            {.op = async ? OP_TYPED_AWAIT_CALL : OP_TYPED_CALL, .name = "target",
+             .count = 2, .type_arguments = generics}, {.op = OP_RETURN}};
+        Instruction main_code[] = {{.op = OP_CONST}, {.op = OP_RETURN}};
+        Instruction target_code[] = {{.op = OP_CONST}, {.op = OP_RETURN}};
+        Instruction zero_code[] = {{.op = OP_CONST}, {.op = OP_RETURN}};
+        Function functions[] = {
+            {.name = "entry", .pure = !async, .is_async = async, .ins = entry_code, .ins_count = 2},
+            {.name = "main", .pure = true, .ins = main_code, .ins_count = 2},
+            {.name = "target", .pure = !async, .is_async = async, .ins = target_code, .ins_count = 2},
+            {.name = "zero", .pure = !async, .is_async = async, .ins = zero_code, .ins_count = 2}};
+        Program program = {.functions = functions, .count = 4, .schema_owner = owner, .typed_version = 10};
+        const char *error = NULL; assert(verify(&program, &error));
+        size_t baseline = vm_schema_budget_used(budget);
+        /* The first expression allocates a handle: leaking its successful
+         * resolution cannot hide behind an already retained fixture handle. */
+        VMSchemaHandle *probe = NULL;
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &probe) == SCHEMA_OK);
+        assert(vm_schema_budget_used(budget) > baseline);
+        vm_schema_handle_release(probe);
+        assert(vm_schema_budget_used(budget) == baseline);
+        VM vm = {.program = &program};
+        for (unsigned mode = 0; mode < 3; mode++) {
+            /* Mutate only after verification to exercise runtime defence and
+             * cleanup rather than rejection by the bytecode verifier. */
+            generics[1] = mode == 0 ? UINT32_MAX : 0;
+            entry_code[0].count = mode == 1 ? VM_SCHEMA_MAX_ARITY + 1 : 2;
+            entry_code[0].type_arguments = mode == 2 ? NULL : generics;
+            VMExecution *execution = async
+                ? vm_execution_create_async(&vm, &functions[0], NULL, NULL, NULL, &error)
+                : vm_execution_create(&vm, &functions[0], NULL, NULL, NULL, &error);
+            assert(execution && !error);
+            assert(vm_execution_advance(execution, 1) == VM_TRAPPED);
+            assert(vm.error && strstr(vm.error, "typed call environment"));
+            assert(vm_schema_budget_used(budget) == baseline);
+            assert(vm_execution_destroy(execution));
+            assert(vm_schema_budget_used(budget) == baseline);
+            generics[1] = 0; entry_code[0].count = 2; entry_code[0].type_arguments = generics;
+            execution = async
+                ? vm_execution_create_async(&vm, &functions[0], NULL, NULL, NULL, &error)
+                : vm_execution_create(&vm, &functions[0], NULL, NULL, NULL, &error);
+            assert(execution && !error);
+            assert(vm_execution_advance(execution, 4) == VM_COMPLETED && !vm.error);
+            size_t result = SIZE_MAX;
+            assert(value_index(vm_execution_result(execution), &result) && result == 0);
+            assert(vm_execution_destroy(execution));
+            assert(vm_schema_budget_used(budget) == baseline);
+        }
+        entry_code[0].name = "zero"; entry_code[0].count = 0; entry_code[0].type_arguments = NULL;
+        error = NULL; assert(verify(&program, &error));
+        VMExecution *execution = async
+            ? vm_execution_create_async(&vm, &functions[0], NULL, NULL, NULL, &error)
+            : vm_execution_create(&vm, &functions[0], NULL, NULL, NULL, &error);
+        assert(execution && !error && vm_execution_advance(execution, 4) == VM_COMPLETED && !vm.error);
+        assert(vm_execution_result(execution)->kind == V_NAT);
+        assert(vm_execution_destroy(execution) && vm_schema_budget_used(budget) == baseline);
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+    }
+}
+
 static void closure_maximum_arity(void)
 {
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
@@ -895,6 +976,7 @@ static void closure_quota_contracts(void)
 
 static void closure_contracts(void)
 {
+    direct_call_generic_cleanup();
     closure_maximum_arity(); closure_quota_contracts();
     TypedClosureFixture f, foreign;
     assert(typed_closure_fixture_init(&f) && typed_closure_fixture_init(&foreign));
@@ -2120,8 +2202,35 @@ static void http_source_entry(Program *program, bool setup_only)
 }
 #endif
 
+static void http_native_classifier_contracts(void)
+{
+    static const struct { const char *name; int id; } expected[] = {
+        {"http_state_create", 0}, {"http_state_context", 1}, {"http_state_setup_error", 2},
+        {"http_state_fail_setup", 3}, {"http_state_register", 4}, {"http_writer_get_status", 5},
+        {"http_writer_get_headers", 6}, {"http_writer_reject", 7}, {"http_writer_status", 8},
+        {"http_writer_headers", 9}, {"http_writer_commit", 10}, {"http_connection_writer", 11},
+        {"http_connection_routes", 12}, {"http_connection_fallback", 13}, {"http_connection_admit", 14},
+        {"http_connection_invoke", 15}, {"http_listen_ordinary", 16}, {"http_listen_contextual", 17},
+        {"http_close", 18}, {"http_destroy", 19}, {"http_body", 20}, {"http_body_size", 21},
+        {"http_body_append", 22}, {"http_connection_continue", 23}, {"http_transport_exchange", 24},
+        {"http_stream_open", 25}, {"http_stream_read", 26}, {"http_stream_close", 27},
+        {"http_stream_open_typed", 28}, {"http_stream_read_typed", 29}, {"http_stream_close_typed", 30},
+        {"http_stream_open_async", 31}, {"http_stream_read_async", 32}, {"http_stream_close_async", 33}
+    };
+    for (size_t i = 0; i < sizeof(expected) / sizeof(*expected); i++)
+        assert(typed_http_native(expected[i].name) == expected[i].id);
+    static const char *const rejected[] = {
+        NULL, "", "h", "ht", "htt", "http", "http_", "len", "print",
+        "https_state_create", "HTTP_state_create", "xhttp_state_create",
+        "http_state_create_extra", "$http_transport_exchange", "http_bytes_slice"
+    };
+    for (size_t i = 0; i < sizeof(rejected) / sizeof(*rejected); i++)
+        assert(typed_http_native(rejected[i]) == -1);
+}
+
 static void http_contracts(void)
 {
+    http_native_classifier_contracts();
     TypedHttpFixture f,foreign;assert(typed_http_fixture_init(&f)&&typed_http_fixture_init(&foreign));
     VM vm={.program=&f.program},other_vm={.program=&foreign.program};const char *error=NULL;
     Value *address=value_data(V_STR,(const uint8_t *)"127.0.0.1",9),*port=value_size(12345),*handler=NULL;

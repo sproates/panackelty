@@ -69,6 +69,14 @@ Shared-workspace tests alternate large and small owners with snapshot, arithmeti
 equality and failed-resolution operations between calls. The final declaration
 index exercises the derived guard bitmap.
 
+Resolver fast-path coverage retains owner/binder/closed-budget rejection and
+substituted depth limits. A shared-budget regression resolves forward guard
+dependencies, then forces arithmetic scratch to overwrite an unresolved parameter
+slot before a compound resolution fails. It requires NULL output, exact budget
+restoration and a successful retry, covering cleanup of only the completed
+resolution prefix. Native fault cases retain partial-parent allocation rollback
+and failed leaf allocation checks. No schema budget or validation bound is relaxed.
+
 `typed_boolean_chains.cjs` checks 80-operand AND/OR chains through source-free
 v9/v10 execution, exact side-effect order, skipped operands and early returns,
 including loop exits with pending outer operands. Mixed and right-nested depth

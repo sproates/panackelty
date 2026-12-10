@@ -131,8 +131,9 @@ performance acceptance remain pending. The default writer remains v9.
 The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
-scratch resets cover the current owner's tables; other structural schema limits
-are unchanged. The retention and full-selfcompile checkpoints below replace the
+resolution now handles validated leaves without graph scratch and cleans up only
+the successfully resolved prefix for compounds. Guard bases use the retained
+index; visit-state clearing and structural schema limits remain unchanged. The retention and full-selfcompile checkpoints below replace the
 initial 8 MiB decoded-artifact allowance with a 256 MiB limit based on the measured workload.
 
 The production compiler capacity assessment found 1,212 reached functions and
@@ -1088,6 +1089,12 @@ The [initial audit, compiler measurements and profile](../../../tests/VALIDATION
 are recorded. They identify open current-v9 time/memory and v10 execution costs;
 schema-resolution optimisation and separate v9 memory attribution are next.
 This completes neither the workload matrix nor performance acceptance.
+
+The [first remediation checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+removes leaf graph work, unnecessary scratch clearing and guard-base rebuilding.
+Paired compiler measurements and the allocation-size control are recorded there,
+with normal/sanitizer checks and independent review. The change is a development
+improvement; remaining ordinary/typed costs and final acceptance stay open.
 
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy

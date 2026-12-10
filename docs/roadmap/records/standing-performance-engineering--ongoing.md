@@ -35,6 +35,21 @@ programs and composed concurrency still need measurement; these initial local
 samples do not establish statistical confidence or performance parity. The
 rejected costs remain open and may not be carried forward as accepted trade-offs.
 
+GI#789 first remediation checkpoint (10 December 2026):
+[paired measurements](../../../tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+show v10 compiler-source compilation median 45.21s before and 28.33s after the
+bounded resolver change, a 37.3% reduction with identical output. This is progress
+against the slow candidate, not acceptance against the historical baseline.
+The eight-run balanced v9 follow-up gives 20.695s before and 21.890s after, a 5.8%
+median slowdown. The delivery maintainer owns a controlled binary-layout comparison;
+the checkpoint stays provisional and the cost may not enter acceptance without
+resolution or explicit owner disposition. A historical-VM control
+with only larger Value padding raises median RSS from 461.70 to 576.91 MiB,
+supporting layout/allocation costs as a major contributor without proving exact
+attribution. The delivery maintainer next owns the bounded layout experiment,
+continued profiling and final workload comparisons. All residual concerns remain
+open; no performance acceptance is claimed.
+
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains
 the descriptor and charges one Value header; binding compares the declared payload

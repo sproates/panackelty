@@ -2347,6 +2347,91 @@ static void workspace_owner_sizes(void)
     free(names); free(binders); free(types); free(records);
 }
 
+static void resolution_workspace_reuse(void)
+{
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "workspace.panack", "AboveTwo", 0, 0, 0};
+    uint32_t binders[] = {0, 1}, arguments[] = {0, 1};
+
+    enum { parameter_index = 8192 / sizeof(VMSchemaHandle *), base_index, map_index, type_count };
+
+    VMSchemaType types[type_count];
+    for (size_t i = 0; i < type_count; i++) {
+        types[i] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
+    }
+    types[0] = (VMSchemaType){SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0};
+    types[parameter_index] = (VMSchemaType){SCHEMA_PARAMETER, 0, 1, 0, 0};
+    types[base_index] = (VMSchemaType){SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+    types[map_index] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 0, 2};
+    arguments[1] = parameter_index;
+    /* The guard's scalar base points forward; the map reaches it before the
+     * parameter whose missing binder must roll back that successful prefix. */
+    VMSchemaGuard guard = {0, base_index, 0, 4};
+    VMSchemaGuardNode nodes[] = {{GUARD_CANDIDATE, 0, 0, ""},
+                                 {GUARD_DIV, 0, 0, "2"},
+                                 {GUARD_NAT_LITERAL, 0, 0, "1"},
+                                 {GUARD_TERM_GT, 1, 2, ""}};
+    VMSchemaGuards guards = {&guard, 1, nodes, 4};
+    VMSchemaInput input = {&record, 1, types, type_count, arguments, 2, NULL, 0, binders, 2};
+    VMSchemaInput scalar_input = {.types = &types[2], .type_count = 1};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner =
+        vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status);
+    assert(owner && status == SCHEMA_OK);
+    VMSchemaOwner *other = vm_schema_owner_create(budget, &scalar_input, &status);
+    assert(other && status == SCHEMA_OK);
+    size_t baseline = vm_schema_budget_used(budget);
+    Value *three = value_size(3), *zero = value_size(0);
+    assert(three && zero);
+    for (size_t iteration = 0; iteration < 4; iteration++) {
+        VMSchemaHandle *scalar = NULL, *foreign = NULL, *refinement = NULL, *map = NULL;
+        VMSchemaHandle *failed = NULL, *parameter = NULL;
+        assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &scalar) == SCHEMA_OK);
+        assert(vm_schema_resolve(other, 0, VM_SCHEMA_CLOSED, NULL, 0, &foreign) == SCHEMA_OK);
+        assert(vm_schema_snapshot_eligible(foreign));
+        size_t before = vm_schema_budget_used(budget);
+        assert(vm_schema_resolve(owner, map_index, VM_SCHEMA_CLOSED, NULL, 0, &failed) ==
+                   SCHEMA_INVALID &&
+               !failed);
+        assert(vm_schema_budget_used(budget) == before);
+        assert(vm_schema_resolve(owner, parameter_index, 1, &scalar, 1, &parameter) == SCHEMA_OK &&
+               parameter == scalar);
+        assert(vm_schema_resolve(owner, parameter_index, 1, &foreign, 1, &failed) ==
+                   SCHEMA_INVALID &&
+               !failed);
+        assert(vm_schema_resolve(owner, map_index, 1, &scalar, 1, &map) == SCHEMA_OK);
+        assert(vm_schema_snapshot_eligible(map));
+        assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &refinement) == SCHEMA_OK);
+        bool matches = false;
+        assert(vm_schema_runtime_check(refinement, zero, &matches) == SCHEMA_OK && !matches);
+        /* Positive rational products write arithmetic scratch over the unresolved
+         * parameter slot, 8192 bytes into resolved[]. No schema operation
+         * may clear that stale slot before rollback skips the failed suffix. */
+        assert(vm_schema_runtime_check(refinement, three, &matches) == SCHEMA_OK && matches);
+        before = vm_schema_budget_used(budget);
+        assert(vm_schema_resolve(owner, map_index, VM_SCHEMA_CLOSED, NULL, 0, &failed) ==
+                   SCHEMA_INVALID &&
+               !failed);
+        assert(vm_schema_budget_used(budget) == before);
+        vm_schema_handle_release(map);
+        map = NULL;
+        assert(vm_schema_resolve(owner, map_index, 1, &scalar, 1, &map) == SCHEMA_OK);
+        assert(vm_schema_handle_argument(map, 1) == scalar);
+        vm_schema_handle_release(refinement);
+        vm_schema_handle_release(map);
+        vm_schema_handle_release(parameter);
+        vm_schema_handle_release(foreign);
+        vm_schema_handle_release(scalar);
+        assert(vm_schema_budget_used(budget) == baseline);
+    }
+    release(three);
+    release(zero);
+    vm_schema_owner_release(other);
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
 
 static void shared_nominal_handles(void) {
   VMSchemaRecord records[] = {
@@ -2524,6 +2609,7 @@ static void uniform_nominal_arrays(void) {
 }
 
 void schema_contracts(void) {
+  resolution_workspace_reuse();
   uniform_nominal_arrays();
   shared_nominal_handles();
   binder_capacity();

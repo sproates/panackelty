@@ -132,8 +132,9 @@ performance acceptance remain pending. The default writer remains v9.
 The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
-scratch resets cover the current owner's tables; other structural schema limits
-are unchanged. Live zero-argument nominal type handles now share a charged,
+resolution now handles validated leaves without graph scratch and cleans up only
+the successfully resolved prefix for compounds. Guard bases use the retained
+index; visit-state clearing and structural schema limits remain unchanged. Live zero-argument nominal type handles now share a charged,
 owner-local weak index. Every typed value header remains charged. Decoded v10
 artifacts use a 256 MiB retained schema/value budget after full compiler
 measurements exceeded the initial 8 MiB and provisional 128 MiB allowances. Caller-selected budgets and

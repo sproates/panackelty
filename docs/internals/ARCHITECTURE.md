@@ -672,8 +672,12 @@ performance acceptance remain pending. The default writer remains v9.
 The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
-scratch resets cover the current owner's tables; other structural schema limits
-are unchanged. Decoded v10 artifacts have a 256 MiB retained
+resolution validates call ownership and binders before resolving leaf types
+without graph scratch. Compound resolution clears visit states, initialises
+depths on entry and releases only its successfully resolved prefix. Retained
+guard indexes avoid rebuilding a declaration-wide base table; owner construction
+still validates the graph. Structural schema limits are unchanged.
+Decoded v10 artifacts have a 256 MiB retained
 schema/value allowance, allocated on demand. The original 8 MiB profile cannot
 hold even the typed value headers of a 2,000-function compiler input.
 Live zero-argument nominal handles share an owner-local weak index charged with

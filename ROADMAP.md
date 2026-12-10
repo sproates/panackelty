@@ -122,6 +122,17 @@ performance acceptance. Default-v10 promotion is held. The historical VM already
 includes preceding ergonomics work; attribution must identify differing changes
 between the measured revisions rather than assume a programme label is a cause.
 
+The [first remediation checkpoint](tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+removes repeated leaf-resolution and scratch work. Three paired full-compiler
+runs reduce v10 median time from 45.21s to 28.33s with identical output. Native,
+fault, sanitizer and focused source checks pass after independent review.
+An inert-padding control reproduces a similar memory increase on the historical
+VM, making Value layout/allocation size the next memory experiment. The balanced
+v9 follow-up shows a 5.8% median slowdown; it remains unexplained and requires a
+controlled binary-layout comparison. This checkpoint is provisional, not accepted
+performance. Final bootstrap/full validation remain pending and default promotion
+is held.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

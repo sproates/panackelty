@@ -300,35 +300,68 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
  * bounded handle graph in dependency order; nominal declaration fields are not
  * handle edges and remain free to describe recursive data. */
 static VMSchemaStatus schema_graph_order(const VMSchemaInput *in, const uint32_t *bases,
-    uint32_t root, SchemaWorkspace *workspace, size_t *count)
+                                         const VMSchemaOwner *owner, uint32_t root,
+                                         SchemaWorkspace *workspace, size_t *count)
 {
     uint8_t *states = workspace->resolution.states, *depths = workspace->resolution.depths;
-    memset(states, 0, in->type_count); memset(depths, 0, in->type_count);
+    /* Each depth is initialized on entry, before a completed child can use it. */
+    memset(states, 0, in->type_count);
     *count = 0;
-    struct { uint32_t expression; size_t next; } stack[VM_SCHEMA_MAX_DEPTH];
-    size_t first = root == UINT32_MAX ? 0 : root, end = root == UINT32_MAX ? in->type_count : (size_t)root + 1;
+
+    struct {
+        uint32_t expression;
+        size_t next;
+    } stack[VM_SCHEMA_MAX_DEPTH];
+
+    size_t first = root == UINT32_MAX ? 0 : root,
+           end = root == UINT32_MAX ? in->type_count : (size_t)root + 1;
     for (size_t start = first; start < end; start++) {
-        if (states[start]) continue;
-        size_t depth = 1; stack[0].expression = (uint32_t)start; stack[0].next = 0;
-        states[start] = 1; depths[start] = 1;
+        if (states[start]) {
+            continue;
+        }
+        size_t depth = 1;
+        stack[0].expression = (uint32_t)start;
+        stack[0].next = 0;
+        states[start] = 1;
+        depths[start] = 1;
         while (depth) {
             uint32_t index = stack[depth - 1].expression;
             const VMSchemaType *type = &in->types[index];
             size_t children = type->kind == SCHEMA_GUARD ? 1 : type->argument_count;
             size_t next = stack[depth - 1].next;
             if (next == children) {
-                states[index] = 2; workspace->resolution.order[(*count)++] = index; depth--; continue;
+                states[index] = 2;
+                workspace->resolution.order[(*count)++] = index;
+                depth--;
+                continue;
             }
-            uint32_t child = type->kind == SCHEMA_GUARD ? bases[type->target] : in->arguments[type->argument_start + next];
-            if (child >= in->type_count || states[child] == 1) return SCHEMA_INVALID;
+            /* Construction uses checked input bases; resolution uses the retained
+             * owner's validated index without rebuilding a declaration table. */
+            uint32_t child = type->kind == SCHEMA_GUARD
+                                 ? (owner ? owner->guard_by_declaration[type->target]->base
+                                          : bases[type->target])
+                                 : in->arguments[type->argument_start + next];
+            if (child >= in->type_count || states[child] == 1) {
+                return SCHEMA_INVALID;
+            }
             if (states[child] == 2) {
-                if (depths[child] >= VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
-                if (depths[index] <= depths[child]) depths[index] = depths[child] + 1;
-                stack[depth - 1].next++; continue;
+                if (depths[child] >= VM_SCHEMA_MAX_DEPTH) {
+                    return SCHEMA_LIMIT;
+                }
+                if (depths[index] <= depths[child]) {
+                    depths[index] = depths[child] + 1;
+                }
+                stack[depth - 1].next++;
+                continue;
             }
-            if (depth == VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
-            stack[depth].expression = child; stack[depth].next = 0;
-            states[child] = 1; depths[child] = 1; depth++;
+            if (depth == VM_SCHEMA_MAX_DEPTH) {
+                return SCHEMA_LIMIT;
+            }
+            stack[depth].expression = child;
+            stack[depth].next = 0;
+            states[child] = 1;
+            depths[child] = 1;
+            depth++;
         }
     }
     return SCHEMA_OK;
@@ -491,7 +524,7 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
         if (type->kind == SCHEMA_NOMINAL && declared[type->target]) return SCHEMA_INVALID;
     }
     size_t ordered = 0;
-    return schema_graph_order(in, bases, UINT32_MAX, workspace, &ordered);
+    return schema_graph_order(in, bases, NULL, UINT32_MAX, workspace, &ordered);
 }
 
 static VMSchemaStatus validate_functions(const VMSchemaInput *in,
@@ -2190,41 +2223,67 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
             return SCHEMA_INVALID;
         }
     }
-    SchemaWorkspace *workspace = &owner->budget->workspace;
-    /* Graph ordering initializes states/depths and writes every used order slot.
-     * Only reachable resolved entries are consumed, all within this owner. */
-    memset(workspace->resolution.resolved, 0,
-           owner->tables.type_count * sizeof(*workspace->resolution.resolved));
-    uint32_t bases[VM_SCHEMA_MAX_DECLARATIONS];
-    for (size_t i = 0; i < owner->tables.record_count; i++) {
-        const VMSchemaGuard *guard = vm_schema_guard(owner, (uint32_t)i);
-        bases[i] = guard ? guard->base : UINT32_MAX;
+    const VMSchemaType *root = &owner->tables.types[expression];
+    /* Validated leaves have no handle dependencies. Keep the common path out of
+     * shared scratch, after the same call and owner checks as compound types. */
+    if (root->kind == SCHEMA_PARAMETER) {
+        if (root->binder != binder || root->target >= count) {
+            return SCHEMA_INVALID;
+        }
+        if (!vm_schema_handle_retain(arguments[root->target])) {
+            return SCHEMA_LIMIT;
+        }
+        *out = arguments[root->target];
+        return SCHEMA_OK;
     }
+    if (root->kind != SCHEMA_GUARD && !root->argument_count) {
+        return new_handle(owner, root->kind, root->target, NULL, 0, NULL, out);
+    }
+
+    SchemaWorkspace *workspace = &owner->budget->workspace;
     size_t ordered = 0;
-    VMSchemaStatus status = schema_graph_order(&owner->tables, bases, expression, workspace, &ordered);
-    if (status != SCHEMA_OK) return status;
+    VMSchemaStatus status =
+        schema_graph_order(&owner->tables, NULL, owner, expression, workspace, &ordered);
+    if (status != SCHEMA_OK) {
+        return status;
+    }
     VMSchemaHandle **resolved = workspace->resolution.resolved;
-    for (size_t item = 0; item < ordered; item++) {
-        uint32_t i = workspace->resolution.order[item];
+    /* Only the successfully resolved prefix owns references. Dependency order
+     * writes every consumed slot before use, even after other workspace users. */
+    size_t completed = 0;
+    for (; completed < ordered; completed++) {
+        uint32_t i = workspace->resolution.order[completed];
         const VMSchemaType *type = &owner->tables.types[i];
         if (type->kind == SCHEMA_PARAMETER) {
-            if (type->binder != binder || type->target >= count) { status = SCHEMA_INVALID; break; }
-            if (!vm_schema_handle_retain(arguments[type->target])) { status = SCHEMA_LIMIT; break; }
+            if (type->binder != binder || type->target >= count) {
+                status = SCHEMA_INVALID;
+                break;
+            }
+            if (!vm_schema_handle_retain(arguments[type->target])) {
+                status = SCHEMA_LIMIT;
+                break;
+            }
             resolved[i] = arguments[type->target];
         } else {
             VMSchemaHandle *children[VM_SCHEMA_MAX_ARITY + 1];
-            for (size_t j = 0; j < type->argument_count; j++)
+            for (size_t j = 0; j < type->argument_count; j++) {
                 children[j] = resolved[owner->tables.arguments[type->argument_start + j]];
-            VMSchemaHandle *base = type->kind == SCHEMA_GUARD ? resolved[bases[type->target]] : NULL;
-            status = new_handle(owner, type->kind, type->target, children, type->argument_count, base, &resolved[i]);
-            if (status != SCHEMA_OK) break;
+            }
+            VMSchemaHandle *base = type->kind == SCHEMA_GUARD
+                                       ? resolved[owner->guard_by_declaration[type->target]->base]
+                                       : NULL;
+            status = new_handle(owner, type->kind, type->target, children, type->argument_count,
+                                base, &resolved[i]);
+            if (status != SCHEMA_OK) {
+                break;
+            }
         }
     }
     if (status == SCHEMA_OK) {
         *out = resolved[expression];
         resolved[expression] = NULL;
     }
-    for (size_t item = 0; item < ordered; item++) {
+    for (size_t item = 0; item < completed; item++) {
         uint32_t i = workspace->resolution.order[item];
         vm_schema_handle_release(resolved[i]);
         resolved[i] = NULL;

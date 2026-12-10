@@ -15,6 +15,16 @@ is the next priority; default-v10 promotion is held pending explicit performance
 acceptance. The historical VM includes preceding ergonomics work, and identical
 compiler/source inputs were used; the v9 RSS increase still needs causal attribution.
 
+The [first remediation checkpoint](../tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+reduces repeated schema-resolution work. Paired v10 full-compiler median time
+falls from 45.21s to 28.33s with identical output; focused normal/sanitizer checks
+pass and independent review findings are addressed. A historical-VM padding
+control raises median RSS from 461.70 to 576.91 MiB, supporting value layout and
+allocation size as a major contributor. The memory fix is not implemented;
+the balanced-order v9 follow-up shows a 5.8% median slowdown requiring further
+binary-layout investigation. This checkpoint is provisional. The remaining costs
+and final acceptance stay open.
+
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
 queue's exact payload type through generic `send` and `receive` wrappers. The
@@ -137,8 +147,9 @@ performance acceptance remain pending. The default writer remains v9.
 The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
-scratch resets cover the current owner's tables; other structural schema limits
-are unchanged. Live non-generic nominal handles now share a charged owner-local
+resolution now handles validated leaves without graph scratch and cleans up only
+the successfully resolved prefix for compounds. Guard bases use the retained
+index; visit-state clearing and structural schema limits remain unchanged. Live non-generic nominal handles now share a charged owner-local
 weak index. The decoded-artifact retained schema/value allowance is
 256 MiB, allocated on demand, while all value charges, caller-selected budgets and
 worker snapshot limits remain in force.

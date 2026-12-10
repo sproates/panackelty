@@ -6,6 +6,259 @@
 
 # Validation profiling baseline
 
+## GI#789 schema-resolution remediation, 10 December 2026
+
+This is the first optimisation checkpoint under the rejected-overhead remediation
+plan. It changes resolution work without adding a cache, changing Value layout,
+raising budgets or bypassing owner/binder/guard validation. It does not establish
+performance acceptance or complete the concurrency programme.
+
+The candidate resolves validated leaves directly after the existing admission
+checks. Compound resolution uses the retained guard index, initialises depths
+when visited and releases only the successfully resolved prefix. It no longer
+clears the entire resolved-handle table or builds every guard base for each call.
+Graph visit-state clearing remains for compound roots; no additional retained
+metadata or workspace capacity is introduced.
+
+### Validation and provenance
+
+The preceding VM is the pinned binary from the initial investigation, SHA-256
+`2cabf4072b20340a9e2c2249efab93e433c5bf8c77102af618426ecf8e7dfac4`.
+The candidate VM SHA-256 is
+`a2c21ad07b093033618e01386e5b0ba25e467a739cb33cda651eb3e839667977`.
+It was built with the same default -O2 toolchain/libraries at base commit
+`d30492f4` plus the reviewed resolver change. Compiler artifacts and compiler
+source are unchanged from the initial comparison below. The historical VM is
+still d5bbd969; it is not the slower pre-optimisation candidate.
+
+Full native module contracts and all 6,828 native allocation-failure cases passed
+normally and under ASan/UBSan. The new regression overwrites an unresolved handle
+slot with arithmetic scratch before failed compound resolution, then checks
+NULL output, exact budget restoration and a successful retry. Independent review
+identified this coverage gap in the initial fixture; it was addressed before the
+final checks. Source-free generic inference/explicit-argument tests and large
+array tests pass; large arrays also pass under ASan/UBSan. Sanitizers use
+-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined with leak detection
+disabled and UBSan halt-on-error. Native allocation accounting remains checked.
+
+Focused checks apply to this coordinated development batch. Final bootstrap,
+canonical full validation, hosted integration and performance acceptance remain
+pending. No default writer, seed, stable installation or website change is made.
+
+### Measurement method
+
+The same Mac, source files and saved compiler artifacts are used as in the
+initial investigation below. For each compiler-source/stdlib-fixture workload
+and v9/v10 compiler representation, run three before/after pairs in the order
+before/after, after/before, before/after. These are alternating exploratory pairs,
+not a fully counterbalanced study. Every output is checked byte for byte.
+No project build or test runs alongside timing. Desktop services, CPU frequency
+and OS page-cache state remain uncontrolled. Application incremental caching
+is disabled; outputs remain v9, and the stdlib fixture is compiled rather than
+executed. A preliminary candidate self-build took 27.64s and produced identical
+output; it is excluded from the repeated comparison.
+
+### Repeated resolver comparisons
+
+All 24 executions completed with byte-identical output for each workload, matching
+the artifact hashes in the initial investigation. Each cell below summarises three
+runs; raw observations follow. RSS is reported independently of typed charges.
+
+| Workload/compiler | Before wall median (range), s | After wall median (range), s | Before/after median RSS, MiB |
+| --- | --- | --- | --- |
+| compiler/v10 | 45.21 (44.55–45.71) | 28.33 (27.18–29.01) | 570.88 / 576.06 |
+| compiler/v9 | 21.93 (21.40–22.23) | 22.86 (20.86–23.01) | 584.11 / 575.78 |
+| stdlib/v10 | 0.79 (0.78–0.80) | 0.47 (0.44–0.48) | 36.03 / 36.55 |
+| stdlib/v9 | 0.31 (0.30–0.31) | 0.30 (0.30–0.30) | 38.89 / 38.91 |
+
+| Sample | Wall s | User s | System s | Peak RSS bytes |
+| --- | --- | --- | --- | --- |
+| compiler-v10-1-before | 44.55 | 43.64 | 0.31 | 603471872 |
+| compiler-v10-1-after | 28.33 | 27.60 | 0.30 | 601571328 |
+| compiler-v10-2-after | 27.18 | 26.78 | 0.20 | 607617024 |
+| compiler-v10-2-before | 45.21 | 43.83 | 0.50 | 591052800 |
+| compiler-v10-3-before | 45.71 | 44.57 | 0.41 | 598605824 |
+| compiler-v10-3-after | 29.01 | 28.40 | 0.27 | 604045312 |
+| compiler-v9-1-before | 21.93 | 21.30 | 0.32 | 602652672 |
+| compiler-v9-1-after | 22.86 | 22.26 | 0.30 | 610861056 |
+| compiler-v9-2-after | 23.01 | 21.94 | 0.48 | 603750400 |
+| compiler-v9-2-before | 21.40 | 20.72 | 0.44 | 617938944 |
+| compiler-v9-3-before | 22.23 | 21.70 | 0.34 | 612483072 |
+| compiler-v9-3-after | 20.86 | 20.30 | 0.29 | 600817664 |
+| stdlib-v10-1-before | 0.80 | 0.78 | 0.01 | 37781504 |
+| stdlib-v10-1-after | 0.47 | 0.45 | 0.00 | 38322176 |
+| stdlib-v10-2-after | 0.44 | 0.42 | 0.00 | 38207488 |
+| stdlib-v10-2-before | 0.78 | 0.76 | 0.01 | 37945344 |
+| stdlib-v10-3-before | 0.79 | 0.77 | 0.01 | 37748736 |
+| stdlib-v10-3-after | 0.48 | 0.47 | 0.01 | 38453248 |
+| stdlib-v9-1-before | 0.30 | 0.28 | 0.01 | 40992768 |
+| stdlib-v9-1-after | 0.30 | 0.29 | 0.00 | 40763392 |
+| stdlib-v9-2-after | 0.30 | 0.29 | 0.00 | 40796160 |
+| stdlib-v9-2-before | 0.31 | 0.30 | 0.00 | 40779776 |
+| stdlib-v9-3-before | 0.31 | 0.29 | 0.00 | 40730624 |
+| stdlib-v9-3-after | 0.30 | 0.29 | 0.00 | 40894464 |
+
+Typed full-compiler compilation improves 37.3% by median, and the stdlib fixture
+improves 40.5%. This is a substantial development improvement, not acceptance:
+current-v10 compilation remains slower than v9 and the historical baseline.
+The first two v9 pairs were slower on the candidate but the third was faster;
+the median increase is 4.2% with overlapping ranges. That variation does not
+establish either a regression cause or performance parity. A bounded balanced-order
+follow-up is required below before interpreting the ordinary execution effect.
+
+### Balanced v9 follow-up
+
+Because the first v9 pairs changed direction, an eight-run follow-up used the
+same binaries and inputs in ABBA, BAAB order (A=before, B=candidate), after the
+padding control completed. All outputs match byte for byte. Median wall time is
+20.695s before and 21.890s after, an increase of 5.8%; ranges are 20.61–22.22s and
+21.00–22.86s. This remains an unresolved regression observation, not evidence of
+parity or a cost accepted by the owner. The checkpoint is provisional.
+
+The v9 runtime bypasses typed resolution, but the changed schema object also
+changes downstream binary layout. Inspection found allocation/refcount symbols
+moved 164 bytes while execute retained its address. This is an attribution lead,
+not a demonstrated cause. Next action is a controlled relinking/layout comparison
+alongside the value-layout experiment, with the delivery maintainer responsible.
+If the cost persists, revise or revert the affected optimisation rather than
+carrying the regression into acceptance. Do not label these observations noise.
+
+| Run | Variant | Wall s | User s | System s | RSS bytes | Instructions | Cycles |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | before | 22.22 | 21.69 | 0.36 | 610451456 | 444087805449 | 94070090370 |
+| 2 | after | 22.86 | 21.60 | 0.61 | 600965120 | 445204040103 | 94238065348 |
+| 3 | after | 21.40 | 20.85 | 0.36 | 604209152 | 444420442233 | 90436161276 |
+| 4 | before | 20.62 | 20.21 | 0.29 | 601899008 | 443630677528 | 87596978158 |
+| 5 | after | 21.00 | 20.48 | 0.33 | 606732288 | 444587049632 | 88831142380 |
+| 6 | before | 20.61 | 20.17 | 0.29 | 607191040 | 443650997132 | 87351959090 |
+| 7 | before | 20.77 | 20.35 | 0.30 | 610861056 | 444071774781 | 88207910737 |
+| 8 | after | 22.38 | 21.74 | 0.36 | 604143616 | 443851540743 | 94291735157 |
+
+### Value allocation-size control
+
+A second experiment keeps the historical d5bbd969 VM unchanged except for adding
+`unsigned char attribution_padding[24];` after Value.key_forbidden in an isolated
+source archive. It runs the same frozen v9 compiler on the same current source.
+This is an experimental control, not a proposed product change. Its binary hash is
+`d0b92e942127e43f060e36375408becf29c6ab19ea81a9a4e83012f931347ef9`.
+Build command: `make -C build/performance-remediation/padded-baseline CFLAGS=-O2 panack-vm`.
+
+A separate C probe reports sizeof(Value), offsetof(Value, as), and malloc_size of
+a calloc-allocated Value, compiled against each revision's header with the same
+compiler. On this Mac:
+
+| Header | sizeof(Value) | Union offset | Allocator block bytes |
+| --- | --- | --- | --- |
+| Historical | 64 | 16 | 64 |
+| Current | 88 | 40 | 96 |
+| Padded historical control | 88 | 40 | 96 |
+
+The allocation-class increase is 32 bytes, although the requested struct increase
+is 24 bytes. It applies to ordinary allocated v9 values even with no typed metadata.
+Three alternating historical/control pairs run after the schema measurements,
+with no competing project work, checking each emitted compiler byte for byte.
+This isolates the effects of larger headers, allocation classes and shifted value
+payload offsets together; it cannot separate those effects from each other or
+prove that every byte of the current VM's RSS increase has the same cause.
+
+### Allocation-size control results
+
+All six runs produced the identical current v9 compiler artifact. Median peak
+RSS was 461.70 MiB unmodified and 576.91 MiB padded; median wall time was 19.22s
+and 21.44s respectively. The control reproduces a similar memory increase to the
+current VM while adding no schema execution, worker machinery or compiler-source
+changes. This supports Value layout/allocation size as a major contributor, not
+an exact decomposition of current RSS. The controls also suggest a timing cost,
+but do not identify which part of layout/allocation behaviour causes it.
+
+| Sample | Wall s | User s | System s | Peak RSS bytes |
+| --- | --- | --- | --- | --- |
+| 1-old | 20.01 | 19.40 | 0.34 | 492339200 |
+| 1-padded | 22.72 | 21.62 | 0.42 | 606420992 |
+| 2-padded | 21.44 | 20.98 | 0.32 | 600702976 |
+| 2-old | 19.02 | 18.64 | 0.23 | 484130816 |
+| 3-old | 19.22 | 18.77 | 0.27 | 481951744 |
+| 3-padded | 20.41 | 19.92 | 0.32 | 604930048 |
+
+Next memory experiment: assess a field-order change that reduces padding without
+removing metadata, then measure allocator class and paired v9/v10 workloads before
+retaining it. If that is insufficient, assess optional metadata storage with its
+indirection, allocation and lifetime costs. Neither experiment is implemented by
+this checkpoint. The existing memory overhead remains rejected.
+
+### Remediation reproduction runners
+
+These runners were executed sequentially from the checkout. Prepare the pinned
+binaries described above, then save each runner outside the source tree and use
+a fresh output directory. Samples retain wall/user/system seconds and RSS bytes.
+
+**Schema before/after**
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-schema-pairs';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+for(const workload of ['compiler','stdlib'])for(const format of ['v10','v9'])for(let round=1;round<=3;round++)for(const variant of round===2?['after','before']:['before','after']){
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variant==='before'?'build/performance-remediation/before-vm':'./panack-vm';
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const row={id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 24 paired executions passed with byte-identical outputs.');
+```
+
+**Historical allocation-size control**
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process');
+const root=process.cwd(),out='/tmp/panack-padding-pairs';fs.mkdirSync(out,{recursive:true});
+const rows=[],expected=fs.readFileSync('build/compiler/candidate.bc');
+for(let round=1;round<=3;round++)for(const variant of round===2?['padded','old']:['old','padded']){
+ const vm=variant==='old'?'build/performance-baseline-d5bbd969/panack-vm':'build/performance-remediation/padded-baseline/panack-vm';
+ const id=`${round}-${variant}`,artifact=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run','build/compiler/candidate.bc','compile','src/compiler/main.panack','-o',artifact],{env:{...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root},encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ if(!fs.readFileSync(artifact).equals(expected))throw Error(id+' output differs');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);if(!t||!rss)throw Error('timer missing');
+ const row={id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1]};rows.push(row);fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(artifact);
+}
+```
+
+**Balanced v9 follow-up**
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-v9-followup';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+let serial=0;for(const variant of ['before','after','after','before','after','before','before','after']){
+ const workload='compiler',format='v9',round=++serial;
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variant==='before'?'build/performance-remediation/before-vm':'./panack-vm';
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const instructions=r.stderr.match(/(\d+)\s+instructions retired/),cycles=r.stderr.match(/(\d+)\s+cycles elapsed/);if(!instructions||!cycles)throw Error('hardware counts missing');
+ const row={instructions:+instructions[1],cycles:+cycles[1],id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 8 ABBA/BAAB executions passed with byte-identical outputs.');
+```
+
 ## GI#789 compiler and VM performance investigation, 10 December 2026
 
 This investigation begins the agreed performance acceptance work at `77ab7a82`.

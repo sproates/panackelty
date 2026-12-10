@@ -84,6 +84,16 @@ tags, fixed wire values, invalid tags, truncated words and preserved reader stat
 through source-free v9/v10 execution. The compiler cache integration harness also
 checks reuse, corruption fallback and input changes with the rebuilt candidate.
 
+`typed_retention.cjs` retains 262,143 distinct variants in a shallow tree, traverses
+them and repeats the operation through source-free v9/v10 execution, including
+ASan/UBSan runs. Native schema tests cover owner-local nominal sharing, exact-budget
+cache hits, independent generic handles, invalid and foreign warm-cache requests,
+closed budgets, escaped values and iterative child release. Fault preflights check
+partial-parent rollback, allocation-free reuse and fresh allocation after the final
+release; full normal and sanitizer sweeps check every reached allocation failure.
+The smaller compiler retention reproducer passes. Large collection validation still
+has its independent 65,536-visit bound and remains compiler-transition work.
+
 Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
 independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
 lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free

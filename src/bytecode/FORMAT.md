@@ -339,12 +339,20 @@ and u16 function count, three sections appear, each prefixed by its big-endian u
 byte length: declaration/type schemas, function contracts, and variant metadata.
 Their exact tables are documented in the [typed execution contract](../../docs/roadmap/records/typed-artifact-execution-contract.md).
 The respective wire limits are 256 KiB, 160 KiB and 192 KiB. A decoded artifact owns
-an independent 8 MiB schema budget, retained by live call environments, concrete
-types and typed values. Existing artifact, function, instruction and name limits
+an independent 128 MiB retained schema/value budget, allocated on demand and
+retained by live call environments, concrete types and typed value headers.
+This provisional compiler-workload allowance replaces the initial 8 MiB profile;
+it does not change schema-section limits or caller-supplied native budgets.
+Existing artifact, function, instruction and name limits
 continue to apply. V10 executable names must be nonempty UTF-8 without NUL; string
 literals retain embedded NUL. No trailing bytes are permitted. The per-artifact
 budget is not a shared service budget across independently loaded Programs; that
 host integration remains part of composite transport delivery.
+
+Live zero-argument nominal type handles share one weak slot per declaration in
+their owner. The bounded index is charged to the owner, retains no handles and is
+cleared before each handle's final release. Generic applications still use
+structural comparison; every distinct typed value header remains charged.
 
 After the sections, functions retain their v9 encoding. Opcode 24 is
 `TYPED_RECORD`: u32 type-expression index, then u16 field count. Values are popped

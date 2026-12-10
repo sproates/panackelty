@@ -131,8 +131,9 @@ performance acceptance remain pending. The default writer remains v9.
 The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
-scratch resets cover the current owner's tables; other schema limits and the
-8 MiB owner budget are unchanged.
+scratch resets cover the current owner's tables; other structural schema limits
+are unchanged. The later retention checkpoint below replaces the initial 8 MiB
+decoded-artifact allowance with a measured provisional 128 MiB limit.
 
 The production compiler capacity assessment found 1,212 reached functions and
 220 nominal declarations, requiring 1,432 binders. The former 1,024-binder bound
@@ -160,16 +161,60 @@ the VM verifier. That saved compiler checks and compiles the arithmetic example;
 its output verifies and runs with the expected result. This is initial execution
 evidence, not final bootstrap acceptance. Selected functional cases for records
 and enums, ergonomic values, generic methods and CLI commands pass source,
-compile and saved-bytecode execution with this compiler. Compiling its own source
-still traps with `invalid typed record construction`. A diagnostic build locates
+compile and saved-bytecode execution with this compiler. The first selfcompile
+attempt trapped with `invalid typed record construction`. A diagnostic build located
 SCHEMA_LIMIT while resolving SourcePos in advance_position: the shared retained
 schema/value budget holds 8,388,606 of its 8,388,608 bytes and rejects another
 64-byte schema handle. This is budget exhaustion, not a record-type mismatch.
-Retained metadata/value costs under compiler workloads are the next transition
-obstacle; the budget has not been increased. The compiler still emits v9 by default.
+This identified retained metadata/value costs under compiler workloads as the next
+transition obstacle. The compiler still emits v9 by default.
 A standalone 51,803-byte source containing 2,000 trivial functions reproduces the
-same budget exhaustion with the typed compiler; the ordinary v9 candidate accepts
-it. This supplies a smaller workload for the retained-cost investigation.
+same budget exhaustion with the initial typed runtime; the ordinary v9 candidate
+accepts it. The retention checkpoint below now accepts this workload as well.
+
+Live zero-argument nominal handles now share a weak slot per declaration in the
+same owner. The index has at most 256 slots, is charged in the owner allocation,
+and owns no references. Resolution still validates binders and foreign arguments
+before reuse; a closed budget rejects even a warm hit. Final iterative release
+clears the slot before freeing the handle. Generic applications retain their
+existing allocation and structural-comparison behaviour. Distinct values are not
+interned, and every typed value header remains charged.
+
+Diagnostic native runs on the same source and saved compiler measured retained
+charges, not total process memory. All four measurement runs used a fixed 512 MiB
+diagnostic ceiling, separately from the runtime's new 128 MiB default:
+
+| Workload | Before sharing | After sharing |
+| --- | ---: | ---: |
+| Check 2,000 trivial functions | 19,235,502 bytes | 11,371,854 bytes |
+| Selfcompile up to the next validation failure | 70,739,782 bytes | 41,307,398 bytes |
+
+All four runs returned charged usage to zero at teardown. The first workload's
+pre-sharing peak includes 8,958,752 bytes of typed value headers alone, so removing
+duplicate schema handles cannot make the initial 8 MiB quota sufficient. The
+decoded v10 runtime now permits 128 MiB of retained schema/value charges per
+artifact, allocated on demand. This provisional allowance is 16 times the initial
+profile and above the measured 70.7 MB pre-sharing partial compiler workload;
+it is not completed compiler memory acceptance. Caller-selected native budgets,
+schema wire/count limits, copied-payload accounting and worker snapshot quotas
+are unchanged. Independently loaded artifacts have independent allowances; this
+is not an aggregate process or service bound.
+
+The rebuilt runtime accepts the smaller compiler reproducer and saved v9/v10
+programs holding 262,143 distinct shallow-tree variants simultaneously. Native
+exact-budget, owner-isolation, close, escaped-value and partial-failure tests pass;
+normal and ASan/UBSan suites cover 6,828 allocation failures. The two source-test
+iterations exercise release; native accounting and diagnostic teardown checks
+establish that charges return to zero.
+
+Full selfcompile now reaches `normalize_line_breaks` with 43,175 tokens and stops
+at the separate 65,536-visit value-validation limit. The runtime reports this as
+`typed argument mismatch`, but diagnostic status is SCHEMA_LIMIT. A small source
+passing 32,768 references to one `Cell(1)` value, produced by 15 array
+self-concatenations, reproduces that work limit. Its 2,193-byte diagnostic baseline
+peak counts retained schemas and typed headers, not the array backing storage.
+Bounded collection validation is the next transition step; it is not a remaining
+retention leak or a bootstrap success.
 
 Focused source-free v9/v10 fixtures check the real digest callers and every
 intrinsic tag, including invalid and truncated input. The rebuilt ordinary
@@ -186,7 +231,8 @@ A local 200,000-call native API probe measured one-type schema resolution at
 0.0808 seconds before and 0.00523 seconds after narrowing scratch resets; with
 4,096 types it measured 0.0892 and 0.0692 seconds. These short microbenchmarks
 support the scratch-reset change, not an end-to-end compiler performance claim.
-The fixed scratch capacity and 8 MiB retained-owner budget are unchanged.
+The fixed scratch capacity is unchanged. The retained allowance at that earlier
+measurement was 8 MiB; the retention checkpoint above records its later revision.
 
 The compiler-helper source fixture produces 47 functions, 970 instructions and
 17,460 bytes with v9, versus 18 functions, 456 instructions and 9,174 bytes with
@@ -644,7 +690,9 @@ Budget closure prevents new calls/resolution while existing metadata remains rea
 One call allocation holds at most 129 pointers (64 generic arguments, 64 ordinary
 parameter types and one result). Its header/storage and every resolved handle are
 charged to the existing budget. Creation performs at most 65 bounded expression
-resolutions using the existing reusable workspace. It does not cache across calls.
+resolutions using the existing reusable workspace. Call environments remain
+independent; their live zero-argument nominal handles may share the owner's weak
+index described above. Generic applications are not cached across calls.
 Any partial allocation, substitution-depth or quota failure rolls back all new
 charges. Exact quota, one-byte shortage, partial depth failure, repeated generic
 handles, unused arguments and allocation-site injection have focused coverage.

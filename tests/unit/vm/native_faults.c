@@ -231,6 +231,42 @@ static void schema_decode_allocations(void)
     vm_schema_budget_release(budget);
 }
 
+static void schema_nominal_sharing_preflight(void)
+{
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Marker", 0, 0, 0};
+    VMSchemaType types[] = {{SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t binder = 0, argument = 0;
+    VMSchemaInput input = {&record, 1, types, 2, &argument, 1, NULL, 0, &binder, 1};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+    VMSchemaHandle *first = NULL, *alias = NULL, *array = NULL;
+    size_t owner_charge = vm_schema_owner_charge(owner), live = fault_live();
+    // The nominal allocation succeeds, then its parent allocation fails.
+    fault_reset(2);
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_NO_MEMORY && !array);
+    assert(fault_triggered() && vm_schema_budget_used(budget) == owner_charge && fault_live() == live);
+    fault_reset(0);
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+    size_t used = vm_schema_budget_used(budget); live = fault_live();
+    fault_reset(1);
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &alias) == SCHEMA_OK && alias == first);
+    assert(!fault_attempts() && !fault_triggered());
+    assert(vm_schema_budget_used(budget) == used && fault_live() == live);
+    fault_reset(0);
+    vm_schema_handle_release(alias); vm_schema_handle_release(first);
+    assert(vm_schema_budget_used(budget) == owner_charge);
+    // The dead weak slot must not be reused after final release.
+    fault_reset(1);
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_NO_MEMORY && !first);
+    assert(fault_triggered() && vm_schema_budget_used(budget) == owner_charge);
+    fault_reset(0);
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+    vm_schema_handle_release(first); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 static void schema_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(65536);
@@ -3100,6 +3136,7 @@ int main(int argc, char **argv)
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
         schema_scalar_preflight();
+        schema_nominal_sharing_preflight();
         for (variant_bad_section = 0; variant_bad_section < 4; variant_bad_section++)
             sweep("variant decoding and malformed rollback", variant_decode_allocations);
         variant_bad_section = 0;

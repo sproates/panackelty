@@ -747,7 +747,7 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         }
         VMSchemaBudget *budget = NULL;
         if (!r.error) {
-            budget = vm_schema_budget_create(8u * 1024u * 1024u);
+            budget = vm_schema_budget_create(MAX_TYPED_RETAINED);
             if (!budget) fail(&r, "out of memory");
         }
         if (!r.error) {

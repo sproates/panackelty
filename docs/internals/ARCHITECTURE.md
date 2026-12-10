@@ -672,8 +672,13 @@ performance acceptance remain pending. The default writer remains v9.
 The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
-scratch resets cover the current owner's tables; other schema limits and the
-8 MiB owner budget are unchanged.
+scratch resets cover the current owner's tables; other structural schema limits
+are unchanged. Decoded v10 artifacts have a provisional 128 MiB retained
+schema/value allowance, allocated on demand. The original 8 MiB profile cannot
+hold even the typed value headers of a 2,000-function compiler input.
+Live zero-argument nominal handles share an owner-local weak index charged with
+the owner. Final release removes the slot; generic handles and per-value charges
+remain independent. Caller-selected budgets and worker snapshot limits are unchanged.
 
 Compiler-cache and package checksums use checked SHA-256 contexts with the same
 chunking and consuming finish semantics. Package diagnostics retain the native

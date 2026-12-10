@@ -2347,7 +2347,81 @@ static void workspace_owner_sizes(void)
     free(names); free(binders); free(types); free(records);
 }
 
+
+static void shared_nominal_handles(void) {
+  VMSchemaRecord records[] = {
+    {SCHEMA_STANDALONE, "", "", "main.panack", "First", 0, 0, 0},
+    {SCHEMA_STANDALONE, "", "", "main.panack", "Second", 1, 0, 0}
+  };
+  VMSchemaType types[] = {
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}
+  };
+  uint32_t binders[] = {0, 0, 1}, argument = 0;
+  VMSchemaInput input = {records, 2, types, 4, &argument, 1, NULL, 0, binders, 3};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+  size_t owner_charge = vm_schema_owner_charge(owner);
+  VMSchemaHandle *first = NULL, *again = NULL, *array = NULL, *other = NULL;
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+  size_t handle_charge = vm_schema_budget_used(budget) - owner_charge;
+  assert(handle_charge);
+  assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == first);
+  assert(vm_schema_budget_used(budget) == owner_charge + handle_charge);
+  vm_schema_handle_release(again);
+  VMSchemaOwner *foreign = vm_schema_owner_create(budget, &input, &status); assert(foreign);
+  assert(vm_schema_resolve(foreign, 0, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_OK && other != first);
+  assert(vm_schema_resolve(owner, 0, 2, &other, 1, &again) == SCHEMA_INVALID && !again);
+  assert(vm_schema_resolve(owner, 0, 3, NULL, 0, &again) == SCHEMA_INVALID && !again);
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, &first, 1, &again) == SCHEMA_INVALID && !again);
+  assert(vm_schema_resolve(owner, 0, 2, &first, 1, &again) == SCHEMA_OK && again == first);
+  vm_schema_handle_release(again); vm_schema_handle_release(other); vm_schema_owner_release(foreign);
+  assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_OK);
+  assert(vm_schema_handle_argument(array, 0) == first);
+  vm_schema_handle_release(first);
+  vm_schema_handle_release(array); /* Last nominal release happens through the child worklist. */
+  assert(vm_schema_budget_used(budget) == owner_charge);
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+  assert(vm_schema_budget_used(budget) == owner_charge + handle_charge);
+  Value *value = NULL;
+  assert(vm_schema_record_create(first, NULL, 0, &value) == SCHEMA_OK);
+  assert(vm_schema_budget_used(budget) == owner_charge + handle_charge + sizeof(Value));
+  vm_schema_owner_release(owner); /* The escaped value and handle keep the owner alive. */
+  vm_schema_budget_close(budget);
+  assert(vm_schema_resolve(vm_schema_handle_owner(first), 0, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_CLOSED && !again);
+  assert(!strcmp(vm_schema_record(vm_schema_handle_owner(first), 0)->name, "First"));
+  vm_schema_handle_release(first); release(value);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+
+  for (size_t shortfall = 0; shortfall < 2; shortfall++) {
+    budget = vm_schema_budget_create(owner_charge + handle_charge - shortfall); assert(budget);
+    owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+    status = vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &first);
+    if (shortfall) {
+      assert(status == SCHEMA_LIMIT && !first && vm_schema_budget_used(budget) == owner_charge);
+    } else {
+      assert(status == SCHEMA_OK && first);
+      assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == first);
+      assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_LIMIT && !other);
+      assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_LIMIT && !array);
+      assert(vm_schema_budget_used(budget) == owner_charge + handle_charge);
+      vm_schema_handle_release(again); vm_schema_handle_release(first);
+      assert(vm_schema_budget_used(budget) == owner_charge);
+      // A failed parent resolution must remove its newly created child's weak slot.
+      assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &array) == SCHEMA_LIMIT && !array);
+      assert(vm_schema_budget_used(budget) == owner_charge);
+      assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK);
+      vm_schema_handle_release(again);
+    }
+    vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  }
+}
+
 void schema_contracts(void) {
+  shared_nominal_handles();
   binder_capacity();
   workspace_owner_sizes();
   typed_collection_values();

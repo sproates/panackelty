@@ -50,7 +50,10 @@ Compiler-cache and package checksums now use checked SHA-256 contexts. Generated
 intrinsic-cache decoding uses balanced tag dispatch without changing cache bytes.
 The opt-in writer now emits the full production compiler as a verified v10 artifact.
 That compiler passes an
-initial check/compile/run smoke test. Broader execution and bootstrap acceptance
+initial check/compile/run smoke test. Shared live nominal handles reduce retained
+schema costs, and a measured provisional 128 MiB allowance admits the smaller
+compiler retention reproducer. Full selfcompilation now reaches the separate
+value-validation work limit on a large token array. Broader execution and bootstrap acceptance
 remain pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;

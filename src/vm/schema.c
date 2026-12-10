@@ -72,12 +72,14 @@ struct VMSchemaOwner {
     const VMSchemaGuard *guards; size_t guard_count;
     const GuardNode *guard_nodes;
     const VMSchemaGuard **guard_by_declaration;
+    /* Weak slots: live non-generic nominal handles retain the owner, never vice versa. */
+    VMSchemaHandle **nominal_handles;
     uint64_t arithmetic_guards[(VM_SCHEMA_MAX_DECLARATIONS + 63) / 64];
 };
 
 typedef struct {
     size_t size, records, types, arguments, fields, binders, text, functions, parameters;
-    size_t enums, variants, payloads, guards, guard_nodes, guard_limbs, guard_index;
+    size_t enums, variants, payloads, guards, guard_nodes, guard_limbs, guard_index, nominal_handles;
 } Layout;
 
 VMSchemaBudget *vm_schema_budget_create(size_t limit)
@@ -666,6 +668,8 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
         !area(&layout, guards->node_count, sizeof(GuardNode), alignof(GuardNode), &layout.guard_nodes) ||
         !area(&layout, guards->guard_count ? input->record_count : 0, sizeof(VMSchemaGuard *),
               alignof(VMSchemaGuard *), &layout.guard_index) ||
+        !area(&layout, input->record_count, sizeof(VMSchemaHandle *),
+              alignof(VMSchemaHandle *), &layout.nominal_handles) ||
         !area(&layout, guard_limbs, sizeof(uint32_t), alignof(uint32_t), &layout.guard_limbs) ||
         !area(&layout, text_size, 1, 1, &layout.text) || budget->refs == SIZE_MAX ||
         layout.size > budget->limit - budget->used) {
@@ -679,6 +683,9 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
     }
     uint8_t *bytes = (uint8_t *)owner;
     *owner = (VMSchemaOwner){.refs = 1, .charge = layout.size, .budget = budget, .tables = *input};
+    owner->nominal_handles = (VMSchemaHandle **)(bytes + layout.nominal_handles);
+    if (input->record_count)
+        memset(owner->nominal_handles, 0, input->record_count * sizeof(VMSchemaHandle *));
     VMSchemaRecord *records = (VMSchemaRecord *)(bytes + layout.records);
     VMSchemaField *fields = (VMSchemaField *)(bytes + layout.fields);
     owner->tables.records = records;
@@ -2076,6 +2083,9 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
             handle->guard_base->release_next = next; next = handle->guard_base;
         }
         VMSchemaOwner *owner = handle->owner;
+        if (handle->kind == SCHEMA_NOMINAL && !handle->count &&
+            owner->nominal_handles[handle->target] == handle)
+            owner->nominal_handles[handle->target] = NULL;
         owner->budget->used -= handle->charge;
         free(handle);
         vm_schema_owner_release(owner);
@@ -2101,6 +2111,12 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
     VMSchemaBudget *budget = owner->budget;
     if (budget->closed) {
         return SCHEMA_CLOSED;
+    }
+    if (kind == SCHEMA_NOMINAL && !count && owner->nominal_handles[target]) {
+        VMSchemaHandle *shared = owner->nominal_handles[target];
+        if (!vm_schema_handle_retain(shared)) return SCHEMA_LIMIT;
+        *out = shared;
+        return SCHEMA_OK;
     }
     if (charge > budget->limit - budget->used || owner->refs == SIZE_MAX) {
         return SCHEMA_LIMIT;
@@ -2128,6 +2144,7 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
         if (!vm_schema_handle_retain(base)) { vm_schema_handle_release(handle); return SCHEMA_LIMIT; }
         handle->guard_base = base;
     }
+    if (kind == SCHEMA_NOMINAL && !count) owner->nominal_handles[target] = handle;
     *out = handle;
     return SCHEMA_OK;
 }

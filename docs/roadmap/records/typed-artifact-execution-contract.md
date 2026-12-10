@@ -1153,8 +1153,14 @@ pass; existing work limits and value checks remain intact. All 36 measured outpu
 match. Typed tree median time improves 12.0%, with instructions down 12.1%; compiler
 v10 time improves 1.2%, with instructions down 1.8%; arrays are unchanged. Ordinary
 v9 medians worsen 1.4–2.4% with overlapping ranges, so that concern
-remains open. Controlled v9 comparisons and updated residual typed-cost profiles
-are next. Performance acceptance, final full checks and promotion remain held.
+remains open. A [separate balanced v9 follow-up](../../../tests/VALIDATION_PROFILE.md#gi789-controlled-v9-follow-up-10-december-2026)
+checks all 48 measured outputs and six warm-ups: tree median improves 2.28%,
+but arrays/compiler worsen 1.43%/1.10%. Pair directions are mixed and ranges
+overlap; instruction medians change by less than 0.1%. This does not establish
+no regression. A fresh typed compiler profile confirms residual call setup and
+value/allocation work. A matched-layout v9 control and a bounded typed-function
+lookup experiment are next. Performance acceptance, final full checks and
+promotion remain held.
 
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy

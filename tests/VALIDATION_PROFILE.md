@@ -6,6 +6,203 @@
 
 # Validation profiling baseline
 
+## GI#789 controlled v9 follow-up, 10 December 2026
+
+This follow-up checks whether the ordinary-v9 timing concern from the
+[live call-contract checkpoint](#gi789-live-call-contract-sharing-10-december-2026)
+repeats with more balanced, adjacent pairs. Product code is unchanged at
+1d8bcb45. The delivery maintainer retains responsibility for the unresolved
+performance concern and its disposition.
+
+The exact before/after binaries, saved artifacts, compiler source and build
+configuration are unchanged from that checkpoint. Before SHA-256 is
+`585c80c5b7626ade190adcfd782fad5fe60159c2e3befa7a61b327508028323c`; after is
+`94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80`. The runner asserts both pins and all input hashes.
+Eight measured rounds alternate after/before and before/after, four of each,
+with each workload pair adjacent. Six initial warm-ups are checked and recorded
+separately from the 48 measured observations. No observations are discarded.
+All runtime stdout and emitted compiler bytes match their expected output.
+
+Measurements run serially without concurrent project builds, tests or other
+benchmarks. OS activity, CPU frequency and binary code placement remain
+uncontrolled. Wall time has 0.01-second precision. The tree and array workloads
+retain their original 10/50 in-process repeats. There is no historical arm or
+v10 measurement in this follow-up, and these observations are not pooled with
+the preceding series. Medians for eight observations average the middle two.
+
+| Workload | VM | Wall median (range), s | User median, s | RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| retention | before9 | 1.755 (1.70–1.80) | 1.730 | 62.55 | 42454985425.5 |
+| retention | after9 | 1.715 (1.61–1.78) | 1.695 | 62.55 | 42490835480 |
+| arrays | before9 | 0.700 (0.65–0.74) | 0.690 | 25.97 | 19273357591 |
+| arrays | after9 | 0.710 (0.67–0.79) | 0.700 | 26.01 | 19268945575.5 |
+| compiler | before9 | 19.555 (19.18–20.18) | 19.295 | 524.02 | 446436534185.5 |
+| compiler | after9 | 19.770 (18.65–20.72) | 19.470 | 523.55 | 446396741413.5 |
+
+Changes below are ratios of medians, not medians of paired changes. Positive
+means the candidate is slower or uses more instructions.
+
+| Workload | Wall change | User change | Instruction change | Paired wall deltas, rounds 1–8 (s) |
+| --- | --- | --- | --- | --- |
+| retention | -2.28% | -2.02% | 0.08% | -0.10, -0.05, -0.08, 0.00, -0.05, +0.01, -0.02, +0.03 |
+| arrays | 1.43% | 1.45% | -0.02% | +0.02, +0.01, 0.00, -0.02, -0.01, +0.07, +0.01, +0.03 |
+| compiler | 1.10% | 0.91% | -0.01% | -0.90, +1.29, +0.01, -0.47, -0.67, +0.61, +0.75, +0.65 |
+
+The earlier tree slowdown did not repeat: five pairs improve, two worsen and
+one ties. Arrays worsen in five pairs, improve in two and tie in one; compiler
+pairs worsen in five and improve in three. Array and compiler slower medians
+therefore remain a concern, despite overlapping ranges and mixed pair directions.
+Instruction medians differ by less than 0.1% and RSS medians remain close; neither
+establishes that elapsed-time changes are harmless. This is not a statistical
+significance result or evidence of a particular cause.
+
+Ordinary v9 calls bypass call-contract creation, but that does not rule out an
+effect from changed binary placement. The proposed disposition remains to retain
+the reviewed optimisation on the development branch while withholding performance
+acceptance and default-v10 promotion. The next v9 investigation should separate
+run-to-run variation from binary placement using a matched-layout control, before
+assigning the difference to call sharing or dismissing it. Updated typed profiles
+will guide the next product experiment. Canonical full acceptance remains pending.
+This evidence-only update changes no product behaviour or website claim.
+
+### Updated typed compiler diagnostic
+
+After all timing runs completed, a separate execution of the pinned v10 compiler
+under the candidate VM was sampled every 10 ms, starting three seconds after
+launch and requesting 30 seconds. The process completed normally and emitted
+compiler bytes identical to the validated v9 candidate. This is a partial-run
+diagnostic, not timing evidence or a directly comparable before/after profile.
+
+The report contains 1,628 main-thread sampled stacks. Collapsed top-of-stack
+counts include 403 in vm_execution_advance, 161 in release, 38 in new_handle,
+31 in vm_schema_resolve, 24 in frame_push_typed, 24 in structural_check and
+21 in schema_graph_order. These counts do not predict an optimisation's speedup.
+The main interpreter and value/allocation paths remain material; typed function
+lookup is a bounded candidate rather than an explanation of the whole gap.
+
+Source inspection confirms that frame_push_typed linearly finds a supplied
+Function pointer in the program table. An experiment can use the existing
+verified-name lookup, require exact pointer identity with the returned member,
+and retain the existing fallback when ordering is unverified. Never subtract an
+unvalidated incoming pointer. The O(1) contract identity check in frame_push_closed
+protects ownership and should remain. Any experiment needs foreign-pointer,
+unknown-name, table-boundary, generic, closure and async coverage plus paired
+measurements. No such product change is part of this checkpoint.
+
+Raw profile: /tmp/panack-current-typed-profile/sample.txt, SHA-256
+`9a1a7a67e4d01c09557c1d1ec57184be383d62ffe0a81934e8dd11faeda59be7`.
+Profile provenance is retained alongside it. Exact diagnostic runner:
+
+```javascript
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{spawn}=require('child_process');
+const root=process.cwd(),out='/tmp/panack-current-typed-profile';fs.mkdirSync(out);
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const vm=root+'/build/performance-remediation/call-sharing-vm',artifact=root+'/build/probes/production-typed-compiler.bc';
+assert.equal(hash(vm),'94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80');assert.equal(hash(artifact),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];Object.assign(env,{PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root});
+const child=spawn(vm,['run',artifact,'compile','src/compiler/main.panack','-o',out+'/profile.bc'],{env,stdio:['ignore','pipe','pipe']});let stdout='',stderr='',samplerDone;
+child.stdout.on('data',d=>stdout+=d);child.stderr.on('data',d=>stderr+=d);
+const timer=setTimeout(()=>{const sampler=spawn('/usr/bin/sample',[String(child.pid),'30','10','-file',out+'/sample.txt'],{stdio:['ignore','pipe','pipe']});let log='';sampler.stdout.on('data',d=>log+=d);sampler.stderr.on('data',d=>log+=d);samplerDone=new Promise(resolve=>sampler.on('close',code=>{fs.writeFileSync(out+'/sampler.log',log);resolve(code);}));},3000);
+child.on('close',async code=>{clearTimeout(timer);assert.equal(code,0,stderr);assert.equal(stdout,`wrote ${out}/profile.bc\n`);assert(fs.readFileSync(out+'/profile.bc').equals(fs.readFileSync(root+'/build/compiler/candidate.bc')));assert(samplerDone);const sampleExit=await samplerDone;fs.writeFileSync(out+'/provenance.json',JSON.stringify({vmSha256:hash(vm),artifactSha256:hash(artifact),outputSha256:hash(out+'/profile.bc'),sampleExit},null,2));fs.unlinkSync(out+'/profile.bc');console.log('Profile complete; compiler output identical; sample exit '+sampleExit);});
+```
+
+### Reproduction and complete observations
+
+Run the following saved runner from the core checkout with the pinned binaries
+and artifacts available. The output directory must not exist. Local raw time
+logs and JSON are retained in /tmp/panack-v9-call-sharing-control. The embedded
+rows preserve wall/user/system time, RSS, instructions and artifact hashes for
+all 54 launches, including warm-ups.
+
+Runner SHA-256: `7f861dcd4f622bc43e910e25a9af47c12e434fe25c4041d94cc1ba4ec2f03cdb`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-v9-call-sharing-control';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/constructor-shared-vm'),after=path.resolve('build/performance-remediation/call-sharing-vm');
+assert.equal(hash(before),'585c80c5b7626ade190adcfd782fad5fe60159c2e3befa7a61b327508028323c');
+assert.equal(hash(after),'94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80');
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=0;round<=8;round++)for(const workload of ['retention','arrays','compiler'])for(const variant of (round%2===0?['before9','after9']:['after9','before9'])){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,warmup:round===0,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+```jsonl
+{"id":"0-before9-retention","warmup":true,"round":0,"variant":"before9","workload":"retention","wall":1.67,"user":1.63,"sys":0.01,"rss":65585152,"instructions":42449408078,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"0-after9-retention","warmup":true,"round":0,"variant":"after9","workload":"retention","wall":1.67,"user":1.65,"sys":0.01,"rss":65552384,"instructions":42472407260,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"0-before9-arrays","warmup":true,"round":0,"variant":"before9","workload":"arrays","wall":0.65,"user":0.64,"sys":0,"rss":31768576,"instructions":19278131398,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"0-after9-arrays","warmup":true,"round":0,"variant":"after9","workload":"arrays","wall":0.7,"user":0.68,"sys":0,"rss":33390592,"instructions":19285977389,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"0-before9-compiler","warmup":true,"round":0,"variant":"before9","workload":"compiler","wall":18.36,"user":18.12,"sys":0.14,"rss":545914880,"instructions":446309215961,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"0-after9-compiler","warmup":true,"round":0,"variant":"after9","workload":"compiler","wall":18.71,"user":18.43,"sys":0.14,"rss":541425664,"instructions":446475546669,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-after9-retention","warmup":false,"round":1,"variant":"after9","workload":"retention","wall":1.61,"user":1.6,"sys":0.01,"rss":65552384,"instructions":42462045078,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-before9-retention","warmup":false,"round":1,"variant":"before9","workload":"retention","wall":1.71,"user":1.69,"sys":0.01,"rss":65568768,"instructions":42435920654,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-after9-arrays","warmup":false,"round":1,"variant":"after9","workload":"arrays","wall":0.67,"user":0.66,"sys":0,"rss":27262976,"instructions":19272003479,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-before9-arrays","warmup":false,"round":1,"variant":"before9","workload":"arrays","wall":0.65,"user":0.65,"sys":0,"rss":27115520,"instructions":19271108203,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-after9-compiler","warmup":false,"round":1,"variant":"after9","workload":"compiler","wall":18.65,"user":18.4,"sys":0.15,"rss":554287104,"instructions":446203054942,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before9-compiler","warmup":false,"round":1,"variant":"before9","workload":"compiler","wall":19.55,"user":19.31,"sys":0.14,"rss":549666816,"instructions":446463815893,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-before9-retention","warmup":false,"round":2,"variant":"before9","workload":"retention","wall":1.75,"user":1.73,"sys":0.01,"rss":65585152,"instructions":42618451717,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-after9-retention","warmup":false,"round":2,"variant":"after9","workload":"retention","wall":1.7,"user":1.68,"sys":0,"rss":65552384,"instructions":42462447839,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-before9-arrays","warmup":false,"round":2,"variant":"before9","workload":"arrays","wall":0.7,"user":0.69,"sys":0,"rss":27115520,"instructions":19271115164,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-after9-arrays","warmup":false,"round":2,"variant":"after9","workload":"arrays","wall":0.71,"user":0.7,"sys":0,"rss":27279360,"instructions":19270390495,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-before9-compiler","warmup":false,"round":2,"variant":"before9","workload":"compiler","wall":19.43,"user":19.19,"sys":0.15,"rss":557056000,"instructions":446444700892,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-after9-compiler","warmup":false,"round":2,"variant":"after9","workload":"compiler","wall":20.72,"user":19.99,"sys":0.26,"rss":553861120,"instructions":446878637746,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-after9-retention","warmup":false,"round":3,"variant":"after9","workload":"retention","wall":1.72,"user":1.7,"sys":0.01,"rss":65585152,"instructions":42477161940,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-before9-retention","warmup":false,"round":3,"variant":"before9","workload":"retention","wall":1.8,"user":1.76,"sys":0.02,"rss":65617920,"instructions":42459328051,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-after9-arrays","warmup":false,"round":3,"variant":"after9","workload":"arrays","wall":0.7,"user":0.69,"sys":0,"rss":27262976,"instructions":19277806068,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-before9-arrays","warmup":false,"round":3,"variant":"before9","workload":"arrays","wall":0.7,"user":0.69,"sys":0,"rss":27574272,"instructions":19263775499,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-after9-compiler","warmup":false,"round":3,"variant":"after9","workload":"compiler","wall":19.57,"user":19.12,"sys":0.18,"rss":547667968,"instructions":446324214721,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before9-compiler","warmup":false,"round":3,"variant":"before9","workload":"compiler","wall":19.56,"user":19.28,"sys":0.18,"rss":549273600,"instructions":446441681206,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-before9-retention","warmup":false,"round":4,"variant":"before9","workload":"retention","wall":1.71,"user":1.69,"sys":0.01,"rss":65601536,"instructions":42628666124,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-after9-retention","warmup":false,"round":4,"variant":"after9","workload":"retention","wall":1.71,"user":1.68,"sys":0.02,"rss":65568768,"instructions":42874993253,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-before9-arrays","warmup":false,"round":4,"variant":"before9","workload":"arrays","wall":0.74,"user":0.72,"sys":0,"rss":27115520,"instructions":19277851196,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-after9-arrays","warmup":false,"round":4,"variant":"after9","workload":"arrays","wall":0.72,"user":0.71,"sys":0,"rss":27394048,"instructions":19291047489,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-before9-compiler","warmup":false,"round":4,"variant":"before9","workload":"compiler","wall":20.18,"user":19.79,"sys":0.22,"rss":546275328,"instructions":446431387165,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-after9-compiler","warmup":false,"round":4,"variant":"after9","workload":"compiler","wall":19.71,"user":19.42,"sys":0.18,"rss":548945920,"instructions":446310822084,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"5-after9-retention","warmup":false,"round":5,"variant":"after9","workload":"retention","wall":1.71,"user":1.69,"sys":0.01,"rss":65585152,"instructions":42479827314,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"5-before9-retention","warmup":false,"round":5,"variant":"before9","workload":"retention","wall":1.76,"user":1.73,"sys":0.01,"rss":65585152,"instructions":42598083035,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"5-after9-arrays","warmup":false,"round":5,"variant":"after9","workload":"arrays","wall":0.71,"user":0.7,"sys":0,"rss":27279360,"instructions":19261438045,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"5-before9-arrays","warmup":false,"round":5,"variant":"before9","workload":"arrays","wall":0.72,"user":0.71,"sys":0,"rss":31752192,"instructions":19281153490,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"5-after9-compiler","warmup":false,"round":5,"variant":"after9","workload":"compiler","wall":19.38,"user":19.09,"sys":0.19,"rss":544079872,"instructions":446547666239,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"5-before9-compiler","warmup":false,"round":5,"variant":"before9","workload":"compiler","wall":20.05,"user":19.63,"sys":0.22,"rss":543997952,"instructions":446426858438,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"6-before9-retention","warmup":false,"round":6,"variant":"before9","workload":"retention","wall":1.76,"user":1.74,"sys":0.01,"rss":65552384,"instructions":42448625885,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"6-after9-retention","warmup":false,"round":6,"variant":"after9","workload":"retention","wall":1.77,"user":1.72,"sys":0.02,"rss":65585152,"instructions":42501843646,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"6-before9-arrays","warmup":false,"round":6,"variant":"before9","workload":"arrays","wall":0.72,"user":0.7,"sys":0.01,"rss":27492352,"instructions":19286976597,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"6-after9-arrays","warmup":false,"round":6,"variant":"after9","workload":"arrays","wall":0.79,"user":0.79,"sys":0,"rss":27262976,"instructions":19262027197,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"6-before9-compiler","warmup":false,"round":6,"variant":"before9","workload":"compiler","wall":20,"user":19.68,"sys":0.19,"rss":548831232,"instructions":446542725616,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"6-after9-compiler","warmup":false,"round":6,"variant":"after9","workload":"compiler","wall":20.61,"user":20.2,"sys":0.22,"rss":552566784,"instructions":446469268106,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"7-after9-retention","warmup":false,"round":7,"variant":"after9","workload":"retention","wall":1.78,"user":1.75,"sys":0.02,"rss":65601536,"instructions":42888646758,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"7-before9-retention","warmup":false,"round":7,"variant":"before9","workload":"retention","wall":1.8,"user":1.77,"sys":0.01,"rss":65585152,"instructions":42450642800,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"7-after9-arrays","warmup":false,"round":7,"variant":"after9","workload":"arrays","wall":0.71,"user":0.7,"sys":0,"rss":27099136,"instructions":19261621108,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"7-before9-arrays","warmup":false,"round":7,"variant":"before9","workload":"arrays","wall":0.7,"user":0.69,"sys":0,"rss":27115520,"instructions":19275600018,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"7-after9-compiler","warmup":false,"round":7,"variant":"after9","workload":"compiler","wall":20.04,"user":19.69,"sys":0.18,"rss":547962880,"instructions":446511551109,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"7-before9-compiler","warmup":false,"round":7,"variant":"before9","workload":"compiler","wall":19.29,"user":19.05,"sys":0.14,"rss":552992768,"instructions":446219173415,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"8-before9-retention","warmup":false,"round":8,"variant":"before9","workload":"retention","wall":1.7,"user":1.68,"sys":0.01,"rss":65568768,"instructions":42428662696,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"8-after9-retention","warmup":false,"round":8,"variant":"after9","workload":"retention","wall":1.73,"user":1.71,"sys":0.01,"rss":65617920,"instructions":42810232773,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"8-before9-arrays","warmup":false,"round":8,"variant":"before9","workload":"arrays","wall":0.69,"user":0.68,"sys":0,"rss":27344896,"instructions":19261505432,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"8-after9-arrays","warmup":false,"round":8,"variant":"after9","workload":"arrays","wall":0.72,"user":0.71,"sys":0,"rss":27344896,"instructions":19267500656,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"8-before9-compiler","warmup":false,"round":8,"variant":"before9","workload":"compiler","wall":19.18,"user":18.87,"sys":0.15,"rss":553435136,"instructions":446427179971,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"8-after9-compiler","warmup":false,"round":8,"variant":"after9","workload":"compiler","wall":19.83,"user":19.52,"sys":0.17,"rss":549011456,"instructions":446292354578,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+```
+
 ## GI#789 live call-contract sharing, 10 December 2026
 
 Nongeneric call environments now share an existing immutable instance while a

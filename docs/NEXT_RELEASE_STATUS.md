@@ -2,10 +2,14 @@
 
 GI#789 performance acceptance now has an explicit
 [analysis and optimisation checklist](roadmap/records/typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance),
-agreed on 10 December 2026. Auditing earlier optimisations, comparative compiler
-and VM measurements, profiling, regression fixes and final remeasurement remain
-pending. Capture baselines before changing the default writer. No performance
-parity or acceptance is claimed by the existing execution-equivalence checks.
+agreed on 10 December 2026. The
+[initial audit and measurements](../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)
+are recorded: full compiler-source compilation has higher current-v9 time/RSS
+than the pre-GI#789 VM, and v10 takes roughly twice current-v9 time. A diagnostic
+profile identifies repeated schema resolution as the first optimisation target;
+v9 memory growth needs separate attribution. Fixes, incremental-cache and broader
+runtime measurements, composed concurrency and final remeasurement remain pending.
+Performance acceptance is open; the default writer remains v9.
 
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the

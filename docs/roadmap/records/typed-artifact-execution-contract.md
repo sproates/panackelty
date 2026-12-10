@@ -1079,10 +1079,15 @@ execution and aliases outliving Program/service/frame teardown.
 
 Owner direction, 10 December 2026: GI#789 must include explicit analysis and
 optimisation work to preserve earlier compiler and VM performance improvements.
-The following tasks are pending acceptance work within this programme. The delivery
+The following tasks define acceptance work within this programme. The delivery
 maintainer owns the measurements, fixes and evidence; the owner decides whether
 remaining trade-offs are acceptable. Begin baseline capture before changing the
 default writer, and repeat the comparisons on the final candidate.
+
+The [initial audit, compiler measurements and profile](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)
+are recorded. They identify open current-v9 time/memory and v10 execution costs;
+schema-resolution optimisation and separate v9 memory attribution are next.
+This completes neither the workload matrix nor performance acceptance.
 
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy

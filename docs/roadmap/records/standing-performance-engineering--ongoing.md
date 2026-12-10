@@ -19,14 +19,18 @@ establishment tranche below has its own stable denominator.
 
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
-Next action is to audit earlier optimisations and capture comparable baselines
-before the default writer transition. Compare pre-concurrency and current v9
-runtime costs as well as current v9/v10 execution, then profile and fix measured
-regressions. Compiler workloads, representative programs and composed concurrency
-require final remeasurement. Performance parity remains unverified; no material
-regression or acceptance decision is inferred from output equivalence or typed
-memory charges. Record measured regressions and their proposed dispositions here
-for explicit owner acceptance before programme acceptance.
+The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)
+uses the same v9 compiler/source under pre-GI#789 and current VMs, then current
+v10. Three full compiler-source runs per variant give median wall times of
+18.95s, 21.49s and 42.65s, and median peak RSS of 460.56, 574.44 and 571.75 MiB.
+The current-v9 time/memory increase and typed execution cost remain unresolved
+performance concerns. Proposed disposition: retain the opt-in development state,
+optimise the profiled schema-resolution costs and separately investigate v9
+allocation/layout growth, then repeat the comparisons before acceptance. The
+delivery maintainer owns those next actions. Incremental caching, representative
+programs and composed concurrency still need measurement; these initial local
+samples do not establish statistical confidence or performance parity. Owner
+acceptance has not been requested or granted for these costs.
 
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains

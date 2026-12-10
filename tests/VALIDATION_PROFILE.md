@@ -6,6 +6,245 @@
 
 # Validation profiling baseline
 
+## GI#789 compiler and VM performance investigation, 10 December 2026
+
+This investigation begins the agreed performance acceptance work at `77ab7a82`.
+It does not establish programme acceptance or change the default v9 writer.
+The delivery maintainer owns profiling, fixes and remeasurement; unresolved
+regressions remain subject to owner acceptance.
+
+### Earlier optimisation audit
+
+Source inspection found the following mechanisms still present. Their presence
+does not establish preserved performance under typed execution.
+
+| Earlier work | Current mechanism and remaining question |
+| --- | --- |
+| Persistent array append, `d24b8f2b` | Prefix/extension sharing and geometric capacity remain; typed arrays also maintain a nominal summary. Measure copying and allocation costs. |
+| Indexed verifier dependencies, `79aa65e4` | Work-queue traversal remains, with the 4,001-function reverse-chain regression fixture. Historical timings are not current end-to-end evidence. |
+| Declaration indexes and binding reuse, `f8c04f84`, `c789c488` | Ordered declarations retain indexes and matching snapshots reuse diagnostics. Measure the complete compiler workload. |
+| Persisted compiler reuse, `8844b90b`, `6f5d2b5e`, `da76c838`, `cee968ef`, `158c24ea` | Encoded functions, shared types and unchanged-build parsing avoidance remain. Fresh compilation does not exercise the incremental benefits. |
+| VM calls and locals, `1b1c188c`, `f5510b29`, `56396692` | Verified direct-call links, indexed local slots and classified builtins remain. Typed frame admission adds checks around them. |
+| Allocation reductions, `99aaaf16`, `f25c8501`, `fe674e8c`, `04abb175`, `c6a30f49`, `248b056d`, `a5473be6` | Direct concatenation, string metadata reuse, lazy collection indexes, small call buffers, immortal scalars and execution-local literals remain. Larger Value headers and typed metadata require measurement. |
+
+The November name-lookup traversal trial was discarded after its comparison did
+not show an improvement; it is not an adopted optimisation to preserve. Existing
+native module, fault and resumable tests cover the mechanisms above; this audit
+inspected those checks rather than rerunning them. The previous development batch
+records its own successful focused and sanitizer checks.
+
+### Comparison method
+
+The historical VM is `d5bbd969a344b42727a921492a9ed6766fd80709`, immediately
+before GI#789 native workers. It already has the older async/resumable facilities.
+It is built from an archive in this checkout using the default `-O2`, the same
+Apple Clang 21.0.0 toolchain and library configuration as the current VM. Both
+execute the identical current v9 compiler on the identical current source tree.
+A separate comparison runs the current saved v10 compiler on the current VM.
+Thus the historical/current v9 comparison measures VM changes, while v9/v10 also
+changes compiler representation and typed execution work.
+
+Build provenance was checked after measurement, outside the timed runs:
+
+```sh
+mkdir -p build/performance-baseline-d5bbd969
+git archive d5bbd969 | tar -x -C build/performance-baseline-d5bbd969
+make -C build/performance-baseline-d5bbd969 -j4 panack-vm
+make -j4 BUILD_DIR=build/performance-current build/performance-current/vm/panack-vm
+```
+
+All 43 freshly built current VM object files were byte-identical to the measured
+VM's object files. Compile flags were `-O2 -std=c11 -Wall -Wextra -Werror -pedantic`,
+with `-pthread` and the Homebrew OpenSSL include directory; linking used
+`-lcurl -pthread -lz` and the Homebrew static `libcrypto.a`. The separately named
+rebuilt executable has a different binary hash and was not substituted into the
+measurements. No sanitizer instrumentation was used.
+
+Both compiler representations use the current compiler source. Compiler and
+executable bytecode-writer sources are unchanged since `e584a6d5`; subsequent
+bytecode-directory changes are informational format documentation. The saved v10
+compiler was regenerated after timing using the opt-in writer, then decoded from
+hex and compared byte for byte with the measured artifact:
+
+```sh
+env PANACKELTY_STDLIB_PATH="$PWD/src/stdlib" PANACKELTY_BOOTSTRAP_ROOT="$PWD" \
+  ./panack-vm run build/probes/typed-execution.bc --project src/compiler/main.panack > compiler-v10.hex
+```
+
+The comparison passed at 1,683,621 bytes. The writer artifact SHA-256 is
+`c44c3891652f349c8c052c9c60828cdf1580193a3870b08b5b49b3b5c3e0b0d8`;
+its source is `tests/runner/typed_execution.panack`. The legacy
+`build/compiler/candidate.sha256` stamp is stale and was not used as evidence;
+all reported hashes were calculated from the actual artifact bytes.
+
+The v9 compiler was also regenerated from the retained bootstrap seed and compared
+byte for byte with the measured candidate; this passed:
+
+```sh
+env PANACKELTY_STDLIB_PATH="$PWD/src/stdlib" PANACKELTY_BOOTSTRAP_ROOT="$PWD" \
+  ./panack-vm run bootstrap/compiler-v9.bc compile src/compiler/main.panack -o compiler-v9-regenerated.bc
+cmp compiler-v9-regenerated.bc build/compiler/candidate.bc
+```
+
+The seed SHA-256 is
+`73ade0fde36d60c196564a13140f7cfe8aca031e7b5a7460b2fac65ed66d6576`.
+
+Host: Apple M5 Pro, arm64, macOS 26.5 (25F71). Commands run sequentially, without
+concurrent project builds or tests. Normal desktop/background services remain
+active; operating-system page caches and CPU frequency are uncontrolled. These
+are local repeated observations, not an isolated laboratory result. Application
+incremental caching is not enabled in this first comparison.
+
+Artifact SHA-256 values:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Historical VM | `1a172c666bb7a63b49710fc268fc847924a2d9af84b4422fedcea1f94c49f59d` |
+| Current VM | `2cabf4072b20340a9e2c2249efab93e433c5bf8c77102af618426ecf8e7dfac4` |
+| Current v9 compiler | `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8` |
+| Saved v10 compiler | `fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8` |
+
+For each workload the three round orders are historical/v9/v10, v10/v9/historical,
+then v9/historical/v10. Every command must exit successfully and every emitted
+artifact must match the other variants byte for byte. The timer is outside the
+VM process and includes artifact loading, verification, compilation and teardown:
+
+```sh
+env PANACKELTY_STDLIB_PATH="$PWD/src/stdlib" PANACKELTY_BOOTSTRAP_ROOT="$PWD" \
+  /usr/bin/time -l "$vm" run "$compiler" compile "$source" -o "$output"
+```
+
+The sources are `src/compiler/main.panack` and
+`tests/functional/cases/stdlib/main.panack`. Report wall and user/system CPU
+seconds and peak RSS bytes separately from typed retained-budget charges.
+
+### Repeated measurements
+
+All 18 commands exited successfully. All compiler-source outputs match the v9
+compiler hash above; all stdlib-fixture outputs have SHA-256
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+The compiled stdlib fixture was not executed in these measurements. All outputs
+are default v9, so this does not measure v10 artifact generation.
+
+| Workload | VM/compiler | Median wall seconds (range) | Median peak RSS MiB |
+| --- | --- | --- | --- |
+| compiler | Historical VM / v9 | 18.95 (18.74–19.70) | 460.56 |
+| compiler | Current VM / v9 | 21.49 (20.66–22.04) | 574.44 |
+| compiler | Current VM / v10 | 42.65 (42.32–43.09) | 571.75 |
+| stdlib | Historical VM / v9 | 0.29 (0.29–0.30) | 36.59 |
+| stdlib | Current VM / v9 | 0.29 (0.28–0.30) | 38.64 |
+| stdlib | Current VM / v10 | 0.75 (0.73–0.75) | 35.98 |
+
+Raw samples (RSS is bytes; CPU columns are seconds):
+
+| Sample | Wall | User | System | Peak RSS |
+| --- | --- | --- | --- | --- |
+| compiler-1-old | 19.70 | 18.89 | 0.30 | 487866368 |
+| compiler-1-v9 | 20.66 | 20.19 | 0.32 | 602341376 |
+| compiler-1-v10 | 43.09 | 42.31 | 0.53 | 599523328 |
+| compiler-2-v10 | 42.32 | 41.60 | 0.43 | 613892096 |
+| compiler-2-v9 | 22.04 | 21.58 | 0.31 | 609026048 |
+| compiler-2-old | 18.95 | 18.55 | 0.27 | 482934784 |
+| compiler-3-v9 | 21.49 | 21.08 | 0.30 | 601686016 |
+| compiler-3-old | 18.74 | 18.39 | 0.24 | 482279424 |
+| compiler-3-v10 | 42.65 | 41.70 | 0.54 | 598753280 |
+| stdlib-1-old | 0.30 | 0.29 | 0.00 | 38371328 |
+| stdlib-1-v9 | 0.28 | 0.28 | 0.00 | 40534016 |
+| stdlib-1-v10 | 0.75 | 0.74 | 0.00 | 37699584 |
+| stdlib-2-v10 | 0.75 | 0.74 | 0.00 | 37748736 |
+| stdlib-2-v9 | 0.30 | 0.29 | 0.00 | 40517632 |
+| stdlib-2-old | 0.29 | 0.28 | 0.00 | 38371328 |
+| stdlib-3-v9 | 0.29 | 0.28 | 0.00 | 40517632 |
+| stdlib-3-old | 0.29 | 0.28 | 0.00 | 38240256 |
+| stdlib-3-v10 | 0.73 | 0.72 | 0.00 | 37732352 |
+
+Full compiler compilation has a 13.4% higher median wall time and 24.7% higher
+median RSS on the current VM with identical v9 input. Typed execution has a
+98.5% higher median wall time than current v9, with similar peak RSS in this
+workload. These are material open concerns, not accepted costs. Three repetitions
+on a desktop do not establish statistical confidence or identify the responsible
+change. The small stdlib workload has equal historical/current v9 wall medians
+at the timer's resolution; typed execution costs more there too.
+
+Incremental-cache benefits, general saved-program performance, worker scaling,
+queue throughput, cancellation/drain and allocation-count attribution remain
+unmeasured. The first unreported-order exploratory pair took 20.58s (v9) and
+42.14s (v10); those runs warmed application inputs and are excluded from the
+three-round table. Round orders are rotated, not fully counterbalanced.
+
+### Diagnostic profile and next optimisation work
+
+A separate untimed current-v10 compiler run was sampled with `/usr/bin/sample PID 30 10 -file
+REPORT`, starting roughly three seconds after launch. Its output again matched
+the v9 compiler bytes. Of 2,713 sampled main-thread stacks, top-of-stack totals
+included 529 in `vm_schema_resolve`, 401 in `_platform_memset`, 59 in
+`schema_graph_order` and 36 in `frame_push_typed`. These are sample counts from
+part of one execution, not percentages of total compilation time or a predicted
+speedup. The call tree places repeated clearing beneath schema resolution, but
+not every memset sample can be attributed to that path from the flat totals.
+
+The next optimisation experiment is to reduce repeated schema-resolution work
+and scratch clearing while preserving binder identity, closed-owner behaviour,
+resource accounting and failure rollback. Measure the change against this pinned
+candidate, retain negative/fault tests and review before treating it as a benefit.
+A separate memory investigation must explain the v9 RSS increase, including
+Value layout and allocation classes. Typed-call function-table scanning is another
+bounded candidate, but the profile does not justify treating it as the main cause.
+An independent C `sizeof` probe against each revision's `value.h` reports
+historical/current sizes of 64/88 bytes for Value, 40/48 for Sequence and 32/40
+for NamedValues on this host. The 37.5% Value-header increase applies to ordinary
+allocated v9 values too. It is a concrete attribution lead, not proof that header
+size alone explains the 24.7% RSS change; live counts and allocator classes still
+need measurement.
+The delivery maintainer owns these experiments. Neither concern is accepted or
+deferred beyond GI#789 acceptance. There is no website impact from this internal
+investigation and no release/default-writer change.
+
+### Measurement runner retained for reproduction
+
+Run this Node orchestration from the checkout after preparing the pinned artifacts.
+It times the existing native VM and checks output hashes; it does not implement
+compiler or runtime behaviour. Use a fresh output directory when reproducing.
+
+```javascript
+const fs=require('node:fs');
+const {spawnSync}=require('node:child_process');
+const crypto=require('node:crypto');
+const root=process.cwd();
+const out='/tmp/panack-concurrency-performance';
+fs.mkdirSync(out,{recursive:true});
+const configurations={old:['build/performance-baseline-d5bbd969/panack-vm','build/compiler/candidate.bc'],v9:['./panack-vm','build/compiler/candidate.bc'],v10:['./panack-vm','build/probes/production-typed-compiler.bc']};
+const workloads={compiler:'src/compiler/main.panack',stdlib:'tests/functional/cases/stdlib/main.panack'};
+const samples=[];const expected={};
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+function hash(file){return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')}
+for(const [workload,source] of Object.entries(workloads)){
+ for(let round=0;round<3;round++){
+  const order=[['old','v9','v10'],['v10','v9','old'],['v9','old','v10']][round];
+  for(const variant of order){
+   const id=`${workload}-${round+1}-${variant}`;
+   const artifact=out+'/'+id+'.bc';
+   const [vm,compiler]=configurations[variant];
+   const args=['-l',vm,'run',compiler,'compile',source,'-o',artifact];
+   const result=spawnSync('/usr/bin/time',args,{env,encoding:'utf8',timeout:180000});
+   fs.writeFileSync(out+'/'+id+'.time',result.stderr||'');
+   fs.writeFileSync(out+'/'+id+'.stdout',result.stdout||'');
+   if(result.error||result.status!==0)throw Error(id+': '+result.error+' '+result.stderr);
+   const digest=hash(artifact);expected[workload]??=digest;
+   if(digest!==expected[workload])throw Error('output differs: '+id);
+   const times=result.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/);
+   const rss=result.stderr.match(/(\d+)\s+maximum resident set size/);
+   if(!times||!rss)throw Error('missing timer data: '+id);
+   const row={id,wall:+times[1],user:+times[2],sys:+times[3],rss:+rss[1],sha256:digest};
+   samples.push(row);fs.writeFileSync(out+'/samples.json',JSON.stringify(samples,null,2)+'\n');
+   console.log(JSON.stringify(row));
+   fs.unlinkSync(artifact);
+  }
+ }
+}
+console.log('All 18 executions succeeded with identical output per workload.');
+```
+
 ## Owner direction on validation requirements — 2026-10-12
 
 The 120-second clean-check, 15-second focused-check, 75-second functional and

@@ -153,6 +153,17 @@ remains explicit. All 27 compiler outputs are identical. Final v10 still takes
 24.9% longer than v9 in the follow-up. Contract construction/allocation is the
 next measured target; broader comparisons and final acceptance remain open.
 
+The [live core-handle checkpoint](tests/VALIDATION_PROFILE.md#gi789-live-core-handle-sharing-10-december-2026)
+shares existing immutable core handles within each owner, with a charged
+104-byte owner index on this host and no retained handle cache. Native, complete
+typed-execution and focused sanitizer checks pass after independent review.
+Paired v10 median time falls 25.58 to 24.61s (3.8%) and retired instructions
+fall 3.9%; all 15 compiler outputs match. Ordinary-v9 median is 1.6% slower,
+and RSS medians rise slightly within overlapping ranges. Those concerns remain
+open. Final v10 is still 17.6% slower than v9 in this series. The next batch
+compares cached/edited compilation and saved startup/collection workloads;
+performance acceptance and default-v10 promotion remain held.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

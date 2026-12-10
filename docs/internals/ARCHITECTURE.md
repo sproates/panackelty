@@ -680,9 +680,15 @@ still validates the graph. Structural schema limits are unchanged.
 Decoded v10 artifacts have a 256 MiB retained
 schema/value allowance, allocated on demand. The original 8 MiB profile cannot
 hold even the typed value headers of a 2,000-function compiler input.
-Live zero-argument nominal handles share an owner-local weak index charged with
-the owner. Final release removes the slot; generic handles and per-value charges
-remain independent. Caller-selected budgets and worker snapshot limits are unchanged.
+Live zero-argument nominal and core handles share owner-local weak indexes charged
+with the owner. The core index has one slot per core type (13 pointers, 104 bytes
+on the measured 64-bit host). It holds no owning references: final release clears
+the slot, including release through a parent handle. Closed budgets still reject
+resolution before lookup; reuse retains the existing handle under its reference
+limit. Owners remain isolated. Generic handles and per-value charges remain
+independent; caller-selected budgets and worker snapshot limits are unchanged.
+The same budget can hold more repeated core references because their live handle
+allocation is shared, while constructing an owner pays for the fixed index.
 Arrays also retain a constructor-proven summary when all logical elements share
 the same checked nominal stamp and kind. Runtime admission of a non-generic
 nominal array checks its representative normally, then uses that proof. Append,

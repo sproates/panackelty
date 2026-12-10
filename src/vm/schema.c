@@ -74,6 +74,8 @@ struct VMSchemaOwner {
     const VMSchemaGuard **guard_by_declaration;
     /* Weak slots: live non-generic nominal handles retain the owner, never vice versa. */
     VMSchemaHandle **nominal_handles;
+    /* Core leaves likewise share only while a caller retains their handle. */
+    VMSchemaHandle *core_handles[SCHEMA_VOID + 1];
     uint64_t arithmetic_guards[(VM_SCHEMA_MAX_DECLARATIONS + 63) / 64];
 };
 
@@ -2127,6 +2129,9 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
         if (handle->kind == SCHEMA_NOMINAL && !handle->count &&
             owner->nominal_handles[handle->target] == handle)
             owner->nominal_handles[handle->target] = NULL;
+        if (handle->kind == SCHEMA_CORE && !handle->count &&
+            owner->core_handles[handle->target] == handle)
+            owner->core_handles[handle->target] = NULL;
         owner->budget->used -= handle->charge;
         free(handle);
         vm_schema_owner_release(owner);
@@ -2153,8 +2158,10 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
     if (budget->closed) {
         return SCHEMA_CLOSED;
     }
-    if (kind == SCHEMA_NOMINAL && !count && owner->nominal_handles[target]) {
-        VMSchemaHandle *shared = owner->nominal_handles[target];
+    VMSchemaHandle **shared_slot = count ? NULL : kind == SCHEMA_CORE
+        ? &owner->core_handles[target] : kind == SCHEMA_NOMINAL ? &owner->nominal_handles[target] : NULL;
+    if (shared_slot && *shared_slot) {
+        VMSchemaHandle *shared = *shared_slot;
         if (!vm_schema_handle_retain(shared)) return SCHEMA_LIMIT;
         *out = shared;
         return SCHEMA_OK;
@@ -2185,7 +2192,7 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
         if (!vm_schema_handle_retain(base)) { vm_schema_handle_release(handle); return SCHEMA_LIMIT; }
         handle->guard_base = base;
     }
-    if (kind == SCHEMA_NOMINAL && !count) owner->nominal_handles[target] = handle;
+    if (shared_slot) *shared_slot = handle;
     *out = handle;
     return SCHEMA_OK;
 }

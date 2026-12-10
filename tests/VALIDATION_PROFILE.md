@@ -6,6 +6,187 @@
 
 # Validation profiling baseline
 
+## GI#789 live core-handle sharing, 10 December 2026
+
+The next allocation experiment extends existing owner-local weak sharing from
+zero-argument nominal types to the 13 core types. The lookup key is the validated
+core target within one owner. It holds no reference to the handle: live callers
+retain the handle, each allocated handle retains its owner, and final release
+clears the weak slot before freeing either. Iterative child destruction follows
+the same rule. No handle remains allocated solely for future reuse.
+
+The owner has 13 additional pointers. On this arm64 host its size grows from
+256 to 360 bytes, alignment 8 unchanged; the 104-byte cost is included in the
+existing owner allocation and metadata charge. No additional owner allocation
+is introduced. Live equal core references share one handle charge. Value headers,
+per-value charges, generic composite allocation and all configured limits are
+unchanged. Ordinary v9 artifacts do not require schema owners.
+
+Budget-closed rejection precedes reuse. Generic binder/count and foreign-owner
+checks precede resolution, and reuse uses the existing saturating retain helper.
+Only validated core targets reach the private constructor. Immutable owner tables
+and the existing owning-thread/non-reentrant contract bound the lookup lifetime;
+there is no global cache, cross-owner sharing or unbounded retained table.
+Reference-limit behaviour was inspected, not newly stress-tested to SIZE_MAX.
+
+### Validation scope
+
+New native schema cases cover every core target, duplicate expression IDs,
+foreign owners, warm-cache invalid binder/argument requests, exact quota and
+one-byte-short rejection, closed live hits, escaped owner lifetime, iterative
+child destruction, failed-parent rollback and successful recreation. The existing
+nominal allocation-failure preflight also runs for core leaves: parent allocation
+fails after child success, live reuse needs no allocation, final release forces
+a new allocation, and failed misses recover without leaking budget or live blocks.
+
+Two existing work-limit fixtures previously used separately allocated copies of
+Str. Sharing legitimately removes those comparisons. The nominal-member aggregate
+and phantom-identity fixtures now use independently allocated Array[Str] arguments
+to retain their intended traversal. Their original limits, positive/negative
+assertions and rollback checks remain unchanged. No production work limit changes.
+
+The native module suite, snapshot normal/fault checks and all 6,239 reached
+allocation failures pass normally and under ASan/UBSan. The preceding build
+reached 6,828 allocations: the sweep still discovers and tests every allocation
+site, but sharing removes some sites. No sweep or assertion was removed.
+The complete `make typed-execution-check` target passes, including native and
+source-free contracts. Its regenerated writer matches the previous SHA-256
+`c44c3891652f349c8c052c9c60828cdf1580193a3870b08b5b49b3b5c3e0b0d8`.
+All 18 native typed-contract groups, saved generic execution, large arrays and
+retained trees also pass under ASan/UBSan. Public CLI collection and stdlib output
+matches fixtures. Sanitizers use detect_leaks=0 and halt_on_error=1 as before.
+Independent product and regression reviews found no actionable issues. Final
+evidence review independently checked raw logs, hashes, calculations and record
+consistency with no outstanding findings. Documentation checks pass. Final
+canonical bootstrap/full validation and explicit performance acceptance remain
+open; this checkpoint changes neither the default writer nor a published release.
+There is no website impact because the change is internal handle allocation.
+
+### Pinned comparison
+
+The preceding VM is the final cleanup/prefix checkpoint 668cdcc2, pinned as
+`build/performance-remediation/prefix-vm`, SHA-256
+`860e78bee5ebb30cc828aee16d92ebf5a9a6dfc5271a607c6c387ab2cffd083d`.
+The core-sharing candidate SHA-256 is
+`ddfe2a6235645a1ee119baf20e0662991e9f7bdc1af0509de1126cc1169e84e1`.
+Historical d5bbd969 and the saved v9/v10 compiler artifacts remain as pinned below;
+compiler source and inputs are unchanged. Default-O2 flags, Apple Clang 21,
+libraries and hardware are unchanged. Tests finish before serial timings begin.
+No competing project builds or benchmarks run; desktop services, frequency and
+OS caches remain uncontrolled. Application incremental caching is not enabled.
+
+Three rotated rounds compare historical-v9, before-v9, after-v9, before-v10 and
+after-v10. Every output must match the validated candidate.bc bytes and hash,
+not just other executions. Any v9 timing difference cannot arise from executing
+the new core-sharing path; code-placement and measurement effects remain possible.
+The result measures this whole candidate, not a portable speedup guarantee.
+
+### Results and remaining concerns
+
+All 15 outputs independently match the validated candidate.bc SHA-256
+`dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+The measured candidate is also retained at
+`build/performance-remediation/core-sharing-vm` for later comparisons.
+
+| Configuration | Wall median (range), seconds | User median, seconds | Peak RSS median (range), MiB | Retired instructions median |
+| --- | --- | --- | --- | --- |
+| historical | 18.76 (18.58–19.29) | 18.41 | 462.39 (460.98–462.42) | 433488472127 |
+| before9 | 20.61 (20.41–21.18) | 20.20 | 519.73 (518.50–524.00) | 444432412719 |
+| after9 | 20.93 (20.28–21.53) | 20.35 | 527.67 (516.05–529.72) | 444397390714 |
+| before10 | 25.58 (25.56–26.06) | 25.13 | 515.22 (514.81–519.06) | 547131290529 |
+| after10 | 24.61 (24.54–26.05) | 24.19 | 521.34 (512.47–522.22) | 525791044607 |
+
+The v10 wall median falls from 25.58 to 24.61s (3.8%); user time falls 3.7%
+and retired instructions fall 3.9%. All three typed pairs improve, although the
+last pair differs by only 0.01s. Reduced instruction work supports the mechanism,
+while the overlapping timing ranges and desktop variation limit precision.
+
+Ordinary-v9 wall median rises from 20.61 to 20.93s (1.6%); two pairs are slower.
+Its instruction median is effectively unchanged (less than 0.01% lower), and
+it does not execute core sharing. Do not dismiss the observed slowdown or infer
+its cause: retain it alongside earlier code-placement concerns for broader
+repeated comparisons. Peak RSS medians rise 1.5% for v9 and 1.2% for v10, with
+overlapping ranges. This experiment does not demonstrate a memory saving or
+RSS parity; the known 104-byte owner charge is distinct from whole-process RSS.
+
+Within this series, final v10 remains 17.6% slower than final v9. Final v9 remains
+11.6% slower and 14.1% higher in median RSS than historical-v9. This remains a
+provisional development improvement, not acceptance of these residual costs.
+The delivery maintainer owns broader workload comparisons and ordinary-v9
+attribution; explicit owner performance acceptance still gates default promotion.
+Policy and browser-runtime bundle checks pass. No release or installation changes.
+
+Raw observations in execution order (hardware counters from the same time logs):
+
+| Run | Wall s | User s | System s | RSS bytes | Instructions | Cycles |
+| --- | --- | --- | --- | --- | --- | --- |
+| compiler-v9-1-historical | 18.58 | 18.28 | 0.16 | 483377152 | 433467406746 | 79625207558 |
+| compiler-v9-1-before9 | 20.41 | 19.74 | 0.25 | 549453824 | 444432412719 | 86335812626 |
+| compiler-v9-1-after9 | 20.28 | 19.75 | 0.29 | 553304064 | 444267439735 | 86464684451 |
+| compiler-v10-1-before10 | 25.58 | 25.13 | 0.29 | 539820032 | 547018595298 | 109678031250 |
+| compiler-v10-1-after10 | 24.54 | 24.02 | 0.29 | 546668544 | 525778777069 | 104666626758 |
+| compiler-v10-2-after10 | 24.61 | 24.19 | 0.27 | 547586048 | 525791044607 | 105467892907 |
+| compiler-v10-2-before10 | 25.56 | 25.09 | 0.3 | 544276480 | 547131290529 | 109547840774 |
+| compiler-v9-2-after9 | 20.93 | 20.35 | 0.32 | 541114368 | 444397390714 | 88644451224 |
+| compiler-v9-2-before9 | 20.61 | 20.2 | 0.26 | 544980992 | 444354747568 | 87978071897 |
+| compiler-v9-2-historical | 18.76 | 18.41 | 0.23 | 484851712 | 433488472127 | 80216240050 |
+| compiler-v9-3-before9 | 21.18 | 20.44 | 0.36 | 543686656 | 444547707912 | 89083732019 |
+| compiler-v9-3-after9 | 21.53 | 20.83 | 0.45 | 555450368 | 444408131157 | 90647347767 |
+| compiler-v9-3-historical | 19.29 | 18.86 | 0.3 | 484884480 | 433650027144 | 81926861718 |
+| compiler-v10-3-after10 | 26.05 | 25.11 | 0.42 | 537362432 | 526054696769 | 109025637843 |
+| compiler-v10-3-before10 | 26.06 | 25.43 | 0.37 | 540246016 | 547344507866 | 110376368904 |
+
+### Next comparison batch
+
+Extend beyond self-compilation before widening handle reuse. Adapt the isolated
+cold/restored/edited/fresh method in scripts/compiler_cache_trial.cjs, but invoke
+the pinned VM/compiler directly with --local-compile-cache and separate caches.
+That harness currently fixes the CLI and edits the live compiler source; use an
+isolated source copy. An unchanged tests/run_probe.sh cache hit skips compiler
+execution and is not a warm-compiler measurement. Compare edited cached output
+with fresh output and require trace evidence of hits.
+
+Prepare saved hello-world, retained-tree and large-array v9/v10 artifacts once,
+then time only their execution with exact output checks. Reuse the sources and
+artifact-generation method in tests/typed_retention.cjs and
+tests/typed_large_arrays.cjs; timing those entire scripts would include compilation.
+The production v10 compiler still emits v9 output, so saved v10 programs need the
+opt-in typed writer. Group repeated hello-world process launches because a single
+startup is too short for a useful time comparison. Keep full-bootstrap validation,
+composed concurrency/scaling and final owner acceptance open.
+
+### Reproduction runner
+
+The exact executed runner follows. Its two after variants require the candidate
+VM hash `ddfe2a6235645a1ee119baf20e0662991e9f7bdc1af0509de1126cc1169e84e1`
+at `./panack-vm`; future checkouts can substitute the retained
+`build/performance-remediation/core-sharing-vm` for the two after-variant paths.
+Use a fresh output directory and the pinned before/historical builds.
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-core-sharing-pairs';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+const variants={historical:['build/performance-baseline-d5bbd969/panack-vm','v9'],before9:['build/performance-remediation/prefix-vm','v9'],after9:['./panack-vm','v9'],before10:['build/performance-remediation/prefix-vm','v10'],after10:['./panack-vm','v10']};
+for(let round=1;round<=3;round++)for(const variant of [['historical','before9','after9','before10','after10'],['after10','before10','after9','before9','historical'],['before9','after9','historical','after10','before10']][round-1]){
+ const workload='compiler',format=variants[variant][1];
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variants[variant][0];
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const row={id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 15 core-sharing comparisons passed with byte-identical outputs.');
+```
+
 ## GI#789 empty cleanup calls, 10 December 2026
 
 This experiment removes calls to no-op NULL cleanup paths without removing any

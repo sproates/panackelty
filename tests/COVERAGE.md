@@ -114,11 +114,16 @@ checks reuse, corruption fallback and input changes with the rebuilt candidate.
 
 `typed_retention.cjs` retains 262,143 distinct variants in a shallow tree, traverses
 them and repeats the operation through source-free v9/v10 execution, including
-ASan/UBSan runs. Native schema tests cover owner-local nominal sharing, exact-budget
+ASan/UBSan runs. Native schema tests cover owner-local nominal and all 13 core-type sharing, exact-budget
 cache hits, independent generic handles, invalid and foreign warm-cache requests,
 closed budgets, escaped values and iterative child release. Fault preflights check
 partial-parent rollback, allocation-free reuse and fresh allocation after the final
 release; full normal and sanitizer sweeps check every reached allocation failure.
+Core cases include duplicate expression IDs, one-byte-short rejection, hits after
+budget closure, owner lifetime and all-target release/recreation. The aggregate
+nominal-member and phantom-identity work-limit fixtures use distinct composite
+arguments so shared core identity cannot remove their intended traversal; their
+original limits, acceptance/rejection and rollback assertions remain.
 The smaller compiler retention reproducer passes. Collection validation retains
 its independent 65,536-visit bound.
 

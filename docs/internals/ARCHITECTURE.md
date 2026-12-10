@@ -1305,6 +1305,13 @@ decoded representation and fixed opcode numbers. `value.h` owns runtime value
 layout, while `vm.h` describes the invocation context. Reader and frame internals
 stay private. Headers are self-contained declarations, not included implementations.
 
+The value tag and Boolean flags are adjacent so they share alignment padding
+before the retained schema and snapshot pointers. This changes only the internal
+C layout, not serialized values or bytecode. Native consumers rebuild together;
+schema and snapshot quotas continue charging the actual `sizeof(Value)` and
+release the same charge. Host-specific size and allocator measurements belong in
+the [performance record](../../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026).
+
 Value lifetime, exact arithmetic, rendering, UTF-8 traversal, and host services
 are separate translation units. Builtins are grouped into text, collections,
 numerics, nested execution, and host services. One registry supplies arity, purity,

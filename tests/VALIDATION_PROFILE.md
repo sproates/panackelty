@@ -6,6 +6,254 @@
 
 # Validation profiling baseline
 
+## GI#789 compact value header and code-placement investigation, 10 December 2026
+
+This checkpoint tests a bounded memory-layout change and investigates the earlier
+v9 timing regression. The sole product change moves two Boolean flags beside
+ValueKind, before the schema and snapshot pointers. No field, ownership check,
+resource limit or allocation is added or removed. Value storage is internal and
+not serialized; native consumers must rebuild against the changed header.
+
+The size probe on this Apple M5 Pro/macOS 26.5 host reports sizeof(Value) 80 bytes,
+payload offset 32 and allocator block 80, compared with 88/40/96 previously.
+The historical pre-GI#789 VM remains 64/16/64. These are host observations, not
+portable ABI constants. Schema and snapshot accounting continues to charge the
+actual sizeof(Value), so the same budget can now admit more headers.
+
+### Checks and pinned inputs
+
+The full native module suite, 6,828 allocation-failure checks and snapshot normal/
+fault tests pass normally and under ASan/UBSan. Source-free large-array and retained
+nominal-tree programs pass as saved v9/v10 artifacts normally and under sanitizers.
+The public CLI collections and stdlib fixture outputs match their expected files.
+Independent code review found no positional initialisers, raw Value serialization,
+fixed-offset use or stable ABI dependency. Existing ownership and exact-budget
+checks exercise the changed allocation size; no field-order test was added merely
+to mirror the implementation. Sanitizers use the same flags and settings as the
+preceding checkpoint. Policy, browser-runtime bundle and documentation checks
+also pass. Final independent review verified the arithmetic, raw observations,
+artifact hashes, reproduction runners and status consistency with no actionable
+findings. Final full validation and performance acceptance remain open.
+
+Compiler artifacts and source are unchanged from the preceding measurements.
+All timed outputs must match byte for byte. Default-O2 builds use the same Apple
+Clang 21 and libraries. Timings are sequential, with no competing project builds
+or tests, after the focused checks finish. Desktop services, CPU frequency and
+OS page-cache state are uncontrolled. No incremental application cache is enabled.
+These are exploratory local measurements, not a statistical acceptance claim.
+
+| VM | SHA-256 |
+| --- | --- |
+| Historical d5bbd969, v9 | `1a172c666bb7a63b49710fc268fc847924a2d9af84b4422fedcea1f94c49f59d` |
+| Resolver-optimised 3d2cc40d, header 88 | `a2c21ad07b093033618e01386e5b0ba25e467a739cb33cda651eb3e839667977` |
+| Compact-header candidate | `da01e0b9e5fa4457427033a6bfc660592650a580b385e0308b48bdf7454f7190` |
+
+The workload is compilation of src/compiler/main.panack. Three rotated rounds
+compare historical-v9, resolver-v9, compact-v9, resolver-v10 and compact-v10.
+The exact order and runner are retained below. This compares the new header with
+its direct predecessor as well as a historical reference; it does not attribute
+all differences between the historical and current VMs to the header. The header
+experiment changes allocation class, payload offsets and generated code together;
+it cannot isolate their individual timing effects.
+
+### Code-placement control
+
+A separate archive pins every non-schema source file at 3d2cc40d and substitutes
+only schema.c from d30492f4 or 3d2cc40d. Both controls share the same non-schema
+objects and link schema.o last among project objects. This holds 421 measured non-schema project text symbols at identical link-time
+addresses, including execute,
+value_new, retain and release. Library text and imported-call stubs still move
+by 128 bytes. Runtime addresses remain subject to ASLR; library/stub targets and relocation
+bytes are not held fixed. The control does not prove the cause of a timing
+change by itself.
+It uses the preceding 88-byte header, independently of the product header change.
+
+Control hashes: older resolver
+`71ea45455d6a7fe304fb50ab5fb7abb4e93098291789ed0a2974281efadb43d9`,
+newer resolver
+`2582a08442adbc7f8416b7b0ff605cb3872e57800d5a80070df5a8d7f463c638`.
+Both use default-O2 flags/libraries. The build uses one pinned archive and the
+Makefile's existing object compilation rules, with a separate control link list.
+Eight full v9 compiler-source compilations run in ABBA, BAAB order, A=older
+resolver and B=newer resolver, only after the header matrix completes. Wall/CPU,
+RSS, instruction and cycle counts are retained along with byte comparisons.
+
+### Measurements and disposition
+
+All 23 timed outputs were independently checked against the validated v9
+compiler artifact SHA-256
+`dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+This is in addition to each runner's byte-for-byte comparison between executions.
+
+| Configuration | Wall median (range), seconds | Peak RSS median (range), MiB |
+| --- | --- | --- |
+| historical | 18.73 (18.66–18.79) | 462.03 (459.06–464.33) |
+| schema9 | 21.47 (21.05–22.49) | 584.13 (584.06–590.63) |
+| packed9 | 21.78 (20.58–24.92) | 521.91 (515.36–529.83) |
+| schema10 | 28.21 (26.39–31.00) | 579.23 (571.02–581.03) |
+| packed10 | 28.40 (28.13–29.24) | 520.20 (513.97–521.42) |
+
+The compact header reduces median RSS by 62.22 MiB (10.7%) for v9 and
+59.03 MiB (10.2%) for v10 against the preceding resolver-optimised VM. Wall
+medians are 1.4% and 0.7% higher respectively, with overlapping ranges and
+substantial variation in the second round. These runs demonstrate a useful
+memory reduction, not a speedup or timing parity. Current v9 remains 16.3%
+slower and 13.0% higher in median RSS than the historical reference in this
+series. Current v10 remains 30.4% slower than current v9. These residual costs
+remain open under the owner's rejected-overhead remediation plan.
+
+The separate code-placement controls give older/newer resolver wall medians
+21.785/22.050s (+1.2%), ranges 21.59–22.15/21.65–22.36s, and user medians
+21.165/21.240s. This series does not reproduce the earlier 5.8% magnitude.
+It supports investigating link layout and measurement variability, but does
+not prove either caused the earlier change or establish no v9 regression.
+The remaining library/stub movement and uncontrolled desktop conditions limit
+causal inference. Keep the original result visible until broader repeated
+measurements resolve it or the owner explicitly accepts a disposition.
+
+Raw observations, in execution order (RSS in bytes):
+
+| Run | Wall s | User s | System s | Peak RSS |
+| --- | --- | --- | --- | --- |
+| compiler-v9-1-historical | 18.73 | 18.41 | 0.14 | 484474880 |
+| compiler-v9-1-schema9 | 21.05 | 20.4 | 0.16 | 612499456 |
+| compiler-v9-1-packed9 | 20.58 | 20.32 | 0.15 | 540393472 |
+| compiler-v10-1-schema10 | 26.39 | 26.03 | 0.17 | 609255424 |
+| compiler-v10-1-packed10 | 28.13 | 27.52 | 0.36 | 546750464 |
+| compiler-v10-2-packed10 | 28.4 | 27.62 | 0.45 | 538935296 |
+| compiler-v10-2-schema10 | 31 | 29.3 | 0.68 | 598753280 |
+| compiler-v9-2-packed9 | 24.92 | 23.18 | 0.72 | 547258368 |
+| compiler-v9-2-schema9 | 22.49 | 21.88 | 0.33 | 619315200 |
+| compiler-v9-2-historical | 18.66 | 18.31 | 0.23 | 486883328 |
+| compiler-v9-3-schema9 | 21.47 | 21.05 | 0.27 | 612433920 |
+| compiler-v9-3-packed9 | 21.78 | 21.37 | 0.24 | 555565056 |
+| compiler-v9-3-historical | 18.79 | 18.52 | 0.15 | 481361920 |
+| compiler-v10-3-packed10 | 29.24 | 28.29 | 0.44 | 545472512 |
+| compiler-v10-3-schema10 | 28.21 | 27.56 | 0.42 | 607371264 |
+
+| Control run | Wall s | User s | System s | Peak RSS | Instructions | Cycles |
+| --- | --- | --- | --- | --- | --- | --- |
+| compiler-v9-1-before | 22.15 | 21.18 | 0.29 | 607698944 | 443774501066 | 91388808302 |
+| compiler-v9-2-after | 22.31 | 21.24 | 0.38 | 611368960 | 444334837120 | 92018290794 |
+| compiler-v9-3-after | 21.79 | 21.24 | 0.31 | 605159424 | 444105035408 | 92127159898 |
+| compiler-v9-4-before | 21.8 | 21.15 | 0.33 | 602193920 | 444481474182 | 91120216021 |
+| compiler-v9-5-after | 22.36 | 21.75 | 0.35 | 606928896 | 444163763530 | 93550235129 |
+| compiler-v9-6-before | 21.59 | 20.88 | 0.38 | 605601792 | 444542781631 | 90274531488 |
+| compiler-v9-7-before | 21.77 | 21.33 | 0.28 | 603373568 | 443674672715 | 91855445597 |
+| compiler-v9-8-after | 21.65 | 21.17 | 0.3 | 598736896 | 444070403999 | 91464575236 |
+
+### Follow-up diagnostic profile
+
+A separate untimed compact-header v10 compiler run produced identical output.
+Sampling started three seconds after launch, requested 30 seconds at 10ms, and
+ended when the process exited, yielding 2,331 main-thread samples. Top-of-stack
+counts include vm_execution_advance 533, release 187, strcmp 150, allocator free
+145, value_equal 136, allocator tiny allocation 114, stack_push 106, local_get 70,
+vm_schema_resolve 51, new_handle 42 and memset 22. Counts are sampled stacks,
+not elapsed-time percentages or a whole-run cost breakdown. The earlier profile
+had a different sample window; raw counts are not directly comparable.
+
+The delivery maintainer's next step is to compare matching v9/v10 profiles and
+attribute dispatch, allocation, reference-counting and structural-check costs
+before choosing another bounded optimisation. The broader cache/runtime and
+composed-concurrency matrix, final bootstrap/full checks and explicit owner
+performance acceptance remain required. Default-v10 promotion stays held.
+There is no website impact: this is internal allocation layout with no published
+syntax, API or release change.
+
+Diagnostic runner (separate from timed measurements):
+
+```javascript
+const fs=require('node:fs');const {spawn,spawnSync}=require('node:child_process');
+const out='/tmp/panack-packed-profile';
+fs.mkdirSync(out,{recursive:true});
+const root=process.cwd();
+const child=spawn('./panack-vm',['run','build/probes/production-typed-compiler.bc','compile','src/compiler/main.panack','-o',out+'/profile.bc'],{env:{...process.env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root},stdio:['ignore','ignore','pipe']});
+let err='';child.stderr.on('data',d=>err+=d);
+let sampler;
+setTimeout(()=>{sampler=spawn('/usr/bin/sample',[String(child.pid),'30','10','-file',out+'/typed-sample.txt'],{stdio:'ignore'});},3000);
+child.on('close',code=>{if(code)throw Error(err);const a=fs.readFileSync(out+'/profile.bc'),b=fs.readFileSync('build/compiler/candidate.bc');if(!a.equals(b))throw Error('profile output differs');fs.unlinkSync(out+'/profile.bc');console.log('Independent diagnostic profile completed; output identical.');});
+```
+
+### Layout investigation reproduction runners
+
+Control construction uses a fresh archive of
+`3d2cc40dcf02fa00dd85e9da6c68060b7a9aff19` under
+`build/performance-remediation/layout-control/source`. Extract
+`src/vm/schema.c` from `d30492f42c4e7bd3c009b86d0038c61dbf43fcfd`
+into the sibling `pre-schema/schema.c`. All 2,618 archived tracked files were
+verified against the pinned revision before building. Put this control.mk in
+the parent of source, then run
+`make -C source -f Makefile -f ../control.mk -j4 layout-controls`:
+
+```make
+NON_SCHEMA_OBJECTS := $(filter-out $(BUILD_DIR)/vm/schema.o,$(VM_OBJECTS))
+CONTROL_DIR := ..
+.PHONY: layout-controls
+layout-controls: $(CONTROL_DIR)/before-vm $(CONTROL_DIR)/schema-vm
+$(CONTROL_DIR)/pre-schema/schema.o: $(CONTROL_DIR)/pre-schema/schema.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -MMD -MP -c $< -o $@
+$(CONTROL_DIR)/before-vm: $(NON_SCHEMA_OBJECTS) $(CONTROL_DIR)/pre-schema/schema.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(NON_SCHEMA_OBJECTS) $(CONTROL_DIR)/pre-schema/schema.o -o $@ $(LDLIBS)
+$(CONTROL_DIR)/schema-vm: $(NON_SCHEMA_OBJECTS) $(BUILD_DIR)/vm/schema.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(NON_SCHEMA_OBJECTS) $(BUILD_DIR)/vm/schema.o -o $@ $(LDLIBS)
+```
+
+Both runners execute from the checkout after the pinned builds and focused
+checks. Run them sequentially in the following order, using fresh output directories.
+
+**Header matrix**
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-value-layout-pairs';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+const variants={historical:['build/performance-baseline-d5bbd969/panack-vm','v9'],schema9:['build/performance-remediation/schema-vm','v9'],packed9:['./panack-vm','v9'],schema10:['build/performance-remediation/schema-vm','v10'],packed10:['./panack-vm','v10']};
+for(let round=1;round<=3;round++)for(const variant of [['historical','schema9','packed9','schema10','packed10'],['packed10','schema10','packed9','schema9','historical'],['schema9','packed9','historical','packed10','schema10']][round-1]){
+ const workload='compiler',format=variants[variant][1];
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variants[variant][0];
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const row={id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 15 layout comparisons passed with byte-identical outputs.');
+```
+
+**Resolver link-order control**
+
+```javascript
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),crypto=require('node:crypto');
+const root=process.cwd(),out='/tmp/panack-binary-layout-control';fs.mkdirSync(out,{recursive:true});
+const env={...process.env,LC_ALL:'C',PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root};
+const rows=[]; const outputs={};
+let serial=0;for(const variant of ['before','after','after','before','after','before','before','after']){
+ const workload='compiler',format='v9',round=++serial;
+ const id=`${workload}-${format}-${round}-${variant}`;
+ const vm=variant==='before'?'build/performance-remediation/layout-control/before-vm':'build/performance-remediation/layout-control/schema-vm';
+ const compiler=format==='v9'?'build/compiler/candidate.bc':'build/probes/production-typed-compiler.bc';
+ const source=workload==='compiler'?'src/compiler/main.panack':'tests/functional/cases/stdlib/main.panack';
+ const output=out+'/'+id+'.bc';
+ const r=spawnSync('/usr/bin/time',['-l',vm,'run',compiler,'compile',source,'-o',output],{env,encoding:'utf8',timeout:180000});
+ fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');if(r.error||r.status!==0)throw Error(id+': '+r.error+' '+r.stderr);
+ const bytes=fs.readFileSync(output);outputs[workload]??=bytes;if(!bytes.equals(outputs[workload]))throw Error(id+' byte mismatch');
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/);
+ if(!t||!rss)throw Error('timer missing');
+ const instructions=r.stderr.match(/(\d+)\s+instructions retired/),cycles=r.stderr.match(/(\d+)\s+cycles elapsed/);if(!instructions||!cycles)throw Error('hardware counts missing');
+ const row={instructions:+instructions[1],cycles:+cycles[1],id,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],sha256:crypto.createHash('sha256').update(bytes).digest('hex')};rows.push(row);
+ fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));fs.unlinkSync(output);
+}
+console.log('All 8 ABBA/BAAB executions passed with byte-identical outputs.');
+```
+
 ## GI#789 schema-resolution remediation, 10 December 2026
 
 This is the first optimisation checkpoint under the rejected-overhead remediation

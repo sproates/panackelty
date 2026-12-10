@@ -20,10 +20,19 @@ reduces repeated schema-resolution work. Paired v10 full-compiler median time
 falls from 45.21s to 28.33s with identical output; focused normal/sanitizer checks
 pass and independent review findings are addressed. A historical-VM padding
 control raises median RSS from 461.70 to 576.91 MiB, supporting value layout and
-allocation size as a major contributor. The memory fix is not implemented;
+allocation size as a major contributor. At that checkpoint the memory fix was not implemented;
 the balanced-order v9 follow-up shows a 5.8% median slowdown requiring further
 binary-layout investigation. This checkpoint is provisional. The remaining costs
 and final acceptance stay open.
+
+The [compact-header checkpoint](../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026)
+reduces Value from 88 to 80 bytes on the measurement host, lowering full-compiler
+median RSS by 62.22 MiB (10.7%) for v9 and 59.03 MiB (10.2%) for v10. Timing
+ranges overlap; no speedup or parity is claimed. Separately linked v9 controls
+show a 1.2% median difference rather than the earlier 5.8%, without proving its
+cause. Remaining ordinary/typed execution costs and final acceptance stay open.
+Matching v9/v10 profiles and broader workload comparisons are next; default-v10
+promotion remains held.
 
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the

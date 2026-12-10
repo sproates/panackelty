@@ -50,6 +50,15 @@ attribution. The delivery maintainer next owns the bounded layout experiment,
 continued profiling and final workload comparisons. All residual concerns remain
 open; no performance acceptance is claimed.
 
+The [compact-header checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026)
+reduces Value from 88 to 80 bytes on the measurement host, lowering full-compiler
+median RSS by 62.22 MiB (10.7%) for v9 and 59.03 MiB (10.2%) for v10. Timing
+ranges overlap; no speedup or parity is claimed. Separately linked v9 controls
+show a 1.2% median difference rather than the earlier 5.8%, without proving its
+cause. Remaining ordinary/typed execution costs and final acceptance stay open.
+Matching v9/v10 profiles and broader workload comparisons are next; default-v10
+promotion remains held.
+
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains
 the descriptor and charges one Value header; binding compares the declared payload

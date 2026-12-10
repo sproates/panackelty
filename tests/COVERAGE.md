@@ -77,6 +77,13 @@ restoration and a successful retry, covering cleanup of only the completed
 resolution prefix. Native fault cases retain partial-parent allocation rollback
 and failed leaf allocation checks. No schema budget or validation bound is relaxed.
 
+The compact Value header is covered by rerunning native module contracts, all
+6,828 native allocation-failure cases and snapshot normal/fault tests, normally
+and under ASan/UBSan. Source-free large-array and retained nominal-tree v9/v10
+cases also pass in both configurations; public CLI collections and stdlib
+outputs match their fixtures. This reuses substantive ownership, quota and
+rollback coverage without adding a test that merely asserts field order.
+
 `typed_boolean_chains.cjs` checks 80-operand AND/OR chains through source-free
 v9/v10 execution, exact side-effect order, skipped operands and early returns,
 including loop exits with pending outer operands. Mixed and right-nested depth

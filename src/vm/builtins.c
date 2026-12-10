@@ -117,5 +117,7 @@ Value *builtin_call(VM *vm, const char *name, Value **arguments)
         vm->error = "VM trap: unknown builtin";
         return NULL;
     }
+    if(vm->program&&vm->program->verified_typed)for(size_t i=0;i<entry->arity;i++)
+        if(!arguments||!arguments[i]||arguments[i]->kind==V_VOID){vm->error="VM trap: Void is not a native argument";return NULL;}
     return entry->call(vm, name, arguments);
 }

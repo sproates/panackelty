@@ -61,6 +61,16 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed Void coverage combines `typed_void.cjs`, independent bytecode vectors in
+`typed_void_contracts.cjs` and native schema/execution fixtures. It checks exact
+Void versus Unit identity, empty and statement-only returns, direct and indirect
+calls, inferred generic returns including async completion, and stack cleanup
+through branches and loops. Empty and dormant inferred types remain valid; actual
+Void data is rejected at argument and storage boundaries. Allocation-failure tests cover admission and
+completion without changing the existing one-slot return convention.
+An exact statement instruction-count check and the existing HTTP work limit
+cover unnecessary completion instructions on ordinary statement paths.
+
 Typed invocation-service coverage combines `typed_invocation_services.cjs`,
 independent bytecode vectors in `typed_invocation_services_contracts.cjs` and
 native invocation fixtures. It checks eleven time, environment, argument and

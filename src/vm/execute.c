@@ -347,7 +347,7 @@ static bool frame_push_closed(VMExecution *execution, Function *function, Value 
     }
     for (size_t i = 0; i < function->param_count; i++) {
         bool matches = false;
-        if (!arguments || vm_schema_runtime_check(vm_schema_call_parameter(call, i), arguments[i],
+        if (!arguments || !arguments[i] || arguments[i]->kind==V_VOID || vm_schema_runtime_check(vm_schema_call_parameter(call, i), arguments[i],
                                                   &matches) != SCHEMA_OK || !matches) {
             execution->vm->error = "VM trap: typed argument mismatch";
             return false;
@@ -510,7 +510,7 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
             size_t work = 0;
             for (size_t i = 0; i < value->as.named.count; i++) {
                 bool matches = false;
-                if (vm_schema_runtime_check_work(vm_schema_call_parameter(call, i), value->as.named.values[i],
+                if (!value->as.named.values[i] || value->as.named.values[i]->kind==V_VOID || vm_schema_runtime_check_work(vm_schema_call_parameter(call, i), value->as.named.values[i],
                                                  &matches, &work) != SCHEMA_OK || !matches) return false;
             }
             return true;
@@ -759,6 +759,8 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
                                 bool *called_function, VMSchemaHandle *await_result)
 {
+    if(execution->vm->program->verified_typed)for(size_t i=0;i<entry->arity;i++)
+        if(!arguments||!arguments[i]||arguments[i]->kind==V_VOID){execution->vm->error="VM trap: Void is not a native argument";return NULL;}
     int http_operation=execution->vm->program->verified_typed ? typed_http_native(entry->name) : -1;
     if(http_operation>=25 && http_operation<=33) {
         if(execution->embedded&&!execution->network_enabled) {
@@ -1282,6 +1284,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             }
             for (size_t i = instruction->count; i-- > 0;) {
                 items[i] = stack_pop(frame, vm);
+                if(vm->program->verified_typed&&items[i]&&items[i]->kind==V_VOID)vm->error="VM trap: Void is not an array element";
             }
             if (vm->error) {
                 for (size_t i = 0; i < instruction->count; i++) {

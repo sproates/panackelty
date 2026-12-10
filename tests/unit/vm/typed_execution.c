@@ -11,6 +11,7 @@
 #include "typed_cpu_resources_fixture.h"
 #include "typed_filesystem_staging_fixture.h"
 #include "typed_invocation_services_fixture.h"
+#include "typed_void_fixture.h"
 #include "filesystem_stage.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
@@ -1542,6 +1543,63 @@ static void decimal_guard_contracts(void)
     puts("typed decimal guards: exact arithmetic, scales, work/exponent limits, lazy branches and escaped admission passed");
 }
 
+static void void_contracts(void)
+{
+    TypedVoidFixture f;assert(typed_void_fixture_init(&f,SIZE_MAX));Value *completion=value_void(),*unit=value_unit();assert(completion&&unit);
+    bool matches=false;assert(vm_schema_runtime_check(f.types[VOID_COMPLETION],completion,&matches)==SCHEMA_OK&&matches);
+    assert(vm_schema_runtime_check(f.types[VOID_COMPLETION],unit,&matches)==SCHEMA_OK&&!matches);
+    assert(vm_schema_runtime_check(f.types[VOID_UNIT],completion,&matches)==SCHEMA_OK&&!matches);
+    assert(!vm_schema_snapshot_eligible(f.types[VOID_COMPLETION]));
+    const uint32_t generic[]={VOID_T_ARRAY,VOID_T_STATE,VOID_T_ENDPOINT,VOID_T_PARAMETER_FN,VOID_T_BOX,VOID_T_RESULT_FN,VOID_T_CALLBACK,VOID_T_OPTION,VOID_T_PHANTOM};
+    for(size_t i=0;i<sizeof(generic)/sizeof(*generic);i++)assert(vm_schema_resolve(f.program.schema_owner,generic[i],1,&f.types[VOID_COMPLETION],1,&f.types[generic[i]])==SCHEMA_OK);
+    Value *empty=value_sequence(V_ARRAY,NULL,0),*full=value_sequence(V_ARRAY,&completion,1),*out=NULL;assert(empty&&full);
+    assert(vm_schema_runtime_check(f.types[VOID_T_ARRAY],empty,&matches)==SCHEMA_OK&&matches);
+    assert(vm_schema_runtime_check(f.types[VOID_T_ARRAY],full,&matches)==SCHEMA_OK&&!matches);
+    assert(vm_schema_structural_check(f.types[VOID_T_ARRAY],full,&matches)==SCHEMA_OK&&!matches);
+    assert(vm_schema_record_create(f.types[VOID_T_BOX],&completion,1,&out)==SCHEMA_INVALID&&!out);
+    assert(vm_schema_variant_create(f.types[VOID_T_OPTION],1,&completion,1,&out)==SCHEMA_INVALID&&!out);
+    assert(vm_schema_variant_create(f.types[VOID_T_OPTION],0,NULL,0,&out)==SCHEMA_OK);release(out);out=NULL;
+    assert(vm_schema_record_create(f.types[VOID_T_PHANTOM],NULL,0,&out)==SCHEMA_OK);release(out);out=NULL;
+    assert(vm_schema_state_create(f.types[VOID_T_STATE],completion,&out)==SCHEMA_INVALID&&!out);
+    assert(!vm_schema_snapshot_eligible(f.types[VOID_T_ARRAY])&&!vm_schema_snapshot_eligible(f.types[VOID_T_OPTION]));
+    VMSchemaCall *call=NULL;assert(vm_schema_call_create(f.program.schema_owner,1,&f.types[VOID_COMPLETION],1,&call)==SCHEMA_OK);
+    Value *closure=NULL;assert(vm_schema_closure_create(f.types[VOID_T_RESULT_FN],call,"result",NULL,0,&closure)==SCHEMA_OK);vm_schema_call_release(call);
+    assert(vm_schema_record_create(f.types[VOID_T_CALLBACK],&closure,1,&out)==SCHEMA_OK);release(out);out=NULL;
+    Value *array=value_sequence(V_ARRAY,&closure,1);assert(array);assert(vm_schema_runtime_check(f.types[VOID_FN_ARRAY],array,&matches)==SCHEMA_OK&&matches);release(array);
+    VM vm={.program=&f.program};Value *append_args[]={empty,completion};
+    assert(!builtin_call(&vm,"append",append_args)&&vm.error);vm.error=NULL;
+    Program legacy={0};VM old_vm={.program=&legacy};Value *old_array=builtin_call(&old_vm,"append",append_args);assert(old_array&&old_array->as.sequence.count==1&&old_array->as.sequence.items[0]->kind==V_VOID);release(old_array);
+    Value *result=execute(&vm,&f.functions[0],NULL);assert(result&&result->kind==V_VOID&&!vm.error);release(result);
+    const char *error=NULL;VMExecution *execution=vm_execution_create_typed_pending(&vm,&f.functions[1],NULL,&f.types[VOID_COMPLETION],1,NULL,NULL,&error);assert(execution);
+    assert(vm_execution_advance(execution,1)==VM_YIELDED);assert(vm_execution_advance(execution,1)==VM_COMPLETED&&vm_execution_result(execution)->kind==V_VOID);assert(vm_execution_destroy(execution));
+    execution=vm_execution_create_typed_pending(&vm,&f.functions[1],NULL,&f.types[VOID_COMPLETION],1,NULL,NULL,&error);assert(execution&&vm_execution_advance(execution,1)==VM_YIELDED);assert(vm_execution_destroy(execution));
+    execution=vm_execution_create_typed_pending(&vm,&f.functions[2],&completion,&f.types[VOID_COMPLETION],1,NULL,NULL,&error);assert(!execution);vm.error=NULL;
+    f.code[0][0].constant.tag=4;result=execute(&vm,&f.functions[0],NULL);assert(!result&&vm.error);vm.error=NULL;
+    vm_schema_budget_close(f.budget);typed_void_fixture_destroy(&f);memset(&f,0,sizeof(f));
+    assert(vm_schema_runtime_check(closure->schema_type,closure,&matches)==SCHEMA_OK&&matches);release(closure);release(empty);release(full);release(completion);release(unit);
+    for(size_t stop=1;stop<=4;stop++) {
+        assert(typed_void_fixture_init_mode(&f,SIZE_MAX,true));size_t baseline=vm_schema_budget_used(f.budget);
+        vm=(VM){.program=&f.program};error=NULL;execution=vm_execution_create_async(&vm,&f.functions[0],NULL,NULL,NULL,&error);assert(execution);
+        VMExecutionStatus state=VM_YIELDED;for(size_t step=0;step<stop;step++)state=vm_execution_advance(execution,1);
+        if(stop==4)assert(state==VM_COMPLETED&&vm_execution_result(execution)->kind==V_VOID&&!vm.error);else assert(state==VM_YIELDED);
+        assert(vm_execution_destroy(execution)&&vm_schema_budget_used(f.budget)==baseline);typed_void_fixture_destroy(&f);
+    }
+    puts("typed Void: exact completion, actual data rejection, empty descriptors, cancellation and lifetime passed");
+}
+
+static void void_source(Program *program)
+{
+    VM vm={.program=program};Value *result=execute(&vm,program_function(program,"main"),NULL);assert(result&&result->kind==V_VOID&&!vm.error);release(result);
+    Function *entry=program_function(program,"entry");
+    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++){const char *name=program->functions[i].name;size_t n=strlen(name);if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}}
+    assert(entry);vm=(VM){.program=program};const char *error=NULL;
+    VMExecution *execution=entry->is_async?vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error):vm_execution_create(&vm,entry,NULL,NULL,NULL,&error);assert(execution);
+    VMExecutionStatus state;size_t steps=0;do{state=vm_execution_advance(execution,1);assert(++steps<100000);}while(state==VM_YIELDED);
+    if(vm.error)fprintf(stderr,"Void source: %s\n",vm.error);assert(state==VM_COMPLETED&&!vm.error);
+    result=vm_execution_result(execution);size_t answer=0;assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_index(result->as.named.values[0],&answer)&&answer==7);
+    assert(vm_execution_destroy(execution));puts("Void source: completion slots and discarded calls passed");
+}
+
 static void invocation_services_contracts(void)
 {
     TypedInvocationFixture f,foreign;assert(typed_invocation_fixture_init(&f,"instant_now_async",SIZE_MAX));assert(typed_invocation_fixture_init(&foreign,"instant_now_async",SIZE_MAX));
@@ -2548,6 +2606,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "console-process-contracts")) { console_process_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "void-contracts")) { void_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "invocation-services-contracts")) { invocation_services_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-staging-contracts")) { filesystem_staging_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "cpu-resources-contracts")) { cpu_resources_contracts(); return 0; }
@@ -2602,6 +2661,7 @@ int main(int argc, char **argv)
         assert(program.typed_version!=10&&!program.verified_typed);console_process_source(&program,argv[0]);free_program(&program);free(bytes);return 0;
     }
 #endif
+    if(argc==3&&!strcmp(argv[2],"legacy-void")){assert(program.typed_version!=10&&!program.verified_typed);void_source(&program);free_program(&program);free(bytes);return 0;}
     if(argc==3&&(!strcmp(argv[2],"legacy-invocation-sync")||!strcmp(argv[2],"legacy-invocation-async"))){assert(program.typed_version!=10&&!program.verified_typed);invocation_source(&program);free_program(&program);free(bytes);return 0;}
     if(argc==3&&(!strcmp(argv[2],"legacy-cpu-resources-sync")||!strcmp(argv[2],"legacy-cpu-resources-async"))){
         assert(program.typed_version!=10&&!program.verified_typed);cpu_resources_source(&program);free_program(&program);free(bytes);return 0;
@@ -2709,6 +2769,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-void")) { void_source(&program); }
         else if (!strcmp(argv[2], "typed-invocation-sync") || !strcmp(argv[2], "typed-invocation-async")) { invocation_source(&program); }
         else if (!strcmp(argv[2], "typed-cpu-resources-sync") || !strcmp(argv[2], "typed-cpu-resources-async")) { cpu_resources_source(&program); }
         else if (!strcmp(argv[2], "typed-console-process-sync") || !strcmp(argv[2], "typed-console-process-async")) { console_process_source(&program,argv[0]); }

@@ -1392,7 +1392,7 @@ static void collection_schemas(void) {
   function.result = 7; arguments[2] = 0;
   arguments[3] = 3;
   types[2].argument_count = 1; rejected(budget, &input, SCHEMA_INVALID); types[2].argument_count = 0;
-  types[2].target = SCHEMA_RANGE + 1; rejected(budget, &input, SCHEMA_INVALID);
+  types[2].target = SCHEMA_VOID + 1; rejected(budget, &input, SCHEMA_INVALID);
   VMSchemaHandle *escaped = vm_schema_call_parameter(call, 0);
   assert(vm_schema_handle_retain(escaped));
   vm_schema_call_release(call);

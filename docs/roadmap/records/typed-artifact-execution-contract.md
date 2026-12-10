@@ -108,10 +108,18 @@ module identity; missing and empty environment values remain distinct. Delayed
 sleep completion passes through checked publication, including cancellation and
 metadata exhaustion, and existing invocation grants remain in force.
 
+Checked Void completion now preserves the existing distinct runtime sentinel
+and one-slot return convention. Empty and statement-only bodies return Void;
+direct, indirect and inferred generic calls retain that result contract. Native
+generic async completion is also checked. Actual Void data is rejected at member
+and element boundaries, while callbacks, empty containers and empty variants
+with inferred Void type arguments remain valid. Existing source restrictions
+on explicit async Void declarations, explicit Void type arguments and bare
+return remain unchanged.
+
 The production compiler inventory still includes thirteen native helpers for
-compiler paths, file access, printing and process exit. Completing those also
-requires a checked Void return contract, preserving the existing distinct Void
-value and terminal exit behaviour. Nested bytecode invocation
+compiler paths, file access, printing and process exit. Terminal process exit
+remains separate from ordinary Void completion. Nested bytecode invocation
 needs its own execution-lifetime integration. These are remaining compiler
 transition work, alongside final bootstrap, composed concurrency and performance
 acceptance; the default writer remains v9.
@@ -458,7 +466,7 @@ result type, so its slot count is 1 through 65. Other application limits remain
 unchanged. Endpoint descriptors require target zero and exactly one payload type
 argument; the opt-in writer emits this from WorkerEndpoint[T]. Core targets are
 Nat=0, Int=1, Dec=2, Rat=3, Bool=4, Str=5, Bytes=6, Path=7, Unit=8, Duration=9 and
-Instant=10 and Range=11. Collection targets are Array=0, Map=1 and Set=2;
+Instant=10, Range=11 and Void=12. Collection targets are Array=0, Map=1 and Set=2;
 Array/Set have one element argument and Map has ordered key/value arguments.
 The closed-binder sentinel is `0xffffffff`. Unknown tags reject.
 The owner validator checks identities, references, arities, scopes and expression
@@ -640,8 +648,9 @@ It allocates and retains nothing and remains usable through retained handles aft
 budget closure. Native callers must uphold the existing Value constructor
 invariants; this is not a validator for arbitrary C memory or corrupt payloads.
 
-NULL inputs, nominal and collection schemas, Void, resource kinds and V_CLOSURE
-reject. A Str representation alone cannot distinguish ordinary text from a legacy
+Void now matches only V_VOID for checked completion; argument and storage
+boundaries reject actual Void data separately. NULL inputs, nominal and collection
+schemas, resource kinds and V_CLOSURE reject. A Str representation alone cannot distinguish ordinary text from a legacy
 callable name or confer call authority. This predicate does not create a nominal identity, validate composite
 contents, perform explicit conversions or enable typed execution. The common
 execution gate remains in place until construction and all entry checks exist.

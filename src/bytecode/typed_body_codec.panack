@@ -231,7 +231,7 @@ pure typed_function_name(binding: ModuleDeclarationBinding, names: Map[Declarati
 }
 
 pure core_names(): [Str] {
-  ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range"]
+  ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range", "Void"]
 }
 pure typed_native_result_name(name: Str): Bool {
   name == "path_to_text" || name == "path_append" || name == "path_filename" || name == "duration_from_seconds" ||
@@ -565,6 +565,14 @@ pure close_loop(part: Lowered, target: Nat): Lowered {
 }
 pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
   lower_mode(context, function, table, body, depth, position, stack, false, false)
+}
+// Only RETURN needs a physical completion for no-value control flow. Statements
+// keep their existing stack shape; calls already supply their own Void sentinel.
+pure return_completion(part: Lowered, actual: SignatureType): Result[Lowered, Str] {
+  if !part.terminal && !part.pushes && actual == SignatureType(SignatureCore("Void"), []) {
+    return append_code(part, instruction(part.table, buffers.empty().push(0).push(5), true, false))
+  }
+  Ok(part)
 }
 // Keep callback execution inside ordinary VM frames. Operands are evaluated
 // once in source order, including the callback when the receiver is empty.
@@ -1054,8 +1062,9 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       expected = function.signature.slots[function.parameters.len()].type;
       part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if part.terminal { return Ok(part) }
-      if !part.pushes { return Error("unsupported typed return") }
-      converted <- convert(context, part, actual, expected)
+      completion <- return_completion(part, actual)
+      if !completion.pushes { return Error("unsupported typed return") }
+      converted <- convert(context, completion, actual, expected)
       append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
     },
     BodyNode.BodyInterpolation(parts) => {
@@ -1377,7 +1386,8 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
       joined <- append_code(advanced, close_loop(body_code, end))
       Ok(Lowered(joined.table, joined.bytes, joined.count, false, false, joined.breaks))
     },
-    BodyNode.BodyEmpty() => Error("unsupported typed empty expression")
+    BodyNode.BodyEmpty() => if body.type == Some(SignatureType(SignatureCore("Void"), [])) { Ok(empty) }
+      else { Error("unsupported typed empty expression") }
   }
 }
 
@@ -1740,8 +1750,9 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     mut lowered = body
     if !body.terminal {
       actual <- body_type(function.body)
-      if !body.pushes { return Error("unsupported typed return") }
-      converted <- convert(context, body, actual, result_type)
+      completion <- return_completion(body, actual)
+      if !completion.pushes { return Error("unsupported typed return") }
+      converted <- convert(context, completion, actual, result_type)
       returned <- append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
       lowered = returned
     }

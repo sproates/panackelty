@@ -99,10 +99,18 @@ module identity; missing and empty environment values remain distinct. Delayed
 sleep completion passes through checked publication, including cancellation and
 metadata exhaustion, and existing invocation grants remain in force.
 
+Checked Void completion now preserves the existing distinct runtime sentinel
+and one-slot return convention. Empty and statement-only bodies return Void;
+direct, indirect and inferred generic calls retain that result contract. Native
+generic async completion is also checked. Actual Void data is rejected at member
+and element boundaries, while callbacks, empty containers and empty variants
+with inferred Void type arguments remain valid. Existing source restrictions
+on explicit async Void declarations, explicit Void type arguments and bare
+return remain unchanged.
+
 The production compiler inventory still includes thirteen native helpers for
-compiler paths, file access, printing and process exit. Completing those also
-requires a checked Void return contract, preserving the existing distinct Void
-value and terminal exit behaviour. Nested bytecode invocation
+compiler paths, file access, printing and process exit. Terminal process exit
+remains separate from ordinary Void completion. Nested bytecode invocation
 needs its own execution-lifetime integration. These are remaining compiler
 transition work, alongside final bootstrap, composed concurrency and performance
 acceptance; the default writer remains v9.

@@ -329,7 +329,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
                     !typed_conversion_possible(p->schema_owner, in->target, (uint32_t)in->count, 0, &work, false)) goto invalid;
                 break;
             }
-            case OP_CONST: if (in->constant.tag > 4) goto invalid; break;
+            case OP_CONST: if (in->constant.tag > 5) goto invalid; break;
             case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
             case OP_MAKE_ARRAY: case OP_INDEX_GET: case OP_MAKE_RANGE: break;
             case OP_ITER_INIT: case OP_ITER_NEXT: break;

@@ -4,6 +4,7 @@
 #include "typed_cpu_resources_fixture.h"
 #include "typed_filesystem_staging_fixture.h"
 #include "typed_invocation_services_fixture.h"
+#include "typed_void_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2328,6 +2329,41 @@ static void typed_domain_guard_allocations(void)
     vm_snapshot_budget_release(snapshots);
 }
 
+static unsigned void_fault_mode;
+static void typed_void_allocations(void)
+{
+    TypedVoidFixture f;VM vm={0};VMExecution *execution=NULL;VMSchemaCall *call=NULL;VMSchemaHandle *type=NULL;
+    Value *result=NULL,*closure=NULL,*record=NULL;
+    if(!(void_fault_mode==3||void_fault_mode==4?typed_void_fixture_init_mode(&f,SIZE_MAX,true):typed_void_fixture_init(&f,SIZE_MAX))){assert(fault_triggered());goto done;}
+    vm.program=&f.program;const char *error=NULL;
+    if(void_fault_mode==0) {
+        result=execute(&vm,&f.functions[0],NULL);if(!result)assert(fault_triggered());
+    } else if(void_fault_mode==1||void_fault_mode==2) {
+        execution=vm_execution_create_typed_pending(&vm,&f.functions[1],NULL,&f.types[VOID_COMPLETION],1,NULL,NULL,&error);
+        if(!execution){assert(fault_triggered());goto done;}
+        VMExecutionStatus state=vm_execution_advance(execution,1);
+        if(state==VM_TRAPPED){assert(fault_triggered());goto done;}
+        assert(state==VM_YIELDED);if(void_fault_mode==2)goto done;
+        state=vm_execution_advance(execution,1);if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));else assert(state==VM_TRAPPED&&fault_triggered());
+    } else if(void_fault_mode==3||void_fault_mode==4) {
+        execution=vm_execution_create_async(&vm,&f.functions[0],NULL,NULL,NULL,&error);if(!execution){assert(fault_triggered());goto done;}
+        VMExecutionStatus state=vm_execution_advance(execution,1);if(state==VM_TRAPPED){assert(fault_triggered());goto done;}
+        assert(state==VM_YIELDED);if(void_fault_mode==4)goto done;
+        for(size_t step=0;step<4&&state==VM_YIELDED;step++)state=vm_execution_advance(execution,1);
+        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));else assert(state==VM_TRAPPED&&fault_triggered());
+    } else {
+        if(vm_schema_call_create(f.program.schema_owner,1,&f.types[VOID_COMPLETION],1,&call)!=SCHEMA_OK){assert(fault_triggered());goto done;}
+        if(vm_schema_resolve(f.program.schema_owner,VOID_T_RESULT_FN,1,&f.types[VOID_COMPLETION],1,&type)!=SCHEMA_OK){assert(fault_triggered());goto done;}
+        if(vm_schema_closure_create(type,call,"result",NULL,0,&closure)!=SCHEMA_OK){assert(fault_triggered());goto done;}vm_schema_handle_release(type);type=NULL;
+        if(vm_schema_resolve(f.program.schema_owner,VOID_T_CALLBACK,1,&f.types[VOID_COMPLETION],1,&type)!=SCHEMA_OK){assert(fault_triggered());goto done;}
+        if(vm_schema_record_create(type,&closure,1,&record)!=SCHEMA_OK){assert(fault_triggered());goto done;}
+    }
+    if(!fault_triggered()){assert(!vm.error&&!error);if(void_fault_mode<5)assert(result&&result->kind==V_VOID);else assert(record&&record->schema_type&&closure->as.named.schema_call);}
+ done:
+    if(execution)assert(vm_execution_destroy(execution));vm_schema_call_release(call);vm_schema_handle_release(type);typed_void_fixture_destroy(&f);
+    release(result);release(record);release(closure);
+}
+
 static unsigned invocation_fault_mode;
 static void typed_invocation_allocations(void)
 {
@@ -3084,6 +3120,7 @@ int main(int argc, char **argv)
         return 0;
     }
     root_read_faults();
+    for(void_fault_mode=0;void_fault_mode<6;void_fault_mode++)sweep("typed Void completion, generic async frames and retained callables",typed_void_allocations);
     for(invocation_fault_mode=0;invocation_fault_mode<10;invocation_fault_mode++)sweep("typed invocation timers, environment, arguments and clock errors",typed_invocation_allocations);
     /* The root-read suite tests the cleanup service's first startup failure. */
     typed_staging_lost_acknowledgement();

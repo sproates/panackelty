@@ -70,7 +70,8 @@ typedef enum {
     SCHEMA_UNIT,
     SCHEMA_DURATION,
     SCHEMA_INSTANT,
-    SCHEMA_RANGE
+    SCHEMA_RANGE,
+    SCHEMA_VOID
 } VMSchemaCore;
 
 /* State target is zero with one invariant payload argument.

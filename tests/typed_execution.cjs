@@ -55,11 +55,14 @@ try {
   }
   // pass claims a Str result while returning the valid Envelope.
   const passContract = contracts + 8 + names.indexOf('pass') * 21;
+  const messageType = bytes.readUInt32BE(contracts + 8 + names.indexOf('make') * 21 + 16);
+  const envelopeType = bytes.readUInt32BE(contracts + 8 + names.indexOf('main') * 21 + 16);
+  assert.notEqual(messageType, envelopeType);
   rejectChanged(b => b.writeUInt32BE(5, passContract + 16), /typed return mismatch/);
   // pass expects Message instead of Envelope: rejection happens on entry.
   const parameterStart = bytes.readUInt32BE(passContract + 8);
   const parameterOffset = contracts + 8 + names.length * 21 + parameterStart * 4;
-  rejectChanged(b => b.writeUInt32BE(12, parameterOffset), /typed argument mismatch/);
+  rejectChanged(b => b.writeUInt32BE(messageType, parameterOffset), /typed argument mismatch/);
   // Unknown versions and profiles cannot inherit v10 permission.
   rejectChanged(b => b.writeUInt16BE(11, 9), /unsupported bytecode version/);
   rejectChanged(b => b.writeUInt32BE(0xffffffff, 13), /typed section exceeds limit/);
@@ -86,9 +89,9 @@ try {
   assert.equal(cursor, bytes.length);
   for (const count of [65, 65535])
     rejectChanged(b => b.writeUInt16BE(count, constructors[0] + 5), /typed constructor arity exceeds limit/);
-  const messageConstructor = constructors.find(at => bytes.readUInt32BE(at + 1) === 12);
+  const messageConstructor = constructors.find(at => bytes.readUInt32BE(at + 1) === messageType);
   assert.notEqual(messageConstructor, undefined);
-  rejectChanged(b => b.writeUInt32BE(13, messageConstructor + 1), /invalid typed record construction/);
+  rejectChanged(b => b.writeUInt32BE(envelopeType, messageConstructor + 1), /invalid typed record construction/);
   // Literal Str data may contain NUL; only executable names forbid it.
   const nulLiteral = Buffer.from(bytes); nulLiteral[nulLiteral.indexOf(Buffer.from('hello')) + 1] = 0;
   fs.writeFileSync(artifact, nulLiteral); run('./panack-vm', ['run', artifact]);
@@ -122,10 +125,15 @@ try {
   fs.unlinkSync(input);
   run('./panack-vm', ['run', artifact]);
   assert.match(run(probe, [artifact]), /typed saved execution:/);
+  // Void completion is supported; it remains distinct from a Unit return.
+  fs.writeFileSync(input, source.replace('pure main(): Envelope { pass(Envelope(make())) }', 'main(): Void {}'));
+  fs.writeFileSync(artifact, Buffer.from(run('./panack-vm', ['run', writer, input]).trim(), 'hex'));
+  fs.unlinkSync(input);
+  run('./panack-vm', ['run', artifact]);
   for (const invalid of [
     source.replace('Message("hello")', 'Message(1)'),
     source.replace('pure make(): Message', 'pure make[T](): Message'),
-    source.replace('pure main(): Envelope { pass(Envelope(make())) }', 'main(): Void {}'),
+    source.replace('pure main(): Envelope { pass(Envelope(make())) }', 'main(): Unit {}'),
   ]) {
     fs.writeFileSync(input, invalid);
     assert.match(run('./panack-vm', ['run', writer, input], 4), /typed|unsupported/);

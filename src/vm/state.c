@@ -15,6 +15,7 @@ static StateStatus payload_status(Value *value)
 static bool payload_matches(const Value *cell, const Value *payload)
 {
     if (!cell->schema_type) return true;
+    if (!payload || payload->kind==V_VOID) return false;
     if (vm_schema_handle_kind(cell->schema_type) != SCHEMA_STATE) return false;
     bool matches = false;
     return vm_schema_runtime_check(vm_schema_handle_argument(cell->schema_type, 0), payload, &matches) == SCHEMA_OK && matches;

@@ -835,8 +835,27 @@ The runtime costs of generic resolution still require measurement as part of fin
 typed-transport performance acceptance; this checkpoint claims correctness, not a
 completed performance assessment.
 
+Core target 12 is Void, matching only the existing V_VOID sentinel, never Unit.
+It is valid as a function or callable result, including a result resolved from a
+generic environment. Actual Void members and elements are rejected at data
+construction and checking boundaries. Inferred nominal and collection type
+arguments may still be Void: empty collections, empty variants and callbacks
+returning Void retain their existing behaviour without storing the sentinel.
+Void itself is not eligible for snapshots, and snapshot eligibility retains its
+existing conservative traversal of generic arguments.
+
+Void completion uses existing CONST tag 5 and the one-slot RETURN convention.
+Empty and statement-only function bodies synthesize that sentinel; discarded
+calls pop their physical result. Terminal paths do not synthesize a second result.
+Materialization is confined to return boundaries, preserving ordinary statement
+instruction counts.
+Existing source rules still reject bare return, explicit Void type arguments and
+explicit async Void declarations. Native inferred generic async Void completion
+is checked; source await-disposition rules remain unchanged. This adds no opcode or artifact version and does
+not change default v9 output.
+
 The native profile supports generic record, collection and core contracts,
-synchronous and async functions, constants except Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
+synchronous and async functions, constants including Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
 MAKE_RANGE, ITER_INIT, ITER_NEXT, INTERPOLATE, direct CALL and AWAIT_CALL,
 CALL_VALUE, AWAIT_VALUE, TYPED_FUNCTION, TYPED_CLOSURE, TYPED_STATE_CREATE, TYPED_CALL, TYPED_AWAIT_CALL,
 TYPED_NATIVE_AWAIT, TYPED_TCP_AWAIT, TYPED_HTTP_CALL, TYPED_HOST_CALL, TYPED_CONVERT, MAKE_ARRAY, INDEX_GET, RETURN, TYPED_RECORD, TYPED_VARIANT,

@@ -1340,6 +1340,77 @@ static void schema_frame_admission(void) {
   assert(vm_execution_destroy(run));
 }
 
+static void schema_function_lookup(void)
+{
+    Instruction code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}},
+                          {.op = OP_RETURN}};
+    Function functions[] = {{.name = "alpha", .pure = true, .ins = code, .ins_count = 2},
+                            {.name = "main", .pure = true, .ins = code, .ins_count = 2},
+                            {.name = "worker", .pure = true, .ins = code, .ins_count = 2},
+                            {.name = "zulu", .is_async = true, .ins = code, .ins_count = 2}};
+    uint32_t binders[] = {0, 0, 1, 0};
+    VMSchemaType type = {SCHEMA_CORE, SCHEMA_BOOL, VM_SCHEMA_CLOSED, 0, 0};
+    VMSchemaInput input = {.types = &type, .type_count = 1, .binders = binders, .binder_count = 4};
+    VMSchemaFunction contracts[] = {{0, 0, 0, 0, 0, SCHEMA_PURE},
+                                    {1, 1, 0, 0, 0, SCHEMA_PURE},
+                                    {2, 2, 0, 0, 0, SCHEMA_PURE},
+                                    {3, 3, 0, 0, 0, SCHEMA_ASYNC}};
+    VMSchemaFunctions signatures = {contracts, 4, NULL, 0};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner =
+        vm_schema_owner_create_with_functions(budget, &input, &signatures, &status);
+    assert(owner && status == SCHEMA_OK);
+    Program program = {
+        .functions = functions, .count = 4, .schema_owner = owner, .typed_version = 10};
+    const char *error = NULL;
+    assert(verify(&program, &error));
+    size_t baseline = vm_schema_budget_used(budget);
+    for (size_t ordered = 0; ordered < 2; ordered++) {
+        program.verified_function_order = ordered != 0;
+        /* Unverified order must use pointer membership even with unsorted names. */
+        functions[0].name = ordered ? "alpha" : "zulu";
+        functions[3].name = ordered ? "zulu" : "alpha";
+        VM vm = {.program = &program};
+        Value *value = execute(&vm, &functions[0], NULL);
+        assert(value && !vm.error && value->kind == V_BOOL && value->as.boolean);
+        release(value);
+        VMExecution *run = vm_execution_create_async(&vm, &functions[3], NULL, NULL, NULL, &error);
+        assert(run && !error && vm_execution_advance(run, 10) == VM_COMPLETED);
+        assert(vm_execution_result(run)->kind == V_BOOL && vm_execution_result(run)->as.boolean);
+        assert(vm_execution_destroy(run));
+        const char *names[] = {functions[0].name, "unknown", NULL};
+        for (size_t i = 0; i < 3; i++) {
+            Function foreign = functions[0];
+            foreign.name = (char *)names[i];
+            vm.error = NULL;
+            assert(!execute(&vm, &foreign, NULL));
+            assert(!strcmp(vm.error, "VM trap: invalid typed call environment") && !vm.execution);
+        }
+        assert(vm_schema_budget_used(budget) == baseline);
+    }
+    /* A readable member without a name retains the equality-only fallback. */
+    functions[0].name = NULL;
+    VM vm = {.program = &program};
+    Value *value = execute(&vm, &functions[0], NULL);
+    assert(value && !vm.error && value->kind == V_BOOL && value->as.boolean);
+    release(value);
+    functions[0].name = "alpha";
+    VMSchemaHandle *generic = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &generic) == SCHEMA_OK);
+    VMExecution *run = vm_execution_create_typed_pending(&vm, &functions[2], NULL, &generic, 1,
+                                                         NULL, NULL, &error);
+    assert(run && !error && vm_execution_advance(run, 10) == VM_COMPLETED);
+    assert(vm_execution_result(run)->kind == V_BOOL && vm_execution_result(run)->as.boolean);
+    assert(vm_execution_destroy(run));
+    vm_schema_handle_release(generic);
+    assert(vm_schema_budget_used(budget) == baseline);
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void schema_captured_frame_admission(void) {
   char *names[] = {"capture", "argument"};
   Instruction instructions[] = {{.op = OP_LOAD, .name = "argument"}, {.op = OP_RETURN}};
@@ -2832,6 +2903,7 @@ void schema_contracts(void) {
   endpoint_descriptors();
   collection_schema_bytes_and_depth();
   schema_captured_frame_admission();
+  schema_function_lookup();
   schema_frame_admission();
   distinct_call_arguments_and_charge();
   call_environments();

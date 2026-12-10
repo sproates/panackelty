@@ -87,9 +87,14 @@ checks all 48 measured outputs and six warm-ups: tree median improves 2.28%,
 but arrays/compiler worsen 1.43%/1.10%. Pair directions are mixed and ranges
 overlap; instruction medians change by less than 0.1%. This does not establish
 no regression. A fresh typed compiler profile confirms residual call setup and
-value/allocation work. A matched-layout v9 control and a bounded typed-function
-lookup experiment are next. Performance acceptance, final full checks and
-promotion remain held.
+value/allocation work. The [lookup experiment and partial layout control](../tests/VALIDATION_PROFILE.md#gi789-typed-function-lookup-10-december-2026)
+retain all 64 correct measured outputs. Name-based typed lookup is rejected:
+compiler median time worsens 6.12%, with no demonstrated tree/array benefit.
+The runtime returns to its preceding baseline; useful entry regression tests stay.
+Partial-layout v9 array/compiler medians improve 1.43%/1.05%, so the preceding
+slowdown does not repeat there, but causal attribution and final v9 acceptance
+remain open. Next is avoiding repeated direct-call resolution with a validated
+index. Performance acceptance, final full checks and promotion remain held.
 
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the

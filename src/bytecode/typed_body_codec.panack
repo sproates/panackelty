@@ -657,6 +657,56 @@ pure lower_collection_callback(context: Context, function: BoundFunctionBody, ta
   joined <- append_code(advanced, repeated)
   append_code(joined, instruction_sequence(joined.table, [Instruction.LoadInstruction(accumulator)], true))
 }
+// Preserve the lazy instruction layout while planning flat left-associated chains
+// iteratively. Mixed operators and right-nested expressions still use normal depth.
+pure lower_boolean_right(context: Context, function: BoundFunctionBody, left: Lowered,
+  right_body: BoundBody, conjunction: Bool, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
+  right_at = position + left.count + (if conjunction { 1 } else { 3 })
+  right <- lower(context, function, left.table, right_body, depth + 1, right_at, stack)
+  if !right.pushes && !right.terminal { return Error("unsupported typed Boolean operand") }
+  fallback = instruction(right.table, encode_instruction(ConstInstruction(BoolConstant(!conjunction))), true, false)
+  if conjunction {
+    fallback_at = right_at + right.count + (if right.terminal { 0 } else { 1 })
+    tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(fallback_at)), false, false))
+    evaluated <- append_code(tested, right)
+    skipped <- if right.terminal { Ok(evaluated) } else {
+      append_code(evaluated, instruction(right.table, buffers.empty().push(19).join(encode_u32(fallback_at + 1)), false, false))
+    }
+    return append_code(skipped, fallback)
+  }
+  tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(right_at)), false, false))
+  selected <- append_code(tested, fallback)
+  skipped <- append_code(selected, instruction(right.table, buffers.empty().push(19).join(encode_u32(right_at + right.count)), false, false))
+  joined <- append_code(skipped, right)
+  return Ok(Lowered(joined.table, joined.bytes, joined.count, true, false, joined.breaks))
+}
+
+pure lower_boolean_chain(context: Context, function: BoundFunctionBody, table: TypeTable,
+  body: BoundBody, operator: Str, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
+  mut head = body
+  mut rights: [BoundBody] = []
+  mut scanning = true
+  while scanning {
+    if head.node == BodyNode.BodyBinary(operator) {
+      if head.children.len() != 2 { return Error("typed binary shape") }
+      if rights.len() >= 4000000 { return Error("typed Boolean chain work limit") }
+      rights = rights.append(head.children[1])
+      head = head.children[0]
+    } else { scanning = false }
+  }
+  initial <- lower(context, function, table, head, depth + 1, position, stack)
+  mut current = initial
+  mut remaining = rights.len()
+  while remaining > 0 {
+    if current.terminal { return Ok(current) }
+    if !current.pushes { return Error("unsupported typed binary operand") }
+    remaining = remaining - 1
+    next <- lower_boolean_right(context, function, current, rights[remaining], operator == "&&", depth, position, stack)
+    current = next
+  }
+  Ok(current)
+}
+
 // The loop mode applies only to the immediate checked match under $pattern_loop.
 // Recursive expressions resume ordinary lowering; only the first arm owns a loop.
 // Await mode likewise applies only to the immediate checked call, not its operands.
@@ -932,7 +982,7 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
           empty_collection = name == "map" || name == "set"
           is_map = name == "map_put" || name == "map_get" || name == "map_has"
           if !collection_native_name(name) {
-            return Error("unsupported typed native call")
+            return Error("unsupported typed native call: " + name)
           }
           arity = if empty_collection { 0 } else if name == "map_put" { 3 } else { 2 }
           if body.children.len() != arity { return Error("typed collection call arity") }
@@ -1190,30 +1240,12 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
         operator != ">=" && operator != "&&" && operator != "||" && operator != ".." {
         return Error("unsupported typed binary instruction")
       }
+      if operator == "&&" || operator == "||" {
+        return lower_boolean_chain(context, function, table, body, operator, depth, position, stack)
+      }
       left <- lower(context, function, table, body.children[0], depth + 1, position, stack)
       if left.terminal { return Ok(left) }
       if !left.pushes { return Error("unsupported typed binary operand") }
-      if operator == "&&" || operator == "||" {
-        conjunction = operator == "&&"
-        right_at = position + left.count + (if conjunction { 1 } else { 3 })
-        right <- lower(context, function, left.table, body.children[1], depth + 1, right_at, stack)
-        if !right.pushes && !right.terminal { return Error("unsupported typed Boolean operand") }
-        fallback = instruction(right.table, encode_instruction(ConstInstruction(BoolConstant(!conjunction))), true, false)
-        if conjunction {
-          fallback_at = right_at + right.count + (if right.terminal { 0 } else { 1 })
-          tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(fallback_at)), false, false))
-          evaluated <- append_code(tested, right)
-          skipped <- if right.terminal { Ok(evaluated) } else {
-            append_code(evaluated, instruction(right.table, buffers.empty().push(19).join(encode_u32(fallback_at + 1)), false, false))
-          }
-          return append_code(skipped, fallback)
-        }
-        tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(right_at)), false, false))
-        selected <- append_code(tested, fallback)
-        skipped <- append_code(selected, instruction(right.table, buffers.empty().push(19).join(encode_u32(right_at + right.count)), false, false))
-        joined <- append_code(skipped, right)
-        return Ok(Lowered(joined.table, joined.bytes, joined.count, true, false, joined.breaks))
-      }
       right <- lower(context, function, left.table, body.children[1], depth + 1, position + left.count, stack + 1)
       joined <- append_code(left, right)
       if right.terminal { return Ok(joined) }
@@ -1445,32 +1477,47 @@ pure has_terminal_call(body: BoundBody, depth: Nat): Bool {
 // Follow checked declaration identities, never textual method names. Restrict
 // traversal before emission so unused callback/host methods remain outside this
 // profile. All project functions remain roots, preserving standalone behaviour.
-pure typed_called_functions(body: BoundBody, depth: Nat, known: Set[DeclarationIdentity]): Result[Set[DeclarationIdentity], Str] {
-  if depth >= 64 { return Error("typed dependency depth limit") }
-  mut calls = known
-  match body.node {
-    BodyNode.BodyCall(target, types, evidence) => match target {
-      BodyCore(name) => {},
-      BodyDeclaration(binding) => {
-        if binding.kind == ModuleFunction() && binding.intrinsic == None() { calls = calls.add(binding.identity) }
-      }
-    },
-    BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
-    BodyNode.BodyFunction(b) => {
-      if b.kind == ModuleFunction() && b.intrinsic == None() { calls = calls.add(b.identity) }
-    },
-    BodyNode.BodyAnonymousFunction(a) => { calls = calls.add(a.signature.binding.identity) }, BodyNode.BodyArray() => {},
-    BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {},
-    BodyNode.BodyIndex() => {}, BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {},
-    BodyNode.BodyBinding(i,t,m,n,e) => {}, BodyNode.BodyAssignment(i,e) => {},
-    BodyNode.BodyWhile() => {}, BodyNode.BodyFor(i) => {}, BodyNode.BodyEmpty() => {},
-    BodyNode.BodyBlock(v,s,o) => {}
+record FunctionDependencies { calls: Set[DeclarationIdentity], work: Nat }
+
+// Dependency planning follows checked children without recursive traversal.
+// Discovery has its own aggregate 4,000,000-node budget; checked nodes and
+// emitted instructions are different units with independent limits.
+pure typed_called_functions(root: BoundBody, prior_work: Nat): Result[FunctionDependencies, Str] {
+  mut pending = [root]
+  mut cursor: Nat = 0
+  mut work = prior_work
+  mut scheduled = prior_work + 1
+  mut calls: Set[DeclarationIdentity] = set()
+  while cursor < pending.len() {
+    if work >= 4000000 { return Error("typed dependency work limit") }
+    body = pending[cursor]
+    cursor += 1
+    work += 1
+    match body.node {
+      BodyNode.BodyCall(target, types, evidence) => match target {
+        BodyCore(name) => {},
+        BodyDeclaration(binding) => {
+          if binding.kind == ModuleFunction() && binding.intrinsic == None() { calls = calls.add(binding.identity) }
+        }
+      },
+      BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
+      BodyNode.BodyFunction(b) => {
+        if b.kind == ModuleFunction() && b.intrinsic == None() { calls = calls.add(b.identity) }
+      },
+      BodyNode.BodyAnonymousFunction(a) => { calls = calls.add(a.signature.binding.identity) }, BodyNode.BodyArray() => {},
+      BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {},
+      BodyNode.BodyIndex() => {}, BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {},
+      BodyNode.BodyBinding(i,t,m,n,e) => {}, BodyNode.BodyAssignment(i,e) => {},
+      BodyNode.BodyWhile() => {}, BodyNode.BodyFor(i) => {}, BodyNode.BodyEmpty() => {},
+      BodyNode.BodyBlock(v,s,o) => {}
+    }
+    if scheduled + body.children.len() > 4000000 {
+      return Error("typed dependency work limit")
+    }
+    scheduled += body.children.len()
+    for child in body.children { pending = pending.append(child) }
   }
-  for child in body.children {
-    nested <- typed_called_functions(child, depth + 1, calls)
-    calls = nested
-  }
-  Ok(calls)
+  Ok(FunctionDependencies(calls, work))
 }
 
 pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
@@ -1620,16 +1667,27 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
   mut reached: Set[DeclarationIdentity] = set()
   for function in selected { reached = reached.add(function.signature.binding.identity) }
   mut cursor: Nat = 0
+  mut dependency_work: Nat = 0
   while cursor < selected.len() {
-    if selected.len() > 1024 { return Error("typed declaration limit") }
-    calls <- typed_called_functions(selected[cursor].body, 0, set())
+    if selected.len() > 4096 { return Error("typed reached function limit: " + typed_index_text(selected.len()) + "/4096") }
+    dependencies <- typed_called_functions(selected[cursor].body, dependency_work) or problem {
+      return Error(problem + " in " + typed_function_name(selected[cursor].signature.binding, names) +
+        " (reached=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) + ")")
+    }
+    dependency_work = dependencies.work
     for function in checked_functions {
       called_identity = function.signature.binding.identity
-      if calls.has(called_identity) && !reached.has(called_identity) {
+      if dependencies.calls.has(called_identity) && !reached.has(called_identity) {
         selected = selected.append(function); reached = reached.add(called_identity)
       }
     }
     cursor += 1
+  }
+  counts = " (functions=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) +
+    ", binders=" + typed_index_text(records.len() + selected.len()) + ")"
+  if records.len() > 256 { return Error("typed nominal declaration limit: " + typed_index_text(records.len()) + "/256" + counts) }
+  if records.len() + selected.len() > 2048 {
+    return Error("typed binder limit: " + typed_index_text(records.len() + selected.len()) + "/2048" + counts)
   }
   mut functions: [BoundFunctionBody] = []
   for function in selected {
@@ -1644,7 +1702,6 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     if !inserted { ordered = ordered.append(function) }
     functions = ordered
   }
-  if records.len() > 256 || records.len() + functions.len() > 1024 { return Error("typed declaration limit") }
   mut declarations = records
   for function in functions { declarations = declarations.append(function.signature) }
   mut choices: [Choice] = []
@@ -1796,7 +1853,9 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
       entry <- intern_type(context, table, signature.slots[parameter].type, 0)
       table = entry.table; parameters = parameters.join(encode_u32(entry.index)); parameter_count += 1
     }
-    body <- lower(context, function, table, function.body, 0, 0, 0)
+    body <- lower(context, function, table, function.body, 0, 0, 0) or problem {
+      return Error(if problem == "typed body depth limit" || problem.starts_with("unsupported typed native call: ") { problem + " in " + name + counts } else { problem })
+    }
     if body.breaks.len() != 0 { return Error("unresolved typed loop exits") }
     mut lowered = body
     if !body.terminal {

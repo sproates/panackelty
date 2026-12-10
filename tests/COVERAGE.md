@@ -61,6 +61,20 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed compiler-capacity checks in `typed_core_enums.cjs` accept 2,048 binders,
+reject 2,049 with counted diagnostics, and separate dependency discovery from
+the remaining body-emission depth limit. Native schema and allocation tests cover
+the final generic binder, decoder boundaries, exact metadata quotas and rollback.
+Shared-workspace tests alternate large and small owners with snapshot, arithmetic,
+equality and failed-resolution operations between calls. The final declaration
+index exercises the derived guard bitmap.
+
+`typed_boolean_chains.cjs` checks 80-operand AND/OR chains through source-free
+v9/v10 execution, exact side-effect order, skipped operands and early returns,
+including loop exits with pending outer operands. Mixed and right-nested depth
+limits remain negative cases. Short-chain artifacts were compared byte-for-byte
+with the preceding writer during this change.
+
 Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
 independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
 lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free

@@ -119,9 +119,15 @@ Ordinary invocation returns Void; child process exit remains terminal for the
 whole CLI process. Resumable execution still rejects nested invocation.
 Production compiler transition, final bootstrap, composed concurrency and
 performance acceptance remain pending. The default writer remains v9.
-The production compiler emission probe currently stops at `typed declaration
-limit`; identifying the specific bound and assessing capacity is the next
-compiler-transition step. No production v10 compiler artifact has been emitted.
+The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
+uses a bounded iterative worklist, and flat left-associated Boolean chains retain
+the existing lazy branch layout without recursive lowering of each link. Schema
+scratch resets cover the current owner's tables; other schema limits and the
+8 MiB owner budget are unchanged.
+The production compiler now passes its former declaration and flat Boolean-chain
+limits, but emission still stops at legacy `digest_close`. The next transition
+step is to assess the compilation cache and package checksum callers against the
+modern checked digest API. No production v10 compiler artifact has been emitted.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed

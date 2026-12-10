@@ -414,6 +414,80 @@ static void wire_u32(uint8_t *bytes, size_t *at, uint32_t value) {
   bytes[(*at)++] = (uint8_t)value;
 }
 
+static void binder_capacity(void)
+{
+    size_t count = VM_SCHEMA_MAX_BINDERS;
+    uint32_t *binders = calloc(count + 1, sizeof(*binders));
+    VMSchemaFunction *contracts = calloc(count, sizeof(*contracts));
+    assert(binders && contracts);
+    binders[count - 1] = 1;
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_PARAMETER, 0, (uint32_t)(count - 1), 0, 0}};
+    VMSchemaInput input = {.types = types, .type_count = 2, .binders = binders, .binder_count = count};
+    for (size_t i = 0; i < count; i++) {
+        contracts[i] = (VMSchemaFunction){(uint32_t)i, (uint32_t)i, 0, 0,
+            i == count - 1 ? 1u : 0u, SCHEMA_PURE};
+    }
+    VMSchemaFunctions functions = {contracts, count, NULL, 0};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+    assert(owner && status == SCHEMA_OK);
+    size_t charge = vm_schema_owner_charge(owner);
+    uint32_t arity = 0;
+    assert(vm_schema_binder(owner, count - 1, &arity) && arity == 1);
+    assert(!vm_schema_binder(owner, count, &arity));
+    VMSchemaHandle *natural = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &natural) == SCHEMA_OK);
+    VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(owner, (uint32_t)(count - 1), &natural, 1, &call) == SCHEMA_OK);
+    assert(vm_schema_call_result(call) == natural);
+    vm_schema_call_release(call); vm_schema_handle_release(natural);
+    assert(vm_schema_budget_used(budget) == charge);
+    input.binder_count++;
+    assert(!vm_schema_owner_create_with_functions(budget, &input, &functions, &status) && status == SCHEMA_LIMIT);
+    assert(vm_schema_budget_used(budget) == charge);
+    input.binder_count--;
+    contracts[count - 1].binder = (uint32_t)count;
+    assert(!vm_schema_owner_create_with_functions(budget, &input, &functions, &status) && status == SCHEMA_INVALID);
+    contracts[count - 1].binder = (uint32_t)(count - 1);
+    vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+    for (size_t limit = charge - 1; limit <= charge; limit++) {
+        budget = vm_schema_budget_create(limit); assert(budget);
+        owner = vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+        assert((owner != NULL) == (limit == charge));
+        assert(status == (limit == charge ? SCHEMA_OK : SCHEMA_LIMIT));
+        vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    }
+    /* Decode the same last binder, including a generic function result. */
+    uint8_t *bytes = calloc(54 + (count + 1) * 4, 1);
+    assert(bytes);
+    size_t at = 0;
+    wire_u32(bytes, &at, 0); wire_u32(bytes, &at, 2); wire_u32(bytes, &at, 0);
+    wire_u32(bytes, &at, 0); wire_u32(bytes, &at, (uint32_t)count);
+    bytes[at++] = SCHEMA_CORE; wire_u32(bytes, &at, SCHEMA_NAT); wire_u32(bytes, &at, VM_SCHEMA_CLOSED);
+    wire_u32(bytes, &at, 0); wire_u32(bytes, &at, 0);
+    bytes[at++] = SCHEMA_PARAMETER; wire_u32(bytes, &at, 0); wire_u32(bytes, &at, (uint32_t)(count - 1));
+    wire_u32(bytes, &at, 0); wire_u32(bytes, &at, 0);
+    for (size_t i = 0; i < count; i++) wire_u32(bytes, &at, binders[i]);
+    uint8_t function_bytes[29] = {0}; size_t position = 0;
+    wire_u32(function_bytes, &position, 1); wire_u32(function_bytes, &position, 0);
+    wire_u32(function_bytes, &position, 0); wire_u32(function_bytes, &position, (uint32_t)(count - 1));
+    wire_u32(function_bytes, &position, 0); wire_u32(function_bytes, &position, 0);
+    wire_u32(function_bytes, &position, 1); function_bytes[position++] = SCHEMA_PURE;
+    assert(position == sizeof(function_bytes));
+    budget = vm_schema_budget_create(SIZE_MAX); assert(budget); owner = NULL;
+    assert(decode_schema_with_functions(bytes, at, function_bytes, position, budget, &owner) == SCHEMA_OK);
+    assert(vm_schema_function(owner, 0)->binder == count - 1);
+    vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget));
+    size_t header = 16; wire_u32(bytes, &header, (uint32_t)(count + 1));
+    owner = NULL;
+    assert(decode_schema_with_functions(bytes, at + 4, function_bytes, position, budget, &owner) == SCHEMA_LIMIT && !owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    free(bytes); free(contracts); free(binders);
+}
+
 static void schema_section_boundaries(void) {
   uint8_t *bytes = calloc(MAX_SCHEMA_SECTION, 1);
   VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -2212,7 +2286,70 @@ static void endpoint_descriptors(void)
     assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void workspace_owner_sizes(void)
+{
+    size_t declarations = VM_SCHEMA_MAX_DECLARATIONS, count = VM_SCHEMA_MAX_TYPES;
+    VMSchemaRecord *records = calloc(declarations, sizeof(*records));
+    VMSchemaType *types = calloc(count, sizeof(*types));
+    uint32_t *binders = calloc(declarations, sizeof(*binders));
+    char (*names)[24] = calloc(declarations, sizeof(*names));
+    assert(records && types && binders && names);
+    for (size_t i = 0; i < declarations; i++) {
+        snprintf(names[i], sizeof(names[i]), "Record%zu", i);
+        records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "workspace.panack", names[i], (uint32_t)i, 0, 0};
+    }
+    for (size_t i = 0; i < count; i++) types[i] = (VMSchemaType){SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+    binders[0] = 1;
+    types[1] = (VMSchemaType){SCHEMA_HOST, SCHEMA_HTTP_RESPONSE, VM_SCHEMA_CLOSED, 0, 0};
+    types[count - 4] = (VMSchemaType){SCHEMA_PARAMETER, 0, 0, 0, 0};
+    types[count - 3] = (VMSchemaType){SCHEMA_GUARD, (uint32_t)(declarations - 1), VM_SCHEMA_CLOSED, 0, 0};
+    types[count - 2] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)(declarations - 2), VM_SCHEMA_CLOSED, 0, 0};
+    types[count - 1] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)(declarations - 3), VM_SCHEMA_CLOSED, 0, 0};
+    VMSchemaField fields[] = {{"guarded", (uint32_t)(count - 3)}, {"resource", 1}};
+    records[declarations - 2].field_count = 1;
+    records[declarations - 3].field_start = 1;
+    records[declarations - 3].field_count = 1;
+    VMSchemaGuard guard = {(uint32_t)(declarations - 1), 0, 0, 3};
+    VMSchemaGuardNode nodes[] = {{GUARD_CANDIDATE, 0, 0, ""},
+        {GUARD_NAT_LITERAL, 0, 0, "7"}, {GUARD_TERM_EQ, 0, 1, ""}};
+    VMSchemaGuards guards = {&guard, 1, nodes, 3};
+    VMSchemaInput input = {records, declarations, types, count, NULL, 0, fields, 2, binders, declarations};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *large = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status);
+    assert(large && status == SCHEMA_OK);
+    VMSchemaType scalar = {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+    VMSchemaInput small_input = {.types = &scalar, .type_count = 1};
+    VMSchemaOwner *small = vm_schema_owner_create(budget, &small_input, &status); assert(small);
+    size_t baseline = vm_schema_budget_used(budget);
+    Value *seven = value_size(7), *eight = value_size(8); assert(seven && eight);
+    for (size_t iteration = 0; iteration < 4; iteration++) {
+        VMSchemaHandle *allowed = NULL, *blocked = NULL, *refinement = NULL, *other = NULL, *failed = NULL;
+        assert(vm_schema_resolve(large, (uint32_t)(count - 2), VM_SCHEMA_CLOSED, NULL, 0, &allowed) == SCHEMA_OK);
+        assert(vm_schema_resolve(large, (uint32_t)(count - 1), VM_SCHEMA_CLOSED, NULL, 0, &blocked) == SCHEMA_OK);
+        assert(vm_schema_snapshot_eligible(allowed) && !vm_schema_snapshot_eligible(blocked));
+        assert(vm_schema_resolve(large, (uint32_t)(count - 3), VM_SCHEMA_CLOSED, NULL, 0, &refinement) == SCHEMA_OK);
+        bool matches = false;
+        assert(vm_schema_runtime_check(refinement, seven, &matches) == SCHEMA_OK && matches);
+        assert(vm_schema_runtime_check(refinement, eight, &matches) == SCHEMA_OK && !matches);
+        assert(vm_schema_handle_equal(allowed, blocked, &matches) == SCHEMA_OK && !matches);
+        assert(vm_schema_resolve(large, (uint32_t)(count - 4), VM_SCHEMA_CLOSED, NULL, 0, &failed) == SCHEMA_INVALID && !failed);
+        assert(vm_schema_resolve(small, 0, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_OK);
+        assert(vm_schema_snapshot_eligible(other));
+        assert(vm_schema_snapshot_eligible(allowed) && !vm_schema_snapshot_eligible(blocked));
+        vm_schema_handle_release(other); vm_schema_handle_release(refinement);
+        vm_schema_handle_release(blocked); vm_schema_handle_release(allowed);
+        assert(vm_schema_budget_used(budget) == baseline);
+    }
+    release(seven); release(eight);
+    vm_schema_owner_release(small); vm_schema_owner_release(large);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    free(names); free(binders); free(types); free(records);
+}
+
 void schema_contracts(void) {
+  binder_capacity();
+  workspace_owner_sizes();
   typed_collection_values();
   conversion_limits();
   conversion_stored_depth();

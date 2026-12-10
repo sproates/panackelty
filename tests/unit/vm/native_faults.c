@@ -174,6 +174,32 @@ static void schema_scalar_preflight(void)
     assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void schema_binder_capacity_allocations(void)
+{
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    if (!budget) { assert(fault_triggered()); return; }
+    uint32_t binders[VM_SCHEMA_MAX_BINDERS] = {0};
+    binders[VM_SCHEMA_MAX_BINDERS - 1] = 1;
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_PARAMETER, 0, VM_SCHEMA_MAX_BINDERS - 1, 0, 0}};
+    VMSchemaInput input = {.types = types, .type_count = 2,
+        .binders = binders, .binder_count = VM_SCHEMA_MAX_BINDERS};
+    VMSchemaFunction function = {0, VM_SCHEMA_MAX_BINDERS - 1, 0, 0, 1, SCHEMA_PURE};
+    VMSchemaFunctions functions = {&function, 1, NULL, 0};
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+    VMSchemaHandle *natural = NULL; VMSchemaCall *call = NULL;
+    if (!owner) { assert(fault_triggered() && status == SCHEMA_NO_MEMORY); goto done; }
+    if (vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &natural) != SCHEMA_OK ||
+        vm_schema_call_create(owner, 0, &natural, 1, &call) != SCHEMA_OK) {
+        assert(fault_triggered()); goto done;
+    }
+    assert(!fault_triggered() && vm_schema_call_result(call) == natural);
+ done:
+    vm_schema_call_release(call); vm_schema_handle_release(natural); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 static void schema_decode_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -3079,6 +3105,7 @@ int main(int argc, char **argv)
         variant_bad_section = 0;
         schema_call_preflight();
         sweep("schema ownership", schema_allocations);
+        sweep("schema final-binder ownership and generic call", schema_binder_capacity_allocations);
         sweep("schema collections", schema_collection_allocations);
         sweep("schema call environments", schema_call_allocations);
         sweep("schema decoding", schema_decode_allocations);

@@ -1079,7 +1079,14 @@ intended toolchain core; this is not a project-module import or file loader.
 Unused core bodies are checked but not emitted, so unused callback methods do not
 expand the executable profile. Reached unsupported operations still reject.
 Core records/enums have the same declaration limits as project types. Dependency
-walking has a 64-level body limit and a 1024-function bound, including recursion.
+discovery uses an iterative worklist with a global 4,000,000-node budget and a
+4,096-function bound, including recursion. Its node budget is distinct from the
+emitted-instruction budget. The shared binder table permits 2,048 entries; nominal
+declarations remain limited to 256. Diagnostics identify the exceeded bound and
+report the relevant counts. Code emission still has a 64-level body limit, except
+that homogeneous left-associated Boolean chains are lowered iteratively using
+the existing lazy branch layout. Mixed and right-nested expressions retain the
+depth limit; evaluation order and short-circuit behaviour are unchanged.
 The enum-only `compile_typed_source` entry preserves its existing contract and
 requires no core input. Both entries support checked source callbacks; neither
 loads general imports.

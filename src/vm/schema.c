@@ -72,7 +72,7 @@ struct VMSchemaOwner {
     const VMSchemaGuard *guards; size_t guard_count;
     const GuardNode *guard_nodes;
     const VMSchemaGuard **guard_by_declaration;
-    uint64_t arithmetic_guards[4];
+    uint64_t arithmetic_guards[(VM_SCHEMA_MAX_DECLARATIONS + 63) / 64];
 };
 
 typedef struct {
@@ -1919,7 +1919,9 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
 {
     if (!type) return false;
     SchemaWorkspace *workspace = &type->owner->budget->workspace;
-    memset(&workspace->snapshot, 0, sizeof(workspace->snapshot));
+    memset(workspace->snapshot.types, 0, type->owner->tables.type_count * sizeof(bool));
+    memset(workspace->snapshot.declarations, 0, type->owner->tables.record_count * sizeof(bool));
+    workspace->snapshot.count = 0;
     size_t work = 0;
     if (!snapshot_handle(type, workspace, &work)) return false;
     /* Inspect unused variants, empty collections and recursive declarations as
@@ -2164,7 +2166,10 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
         }
     }
     SchemaWorkspace *workspace = &owner->budget->workspace;
-    memset(&workspace->resolution, 0, sizeof(workspace->resolution));
+    /* Graph ordering initializes states/depths and writes every used order slot.
+     * Only reachable resolved entries are consumed, all within this owner. */
+    memset(workspace->resolution.resolved, 0,
+           owner->tables.type_count * sizeof(*workspace->resolution.resolved));
     uint32_t bases[VM_SCHEMA_MAX_DECLARATIONS];
     for (size_t i = 0; i < owner->tables.record_count; i++) {
         const VMSchemaGuard *guard = vm_schema_guard(owner, (uint32_t)i);

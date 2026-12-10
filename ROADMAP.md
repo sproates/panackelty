@@ -44,6 +44,9 @@ generic completion without admitting Void as stored data. The broader compiler
 transition now includes the thirteen native compiler file/path, output and
 process-exit helpers. Checked nested invocation now verifies child v9/v10 artifacts
 independently and preserves child resource lifetimes and existing exit semantics.
+Binder capacity now covers the measured compiler inventory. Bounded iterative
+dependency discovery and lazy lowering now handle its long flat Boolean chains.
+Full production compiler emission and acceptance remain pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

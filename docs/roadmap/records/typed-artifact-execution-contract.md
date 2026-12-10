@@ -128,15 +128,36 @@ Ordinary invocation returns Void; child process exit remains terminal for the
 whole CLI process. Resumable execution still rejects nested invocation.
 Production compiler transition, final bootstrap, composed concurrency and
 performance acceptance remain pending. The default writer remains v9.
+The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
+uses a bounded iterative worklist, and flat left-associated Boolean chains retain
+the existing lazy branch layout without recursive lowering of each link. Schema
+scratch resets cover the current owner's tables; other schema limits and the
+8 MiB owner budget are unchanged.
 
-The production compiler entry (`src/compiler/main.panack`) was also tried with
-the checked writer after enabling nested invocation. It stops at `typed
-declaration limit`, before emitting an artifact. That diagnostic currently covers
-the reached-function limit of 1,024, nominal-declaration limit of 256 and combined
-binder limit of 1,024; it does not identify which bound was reached. Distinguishing
-those cases and assessing the required capacity is the next compiler-transition
-step. This checkpoint changes none of those limits and establishes no full
-production-compiler or bootstrap acceptance.
+The production compiler capacity assessment found 1,212 reached functions and
+220 nominal declarations, requiring 1,432 binders. The former 1,024-binder bound
+was insufficient; the nominal declarations fit the existing limit of 256. The
+writer now distinguishes function, nominal and binder limits and reports counts.
+Discovery permits up to 4,096 functions, matching the native function bound,
+subject to the separate 2,048-binder bound. Its global 4,000,000-node work budget
+is distinct from the emitted-instruction budget.
+
+After that increase, production emission reached the long Boolean OR chain in
+body_special_core_call. Iterative lowering now handles homogeneous left chains
+without changing their lazy instruction layout. Mixed and right-nested bodies
+still have the existing 64-level emission limit; schema depth remains 32. The
+production compiler now stops at `digest_close` in the legacy digest wrapper
+(1,212 functions, 220 nominals and 1,432 binders). The compilation cache and package
+checksum implementation still use numeric digest handles. Their migration needs
+assessment against the checked Sha256Context API; legacy-handle admission has not
+been widened. No full v10 compiler artifact or bootstrap acceptance is established
+by this checkpoint.
+
+A local 200,000-call native API probe measured one-type schema resolution at
+0.0808 seconds before and 0.00523 seconds after narrowing scratch resets; with
+4,096 types it measured 0.0892 and 0.0692 seconds. These short microbenchmarks
+support the scratch-reset change, not an end-to-end compiler performance claim.
+The fixed scratch capacity and 8 MiB retained-owner budget are unchanged.
 
 The compiler-helper source fixture produces 47 functions, 970 instructions and
 17,460 bytes with v9, versus 18 functions, 456 instructions and 9,174 bytes with
@@ -494,7 +515,7 @@ The owner validator checks identities, references, arities, scopes and expressio
 depth after decoding; reading bytes alone does not establish a valid schema.
 
 The section limit is 256 KiB. Table limits are 256 declarations, 4,096 expressions,
-16,384 arguments, 4,096 fields and 1,024 binders. Names permit at most 1,024 bytes;
+16,384 arguments, 4,096 fields and 2,048 binders. Names permit at most 1,024 bytes;
 the aggregate copied text limit is 65,536 bytes including added NUL terminators.
 Generic/field arities are bounded by 64 and expression depth by 32. Every byte must
 be consumed. Counts and minimum encoded sizes are checked before allocation.
@@ -529,7 +550,7 @@ Every contract has its own binder, including zero-arity generic environments, an
 cannot reuse a declaration binder. Parameter and result expressions must be closed
 or scoped to that function, including generic parameters nested in nominal types.
 The limits are 4,096 contracts/function indexes, 16,384 parameter indexes and 64
-ordinary parameters per contract, subject also to the shared 1,024-binder limit.
+ordinary parameters per contract, subject also to the shared 2,048-binder limit.
 These are development bounds for typed contracts; v9 function limits are unchanged.
 
 Validation and copying are atomic with the schema tables. Both new arrays contribute

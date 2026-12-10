@@ -86,7 +86,18 @@ try{
     fs.writeFileSync(input,declarations+'\npure main():Nat {1}');
     const output=run('./panack-vm',['run',path.resolve(process.argv[2]),input],count===254?0:4).trim();
     if(count===254){fs.writeFileSync(artifact,Buffer.from(output,'hex'));run('./panack-vm',['run',artifact]);}
-    else assert.match(output,/typed declaration limit/);
+    else assert.equal(output,"typed nominal declaration limit: 257/256 (functions=1, nominals=257, binders=258)");
+  }
+  // Dependency discovery is iterative; emission retains its separate depth cap.
+  const deep=Array.from({length:70}).reduce(value=>'1+('+value+')','identity(1)');
+  fs.writeFileSync(input,'pure identity(n:Nat):Nat {n} pure main():Nat {'+deep+'}');
+  assert.equal(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4).trim(),'typed body depth limit in main (functions=2, nominals=2, binders=4)');
+  // More than 1,024 functions now fit; total nominal/function binders remain bounded.
+  for(const functions of [1025,2046,2047]){
+    fs.writeFileSync(input,Array.from({length:functions-1},(_,i)=>`pure f${i}():Nat {1}`).join('\n')+'\npure main():Nat {1}');
+    const output=run('./panack-vm',['run',path.resolve(process.argv[2]),input],functions===2047?4:0).trim();
+    if(functions===2047)assert.equal(output,`typed binder limit: ${functions+2}/2048 (functions=${functions}, nominals=2, binders=${functions+2})`);
+    else {fs.writeFileSync(artifact,Buffer.from(output,'hex'));run('./panack-vm',['run',artifact]);}
   }
   for(const program of [
     'pure take(n:Nat):Answer {Answer(n)} pure main():Answer { take(match Some(1) {Some(n)=>{return Answer(n)},None()=>{return Answer(9)}}) }',

@@ -14,10 +14,13 @@ For ongoing work, use the [live next-release status](https://github.com/sproates
 
 The 10 December 2026 development checkpoint emits the full compiler as a verified
 v10 artifact. That saved compiler passes selected source, compile and bytecode
-functional cases. Shared live nominal handles and a measured 128 MiB retained
-schema/value allowance remove the initial 8 MiB retention failure. Compiling its
-own source now reaches the separate value-validation work limit on a large token
-array. This is not a new bootstrap fixed point or a seed replacement.
+functional cases and now compiles its full source under the normal runtime.
+The verified 1,601,911-byte output is byte-identical to the ordinary v9 candidate,
+with SHA-256 `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+Shared nominal handles, proven array summaries and a 256 MiB retained
+allowance remove the initial retention and token-array obstacles. This is execution
+equivalence evidence, not the completed multi-stage bootstrap transition or a seed
+replacement.
 The default writer still emits v9; the [typed execution record](../roadmap/records/typed-artifact-execution-contract.md)
 tracks the remaining transition and acceptance work.
 

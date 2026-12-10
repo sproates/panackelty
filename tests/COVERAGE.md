@@ -91,8 +91,16 @@ cache hits, independent generic handles, invalid and foreign warm-cache requests
 closed budgets, escaped values and iterative child release. Fault preflights check
 partial-parent rollback, allocation-free reuse and fresh allocation after the final
 release; full normal and sanitizer sweeps check every reached allocation failure.
-The smaller compiler retention reproducer passes. Large collection validation still
-has its independent 65,536-visit bound and remains compiler-transition work.
+The smaller compiler retention reproducer passes. Collection validation retains
+its independent 65,536-visit bound.
+
+`typed_large_arrays.cjs` covers source-free v9/v10 execution with 70,000 distinct
+records, repeated checked calls, shared append prefixes, concatenation, large
+aliased arrays and enum variants. Native tests check constructor-proven uniform
+nominal summaries without accepting late mismatches, foreign owners, raw records
+or mixed kinds. Generic arrays and guards retain their traversal controls. A large
+aliased snapshot regression requires copied values to pass runtime revalidation;
+copying must preserve the summary as well as the data and nominal stamps.
 
 Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
 independent `typed_nested_invocation_contracts.cjs` metadata vectors and native

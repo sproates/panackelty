@@ -2420,7 +2420,111 @@ static void shared_nominal_handles(void) {
   }
 }
 
+static void uniform_nominal_arrays(void) {
+  VMSchemaRecord records[] = {
+    {SCHEMA_STANDALONE, "", "", "main.panack", "First", 0, 0, 0},
+    {SCHEMA_STANDALONE, "", "", "main.panack", "Second", 1, 0, 0},
+    {SCHEMA_STANDALONE, "", "", "main.panack", "Choice", 2, 0, 0}
+  };
+  VMSchemaType types[] = {
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_NOMINAL, 2, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1}
+  };
+  uint32_t binders[] = {0, 0, 0}, arguments[] = {0, 1, 2};
+  VMSchemaInput input = {records, 3, types, 6, arguments, 3, NULL, 0, binders, 3};
+  VMSchemaEnum group = {2, 0, 2};
+  VMSchemaVariant choices[] = {{"Left", 0, 0}, {"Right", 0, 0}};
+  VMSchemaVariants variants = {&group, 1, choices, 2, NULL, 0};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, NULL, &variants, &status); assert(owner);
+  VMSchemaHandle *handles[6] = {0};
+  for (size_t i = 0; i < 6; i++)
+    assert(vm_schema_resolve(owner, (uint32_t)i, VM_SCHEMA_CLOSED, NULL, 0, &handles[i]) == SCHEMA_OK);
+  Value *first = NULL, *second = NULL, *left = NULL, *right = NULL;
+  assert(vm_schema_record_create(handles[0], NULL, 0, &first) == SCHEMA_OK);
+  assert(vm_schema_record_create(handles[1], NULL, 0, &second) == SCHEMA_OK);
+  assert(vm_schema_variant_create(handles[2], 0, NULL, 0, &left) == SCHEMA_OK);
+  assert(vm_schema_variant_create(handles[2], 1, NULL, 0, &right) == SCHEMA_OK);
+  bool matches = false;
+  Value *choice_items[] = {left, right};
+  Value *choice_array = value_sequence(V_ARRAY, choice_items, 2); assert(choice_array);
+  assert(choice_array->as.sequence.uniform_nominal);
+  assert(vm_schema_runtime_check(handles[5], choice_array, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_runtime_check(handles[3], choice_array, &matches) == SCHEMA_OK && !matches);
+  Value *bad_items[] = {first, first, second};
+  Value *bad = value_sequence(V_ARRAY, bad_items, 3); assert(bad && !bad->as.sequence.uniform_nominal);
+  assert(vm_schema_runtime_check(handles[3], bad, &matches) == SCHEMA_OK && !matches);
+  Value *raw = named_value(V_RECORD, "First", NULL, NULL, 0); assert(raw);
+  for (size_t i = 0; i < 3; i++) {
+    Value *items[] = {first, i == 0 ? raw : i == 1 ? left : NULL};
+    Value *mixed = value_sequence(V_ARRAY, items, 2); assert(mixed && !mixed->as.sequence.uniform_nominal);
+    assert(vm_schema_runtime_check(handles[3], mixed, &matches) == SCHEMA_OK && !matches);
+    release(mixed);
+  }
+  Value *empty = value_sequence(V_ARRAY, NULL, 0); assert(empty && !empty->as.sequence.uniform_nominal);
+  Value *prefix = value_array_append(empty, first), *extended = value_array_append(prefix, first);
+  assert(prefix && extended && prefix->as.sequence.uniform_nominal && extended->as.sequence.uniform_nominal);
+  assert(prefix->as.sequence.storage == extended->as.sequence.storage);
+  Value *different = value_array_append(extended, second); assert(different && !different->as.sequence.uniform_nominal);
+  assert(prefix->as.sequence.count == 1 && extended->as.sequence.count == 2);
+  assert(vm_schema_runtime_check(handles[3], prefix, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_runtime_check(handles[3], extended, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_runtime_check(handles[3], different, &matches) == SCHEMA_OK && !matches);
+  release(prefix); prefix = NULL; /* Leave the extension as the sole storage owner. */
+  Value *shared_bad = value_array_append(extended, second); assert(shared_bad);
+  assert(shared_bad->as.sequence.storage == extended->as.sequence.storage);
+  assert(extended->as.sequence.uniform_nominal && !shared_bad->as.sequence.uniform_nominal);
+  assert(vm_schema_runtime_check(handles[3], extended, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_runtime_check(handles[3], shared_bad, &matches) == SCHEMA_OK && !matches);
+  release(shared_bad);
+  Value *joins[] = {value_array_concat(empty, extended), value_array_concat(extended, empty),
+    value_array_concat(extended, extended), value_array_concat(extended, bad)};
+  for (size_t i = 0; i < 4; i++) {
+    assert(joins[i] && joins[i]->as.sequence.uniform_nominal == (i < 3));
+    assert(vm_schema_runtime_check(handles[3], joins[i], &matches) == SCHEMA_OK && matches == (i < 3));
+    release(joins[i]);
+  }
+  size_t length = VM_SCHEMA_MAX_VALUE_WORK + 1;
+  Value **many = calloc(length, sizeof(*many)); assert(many);
+  for (size_t i = 0; i < length; i++) many[i] = first;
+  Value *large = value_sequence(V_ARRAY, many, length); free(many);
+  assert(large && large->as.sequence.uniform_nominal);
+  size_t before = vm_schema_budget_used(budget);
+  for (size_t i = 0; i < 100; i++)
+    assert(vm_schema_runtime_check(handles[3], large, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_budget_used(budget) == before);
+  size_t constant_work = 0;
+  assert(vm_schema_runtime_check_work(handles[3], large, &matches, &constant_work) == SCHEMA_OK && matches);
+  assert(constant_work == 5); /* Two schema visits, array, representative and stamp. */
+  assert(vm_schema_structural_check(handles[3], large, &matches) == SCHEMA_INVALID && !matches);
+  size_t work = VM_SCHEMA_MAX_VALUE_WORK - 1;
+  assert(vm_schema_runtime_check_work(handles[3], large, &matches, &work) == SCHEMA_LIMIT && !matches);
+  VMSchemaOwner *foreign = vm_schema_owner_create_full(budget, &input, NULL, &variants, &status); assert(foreign);
+  VMSchemaHandle *foreign_first = NULL;
+  assert(vm_schema_resolve(foreign, 0, VM_SCHEMA_CLOSED, NULL, 0, &foreign_first) == SCHEMA_OK);
+  Value *foreign_value = NULL;
+  assert(vm_schema_record_create(foreign_first, NULL, 0, &foreign_value) == SCHEMA_OK);
+  Value *foreign_array = value_sequence(V_ARRAY, &foreign_value, 1); assert(foreign_array && foreign_array->as.sequence.uniform_nominal);
+  assert(vm_schema_runtime_check(handles[3], foreign_array, &matches) == SCHEMA_OK && !matches);
+  Value *foreign_join = value_array_concat(extended, foreign_array); assert(foreign_join && !foreign_join->as.sequence.uniform_nominal);
+  assert(vm_schema_runtime_check(handles[3], foreign_join, &matches) == SCHEMA_OK && !matches);
+  release(foreign_join); release(foreign_array); release(foreign_value);
+  vm_schema_handle_release(foreign_first); vm_schema_owner_release(foreign);
+  vm_schema_budget_close(budget);
+  assert(vm_schema_runtime_check(handles[3], large, &matches) == SCHEMA_OK && matches);
+  release(large); release(different); release(extended); release(prefix); release(empty);
+  release(raw); release(bad); release(choice_array); release(right); release(left); release(second); release(first);
+  for (size_t i = 0; i < 6; i++) vm_schema_handle_release(handles[i]);
+  vm_schema_owner_release(owner); assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  uniform_nominal_arrays();
   shared_nominal_handles();
   binder_capacity();
   workspace_owner_sizes();

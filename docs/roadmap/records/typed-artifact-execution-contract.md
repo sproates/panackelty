@@ -132,8 +132,8 @@ The binder limit is now 2,048, with explicit count diagnostics. Dependency disco
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
 scratch resets cover the current owner's tables; other structural schema limits
-are unchanged. The later retention checkpoint below replaces the initial 8 MiB
-decoded-artifact allowance with a measured provisional 128 MiB limit.
+are unchanged. The retention and full-selfcompile checkpoints below replace the
+initial 8 MiB decoded-artifact allowance with a 256 MiB limit based on the measured workload.
 
 The production compiler capacity assessment found 1,212 reached functions and
 220 nominal declarations, requiring 1,432 binders. The former 1,024-binder bound
@@ -182,7 +182,7 @@ interned, and every typed value header remains charged.
 
 Diagnostic native runs on the same source and saved compiler measured retained
 charges, not total process memory. All four measurement runs used a fixed 512 MiB
-diagnostic ceiling, separately from the runtime's new 128 MiB default:
+diagnostic ceiling, separately from the intermediate 128 MiB runtime allowance:
 
 | Workload | Before sharing | After sharing |
 | --- | ---: | ---: |
@@ -192,10 +192,10 @@ diagnostic ceiling, separately from the runtime's new 128 MiB default:
 All four runs returned charged usage to zero at teardown. The first workload's
 pre-sharing peak includes 8,958,752 bytes of typed value headers alone, so removing
 duplicate schema handles cannot make the initial 8 MiB quota sufficient. The
-decoded v10 runtime now permits 128 MiB of retained schema/value charges per
-artifact, allocated on demand. This provisional allowance is 16 times the initial
+retention checkpoint initially permitted 128 MiB of retained schema/value charges
+per artifact, allocated on demand. That provisional allowance was 16 times the initial
 profile and above the measured 70.7 MB pre-sharing partial compiler workload;
-it is not completed compiler memory acceptance. Caller-selected native budgets,
+it was not completed compiler memory acceptance. Caller-selected native budgets,
 schema wire/count limits, copied-payload accounting and worker snapshot quotas
 are unchanged. Independently loaded artifacts have independent allowances; this
 is not an aggregate process or service bound.
@@ -207,14 +207,48 @@ normal and ASan/UBSan suites cover 6,828 allocation failures. The two source-tes
 iterations exercise release; native accounting and diagnostic teardown checks
 establish that charges return to zero.
 
-Full selfcompile now reaches `normalize_line_breaks` with 43,175 tokens and stops
-at the separate 65,536-visit value-validation limit. The runtime reports this as
-`typed argument mismatch`, but diagnostic status is SCHEMA_LIMIT. A small source
+After the retention fix, selfcompile reached `normalize_line_breaks` with 43,175
+tokens and stopped at the separate 65,536-visit value-validation limit. The runtime reported this as
+`typed argument mismatch`, but diagnostic status was SCHEMA_LIMIT. A small source
 passing 32,768 references to one `Cell(1)` value, produced by 15 array
-self-concatenations, reproduces that work limit. Its 2,193-byte diagnostic baseline
+self-concatenations, reproduced that work limit. Its 2,193-byte diagnostic baseline
 peak counts retained schemas and typed headers, not the array backing storage.
-Bounded collection validation is the next transition step; it is not a remaining
-retention leak or a bootstrap success.
+Array constructors now maintain an allocation-free summary proving that all logical
+elements carry the same checked nominal stamp and runtime kind. Append and concat
+combine only proven logical prefixes. Runtime checking uses it only for a direct
+non-generic nominal element contract, after schema preflight and the ordinary
+first-element owner/type check. It borrows no extra reference and changes no type
+identity. Generic applications, guards, structural-only checks, maps, sets, scalar
+arrays and unproven arrays keep the existing traversal and work limit.
+
+Snapshot copying preserves the summary with its exact copied element kinds and
+retained stamps. A large aliased-array regression checks admission, copy and
+post-copy runtime validation; a valid source must not become unusable after queue
+publication. Snapshot planning/copy quotas remain independent.
+
+Saved v9/v10 source cases cover 70,000 distinct records, 100 repeated boundary
+checks, 140,001-element concatenations, alias arrays, enum variants and shared
+append prefixes. The fixture fails at the old runtime boundary and passes after
+the change. Native tests retain late-invalid, foreign-owner, untagged, mixed-kind,
+generic, empty, closed-budget and exhausted-work controls. Native assertions pin
+five validation visits for a large eligible array and distinguish a valid shorter
+view from an invalid extension sharing the same backing storage.
+
+Once the token-array boundary passed, full selfcompile reached the intermediate
+128 MiB retention ceiling in effect_check_facts. A diagnostic-only 1 GiB run then
+completed with 160,001,070 bytes of peak retained charges (152.59 MiB), returning
+to zero at teardown. The normal runtime allowance is now 256 MiB, leaving about
+103.4 MiB above that measured charged peak. This is not total process memory,
+an aggregate service allowance or a change to the other bounds above.
+
+The normal 256 MiB runtime repeated the complete selfcompile successfully. Its
+1,601,911-byte v9 output verifies and is byte-identical to the ordinary candidate,
+SHA-256 `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+The saved v10 compiler also produces the ordinary candidate's exact standard-library
+conformance artifact; saved execution matches the existing expected output.
+These are compiler execution-equivalence results. The default writer still emits
+v9, the seed is unchanged, and the complete multi-stage bootstrap/default-writer
+transition, composed concurrency and final acceptance remain pending.
 
 Focused source-free v9/v10 fixtures check the real digest callers and every
 intrinsic tag, including invalid and truncated input. The rebuilt ordinary

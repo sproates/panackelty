@@ -14,7 +14,7 @@
 
 /* Per-artifact retained schema metadata, call environments and typed headers.
  * Payload allocations and bounded decoding scratch are accounted separately. */
-#define MAX_TYPED_RETAINED (128u * 1024u * 1024u)
+#define MAX_TYPED_RETAINED (256u * 1024u * 1024u)
 
 bool decode(const uint8_t *data, size_t length, Program *p, const char **error);
 

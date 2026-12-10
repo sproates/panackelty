@@ -196,6 +196,66 @@ static void shared_schema_limit(Fixture *f)
         vm_snapshot_budget_release(b);release(root);release(array);release(one);
     }
 }
+static void uniform_nominal_snapshot(void)
+{
+    uint32_t binder=0, argument=1;
+    VMSchemaRecord record={SCHEMA_STANDALONE,"","","main","Cell",0,0,1};
+    VMSchemaField field={"value",0};
+    VMSchemaType types[]={
+        {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1}};
+    VMSchemaInput input={&record,1,types,3,&argument,1,&field,1,&binder,1};
+    VMSchemaBudget *schemas=vm_schema_budget_create(SIZE_MAX);assert(schemas);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner=vm_schema_owner_create(schemas,&input,&status);assert(owner);
+    VMSchemaHandle *cell_type=NULL,*array_type=NULL;
+    assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&cell_type)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&array_type)==SCHEMA_OK);
+    Value *one=value_size(1),*cell=NULL;assert(one);
+    assert(vm_schema_record_create(cell_type,&one,1,&cell)==SCHEMA_OK);
+    size_t count=32768;
+    Value **items=calloc(count,sizeof(*items));assert(items);
+    for(size_t i=0;i<count;i++)items[i]=cell;
+    Value *source=value_sequence(V_ARRAY,items,count);free(items);assert(source&&source->as.sequence.uniform_nominal);
+    VMSnapshotBudget *snapshots=vm_snapshot_budget_create(1048576,3,262144);assert(snapshots);
+    size_t before=vm_schema_budget_used(schemas),source_refs=source->refs,cell_refs=cell->refs;
+    Value *copy=NULL;
+    bool matches=false;
+    assert(vm_schema_runtime_check(array_type,source,&matches)==SCHEMA_OK&&matches);
+#ifdef PANACK_TEST_INJECT
+    fault_reset(0);
+#endif
+    assert(vm_snapshot_create(snapshots,array_type,source,&copy)==SNAPSHOT_OK);
+#ifdef PANACK_TEST_INJECT
+    size_t allocations=fault_attempts();
+#endif
+    assert(copy!=source&&copy->as.sequence.uniform_nominal&&copy->as.sequence.items[0]!=cell);
+    assert(copy->as.sequence.items[0]->schema_type==cell->schema_type);
+    assert(copy->as.sequence.items[count-1]==copy->as.sequence.items[0]);
+    assert(vm_schema_runtime_check(array_type,copy,&matches)==SCHEMA_OK&&matches);
+    assert(vm_schema_runtime_check(array_type,source,&matches)==SCHEMA_OK&&matches);
+    release(copy);
+    assert(!vm_snapshot_budget_used(snapshots)&&vm_schema_budget_used(schemas)==before);
+#ifdef PANACK_TEST_INJECT
+    for(size_t fail=1;fail<=allocations;fail++) {
+        fault_reset(fail);copy=NULL;
+        assert(vm_snapshot_create(snapshots,array_type,source,&copy)==SNAPSHOT_NO_MEMORY&&!copy);
+        assert(fault_triggered()&&!vm_snapshot_budget_used(snapshots)&&vm_schema_budget_used(schemas)==before);
+        assert(source->refs==source_refs&&cell->refs==cell_refs&&source->as.sequence.uniform_nominal);
+    }
+    fault_reset(0);
+#else
+    assert(source->refs==source_refs&&cell->refs==cell_refs);
+#endif
+    assert(vm_snapshot_create(snapshots,array_type,source,&copy)==SNAPSHOT_OK);
+    release(source);release(cell);release(one);
+    assert(vm_schema_runtime_check(array_type,copy,&matches)==SCHEMA_OK&&matches);
+    release(copy);assert(!vm_snapshot_budget_used(snapshots));vm_snapshot_budget_release(snapshots);
+    vm_schema_handle_release(array_type);vm_schema_handle_release(cell_type);vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(schemas));vm_schema_budget_release(schemas);
+}
+
 static VMQueueTicket received(VMWorkerQueue *queue)
 {
     VMQueueTicket receiver,message;
@@ -384,7 +444,7 @@ int main(int argc, char **argv)
 {
     Fixture f=fixture();
     if(argc==2&&!strcmp(argv[1],"--bench")){benchmark(&f);dispose(&f);return 0;}
-    assert(argc==1);scalars(&f);sharing(&f);collections(&f);rejection(&f);shared_schema_limit(&f);typed_queue(&f);
+    assert(argc==1);scalars(&f);sharing(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
 #ifdef PANACK_TEST_INJECT
     allocation_failures(&f);
 #endif

@@ -49,12 +49,11 @@ dependency discovery and lazy lowering now handle its long flat Boolean chains.
 Compiler-cache and package checksums now use checked SHA-256 contexts. Generated
 intrinsic-cache decoding uses balanced tag dispatch without changing cache bytes.
 The opt-in writer now emits the full production compiler as a verified v10 artifact.
-That compiler passes an
-initial check/compile/run smoke test. Shared live nominal handles reduce retained
-schema costs, and a measured provisional 128 MiB allowance admits the smaller
-compiler retention reproducer. Full selfcompilation now reaches the separate
-value-validation work limit on a large token array. Broader execution and bootstrap acceptance
-remain pending.
+That saved compiler now compiles its own full source to a verified v9 artifact,
+byte-identical to the ordinary candidate. Shared nominal handles and constructor-
+proven array summaries remove the retention and token-array obstacles without
+raising validation work limits. The retained allowance is 256 MiB against a
+measured 152.6 MiB full-workload peak. Broader bootstrap acceptance remains pending.
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.

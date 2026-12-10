@@ -829,6 +829,7 @@ typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DI
 	node tests/typed_compiler_digest.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
 	node tests/typed_cache_intrinsics.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
 	node tests/typed_retention.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_large_arrays.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
 	node tests/typed_filesystem_staging.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
 	node tests/typed_invocation_services.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
 	node tests/typed_void.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"

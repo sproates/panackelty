@@ -58,6 +58,8 @@ typedef struct {
     ArrayStorage *storage;
     CollectionIndex *index;
     size_t lookup_count;
+    /* Every logical array item has the first item's checked nominal stamp/kind. */
+    bool uniform_nominal;
 } Sequence;
 
 typedef struct {

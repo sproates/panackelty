@@ -673,12 +673,19 @@ The binder limit is now 2,048, with explicit count diagnostics. Dependency disco
 uses a bounded iterative worklist, and flat left-associated Boolean chains retain
 the existing lazy branch layout without recursive lowering of each link. Schema
 scratch resets cover the current owner's tables; other structural schema limits
-are unchanged. Decoded v10 artifacts have a provisional 128 MiB retained
+are unchanged. Decoded v10 artifacts have a 256 MiB retained
 schema/value allowance, allocated on demand. The original 8 MiB profile cannot
 hold even the typed value headers of a 2,000-function compiler input.
 Live zero-argument nominal handles share an owner-local weak index charged with
 the owner. Final release removes the slot; generic handles and per-value charges
 remain independent. Caller-selected budgets and worker snapshot limits are unchanged.
+Arrays also retain a constructor-proven summary when all logical elements share
+the same checked nominal stamp and kind. Runtime admission of a non-generic
+nominal array checks its representative normally, then uses that proof. Append,
+concat and snapshot copies preserve the complete-prefix invariant. Guards,
+generic elements and unproven collections retain their bounded traversal. The
+saved v10 compiler now selfcompiles to the ordinary candidate's exact v9 bytes;
+default-writer transition and full bootstrap acceptance remain separate.
 
 Compiler-cache and package checksums use checked SHA-256 contexts with the same
 chunking and consuming finish semantics. Package diagnostics retain the native
@@ -816,8 +823,9 @@ checks byte/count/text bounds before producing an independently copied owner, wi
 all transient arrays released on success or failure. Scratch allocation requests
 are bounded by 290 KiB on the current 64-bit layout, outside the retained-owner
 quota. The [development section layout](../roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
-is provisional; it is not an executable artifact format. The v9 artifact reader
-does not call it, and no typed execution or worker authority follows from decoding.
+describes one metadata section, not a complete executable artifact. V10 decoding
+uses the combined section reader below; v9 has no schema owner. Decoding alone
+grants neither typed execution nor worker authority.
 
 `vm_schema_owner_create_with_functions` validates and copies function contracts and
 their parameter-type indexes into the same allocation as the declaration/type tables.
@@ -825,30 +833,30 @@ Contracts use unique binders, separate from record binders, and ordered executab
 function indexes. Result and parameter types must be closed or belong to the
 function's binder, including parameters nested in nominal applications.
 `verify_schema_functions` checks ordinary arity and effect against the executable
-table. It establishes no typed-entry authority. The main verifier explicitly rejects
-schema-bearing programs until typed instructions, hidden environments and runtime
-validation are implemented. Ordinary v9 programs have no schema owner.
+table. That signature check alone establishes no typed-entry authority. The main
+v10 verifier also checks typed instructions, hidden environments and operand
+contracts before marking the program for checked execution. Ordinary v9 programs
+have no schema owner.
 
 `decode_schema_with_functions` combines the declaration/type section with a separate
 fixed-width function-contract section. It checks counts and exact contract-section
 length before allocating, then validates cross-section type and binder references
 before publishing one copied owner. Contract scratch adds at most 160 KiB to the
 schema reader's 290 KiB on the current 64-bit layout. All temporary arrays are freed
-on success and failure. The compiler writer and executable artifact envelope remain
-unconnected; the existing v9 reader does not call this API.
+on success and failure. `decode_schema_full` adds the variant section and is used
+by the v10 executable envelope. The opt-in writer emits these connected sections;
+the v9 reader does not consume them.
 
 `VMSchemaCall` owns a hidden generic environment separately from ordinary values.
 Creation looks up the executable index in the ordered contract table, checks the
 exact generic arity and owner of every argument (including unused arguments), then
 resolves all parameter/result schemas atomically. Its allocation and resolved handles
 share the schema budget; failure rolls back partial resolution. Calls and extracted
-handles can independently outlive Program and host-budget teardown. This is metadata
-preparation only, without value checking or execution permission; frames do not yet
-use these environments.
-The shared `frame_push` path rejects schema-bearing programs until typed value
-validation exists. This also covers trusted native callers that invoke execution
-without the verifier; synchronous, resumable and captured/async entries converge
-on the same gate. It is a temporary refusal, not a typed admission bridge.
+handles can independently outlive Program and host-budget teardown. Typed frames
+retain these environments and validate actual arguments, construction inputs and
+completion values against their resolved contracts. Synchronous, resumable and
+captured/async typed entries require verified program authority and checked
+admission; metadata preparation alone does not permit execution.
 
 Schema type expressions also include Array/Map/Set applications and the primitive
 Range identity. Collection arguments use the same ordered DAG references, generic
@@ -857,8 +865,9 @@ and value positions remain distinct. Metadata does not validate collection conte
 or key eligibility. Enum groups classify nominal declarations separately from records,
 including empty enums. Their named variants carry positional payload expressions
 resolved through the enclosing nominal handle's generic arguments. All three
-metadata sections are copied into one budgeted owner; runtime value checks remain
-outstanding.
+metadata sections are copied into one budgeted owner. Checked constructors and
+runtime boundaries enforce nominal identities and supported collection contracts;
+snapshot and queue admission retain their separate eligibility and quota checks.
 
 Each function call creates a frame containing:
 

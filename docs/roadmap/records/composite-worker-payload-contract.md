@@ -135,9 +135,14 @@ the existing lazy branch layout without recursive lowering of each link. Schema
 scratch resets cover the current owner's tables; other structural schema limits
 are unchanged. Live zero-argument nominal type handles now share a charged,
 owner-local weak index. Every typed value header remains charged. Decoded v10
-artifacts use a provisional 128 MiB retained schema/value budget after compiler
-measurements exceeded the initial 8 MiB allowance. Caller-selected budgets and
+artifacts use a 256 MiB retained schema/value budget after full compiler
+measurements exceeded the initial 8 MiB and provisional 128 MiB allowances. Caller-selected budgets and
 worker snapshot limits are unchanged. This is not an aggregate service memory cap.
+Constructor-proven uniform nominal array summaries avoid repeated element scans
+without raising the 65,536-visit validation bound. Logical-prefix summaries survive
+snapshot copying with the same nominal stamps. The normal runtime now runs the
+saved v10 compiler through full selfcompilation, producing the ordinary candidate's
+exact v9 artifact; the broader bootstrap transition remains pending.
 
 Compiler-cache and package checksums now use checked SHA-256 contexts, retaining
 64 KiB updates, consuming finish and existing package diagnostic text. The generated

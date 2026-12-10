@@ -339,9 +339,10 @@ and u16 function count, three sections appear, each prefixed by its big-endian u
 byte length: declaration/type schemas, function contracts, and variant metadata.
 Their exact tables are documented in the [typed execution contract](../../docs/roadmap/records/typed-artifact-execution-contract.md).
 The respective wire limits are 256 KiB, 160 KiB and 192 KiB. A decoded artifact owns
-an independent 128 MiB retained schema/value budget, allocated on demand and
+an independent 256 MiB retained schema/value budget, allocated on demand and
 retained by live call environments, concrete types and typed value headers.
-This provisional compiler-workload allowance replaces the initial 8 MiB profile;
+This measured compiler-workload allowance replaces the initial 8 MiB profile
+and intermediate 128 MiB allowance;
 it does not change schema-section limits or caller-supplied native budgets.
 Existing artifact, function, instruction and name limits
 continue to apply. V10 executable names must be nonempty UTF-8 without NUL; string
@@ -833,6 +834,15 @@ key/value contracts. Collections retain their ordinary representation and are ch
 recursively at argument, return and record-member boundaries. Stored nominal children
 must already carry the exact checked identity. Empty collections still require a
 supported schema. The structural-only native predicate remains structural-only.
+Array construction, append and concatenation also maintain a conservative summary
+when every logical element has the same checked nominal stamp and runtime kind.
+For a direct, non-generic nominal element contract, runtime checking validates the
+first element's full owner/type identity and uses that constructor-proven summary
+for the remainder. The summary belongs to the immutable logical prefix, not shared
+backing storage. Snapshot copies preserve it only with the same copied element
+kinds and retained stamps. No identity is inferred from shape or the first element
+alone. Generic elements, guards, scalars, maps, sets and unproven arrays retain their
+existing bounded traversal. The 65,536-visit limit and snapshot quotas are unchanged.
 Widening creates new records, recursively converting stored nominal fields and
 sharing unchanged scalar values. Original aliases retain their identities. Nat
 representation remains unchanged, preserving equality and numeric key hashing.

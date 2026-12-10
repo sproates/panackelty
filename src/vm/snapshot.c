@@ -188,7 +188,12 @@ static VMSnapshotStatus copy_entry(VMSnapshotBudget *budget, Entry *entry, size_
             copy->as.sequence.count = entry->children;
             copy->as.sequence.items = entry->children ? calloc(entry->children, sizeof(Value *)) : NULL;
             ok = !entry->children || copy->as.sequence.items;
-            if (ok) for (size_t i = 0; i < entry->children; i++) copy->as.sequence.items[i] = retain(budget->children[i]);
+            if (ok) {
+                for (size_t i = 0; i < entry->children; i++) copy->as.sequence.items[i] = retain(budget->children[i]);
+                /* The copy preserves every child's kind and retained nominal
+                 * stamp, so the complete logical-prefix proof remains valid. */
+                copy->as.sequence.uniform_nominal = source->as.sequence.uniform_nominal;
+            }
             else copy->as.sequence.count = 0;
             break;
         default: ok = false; break;

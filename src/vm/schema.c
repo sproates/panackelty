@@ -1325,6 +1325,14 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
         if (frames[top].next == actual->as.sequence.count) { depth--; continue; }
         if (depth == VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;
         size_t index = frames[top].next++;
+        /* Constructors prove this for the whole immutable logical prefix. A
+         * normal check of its first item establishes the same closed nominal
+         * contract for every item, without spending work per repeated stamp.
+         * Generic applications and guards retain their existing traversal. */
+        if (!index && nominal && expected->target == SCHEMA_ARRAY &&
+            actual->as.sequence.uniform_nominal && expected->arguments[0]->kind == SCHEMA_NOMINAL &&
+            !expected->arguments[0]->count)
+            frames[top].next = actual->as.sequence.count;
         frames[depth].type = expected->arguments[expected->target == SCHEMA_MAP ? index % 2 : 0];
         frames[depth].value = actual->as.sequence.items[index];
         frames[depth].next = 0;

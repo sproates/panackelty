@@ -1136,3 +1136,120 @@ metadata/value-header accounting, not RSS or a measured increase over v9. The
 The development implementation still requires the batch-end seed transition,
 full validation and this performance acceptance.
 Website publication and release allocation remain outside this checkpoint.
+
+### Performance remediation delivery plan
+
+Owner decision, 10 December 2026: the measured overhead is rejected. Small
+overhead for ordinary programs is the objective; the current results are not an
+accepted trade-off. Performance remediation is the next priority within GI#789.
+Hold default-v10 promotion until the owner accepts the evidence. This plan
+refines the acceptance checklist above without creating a separate programme.
+
+The first observations are 18.95s historical-v9, 21.49s current-v9 and 42.65s
+current-v10 median compiler-source compilation, with 460.56, 574.44 and 571.75 MiB
+median peak RSS respectively. These are exploratory measurements, not universal
+language performance figures. The delivery maintainer owns the work below.
+
+#### 1. Extend and pin the comparison suite
+
+Retain the measured `77ab7a82` candidate and the historical VM
+`d5bbd969a344b42727a921492a9ed6766fd80709`. The latter includes the preceding
+ergonomics work and predates GI#789 native workers, not all async support.
+Use identical current v9 compiler bytes and source inputs to compare these VMs;
+compare current v9/v10 separately. Do not attribute the observed RSS difference
+to ergonomics or concurrency by label: locate the responsible changes between
+the pinned revisions. Earlier ergonomics work may affect absolute resource use,
+but it is not a differing compiler/source input in this paired VM experiment.
+
+Extend the suite with fresh, unchanged cached and edited compiler builds; small
+saved programs; allocation/collection-heavy programs; and representative worker
+workloads when the composed paths are available. Measure startup separately from
+steady execution where useful. For workers, include a serial equivalent and
+matched work at several worker counts, with identical outputs and isolation
+requirements. Record any case for which no equivalent historical baseline exists.
+
+Exit evidence: versioned inputs and commands, repeated samples and spread,
+output/diagnostic equivalence, elapsed/CPU time and peak RSS. Record allocation
+counts/bytes where available separately from retained schema charges. Run timed
+comparisons without concurrent project builds or benchmarks. Extend coverage
+alongside the first optimisation; completing every future worker case must not
+delay work on the already measured compiler hotspot.
+
+#### 2. Reduce repeated schema-resolution work
+
+Start with the observed hotspot: schema resolution and scratch clearing. Assess
+resolving invariant contracts once, reusing immutable closed contracts and
+initialising only the scratch entries needed by a resolution. Measure each
+mechanism before combining changes so its benefit and memory cost remain clear.
+Do not assume caching is automatically beneficial.
+
+Any reuse must preserve owner and binder identity, generic substitutions, guards,
+closed-owner rejection, work limits, retention accounting and allocation-failure
+rollback. A matching type does not establish a guard on a different value or
+permit skipping validation of mutable state. Specify cache lifetime, keys,
+memory bounds and invalidation/release before implementation. Keep negative,
+foreign-owner, generic, cancellation and fault-injection coverage applicable to
+each changed path.
+
+Exit evidence: independently reviewed changes and repeated comparisons against
+the pinned candidate, plus historical comparisons for affected ordinary workloads.
+Reject or revise a trial that shifts unacceptable cost into memory or another
+representative workload. No speedup is promised before measurement.
+
+#### 3. Attribute and reduce ordinary v9 overhead
+
+Investigate the v9 time/RSS increase independently of typed execution. Use
+controlled intermediate-revision comparisons or a bisect with identical artifacts
+to locate the change or changes. Check live value counts, allocation classes,
+retained lifetimes and executable/metadata costs. The measured Value-header
+increase from 64 to 88 bytes is a lead, not proof of RSS causation.
+
+After attribution, assess whether metadata needed only by typed execution or
+workers can avoid burdening ordinary values, and whether ordinary hot paths do
+unnecessary typed work. Consider indirection and extra-allocation costs before
+selecting a layout change. Preserve the ownership and lifetime contract of typed
+values, snapshots, closures and embedded hosts.
+
+Exit evidence: a causal account supported by comparable measurements, bounded
+fixes with ownership/fault tests, and historical/current v9 time and memory
+comparisons. Record any increase that remains unexplained rather than claiming
+it recovered. Attribution can proceed alongside stage 2; sequence shared runtime
+edits and keep performance measurements isolated.
+
+#### 4. Reprofile and address remaining costs
+
+After the first fixes, reprofile before selecting the next batch. Candidates
+include typed-call function-table scans, contract allocation churn and collection
+validation. The initial profile does not establish function-table scanning as
+the main cause. Measure worker snapshot copying, queue contention, throughput,
+latency, backpressure and scaling separately from ordinary execution. Include
+cancellation and drain/finalisation cost once those paths are complete.
+
+Exit evidence: each retained optimisation has a measured benefit and correctness
+evidence; residual overhead has an identified cause or a clearly recorded
+investigation gap. Keep costs of actual worker/isolation use distinct from costs
+paid by programs that do not use those features.
+
+#### 5. Revalidate and seek performance acceptance
+
+Repeat the representative suite after product edits settle. Exercise the required
+writer/seed bootstrap transition in development and repeat affected measurements
+on that final candidate before default promotion. Complete canonical correctness
+and applicable hosted validation under the existing integration permissions.
+Development experiments do not require repeated full validation; retain focused
+checks during the batch and the required final full cycle.
+
+Present comparisons against both the pre-GI#789 baseline and the pinned slow
+candidate, with remaining regressions, uncertainty and trade-offs. Do not declare
+success solely because the candidate improved. Agree any numerical acceptance
+limits with the owner from representative evidence; the old validation timing
+warnings and newly invented limits are not acceptance criteria. The owner must
+explicitly accept the remaining performance before default-v10 promotion.
+
+Every implementation batch follows implementation, independent review, correction
+of all findings and recheck. Review covers correctness, measurement comparability,
+memory trade-offs and retained earlier optimisations. Keep raw samples and
+reproduction instructions in the validation profile and reconcile the roadmap,
+release summary and RM#123 scorecard at each checkpoint. No rejected cost is
+silently deferred beyond programme acceptance. Release publication and stable
+installation changes remain outside this remediation plan.

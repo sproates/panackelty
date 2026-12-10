@@ -9,7 +9,11 @@ than the pre-GI#789 VM, and v10 takes roughly twice current-v9 time. A diagnosti
 profile identifies repeated schema resolution as the first optimisation target;
 v9 memory growth needs separate attribution. Fixes, incremental-cache and broader
 runtime measurements, composed concurrency and final remeasurement remain pending.
-Performance acceptance is open; the default writer remains v9.
+The owner has rejected these costs. The
+[remediation delivery plan](roadmap/records/typed-artifact-execution-contract.md#performance-remediation-delivery-plan)
+is the next priority; default-v10 promotion is held pending explicit performance
+acceptance. The historical VM includes preceding ergonomics work, and identical
+compiler/source inputs were used; the v9 RSS increase still needs causal attribution.
 
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the

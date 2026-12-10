@@ -23,14 +23,17 @@ The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-co
 uses the same v9 compiler/source under pre-GI#789 and current VMs, then current
 v10. Three full compiler-source runs per variant give median wall times of
 18.95s, 21.49s and 42.65s, and median peak RSS of 460.56, 574.44 and 571.75 MiB.
-The current-v9 time/memory increase and typed execution cost remain unresolved
-performance concerns. Proposed disposition: retain the opt-in development state,
-optimise the profiled schema-resolution costs and separately investigate v9
-allocation/layout growth, then repeat the comparisons before acceptance. The
+The owner rejected the current overhead on 10 December 2026. The
+[remediation delivery plan](typed-artifact-execution-contract.md#performance-remediation-delivery-plan)
+holds default-v10 promotion, prioritises measured schema-resolution costs and
+requires separate causal attribution of the v9 increase before choosing a fix.
+The historical VM already includes preceding ergonomics work; identical compiler
+bytes and source were used, so their differences cannot explain this paired result.
+Repeat comparisons after remediation and seek explicit owner acceptance. The
 delivery maintainer owns those next actions. Incremental caching, representative
 programs and composed concurrency still need measurement; these initial local
-samples do not establish statistical confidence or performance parity. Owner
-acceptance has not been requested or granted for these costs.
+samples do not establish statistical confidence or performance parity. The
+rejected costs remain open and may not be carried forward as accepted trade-offs.
 
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains

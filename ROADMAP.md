@@ -114,6 +114,14 @@ Schema-resolution profiling and a source audit are recorded; fixes, broader
 workloads and final acceptance remain pending within GI#789. Correctness and
 byte-identical output do not establish performance parity.
 
+The owner rejected the measured overhead on 10 December 2026. The
+[remediation delivery plan](docs/roadmap/records/typed-artifact-execution-contract.md#performance-remediation-delivery-plan)
+is the next priority: extend the comparison suite, optimise measured schema work,
+attribute and reduce the v9 increase, reprofile remaining costs and seek explicit
+performance acceptance. Default-v10 promotion is held. The historical VM already
+includes preceding ergonomics work; attribution must identify differing changes
+between the measured revisions rather than assume a programme label is a cause.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

@@ -61,6 +61,16 @@ result ownership. Source execution uses single-instruction scheduling and cancel
 at caller yields and live listener waits. Allocation-failure sweeps include retained
 contracts and completion construction.
 
+Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
+independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
+lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free
+v9/v10 parent and child combinations, argument and environment forwarding,
+discarded child results, child errors and process exit. Resumable rejection stays
+explicit, including when an embedder supplies a host adapter.
+Native allocation-failure sweeps cover child decoding, verification, execution,
+schema ownership and cleanup of unclosed SHA-256 and gzip resources. Both nested
+entry points are exercised, including recovery of the parent VM after a trap.
+
 Typed compiler-helper coverage combines `typed_compiler_helpers.cjs`, independent
 metadata vectors in `typed_compiler_helpers_contracts.cjs` and native execution
 fixtures. It covers five pure lexical-path helpers and eight ordinary file, path,

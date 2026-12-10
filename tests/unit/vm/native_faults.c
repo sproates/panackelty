@@ -6,6 +6,7 @@
 #include "typed_invocation_services_fixture.h"
 #include "typed_void_fixture.h"
 #include "typed_compiler_helpers_fixture.h"
+#include "typed_nested_fixture.h"
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
@@ -2365,6 +2366,38 @@ static void typed_void_allocations(void)
     release(result);release(record);release(closure);
 }
 
+static unsigned typed_nested_fault_mode;
+static void typed_nested_allocations(void)
+{
+    unsigned mode = typed_nested_fault_mode / 2;
+    TypedNestedFixture f;
+    VM vm = {0};
+    Value *argument = NULL, *inputs[2] = {NULL, NULL}, *result = NULL;
+    if (!typed_nested_fixture_init(&f, (typed_nested_fault_mode & 1) != 0)) {
+        assert(fault_triggered()); goto done;
+    }
+    NestedBytes child = typed_nested_child(mode < 7 ? mode : 0);
+    if (mode == 7) child.length = 6;
+    if (mode == 8) memcpy(child.data + 15, "fail", 4);
+    argument = value_data(V_STR, (const uint8_t *)"explicit", 8);
+    inputs[0] = value_data(V_BYTES, child.data, child.length);
+    if (argument) inputs[1] = value_sequence(V_ARRAY, &argument, 1);
+    if (!argument || !inputs[0] || !inputs[1]) { assert(fault_triggered()); goto done; }
+    char *arguments[] = {"inherited"}, *environment[] = {"CHILD=value"};
+    vm = (VM){.program = &f.program, .argc = 1, .argv = arguments,
+        .environment = environment, .env_count = 1};
+    result = execute(&vm, &f.functions[1], inputs);
+    if (!fault_triggered()) {
+        if (mode == 5 || mode >= 7) assert(!result && vm.error);
+        else assert(result && result->kind == V_VOID && !vm.error);
+    }
+    assert(vm.argv == arguments && vm.argc == 1 && vm.environment == environment && vm.env_count == 1);
+    assert(!vm.execution && !vm.digests && !vm.gzip_streams && !vm.http_runtime);
+ done:
+    release(result); release(inputs[0]); release(inputs[1]); release(argument);
+    typed_nested_fixture_destroy(&f);
+}
+
 static void compiler_helpers_io_allocations(void)
 {
     size_t baseline = fault_live(), sites = 0;
@@ -3216,6 +3249,8 @@ int main(int argc, char **argv)
         return 0;
     }
     root_read_faults();
+    for (typed_nested_fault_mode = 0; typed_nested_fault_mode < 18; typed_nested_fault_mode++)
+        sweep("typed nested child decode, execution and owner cleanup", typed_nested_allocations);
     compiler_helpers_io_allocations();
     for (compiler_helpers_fault_mode = 0; compiler_helpers_fault_mode < 4; compiler_helpers_fault_mode++)
         sweep("typed compiler helper print completion and terminal exit", typed_compiler_helpers_allocations);

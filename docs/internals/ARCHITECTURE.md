@@ -662,9 +662,13 @@ The thirteen remaining native compiler helpers now have checked emission:
 five pure lexical-path operations and eight ordinary file, path, output and
 process-exit operations. File writes and printing complete with Void; process
 exit preserves the existing terminal outcome without manufacturing a return value.
-Nested bytecode invocation still needs its own execution-lifetime integration,
-alongside final bootstrap, composed concurrency and performance acceptance.
-The default writer remains v9.
+Nested bytecode invocation now carries checked Bytes and argument-array contracts.
+Each child is decoded and verified independently as v9 or v10, owns its resources
+and runtime until drained, and releases its result before its program is freed.
+Ordinary invocation returns Void; child process exit remains terminal for the
+whole CLI process. Resumable execution still rejects nested invocation.
+Production compiler transition, final bootstrap, composed concurrency and
+performance acceptance remain pending. The default writer remains v9.
 
 Named non-generic function references carry a retained callable schema and artifact
 identity. Calls check the target, effect, arguments and result through the typed

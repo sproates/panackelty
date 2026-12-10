@@ -121,9 +121,22 @@ The thirteen remaining native compiler helpers now have checked emission:
 five pure lexical-path operations and eight ordinary file, path, output and
 process-exit operations. File writes and printing complete with Void; process
 exit preserves the existing terminal outcome without manufacturing a return value.
-Nested bytecode invocation still needs its own execution-lifetime integration,
-alongside final bootstrap, composed concurrency and performance acceptance.
-The default writer remains v9.
+Nested bytecode invocation now carries checked Bytes and argument-array contracts.
+Each child is decoded and verified independently as v9 or v10, owns its resources
+and runtime until drained, and releases its result before its program is freed.
+Ordinary invocation returns Void; child process exit remains terminal for the
+whole CLI process. Resumable execution still rejects nested invocation.
+Production compiler transition, final bootstrap, composed concurrency and
+performance acceptance remain pending. The default writer remains v9.
+
+The production compiler entry (`src/compiler/main.panack`) was also tried with
+the checked writer after enabling nested invocation. It stops at `typed
+declaration limit`, before emitting an artifact. That diagnostic currently covers
+the reached-function limit of 1,024, nominal-declaration limit of 256 and combined
+binder limit of 1,024; it does not identify which bound was reached. Distinguishing
+those cases and assessing the required capacity is the next compiler-transition
+step. This checkpoint changes none of those limits and establishes no full
+production-compiler or bootstrap acceptance.
 
 The compiler-helper source fixture produces 47 functions, 970 instructions and
 17,460 bytes with v9, versus 18 functions, 456 instructions and 9,174 bytes with

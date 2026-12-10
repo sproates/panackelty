@@ -13,6 +13,7 @@
 #include "typed_invocation_services_fixture.h"
 #include "typed_void_fixture.h"
 #include "typed_compiler_helpers_fixture.h"
+#include "typed_nested_fixture.h"
 #include "filesystem_stage.h"
 #include "http_runtime.h"
 #include "typed_http_fixture.h"
@@ -2245,6 +2246,106 @@ static Value *compiler_helper_adapter(void *context, const char *name,
     return value_unit(); /* Deliberately violates the checked Void completion. */
 }
 
+static Value *nested_forbidden_adapter(void *context, const char *name, Value **arguments,
+                                       size_t count, const char **error)
+{
+    (void)name; (void)arguments; (void)count; (void)error;
+    (*(size_t *)context)++;
+    return value_void();
+}
+
+static void nested_invocation_contracts(void)
+{
+    for (unsigned mode = 0; mode < 7; mode++) {
+        NestedBytes child = typed_nested_child(mode);
+        Program program = {0}; const char *error = NULL;
+        if (!decode(child.data, child.length, &program, &error) || !verify(&program, &error)) {
+            fprintf(stderr, "nested child %u: %s\n", mode, error);
+            assert(false);
+        }
+        VM child_vm = {.program = &program};
+        Value *child_result = execute(&child_vm, program_function(&program, "main"), NULL);
+        if (mode == 5) assert(!child_result && child_vm.error);
+        else {
+            assert(child_result && !child_vm.error);
+            if (mode == 1) assert(child_result->kind == V_RECORD && child_result->schema_type);
+            if (mode == 2) assert(child_result->kind == V_CLOSURE && child_result->schema_type);
+            if (mode == 3 || mode == 6) {
+                assert(child_result->kind == V_VARIANT && !strcmp(child_result->as.named.name, "Ok"));
+                assert(child_result->as.named.values[0]->kind == (mode == 3 ? V_SHA256_CONTEXT : V_GZIP_DECODER));
+                assert(!child_vm.digests && !child_vm.gzip_streams);
+            }
+        }
+        free_program(&program);
+        release(child_result);
+        for (unsigned with_arguments = 0; with_arguments < 2; with_arguments++) {
+            TypedNestedFixture f; assert(typed_nested_fixture_init(&f, with_arguments != 0));
+            Value *argument = value_data(V_STR, (const uint8_t *)"explicit", 8);
+            Value *inputs[] = {value_data(V_BYTES, child.data, child.length), value_sequence(V_ARRAY, &argument, 1)};
+            assert(argument && inputs[0] && inputs[1]);
+            char *argv[] = {"inherited"}, *environment[] = {"NESTED=value"};
+            VM vm = {.program = &f.program, .argc = 1, .argv = argv, .env_count = 1, .environment = environment};
+            size_t baseline = vm_schema_budget_used(f.budget);
+            Value *result = execute(&vm, &f.functions[1], inputs);
+            if (mode == 5) assert(!result && vm.error);
+            else assert(result && result->kind == V_VOID && !vm.error);
+            assert(vm.argv == argv && vm.argc == 1 && vm.environment == environment && vm.env_count == 1);
+            assert(!vm.execution && !vm.digests && !vm.gzip_streams && !vm.http_runtime);
+            release(result);
+            assert(vm_schema_budget_used(f.budget) == baseline);
+            vm.error = NULL; size_t calls = 0; error = NULL;
+            VMExecution *execution = vm_execution_create(&vm, &f.functions[1], inputs,
+                                                          nested_forbidden_adapter, &calls, &error);
+            assert(execution && vm_execution_advance(execution, 100) == VM_TRAPPED);
+            assert(vm.error && strstr(vm.error, "nested execution is unavailable") && !calls);
+            assert(vm_execution_destroy(execution));
+            release(inputs[0]); release(inputs[1]); release(argument);
+            typed_nested_fixture_destroy(&f);
+        }
+    }
+    /* Observe both inherited and explicit argv through the child's own print. */
+    for (unsigned explicit_arguments = 0; explicit_arguments < 2; explicit_arguments++) {
+        TypedNestedFixture args_fixture;
+        assert(typed_nested_fixture_init(&args_fixture, explicit_arguments != 0));
+        NestedBytes echo = typed_nested_child(7);
+        Value *text = value_data(V_STR, (const uint8_t *)"explicit", 8);
+        Value *inputs[] = {value_data(V_BYTES, echo.data, echo.length), value_sequence(V_ARRAY, &text, 1)};
+        char *argv[] = {"inherited"};
+        VM parent = {.program = &args_fixture.program, .argc = 1, .argv = argv};
+        FILE *capture = tmpfile(); int saved = dup(STDOUT_FILENO);
+        assert(capture && saved >= 0); fflush(stdout);
+        assert(dup2(fileno(capture), STDOUT_FILENO) >= 0);
+        Value *completion = execute(&parent, &args_fixture.functions[1], inputs);
+        fflush(stdout); assert(dup2(saved, STDOUT_FILENO) >= 0); close(saved);
+        assert(completion && completion->kind == V_VOID && !parent.error && parent.argv == argv && parent.argc == 1);
+        const char *expected = explicit_arguments ? "[\"explicit\"]\n" : "[\"inherited\"]\n";
+        char output[64]; rewind(capture); size_t count = fread(output, 1, sizeof(output), capture);
+        assert(count == strlen(expected) && !memcmp(output, expected, count));
+        assert(!fclose(capture)); release(completion); release(inputs[0]); release(inputs[1]); release(text);
+        typed_nested_fixture_destroy(&args_fixture);
+    }
+    TypedNestedFixture f; assert(typed_nested_fixture_init(&f, false));
+    Value *bad = value_data(V_BYTES, (const uint8_t *)"invalid", 7);
+    VM vm = {.program = &f.program};
+    assert(!execute(&vm, &f.functions[1], &bad) && vm.error && !vm.execution);
+    release(bad);
+    NestedBytes invalid = typed_nested_child(0);
+    memcpy(invalid.data + 15, "fail", 4);
+    Program rejected = {0}; const char *error = NULL;
+    assert(decode(invalid.data, invalid.length, &rejected, &error));
+    assert(!verify(&rejected, &error)); free_program(&rejected);
+    bad = value_data(V_BYTES, invalid.data, invalid.length); vm.error = NULL;
+    assert(!execute(&vm, &f.functions[1], &bad) && vm.error && strstr(vm.error, "no main"));
+    release(bad);
+    NestedBytes child = typed_nested_child(1);
+    Value *good = value_data(V_BYTES, child.data, child.length);
+    vm.error = NULL;
+    Value *result = execute(&vm, &f.functions[1], &good);
+    assert(result && result->kind == V_VOID && !vm.error);
+    release(result); release(good); typed_nested_fixture_destroy(&f);
+    puts("nested invocation: checked child completion, program/resource lifetime and embedded denial passed");
+}
+
 static void compiler_helpers_contracts(void)
 {
     for (unsigned mode = 0; mode < 5; mode++) {
@@ -2747,6 +2848,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "console-process-contracts")) { console_process_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "filesystem-contracts")) { filesystem_contracts(); return 0; }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "nested-invocation-contracts")) { nested_invocation_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "compiler-helpers-contracts")) { compiler_helpers_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "void-contracts")) { void_contracts(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "invocation-services-contracts")) { invocation_services_contracts(); return 0; }

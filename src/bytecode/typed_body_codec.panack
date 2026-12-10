@@ -280,7 +280,8 @@ pure typed_host_async(name: Str): Bool {
 }
 pure typed_compiler_host(name: Str): Bool {
   name == "path_resolve" || name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
-    name == "file_exists" || name == "print" || name == "eprint" || name == "process_exit"
+    name == "file_exists" || name == "print" || name == "eprint" || name == "process_exit" ||
+    name == "run_bytecode" || name == "run_bytecode_args"
 }
 pure typed_host_name(name: Str): Bool {
   if typed_compiler_host(name) { return true }

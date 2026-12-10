@@ -544,7 +544,21 @@ function epilogues satisfy the existing structural RETURN requirement.
 The five pure compiler lexical-path helpers (`path_join`, `path_suffix`,
 `path_parent`, `path_is_absolute` and `path_with_suffix`) use CALL with their
 existing native argument checks. No source API or v9 behaviour changes.
-Nested bytecode invocation remains outside this typed bridge.
+Two nested invocation services extend the host table to 87 entries, ordered as
+`run_bytecode` then `run_bytecode_args`. Both are ordinary calls returning Void;
+their arguments are respectively Bytes and Bytes, Array[Str]. The existing
+public `host.run` wrapper uses the latter. This adds no public no-argument entry
+point and admits neither legacy CALL nor async invocation in typed artifacts.
+
+The supplied bytes are independently decoded and verified, and may contain v9
+or v10 code. A child owns its decoded program and resource tables, drains its
+runtime before releasing that program, and discards its main result before
+returning Void to the parent. The first operation inherits invocation arguments;
+the second borrows the supplied strings for the child's lifetime. Both inherit
+the environment. Parent arguments remain unchanged. Child traps propagate, and
+process exit terminates the CLI process rather than returning a child status.
+Embedded resumable execution continues to reject both services before consulting
+a host adapter. The checked bridge retains these existing execution policies.
 
 The verifier checks toolchain package/module identities and complete field and
 variant shapes: `host.panack` HostError has operation:Str, code:Str and

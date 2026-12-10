@@ -551,8 +551,9 @@ int typed_host_native(const char *name)
         "host_sleep", "host_sleep_async", "instant_now", "instant_now_async",
         "environment_get", "environment_has", "environment_lookup_async", "command_args",
         "host_arguments_async", "host_stdout_async", "host_stderr_async",
-        "path_resolve", "read_file", "read_bytes", "write_bytes", "file_exists", "print", "eprint", "process_exit"};
-    if (name) for (int i = 0; i < 85; i++) if (!strcmp(name, names[i])) return i;
+        "path_resolve", "read_file", "read_bytes", "write_bytes", "file_exists", "print", "eprint", "process_exit",
+        "run_bytecode", "run_bytecode_args"};
+    if (name) for (int i = 0; i < 87; i++) if (!strcmp(name, names[i])) return i;
     return -1;
 }
 
@@ -607,6 +608,12 @@ static bool host_signature(int operation, TcpType *arguments, size_t count, TcpT
 {
     static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1,1,1,2,4,3,3,1};
     static const char *const variants[] = {"Ok", "Error"};
+    if (operation == 85 || operation == 86) {
+        return count == (operation == 85 ? 1u : 2u) &&
+            arguments[0].owner == result.owner && tcp_core(arguments[0], SCHEMA_BYTES) &&
+            tcp_core(result, SCHEMA_VOID) &&
+            (operation == 85 || (arguments[1].owner == result.owner && host_string_array(arguments[1])));
+    }
     if (operation >= 77 && operation < 85) {
         if (count != (operation == 80 ? 2u : 1u)) return false;
         for (size_t i = 0; i < count; i++) {

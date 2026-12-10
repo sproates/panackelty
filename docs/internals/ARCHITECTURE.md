@@ -585,6 +585,15 @@ Isolated owner-adapter fixtures handle all four native operations inside Bool-re
 functions, including generic receives. Native tests cover invalid completions,
 registration failure, cancellation, callback reentry and retained-schema cleanup.
 
+Typed direct-call dispatch reuses a verifier-derived function index in the
+existing instruction target field. This field is not serialized for user-call
+opcodes. It remains a result-schema cache for the relevant builtin calls.
+Verification publishes the cache only after successful completion; dispatch
+checks bounds and exact pointer identity before reading the callee's signature
+or effects. Indexed frame admission retains owner, generic, argument and result
+checks. External entry keeps its membership scan, and unresolved calls keep
+their existing path. This changes neither instruction size nor bytecode version.
+
 Typed TCP awaits now carry explicit argument and result schemas for exchange,
 bounded servers, streaming workers, continuous services and worker chunk reads.
 Admission checks exact callback effects and payloads, invariant worker/context

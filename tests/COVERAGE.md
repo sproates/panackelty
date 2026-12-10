@@ -1,5 +1,12 @@
 # Specification coverage
 
+Verifier-derived direct-call indices are covered for CALL, AWAIT_CALL, TYPED_CALL
+and TYPED_AWAIT_CALL at first/last function-table entries. Native schema tests
+reject out-of-range or mismatched indices and foreign, null or one-past cached
+function pointers before signature access, preserving schema-budget cleanup.
+They also check unpublished-cache fallback, argument mismatch, re-verification,
+failed-verification flags and builtin result-schema/user-index transitions.
+
 Typed frame lookup is covered by native schema tests for first/last table members,
 foreign functions with matching, unknown or null names, unsorted unverified tables
 and null-name membership fallback. Direct generic and async entry retain their

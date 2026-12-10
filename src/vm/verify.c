@@ -553,6 +553,11 @@ bool verify(Program *p, const char **error)
                 }
                 instruction->resolved_builtin = b;
                 instruction->resolved_function = b ? NULL : called;
+                if (!b && p->typed_version == 10 &&
+                    (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL ||
+                     instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL)) {
+                    instruction->target = (uint32_t)(called - p->functions);
+                }
                 size_t arity = b ? b->arity : called->param_count;
                 if (instruction->arity != arity) {
                     *error = "call arity mismatch";

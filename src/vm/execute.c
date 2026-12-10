@@ -357,6 +357,34 @@ static bool frame_push_closed(VMExecution *execution, Function *function, Value 
     return frame_push_raw(execution, function, arguments, call);
 }
 
+static bool frame_push_typed_indexed(VMExecution *execution, Function *function, Value **arguments,
+                                    VMSchemaHandle *const *types, size_t type_count, size_t index)
+{
+    Program *program = execution->vm->program;
+    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
+    if (!program->functions || index >= program->count || &program->functions[index] != function) {
+        execution->vm->error = "VM trap: invalid typed call environment";
+        return false;
+    }
+    if (function->param_count && !arguments) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
+    VMSchemaCall *call = NULL;
+    VMSchemaStatus status = vm_schema_call_create(program->schema_owner, (uint32_t)index,
+                                                 types, type_count, &call);
+    if (status != SCHEMA_OK) {
+        execution->vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
+        return false;
+    }
+    bool result = frame_push_closed(execution, function, arguments, call);
+    vm_schema_call_release(call);
+    return result;
+}
+
 static bool frame_push_typed(VMExecution *execution, Function *function, Value **arguments,
                              VMSchemaHandle *const *types, size_t type_count)
 {
@@ -370,16 +398,7 @@ static bool frame_push_typed(VMExecution *execution, Function *function, Value *
     }
     size_t index = 0;
     while (index < program->count && &program->functions[index] != function) index++;
-    VMSchemaCall *call = NULL;
-    VMSchemaStatus status = index == program->count ? SCHEMA_INVALID :
-        vm_schema_call_create(program->schema_owner, (uint32_t)index, types, type_count, &call);
-    if (status != SCHEMA_OK) {
-        execution->vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
-        return false;
-    }
-    bool result = frame_push_closed(execution, function, arguments, call);
-    vm_schema_call_release(call);
-    return result;
+    return frame_push_typed_indexed(execution, function, arguments, types, type_count, index);
 }
 
 static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
@@ -1656,10 +1675,17 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
+            bool indexed_call = !built && vm->program->resolved_calls && vm->program->verified_typed &&
+                (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL ||
+                 instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL);
             Value *temporary_result = NULL;
             VMConsoleRead *synchronous_input = NULL;
             Value *cpu_resource = NULL;
-            if ((instruction->op == OP_TYPED_HOST_CALL && (!built || typed_host_native(instruction->name) < 0)) ||
+            /* Check the cached member before reading its signature or effects. */
+            if (indexed_call && (!vm->program->functions || instruction->target >= vm->program->count ||
+                &vm->program->functions[instruction->target] != called)) {
+                vm->error = "VM trap: invalid typed call environment";
+            } else if ((instruction->op == OP_TYPED_HOST_CALL && (!built || typed_host_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_HTTP_CALL && (!built || typed_http_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_TCP_AWAIT && (!built || typed_tcp_native(instruction->name) < 0)) ||
                 (instruction->op == OP_TYPED_STATE_CREATE && (!built || !typed_state_creator(instruction->name))) ||
@@ -1760,11 +1786,16 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         instruction->type_arguments[resolved], &types[resolved]);
                     if (status == SCHEMA_OK) resolved++;
                 }
-                if (status == SCHEMA_OK) frame_push_typed(execution, called, args, types, instruction->count);
+                if (status == SCHEMA_OK) {
+                    if (indexed_call)
+                        frame_push_typed_indexed(execution, called, args, types, instruction->count, instruction->target);
+                    else frame_push_typed(execution, called, args, types, instruction->count);
+                }
                 else vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
                 for (size_t i = 0; i < resolved; i++) vm_schema_handle_release(types[i]);
             } else {
-                frame_push(execution, called, args);
+                if (indexed_call) frame_push_typed_indexed(execution, called, args, NULL, 0, instruction->target);
+                else frame_push(execution, called, args);
             }
             for (size_t i = 0; i < instruction->arity; i++) {
                 release(args[i]);

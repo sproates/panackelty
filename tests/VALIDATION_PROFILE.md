@@ -6,6 +6,314 @@
 
 # Validation profiling baseline
 
+## GI#789 verified direct-call indices, 10 December 2026
+
+Verified typed direct calls now reuse their function-table index during frame
+admission. The preceding experiment replaced a membership scan with another name
+lookup and was rejected. This change instead carries forward the index from
+verification, avoiding both repeated searches on the hot direct-call path.
+
+CALL, AWAIT_CALL, TYPED_CALL and TYPED_AWAIT_CALL user targets reuse the existing
+Instruction.target field. Those call forms do not serialize that field. Builtin
+result-schema caching retains its separate meaning. Verification derives the
+index from its own successful table lookup, within the typed function-count bound,
+and publishes resolved_calls only after all checks succeed. Dispatch checks
+index bounds and exact pointer identity before accessing the cached callee's
+signature or effects. Indexed frame admission repeats membership checks and
+retains owner, generic, argument and result validation. External entry retains
+its scan; unresolved direct calls retain the preceding path. No field, allocation,
+instruction-size or bytecode-version change is introduced.
+
+### Validation
+
+New native schema tests cover all four call opcodes at first/last table entries,
+out-of-range and mismatched indices, foreign/null/one-past cached pointers,
+unpublished stale caches, argument mismatch, re-verification, failure flags,
+and native-result-schema/user-index transitions. Schema budgets return to their
+baseline after failures. Existing external-entry, closure and callable tests
+remain in place.
+
+Focused normal and ASan/UBSan schema, closure and callable checks pass. Full
+normal and sanitizer native module suites and fault sweeps pass; each default
+fault sweep reports 7,192 allocation failures plus the existing separate
+call-sharing preflight. Complete typed-execution-check, snapshot normal/fault,
+policy and browser-runtime bundle checks pass. Full sanitizer sweeps use
+detect_leaks=0 and halt_on_error=1, with injected allocator baselines checking
+cleanup. Independent product/regression and final evidence reviews found no
+actionable issues. Documentation and local-link checks pass.
+
+### Measurements
+
+The base checkout is 7bc0d00d; its runtime matches 1d8bcb45. Before VM SHA-256:
+`94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80`. After VM SHA-256:
+`1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d`, retained as
+build/performance-remediation/direct-call-index-vm. Source SHA-256 pins:
+
+- execute.c: `c5ed47348326d7376ce695fae2d22fedd5de2446af387e585001051f81be1ba1`
+- verify.c: `fc88f9a0ddaa40e0454188c02f4559f2f3bd54245eb733735f7d8899c1c3c631`
+- program.h: `b96ddcd155e9839633a5651459165f7c796a3a0bb71508eed83db60103663eae`
+- schema tests: `6cad7070ceda07ebb6ef36e7848a4ea3429f38b25356dddf17513728ac7e5d53`
+
+The same saved 10-body tree and 50-body array programs and v9/v10 compiler
+artifacts are hash-pinned. Compiler sources are unchanged; every emitted compiler
+is byte-identical to the validated candidate. All runtime stdout matches. Compiler output files are removed after the runner
+asserts equality; raw timing logs and hashes remain, rather than a second copy
+of each emitted compiler. Four
+rounds contain adjacent before/after pairs, with each ordering twice per workload
+and bytecode format: 48 observations, no excluded warm-ups or other exclusions.
+The first launch of every variant remains included.
+
+All project builds/checks finished before serial timing began. Hardware and
+toolchain remain Apple M5 Pro, macOS26.5, AppleClang21, default-O2 and the same
+libraries. OS activity, CPU frequency and binary placement remain uncontrolled.
+Wall precision is 0.01s; four-observation medians average the middle two values.
+These results are separate from all earlier series, including the warmed v9
+follow-up and the partial layout control.
+
+| Workload | VM | Wall median (range), s | User median, s | RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- | --- |
+| retention | before9 | 1.735 (1.68–1.77) | 1.715 | 62.55 | 42638158522.5 |
+| retention | after9 | 1.775 (1.66–1.90) | 1.715 | 62.59 | 42682445613 |
+| retention | before10 | 2.095 (2.03–2.28) | 2.070 | 62.61 | 54775590780 |
+| retention | after10 | 2.070 (2.03–2.13) | 2.050 | 62.64 | 54522696571 |
+| arrays | before9 | 0.685 (0.66–0.83) | 0.680 | 26.00 | 19272938486 |
+| arrays | after9 | 0.690 (0.68–0.74) | 0.690 | 26.06 | 19283943315.5 |
+| arrays | before10 | 0.865 (0.82–0.90) | 0.855 | 28.83 | 23862088780 |
+| arrays | after10 | 0.865 (0.82–0.89) | 0.855 | 27.23 | 23867045075 |
+| compiler | before9 | 19.320 (18.65–21.13) | 19.050 | 530.52 | 446345481920 |
+| compiler | after9 | 20.510 (18.90–21.01) | 20.060 | 528.20 | 446113503075 |
+| compiler | before10 | 23.555 (22.84–23.68) | 23.210 | 524.95 | 517080720423 |
+| compiler | after10 | 22.670 (22.35–24.35) | 22.400 | 526.35 | 513028627131 |
+
+Changes are ratios of medians, not medians of paired effects. Positive means
+more time or instructions.
+
+| Workload | Format | Wall change | User change | Instruction change | Paired wall deltas, rounds 1–4 (s) |
+| --- | --- | --- | --- | --- | --- |
+| retention | v9 | 2.31% | 0.00% | 0.10% | +0.18, -0.02, +0.06, -0.03 |
+| retention | v10 | -1.19% | -0.97% | -0.46% | 0.00, -0.05, -0.19, +0.04 |
+| arrays | v9 | 0.73% | 1.47% | 0.06% | -0.01, +0.02, +0.02, -0.09 |
+| arrays | v10 | 0.00% | 0.00% | 0.02% | +0.05, -0.02, +0.04, -0.08 |
+| compiler | v9 | 6.16% | 5.30% | -0.05% | +2.29, +0.25, -0.12, +0.09 |
+| compiler | v10 | -3.76% | -3.49% | -0.78% | -1.27, -0.43, -0.75, +0.86 |
+
+Typed compiler wall/user medians improve 3.76%/3.49%, with retired instructions
+down 0.78%; three of four wall pairs improve. Typed trees improve 1.19% in wall
+time with instructions down 0.46%, while typed arrays have unchanged wall/user
+medians. Ranges overlap and paired directions are not uniform, so these results
+do not establish a universal speedup or a statistical significance claim.
+
+Ordinary-v9 compiler wall/user medians worsen 6.16%/5.30% in this matrix, with
+three of four wall pairs slower despite near-unchanged instructions. Tree/array
+v9 wall medians worsen 2.31%/0.73%; paired directions are mixed. Those concerns
+are retained. A separate focused compiler follow-up below tests repeatability,
+without replacing or pooling this series.
+
+The proposed disposition is to retain the reviewed index reuse on the development
+branch, supported by the typed instruction/time reductions, while withholding
+performance acceptance and default-v10 promotion. The delivery maintainer owns
+ordinary-v9 follow-up at the final comparable workload acceptance, including all
+earlier timing concerns. The next product investigation will audit residual
+typed value-validation and metadata work, using the updated profile below.
+Canonical bootstrap/full acceptance remains pending. Language syntax, emitted
+bytecode and public APIs are unchanged; there is no website or release impact.
+
+### Focused ordinary-v9 compiler follow-up
+
+The initial compiler median concern justified this separate, predeclared series:
+six adjacent pairs, three in each order, after two separately retained warm-ups.
+All 12 measured observations and both warm-ups remain recorded. Binaries, compiler
+artifact and sources are the same pinned inputs as above. The series ran serially
+after the diagnostic profile, with no concurrent project builds/tests/benchmarks.
+All emitted compiler bytes passed the runner's equality assertion. No observations
+are pooled with the original matrix or excluded after seeing their result.
+Six-observation medians average the third and fourth values.
+
+| VM | Wall median (range), s | User median, s | RSS median, MiB | Instructions median |
+| --- | --- | --- | --- | --- |
+| before9 | 18.870 (18.63–18.98) | 18.630 | 526.11 | 446282415115.5 |
+| after9 | 18.820 (18.62–19.11) | 18.625 | 525.72 | 445821817795.5 |
+
+The ratio of wall medians improves 0.26%, user medians improve 0.03%, and
+instruction medians improve 0.10%. Wall paired deltas are +0.14, +0.08, -0.11,
++0.07, 0.00 and -0.20 seconds: three slower, two faster and one tied. User deltas
+are +0.09, +0.11, -0.09, +0.10, +0.02 and -0.19 seconds. Ranges overlap and
+RSS medians remain close. The earlier 6.16% median slowdown did not repeat here;
+this does not identify its cause, prove no regression, or close ordinary-v9
+acceptance. Warm-up treatment differs from the first matrix and is explicit.
+
+Exact follow-up runner SHA-256:
+`00f108e22550364254af26932a37e4e25c578a4f438d2bb69ecc3e4cf3cbea47`.
+Local raw logs/report remain in /tmp/panack-index-v9-compiler.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-index-v9-compiler';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/call-sharing-vm'),after=path.resolve('build/performance-remediation/direct-call-index-vm');
+assert.equal(hash(before),'94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80');
+assert.equal(hash(after),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=0;round<=6;round++)for(const workload of ['compiler'])for(const variant of (round%2===0?['before9','after9']:['after9','before9'])){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,warmup:round===0,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+```jsonl
+{"id":"0-before9-compiler","warmup":true,"round":0,"variant":"before9","workload":"compiler","wall":18.87,"user":18.64,"sys":0.12,"rss":554139648,"instructions":446152973718,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"0-after9-compiler","warmup":true,"round":0,"variant":"after9","workload":"compiler","wall":18.99,"user":18.82,"sys":0.12,"rss":550944768,"instructions":446109799057,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-after9-compiler","warmup":false,"round":1,"variant":"after9","workload":"compiler","wall":19.11,"user":18.87,"sys":0.17,"rss":553238528,"instructions":445827337598,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before9-compiler","warmup":false,"round":1,"variant":"before9","workload":"compiler","wall":18.97,"user":18.78,"sys":0.11,"rss":549158912,"instructions":446309317252,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-before9-compiler","warmup":false,"round":2,"variant":"before9","workload":"compiler","wall":18.98,"user":18.77,"sys":0.13,"rss":548880384,"instructions":446225452623,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-after9-compiler","warmup":false,"round":2,"variant":"after9","workload":"compiler","wall":19.06,"user":18.88,"sys":0.14,"rss":558284800,"instructions":445935917885,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-after9-compiler","warmup":false,"round":3,"variant":"after9","workload":"compiler","wall":18.81,"user":18.58,"sys":0.15,"rss":553680896,"instructions":445946381033,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before9-compiler","warmup":false,"round":3,"variant":"before9","workload":"compiler","wall":18.92,"user":18.67,"sys":0.16,"rss":555188224,"instructions":446575687364,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-before9-compiler","warmup":false,"round":4,"variant":"before9","workload":"compiler","wall":18.76,"user":18.57,"sys":0.13,"rss":548995072,"instructions":446255512979,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-after9-compiler","warmup":false,"round":4,"variant":"after9","workload":"compiler","wall":18.83,"user":18.67,"sys":0.14,"rss":548782080,"instructions":445798290695,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"5-after9-compiler","warmup":false,"round":5,"variant":"after9","workload":"compiler","wall":18.63,"user":18.42,"sys":0.13,"rss":548814848,"instructions":445791349591,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"5-before9-compiler","warmup":false,"round":5,"variant":"before9","workload":"compiler","wall":18.63,"user":18.4,"sys":0.14,"rss":554926080,"instructions":446540551694,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"6-before9-compiler","warmup":false,"round":6,"variant":"before9","workload":"compiler","wall":18.82,"user":18.59,"sys":0.14,"rss":554172416,"instructions":446128115483,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"6-after9-compiler","warmup":false,"round":6,"variant":"after9","workload":"compiler","wall":18.62,"user":18.4,"sys":0.14,"rss":549273600,"instructions":445816297993,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+```
+
+### Updated typed compiler diagnostic
+
+A separate execution after the 48-run matrix and before the v9 follow-up sampled
+the pinned candidate every 10 ms, starting three seconds after launch and
+requesting 30 seconds. It completed normally, with emitted compiler bytes equal
+to the validated candidate. The sampler exited successfully. This partial-run
+profile is diagnostic only; it is not a before/after timing comparison.
+
+There are 1,665 sampled main-thread stacks. Collapsed top-of-stack counts include
+381 in vm_execution_advance, 155 in release, 109 in value_equal, 37 in
+vm_schema_resolve, 33 in new_handle and 26 in structural_check. These do not
+quantify a speedup or establish which costs are specific to typed execution.
+Dispatch, equality/allocation and schema validation remain useful investigation
+areas. The next code audit should identify redundant work there before proposing
+a new optimisation, preserving exact value semantics and resource checks.
+
+Raw profile: /tmp/panack-direct-index-profile/sample.txt, SHA-256
+`e29bfcb320ccc84d64d433ebbe00f51afb708b4561988b740f36d7cc3491339b`.
+Provenance is retained alongside it. Exact diagnostic runner:
+
+```javascript
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{spawn}=require('child_process');
+const root=process.cwd(),out='/tmp/panack-direct-index-profile';fs.mkdirSync(out);
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const vm=root+'/build/performance-remediation/direct-call-index-vm',artifact=root+'/build/probes/production-typed-compiler.bc';
+assert.equal(hash(vm),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');assert.equal(hash(artifact),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];Object.assign(env,{PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root});
+const child=spawn(vm,['run',artifact,'compile','src/compiler/main.panack','-o',out+'/profile.bc'],{env,stdio:['ignore','pipe','pipe']});let stdout='',stderr='',samplerDone;
+child.stdout.on('data',d=>stdout+=d);child.stderr.on('data',d=>stderr+=d);
+const timer=setTimeout(()=>{const sampler=spawn('/usr/bin/sample',[String(child.pid),'30','10','-file',out+'/sample.txt'],{stdio:['ignore','pipe','pipe']});let log='';sampler.stdout.on('data',d=>log+=d);sampler.stderr.on('data',d=>log+=d);samplerDone=new Promise(resolve=>sampler.on('close',code=>{fs.writeFileSync(out+'/sampler.log',log);resolve(code);}));},3000);
+child.on('close',async code=>{clearTimeout(timer);assert.equal(code,0,stderr);assert.equal(stdout,`wrote ${out}/profile.bc\n`);assert(fs.readFileSync(out+'/profile.bc').equals(fs.readFileSync(root+'/build/compiler/candidate.bc')));assert(samplerDone);const sampleExit=await samplerDone;fs.writeFileSync(out+'/provenance.json',JSON.stringify({vmSha256:hash(vm),artifactSha256:hash(artifact),outputSha256:hash(out+'/profile.bc'),sampleExit},null,2));fs.unlinkSync(out+'/profile.bc');console.log('Profile complete; compiler output identical; sample exit '+sampleExit);});
+```
+
+### Exact runner and complete observations
+
+Run from the core checkout with the pinned binaries and saved artifacts available;
+the output directory must not exist. Local raw time logs and report.json remain
+in /tmp/panack-direct-call-index-pairs. Exact runner SHA-256:
+`b465f84becb6aca026a64ebd98ef2fb78e860fa3d5f78c0080f43b9c1c31164b`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const out='/tmp/panack-direct-call-index-pairs';fs.mkdirSync(out);const root=process.cwd();
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const before=path.resolve('build/performance-remediation/call-sharing-vm'),after=path.resolve('build/performance-remediation/direct-call-index-vm');
+assert.equal(hash(before),'94b5f9fdd78072a892a98e86be3b7d060f3c6f9fe7f8fef5612ee9bb60d38a80');
+assert.equal(hash(after),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');
+const saved=JSON.parse(fs.readFileSync('/tmp/panack-saved-repeated-comparison/provenance.json'));
+const compilers={v9:path.resolve('build/compiler/candidate.bc'),v10:path.resolve('build/probes/production-typed-compiler.bc')};
+const expectedCompiler=fs.readFileSync(compilers.v9);
+assert.equal(hash(compilers.v9),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+assert.equal(hash(compilers.v10),'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8');
+for(const f of Object.values(saved.fixtures))for(const a of Object.values(f.artifacts))assert.equal(hash(a.file),a.sha256);
+const variants={before9:[before,'v9'],after9:[after,'v9'],before10:[before,'v10'],after10:[after,'v10']};
+const report={beforeSha256:hash(before),afterSha256:hash(after),rows:[],completed:false};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];
+for(let round=1;round<=4;round++)for(const workload of ['retention','arrays','compiler'])for(const variant of (round%2?['before9','after9','before10','after10']:['after10','before10','after9','before9'])){
+ const [vm,format]=variants[variant],id=`${round}-${variant}-${workload}`,output=out+'/'+id+'.bc';
+ const artifact=workload==='compiler'?compilers[format]:saved.fixtures[workload].artifacts[format].file;
+ const args=['-l',vm,'run',artifact,...(workload==='compiler'?['compile','src/compiler/main.panack','-o',output]:[])];
+ const runEnv=workload==='compiler'?{...env,PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root}:env;
+ const r=spawnSync('/usr/bin/time',args,{env:runEnv,encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024});fs.writeFileSync(out+'/'+id+'.time',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
+ if(workload==='compiler'){assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expectedCompiler));fs.unlinkSync(output);}else assert.equal(r.stdout,saved.fixtures[workload].expected);
+ const t=r.stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/),rss=r.stderr.match(/(\d+)\s+maximum resident set size/),ins=r.stderr.match(/(\d+)\s+instructions retired/);assert(t&&rss&&ins);
+ const row={id,round,variant,workload,wall:+t[1],user:+t[2],sys:+t[3],rss:+rss[1],instructions:+ins[1],artifactSha256:hash(artifact)};report.rows.push(row);fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row));
+}
+assert.equal(hash(before),report.beforeSha256);assert.equal(hash(after),report.afterSha256);report.completed=true;fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+```
+
+```jsonl
+{"id":"1-before9-retention","round":1,"variant":"before9","workload":"retention","wall":1.72,"user":1.69,"sys":0.01,"rss":65585152,"instructions":42478751734,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-after9-retention","round":1,"variant":"after9","workload":"retention","wall":1.9,"user":1.71,"sys":0.01,"rss":65667072,"instructions":42869705153,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"1-before10-retention","round":1,"variant":"before10","workload":"retention","wall":2.03,"user":2.01,"sys":0.01,"rss":65667072,"instructions":54569171522,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"1-after10-retention","round":1,"variant":"after10","workload":"retention","wall":2.03,"user":2.02,"sys":0.01,"rss":65650688,"instructions":54440166523,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"1-before9-arrays","round":1,"variant":"before9","workload":"arrays","wall":0.71,"user":0.7,"sys":0,"rss":27115520,"instructions":19262379343,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-after9-arrays","round":1,"variant":"after9","workload":"arrays","wall":0.7,"user":0.7,"sys":0,"rss":27328512,"instructions":19278932014,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"1-before10-arrays","round":1,"variant":"before10","workload":"arrays","wall":0.82,"user":0.81,"sys":0,"rss":27295744,"instructions":23862251807,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"1-after10-arrays","round":1,"variant":"after10","workload":"arrays","wall":0.87,"user":0.86,"sys":0,"rss":30851072,"instructions":23868479503,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"1-before9-compiler","round":1,"variant":"before9","workload":"compiler","wall":18.72,"user":18.54,"sys":0.13,"rss":555188224,"instructions":446375100244,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-after9-compiler","round":1,"variant":"after9","workload":"compiler","wall":21.01,"user":20.48,"sys":0.2,"rss":549306368,"instructions":446169597618,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"1-before10-compiler","round":1,"variant":"before10","workload":"compiler","wall":23.62,"user":23.26,"sys":0.2,"rss":547012608,"instructions":517113851707,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"1-after10-compiler","round":1,"variant":"after10","workload":"compiler","wall":22.35,"user":22.12,"sys":0.14,"rss":550830080,"instructions":513007030469,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-after10-retention","round":2,"variant":"after10","workload":"retention","wall":2.05,"user":2.03,"sys":0.01,"rss":65683456,"instructions":54581963186,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"2-before10-retention","round":2,"variant":"before10","workload":"retention","wall":2.1,"user":2.08,"sys":0.01,"rss":65683456,"instructions":54566441540,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"2-after9-retention","round":2,"variant":"after9","workload":"retention","wall":1.66,"user":1.64,"sys":0.01,"rss":65617920,"instructions":42637031341,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-before9-retention","round":2,"variant":"before9","workload":"retention","wall":1.68,"user":1.66,"sys":0.01,"rss":65552384,"instructions":42462349256,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"2-after10-arrays","round":2,"variant":"after10","workload":"arrays","wall":0.86,"user":0.85,"sys":0,"rss":27148288,"instructions":23862072451,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"2-before10-arrays","round":2,"variant":"before10","workload":"arrays","wall":0.88,"user":0.87,"sys":0,"rss":33488896,"instructions":23842061688,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"2-after9-arrays","round":2,"variant":"after9","workload":"arrays","wall":0.68,"user":0.68,"sys":0,"rss":27115520,"instructions":19288954617,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-before9-arrays","round":2,"variant":"before9","workload":"arrays","wall":0.66,"user":0.65,"sys":0,"rss":27262976,"instructions":19271248899,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"2-after10-compiler","round":2,"variant":"after10","workload":"compiler","wall":22.41,"user":22.21,"sys":0.13,"rss":545292288,"instructions":512895252516,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-before10-compiler","round":2,"variant":"before10","workload":"compiler","wall":22.84,"user":22.62,"sys":0.13,"rss":549863424,"instructions":516880764968,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"2-after9-compiler","round":2,"variant":"after9","workload":"compiler","wall":18.9,"user":18.7,"sys":0.12,"rss":555991040,"instructions":445924446234,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"2-before9-compiler","round":2,"variant":"before9","workload":"compiler","wall":18.65,"user":18.48,"sys":0.14,"rss":557383680,"instructions":446315863596,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before9-retention","round":3,"variant":"before9","workload":"retention","wall":1.75,"user":1.74,"sys":0.01,"rss":65585152,"instructions":42797565311,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-after9-retention","round":3,"variant":"after9","workload":"retention","wall":1.81,"user":1.79,"sys":0.01,"rss":65634304,"instructions":42681138860,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"3-before10-retention","round":3,"variant":"before10","workload":"retention","wall":2.28,"user":2.19,"sys":0.03,"rss":65634304,"instructions":55028494799,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"3-after10-retention","round":3,"variant":"after10","workload":"retention","wall":2.09,"user":2.07,"sys":0.01,"rss":65683456,"instructions":54463429956,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"3-before9-arrays","round":3,"variant":"before9","workload":"arrays","wall":0.66,"user":0.66,"sys":0,"rss":27262976,"instructions":19274628073,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-after9-arrays","round":3,"variant":"after9","workload":"arrays","wall":0.68,"user":0.67,"sys":0,"rss":27328512,"instructions":19276622460,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"3-before10-arrays","round":3,"variant":"before10","workload":"arrays","wall":0.85,"user":0.84,"sys":0,"rss":27328512,"instructions":23861925753,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"3-after10-arrays","round":3,"variant":"after10","workload":"arrays","wall":0.89,"user":0.88,"sys":0,"rss":27181056,"instructions":23865610647,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"3-before9-compiler","round":3,"variant":"before9","workload":"compiler","wall":21.13,"user":20.48,"sys":0.26,"rss":545587200,"instructions":446699837518,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-after9-compiler","round":3,"variant":"after9","workload":"compiler","wall":21.01,"user":20.49,"sys":0.27,"rss":553779200,"instructions":446162384672,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"3-before10-compiler","round":3,"variant":"before10","workload":"compiler","wall":23.68,"user":23.28,"sys":0.21,"rss":552517632,"instructions":517047589139,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"3-after10-compiler","round":3,"variant":"after10","workload":"compiler","wall":22.93,"user":22.59,"sys":0.18,"rss":553009152,"instructions":513050223793,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-after10-retention","round":4,"variant":"after10","workload":"retention","wall":2.13,"user":2.11,"sys":0.01,"rss":65683456,"instructions":54776469838,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"4-before10-retention","round":4,"variant":"before10","workload":"retention","wall":2.09,"user":2.06,"sys":0.01,"rss":65617920,"instructions":54982010038,"artifactSha256":"632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f"}
+{"id":"4-after9-retention","round":4,"variant":"after9","workload":"retention","wall":1.74,"user":1.72,"sys":0.01,"rss":65634304,"instructions":42683752366,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-before9-retention","round":4,"variant":"before9","workload":"retention","wall":1.77,"user":1.74,"sys":0.01,"rss":65617920,"instructions":42873557553,"artifactSha256":"78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797"}
+{"id":"4-after10-arrays","round":4,"variant":"after10","workload":"arrays","wall":0.82,"user":0.81,"sys":0,"rss":29917184,"instructions":23868570206,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"4-before10-arrays","round":4,"variant":"before10","workload":"arrays","wall":0.9,"user":0.88,"sys":0.01,"rss":33128448,"instructions":23879601943,"artifactSha256":"e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38"}
+{"id":"4-after9-arrays","round":4,"variant":"after9","workload":"arrays","wall":0.74,"user":0.71,"sys":0.01,"rss":33619968,"instructions":19306998934,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-before9-arrays","round":4,"variant":"before9","workload":"arrays","wall":0.83,"user":0.77,"sys":0.02,"rss":34242560,"instructions":19309701726,"artifactSha256":"dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad"}
+{"id":"4-after10-compiler","round":4,"variant":"after10","workload":"compiler","wall":24.35,"user":23.78,"sys":0.21,"rss":555171840,"instructions":513164954562,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-before10-compiler","round":4,"variant":"before10","workload":"compiler","wall":23.49,"user":23.16,"sys":0.19,"rss":551043072,"instructions":517373155289,"artifactSha256":"fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8"}
+{"id":"4-after9-compiler","round":4,"variant":"after9","workload":"compiler","wall":20.01,"user":19.64,"sys":0.22,"rss":553943040,"instructions":446064621478,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+{"id":"4-before9-compiler","round":4,"variant":"before9","workload":"compiler","wall":19.92,"user":19.56,"sys":0.21,"rss":559939584,"instructions":446310501124,"artifactSha256":"dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8"}
+```
+
 ## GI#789 typed function lookup, 10 December 2026
 
 The rejected experiment used the verified function-name order to locate a

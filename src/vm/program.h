@@ -23,7 +23,9 @@ typedef struct {
     uint32_t target;
     char *name, *name2;
     size_t count;
-    /* CALL target caches a verified native-result schema, never serialized. */
+    /* CALL target caches a verified native-result schema for builtins. Typed
+     * user CALL/AWAIT_CALL/TYPED_CALL/TYPED_AWAIT_CALL cache a function index.
+     * Neither cache is serialized; user indices require resolved_calls. */
     /* TYPED_NATIVE_AWAIT uses target for its result schema expression. */
     /* TYPED_CONVERT uses target/count for source/target schema expressions. */
     /* TYPED_VARIANT: target schema, arity variant, count payloads.

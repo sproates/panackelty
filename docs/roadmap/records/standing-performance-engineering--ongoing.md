@@ -118,8 +118,20 @@ compiler median time worsens 6.12%, with no demonstrated tree/array benefit.
 The runtime returns to its preceding baseline; useful entry regression tests stay.
 Partial-layout v9 array/compiler medians improve 1.43%/1.05%, so the preceding
 slowdown does not repeat there, but causal attribution and final v9 acceptance
-remain open. Next is avoiding repeated direct-call resolution with a validated
-index. Performance acceptance, final full checks and promotion remain held.
+remain open. This led to the direct-call index work below.
+
+The [verified direct-call index checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-verified-direct-call-indices-10-december-2026)
+reuses the existing instruction field after verification, with bounds and exact
+pointer checks before callee access. External entry and owner/value checks remain.
+Reviewed cache/re-verification regressions and full native, sanitizer, fault and
+typed execution checks pass. In 48 paired observations, typed compiler median
+time improves 3.76% with instructions down 0.78%; typed trees improve 1.19%,
+and typed arrays are unchanged. V9 compiler median time worsens 6.16% in that
+matrix; a separate six-pair follow-up plus two warm-ups gives effectively
+unchanged time (-0.26%), so the slowdown does not repeat there. Both series
+remain visible and ordinary-v9 acceptance is still open. Retain the candidate
+on the development branch and audit residual typed value-validation/metadata
+work next. Performance acceptance, final full checks and promotion remain held.
 
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains

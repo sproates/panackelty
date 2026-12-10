@@ -557,3 +557,14 @@ indirect and asynchronous dependencies do not become local effects. Temporary
 storage is proportional to functions and direct calls and is freed on success
 or allocation failure. Public verification flags remain disabled until all
 checks succeed.
+
+Verified typed direct calls retain their function-table index in the instruction's
+existing target field, alongside the resolved function pointer. The four user-call
+opcodes do not serialize that field; builtin result-schema caching remains
+separate. Verification refreshes the index and publishes resolved_calls only
+after all checks succeed. Dispatch checks the index bounds and exact pointer
+identity before reading the callee signature or effects, then passes the index
+to typed frame admission. The frame still checks its owner, contract, arguments
+and result. General external entry retains pointer-membership scanning, and
+unresolved direct calls retain the existing lookup path. No instruction field,
+allocation or bytecode version is added.

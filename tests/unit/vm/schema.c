@@ -1411,6 +1411,153 @@ static void schema_function_lookup(void)
     vm_schema_budget_release(budget);
 }
 
+static void schema_direct_call_indices(void)
+{
+    for (size_t mode = 0; mode < 4; mode++) {
+        bool generic = (mode & 1) != 0, async = (mode & 2) != 0;
+        uint32_t binders[] = {generic ? 1 : 0, 0, generic ? 1 : 0}, parameter = 1;
+        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_UNIT, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_CORE, SCHEMA_BOOL, VM_SCHEMA_CLOSED, 0, 0}};
+        VMSchemaInput input = {
+            .types = types, .type_count = 2, .binders = binders, .binder_count = 3};
+        VMSchemaEffect effect = async ? SCHEMA_ASYNC : SCHEMA_PURE;
+        VMSchemaFunction contracts[] = {
+            {0, 0, 0, 1, 0, effect}, {1, 1, 0, 0, 0, effect}, {2, 2, 0, 1, 0, effect}};
+        VMSchemaFunctions signatures = {contracts, 3, &parameter, 1};
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+        assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner =
+            vm_schema_owner_create_with_functions(budget, &input, &signatures, &status);
+        assert(owner && status == SCHEMA_OK);
+        Instruction body[] = {{.op = OP_CALL, .name = "$unit"}, {.op = OP_RETURN}};
+        uint32_t argument_type = 1;
+        Instruction main_code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}},
+                                   {.op = generic ? (async ? OP_TYPED_AWAIT_CALL : OP_TYPED_CALL)
+                                                  : (async ? OP_AWAIT_CALL : OP_CALL),
+                                    .arity = 1,
+                                    .count = generic ? 1 : 0,
+                                    .type_arguments = generic ? &argument_type : NULL},
+                                   {.op = OP_RETURN}};
+        char *parameters[] = {"value"};
+        Function functions[] = {
+            {.name = "alpha",
+             .pure = !async,
+             .is_async = async,
+             .params = parameters,
+             .param_count = 1,
+             .ins = body,
+             .ins_count = 2},
+            {.name = "main", .pure = !async, .is_async = async, .ins = main_code, .ins_count = 3},
+            {.name = "zulu",
+             .pure = !async,
+             .is_async = async,
+             .params = parameters,
+             .param_count = 1,
+             .ins = body,
+             .ins_count = 2}};
+        Program program = {
+            .functions = functions, .count = 3, .schema_owner = owner, .typed_version = 10};
+        const char *error = NULL;
+        size_t baseline = vm_schema_budget_used(budget);
+        for (size_t target = 0; target < 3; target += 2) {
+            main_code[1].name = functions[target].name;
+            main_code[1].target = UINT32_MAX;
+            assert(verify(&program, &error) && program.resolved_calls && program.verified_typed);
+            assert(main_code[1].target == target &&
+                   main_code[1].resolved_function == &functions[target]);
+            VM vm = {.program = &program};
+            Value *result = execute(&vm, &functions[1], NULL);
+            assert(result && !vm.error && result->kind == V_UNIT);
+            release(result);
+            for (size_t bad = 0; bad < 6; bad++) {
+                Function foreign = functions[target];
+                main_code[1].target = bad == 0   ? 3
+                                      : bad == 1 ? UINT32_MAX
+                                      : bad == 2 ? (uint32_t)(2 - target)
+                                                 : (uint32_t)target;
+                main_code[1].resolved_function = bad == 3   ? &foreign
+                                                 : bad == 4 ? NULL
+                                                 : bad == 5 ? functions + 3
+                                                            : &functions[target];
+                vm.error = NULL;
+                assert(!execute(&vm, &functions[1], NULL));
+                assert(!strcmp(vm.error, "VM trap: invalid typed call environment") &&
+                       !vm.execution);
+                assert(vm_schema_budget_used(budget) == baseline);
+            }
+            /* Unpublished caches must be ignored even when their stored pair is stale. */
+            program.resolved_calls = false;
+            main_code[1].target = UINT32_MAX;
+            vm.error = NULL;
+            result = execute(&vm, &functions[1], NULL);
+            assert(result && !vm.error && result->kind == V_UNIT);
+            release(result);
+            assert(verify(&program, &error));
+            main_code[0].constant.tag = 5;
+            vm.error = NULL;
+            assert(!execute(&vm, &functions[1], NULL));
+            assert(!strcmp(vm.error, "VM trap: typed argument mismatch"));
+            main_code[0].constant.tag = 4;
+            main_code[1].name = "missing";
+            assert(!verify(&program, &error) && !program.resolved_calls && !program.verified_typed);
+            assert(vm_schema_budget_used(budget) == baseline);
+        }
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+    }
+}
+
+static void schema_direct_call_native_target(void)
+{
+    uint32_t binders[] = {1, 0, 0}, argument = 0, parameter = 0, payload = 1;
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_PATH, VM_SCHEMA_CLOSED, 0, 0},
+                            {SCHEMA_PARAMETER, 0, 0, 0, 0},
+                            {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1}};
+    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Option", 0, 0, 0};
+    VMSchemaInput input = {&record, 1, types, 3, &argument, 1, NULL, 0, binders, 3};
+    VMSchemaEnum group = {0, 0, 2};
+    VMSchemaVariant choices[] = {{"None", 0, 0}, {"Some", 0, 1}};
+    VMSchemaVariants variants = {&group, 1, choices, 2, &payload, 1};
+    VMSchemaFunction contracts[] = {{0, 1, 0, 1, 2, SCHEMA_PURE}, {1, 2, 0, 0, 2, SCHEMA_PURE}};
+    VMSchemaFunctions signatures = {contracts, 2, &parameter, 1};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner =
+        vm_schema_owner_create_full(budget, &input, &signatures, &variants, &status);
+    assert(owner && status == SCHEMA_OK);
+    Instruction body[] = {{.op = OP_TYPED_VARIANT, .target = 2}, {.op = OP_RETURN}};
+    Instruction code[] = {
+        {.op = OP_CONST, .constant = {.tag = 3, .text = "path", .text_length = 4}},
+        {.op = OP_CALL, .arity = 1},
+        {.op = OP_RETURN}};
+    char *parameters[] = {"path"};
+    Function functions[] = {{.name = "helper",
+                             .pure = true,
+                             .params = parameters,
+                             .param_count = 1,
+                             .ins = body,
+                             .ins_count = 2},
+                            {.name = "main", .pure = true, .ins = code, .ins_count = 3}};
+    Program program = {
+        .functions = functions, .count = 2, .schema_owner = owner, .typed_version = 10};
+    const char *error = NULL;
+    /* Verification regenerates the field's distinct meanings in both directions. */
+    const char *names[] = {"path_filename", "helper", "path_filename"};
+    for (size_t i = 0; i < 3; i++) {
+        code[1].name = (char *)names[i];
+        assert(verify(&program, &error) && program.resolved_calls);
+        assert(code[1].target == (i == 1 ? 0 : 2));
+        assert((code[1].resolved_function != NULL) == (i == 1));
+        assert((code[1].resolved_builtin != NULL) == (i != 1));
+    }
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void schema_captured_frame_admission(void) {
   char *names[] = {"capture", "argument"};
   Instruction instructions[] = {{.op = OP_LOAD, .name = "argument"}, {.op = OP_RETURN}};
@@ -2904,6 +3051,8 @@ void schema_contracts(void) {
   collection_schema_bytes_and_depth();
   schema_captured_frame_admission();
   schema_function_lookup();
+  schema_direct_call_indices();
+  schema_direct_call_native_target();
   schema_frame_admission();
   distinct_call_arguments_and_charge();
   call_environments();

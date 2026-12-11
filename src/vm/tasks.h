@@ -62,6 +62,8 @@ VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *callabl
  */
 bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget);
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
+/* Monotonic: each admitted slot becomes terminal at most once, bounded by capacity. */
+size_t vm_tasks_terminal_count(const VMTasks *tasks);
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId task);
 /* Borrowed task result/error, valid until session destruction. Results exist
  * only for TASK_COMPLETED. Errors are static strings. Exit status is meaningful

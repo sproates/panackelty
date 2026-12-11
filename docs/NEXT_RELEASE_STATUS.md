@@ -286,6 +286,21 @@ an invariant audit that preserves cancellation, failure and authority boundaries
 No runtime fix, additive cost allocation or transport attribution is claimed.
 The earlier 16-cell series stays intact and is not pooled with these controls.
 
+The [combined scheduling guards](../tests/VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+now skip unchanged outcome collection and settlement scans while preserving all
+pump preparation and instruction-level failure checks. All 72 fixed observations
+pass. One/two/four-handler wall medians improve 9.87%/13.84%/17.47% against the
+original runtime, with every matched worker pair faster. The serial control is
+1.43% slower, with four of six pairs slower; that remains unresolved. Worker
+instruction medians fall 11.58–26.52%, while small RSS differences have no assigned
+cause. Independent review and normal/supported sanitizer native suites pass.
+A stale expected package inventory caused the first full-check failure and has
+been corrected. The four stale typed-worker registry test expectations are also corrected and
+reviewed, with 764 focused compiler tests passing. Final canonical make check
+passes in 1,184.3s, including unit, bootstrap, functional, release-smoke and
+quick-start checks. Both guards are retained on the development branch; broader
+concurrency performance acceptance remains open.
+
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
 queue's exact payload type through generic `send` and `receive` wrappers. The

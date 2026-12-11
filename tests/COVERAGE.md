@@ -1,5 +1,29 @@
 # Specification coverage
 
+The settlement guard has regressions for repeated clean zero-budget pumps, late
+success, completion at a deadline and a lower-index failing child cancelling a
+higher-index sibling already visited by the reverse traversal. Parent settlement,
+repeated cancellation and stale completion rejection remain checked. The package
+inventory includes the internal typed-worker module; removing that expected entry
+reproduces the earlier archive-list failure. The typed worker native registry
+expectations now explicitly include both operations, exact generated ABI rows,
+metadata and internal adapter owners. All 764 native-contract compiler assertions
+pass, including the existing rejected-owner and hidden-source checks.
+
+The terminal-outcome collection guard has native regressions for JOINING versus
+settled terminal states, successful/error zero-budget delivery, normal/trap/exit
+outcomes, deadline and explicit cancellation, repeated cancellation, later
+admission and exactly-once group outcomes across stop. Existing sibling-failure
+and event-pressure checks remain enabled. Full normal and supported ASan/UBSan
+native suites pass. The combined 72-cell comparison preserves exact outputs and
+complete transfer accounting in every observation. The first full check failed
+on stale package and registry expectations, now corrected. Final combined
+make check passes, including unit, bootstrap, functional, release-smoke and
+quick-start coverage. The
+[performance record](VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+keeps the adverse serial control, small RSS differences and broader acceptance
+limits explicit.
+
 The [worker execution attribution controls](VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
 pass 25 separate fixed runs through direct, resumable, queue-free group and two
 pipeline observation modes, all with the same saved artifact and exact outputs.

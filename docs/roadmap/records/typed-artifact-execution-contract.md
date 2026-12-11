@@ -1610,6 +1610,77 @@ await admission and service polling remain in it. A matched copy-only control
 would need separate review. Keep that attribution open rather than silently
 expanding this diagnostic into another optimisation programme.
 
+#### Unchanged settlement guard
+
+The second candidate skips settlement only when no task body has finished since
+its last complete reverse traversal. The sole entry to JOINING marks the owner
+dirty. A dirty settlement pass keeps the existing algorithm and clears the flag
+only after the pass completes. Parent slots precede children, so the pass resolves
+all currently eligible joins and failure propagation, including a failure that
+cancels an already-visited sibling. Later success, failure or cancellation marks
+the owner dirty again. READY/WAITING changes and new admissions cannot enable a
+pending join by themselves.
+
+This guard does not cache pump preparation: completion delivery, deadline checks
+and network polling still run at the same clock value and with zero instruction
+budget. Instruction-level failure boundaries remain unchanged. Independent
+review and the full normal/supported sanitizer native suites pass. A fresh
+three-variant comparison measures the original runtime, collection-only guard
+and both guards, with all six variant permutations over six rotated mode rounds.
+The [72-cell comparison](../../../tests/VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+passes. Combined worker wall medians improve 9.87%/13.84%/17.47%; every matched
+worker pair improves against both original and collection-only versions. Serial
+is 1.43% slower than original, with four of six pairs slower; that adverse control
+remains unresolved. The final combined make check passes in 1,184.3s, covering
+unit, bootstrap, functional, release-smoke and quick-start checks. Both guards
+are retained on the development branch; broader performance acceptance remains
+open.
+
+#### Terminal-outcome collection candidate
+
+The invariant audit selects one guarded reduction: record the number of terminal
+tasks in the private task owner and cache the last fully collected count in its
+worker group. Task admission is append-only and terminal states never become
+runnable again. Each admitted task contributes at most once, so the count is
+bounded by the allocated task capacity rather than a wrapping generation number.
+
+Increment only when cancellation or join settlement first makes a task terminal;
+JOINING itself does not count. When the count is unchanged, collection can return
+without scanning every worker. When it changes, preserve the existing complete
+scan and save the observed count afterwards. Both collections around group stop
+remain: already-terminal outcomes keep their original reasons, while newly
+cancelled siblings become STOPPED. Deadline checks, wait polling, settlement,
+round-robin dispatch and the one-instruction failure boundary remain unchanged.
+
+This adds one machine word to each private task owner and worker group; it changes
+no Value layout, bytecode version, source API, payload quota or bootstrap seed.
+Regression checks must cover waits/resumption, JOINING, normal/trap/exit outcomes,
+explicit and deadline cancellation, repeated cancellation, zero-budget delivery,
+sibling-stop ordering and exactly-once outcome reporting. Independent review and
+normal/sanitizer checks precede measurement.
+
+The fixed comparison retains the previous native harness source and saved v9
+artifact, with serial and one/two/four cooperative handlers. Run four rotated
+workload rounds with alternating before/after pair order: 32 fresh cells. Preserve
+the old runtime inputs and binaries before rebuilding, and retain every attempt
+and exact output. Do not pool earlier series or add a parameter search. A retained
+runtime change requires canonical full validation; this plan is not evidence of
+a measured speed-up or final performance acceptance.
+
+The [32-cell comparison](../../../tests/VALIDATION_PROFILE.md#gi789-terminal-outcome-collection-11-december-2026)
+now passes all exact-output and lifecycle checks after independent review. The
+candidate is provisionally retained: two/four-handler wall medians improve
+4.67%/10.40%, with all matched pairs faster, and worker instruction counts fall
+5.40–16.79%. One-handler wall results remain mixed; the serial median rises 0.87%
+with mixed pairs and effectively flat instructions. Peak RSS medians rise by
+24 KiB serial and 72/72/56 KiB for one/two/four handlers; their cause is not
+established. Normal and supported sanitizer native suites pass. The first full
+check failed on a stale package inventory and four stale registry expectations.
+The combined candidate
+above supersedes this intermediate retention decision; broader worker performance
+acceptance remains open.
+No website change is needed because published source behaviour is unchanged.
+
 #### 1. Extend and pin the comparison suite
 
 Retain the measured `77ab7a82` candidate and the historical VM

@@ -25,6 +25,23 @@ independently of worker completion. Composite queue transport and sink
 acknowledgement remain separate work. No component exposes a source task API or
 a completed crawler.
 
+Task owners count settled terminal tasks. Slots are append-only and terminal
+states are permanent, so this count cannot exceed the admitted capacity. Worker
+groups remember the count from their last complete outcome scan and skip that
+scan when it is unchanged. A changed count still triggers the full scan, including
+both collections around group stop. This adds one machine word to each private
+owner/group structure without changing Value layouts, dispatch order, deadline
+polling or the instruction-level sibling-failure boundary.
+
+Task settlement also records whether a task body has finished since its last
+complete reverse traversal. Only that transition can enable a join or introduce
+a failure to propagate. A clean settlement pass therefore returns immediately;
+a dirty pass retains the full traversal and clears the flag afterwards. Parents
+precede children, so the reverse traversal resolves eligible joins and failure
+propagation before clearing the flag, including cancellation of already-visited
+siblings. Completion delivery, deadlines and network readiness still run on every
+pump, including zero-budget pumps at an unchanged clock value.
+
 The [website repository](https://github.com/sproates/panackelty-website) owns website source, previews, release promotion
 and publication independently of native validation.
 

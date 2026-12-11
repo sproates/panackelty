@@ -12,7 +12,7 @@ struct VMWorkerGroup {
     VMTasks *tasks;
     Program *program;
     Worker *workers;
-    size_t count, capacity;
+    size_t count, capacity, collected_terminal_count;
     bool started, stopping, failed;
 };
 
@@ -151,6 +151,10 @@ bool vm_worker_group_expect_completion(VMWorkerGroup *group, VMTaskId task)
  * simultaneous failures and successful completions rather than relabelling them. */
 static void collect(VMWorkerGroup *group)
 {
+    size_t terminal_count = vm_tasks_terminal_count(group->tasks);
+    if (terminal_count == group->collected_terminal_count) {
+        return;
+    }
     for (size_t i = 0; i < group->count; i++) {
         Worker *worker = &group->workers[i];
         VMTaskStatus status = vm_tasks_status(group->tasks, worker->task);
@@ -170,6 +174,7 @@ static void collect(VMWorkerGroup *group)
             group->failed = true;
         }
     }
+    group->collected_terminal_count = terminal_count;
 }
 
 void vm_worker_group_stop(VMWorkerGroup *group)

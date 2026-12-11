@@ -6,6 +6,462 @@
 
 # Validation profiling baseline
 
+## GI#789 combined scheduling guards, 11 December 2026
+
+**Both guards reduce repeated worker bookkeeping.** In this fresh 72-cell comparison, one/two/four-handler native wall medians improve 9.87%/13.84%/17.47% against the original runtime. All six matched worker pairs improve for each mode, both against the original and against the collection-only candidate. The serial control is 1.43% slower by median, with overlapping ranges and two faster/four slower pairs. It does not establish ordinary-program parity. Both guards are retained on the development branch; overall concurrency performance acceptance stays open.
+
+### Change and correctness
+
+The [collection-only guard](#gi789-terminal-outcome-collection-11-december-2026) skips an outcome scan when the bounded terminal-task count has not changed. The second guard marks settlement dirty at the sole transition to JOINING. A clean call returns immediately; a dirty call performs the unchanged reverse traversal and clears the flag afterwards. Parent slots precede children, so that pass resolves all currently eligible joins and failure propagation, including a lower-index failing child cancelling an already-visited higher-index sibling. Later completion, failure or cancellation marks settlement dirty again.
+
+Completion delivery, deadline checks and network polling still run on every pump, including zero-budget calls at unchanged time. Runnable scanning, instruction-level sibling-failure checks, authority, payload limits, Value/Task layouts, bytecode version and compiler seed are unchanged. The guards add one terminal-count word to the private task owner and one cached-count word to the worker group, plus a settlement flag. Only tasks.o changes from collection-only; only tasks.o and worker_group.o change from the original 42-object runtime.
+
+Independent high-reasoning review cleared the combined implementation and regression tests. The normal native module suite passes in 6.790s; supported ASan/UBSan native tests pass with empty stderr. Regressions cover late success after clean pumps, parent settlement, the already-visited sibling case, deadline/completion ordering, repeated cancellation, stale completion rejection, terminal counts and exactly-once group outcomes. All four untimed fixture preflights pass, including held-lease cancellation/abort/drain.
+
+The first candidate's canonical check failed after 394.1s with a stale installation inventory and four stale typed-worker registry expectations. The inventory omitted stdlib/internal/worker/typed.panack. That source was already packaged by the unchanged install rule. A one-line expectation correction passes focused installed/archive inventories; removing the entry reproduces the exact original mismatch at character 7337, line 189. Existing local metadata files were preserved. Bootstrap byte-identity checks passed in that failed run, but later phases were not reached. The final canonical make check passes in 1184.3 seconds, covering unit, bootstrap, functional and quick-start phases.
+
+The first combined full check failed after 396.8s on those same four registry expectations, missed during initial triage; packaging and bootstrap passed. Its full log and report are preserved as full-check-attempt1.log/json.
+
+The registry expectation correction retains literal count, complete ABI and owner-list checks, adds explicit metadata assertions for the two typed operations, and preserves all rejection tests. The focused compiler suite passes 764 tests with zero failures; independent review cleared the exact correction before the final full rerun.
+
+### Frozen comparison and limits
+
+The exact [cooperative byte pipeline](#gi789-cooperative-byte-pipeline-assessment-11-december-2026) is unchanged: 256 approximately 4 KiB UTF-8 records, persistent native-owned queues and handlers, the same saved v9 artifact and native harness source. Every worker observation checks 1,024 transfer outcomes, 512 lease releases, W+2 expected task completions, backpressure and zero final queue usage. All variants produce the same 820,480 canonical bytes, SHA-256 481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd.
+
+Six rounds use all six original/count/both permutations. Mode order rotates through serial/1/2/4; six rounds do not fully balance the four mode positions, although each variant's position and pair order are balanced within each mode. All 72 planned cells pass, without replacements, omissions or concurrent project builds/tests. All 481 collection-only input pins were preserved before edits; the new 637-pin manifest is checked before and after every observation. The analyser independently reconciles all raw outputs, metrics, ordering and lifecycle fields. Earlier series are not pooled.
+
+Native intervals include setup, execution, accounting, drain and teardown. Artifact loading, corpus generation, output checking/writing and common final release are outside those intervals. Process wall/CPU/RSS/instructions cover the whole process. Six observations per variant/mode are descriptive evidence, not statistical confidence or an owner acceptance threshold. No v10, composite transport, per-record latency or multicore claim follows from this cooperative fixture.
+
+| Mode | Original native median (range), s | Count-only median (range), s | Both median (range), s | Both/original wall change | Both/count wall change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| serial | 0.524 (0.506–0.531) | 0.520 (0.505–0.528) | 0.531 (0.515–0.574) | 1.43% | 2.13% |
+| 1 | 1.100 (1.055–1.122) | 1.056 (0.994–1.080) | 0.991 (0.934–1.001) | -9.87% | -6.13% |
+| 2 | 1.526 (1.521–1.554) | 1.449 (1.423–1.484) | 1.315 (1.273–1.328) | -13.84% | -9.27% |
+| 4 | 1.708 (1.671–1.729) | 1.531 (1.506–1.570) | 1.410 (1.385–1.436) | -17.47% | -7.93% |
+
+Worker wall ranges for both/original are separated in all three modes. Incremental both/count ranges overlap slightly for one handler and are separated for two/four handlers. Every matched worker pair still improves. Serial ranges overlap and four of six comparisons are slower against each baseline; the small series cannot assign a cause or dismiss that movement.
+
+| Mode | Both/original instructions | Both/count instructions | Both/original peak RSS change, KiB | Both/count peak RSS change, KiB |
+| --- | ---: | ---: | ---: | ---: |
+| serial | 0.01% | 0.00% | 24 | -16 |
+| 1 | -11.58% | -6.52% | -24 | -56 |
+| 2 | -17.53% | -8.42% | 0 | -8 |
+| 4 | -26.52% | -11.70% | 24 | -48 |
+
+RSS ranges overlap for both/original and both/count in each mode; the small median changes do not establish memory parity or explain the earlier collection-only RSS increases. Serial instructions change by about +0.01% against original. The first original/count serial process wall readings are 0.92/0.85s, distinct from their native intervals; all readings remain in the record. No observation is discarded or replaced.
+
+Both guards are retained after full validation: worker gains are consistent across all matched comparisons and the invariants preserve behaviour. The delivery maintainer owns the unresolved serial/time/memory limits and broader worker cost. Remaining work is selected from measured bookkeeping costs after invariant review, with the overall performance acceptance decision left to the owner. No additional candidate search or parameter tuning was performed in this series.
+
+### Raw observations
+
+| Round | Mode | Variant | Native s | Process wall s | User s | System s | Peak RSS bytes | Instructions |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | serial | original | 0.521376 | 0.92 | 0.52 | 0.00 | 9371648 | 14551066572 |
+| 1 | serial | count | 0.527453 | 0.85 | 0.53 | 0.00 | 9388032 | 14551365023 |
+| 1 | serial | both | 0.538815 | 0.54 | 0.53 | 0.00 | 9388032 | 14557380434 |
+| 1 | 1 | original | 1.105373 | 1.11 | 1.10 | 0.00 | 9519104 | 28961845080 |
+| 1 | 1 | count | 1.063363 | 1.06 | 1.05 | 0.00 | 9584640 | 27396052474 |
+| 1 | 1 | both | 0.995793 | 1.00 | 0.97 | 0.00 | 9469952 | 25615962081 |
+| 1 | 2 | original | 1.520720 | 1.52 | 1.51 | 0.00 | 9486336 | 32065976021 |
+| 1 | 2 | count | 1.423432 | 1.42 | 1.42 | 0.00 | 9469952 | 28875554211 |
+| 1 | 2 | both | 1.321268 | 1.32 | 1.31 | 0.00 | 9519104 | 26447891095 |
+| 1 | 4 | original | 1.700672 | 1.70 | 1.70 | 0.00 | 9502720 | 38272950486 |
+| 1 | 4 | count | 1.533552 | 1.53 | 1.52 | 0.00 | 9584640 | 31855263162 |
+| 1 | 4 | both | 1.435881 | 1.44 | 1.43 | 0.00 | 9584640 | 28125861672 |
+| 2 | 1 | count | 0.993884 | 0.99 | 0.99 | 0.00 | 9420800 | 27391195619 |
+| 2 | 1 | both | 0.971047 | 0.97 | 0.96 | 0.00 | 9437184 | 25608175192 |
+| 2 | 1 | original | 1.054828 | 1.05 | 1.05 | 0.00 | 9437184 | 28959424810 |
+| 2 | 2 | count | 1.448367 | 1.45 | 1.44 | 0.00 | 9551872 | 28877340045 |
+| 2 | 2 | both | 1.272973 | 1.27 | 1.27 | 0.00 | 9486336 | 26442979847 |
+| 2 | 2 | original | 1.554225 | 1.55 | 1.55 | 0.00 | 9502720 | 32069413939 |
+| 2 | 4 | count | 1.570449 | 1.57 | 1.56 | 0.00 | 9617408 | 32087516765 |
+| 2 | 4 | both | 1.405766 | 1.41 | 1.40 | 0.00 | 9535488 | 28120207849 |
+| 2 | 4 | original | 1.682313 | 1.68 | 1.68 | 0.00 | 9469952 | 38271687995 |
+| 2 | serial | count | 0.518769 | 0.52 | 0.51 | 0.00 | 9437184 | 14790734513 |
+| 2 | serial | both | 0.573615 | 0.57 | 0.57 | 0.00 | 9355264 | 14550592286 |
+| 2 | serial | original | 0.530992 | 0.53 | 0.52 | 0.00 | 9420800 | 14550225160 |
+| 3 | 2 | both | 1.279708 | 1.28 | 1.27 | 0.00 | 9486336 | 26443429838 |
+| 3 | 2 | original | 1.550941 | 1.55 | 1.54 | 0.00 | 9502720 | 32067448795 |
+| 3 | 2 | count | 1.484218 | 1.48 | 1.48 | 0.00 | 9502720 | 28877129025 |
+| 3 | 4 | both | 1.396785 | 1.40 | 1.39 | 0.00 | 9519104 | 28122517405 |
+| 3 | 4 | original | 1.671166 | 1.67 | 1.67 | 0.00 | 9519104 | 38271047953 |
+| 3 | 4 | count | 1.505578 | 1.51 | 1.50 | 0.00 | 9584640 | 31848088746 |
+| 3 | serial | both | 0.547494 | 0.55 | 0.54 | 0.00 | 9437184 | 14557489050 |
+| 3 | serial | original | 0.518198 | 0.52 | 0.51 | 0.00 | 9289728 | 14549802600 |
+| 3 | serial | count | 0.504742 | 0.50 | 0.50 | 0.00 | 9388032 | 14550708309 |
+| 3 | 1 | both | 0.986616 | 0.99 | 0.98 | 0.00 | 9420800 | 25611483108 |
+| 3 | 1 | original | 1.122339 | 1.12 | 1.09 | 0.01 | 9469952 | 28982599856 |
+| 3 | 1 | count | 1.059417 | 1.06 | 1.05 | 0.00 | 9551872 | 27396906720 |
+| 4 | 4 | both | 1.384514 | 1.38 | 1.38 | 0.00 | 9502720 | 28119407936 |
+| 4 | 4 | count | 1.522654 | 1.52 | 1.52 | 0.00 | 9535488 | 31846442796 |
+| 4 | 4 | original | 1.715666 | 1.72 | 1.71 | 0.00 | 9551872 | 38273721716 |
+| 4 | serial | both | 0.523830 | 0.52 | 0.52 | 0.00 | 9355264 | 14549642519 |
+| 4 | serial | count | 0.521703 | 0.52 | 0.52 | 0.00 | 9388032 | 14549426802 |
+| 4 | serial | original | 0.526326 | 0.53 | 0.52 | 0.00 | 9289728 | 14549897438 |
+| 4 | 1 | both | 1.000789 | 1.00 | 0.99 | 0.00 | 9502720 | 25608273719 |
+| 4 | 1 | count | 1.052059 | 1.05 | 1.04 | 0.00 | 9502720 | 27390568042 |
+| 4 | 1 | original | 1.091886 | 1.09 | 1.08 | 0.00 | 9486336 | 28960924047 |
+| 4 | 2 | both | 1.327582 | 1.33 | 1.32 | 0.00 | 9519104 | 26448667855 |
+| 4 | 2 | count | 1.450213 | 1.45 | 1.44 | 0.00 | 9486336 | 28879001779 |
+| 4 | 2 | original | 1.523632 | 1.53 | 1.52 | 0.00 | 9453568 | 32063477024 |
+| 5 | serial | count | 0.528375 | 0.53 | 0.52 | 0.00 | 9371648 | 14553902115 |
+| 5 | serial | original | 0.526961 | 0.53 | 0.52 | 0.00 | 9371648 | 14549923572 |
+| 5 | serial | both | 0.521253 | 0.52 | 0.51 | 0.00 | 9338880 | 14552195225 |
+| 5 | 1 | count | 1.079687 | 1.08 | 1.07 | 0.00 | 9519104 | 27398709711 |
+| 5 | 1 | original | 1.117605 | 1.12 | 1.10 | 0.00 | 9469952 | 28970055476 |
+| 5 | 1 | both | 0.995523 | 1.00 | 0.99 | 0.00 | 9502720 | 25607558117 |
+| 5 | 2 | count | 1.445310 | 1.45 | 1.44 | 0.00 | 9519104 | 28878951604 |
+| 5 | 2 | original | 1.528683 | 1.53 | 1.52 | 0.00 | 9519104 | 32062932331 |
+| 5 | 2 | both | 1.308665 | 1.31 | 1.30 | 0.00 | 9437184 | 26443984401 |
+| 5 | 4 | count | 1.534600 | 1.53 | 1.53 | 0.00 | 9568256 | 31846082347 |
+| 5 | 4 | original | 1.729488 | 1.73 | 1.72 | 0.00 | 9469952 | 38273613449 |
+| 5 | 4 | both | 1.435777 | 1.44 | 1.43 | 0.00 | 9535488 | 28123264574 |
+| 6 | 1 | original | 1.093771 | 1.10 | 1.09 | 0.00 | 9502720 | 28962816968 |
+| 6 | 1 | both | 0.934300 | 0.93 | 0.93 | 0.00 | 9437184 | 25606194064 |
+| 6 | 1 | count | 1.015949 | 1.02 | 1.01 | 0.00 | 9469952 | 27390844208 |
+| 6 | 2 | original | 1.521705 | 1.52 | 1.52 | 0.00 | 9502720 | 32065955629 |
+| 6 | 2 | both | 1.324420 | 1.33 | 1.31 | 0.00 | 9535488 | 26447753150 |
+| 6 | 2 | count | 1.468720 | 1.47 | 1.46 | 0.00 | 9535488 | 28887067668 |
+| 6 | 4 | original | 1.720761 | 1.72 | 1.71 | 0.00 | 9568256 | 38273907290 |
+| 6 | 4 | both | 1.413874 | 1.41 | 1.41 | 0.00 | 9633792 | 28122252216 |
+| 6 | 4 | count | 1.529035 | 1.53 | 1.52 | 0.00 | 9601024 | 31846850349 |
+| 6 | serial | original | 0.505505 | 0.51 | 0.50 | 0.00 | 9322496 | 14548878505 |
+| 6 | serial | both | 0.515007 | 0.51 | 0.51 | 0.00 | 9404416 | 14549450331 |
+| 6 | serial | count | 0.515782 | 0.52 | 0.51 | 0.00 | 9404416 | 14549714845 |
+
+### Provenance and reproduction
+
+Evidence is retained under /tmp/panack-settlement-comparison: all baseline input copies, three binaries, unchanged harness/artifact, build flags and object hashes, normal/sanitizer logs, frozen manifest and raw result files. The earlier failed full-check log remains under /tmp/panack-terminal-collect. Machine/toolchain remain macOS 26.5 arm64, Apple clang 21.0.0 and O2. Machine-local workspace paths are not published here.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| original-harness | b2b91ab6cbff013458b8da2a8cae329674a4ad295c6697e3677640e31dad4bb6 |
+| count-harness | 5f12366ad123370ddf7956503e07f4d2d3e988bfa8c5d34cb850785472b9e9a0 |
+| both-harness | 7149d4f36f68379d004e481a9f59e26e67870b8791d0bef07aef0feb5ba2175e |
+| harness.c | a54eccb4e088401cf48ba03b419adbbdb6d9648677bd2ff8afd9e76812b77b92 |
+| pipeline.bc | 16c9e5d3b0d7bd77b0bfc77f74a0928c85aba3553f4277caf794974f7e9ab708 |
+| baseline-pins.json | 736199474db62caaaffc800de32050e4dcdd3e3c43e125ce1da5bc228278b20e |
+| candidate-build.json | 54b0b5e528d7fa75320566e13f10929d8f2841788498dee994091f8b3f7184a5 |
+| manifest.json | d73b550f61b00458bc06c33823c8598aec6d56307cfc22cb8eb65ca2122656c6 |
+| results/report.json | 78dfee226b674f40fd9d7a706422b6a4e21714ae46305d58c6d2cbf4cbeb81df |
+| results/analysis.json | 6c507df23c5ffd10376d43b163191a2f31792324b9f8fe87b01f1affb51eeae0 |
+| run.cjs | 7731fd52b2dd7f9ffaf77da5e322ddbeba117dd795f241e80c58dcf6f0a13c8a |
+| analyse.cjs | c760d612e692ccb2c698b0fdbe11e0e59876186ca159f7f73d31db1d128a373e |
+
+Rebuild the retained fixed harness against original, collection-only and combined runtime objects with identical flags/libraries; run preflight first. Construct a fresh manifest with records=256, variants.original/count/both, the saved artifact, expected output hash and all consumed pins. The runner accepts manifest and fresh result-directory paths; the analyser accepts report and analysis-output paths. Retain the metrics parser from the preceding pipeline record. New builds constitute a separate comparison, not replacement evidence. The unchanged harness/source fixture is archived in the linked pipeline record; exact scripts follow.
+
+<details>
+<summary>Runner</summary>
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const {metrics}=require('/tmp/panack-worker-pipeline-timings.cjs');
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const [manifestFile,destination]=process.argv.slice(2);assert(process.argv.length===4);
+const manifest=JSON.parse(fs.readFileSync(manifestFile));assert.equal(manifest.records,256);
+assert.deepEqual(Object.keys(manifest.variants),['original','count','both']);
+const out=path.resolve(destination);assert(!fs.existsSync(out));fs.mkdirSync(out,{mode:0o700});
+const modes=['serial','1','2','4'];const plan=[];
+const permutations=[['original','count','both'],['count','both','original'],['both','original','count'],['both','count','original'],['count','original','both'],['original','both','count']];
+for(let round=0;round<6;round++){const offset=round%4;for(const mode of [...modes.slice(offset),...modes.slice(0,offset)])for(const variant of permutations[round])plan.push({round:round+1,mode,variant});}
+const report={completed:false,manifest,manifestFile:path.resolve(manifestFile),manifestSha256:hash(manifestFile),runnerSha256:hash(__filename),plan,rows:[],method:'72 cells: six mode-rotated rounds with all six variant permutations. Same saved v9 artifact and native harness source. No replacement observations or pooling with older series.'};
+const save=()=>fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+const verify=()=>{assert.equal(hash(manifestFile),report.manifestSha256);assert.equal(hash(__filename),report.runnerSha256);for(const x of manifest.pins)assert.equal(hash(x.file),x.sha256,x.file);};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACK|VALIDATION_PROFILE_)/.test(k))delete env[k];
+save();try{verify();for(let i=0;i<plan.length;i++){
+ const item=plan[i],id=String(i+1).padStart(2,'0')+'-'+item.variant+'-'+item.mode,output=out+'/'+id+'.outputs';
+ const row={...item,id,completed:false,command:manifest.variants[item.variant],args:[manifest.artifact,item.mode,output]};report.rows.push(row);save();verify();
+ const run=spawnSync('/usr/bin/time',['-l',row.command,...row.args],{cwd:manifest.cwd,env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});
+ row.status=run.status;row.signal=run.signal;row.error=run.error?String(run.error):null;
+ for(const stream of ['stdout','stderr']){const file=out+'/'+id+'.'+stream;fs.writeFileSync(file,run[stream]||'');row[stream]={file,sha256:hash(file)};}save();
+ assert.ifError(run.error);assert.equal(run.status,0,run.stderr);assert.equal(run.signal,null);
+ row.result=JSON.parse(run.stdout);row.process=metrics(run.stderr);
+ assert.equal(row.result.completedRecords,256);assert.equal(row.result.outputsWritten,256);
+ assert.equal(row.result.outcomes,item.mode==='serial'?0:1024);assert.equal(row.result.tasksCompleted,item.mode==='serial'?0:Number(item.mode)+2);
+ assert.equal(row.result.queuesEmpty,true);if(item.mode==='serial')assert.equal(row.result.backpressure,0);else assert(row.result.backpressure>0);
+ assert(Number.isSafeInteger(row.result.wallNs)&&row.result.wallNs>0);row.output={file:output,sha256:hash(output)};assert.equal(row.output.sha256,manifest.expectedOutputSha256);
+ verify();row.completed=true;save();console.log(JSON.stringify({id,wallNs:row.result.wallNs,completed:true}));
+}assert.equal(report.rows.length,72);report.completed=true;save();}catch(error){report.error=error.stack;save();throw error;}
+```
+
+</details>
+
+<details>
+<summary>Analyser</summary>
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict');
+const {metrics}=require('/tmp/panack-worker-pipeline-timings.cjs');
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const [input,output]=process.argv.slice(2);assert(process.argv.length===4);
+const report=JSON.parse(fs.readFileSync(input));assert(report.completed&&report.rows.length===72);
+assert.equal(hash(report.manifestFile),report.manifestSha256);assert.deepEqual(JSON.parse(fs.readFileSync(report.manifestFile)),report.manifest);
+assert.equal(hash(__dirname+'/run.cjs'),report.runnerSha256);for(const x of report.manifest.pins)assert.equal(hash(x.file),x.sha256,x.file);
+const modes=['serial','1','2','4'],plan=[];
+const permutations=[['original','count','both'],['count','both','original'],['both','original','count'],['both','count','original'],['count','original','both'],['original','both','count']];
+for(let round=0;round<6;round++){const offset=round%4;for(const mode of [...modes.slice(offset),...modes.slice(0,offset)])for(const variant of permutations[round])plan.push({round:round+1,mode,variant});}
+assert.deepEqual(report.plan,plan);
+for(let i=0;i<72;i++){
+ const row=report.rows[i];for(const k of ['round','mode','variant'])assert.equal(row[k],plan[i][k]);
+ assert(row.completed);assert.equal(row.status,0);assert.equal(row.signal,null);assert.equal(row.error,null);
+ assert.equal(row.command,report.manifest.variants[row.variant]);assert.deepEqual(row.args,[report.manifest.artifact,row.mode,row.output.file]);
+ for(const item of [row.stdout,row.stderr,row.output])assert.equal(hash(item.file),item.sha256,item.file);
+ assert.deepEqual(JSON.parse(fs.readFileSync(row.stdout.file)),row.result);assert.deepEqual(metrics(fs.readFileSync(row.stderr.file,'utf8')),row.process);
+ assert.equal(row.output.sha256,report.manifest.expectedOutputSha256);assert.equal(row.result.completedRecords,256);assert.equal(row.result.outputsWritten,256);
+ assert.equal(row.result.outcomes,row.mode==='serial'?0:1024);assert.equal(row.result.tasksCompleted,row.mode==='serial'?0:Number(row.mode)+2);
+ assert.equal(row.result.queuesEmpty,true);assert(Number.isSafeInteger(row.result.wallNs)&&row.result.wallNs>0);
+ if(row.mode==='serial')assert.equal(row.result.backpressure,0);else assert(row.result.backpressure>0);
+}
+const median=v=>{const a=[...v].sort((x,y)=>x-y);assert.equal(a.length,6);return(a[2]+a[3])/2;};
+const stats=v=>({median:median(v),min:Math.min(...v),max:Math.max(...v)});
+const summary=[];
+for(const mode of modes)for(const variant of ['original','count','both']){
+ const rows=report.rows.filter(x=>x.mode===mode&&x.variant===variant);assert.equal(rows.length,6);
+ summary.push({mode,variant,nativeSeconds:stats(rows.map(x=>x.result.wallNs/1e9)),processWallSeconds:stats(rows.map(x=>x.process.wallSeconds)),cpuSeconds:stats(rows.map(x=>x.process.userSeconds+x.process.systemSeconds)),rssMiB:stats(rows.map(x=>x.process.peakRssBytes/1048576)),instructions:stats(rows.map(x=>x.process.instructions))});
+}
+const comparisons=modes.flatMap(mode=>['original','count'].map(base=>{
+ const a=summary.find(x=>x.mode===mode&&x.variant===base),b=summary.find(x=>x.mode===mode&&x.variant==='both');
+ return{mode,base,medianWallChangePercent:(b.nativeSeconds.median/a.nativeSeconds.median-1)*100,medianInstructionChangePercent:(b.instructions.median/a.instructions.median-1)*100,medianRssChangeMiB:b.rssMiB.median-a.rssMiB.median,
+ pairs:[1,2,3,4,5,6].map(round=>{const a=report.rows.find(x=>x.mode===mode&&x.variant===base&&x.round===round),b=report.rows.find(x=>x.mode===mode&&x.variant==='both'&&x.round===round);return{round,wallChangePercent:(b.result.wallNs/a.result.wallNs-1)*100,wallDifferenceSeconds:(b.result.wallNs-a.result.wallNs)/1e9};})};
+}));
+const analysis={reportSha256:hash(input),summary,comparisons,limits:['Six matched observations per mode are descriptive, not a performance acceptance threshold.','Same cooperative byte pipeline; no multicore, v10 or composite transport claim.','Serial is a current ordinary-execution control, not an assertion about all compiler workloads.']};
+fs.writeFileSync(output,JSON.stringify(analysis,null,2)+'\n');console.log(JSON.stringify(analysis,null,2));
+```
+
+</details>
+
+<details>
+<summary>Reconstruct the collection-only runtime</summary>
+
+Use a separate checkout of 8f87cdfe1b336b8ce1680df1cff40f4132f7b67a for the original runtime. For collection-only, save the exact patch below as count-only.patch and use git apply --unidiff-zero count-only.patch on that same revision before building. The combined runtime is the product source accompanying this record. Rebuild all variants with identical O2 flags and the fixed harness/artifact. Applying this patch to clean baseline files was checked against the preserved source hashes; these are source reconstruction instructions, not permission to replace the original observations.
+
+| Collection-only source | SHA-256 |
+| --- | --- |
+| src/vm/tasks.c | d0b284f91539e99dda528eb152fe80a9f61abb27a40a01d69f244e8dd172559b |
+| src/vm/tasks.h | 212ee4d6b12f71907029f6021aa24516fb527b5587faac6abff2219f79f860e8 |
+| src/vm/worker_group.c | ffc8e8cd8c86efad0a2baa696d2dad7008509d02a151b0579f8a651b066edaa4 |
+
+```diff
+--- a/src/vm/tasks.c
++++ b/src/vm/tasks.c
+@@ -32 +32 @@
+-    size_t registered, released;
++    size_t registered, released, terminal_count;
+@@ -277,0 +278 @@
++            tasks->terminal_count++;
+@@ -288,0 +290 @@
++            tasks->terminal_count++;
+@@ -307,0 +310 @@
++                tasks->terminal_count++;
+@@ -459,0 +463,5 @@
++size_t vm_tasks_terminal_count(const VMTasks *tasks)
++{
++    return tasks ? tasks->terminal_count : 0;
++}
++
+--- a/src/vm/tasks.h
++++ b/src/vm/tasks.h
+@@ -64,0 +65,2 @@
++/* Monotonic: each admitted slot becomes terminal at most once, bounded by capacity. */
++size_t vm_tasks_terminal_count(const VMTasks *tasks);
+--- a/src/vm/worker_group.c
++++ b/src/vm/worker_group.c
+@@ -15 +15 @@
+-    size_t count, capacity;
++    size_t count, capacity, collected_terminal_count;
+@@ -153,0 +154,4 @@
++    size_t terminal_count = vm_tasks_terminal_count(group->tasks);
++    if (terminal_count == group->collected_terminal_count) {
++        return;
++    }
+@@ -172,0 +177 @@
++    group->collected_terminal_count = terminal_count;
+```
+
+</details>
+
+## GI#789 terminal-outcome collection, 11 December 2026
+
+**The bounded collection guard is provisionally retained.** Two/four-handler native wall medians improve 4.67%/10.40%, and every matched pair in those modes is faster. One-handler wall results remain mixed despite fewer instructions. The serial control is mixed too. All 32 fixed observations preserve exact outputs and lifecycle checks. This is a useful reduction in repeated worker bookkeeping, not resolution of the larger worker cost or final performance acceptance.
+
+### Change and invariant
+
+The private task owner counts settled terminal tasks. Cancellation and join settlement increment that count only on first entry to a terminal state; JOINING does not count. Slots are append-only and terminal statuses sticky, so the count is bounded by admitted capacity. The worker group caches the count only after its existing complete outcome scan. An unchanged count skips that scan; a changed count preserves it. Both collections around stop remain unchanged, preserving already-terminal outcomes before newly cancelled siblings are labelled STOPPED.
+
+Every zero/one-budget task pump, runnable scan, deadline/network poll, settlement and instruction-level failure check remains. Value/Task layouts, source APIs, authority checks, payload quotas, default bytecode and compiler seed are unchanged. The implementation adds one machine word to VMTasks and VMWorkerGroup. Only tasks.o and worker_group.o differ among the 42 linked runtime objects; the same native harness source, flags, crypto library and saved v9 artifact are used before and after.
+
+The source baseline is 8f87cdfe1b336b8ce1680df1cff40f4132f7b67a. All 327 inputs from the previous attribution manifest were copied and hash-verified before editing. Fresh candidate pins cover the two changed production files and header, regression tests, runtime objects, fixed harness/artifact and measurement scripts. Historical inputs are preserved even where ordinary build files have since been rebuilt.
+
+### Correctness and validation
+
+Independent review found no outstanding implementation or measurement findings. New tests cover JOINING, successful zero-budget delivery without premature terminal accounting, completed parent/child settlement, trap/exit, error delivery, deadline and explicit cancellation, repeat cancellation, later admission, unchanged collection followed by stop, and exactly-once outcomes. Existing sibling-failure, event-pressure, queue commitment, authority and lifetime assertions remain enabled.
+
+The full normal native module suite passes (6.705s), and the full native module suite also passes under address and undefined-behaviour sanitizers, with empty stderr. An initial command with ASAN_OPTIONS=detect_leaks=1 aborted before tests because that option is unsupported on this macOS host; it is retained as a failed invocation, not a test pass. The supported invocation unsets ASAN_OPTIONS and sets UBSAN_OPTIONS=halt_on_error=1. LeakSanitizer coverage is not claimed. Candidate untimed preflight passes serial and all three handler counts, exact literal-output checks, invalid UTF-8 controls and held-lease cancellation/abort/drain.
+
+The first canonical make check failed after 394.1 seconds on the archive file inventory, which omitted the already-packaged typed worker module, and four stale typed-worker registry expectations. Bootstrap byte-identity checks passed; functional and quick-start phases were not reached. The final combined batch above subsequently passes canonical full validation. The source and behaviour changes are limited to native scheduling bookkeeping; no compiler or seed update is needed. Documentation, coverage and architecture records are updated. No website change, CI run, release or default-v10 promotion is part of this checkpoint.
+
+### Fixed comparison
+
+The workload and observer are the exact [cooperative byte pipeline fixture](#gi789-cooperative-byte-pipeline-assessment-11-december-2026): 256 records, approximately 4 KiB each, a shared UTF-8 normalisation function, native-owned queues and persistent handlers. Both executables return the same 820,480-byte canonical output, SHA-256 481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd. Each worker cell checks 1,024 transfer outcomes, 512 lease releases, W+2 expected task completions, real backpressure and zero final queue usage.
+
+Four workload rotations cover serial/1/2/4 handlers. Before/after pairs are adjacent, reversing pair order in alternating rounds. All 32 planned observations pass, with no replaced, omitted or failed timing cells and no concurrent project build/test workload. The runner checks all 481 manifest pins before and after each cell; the analyser reconciles raw stdout, metrics, output hashes, ordering and lifecycle fields. Older measurement series are not pooled.
+
+Native monotonic intervals include setup, execution, accounting, drain and owner teardown, while common artifact load, corpus generation, exact output checking/writing and final common release are outside them. Whole-process CPU, RSS and instruction counts have a broader scope. Four pairs per workload are descriptive, not statistical confidence or an acceptance threshold. Queue isolation is absent from the serial control, so worker/serial ratios are not an isolated scheduler cost or multicore scaling result.
+
+| Mode | Before native median (range), s | After native median (range), s | Median wall change | Instruction change | Peak RSS change, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Serial | 0.523 (0.518–0.546) | 0.527 (0.519–0.535) | 0.87% | -0.01% | +24 |
+| 1 handler | 1.094 (1.074–1.112) | 1.075 (1.043–1.189) | -1.73% | -5.40% | +72 |
+| 2 handlers | 1.575 (1.560–1.590) | 1.501 (1.469–1.539) | -4.67% | -9.94% | +72 |
+| 4 handlers | 1.777 (1.739–1.788) | 1.592 (1.543–1.661) | -10.40% | -16.79% | +56 |
+
+All two/four-handler pairs improve and their before/after wall ranges are separated. One-handler and serial wall pairs split two faster/two slower; the serial instruction median changes by only -0.01%. Do not claim a consistent one-handler speed-up or universal ordinary-program parity. Worker instruction medians fall 5.40%, 9.94% and 16.79%, consistent with eliminating scans as worker count rises.
+
+Peak RSS medians increase by 24 KiB serial and 72/72/56 KiB for one/two/four handlers. The four-handler RSS ranges do not overlap in this small series. The added owner fields do not explain those process-level movements by themselves; their cause remains unassigned. The first baseline serial whole-process wall reading is 1.00s while its native interval is 0.545695s; both are retained with their distinct boundaries. No observation is replaced.
+
+The delivery maintainer owns the remaining time/memory concern. Proposed disposition: retain this small guarded reduction after full validation, keep the broader performance acceptance gate open, and select further work from the remaining task/group bookkeeping only after reviewing its invariants. This result does not justify skipping task-pump preparation or weakening failure/cancellation boundaries. No further candidate or parameter search was run.
+
+### All raw observations
+
+| Round | Mode | Variant | Native s | Process wall s | User s | System s | Peak RSS bytes | Instructions |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | serial | before | 0.545695 | 1.00 | 0.54 | 0.00 | 9338880 | 14552099385 |
+| 1 | serial | after | 0.523116 | 0.52 | 0.52 | 0.00 | 9388032 | 14549700184 |
+| 1 | 1 | before | 1.091220 | 1.09 | 1.09 | 0.00 | 9420800 | 28959356963 |
+| 1 | 1 | after | 1.188862 | 1.19 | 1.07 | 0.00 | 9535488 | 27395723850 |
+| 1 | 2 | before | 1.560042 | 1.56 | 1.55 | 0.00 | 9453568 | 32071798786 |
+| 1 | 2 | after | 1.486232 | 1.49 | 1.48 | 0.00 | 9535488 | 28878926046 |
+| 1 | 4 | before | 1.739147 | 1.74 | 1.73 | 0.00 | 9502720 | 38271771243 |
+| 1 | 4 | after | 1.660644 | 1.66 | 1.62 | 0.00 | 9617408 | 31863821735 |
+| 2 | 1 | after | 1.066243 | 1.07 | 1.06 | 0.00 | 9486336 | 27394005152 |
+| 2 | 1 | before | 1.112370 | 1.11 | 1.11 | 0.00 | 9437184 | 28959968420 |
+| 2 | 2 | after | 1.538752 | 1.54 | 1.50 | 0.00 | 9601024 | 28886048583 |
+| 2 | 2 | before | 1.587163 | 1.59 | 1.58 | 0.00 | 9519104 | 32067860906 |
+| 2 | 4 | after | 1.603117 | 1.61 | 1.59 | 0.00 | 9568256 | 31850706261 |
+| 2 | 4 | before | 1.787580 | 1.79 | 1.78 | 0.00 | 9551872 | 38277179404 |
+| 2 | serial | after | 0.531271 | 0.53 | 0.53 | 0.00 | 9388032 | 14549950946 |
+| 2 | serial | before | 0.523885 | 0.52 | 0.52 | 0.00 | 9355264 | 14550406867 |
+| 3 | 2 | before | 1.562815 | 1.56 | 1.56 | 0.00 | 9486336 | 32064595897 |
+| 3 | 2 | after | 1.516514 | 1.52 | 1.47 | 0.00 | 9568256 | 28882584963 |
+| 3 | 4 | before | 1.771861 | 1.77 | 1.76 | 0.00 | 9519104 | 38273866395 |
+| 3 | 4 | after | 1.581733 | 1.58 | 1.58 | 0.00 | 9568256 | 31848313029 |
+| 3 | serial | before | 0.521382 | 0.52 | 0.52 | 0.00 | 9371648 | 14553302783 |
+| 3 | serial | after | 0.518862 | 0.52 | 0.52 | 0.00 | 9404416 | 14549901388 |
+| 3 | 1 | before | 1.097109 | 1.10 | 1.09 | 0.00 | 9469952 | 28960431736 |
+| 3 | 1 | after | 1.042803 | 1.04 | 1.04 | 0.00 | 9519104 | 27391402702 |
+| 4 | 4 | after | 1.543498 | 1.54 | 1.54 | 0.00 | 9584640 | 31848236035 |
+| 4 | 4 | before | 1.782665 | 1.78 | 1.77 | 0.00 | 9519104 | 38275484469 |
+| 4 | serial | after | 0.534974 | 0.54 | 0.53 | 0.00 | 9322496 | 14549756823 |
+| 4 | serial | before | 0.518188 | 0.52 | 0.51 | 0.00 | 9371648 | 14550199497 |
+| 4 | 1 | after | 1.084193 | 1.08 | 1.07 | 0.00 | 9568256 | 27396000155 |
+| 4 | 1 | before | 1.073667 | 1.07 | 1.07 | 0.00 | 9502720 | 28960114065 |
+| 4 | 2 | after | 1.468794 | 1.47 | 1.46 | 0.00 | 9486336 | 28877841200 |
+| 4 | 2 | before | 1.590399 | 1.59 | 1.58 | 0.00 | 9469952 | 32066028400 |
+
+### Provenance and reproduction
+
+Raw comparison files are retained under /tmp/panack-terminal-collection-comparison/results. The parent directory preserves baseline inputs, both executables, the unchanged harness source/artifact, candidate build command/flags/object hashes and the 481-pin manifest. Correctness logs and the canonical full-check report are retained under /tmp/panack-terminal-collect. Machine/toolchain are the preceding macOS 26.5 arm64 / Apple clang 21.0.0 O2 configuration. The manifest's machine-local absolute workspace paths are not published here.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Baseline harness | b2b91ab6cbff013458b8da2a8cae329674a4ad295c6697e3677640e31dad4bb6 |
+| Candidate harness | 5f12366ad123370ddf7956503e07f4d2d3e988bfa8c5d34cb850785472b9e9a0 |
+| Unchanged harness source | a54eccb4e088401cf48ba03b419adbbdb6d9648677bd2ff8afd9e76812b77b92 |
+| Saved v9 fixture | 16c9e5d3b0d7bd77b0bfc77f74a0928c85aba3553f4277caf794974f7e9ab708 |
+| Baseline input map | 220c86ca312881fa181d645c43e34418c6ff21e293381f32d7528300189c4230 |
+| Candidate build report | bfa21220885345473ae3849533741625700a524c5dd83488b76ef759f12f7331 |
+| Frozen manifest | ff0b44f9e0eb04bd092030170e2d40c929155aad77aeaf4d0850474bee9aee69 |
+| Completed report | eda4639c1208b11308d46419256c6befe949bfb79bb0ffb6f650f50858e43c77 |
+| Analysis | 0c45155803bc01ccbfce54cdacdc07eaff33f93df907d0a210381407b45f1857 |
+| Runner | 86061b8200a78eba4ef18d84ced65ec37c239720032c1664421857ae46f061ab |
+| Analyser | 446a618c4bb94f7f1c2fab88b12dc88ed8c333bd6eb1d8271c3628d590a7953d |
+
+Rebuild the archived pipeline harness against the baseline and candidate runtime objects with the same O2 C11 flags and libraries, retaining both binaries. Use the same v9 artifact and run preflight before timing. Construct a fresh absolute-path manifest with records=256, variants.before/after pointing at those binaries, artifact pointing at the fixed bytecode, the expected output hash above and all consumed input pins. The runner takes manifest and fresh result-directory arguments; the analyser takes report and analysis-output paths. Preserve the imported metrics parser from the preceding pipeline runner. A new build is a separate comparison, not replacement evidence.
+
+The exact runner and analyser used for this series are archived below; the unchanged native harness and Panack fixture remain in the linked pipeline record. These are informational evidence snapshots, not new default test targets.
+
+<details>
+<summary>Runner</summary>
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const {metrics}=require('/tmp/panack-worker-pipeline-timings.cjs');
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const [manifestFile,destination]=process.argv.slice(2);assert(process.argv.length===4);
+const manifest=JSON.parse(fs.readFileSync(manifestFile));assert.equal(manifest.records,256);
+assert.deepEqual(Object.keys(manifest.variants),['before','after']);
+const out=path.resolve(destination);assert(!fs.existsSync(out));fs.mkdirSync(out,{mode:0o700});
+const modes=['serial','1','2','4'];const plan=[];
+for(let round=0;round<4;round++)for(const mode of [...modes.slice(round),...modes.slice(0,round)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,mode,variant});
+const report={completed:false,manifest,manifestFile:path.resolve(manifestFile),manifestSha256:hash(manifestFile),runnerSha256:hash(__filename),plan,rows:[],method:'32 cells: four rotated mode rounds with alternating before/after pairs. Same saved v9 artifact and native harness source. No replacement observations or pooling with older series.'};
+const save=()=>fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+const verify=()=>{assert.equal(hash(manifestFile),report.manifestSha256);assert.equal(hash(__filename),report.runnerSha256);for(const x of manifest.pins)assert.equal(hash(x.file),x.sha256,x.file);};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACK|VALIDATION_PROFILE_)/.test(k))delete env[k];
+save();try{verify();for(let i=0;i<plan.length;i++){
+ const item=plan[i],id=String(i+1).padStart(2,'0')+'-'+item.variant+'-'+item.mode,output=out+'/'+id+'.outputs';
+ const row={...item,id,completed:false,command:manifest.variants[item.variant],args:[manifest.artifact,item.mode,output]};report.rows.push(row);save();verify();
+ const run=spawnSync('/usr/bin/time',['-l',row.command,...row.args],{cwd:manifest.cwd,env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});
+ row.status=run.status;row.signal=run.signal;row.error=run.error?String(run.error):null;
+ for(const stream of ['stdout','stderr']){const file=out+'/'+id+'.'+stream;fs.writeFileSync(file,run[stream]||'');row[stream]={file,sha256:hash(file)};}save();
+ assert.ifError(run.error);assert.equal(run.status,0,run.stderr);assert.equal(run.signal,null);
+ row.result=JSON.parse(run.stdout);row.process=metrics(run.stderr);
+ assert.equal(row.result.completedRecords,256);assert.equal(row.result.outputsWritten,256);
+ assert.equal(row.result.outcomes,item.mode==='serial'?0:1024);assert.equal(row.result.tasksCompleted,item.mode==='serial'?0:Number(item.mode)+2);
+ assert.equal(row.result.queuesEmpty,true);if(item.mode==='serial')assert.equal(row.result.backpressure,0);else assert(row.result.backpressure>0);
+ assert(Number.isSafeInteger(row.result.wallNs)&&row.result.wallNs>0);row.output={file:output,sha256:hash(output)};assert.equal(row.output.sha256,manifest.expectedOutputSha256);
+ verify();row.completed=true;save();console.log(JSON.stringify({id,wallNs:row.result.wallNs,completed:true}));
+}assert.equal(report.rows.length,32);report.completed=true;save();}catch(error){report.error=error.stack;save();throw error;}
+```
+
+</details>
+
+<details>
+<summary>Analyser</summary>
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict');
+const {metrics}=require('/tmp/panack-worker-pipeline-timings.cjs');
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const [input,output]=process.argv.slice(2);assert(process.argv.length===4);
+const report=JSON.parse(fs.readFileSync(input));assert(report.completed&&report.rows.length===32);
+assert.equal(hash(report.manifestFile),report.manifestSha256);assert.deepEqual(JSON.parse(fs.readFileSync(report.manifestFile)),report.manifest);
+assert.equal(hash(__dirname+'/run.cjs'),report.runnerSha256);for(const x of report.manifest.pins)assert.equal(hash(x.file),x.sha256,x.file);
+const modes=['serial','1','2','4'],plan=[];
+for(let round=0;round<4;round++)for(const mode of [...modes.slice(round),...modes.slice(0,round)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,mode,variant});
+assert.deepEqual(report.plan,plan);
+for(let i=0;i<32;i++){
+ const row=report.rows[i];for(const k of ['round','mode','variant'])assert.equal(row[k],plan[i][k]);
+ assert(row.completed);assert.equal(row.status,0);assert.equal(row.signal,null);assert.equal(row.error,null);
+ assert.equal(row.command,report.manifest.variants[row.variant]);assert.deepEqual(row.args,[report.manifest.artifact,row.mode,row.output.file]);
+ for(const item of [row.stdout,row.stderr,row.output])assert.equal(hash(item.file),item.sha256,item.file);
+ assert.deepEqual(JSON.parse(fs.readFileSync(row.stdout.file)),row.result);assert.deepEqual(metrics(fs.readFileSync(row.stderr.file,'utf8')),row.process);
+ assert.equal(row.output.sha256,report.manifest.expectedOutputSha256);assert.equal(row.result.completedRecords,256);assert.equal(row.result.outputsWritten,256);
+ assert.equal(row.result.outcomes,row.mode==='serial'?0:1024);assert.equal(row.result.tasksCompleted,row.mode==='serial'?0:Number(row.mode)+2);
+ assert.equal(row.result.queuesEmpty,true);assert(Number.isSafeInteger(row.result.wallNs)&&row.result.wallNs>0);
+ if(row.mode==='serial')assert.equal(row.result.backpressure,0);else assert(row.result.backpressure>0);
+}
+const median=v=>{const a=[...v].sort((x,y)=>x-y);assert.equal(a.length,4);return(a[1]+a[2])/2;};
+const stats=v=>({median:median(v),min:Math.min(...v),max:Math.max(...v)});
+const summary=[];
+for(const mode of modes)for(const variant of ['before','after']){
+ const rows=report.rows.filter(x=>x.mode===mode&&x.variant===variant);assert.equal(rows.length,4);
+ summary.push({mode,variant,nativeSeconds:stats(rows.map(x=>x.result.wallNs/1e9)),processWallSeconds:stats(rows.map(x=>x.process.wallSeconds)),cpuSeconds:stats(rows.map(x=>x.process.userSeconds+x.process.systemSeconds)),rssMiB:stats(rows.map(x=>x.process.peakRssBytes/1048576)),instructions:stats(rows.map(x=>x.process.instructions))});
+}
+const comparisons=modes.map(mode=>{
+ const a=summary.find(x=>x.mode===mode&&x.variant==='before'),b=summary.find(x=>x.mode===mode&&x.variant==='after');
+ return{mode,medianWallChangePercent:(b.nativeSeconds.median/a.nativeSeconds.median-1)*100,medianInstructionChangePercent:(b.instructions.median/a.instructions.median-1)*100,medianRssChangeMiB:b.rssMiB.median-a.rssMiB.median,
+ pairs:[1,2,3,4].map(round=>{const a=report.rows.find(x=>x.mode===mode&&x.variant==='before'&&x.round===round),b=report.rows.find(x=>x.mode===mode&&x.variant==='after'&&x.round===round);return{round,wallChangePercent:(b.result.wallNs/a.result.wallNs-1)*100,wallDifferenceSeconds:(b.result.wallNs-a.result.wallNs)/1e9};})};
+});
+const analysis={reportSha256:hash(input),summary,comparisons,limits:['Four matched observations per mode are descriptive, not a performance acceptance threshold.','Same cooperative byte pipeline; no multicore, v10 or composite transport claim.','Serial is a current ordinary-execution control, not an assertion about all compiler workloads.']};
+fs.writeFileSync(output,JSON.stringify(analysis,null,2)+'\n');console.log(JSON.stringify(analysis,null,2));
+```
+
+</details>
+
 ## GI#789 worker execution attribution, 11 December 2026
 
 **The queue-free worker-group control already exhibits substantial extra work.** In this separate 25-cell series, the identical 256-record serial batch takes median 0.538s through direct execution, 0.640s through a single resumable execution and 1.089s through one worker group without endpoints. The full one-handler pipeline takes 1.103s; disabling its read-only observation takes 1.096s, with mixed pair directions. These controls select repeated task/group bookkeeping as the next bounded investigation target. They do not identify independent cost shares or isolate payload copying.

@@ -29,8 +29,8 @@ struct VMTasks {
     Completion *events;
     size_t count, capacity, event_capacity, event_head, event_count, cursor;
     uint64_t identity, now;
-    size_t registered, released;
-    bool pumping;
+    size_t registered, released, terminal_count;
+    bool pumping, settle_dirty;
     uint64_t worker_owner;
     VMWorkerAdmission worker_admission;
     void *worker_context;
@@ -265,6 +265,7 @@ static void finish_body(Task *task, VMTaskStatus outcome)
     release_request(task);
     task->outcome = outcome;
     task->status = TASK_JOINING;
+    task->owner->settle_dirty = true;
 }
 
 static void cancel_tree(VMTasks *tasks, size_t root)
@@ -275,6 +276,7 @@ static void cancel_tree(VMTasks *tasks, size_t root)
         if (!terminal(task) && descendant(tasks, task, root)) {
             finish_body(task, TASK_CANCELLED);
             task->status = TASK_CANCELLED;
+            tasks->terminal_count++;
         }
     }
 }
@@ -286,12 +288,16 @@ static void cancel_children(VMTasks *tasks, size_t parent)
         if (task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
             finish_body(task, TASK_CANCELLED);
             task->status = TASK_CANCELLED;
+            tasks->terminal_count++;
         }
     }
 }
 
 static void settle(VMTasks *tasks)
 {
+    if (!tasks->settle_dirty) {
+        return;
+    }
     /* Parent ids precede children, so one reverse traversal propagates failure
      * and joins all ancestors without recursive native calls. */
     for (size_t i = tasks->count; i-- > 0;) {
@@ -305,6 +311,7 @@ static void settle(VMTasks *tasks)
             }
             if (joined) {
                 task->status = task->outcome;
+                tasks->terminal_count++;
             }
         }
         if (terminal(task) && task->status != TASK_COMPLETED && task->parent) {
@@ -317,6 +324,7 @@ static void settle(VMTasks *tasks)
             }
         }
     }
+    tasks->settle_dirty = false;
 }
 
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId id)
@@ -455,6 +463,11 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
     }
     tasks->pumping = false;
     return true;
+}
+
+size_t vm_tasks_terminal_count(const VMTasks *tasks)
+{
+    return tasks ? tasks->terminal_count : 0;
 }
 
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId id)

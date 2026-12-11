@@ -551,6 +551,8 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("tcp_serve", 4, true, false, true, true, true),
     ExpectedMetadata("tcp_serve_stream", 5, true, false, true, true, true),
     ExpectedMetadata("tcp_server_read_chunk", 1, true, false, true, true, true),
+    ExpectedMetadata("worker_send_value_async", 2, true, false, true, true, false),
+    ExpectedMetadata("worker_receive_value_async", 1, true, false, true, true, false),
     ExpectedMetadata("$intrinsic_map", 2, true, false, false, false, false),
     ExpectedMetadata("$intrinsic_reduce", 3, true, false, false, false, false),
     ExpectedMetadata("$intrinsic_call", 3, true, false, false, false, false),
@@ -569,7 +571,7 @@ pure specialised_tests(): [testing.TestResult] {
   }
   fixed = native_contracts()
   specialised = native_specialisations()
-  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 83))
+  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 85))
   results = results.append(testing.equal_str("specialised contracts valid", validate_specialisations(fixed, specialised), ""))
   for contract in specialised {
     results = results.append(testing.expect("specialised lookup/" + contract.name,
@@ -621,6 +623,8 @@ pure specialised_tests(): [testing.TestResult] {
     "    {\"$tcp_serve\", 4, false, BUILTIN_TCP_SERVE, async_service_only},",
     "    {\"$tcp_serve_stream\", 5, false, BUILTIN_TCP_SERVE_STREAM, async_service_only},",
     "    {\"$tcp_server_read_chunk\", 1, false, BUILTIN_TCP_SERVER_READ_CHUNK, async_service_only},",
+    "    {\"worker_send_value_async\", 2, false, BUILTIN_WORKER_SEND, async_service_only},",
+    "    {\"worker_receive_value_async\", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},",
     "    {\"duration_ticks\", 1, true, BUILTIN_ORDINARY, host_type_call},",
     "    {\"instant_add\", 2, true, BUILTIN_ORDINARY, host_type_call},",
     "    {\"instant_difference\", 2, true, BUILTIN_ORDINARY, host_type_call},",
@@ -676,7 +680,7 @@ pure specialised_tests(): [testing.TestResult] {
           mut expected_output = header + "\n/* Specialised compiler-owned operations. */"
           mut row_index = 0
           for row in rows {
-            if row_index == 39 {
+            if row_index == 41 {
               expected_output = expected_output + "\n/* Fixed-signature operations. */" +
                 prefix.slice(header.len(), prefix.len()) + "\n/* Specialised compiler-owned operations. */"
             }
@@ -750,6 +754,8 @@ pure specialised_owner_validation_tests(): [testing.TestResult] {
     ["tcp_serve", "tcp.panack", "serve"],
     ["tcp_serve_stream", "tcp.panack", "serve_stream"],
     ["tcp_server_read_chunk", "tcp.panack", "read_chunk"],
+    ["worker_send_value_async", "internal/worker/typed.panack", "send"],
+    ["worker_receive_value_async", "internal/worker/typed.panack", "receive"],
     ["async_fake_read", "testing_async.panack", "read"],
     ["tcp_service", "tcp_service.panack", "serve"]
   ]

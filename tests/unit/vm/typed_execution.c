@@ -1244,6 +1244,93 @@ static void guard_metadata_limits(void)
     vm_schema_budget_release(budget); free(guards); free(nodes); free(records);
 }
 
+/* Physical snapshot memoisation must not erase either field's schema obligation. */
+static void guard_snapshot_shared_aliases(void)
+{
+    for (size_t refined_first = 0; refined_first < 2; refined_first++) {
+        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0}};
+        VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "fixture", "Small", 0, 0, 0},
+                                    {SCHEMA_STANDALONE, "", "", "fixture", "Pair", 1, 0, 2}};
+        VMSchemaField fields[] = {{refined_first ? "refined" : "plain", refined_first ? 1 : 0},
+                                  {refined_first ? "plain" : "refined", refined_first ? 0 : 1}};
+        uint32_t binders[] = {0, 0};
+        VMSchemaInput input = {records, 2, types, 3, NULL, 0, fields, 2, binders, 2};
+        VMSchemaGuard guard = {0, 0, 0, 3};
+        VMSchemaGuardNode nodes[] = {
+            {GUARD_GE, 0, 0, "1"}, {GUARD_LE, 0, 0, "10"}, {GUARD_AND, 0, 1, ""}};
+        VMSchemaGuards predicates = {&guard, 1, nodes, 3};
+        VMSchemaBudget *schema_budget = vm_schema_budget_create(SIZE_MAX);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner =
+            vm_schema_owner_create_guarded(schema_budget, &input, NULL, NULL, &predicates, &status);
+        assert(schema_budget && owner && status == SCHEMA_OK);
+        VMSchemaHandle *pair = NULL;
+        assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &pair) == SCHEMA_OK);
+        Value *seven = value_size(7), *other_seven = value_size(7), *zero = value_size(0);
+        assert(seven && other_seven && zero && seven != other_seven);
+        Value *shared_fields[] = {seven, seven}, *distinct_fields[] = {seven, other_seven};
+        Value *shared = NULL, *distinct = NULL, *copy = NULL;
+        assert(vm_schema_record_create(pair, shared_fields, 2, &shared) == SCHEMA_OK);
+        assert(vm_schema_record_create(pair, distinct_fields, 2, &distinct) == SCHEMA_OK);
+        assert(shared->as.named.values[0] == seven && shared->as.named.values[1] == seven);
+        assert(distinct->as.named.values[0] != distinct->as.named.values[1]);
+
+        /* Independent topology control: an equal but physically distinct scalar
+         * requires exactly one more Value and its numeric limb storage. */
+        VMSnapshotBudget *control = vm_snapshot_budget_create(65536, 3, 128);
+        assert(control && vm_snapshot_create(control, pair, distinct, &copy) == SNAPSHOT_OK);
+        assert(copy->as.named.values[0] != copy->as.named.values[1]);
+        size_t scalar_charge = sizeof(Value) + seven->as.integer.len * sizeof(uint32_t);
+        size_t distinct_charge = vm_snapshot_budget_used(control);
+        assert(distinct_charge > scalar_charge);
+        size_t shared_charge = distinct_charge - scalar_charge;
+        release(copy);
+        copy = NULL;
+        assert(!vm_snapshot_budget_used(control));
+        vm_snapshot_budget_release(control);
+
+        /* Two physical nodes suffice even though the scalar has two schema paths. */
+        VMSnapshotBudget *snapshots = vm_snapshot_budget_create(shared_charge * 2, 2, 128);
+        assert(snapshots && vm_snapshot_create(snapshots, pair, shared, &copy) == SNAPSHOT_OK);
+        assert(copy != shared && copy->snapshot && copy->as.named.values[0] != seven);
+        assert(copy->as.named.values[0] == copy->as.named.values[1]);
+        assert(copy->as.named.values[0]->snapshot && value_equal(shared, copy) == VALUE_EQUAL);
+        assert(vm_snapshot_budget_used(snapshots) == shared_charge);
+
+        /* Borrowed native data view: valid backing storage and nominal stamp,
+         * but invalid members deliberately bypass the checked constructor. The
+         * view owns nothing and is never released or exposed to source code. */
+        Value *invalid_fields[] = {zero, zero};
+        Value invalid = *shared;
+        invalid.as.named.values = invalid_fields;
+        assert(invalid.as.named.values[0] == invalid.as.named.values[1]);
+        size_t zero_refs = zero->refs, seven_refs = seven->refs;
+        size_t schema_charge = vm_schema_budget_used(schema_budget);
+        Value *rejected = copy;
+        assert(vm_snapshot_create(snapshots, pair, &invalid, &rejected) == SNAPSHOT_INVALID &&
+               !rejected);
+        assert(vm_snapshot_budget_used(snapshots) == shared_charge);
+        assert(vm_schema_budget_used(schema_budget) == schema_charge);
+        assert(zero->refs == zero_refs && seven->refs == seven_refs);
+        assert(shared->as.named.values[0] == seven && shared->as.named.values[1] == seven);
+        assert(invalid.as.named.values[0] == zero && invalid.as.named.values[1] == zero);
+        release(copy);
+        assert(!vm_snapshot_budget_used(snapshots));
+        vm_snapshot_budget_release(snapshots);
+        release(shared);
+        release(distinct);
+        release(seven);
+        release(other_seven);
+        release(zero);
+        vm_schema_handle_release(pair);
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(schema_budget));
+        vm_schema_budget_release(schema_budget);
+    }
+}
+
 static void guard_contracts(void)
 {
     TypedGuardFixture f; assert(typed_guard_fixture_init(&f));
@@ -1313,6 +1400,7 @@ static void guard_contracts(void)
     assert(!typed_guard_fixture_init_limit(&f, owner_charge));
     assert(f.program.schema_owner && vm_schema_budget_used(f.budget) == owner_charge); typed_guard_fixture_destroy(&f);
     guard_metadata_limits();
+    guard_snapshot_shared_aliases();
     puts("typed guards: transparent values, native/frame/State/snapshot rejection, work/quota limits and escaped metadata passed");
 }
 

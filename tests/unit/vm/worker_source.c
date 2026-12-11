@@ -481,74 +481,134 @@ static void typed_completion_rejections(void)
 static void typed_async_completions(void)
 {
     for (size_t mode = 0; mode < 5; mode++) {
-        TypedWorkerFixture f; assert(typed_worker_fixture_init(&f));
-        VM vm = {.program = &f.program}; const char *error = NULL;
-        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error); assert(group);
+        TypedWorkerFixture f;
+        assert(typed_worker_fixture_init(&f));
+        VM vm = {.program = &f.program};
+        const char *error = NULL;
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        assert(group);
         VMWorkerQueueLimits limits = {1, 1, 1, mode == 2 ? 1 : 4096};
         VMWorkerQueueSchema schema = {f.payload, 16, 128};
-        VMWorkerService *service = vm_worker_service_create_configured(&group, 1, 2, &limits, &schema, 1);
+        VMWorkerService *service =
+            vm_worker_service_create_configured(&group, 1, 2, &limits, &schema, 1);
         assert(service);
         uint8_t sends[] = {VM_SERVICE_SEND}, receives[] = {VM_SERVICE_RECEIVE};
         VMServiceInvocation sender, receiver;
         assert(vm_worker_service_prepare(service, 0, sends, 1, &sender));
         assert(vm_worker_service_prepare(service, 0, receives, 1, &receiver));
         Value *send_endpoint = vm_worker_service_endpoint_typed(service, sender, 0, f.endpoint);
-        Value *receive_endpoint = vm_worker_service_endpoint_typed(service, receiver, 0, f.endpoint);
+        Value *receive_endpoint =
+            vm_worker_service_endpoint_typed(service, receiver, 0, f.endpoint);
         Value *text = value_data(V_STR, (const uint8_t *)"typed", 5);
-        Value *data = value_sequence(V_ARRAY, &text, 1);
-        assert(send_endpoint && receive_endpoint && text && data);
+        Value *empty = value_sequence(V_ARRAY, NULL, 0);
+        Value *data = value_array_append(empty, text);
+        size_t hidden_length = 1024 * 1024;
+        uint8_t *hidden_bytes = malloc(hidden_length);
+        assert(hidden_bytes);
+        memset(hidden_bytes, 'h', hidden_length);
+        Value *hidden = value_data(V_STR, hidden_bytes, hidden_length);
+        free(hidden_bytes);
+        Value *extended = value_array_append(data, hidden);
+        assert(send_endpoint && receive_endpoint && text && empty && data && hidden && extended);
+        assert(data->as.sequence.count == 1 && extended->as.sequence.count == 2);
+        assert(data->as.sequence.storage &&
+               data->as.sequence.storage == extended->as.sequence.storage);
+        /* Keep the peer view alive: releasing it would correctly trim the
+         * hidden suffix before source admission and invalidate this control. */
+        release(empty);
+        assert(hidden->refs == 2); /* Test marker plus the hidden backing suffix. */
         Value *args[] = {send_endpoint, data};
         VMTaskId send = vm_worker_group_add(group, &f.functions[2], args, UINT64_MAX, &error);
-        VMTaskId receive = vm_worker_group_add(group, &f.functions[1], &receive_endpoint, UINT64_MAX, &error);
+        VMTaskId receive =
+            vm_worker_group_add(group, &f.functions[1], &receive_endpoint, UINT64_MAX, &error);
         assert(send.slot && receive.slot && vm_worker_service_bind(service, sender, send));
         assert(vm_worker_service_bind(service, receiver, receive));
-        assert(vm_worker_group_expect_completion(group, send) && vm_worker_group_expect_completion(group, receive));
-        release(send_endpoint); release(receive_endpoint); release(data); release(text);
-        if (mode == 1) assert(vm_worker_service_close(service, 0));
+        assert(vm_worker_group_expect_completion(group, send) &&
+               vm_worker_group_expect_completion(group, receive));
+        release(send_endpoint);
+        release(receive_endpoint);
+        release(data);
+        release(text);
+        if (mode == 1) {
+            assert(vm_worker_service_close(service, 0));
+        }
         assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
         /* Admission has already decided the transfer, with no adapter-owned
          * original retained while waiting for completion publication. */
-        VMOperationId operation; Value *endpoint, *input;
+        VMOperationId operation;
+        Value *endpoint, *input;
         assert(vm_worker_group_request(group, send, &operation, &endpoint, &input));
         assert(!input);
+        /* The pending sender frame still owns its data parameter. This borrowed
+         * pointer is valid until that await finishes; the service must retain no
+         * additional original reference. Admission does not free live locals. */
+        assert(data->refs == 1 && hidden->refs == 2);
+        assert(hidden->as.bytes.length == hidden_length);
         assert(vm_worker_service_usage(service, 0).messages == (mode == 1 || mode == 2 ? 0 : 1));
+        assert(vm_worker_service_usage(service, 0).bytes <= 4096);
         if (mode == 3 || mode == 4) {
-            if (mode == 4) vm_worker_service_source_poll(service);
+            if (mode == 4) {
+                vm_worker_service_source_poll(service);
+            }
             vm_worker_group_stop(group);
             vm_worker_service_source_poll(service);
             VMServiceOutcome cancelled;
             while (vm_worker_service_next(service, &cancelled)) {
-                if (cancelled.receive && cancelled.message.id)
+                if (cancelled.receive && cancelled.message.id) {
                     assert(vm_worker_service_release(service, 0, cancelled.message));
+                }
             }
             assert(vm_worker_service_destroy(service));
-            vm_worker_group_destroy(group); typed_worker_fixture_destroy(&f);
+            vm_worker_group_destroy(group);
+            typed_worker_fixture_destroy(&f);
+            assert(hidden->refs == 2); /* The independent peer still owns the backing. */
+            release(extended);
+            assert(hidden->refs == 1 && hidden->as.bytes.data[hidden_length - 1] == 'h');
+            release(hidden);
             continue;
         }
         vm_worker_service_source_poll(service);
-        if (mode == 2) assert(vm_worker_service_close(service, 0));
+        if (mode == 2) {
+            assert(vm_worker_service_close(service, 0));
+        }
         for (size_t i = 0; i < 6; i++) {
             vm_worker_service_source_poll(service);
             assert(vm_worker_group_pump(group, 0, 100));
         }
         assert(vm_worker_group_done(group) && !vm_worker_group_failed(group));
-        Value *sent = vm_worker_group_result(group, send), *received = vm_worker_group_result(group, receive);
+        Value *sent = vm_worker_group_result(group, send),
+              *received = vm_worker_group_result(group, receive);
         bool matches = false;
         assert(vm_schema_runtime_check(f.sent, sent, &matches) == SCHEMA_OK && matches);
         assert(vm_schema_runtime_check(f.received, received, &matches) == SCHEMA_OK && matches);
         assert(!strcmp(sent->as.named.name, mode ? "Error" : "Ok"));
         assert(!strcmp(received->as.named.name, mode ? "Error" : "Ok"));
         Value *escaped = retain(received->as.named.values[0]);
-        if (!mode) assert(escaped->snapshot && escaped->kind == V_ARRAY);
-        VMServiceOutcome outcome; size_t outcomes = 0;
+        if (!mode) {
+            assert(escaped->snapshot && escaped->kind == V_ARRAY);
+            assert(escaped->as.sequence.count == 1 && !escaped->as.sequence.storage);
+        }
+        VMServiceOutcome outcome;
+        size_t outcomes = 0;
         while (vm_worker_service_next(service, &outcome)) {
-            assert(outcome.wake_enqueued); outcomes++;
-            if (outcome.receive && outcome.message.id) assert(vm_worker_service_release(service, 0, outcome.message));
+            assert(outcome.wake_enqueued);
+            outcomes++;
+            if (outcome.receive && outcome.message.id) {
+                assert(vm_worker_service_release(service, 0, outcome.message));
+            }
         }
         assert(outcomes == 2 && vm_worker_service_destroy(service));
-        vm_worker_group_destroy(group); typed_worker_fixture_destroy(&f);
-        if (!mode) assert(escaped->as.sequence.items[0]->as.bytes.length == 5);
-        else assert(escaped->kind == V_STR);
+        vm_worker_group_destroy(group);
+        typed_worker_fixture_destroy(&f);
+        assert(hidden->refs == 2);
+        release(extended);
+        assert(hidden->refs == 1 && hidden->as.bytes.data[hidden_length - 1] == 'h');
+        release(hidden);
+        if (!mode) {
+            assert(escaped->as.sequence.items[0]->as.bytes.length == 5);
+        } else {
+            assert(escaped->kind == V_STR);
+        }
         release(escaped);
     }
 }

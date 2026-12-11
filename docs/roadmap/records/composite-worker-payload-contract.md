@@ -363,7 +363,16 @@ argument eligibility while terminating, using the same lessons as the endpoint
 capture correction. Runtime validation remains mandatory for values produced by
 saved bytecode.
 
-Legacy artifacts can represent callable names as strings. Runtime kind alone
+The [11 December acceptance reconciliation](worker-composite-acceptance-reconciliation.md)
+confirms that current snapshot eligibility inspects all concrete type arguments,
+including phantom ones. A saved-v10 Marker[Fn[Nat,Nat]] with only a Str field is
+therefore rejected while Marker[Str] succeeds. This is an unresolved discrepancy
+with the stored-value principle above, not an agreed narrowing of that principle.
+Resource-phantom policy and bounded recursive-generic cases remain open.
+
+Legacy v9 artifacts can represent callable names as strings. Verified v10
+execution rejects function-name text as callable authority; this transport
+contract does not remove the legacy v9 behaviour. Runtime kind alone
 therefore cannot establish data eligibility. Preserve ordinary Str values even
 when their contents name a function; reject callable-typed slots regardless of
 whether their runtime representation is a string or closure. The typed adapter

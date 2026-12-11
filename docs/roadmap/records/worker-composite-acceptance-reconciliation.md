@@ -1,0 +1,161 @@
+# Composite worker acceptance reconciliation
+
+Development checkpoint, 11 December 2026, for
+[GI#789](https://github.com/sproates/panackelty/issues/789), following the
+[application-completion fixture](worker-application-completion-acceptance.md).
+This record separates existing evidence, the focused ownership additions and
+the remaining compatibility and workload decisions. It does not accept the
+programme's performance costs or promote v10.
+
+## Existing evidence and the focused batch
+
+The audit compared the composite contract's acceptance list with actual test
+assertions, rather than treating historical pending statements as missing code.
+
+| Boundary | Existing evidence | Reconciliation |
+| --- | --- | --- |
+| Data kinds and exact values | snapshot.c scalars/equivalent cover all twelve core kinds, decimal representation, native Path bytes, compact Range and exact/short budgets. | No repeated primitive matrix is needed. |
+| Records, variants, collections and identity | Native snapshot/queue tests and saved typed_snapshots fixtures cover nested data, shared nodes, foreign nominal owners, wrong handlers and exact endpoint schemas. | Catalogue/product spellings are not separate behaviour. |
+| Excluded resources | Callable, endpoint, State and host-schema tests reject ineligible schemas, including empty containers and unused variants. | Resource-bearing phantom arguments and recursive eligibility need the precise disposition below. |
+| Shared plain/refined values | Guard and mixed-schema tests already exist. | New guard_snapshot_shared_aliases checks one physical scalar through plain and guarded fields, both field orders, valid/invalid values, exact shared-copy charge and unchanged nonzero quota on rejection. |
+| Source admission ownership | Existing typed_async_completions checks success, closed/quota rejection and cancellation before/after polling. | The same five modes now use a one-element prefix sharing a backing store with a 1 MiB hidden string. The sender's live parameter owns one original reference; the adapter owns none after admission. |
+| Escaped aliases | Existing tests retain children across queue/service/Program destruction, including the application fixture's Error(ack.message). | New retained_holder_lifetimes uses real State and derived-array holders. Both release orders keep the full reservation until the final holder is released, then observe zero charge. |
+| Pressure and rollback | Queue/service/source tests cover full capacity, one-event rings, cancellation, abort, leases and allocation-failure sweeps. The application fixture composes eighteen schedules. | No new scheduler or duplicate failure matrix is needed. |
+
+The large-backed control keeps an independent extended view alive deliberately.
+Releasing that view early correctly trims the hidden suffix, which was the first
+fixture setup failure. During source admission, the caller has released its
+logical prefix; the pending sender frame still legitimately owns that parameter.
+After group teardown the independent peer still owns the backing; releasing it
+removes the final backing reference. These assertions prove logical-prefix
+snapshot isolation and no extra adapter retention. They do not claim that
+admission frees live frame locals or other caller-owned views.
+
+Normal focused checks and supported ASan/UBSan checks pass. Independent review
+is clear after correcting the setup. Canonical make check passes in 1149.5 seconds; the
+[validation record](../../../tests/VALIDATION_PROFILE.md#gi789-alias-and-admission-ownership-11-december-2026)
+retains results and source pins. The batch changes tests only.
+
+## Confirmed compatibility boundaries
+
+An isolated saved-v10 probe uses identical stored fields in Marker[Str] and
+Marker[Fn[Nat,Nat]]. Both compile, verify and execute normally. The first is
+snapshot-eligible and copies with a 217-byte charge on this build; the second is
+ineligible and returns SNAPSHOT_INVALID with zero charge. Both preflight budgets
+return to zero. The original staged sources are removed from their executable
+paths before native execution. Evidence is retained in
+/tmp/panack-phantom-resource-preflight/report.json, SHA-256
+006393a57e0053a784d020a710e9bce1fc9d4d159c9ed802faed6713428c623c.
+
+This confirms a discrepancy with the contract's broad stored-value/phantom
+principle: schema.c snapshot_handle inspects every concrete argument, even if
+no field stores it. The current implementation conservatively rejects resource
+arguments. This checkpoint neither broadens eligibility nor silently narrows
+the intended contract. Resource-phantom policy and bounded regular/expanding
+generic transport tests remain an explicit compatibility gate. An unused generic
+handler parameter is a different case and does not settle nominal phantom
+transport.
+
+The callable-name boundary also depends on artifact version. Verified v10
+execution rejects ordinary function-name text as a callable; the current tests
+exercise this and reject callable-typed snapshots. Legacy v9 deliberately retains
+string-callable resolution. The typed source worker adapter requires verified v10 execution. A saved v10
+queue round-trip of matching-name text would strengthen composition coverage;
+it is not permission to prohibit existing v9 calls or a prerequisite for the
+next bounded workload preflight.
+
+## Selected next preflight: typed order processing
+
+Use a useful nested-data computation, separate from the earlier byte normaliser.
+First establish untimed source-free compilation, exact results, ownership and
+capacity fit. Freeze measurement inputs only after that preflight and review.
+No throughput or latency measurements have been performed for this design.
+
+The proposed saved-v10 model is Line(SKU, quantity, unit price, optional fixed
+discount), Order(run, ID, lines, optional route), and Summary(run, ID, line totals,
+total, discounted SKUs, route). Numeric fields are Nat; variants are Option and
+collections are arrays. Process 256 orders with sixteen lines each. For ID i
+and line j, use SKU=1000+j, quantity=1+(i+j)%4 and unit price=100+7*j. Discount is
+Some((i+j)%7) when j%3=0, otherwise None; route is Some("catalogue") for even IDs
+and None for odd IDs. Each line total is quantity times price minus the optional
+discount. Preserve Some(0), every line total and the original route variant.
+Use a checked subtraction path; no unchecked arithmetic or new native bridge
+is needed.
+
+An independent BigInt oracle calculates every field and emits canonical bytes
+before timing. Encode numeric fields and array lengths as unsigned 64-bit
+big-endian values; encode the route with a 0/1 tag and, for Some, a 32-bit byte
+length plus its ASCII bytes. Native output checking rejects missing/duplicate
+IDs and checks every field, then orders records by ID outside timing. A checksum
+alone is insufficient.
+
+| Resource | Proposed frozen bound |
+| --- | --- |
+| Modes | One serial whole-batch call; cooperative W1, W2 and W4 |
+| Tasks | Persistent producer, W handlers with exact 256/W quotas, persistent consumer |
+| Queues | Typed Order and Summary; sixteen message slots, one buffered slot each; four input receivers and one output receiver |
+| Snapshot limits | 8 MiB per queue, 256 nodes and 4096 work units per snapshot |
+| Groups/service | Eight events per group, four waits per group, 1024-instruction pumps in fixed producer/handler/consumer order |
+| Success | 256 sends and receives per queue, 1024 outcomes, exactly-once operations/releases, W+2 expected normal task outcomes and exact output |
+
+Start with a single ordinary Order snapshot under those unchanged bounds before
+building the scheduler driver. A read-only implementation assessment estimates
+91–92 physical nodes for distinct scalar/Option values. The current linear memo
+search charges both planning comparisons and copy lookups; an unshared n-node
+tree needs (n−1)(n+2) traversal work, or 8370–8554 for those shapes. Shared values
+can change that cost. This is an estimate, not a measured fit result, and suggests
+the proposed 4096 limit may fail. Preserve any failure and review the bound or
+corpus explicitly; do not silently alter sharing or raise the limit.
+
+All modes use the same price function and collection helper. Consumer results
+retain snapshot reservations after lease release, so output budget must cover
+all collected records. Report retained snapshot charges separately from empty
+message slots. Require preflight fit under the declared bounds; stop and review
+failure rather than increasing capacity or searching input sizes. Preserve
+results across owner teardown and release them after checking, without inventing
+a post-service budget observation that the API cannot provide.
+
+The proposed native interval begins after artifact verification and input
+construction, immediately before serial execution or worker-owner creation. It
+ends after processing, result retention and owner teardown. Oracle checking and
+file writing are outside timing in every mode; required runtime checks and
+operation/lease accounting remain inside. Record wall time, records/second,
+process CPU and peak RSS. RSS includes startup and checking, and is not a live
+payload measurement. Pipeline-minus-serial includes several costs and cannot be
+called copying overhead or CPU scaling.
+
+After successful preflight, the proposed fixed series is one retained warmup per
+mode and four rotated rounds, each in a fresh process without concurrent project
+workloads. Pin source, writer, artifact, executable, objects, flags, corpus,
+oracle, scripts and machine metadata. Retain every result and failure; report
+absolute values, ranges and matched comparisons without inventing an acceptance
+threshold or statistical confidence.
+
+Per-record latency needs a separate observer executable using existing test
+hooks, not a production clock bridge. Bound start/end storage to 256 IDs and
+verify exact function/frame correlation before measuring. Serial starts at
+per-record pricing; cooperative starts at producer send attempt, including
+subsequent queue wait. Both end after the shared collection helper returns with
+the complete Summary appended. Validate start-before-end per ID, allowing valid
+out-of-order completion across handlers. Report the distributions separately,
+not as a worker-latency-overhead ratio or sink completion time. If hooks cannot
+establish exact correlation, leave latency open. The quantile rule and exact
+observer series must be frozen in the reviewed measurement manifest first.
+
+## Separate real-backend step
+
+A small local-file sink is the next candidate backend, separate from throughput
+measurement. Reuse the two-item application fixture, write unique files with
+exclusive creation, check write/close and exact readback, then acknowledge.
+Test destination and finalisation conflicts without truncating sentinels,
+cancellation before write and after commit but before Ack observation, and a
+late completed write followed by failed-run cleanup. Remove only fixture-owned
+paths after verification.
+
+That policy means process-observed write/close/readback, not fsync durability,
+atomic publication or crash recovery. Synchronous calls may overrun the work
+deadline; stop new effects afterward and reconcile completed work. Quiescence
+means all calls returned, descriptors closed and no callback/thread remains.
+It does not establish asynchronous host cancellation. Deterministic injected
+failures must remain labelled as such. Select and review this adapter contract
+before implementation; do not mix disk I/O into the first composite comparison.

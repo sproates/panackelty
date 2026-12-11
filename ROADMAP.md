@@ -410,9 +410,14 @@ now implements eighteen bounded saved-v10 schedules with typed Response/Output/A
 records, real completion-ring pressure, cancellation, unknown outcomes, shared
 deadlines and explicit fake-host quiescence. Independent review, focused normal
 and sanitizer checks, a mutation control and canonical make check (1170.5 seconds)
-pass. Real sink/backend acceptance and representative composite performance
-remain open. Public owner construction and multicore execution remain explicit
-scope decisions. Performance acceptance is still the owner's decision.
+pass. The [acceptance reconciliation](docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
+adds shared guarded aliases, large-backed source prefixes and State/array-held
+snapshot lifetime checks. Focused normal/sanitizer checks and independent review
+pass, including canonical make check in 1149.5 seconds. A resource-phantom
+eligibility discrepancy is confirmed and remains open. The next selected step is an untimed typed
+order-processing preflight before measurement. Real sink/backend acceptance and
+representative composite performance remain open. Public owner construction and
+multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 
 The [READY-root trial](tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)

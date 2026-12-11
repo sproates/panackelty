@@ -48,9 +48,9 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | --- | --- | --- |
 | Existing runtime correctness | The new supported State-poll regression checks same-time readiness, completion and cancellation. Normal/sanitizer suites, mutation sensitivity and canonical make check (1153.8s) pass; see its [validation record](../tests/VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026). | Real task networking is unavailable through the current owner API, not an omitted supported integration test. Any future network grant requires its own contract and acceptance. Future changes retain applicable focused and canonical validation. |
 | Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Keep subsequent composed acceptance within this existing boundary unless a separate scope decision changes it. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
-| Typed eligibility and lifetime | Composite transport, retained aliases and generic received-handler admission have implementation and regression evidence. | Reconcile the contract's whitelist, rejection and lifetime cases against the final composed fixture. General acceptance is not established by isolated successes. |
+| Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | Resolve the confirmed resource-phantom discrepancy and bounded recursive-generic eligibility coverage. General acceptance remains open. |
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) composes typed Response/Output/Ack transport with sink acknowledgement, finalisation, independent control progress, a shared deadline and explicit fake-host quiescence. Eighteen schedules check success, pressure and failure. Independent review, normal/sanitizer checks, mutation sensitivity and canonical make check (1170.5s) pass. | Establish real sink durability/publication and host cancellation/quiescence against a selected backend. Controlled gates do not prove those production guarantees. |
-| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Reconcile typed eligibility/lifetime coverage and measure useful composite work, memory, per-record latency and admission/copy costs. Keep copying attribution unresolved until a matched control supports it. |
+| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Complete the selected order-processing preflight, then measure useful composite work, memory, per-record latency and admission/copy costs. Keep copying attribution unresolved until a matched control supports it. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
 | Writer/seed and integration | v10 execution is opt-in; the development branch is not a released feature. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
@@ -63,10 +63,14 @@ broad because task-owner sessions cannot grant networking. The
 now implements typed response/output/acknowledgement records, reserved control
 capacity, unknown outcomes and explicit shutdown barriers. Saved-v10 helper and
 snapshot preflights pass under the fixed limits. The [validation record](../tests/VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
-records passing focused normal/sanitizer, mutation and canonical checks. Next reconcile typed/lifetime coverage against this composed case
-and select representative composite work and backend acceptance contracts before
-measuring throughput and latency. A public owner API and
-multicore execution remain separate scope decisions, not implied prerequisites
+records passing focused normal/sanitizer, mutation and canonical checks. The
+[acceptance reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md)
+now selects an untimed saved-v10 order-processing preflight with exact results,
+fixed capacities and ownership checks. Complete and review that preflight before
+freezing throughput and latency measurements. Resource-phantom eligibility remains
+an explicit compatibility gate. A local-file sink is a separate proposed backend
+contract, with process-observed write/close/readback rather than crash durability.
+A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
 
 Final writer/seed checks, affected performance comparisons and integration remain

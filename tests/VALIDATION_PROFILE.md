@@ -6,6 +6,55 @@
 
 # Validation profiling baseline
 
+## GI#789 alias and admission ownership, 11 December 2026
+
+This test-only batch reconciles composite transport coverage and adds three
+focused families: shared physical scalars through plain/refined fields in both
+orders; small source prefixes backed by a 1 MiB hidden suffix across five
+admission/cancellation modes; and snapshot children retained through real State
+and derived-array holders in both final-release orders. Exact charges, rejection
+rollback and final release are checked. The runtime is unchanged.
+
+The first large-backed setup incorrectly released its longest peer view before
+asserting that the suffix remained alive. The value implementation correctly
+trimmed that suffix, so the assertion failed. The corrected setup deliberately
+retains the independent peer through group teardown and releases it last. It
+checks one legitimate sender-frame reference at admission and no extra adapter
+reference. This is a fixture correction, not a runtime defect. The failed log is
+retained in /tmp/panack-alias-admission-validation/normal-modules.stderr; the
+corrected normal-modules-2.stderr is empty and its execution passes.
+
+Normal snapshot (including fault injection), native module and typed guard
+checks pass. Supported ASan/UBSan checks across all three families pass in
+15.709 seconds with ASAN_OPTIONS=detect_leaks=0 and
+UBSAN_OPTIONS=halt_on_error=1. This is not LeakSanitizer evidence. The sanitizer
+log SHA-256 is
+0c9b1e4d6323c0a3624d004b53fb3ceb531270aa7097fe2bcd40d8761eb8e2f8.
+Independent review is clear after the fixture correction. Canonical make check
+passes in 1149.473 seconds (20:28:49–20:47:59 UTC), with unit 743s, bootstrap
+120s, functional 289s, release-smoke 11s and quick-start 2s. Unit and bootstrap
+run in parallel, so phase times are not additive. The final log SHA-256 is
+463d05010ac629e59f421e94d37fe614ba703d64db4177a201d05a31b37545f4.
+The historical validation-time warning remains; no timing threshold was changed.
+The runner confirms these test-source hashes before and after both runs:
+
+| File under tests/unit/vm | SHA-256 |
+| --- | --- |
+| snapshot.c | 6d4701d694c77f0fc07ec7846ef5d9332c8f38cbb46c1b74315e403ae3c6a396 |
+| worker_source.c | 166c01b1e9cf4b780aca20d80353798c116d69d3e8bd4ac0ce642c6244e9aa30 |
+| typed_execution.c | 2a24107968c78662da57034e1e1199476eb825e26ab74808cf9c001fe1c45870 |
+
+Reports and timestamped logs are retained in
+/tmp/panack-alias-admission-validation. An isolated source-free saved-v10 probe
+also confirms the resource-phantom eligibility discrepancy; its pinned evidence
+and remaining policy gate are recorded in the
+[acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md).
+No throughput or latency series was run. The next order-processing workload is
+an untimed preflight design, not measured acceptance. SPEC.md, ARCHITECTURE.md,
+README.md and SELF_HOSTING.md remain accurate because no language, runtime,
+build, bootstrap or public API behaviour changes. There is no website impact:
+these are development acceptance tests and records, not released capabilities.
+
 ## GI#789 typed application completion fixture, 11 December 2026
 
 This test-only checkpoint composes the existing native-owned typed service with

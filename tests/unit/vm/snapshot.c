@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "snapshot.h"
+#include "state.h"
 #include "worker_queue.h"
 #include "value.h"
 #include "render.h"
@@ -124,8 +125,69 @@ static void sharing(Fixture *f)
     b=budget(SIZE_MAX);assert(vm_snapshot_create(b,f->types[8],value_unit(),&copy)==SNAPSHOT_OK);
     vm_snapshot_budget_close(b);vm_snapshot_budget_release(b);assert(copy->kind==V_UNIT);release(copy);
     Value *one=value_size(1),*choice=NULL;assert(one);
-    assert(vm_schema_variant_create(f->types[21],1,&one,1,&choice)==SCHEMA_OK);
-    equivalent(f->types[21],choice);release(choice);release(one);
+    assert(vm_schema_variant_create(f->types[21], 1, &one, 1, &choice) == SCHEMA_OK);
+    equivalent(f->types[21], choice);
+    release(choice);
+    release(one);
+}
+
+static void retained_holder_lifetimes(Fixture *f)
+{
+    for (size_t state_last = 0; state_last < 2; state_last++) {
+        Value *text = value_data(V_STR, (const uint8_t *)"retained", 8), *root = NULL;
+        assert(text);
+        Value *fields[] = {text, text};
+        assert(vm_schema_record_create(f->types[17], fields, 2, &root) == SCHEMA_OK);
+        VMSnapshotBudget *b = budget(SIZE_MAX);
+        Value *copy = NULL;
+        assert(vm_snapshot_create(b, f->types[17], root, &copy) == SNAPSHOT_OK);
+        size_t charge = vm_snapshot_budget_used(b);
+        assert(charge && copy != root && copy->snapshot);
+        Value *child = copy->as.named.values[0]; /* Borrowed, never an extra holder. */
+        assert(child != text && child == copy->as.named.values[1] && child->snapshot);
+        StateStatus status;
+        Value *cell = state_create(child, &status);
+        assert(cell && cell->kind == V_STATE && status == STATE_OK);
+        Value *empty = value_sequence(V_ARRAY, NULL, 0);
+        assert(empty);
+        Value *prefix = value_array_append(empty, child);
+        assert(prefix && prefix->kind == V_ARRAY && prefix->as.sequence.count == 1);
+        Value *suffix = value_size(17);
+        assert(suffix);
+        Value *extension = value_array_append(prefix, suffix);
+        assert(extension && extension->as.sequence.count == 2);
+        release(extension);
+        release(suffix);
+        release(empty);
+        release(copy);
+        release(root);
+        release(text);
+        assert(vm_snapshot_budget_used(b) == charge);
+        assert(prefix->as.sequence.items[0] == child);
+        Value *read = state_read(cell, &status);
+        assert(status == STATE_OK && read == child && read->as.bytes.length == 8 &&
+               !memcmp(read->as.bytes.data, "retained", 8));
+        release(read);
+        if (state_last) {
+            release(prefix);
+            assert(vm_snapshot_budget_used(b) == charge);
+            read = state_read(cell, &status);
+            assert(status == STATE_OK && read == child && read->snapshot &&
+                   read->as.bytes.length == 8 && !memcmp(read->as.bytes.data, "retained", 8));
+            release(read);
+            assert(vm_snapshot_budget_used(b) == charge);
+            release(cell);
+        } else {
+            release(cell);
+            assert(vm_snapshot_budget_used(b) == charge);
+            Value *kept = prefix->as.sequence.items[0];
+            assert(kept == child && kept->snapshot && kept->as.bytes.length == 8 &&
+                   !memcmp(kept->as.bytes.data, "retained", 8));
+            release(prefix);
+        }
+        assert(!vm_snapshot_budget_used(b));
+        vm_snapshot_budget_release(b);
+    }
 }
 static void collections(Fixture *f)
 {
@@ -444,7 +506,7 @@ int main(int argc, char **argv)
 {
     Fixture f=fixture();
     if(argc==2&&!strcmp(argv[1],"--bench")){benchmark(&f);dispose(&f);return 0;}
-    assert(argc==1);scalars(&f);sharing(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
+    assert(argc==1);scalars(&f);sharing(&f);retained_holder_lifetimes(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
 #ifdef PANACK_TEST_INJECT
     allocation_failures(&f);
 #endif

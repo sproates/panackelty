@@ -3343,6 +3343,18 @@ records, closed budgets, retained member lifetimes and partial quota rollback.
 Allocation-failure sweeps also exercise member resolution. These tests validate
 expected member contracts, not actual stored values.
 
+Retained call-result checks in `unit/vm/schema.c` cover independent result ownership,
+exact-budget reuse, equal-structure/different-expression misses, closed budgets,
+generic collection rejection and guard predicates. `unit/vm/native_faults.c`
+checks allocation-free warm reuse with injection armed, and allocation failure
+and retry on a different expression. Existing construction rollback checks remain.
+Full normal native-unit and native-fault suites pass, with 7,142 injected allocation
+failures checked; focused ASan/UBSan schema selections also pass. Additional isolated
+saturation/output-alias checks and their reproduction sources are recorded in the
+[performance report](VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026);
+they do not add a public test API. This development checkpoint does not replace
+the pending full programme validation.
+
 Native scalar schema checks exercise all twelve core contracts against every VM
 value kind, rejecting nominal and collection handles even when numeric target IDs
 coincide. Real Nat/Int values preserve representation-sensitive inequality and

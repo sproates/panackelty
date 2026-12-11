@@ -288,6 +288,34 @@ Next, attribute typed work in index construction and repeated lookup before
 another rewrite. Final seed/full validation, broader performance acceptance and
 default-v10 promotion remain held.
 
+The subsequent [schema attribution census](tests/VALIDATION_PROFILE.md#gi789-typed-schema-attribution-11-december-2026)
+finds one index construction and 61,101 lookups, with no collection traversal
+inside the lookup hook intervals. Two repeats per format agree exactly and all
+four compiler outputs match the frozen baseline. The typed workload makes
+126,017,375 schema-resolution calls and 31,106,671 successful handle allocations;
+more than 99% of each occurs outside the selected construction/lookup intervals.
+These are overlapping event counts, not elapsed-cost attribution. Four native
+profiles retain exact outputs but fail their endpoint-coverage gate, so their
+resolver/allocation call chains are exploratory evidence only. A second repeated
+census identifies 3,324,410 allocations (10.69% of the total) within requests
+that could reuse an already-retained call result. This selects a bounded reuse
+trial; it does not predict speed-up. Performance acceptance remains open.
+
+The [retained call-result trial](tests/VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026)
+reuses an existing result handle without new persistent storage, preserving
+ordinary resolution on misses and failed retains. Full normal native-unit and
+native-fault suites pass, including 7,142 injected allocation failures; focused
+sanitizer schema checks also pass. All 20 compiler outputs match exactly. In the
+four paired rounds, v10 median wall time falls 16.635 to 16.520s (0.69%) and retired
+instructions fall 1.00%; wall time improves in three pairs and rises in one.
+V9 wall changes split evenly in direction, with medians 12.750 and 12.725s.
+This is a small development improvement, not a general performance guarantee or
+proof of no v9 regression. V10 median peak RSS falls 0.82% in this series, which
+does not resolve the earlier memory concern. The typed median remains 29.82% above
+v9. Next, quantify repeated resolution during record-member validation and call
+construction before choosing another optimisation. Final seed/full validation,
+wider performance acceptance and default-v10 promotion remain open.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

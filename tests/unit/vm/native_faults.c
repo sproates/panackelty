@@ -151,10 +151,11 @@ static void schema_shared_calls_preflight(void)
         VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
         assert(budget);
         VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
                                 {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
         uint32_t argument = 0, binder = 0, parameters[] = {1, 1};
         VMSchemaInput input = {.types = types,
-                               .type_count = 2,
+                               .type_count = 3,
                                .arguments = &argument,
                                .argument_count = 1,
                                .binders = &binder,
@@ -185,6 +186,20 @@ static void schema_shared_calls_preflight(void)
         fault_reset(1);
         assert(vm_schema_call_create(owner, 257, NULL, 0, &again) == SCHEMA_OK && again == call);
         assert(!fault_attempts() && !fault_triggered());
+        assert(vm_schema_budget_used(budget) == complete);
+        VMSchemaHandle *result = NULL;
+        assert(vm_schema_call_resolve(call, 1, &result) == SCHEMA_OK);
+        assert(result == vm_schema_call_result(call));
+        assert(!fault_attempts() && !fault_triggered());
+        assert(vm_schema_budget_used(budget) == complete);
+        vm_schema_handle_release(result);
+        /* Equal but differently indexed expressions retain normal allocation failure. */
+        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_NO_MEMORY && !result);
+        assert(fault_triggered() && vm_schema_budget_used(budget) == complete);
+        fault_reset(0);
+        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_OK);
+        assert(result != vm_schema_call_result(call));
+        vm_schema_handle_release(result);
         assert(vm_schema_budget_used(budget) == complete);
         vm_schema_call_release(again);
         vm_schema_call_release(call);

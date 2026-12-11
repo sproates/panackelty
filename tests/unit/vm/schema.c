@@ -3283,7 +3283,110 @@ static void shared_call_environments(void)
     }
 }
 
+static VMSchemaOwner *result_reuse_owner(VMSchemaBudget *budget)
+{
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "results.panack", "Seven", 0, 0, 0};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_PARAMETER, 0, 2, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}
+  };
+  uint32_t arguments[] = {0, 3}, binders[] = {0, 0, 1, 0}, parameter = 1;
+  VMSchemaInput input = {&record, 1, types, 6, arguments, 2, NULL, 0, binders, 4};
+  VMSchemaFunction contracts[] = {{7, 1, 0, 1, 1, SCHEMA_PURE},
+    {11, 2, 1, 0, 4, SCHEMA_PURE}, {19, 3, 1, 0, 5, SCHEMA_PURE}};
+  VMSchemaFunctions functions = {contracts, 3, &parameter, 1};
+  VMSchemaGuard guard = {0, 0, 0, 3};
+  VMSchemaGuardNode nodes[] = {{GUARD_CANDIDATE, 0, 0, ""},
+    {GUARD_NAT_LITERAL, 0, 0, "7"}, {GUARD_TERM_EQ, 0, 1, ""}};
+  VMSchemaGuards guards = {&guard, 1, nodes, 3};
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, &functions, NULL,
+                                                       &guards, &status);
+  assert(owner && status == SCHEMA_OK);
+  return owner;
+}
+
+static void retained_call_results(void)
+{
+  size_t exact = 0;
+  for (size_t pass = 0; pass < 2; pass++) {
+    VMSchemaBudget *budget = vm_schema_budget_create(pass ? exact : SIZE_MAX);
+    assert(budget);
+    VMSchemaOwner *owner = result_reuse_owner(budget);
+    VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(owner, 7, NULL, 0, &call) == SCHEMA_OK);
+    size_t used = vm_schema_budget_used(budget);
+    if (!pass) exact = used;
+    else assert(used == exact);
+    VMSchemaHandle *first = NULL, *second = NULL;
+    assert(vm_schema_call_resolve(call, 1, &first) == SCHEMA_OK);
+    assert(first == vm_schema_call_result(call));
+    assert(vm_schema_call_resolve(call, 1, &second) == SCHEMA_OK && second == first);
+    assert(vm_schema_budget_used(budget) == used);
+    vm_schema_handle_release(second);
+    /* Equal structure is not sufficient: only the exact result expression hits. */
+    VMSchemaStatus status = vm_schema_call_resolve(call, 2, &second);
+    if (pass) assert(status == SCHEMA_LIMIT && !second);
+    else {
+      bool matches = false;
+      assert(status == SCHEMA_OK && second != first);
+      assert(vm_schema_handle_equal(first, second, &matches) == SCHEMA_OK && matches);
+      vm_schema_handle_release(second);
+    }
+    assert(vm_schema_budget_used(budget) == used);
+    second = first;
+    assert(vm_schema_call_resolve(call, UINT32_MAX, &second) == SCHEMA_INVALID && !second);
+    assert(vm_schema_call_resolve(call, 1, NULL) == SCHEMA_INVALID);
+    vm_schema_budget_close(budget);
+    second = first;
+    assert(vm_schema_call_resolve(call, 1, &second) == SCHEMA_CLOSED && !second);
+    assert(vm_schema_call_resolve(call, UINT32_MAX, &second) == SCHEMA_INVALID && !second);
+    vm_schema_call_release(call);
+    vm_schema_owner_release(owner);
+    /* The independently retained result remains valid after call/owner teardown. */
+    assert(vm_schema_handle_kind(first) == SCHEMA_COLLECTION);
+    assert(vm_schema_handle_target(vm_schema_handle_argument(first, 0)) == SCHEMA_NAT);
+    assert(vm_schema_budget_used(budget) > 0);
+    vm_schema_handle_release(first);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+  }
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaOwner *owner = result_reuse_owner(budget);
+  VMSchemaHandle *natural = NULL, *result = NULL;
+  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &natural) == SCHEMA_OK);
+  VMSchemaCall *generic = NULL, *guarded = NULL;
+  assert(vm_schema_call_create(owner, 11, &natural, 1, &generic) == SCHEMA_OK);
+  vm_schema_handle_release(natural);
+  assert(vm_schema_call_resolve(generic, 4, &result) == SCHEMA_OK);
+  assert(result == vm_schema_call_result(generic));
+  Value *seven = value_size(7), *text = value_data(V_STR, (const uint8_t *)"bad", 3);
+  assert(seven && text);
+  Value *good = value_sequence(V_ARRAY, &seven, 1), *bad = value_sequence(V_ARRAY, &text, 1);
+  assert(good && bad);
+  bool matches = false;
+  assert(vm_schema_runtime_check(result, good, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_runtime_check(result, bad, &matches) == SCHEMA_OK && !matches);
+  vm_schema_handle_release(result);
+  assert(vm_schema_call_create(owner, 19, NULL, 0, &guarded) == SCHEMA_OK);
+  size_t used = vm_schema_budget_used(budget);
+  assert(vm_schema_call_resolve(guarded, 5, &result) == SCHEMA_OK);
+  assert(result == vm_schema_call_result(guarded) && vm_schema_budget_used(budget) == used);
+  Value *eight = value_size(8); assert(eight);
+  assert(vm_schema_runtime_check(result, seven, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_runtime_check(result, eight, &matches) == SCHEMA_OK && !matches);
+  release(eight); release(bad); release(good); release(text); release(seven);
+  vm_schema_handle_release(result); vm_schema_call_release(guarded);
+  vm_schema_call_release(generic); vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  retained_call_results();
   shared_call_environments();
   shared_core_handles();
   resolution_workspace_reuse();

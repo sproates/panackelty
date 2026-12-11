@@ -6,6 +6,2001 @@
 
 # Validation profiling baseline
 
+## GI#789 retained call-result schemas, 11 December 2026
+
+This change is provisionally retained as a small development improvement. Full
+normal native checks passed; canonical full validation and programme acceptance
+remain open. With unchanged compiler artifacts,
+v10 median wall time falls from 16.635s to 16.520s (0.115s, 0.69%); retired
+instructions fall 1.00%. Three of four typed wall pairs improve and all four typed
+instruction pairs improve. Ordinary v9 wall changes are mixed, two faster and two
+slower, with a median change of -0.025s (-0.20%). This does not establish absence
+of an ordinary-runtime or code-layout regression. The typed median remains
+3.795s, or 29.82%, above v9. The independent evidence review supports provisional
+retention, not a broad performance-acceptance claim.
+
+### Implementation and correctness boundary
+
+The opportunity census found 3,324,410 eligible handle allocations among
+31,106,671 total allocations (10.6871%) in the fixed typed compiler workload.
+Eligibility is an exact request for the current call's already-populated result
+schema. That count motivated this experiment; it is not a measured post-change
+allocation reduction or a prediction of wall-time savings.
+
+The production change adds nine lines to `vm_schema_call_resolve`. After clearing
+the output and rejecting a null call, it reuses the call's existing result only
+for the exact result-expression index, an open budget, a populated result slot
+and a successful retain. It returns an independent owned reference. Empty slots
+during call construction, other expression indices and failed retains follow
+the original resolver. In particular, a saturated compound result can still be
+reconstructed independently when the baseline permits it. Closed-budget and
+malformed-expression precedence follow the original path.
+
+No fields, persistent cache, public API or bytecode format are added. Generic
+binding and owner identity come from the same existing call environment. Value,
+collection and guard validation remain in force. Successful hits intentionally
+change the allocation/fault schedule and may reduce later identity-comparison
+work; this is not preservation of every old allocation failure.
+
+### Validation completed and limits
+
+The following commands passed. `schemas` selects the schema unit/fault cases;
+it does not by itself cover the full native suite. Sanitizer runs use ASan/UBSan with
+leak detection explicitly disabled, so they are not a leak-detection result.
+
+```sh
+make native-module-build native-fault-build
+build/vm/test_modules schemas
+build/fault/test_faults schemas
+make BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/sanitize/vm/test_modules schemas
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/sanitize/fault/test_faults schemas
+node /tmp/panack-result-reuse-build.cjs
+```
+
+After the measurement series, `make native-unit` and `make native-fault` also
+passed without source changes. The normal native module contracts passed; the
+default fault sweep checked 7,142 allocation failures. Additional typed-service
+and async preflight counts are reported separately and are not added to that
+total. Durations of 6.383s and 21.649s are validation-run metadata, not
+performance observations. No full sanitizer or canonical full-programme result
+is claimed. Exact commands and outputs are retained in
+`/tmp/panack-result-reuse-full-native-report.json`.
+
+Tracked tests cover repeated identity-preserving hits with no added schema
+charge, exact-budget hits, equal-type/different-expression misses, generic
+collection and guard rejection, output clearing, closed-budget precedence and
+result ownership after call/owner teardown. Fault tests keep the existing
+construction-failure/retry sweep and add a warm hit with allocation faults armed,
+plus an ordinary allocating miss and retry. An isolated translation unit includes
+production `schema.c` to test reference saturation and output-slot aliasing in
+normal and ASan/UBSan builds without exposing a test API. These checks and every
+benchmark output passed independent review. Canonical full validation and broader
+saved-program and incremental performance acceptance remain separate work.
+
+The VM README, coverage and programme records were updated. Architecture, language
+specification and self-hosting contracts remain accurate: this internal immutable
+handle reuse adds no syntax, schema/format, default or bootstrap semantics. There
+is no website, release or stable-install change.
+
+### Fixed-artifact paired measurements
+
+Only the VM changes within each format. Both use the indexed compiler artifacts,
+the frozen source target at `154ab5d8c26b0bf61dcc13a758f5928d4c55e537`, identical
+working directory/bootstrap/stdlib roots and the same output path. All 20 outputs
+are byte-identical to the pinned frozen v9 compiler output. Four predeclared
+warmups are retained but excluded from summaries; the following four measured
+rounds alternate adjacent before/after order and format order. No row was omitted,
+replaced or rerun. Source/input hashing warms filesystem pages. Normal desktop
+activity and CPU frequency are not controlled, and four pairs per format do not
+establish statistical significance.
+
+| Format | Wall median before / after | Wall change | Instruction median change | Peak RSS median change | Wall pairs faster / slower |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v9 | 12.750s / 12.725s | -0.196% | -0.0186% | -1.392% (-7,700,480 bytes) | 2 / 2 |
+| v10 | 16.635s / 16.520s | -0.691% | -0.9985% | -0.819% (-4,481,024 bytes) | 3 / 1 |
+
+The v10 absolute median improvement is assessed independently of v9. The median
+gap changes from 3.885s to 3.795s; no benefit is attributed to making v9 slower.
+The roughly 1% typed instruction reduction is consistent across all four pairs,
+but the wall change is small and mixed. RSS ranges overlap; peak RSS measures
+process high-water memory, not retained schema bytes or proof of leak freedom.
+
+| Variant | Wall range (s) | Retired-instruction range | Peak RSS range (bytes) |
+| --- | ---: | ---: | ---: |
+| before9 | 12.46–12.82 | 299,753,453,954–299,835,849,557 | 545,701,888–553,975,808 |
+| after9 | 12.64–12.76 | 299,714,493,994–299,825,600,639 | 541,622,272–547,209,216 |
+| before10 | 16.42–16.98 | 385,484,115,591–386,508,115,763 | 541,229,056–551,157,760 |
+| after10 | 16.22–16.69 | 381,626,059,637–381,802,904,167 | 537,362,432–544,473,088 |
+
+Every paired difference below is candidate minus baseline.
+
+| Round | Format | Wall delta (s) | Wall delta | Instruction delta | Instruction delta | RSS delta (bytes) | RSS delta |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | v9 | +0.180 | +1.4446% | -119,273,059 | -0.0398% | -49,152 | -0.0090% |
+| 1 | v10 | -0.200 | -1.2180% | -3,867,765,706 | -1.0031% | 3,244,032 | +0.5994% |
+| 2 | v9 | +0.030 | +0.2357% | 3,668,233 | +0.0012% | -5,029,888 | -0.9108% |
+| 2 | v10 | -0.120 | -0.7220% | -3,858,055,954 | -1.0008% | -9,699,328 | -1.7598% |
+| 3 | v9 | -0.080 | -0.6265% | -38,959,960 | -0.0130% | -8,814,592 | -1.5917% |
+| 3 | v10 | -0.440 | -2.5913% | -4,842,711,670 | -1.2529% | -9,666,560 | -1.7671% |
+| 4 | v9 | -0.060 | -0.4680% | -6,101,910 | -0.0020% | -12,353,536 | -2.2300% |
+| 4 | v10 | +0.040 | +0.2402% | -3,693,968,690 | -0.9582% | -3,391,488 | -0.6203% |
+
+### All retained observations
+
+Raw wall/user/system fields are seconds; RSS is bytes. Warmups are labelled
+explicitly and remain in the raw evidence. Each row has retained stdout, raw
+`/usr/bin/time -l` output, exact output bytes and their hashes.
+
+| Observation | Wall | User | System | Peak RSS | Retired instructions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| warmup-0-before9 | 12.53 | 12.38 | 0.12 | 552,910,848 | 299,789,932,250 |
+| warmup-0-after9 | 12.75 | 12.27 | 0.12 | 553,484,288 | 299,813,485,781 |
+| warmup-0-before10 | 16.22 | 16.03 | 0.13 | 544,440,320 | 385,598,916,704 |
+| warmup-0-after10 | 16.22 | 16.05 | 0.13 | 545,112,064 | 381,849,391,095 |
+| measured-1-before9 | 12.46 | 12.27 | 0.14 | 545,701,888 | 299,835,849,557 |
+| measured-1-after9 | 12.64 | 12.49 | 0.11 | 545,652,736 | 299,716,576,498 |
+| measured-1-before10 | 16.42 | 16.12 | 0.16 | 541,229,056 | 385,585,475,746 |
+| measured-1-after10 | 16.22 | 16.06 | 0.11 | 544,473,088 | 381,717,710,040 |
+| measured-2-after10 | 16.50 | 16.35 | 0.11 | 541,458,432 | 381,626,059,637 |
+| measured-2-before10 | 16.62 | 16.44 | 0.12 | 551,157,760 | 385,484,115,591 |
+| measured-2-after9 | 12.76 | 12.54 | 0.14 | 547,209,216 | 299,825,600,639 |
+| measured-2-before9 | 12.73 | 12.58 | 0.12 | 552,239,104 | 299,821,932,406 |
+| measured-3-before9 | 12.77 | 12.61 | 0.12 | 553,795,584 | 299,753,453,954 |
+| measured-3-after9 | 12.69 | 12.54 | 0.11 | 544,980,992 | 299,714,493,994 |
+| measured-3-before10 | 16.98 | 16.71 | 0.14 | 547,028,992 | 386,508,115,763 |
+| measured-3-after10 | 16.54 | 16.36 | 0.12 | 537,362,432 | 381,665,404,093 |
+| measured-4-after10 | 16.69 | 16.48 | 0.14 | 543,375,360 | 381,802,904,167 |
+| measured-4-before10 | 16.65 | 16.47 | 0.12 | 546,766,848 | 385,496,872,857 |
+| measured-4-after9 | 12.76 | 12.50 | 0.16 | 541,622,272 | 299,768,763,693 |
+| measured-4-before9 | 12.82 | 12.66 | 0.13 | 553,975,808 | 299,774,865,603 |
+
+### Pins and reproduction
+
+Baseline source is `729c729d975b1ac109e1ee7ea30b028a9422afce`; the runtime
+change is the nine-line addition reproduced below. The candidate build report
+records 132 hashed inputs, exact commands and isolated check outputs. All pins
+were checked before and after every observation. SHA-256 values:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Retained baseline VM | `1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d` |
+| Candidate VM | `2211979dbe5af8b3a36fcfd20e152a87ca55d483206ab8a788e184b4fe92e058` |
+| Fixed v9 compiler | `fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed` |
+| Fixed v10 compiler | `6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b` |
+| Frozen output oracle | `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8` |
+| Frozen source manifest | `66e646e7ad6553c82b9cada5c6113ebd72f88e67820bf62ad1892fea9582d808` |
+| Candidate build report | `a698965197a94397c3c3f3f4369d78d2757b2378edb88465f7ed3029a1074116` |
+| Completed 20-row report | `fedd74e5c04658e7fedd1cde8f3f11db404e40b0c3267d416ace9dbe89607043` |
+| Full normal native validation report | `f7e59bcb07be576e45de2efe45f07093bbcbce2a883f41d4034c4ec5d5172153` |
+| Analysis JSON | `d3c86a09fee7d99f21f57f05bf282794e9f28cd59edd40338fe0ead0599f86c4` |
+| Candidate schema.c | `abf62730a2249e5e9c94840bdf7688085b5e69c58a5129219078633ca7a2d3df` |
+
+The result directory is `/tmp/panack-result-schema-reuse-pairs`; its aggregate
+report is `report.json`. Analysis is `/tmp/panack-result-schema-reuse-analysis.json`.
+The build report is `/tmp/panack-result-reuse-build-report.json`. The retained
+baseline VM is `build/performance-remediation/direct-call-index-vm`; the candidate
+is `build/performance-remediation/result-schema-reuse-vm`.
+
+The source blocks below are exact executed files and contain no personal checkout
+paths, so no source normalization was needed. Repository paths use the current
+working directory; the build script obtains the retained library-object inventory
+from the preceding diagnostic build report. That report can be reconstructed from
+the diagnostic reproduction archive below before applying this candidate patch.
+Temporary artifact paths and the original Homebrew crypto-library path are
+retained. A relocated/toolchain-changed reproduction must record new hashes and
+verify its inputs before updating run-local pins; it is not the original binary.
+Use a fresh evidence directory, never overwrite this recorded series, and run
+correctness work before the serial paired workload. Recreate the tracked test
+changes as well as the runtime patch before claiming the focused tests above.
+
+<details>
+<summary>Nine-line production patch</summary>
+
+```diff
+diff --git a/src/vm/schema.c b/src/vm/schema.c
+index f6a8ad5d..8b7d6561 100644
+--- a/src/vm/schema.c
++++ b/src/vm/schema.c
+@@ -2051,6 +2051,15 @@ VMSchemaStatus vm_schema_call_resolve(VMSchemaCall *call, uint32_t expression,
+     if (!out) return SCHEMA_INVALID;
+     *out = NULL;
+     if (!call) return SCHEMA_INVALID;
++    if (expression == call->function->result && !call->owner->budget->closed) {
++        VMSchemaHandle *result = vm_schema_call_result(call);
++        /* Construction leaves this slot empty. A saturated retained result
++         * still permits the resolver to build a distinct compound handle. */
++        if (result && vm_schema_handle_retain(result)) {
++            *out = result;
++            return SCHEMA_OK;
++        }
++    }
+     return vm_schema_resolve(call->owner, expression, call->function->binder,
+                              call->types, call->generic_count, out);
+ }
+```
+
+</details>
+
+<details>
+<summary>Focused schema and fault test patch</summary>
+
+```diff
+diff --git a/tests/unit/vm/native_faults.c b/tests/unit/vm/native_faults.c
+index 32fa7828..ff7e4d5c 100644
+--- a/tests/unit/vm/native_faults.c
++++ b/tests/unit/vm/native_faults.c
+@@ -151,10 +151,11 @@ static void schema_shared_calls_preflight(void)
+         VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+         assert(budget);
+         VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
++                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+                                 {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
+         uint32_t argument = 0, binder = 0, parameters[] = {1, 1};
+         VMSchemaInput input = {.types = types,
+-                               .type_count = 2,
++                               .type_count = 3,
+                                .arguments = &argument,
+                                .argument_count = 1,
+                                .binders = &binder,
+@@ -186,6 +187,20 @@ static void schema_shared_calls_preflight(void)
+         assert(vm_schema_call_create(owner, 257, NULL, 0, &again) == SCHEMA_OK && again == call);
+         assert(!fault_attempts() && !fault_triggered());
+         assert(vm_schema_budget_used(budget) == complete);
++        VMSchemaHandle *result = NULL;
++        assert(vm_schema_call_resolve(call, 1, &result) == SCHEMA_OK);
++        assert(result == vm_schema_call_result(call));
++        assert(!fault_attempts() && !fault_triggered());
++        assert(vm_schema_budget_used(budget) == complete);
++        vm_schema_handle_release(result);
++        /* Equal but differently indexed expressions retain normal allocation failure. */
++        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_NO_MEMORY && !result);
++        assert(fault_triggered() && vm_schema_budget_used(budget) == complete);
++        fault_reset(0);
++        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_OK);
++        assert(result != vm_schema_call_result(call));
++        vm_schema_handle_release(result);
++        assert(vm_schema_budget_used(budget) == complete);
+         vm_schema_call_release(again);
+         vm_schema_call_release(call);
+         assert(vm_schema_budget_used(budget) == owner_charge && fault_live() == live);
+diff --git a/tests/unit/vm/schema.c b/tests/unit/vm/schema.c
+index f3eb200e..58e15d57 100644
+--- a/tests/unit/vm/schema.c
++++ b/tests/unit/vm/schema.c
+@@ -3283,7 +3283,110 @@ static void shared_call_environments(void)
+     }
+ }
+
++static VMSchemaOwner *result_reuse_owner(VMSchemaBudget *budget)
++{
++  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "results.panack", "Seven", 0, 0, 0};
++  VMSchemaType types[] = {
++    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
++    {SCHEMA_PARAMETER, 0, 2, 0, 0},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
++    {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}
++  };
++  uint32_t arguments[] = {0, 3}, binders[] = {0, 0, 1, 0}, parameter = 1;
++  VMSchemaInput input = {&record, 1, types, 6, arguments, 2, NULL, 0, binders, 4};
++  VMSchemaFunction contracts[] = {{7, 1, 0, 1, 1, SCHEMA_PURE},
++    {11, 2, 1, 0, 4, SCHEMA_PURE}, {19, 3, 1, 0, 5, SCHEMA_PURE}};
++  VMSchemaFunctions functions = {contracts, 3, &parameter, 1};
++  VMSchemaGuard guard = {0, 0, 0, 3};
++  VMSchemaGuardNode nodes[] = {{GUARD_CANDIDATE, 0, 0, ""},
++    {GUARD_NAT_LITERAL, 0, 0, "7"}, {GUARD_TERM_EQ, 0, 1, ""}};
++  VMSchemaGuards guards = {&guard, 1, nodes, 3};
++  VMSchemaStatus status;
++  VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, &functions, NULL,
++                                                       &guards, &status);
++  assert(owner && status == SCHEMA_OK);
++  return owner;
++}
++
++static void retained_call_results(void)
++{
++  size_t exact = 0;
++  for (size_t pass = 0; pass < 2; pass++) {
++    VMSchemaBudget *budget = vm_schema_budget_create(pass ? exact : SIZE_MAX);
++    assert(budget);
++    VMSchemaOwner *owner = result_reuse_owner(budget);
++    VMSchemaCall *call = NULL;
++    assert(vm_schema_call_create(owner, 7, NULL, 0, &call) == SCHEMA_OK);
++    size_t used = vm_schema_budget_used(budget);
++    if (!pass) exact = used;
++    else assert(used == exact);
++    VMSchemaHandle *first = NULL, *second = NULL;
++    assert(vm_schema_call_resolve(call, 1, &first) == SCHEMA_OK);
++    assert(first == vm_schema_call_result(call));
++    assert(vm_schema_call_resolve(call, 1, &second) == SCHEMA_OK && second == first);
++    assert(vm_schema_budget_used(budget) == used);
++    vm_schema_handle_release(second);
++    /* Equal structure is not sufficient: only the exact result expression hits. */
++    VMSchemaStatus status = vm_schema_call_resolve(call, 2, &second);
++    if (pass) assert(status == SCHEMA_LIMIT && !second);
++    else {
++      bool matches = false;
++      assert(status == SCHEMA_OK && second != first);
++      assert(vm_schema_handle_equal(first, second, &matches) == SCHEMA_OK && matches);
++      vm_schema_handle_release(second);
++    }
++    assert(vm_schema_budget_used(budget) == used);
++    second = first;
++    assert(vm_schema_call_resolve(call, UINT32_MAX, &second) == SCHEMA_INVALID && !second);
++    assert(vm_schema_call_resolve(call, 1, NULL) == SCHEMA_INVALID);
++    vm_schema_budget_close(budget);
++    second = first;
++    assert(vm_schema_call_resolve(call, 1, &second) == SCHEMA_CLOSED && !second);
++    assert(vm_schema_call_resolve(call, UINT32_MAX, &second) == SCHEMA_INVALID && !second);
++    vm_schema_call_release(call);
++    vm_schema_owner_release(owner);
++    /* The independently retained result remains valid after call/owner teardown. */
++    assert(vm_schema_handle_kind(first) == SCHEMA_COLLECTION);
++    assert(vm_schema_handle_target(vm_schema_handle_argument(first, 0)) == SCHEMA_NAT);
++    assert(vm_schema_budget_used(budget) > 0);
++    vm_schema_handle_release(first);
++    assert(!vm_schema_budget_used(budget));
++    vm_schema_budget_release(budget);
++  }
++  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
++  VMSchemaOwner *owner = result_reuse_owner(budget);
++  VMSchemaHandle *natural = NULL, *result = NULL;
++  assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &natural) == SCHEMA_OK);
++  VMSchemaCall *generic = NULL, *guarded = NULL;
++  assert(vm_schema_call_create(owner, 11, &natural, 1, &generic) == SCHEMA_OK);
++  vm_schema_handle_release(natural);
++  assert(vm_schema_call_resolve(generic, 4, &result) == SCHEMA_OK);
++  assert(result == vm_schema_call_result(generic));
++  Value *seven = value_size(7), *text = value_data(V_STR, (const uint8_t *)"bad", 3);
++  assert(seven && text);
++  Value *good = value_sequence(V_ARRAY, &seven, 1), *bad = value_sequence(V_ARRAY, &text, 1);
++  assert(good && bad);
++  bool matches = false;
++  assert(vm_schema_runtime_check(result, good, &matches) == SCHEMA_OK && matches);
++  assert(vm_schema_runtime_check(result, bad, &matches) == SCHEMA_OK && !matches);
++  vm_schema_handle_release(result);
++  assert(vm_schema_call_create(owner, 19, NULL, 0, &guarded) == SCHEMA_OK);
++  size_t used = vm_schema_budget_used(budget);
++  assert(vm_schema_call_resolve(guarded, 5, &result) == SCHEMA_OK);
++  assert(result == vm_schema_call_result(guarded) && vm_schema_budget_used(budget) == used);
++  Value *eight = value_size(8); assert(eight);
++  assert(vm_schema_runtime_check(result, seven, &matches) == SCHEMA_OK && matches);
++  assert(vm_schema_runtime_check(result, eight, &matches) == SCHEMA_OK && !matches);
++  release(eight); release(bad); release(good); release(text); release(seven);
++  vm_schema_handle_release(result); vm_schema_call_release(guarded);
++  vm_schema_call_release(generic); vm_schema_owner_release(owner);
++  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
++}
++
+ void schema_contracts(void) {
++  retained_call_results();
+   shared_call_environments();
+   shared_core_handles();
+   resolution_workspace_reuse();
+```
+
+</details>
+
+After the focused commands above and verification of the candidate/report pins:
+
+```sh
+node /tmp/panack-result-schema-reuse-pairs.cjs build/performance-remediation/result-schema-reuse-vm /tmp/panack-result-reuse-build-report.json a698965197a94397c3c3f3f4369d78d2757b2378edb88465f7ed3029a1074116
+node /tmp/panack-result-schema-reuse-analyse.cjs
+```
+
+<details>
+<summary>panack-result-reuse-private.c</summary>
+
+File: `/tmp/panack-result-reuse-private.c`; SHA-256: `3574e1f2b789047bd4a4e6563b71cf7a28014200dfbdda9389127f21028566bb`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "schema.c"
+#include <assert.h>
+#include <stdio.h>
+int main(void)
+{
+    VMSchemaType types[]={{SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1}};
+    uint32_t argument=0,binders[]={0,0};
+    VMSchemaInput input={.types=types,.type_count=2,.arguments=&argument,.argument_count=1,
+        .binders=binders,.binder_count=2};
+    VMSchemaFunction contracts[]={{0,0,0,0,1,SCHEMA_PURE},{1,1,0,0,0,SCHEMA_PURE}};
+    VMSchemaFunctions functions={contracts,2,NULL,0};
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX);assert(budget);
+    VMSchemaStatus status;VMSchemaOwner *owner=vm_schema_owner_create_with_functions(budget,&input,&functions,&status);
+    assert(owner&&status==SCHEMA_OK);VMSchemaCall *compound=NULL,*scalar=NULL;
+    assert(vm_schema_call_create(owner,0,NULL,0,&compound)==SCHEMA_OK);
+    assert(vm_schema_call_create(owner,1,NULL,0,&scalar)==SCHEMA_OK);
+    VMSchemaHandle *saved=vm_schema_call_result(compound),*out=NULL;
+    size_t refs=saved->refs,used=vm_schema_budget_used(budget);saved->refs=SIZE_MAX;
+    assert(vm_schema_call_resolve(compound,1,&out)==SCHEMA_OK&&out&&out!=saved);
+    assert(saved->refs==SIZE_MAX);saved->refs=refs;
+    bool equal=false;assert(vm_schema_handle_equal(saved,out,&equal)==SCHEMA_OK&&equal);
+    vm_schema_handle_release(out);assert(vm_schema_budget_used(budget)==used);
+    saved=vm_schema_call_result(scalar);refs=saved->refs;saved->refs=SIZE_MAX;out=saved;
+    assert(vm_schema_call_resolve(scalar,0,&out)==SCHEMA_LIMIT&&!out);
+    assert(saved->refs==SIZE_MAX);saved->refs=refs;
+    /* Internal output-slot alias clears the old slot before choosing reuse. */
+    saved=vm_schema_call_result(compound);
+    assert(vm_schema_call_resolve(compound,1,&compound->types[0])==SCHEMA_OK);
+    assert(vm_schema_call_result(compound)!=saved);
+    vm_schema_handle_release(saved);assert(vm_schema_budget_used(budget)==used);
+    saved=vm_schema_call_result(compound);refs=saved->refs;saved->refs=SIZE_MAX;
+    vm_schema_budget_close(budget);out=saved;
+    assert(vm_schema_call_resolve(compound,1,&out)==SCHEMA_CLOSED&&!out);
+    assert(saved->refs==SIZE_MAX);saved->refs=refs;
+    vm_schema_call_release(scalar);vm_schema_call_release(compound);vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));vm_schema_budget_release(budget);
+    puts("result reuse private checks: compound saturation fallback, leaf saturation, output alias, closed precedence passed");
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-result-reuse-build.cjs</summary>
+
+File: `/tmp/panack-result-reuse-build.cjs`; SHA-256: `2f216984081ade73c4be95d6dfae1fcea4f848c857b566eb27af22dff7e86a49`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const prior=JSON.parse(fs.readFileSync('/tmp/panack-signature-diagnostic-build-report.json'));
+const library=prior.inputs.filter(x=>x.file.endsWith('.o')).map(x=>x.file);
+library.push(path.resolve('build/vm/execute.o'));
+const flags=['-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-pthread'];
+const libs=['-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+const sourceFiles=fs.readdirSync('src/vm').filter(x=>/\.[ch]$/.test(x)).map(x=>'src/vm/'+x);
+const sourcePins=sourceFiles.map(file=>({file,sha256:hash(file)}));
+const report={completed:false,commands:[],sourcePins};
+const reportPath='/tmp/panack-result-reuse-build-report.json';const save=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');save();
+function run(id,cmd,args,env=process.env){const r=spawnSync(cmd,args,{encoding:'utf8',env});fs.writeFileSync('/tmp/panack-result-reuse-'+id+'.stdout',r.stdout||'');fs.writeFileSync('/tmp/panack-result-reuse-'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);report.commands.push({id,cmd,args,stdout:r.stdout,stderr:r.stderr});save();}
+for(const mode of ['normal','sanitize']){
+ const extra=mode==='normal'?['-O2']:['-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined'];
+ const objects=mode==='normal'?library:library.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'));
+ const output='/tmp/panack-result-reuse-private-'+mode;
+ run('private-build-'+mode,'cc',[...extra,...flags,'/tmp/panack-result-reuse-private.c',...objects,'-o',output,...libs]);
+ run('private-run-'+mode,output,[],{...process.env,ASAN_OPTIONS:'detect_leaks=0:halt_on_error=1',UBSAN_OPTIONS:'halt_on_error=1'});
+}
+run('candidate-make','make',['build/vm/panack-vm']);
+const inputs=[...sourceFiles,'Makefile','tests/unit/vm/schema.c','tests/unit/vm/native_faults.c','/tmp/panack-result-reuse-private.c',__filename,...library,path.resolve('build/vm/schema.o'),path.resolve('build/vm/main.o'),'/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+report.inputs=inputs.map(file=>({file,sha256:hash(file)}));
+for(const pin of sourcePins)assert.equal(hash(pin.file),pin.sha256);
+const candidate='build/performance-remediation/result-schema-reuse-vm';
+fs.copyFileSync('build/vm/panack-vm',candidate,fs.constants.COPYFILE_EXCL);
+fs.chmodSync(candidate,0o755);assert.equal(hash(candidate),hash('build/vm/panack-vm'));
+report.vmSha256=hash(candidate);report.candidate=candidate;report.completed=true;save();
+console.log(JSON.stringify({candidate,vmSha256:report.vmSha256,reportPath,reportSha256:hash(reportPath)}));
+```
+
+</details>
+
+<details>
+<summary>panack-result-schema-reuse-pairs.cjs</summary>
+
+File: `/tmp/panack-result-schema-reuse-pairs.cjs`; SHA-256: `5b5b526f7af8cac73da5c6ad3f2bdb4dc531c3ab1332b7ceb6a0ca776ff7f06d`.
+
+```javascript
+'use strict';
+// Explicitly authorised, serial normal-VM comparison. No candidate building here.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const BASELINE_SHA='1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d';
+const SOURCE='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+const ORACLE_SHA='dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8';
+const COMPILER_PINS={v9:'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',v10:'6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b'};
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function parseTime(raw) {
+  const one = re => { const matches = [...raw.matchAll(re)]; assert.equal(matches.length, 1, `ambiguous or absent time field ${re}`); return matches[0]; };
+  const t = one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g);
+  const rss = one(/(\d+)\s+maximum resident set size/g), ins = one(/(\d+)\s+instructions retired/g);
+  const row = {wall: Number(t[1]), user: Number(t[2]), sys: Number(t[3]), rss: Number(rss[1]), instructions: Number(ins[1])};
+  for (const n of Object.values(row)) assert(Number.isFinite(n) && n >= 0);
+  assert(Number.isSafeInteger(row.rss) && Number.isSafeInteger(row.instructions));
+  assert(row.rss > 0 && row.instructions > 0);
+  return row;
+}
+function validateCandidateReport(report){
+ assert.equal(report.completed,true,'candidate build incomplete');assert.match(report.vmSha256,/^[0-9a-f]{64}$/);assert.notEqual(report.vmSha256,BASELINE_SHA,'candidate is baseline VM');
+ assert(Array.isArray(report.inputs)&&report.inputs.length>0,'candidate build must retain hashed inputs');const seen=new Set();
+ for(const row of report.inputs){assert.equal(typeof row.file,'string');assert(row.file.length>0);assert(!seen.has(row.file),'duplicate candidate input');seen.add(row.file);assert.match(row.sha256,/^[0-9a-f]{64}$/);}
+ return report;
+}
+function main(){
+ assert.equal(process.argv.length,5,'usage: node runner.cjs CANDIDATE_VM CANDIDATE_BUILD_REPORT REPORT_SHA256');
+ const root=fs.realpathSync(process.cwd()),candidate=fs.realpathSync(process.argv[2]),buildFile=fs.realpathSync(process.argv[3]),buildReportSha256=process.argv[4];assert.match(buildReportSha256,/^[0-9a-f]{64}$/);assert.equal(hash(buildFile),buildReportSha256);
+ const build=validateCandidateReport(JSON.parse(fs.readFileSync(buildFile,'utf8'))),inputs=build.inputs.map(row=>({...row,file:path.resolve(root,row.file)}));assert.equal(new Set(inputs.map(row=>row.file)).size,inputs.length);
+ const baseline=path.join(root,'build/performance-remediation/direct-call-index-vm');assert.notEqual(candidate,fs.realpathSync(baseline));
+ const compilers={v9:path.join(root,'build/performance-remediation/signature-index/after-v9.bc'),v10:path.join(root,'build/performance-remediation/signature-index/after-v10.bc')};
+ const base=path.join(root,'build/performance-remediation/signature-prefilter'),target=fs.realpathSync(path.join(base,'target'));assert.equal(target,path.join(base,'target'),'frozen target must not redirect');
+ const oracle=path.join(base,'before-v9.bc'),expected=fs.readFileSync(oracle),out='/tmp/panack-result-schema-reuse-pairs',output=path.join(out,'result.bc');
+ const pins=()=>{assert.equal(hash(baseline),BASELINE_SHA);assert.equal(hash(candidate),build.vmSha256);assert.equal(hash(buildFile),buildReportSha256);assert.equal(hash(oracle),ORACLE_SHA);for(const[format,file]of Object.entries(compilers))assert.equal(hash(file),COMPILER_PINS[format]);for(const input of inputs)assert.equal(hash(input.file),input.sha256,input.file);};pins();
+ const source=inventory(path.join(target,'src'),'src/');const tree=spawnSync('git',['ls-tree','-r','-z',SOURCE,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0,tree.stderr);
+ const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(row=>[row.path,row.gitBlob]).sort(),expectedTree);
+ const verify=()=>{pins();assert.deepEqual(inventory(path.join(target,'src'),'src/'),source,'frozen source changed');};
+ const variants={before9:{vm:baseline,format:'v9'},after9:{vm:candidate,format:'v9'},before10:{vm:baseline,format:'v10'},after10:{vm:candidate,format:'v10'}};
+ const plan=Object.keys(variants).map(variant=>({phase:'warmup',round:0,variant}));for(let round=1;round<=4;round++)for(const variant of round%2?['before9','after9','before10','after10']:['after10','before10','after9','before9'])plan.push({phase:'measured',round,variant});
+ fs.mkdirSync(out,{mode:0o700});const report={completed:false,runnerSha256:hash(__filename),baselineVm:{file:baseline,sha256:BASELINE_SHA},candidateVm:{file:candidate,sha256:build.vmSha256},candidateBuildFile:buildFile,candidateBuildReportSha256:buildReportSha256,candidateBuildProvenance:build,candidateInputFiles:inputs,compilers,compilerPins:COMPILER_PINS,sourceCommit:SOURCE,sourceManifestSha256:digest(JSON.stringify(source)),cwd:target,outputPath:output,expectedOutputSha256:ORACLE_SHA,plan,rows:[],method:'Four retained warmups (one per VM/format), followed by four balanced adjacent before/after measured rounds across v9/v10. Only VM varies within a format. No omissions, exclusions or replacement runs. Fresh serial processes; full compiler invocation. Both formats retained to detect ordinary-runtime or code-layout regressions. Hashing source and candidate inputs warms filesystem pages; this is not a cold-filesystem measurement. No acceptance threshold is defined by this runner.'};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const key of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(key))delete env[key];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');report.environment={LC_ALL:'C',PANACKELTY_BOOTSTRAP_ROOT:target,PANACKELTY_STDLIB_PATH:env.PANACKELTY_STDLIB_PATH};
+ try{
+  for(const item of plan){verify();assert(!fs.existsSync(output));const variant=variants[item.variant],id=`${item.phase}-${item.round}-${item.variant}`,args=['-l',variant.vm,'run',compilers[variant.format],'compile','src/compiler/main.panack','-o',output];report.activeRun={id,args};save();const result=spawnSync('/usr/bin/time',args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:32*1024*1024});const rawTime=path.join(out,id+'.time'),stdout=path.join(out,id+'.stdout');fs.writeFileSync(rawTime,result.stderr||'');fs.writeFileSync(stdout,result.stdout||'');assert.ifError(result.error);assert.equal(result.status,0,result.stderr);assert.equal(result.signal,null);assert.equal(result.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected),'output bytes differ');const retained=path.join(out,id+'.bc');fs.renameSync(output,retained);
+   const row={...item,id,format:variant.format,vmSha256:hash(variant.vm),compilerSha256:hash(compilers[variant.format]),...parseTime(result.stderr),output:retained,outputSha256:hash(retained),rawTimeSha256:hash(rawTime),stdoutSha256:hash(stdout)};report.rows.push(row);delete report.activeRun;save();verify();console.log(JSON.stringify(row));
+  }
+  assert.equal(report.rows.length,20);assert.equal(report.rows.filter(row=>row.phase==='warmup').length,4);verify();report.completed=true;save();
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+module.exports={validateCandidateReport,parseTime};
+if(require.main===module)main();
+```
+
+</details>
+
+<details>
+<summary>panack-result-schema-reuse-analyse.cjs</summary>
+
+File: `/tmp/panack-result-schema-reuse-analyse.cjs`; SHA-256: `ca49a2313e378a47b3161308501c107e1a50e2b3ada7b620d5d833eb783c078e`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{parseTime}=require('/tmp/panack-result-schema-reuse-pairs.cjs');
+const dir='/tmp/panack-result-schema-reuse-pairs',file=dir+'/report.json',hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),r=JSON.parse(fs.readFileSync(file));
+assert.equal(r.completed,true);assert.equal(r.rows.length,20);assert.deepEqual(r.rows.map(({phase,round,variant})=>({phase,round,variant})),r.plan);
+for(const row of r.rows){assert.equal(hash(row.output),r.expectedOutputSha256);assert.equal(hash(row.output),row.outputSha256);assert.equal(hash(dir+'/'+row.id+'.stdout'),row.stdoutSha256);assert.equal(hash(dir+'/'+row.id+'.time'),row.rawTimeSha256);assert.equal(fs.readFileSync(dir+'/'+row.id+'.stdout','utf8'),`wrote ${r.outputPath}\n`);const metrics=parseTime(fs.readFileSync(dir+'/'+row.id+'.time','utf8'));for(const[k,v]of Object.entries(metrics))assert.equal(row[k],v);assert.equal(row.vmSha256,row.variant.startsWith('before')?r.baselineVm.sha256:r.candidateVm.sha256);assert.equal(row.compilerSha256,r.compilerPins[row.format]);}
+const median=a=>{a=[...a].sort((x,y)=>x-y);return(a[(a.length-1)>>1]+a[a.length>>1])/2;};const stats=a=>({median:median(a),minimum:Math.min(...a),maximum:Math.max(...a)});const change=(a,b)=>100*(b/a-1),measured=r.rows.filter(x=>x.phase==='measured'),variants={};
+for(const name of ['before9','after9','before10','after10']){const rows=measured.filter(x=>x.variant===name);assert.equal(rows.length,4);variants[name]=Object.fromEntries(['wall','user','sys','rss','instructions'].map(key=>[key,stats(rows.map(row=>row[key]))]));}
+const pairs=[];for(let round=1;round<=4;round++)for(const format of ['v9','v10']){const before=measured.find(x=>x.round===round&&x.format===format&&x.variant.startsWith('before')),after=measured.find(x=>x.round===round&&x.format===format&&x.variant.startsWith('after'));assert(before&&after);pairs.push({round,format,beforeId:before.id,afterId:after.id,beforeWall:before.wall,afterWall:after.wall,wallChangePercent:change(before.wall,after.wall),instructionChangePercent:change(before.instructions,after.instructions),rssChangePercent:change(before.rss,after.rss),wallDifferenceSeconds:after.wall-before.wall,beforeInstructions:before.instructions,afterInstructions:after.instructions,instructionDifference:after.instructions-before.instructions,beforeRss:before.rss,afterRss:after.rss,rssDifferenceBytes:after.rss-before.rss});}
+const summaries={};for(const format of ['v9','v10']){const suffix=format.slice(1),before=variants['before'+suffix],after=variants['after'+suffix],ps=pairs.filter(x=>x.format===format);summaries[format]={medianChangesPercent:Object.fromEntries(['wall','user','sys','rss','instructions'].map(k=>[k,change(before[k].median,after[k].median)])),pairedWallChangePercent:stats(ps.map(x=>x.wallChangePercent)),pairsLowerWall:ps.filter(x=>x.afterWall<x.beforeWall).length,pairsHigherWall:ps.filter(x=>x.afterWall>x.beforeWall).length,pairsEqualWall:ps.filter(x=>x.afterWall===x.beforeWall).length,peakRssMedianDeltaBytes:after.rss.median-before.rss.median};}
+const gap={beforeSeconds:variants.before10.wall.median-variants.before9.wall.median,afterSeconds:variants.after10.wall.median-variants.after9.wall.median,beforePercentAboveV9:change(variants.before9.wall.median,variants.before10.wall.median),afterPercentAboveV9:change(variants.after9.wall.median,variants.after10.wall.median)};gap.changeSeconds=gap.afterSeconds-gap.beforeSeconds;
+const analysis={sourceReportSha256:hash(file),analysisScriptSha256:hash(__filename),validation:'all20rows/rawmetrics/stdout/output hashes verified;4predeclaredwarmups retained and excluded only from measured summaries',variants,pairs,summaries,typedGap:gap,limitations:'Four paired observations per format; no acceptance threshold or statistical significance asserted. Fixed compiler/source within format. Ordinary-v9 movement can reflect layout or environmental noise; this series does not attribute a cause. PeakRSS is process high-water memory, not live retained schema bytes.'};fs.writeFileSync('/tmp/panack-result-schema-reuse-analysis.json',JSON.stringify(analysis,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(analysis,null,2));
+```
+
+</details>
+
+## GI#789 typed schema attribution, 11 December 2026
+
+Two repeats per format completed a diagnostic compiler census after the shared
+signature index. All four outputs exactly match the frozen v9 output. Counters
+repeat exactly within each format; this is work attribution, not a timing result.
+A separate four-profile native sampling series retained exact outputs but failed
+its predeclared endpoint-coverage gate. Neither series changes performance acceptance.
+
+### Census scope and definitions
+
+The isolated VM copies source revision `729c729d975b1ac109e1ee7ea30b028a9422afce`;
+production files and `Frame` layout are unchanged. It observes the indexed compiler
+artifacts pinned in the following section against the same frozen source target
+`154ab5d8c26b0bf61dcc13a758f5928d4c55e537`. A bounded main-thread stack assigns each
+schema event to the nearest active selected function, or to **rest**:
+
+| Interval | Exact decoded function name | v9 / v10 function index | Calls per run |
+| --- | --- | --- | ---: |
+| Construction | `$module21_body_signatures` | 169 / 147 | 1 |
+| Lookup | `$module21_body_signature` | 168 / 146 | 61,101 |
+
+These are entry-to-free-hook intervals including nested activity. A selected
+function's own argument admission precedes entry and belongs to its caller/rest.
+Result validation precedes the return hook and is included. Its own teardown
+follows the free hook and belongs to its caller/rest; descendant teardown can
+remain inside a selected ancestor. Caller cleanup performed after callee entry
+also belongs to the newly active interval. These buckets are not exclusive
+function costs or source-phase timings.
+
+Every run reconciles 13,707,786 frame entries, returns and frees, one execution,
+maximum depth 681 and final depth zero. Overflow, invalid events, mismatches,
+unreturned frees and other failure counters are zero. Each event's total equals
+rest plus construction plus lookup. Normal and sanitizer scope/counter checks,
+including known-count real-schema fixtures, passed before the compiler census.
+
+Runtime calls count runtime schema checks; structural calls count entries to the
+structural checker. Preflight nodes inspect schema graphs; value nodes and
+collection edges count actual validation traversal. Resolution calls count resolver
+entries; resolution graph nodes count ordered resolver-loop visits, excluding
+`schema_graph_order` traversal. Handle allocations count successful native mallocs,
+including those later rolled back, not retained handles or bytes. Reuses count
+existing shared handles returned by the constructor. Counter families overlap
+and nest; they must not be summed as independent costs.
+
+| v10 event | Construction | Lookup | Whole run |
+| --- | ---: | ---: | ---: |
+| Runtime calls | 3 | 120,864 | 99,259,008 |
+| Structural calls | 2 | 0 | 43,658,364 |
+| Preflight nodes | 6 | 0 | 62,990,653 |
+| Value nodes | 4,908 | 0 | 87,825,775 |
+| Collection edges | 4,906 | 0 | 44,167,411 |
+| Resolution calls | 3 | 180,627 | 126,017,375 |
+| Resolution graph nodes | 6 | 241,728 | 58,535,398 |
+| Handle allocations | 3 | 120,864 | 31,106,671 |
+| Handle reuses | 4 | 120,864 | 124,521,429 |
+
+All 16 observed schema-event totals are zero in v9. In v10, lookup records no
+structural traversal within its interval, but still records schema checks,
+resolution and allocations. Most counted resolution/allocation work is outside
+these two intervals. Uniform collection shortcuts occur 4,385,926 times and skip
+31,897,225,569 remaining element positions. These are logical omitted positions,
+not measured saved work, visited edges, allocations or elapsed time: failure at
+the first element could also have stopped an unshortcutted traversal. The census does not identify the
+largest wall-time contributor or justify another implementation change by itself.
+
+### Retained-result resolution opportunity
+
+A second isolated census executes the unchanged resolver and counts requests whose
+expression is exactly the current call's result expression, with a populated
+result slot and an open budget. It clears the output before inspecting that slot,
+so construction-time null slots remain misses. Requested expression kind and
+resolved result kind are recorded separately. Saturated references are counted
+separately because a later reuse attempt may need the original resolver fallback.
+
+Two v10 runs have identical counters and exact frozen output bytes. Of 83,103,920
+call-resolution requests, 9,027,486 meet the candidate conditions. Their unchanged
+resolution performs 3,324,410 successful handle allocations, **10.6871%** of the
+31,106,671 total, and 8,494,661 ordered resolver-loop visits, **14.51%** of
+58,535,398. These are an opportunity estimate, not measured speed-up or a promise
+that all allocations disappear under every workload.
+
+| Eligible expression/result kind | Generic call | Requests | Allocations | Resolver-loop visits |
+| --- | --- | ---: | ---: | ---: |
+| Core | No | 199 | 0 | 0 |
+| Nominal | No | 9,026,962 | 3,324,085 | 8,493,687 |
+| Nominal | Yes | 324 | 324 | 972 |
+| Collection | No | 1 | 1 | 2 |
+
+No closed eligible result, saturated reference, nested call, invalid event or
+counter overflow occurs. Attribution is exclusive to the innermost eligible
+call-resolution request; an ineligible nested request masks its parent's scope.
+Global totals include resolution outside call-resolution requests and agree with
+the first census. Counts do not identify elapsed cost. Eleven real-schema fixture
+vectors pass in normal and ASan/UBSan builds; additional checks cover nesting,
+saturation and disabled-thread counters. The initial fixture preparation caught
+an expected-vector width mismatch, corrected before either workload run.
+
+This evidence selects a bounded trial of retaining an already-owned result handle,
+with original resolution retained on misses and failed retains. No cache or new
+persistent state is proposed. Measured before/after evidence and correctness
+review are required before retaining the trial.
+
+The completed report is `/tmp/panack-result-schema-results/report.json`, SHA-256
+`42011e2e2d00b2c926616ad2729031bf29d61aa26d9dbf177506e439b148e82d`.
+Its build report is `/tmp/panack-result-schema-build-report.json`, SHA-256
+`32401668c622351043589cbd76c42200a81a3dce41f1bc1b2e3d6c1d50e096be`;
+the isolated VM hash is
+`444c3a391ba9cacc64bcf53ba25c963b69a56d169a974317c982b61f8329c522`.
+The build report pins 132 inputs, including consumed headers and the static crypto
+library. The runner checks all pins and frozen source blobs before and after each
+run, exact output, report partitions and repeat equality.
+
+### Normal-VM native samples
+
+Four predeclared profiles ran serially in order v9, v10, v10, v9 on the retained
+normal VM, with the same artifacts, target and output oracle. Each compiler was
+spawned directly and sampled by its own PID using `sample PID 60 1 -mayDie`.
+Both processes exited successfully and every compiler output matched exactly.
+Raw profiles, sampler logs, process notifications and outputs are retained.
+
+Header attachment gaps were 52, 31, 29 and 30 ms, within the predeclared 1,000 ms
+bound. Main-thread root observations were 9,160, 13,440, 13,579 and 10,531; there
+were no other thread roots. However, sampling-completed receipts preceded
+compiler-exit notifications by 8.768, 12.555, 8.724 and 7.733 ms. All four therefore
+remain **endpoint-coverage inconclusive**: `executionFinished=true` but
+`completed=false`. No gate was relaxed and no profile replaced. Receipt ordering
+is only a proxy because pipe delivery and process notifications may lag; these
+results do not prove complete lifecycle coverage.
+
+Exploratory stacks repeatedly show dispatch, release, allocation/free and string
+comparison. Both typed profiles also show resolution, handle creation, structural
+checking and schema graph traversal. Observed call chains include
+`vm_schema_record_create -> members_check -> vm_schema_resolve` and
+`frame_push_typed_indexed -> vm_schema_call_create -> vm_schema_resolve`.
+These are leads for a narrower investigation. Sampling suspends threads and
+perturbs execution; stack counts are not wall-time fractions, comparable CPU
+percentages or measured performance improvements. Sampled elapsed timestamps are
+used only to assess coverage.
+
+### Retained provenance
+
+All hashes below are SHA-256. The schema patch manifest records the original
+`schema.c` hash `63993113b7ada066b818a0160914f82fc72d3e52a008c271bf0d04cc5874fee6`
+and instrumented hash
+`1009061dc58c59789c8dcdceec72d319b003b300f787ef8601932ffbd458cfad`.
+The build report inventories 92 inputs and exact build commands. Raw per-run
+reports and output hashes are retained beside their aggregate reports.
+
+| Evidence | Local artifact | SHA-256 |
+| --- | --- | --- |
+| Diagnostic VM | `/tmp/panack-signature-diagnostic-vm` | `6d5729df639be332ced24eec0229ab7bdf008ec55eaf39cae1158fd6eae8f514` |
+| Diagnostic build provenance | `/tmp/panack-signature-diagnostic-build-report.json` | `5713ab13f84f7835724f221a9435da20808c6547a2ce5a7d97a4fd3718df3143` |
+| Census runner | `/tmp/panack-signature-diagnostic-run.cjs` | `7f69b28bb91653271e6d133b395fad122dc276c7d9b84efc92332aca6d47c3e0` |
+| Completed census | `/tmp/panack-signature-diagnostic-results/report.json` | `66a3342343dd9a2370f45516f363dfa9dbc2a3cc739fa65b42f8af586ee213d1` |
+| Sampling runner | `/tmp/panack-signature-native-sample.cjs` | `78da120b500d278a818de116af90eab1d26cad9231f402ee96bea922019bffce` |
+| Inconclusive sampling report | `/tmp/panack-signature-native-sample-results/report.json` | `04b04c53807e9982ce974c6b7c99ece5efc245cd0f71f6b5b5ff980d9f690caf` |
+| Supplementary raw-profile extraction | `/tmp/panack-signature-native-sample-review.json` | `17bb3c69b2d605041ccbfbbbb400151adb608dea8eae225cd17675865ee70cb9` |
+
+The supplementary extraction preserves the failed coverage classification. It
+records raw-profile hashes and observed stacks; it does not reclassify the runs.
+
+### Diagnostic reproduction source archive
+
+The following blocks preserve the executed diagnostic sources and recipes, not
+production changes. Save each block to its stated filename. Run from a clean
+checkout of the source revision above, with the pinned compiler artifacts and
+frozen target prepared as in the following shared-index section. This is an
+informational reproduction recipe; do not overwrite retained local evidence.
+Use a fresh environment for a rerun. The result runners refuse existing result
+directories.
+
+The blocks contain no personal checkout paths: repository access is relative to
+the working directory or derived from `process.cwd()`. No source normalization
+was needed, so each block's hash matches its original local source bytes. Fixed
+`/tmp/panack-*` paths identify diagnostic artifacts; the static crypto-library
+path records the original Apple Silicon/Homebrew toolchain. A different location
+or toolchain requires a separately recorded reproduction with updated build pins,
+not a claim to reproduce the original executable hash. In particular, the build
+report records absolute input paths and may differ after relocation. Verify the
+recreated sources, artifacts and provenance before updating run-local expected
+hashes; preserve the original evidence pins above.
+
+The schema generator reconstructs the instrumented schema copy and patch
+manifest from the pinned production source. The diagnostic build script likewise
+reconstructs the main/execute copies, including both execution-creation hooks.
+Those generated copies are not duplicated here. The metadata reader verifies
+both compiler artifacts and requires exactly one match per selected function.
+
+The following preparatory commands build native objects and diagnostic
+selfchecks. The final two runner commands are separate, serial workload batches;
+do not run them alongside builds, tests or each other.
+
+```sh
+make -j4 native
+make -j4 BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' build/sanitize/vm/panack-vm
+node /tmp/panack-signature-schema-generate.cjs
+for mode in normal sanitize; do
+  if [ "$mode" = normal ]; then
+    flags='-O2'
+  else
+    flags='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined'
+  fi
+  cc $flags -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -I/tmp -pthread -DSIGNATURE_SCOPE_SELFTEST /tmp/panack-signature-scope.c /tmp/panack-signature-scope-selfcheck.c -o "/tmp/panack-signature-scope-$mode-check"
+  "/tmp/panack-signature-scope-$mode-check"
+  cc $flags -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -I/tmp -pthread /tmp/panack-signature-schema-events.c /tmp/panack-signature-schema-counter-selfcheck.c -o "/tmp/panack-signature-schema-counter-$mode-check"
+  "/tmp/panack-signature-schema-counter-$mode-check"
+done
+sh /tmp/panack-signature-schema-real-build.sh
+sh /tmp/panack-signature-scope-metadata-build.sh
+/tmp/panack-signature-scope-metadata build/performance-remediation/signature-index/after-v9.bc > /tmp/panack-signature-scope-v9-metadata.tsv
+/tmp/panack-signature-scope-metadata build/performance-remediation/signature-index/after-v10.bc > /tmp/panack-signature-scope-v10-metadata.tsv
+node /tmp/panack-signature-diagnostic-build.cjs
+# After checking rebuilt pins against the intended reproduction:
+node /tmp/panack-signature-diagnostic-run.cjs
+node /tmp/panack-signature-native-sample.cjs
+```
+
+<details>
+<summary>panack-signature-scope.h</summary>
+
+File: `/tmp/panack-signature-scope.h`; SHA-256: `46d7ace563232544773cef0d236af2793b72c980fa4738e6c5a94b5e8d14872e`.
+
+```c
+#ifndef PANACK_SIGNATURE_SCOPE_H
+#define PANACK_SIGNATURE_SCOPE_H
+#include "program.h"
+#include <stdbool.h>
+#include <stdint.h>
+#define SIGNATURE_SCOPE_STACK_LIMIT 4096u
+typedef enum { SIGNATURE_SCOPE_REST=0, SIGNATURE_SCOPE_CONSTRUCTION=1,
+    SIGNATURE_SCOPE_LOOKUP=2, SIGNATURE_SCOPE_COUNT=3 } SignatureScope;
+typedef struct {
+    uint64_t entries, returns, frees;
+} SignatureScopeTarget;
+typedef struct {
+    uint64_t entries, returns, frees, depth, maximum_depth, execution_created;
+    uint64_t underflow, mismatch, duplicate_return, aborted_free, unknown_function;
+    uint64_t unexpected_label, invalid_arity, stack_overflow;
+    SignatureScopeTarget targets[SIGNATURE_SCOPE_COUNT];
+    bool overflow;
+} SignatureScopeObservation;
+void signature_scope_begin(void);
+bool signature_scope_enabled(void);
+SignatureScope signature_scope_current(void);
+void signature_scope_enter(const Function *function);
+void signature_scope_return(const Function *function);
+void signature_scope_free(const Function *function);
+void signature_scope_execution_created(void);
+void signature_scope_snapshot(SignatureScopeObservation *out);
+bool signature_scope_valid(void);
+void signature_scope_report(void);
+#ifdef SIGNATURE_SCOPE_SELFTEST
+void signature_scope_seed_saturation(void);
+#endif
+#define VM_TEST_FRAME_FIELDS
+#define VM_TEST_FRAME_ENTER(frame,function,arguments) signature_scope_enter(function)
+#define VM_TEST_FRAME_RETURN(frame,function) signature_scope_return(function)
+#define VM_TEST_FRAME_FREE(frame) signature_scope_free((frame)->function)
+#endif
+```
+
+</details>
+
+<details>
+<summary>panack-signature-scope.c</summary>
+
+File: `/tmp/panack-signature-scope.c`; SHA-256: `ca33cb7165796e37fcdb129afe2c921a77ace8bbf1e053e7645ae4d3cc68b94b`.
+
+```c
+#include "/tmp/panack-signature-scope.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+typedef struct { const Function *function; SignatureScope scope, selected; bool returned; } Entry;
+static _Thread_local Entry stack[SIGNATURE_SCOPE_STACK_LIMIT];
+static _Thread_local SignatureScopeObservation state;
+static _Thread_local bool enabled;
+static void add(uint64_t *value) { if (*value==UINT64_MAX) state.overflow=true; else ++*value; }
+void signature_scope_begin(void) { memset(&state,0,sizeof(state)); memset(stack,0,sizeof(stack)); enabled=true; }
+bool signature_scope_enabled(void) { return enabled; }
+SignatureScope signature_scope_current(void) {
+    return enabled && state.depth && state.depth<=SIGNATURE_SCOPE_STACK_LIMIT ? stack[state.depth-1].scope : SIGNATURE_SCOPE_REST;
+}
+static SignatureScope selected(const Function *function) {
+    static const char *const labels[]={"$module21_body_signatures","$module21_body_signature"};
+    static const char *const suffixes[]={"_body_signatures","_body_signature"};
+    if (!function || !function->name) { add(&state.unknown_function); return SIGNATURE_SCOPE_REST; }
+    for (unsigned i=0;i<2;i++) if (!strcmp(function->name,labels[i])) {
+        if (function->param_count!=(i==0?1u:2u)) add(&state.invalid_arity);
+        return (SignatureScope)(i+1);
+    }
+    size_t length=strlen(function->name);
+    for (unsigned i=0;i<2;i++) {
+        size_t suffix=strlen(suffixes[i]);
+        if (length>=suffix && !strcmp(function->name+length-suffix,suffixes[i])) add(&state.unexpected_label);
+    }
+    return SIGNATURE_SCOPE_REST;
+}
+void signature_scope_enter(const Function *function) {
+    if (!enabled) return;
+    add(&state.entries);
+    SignatureScope target=selected(function), inherited=signature_scope_current();
+    if (target!=SIGNATURE_SCOPE_REST) add(&state.targets[target].entries);
+    if (state.depth>=SIGNATURE_SCOPE_STACK_LIMIT) { add(&state.stack_overflow); return; }
+    stack[state.depth++]=(Entry){function,target==SIGNATURE_SCOPE_REST?inherited:target,target,false};
+    if (state.depth>state.maximum_depth) state.maximum_depth=state.depth;
+}
+static Entry *top(const Function *function) {
+    if (!state.depth) { add(&state.underflow); return NULL; }
+    Entry *entry=&stack[state.depth-1];
+    if (entry->function!=function) { add(&state.mismatch); return NULL; }
+    return entry;
+}
+void signature_scope_return(const Function *function) {
+    if (!enabled) return;
+    add(&state.returns); Entry *entry=top(function); if (!entry) return;
+    if (entry->returned) { add(&state.duplicate_return); return; }
+    entry->returned=true;
+    if (entry->selected!=SIGNATURE_SCOPE_REST) add(&state.targets[entry->selected].returns);
+}
+void signature_scope_free(const Function *function) {
+    if (!enabled) return;
+    add(&state.frees); Entry *entry=top(function); if (!entry) return;
+    if (!entry->returned) add(&state.aborted_free);
+    if (entry->selected!=SIGNATURE_SCOPE_REST) add(&state.targets[entry->selected].frees);
+    --state.depth;
+}
+void signature_scope_execution_created(void) { if(enabled) add(&state.execution_created); }
+void signature_scope_snapshot(SignatureScopeObservation *out) { *out=state; }
+bool signature_scope_valid(void) {
+    if (!enabled || state.overflow || state.depth || state.execution_created!=1 || !state.entries ||
+        state.entries!=state.returns || state.entries!=state.frees || state.underflow || state.mismatch ||
+        state.duplicate_return || state.aborted_free || state.unknown_function || state.unexpected_label ||
+        state.invalid_arity || state.stack_overflow) return false;
+    for (unsigned i=1;i<SIGNATURE_SCOPE_COUNT;i++) if (!state.targets[i].entries ||
+        state.targets[i].entries!=state.targets[i].returns || state.targets[i].entries!=state.targets[i].frees) return false;
+    return true;
+}
+void signature_scope_report(void) {
+    if (!enabled) { fputs("SIGNATURE_SCOPE\tscope-unavailable\texit-thread-not-enabled\n",stderr); return; }
+    fputs("SIGNATURE_SCOPE\tscope\tmain-thread-only;own-admission-excluded;nested-admission-included;result-validation-included;own-teardown-excluded;descendant-teardown-in-ancestor;post-enter-caller-cleanup-included\n",stderr);
+    fprintf(stderr,"SIGNATURE_SCOPE\tstatus\tentries=%"PRIu64"\treturns=%"PRIu64"\tfrees=%"PRIu64"\tdepth=%"PRIu64"\tmaximum_depth=%"PRIu64"\texecution_created=%"PRIu64"\tunderflow=%"PRIu64"\tmismatch=%"PRIu64"\tduplicate_return=%"PRIu64"\taborted_free=%"PRIu64"\tunknown_function=%"PRIu64"\tunexpected_label=%"PRIu64"\tinvalid_arity=%"PRIu64"\tstack_overflow=%"PRIu64"\toverflow=%u\n",state.entries,state.returns,state.frees,state.depth,state.maximum_depth,state.execution_created,state.underflow,state.mismatch,state.duplicate_return,state.aborted_free,state.unknown_function,state.unexpected_label,state.invalid_arity,state.stack_overflow,state.overflow?1u:0u);
+    for(unsigned i=1;i<SIGNATURE_SCOPE_COUNT;i++) fprintf(stderr,"SIGNATURE_SCOPE\ttarget\tindex=%u\tlabel=%s\tentries=%"PRIu64"\treturns=%"PRIu64"\tfrees=%"PRIu64"\n",i,i==1?"$module21_body_signatures":"$module21_body_signature",state.targets[i].entries,state.targets[i].returns,state.targets[i].frees);
+    fprintf(stderr,"SIGNATURE_SCOPE\tcomplete\t%u\n",signature_scope_valid()?1u:0u);
+}
+#ifdef SIGNATURE_SCOPE_SELFTEST
+void signature_scope_seed_saturation(void) { state.entries=UINT64_MAX; }
+#endif
+```
+
+</details>
+
+<details>
+<summary>panack-signature-scope-selfcheck.c</summary>
+
+File: `/tmp/panack-signature-scope-selfcheck.c`; SHA-256: `30e65cdef957e931f2df1aa819dfda8f1c4129989fe66bc97a8f24725f52bdc7`.
+
+```c
+#include "/tmp/panack-signature-scope.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+static Function rest={.name="main"}, build={.name="$module21_body_signatures",.param_count=1}, lookup={.name="$module21_body_signature",.param_count=2}, child={.name="child"};
+static void finish(Function *f) { signature_scope_return(f); signature_scope_free(f); }
+static void *disabled(void *unused) { (void)unused; assert(!signature_scope_enabled()); signature_scope_enter(&lookup); signature_scope_execution_created(); assert(signature_scope_current()==SIGNATURE_SCOPE_REST); return NULL; }
+static void start(void) { signature_scope_begin(); signature_scope_execution_created(); }
+int main(void) {
+    assert(!signature_scope_enabled());
+    start(); signature_scope_enter(&rest); signature_scope_enter(&build);
+    assert(signature_scope_current()==SIGNATURE_SCOPE_CONSTRUCTION);
+    signature_scope_enter(&child); assert(signature_scope_current()==SIGNATURE_SCOPE_CONSTRUCTION);
+    signature_scope_enter(&lookup); assert(signature_scope_current()==SIGNATURE_SCOPE_LOOKUP);
+    signature_scope_return(&lookup); assert(signature_scope_current()==SIGNATURE_SCOPE_LOOKUP);
+    signature_scope_free(&lookup); assert(signature_scope_current()==SIGNATURE_SCOPE_CONSTRUCTION);
+    finish(&child); finish(&build); assert(signature_scope_current()==SIGNATURE_SCOPE_REST); finish(&rest);
+    pthread_t thread; assert(!pthread_create(&thread,NULL,disabled,NULL)); assert(!pthread_join(thread,NULL));
+    assert(signature_scope_valid()); SignatureScopeObservation result; signature_scope_snapshot(&result); assert(result.entries==4 && result.maximum_depth==4 && result.depth==0); signature_scope_report();
+    start(); signature_scope_enter(&build); signature_scope_enter(&build); finish(&build); finish(&build); signature_scope_enter(&lookup); finish(&lookup); assert(signature_scope_valid());
+    start(); signature_scope_enter(&build); signature_scope_return(&lookup); assert(!signature_scope_valid()); signature_scope_snapshot(&result); assert(result.mismatch==1);
+    start(); signature_scope_return(&build); signature_scope_free(&build); signature_scope_snapshot(&result); assert(result.underflow==2 && !signature_scope_valid());
+    start(); signature_scope_enter(&build); signature_scope_return(&build); signature_scope_return(&build); signature_scope_free(&build); signature_scope_snapshot(&result); assert(result.duplicate_return==1 && !signature_scope_valid());
+    start(); signature_scope_enter(&build); signature_scope_free(&build); signature_scope_snapshot(&result); assert(result.aborted_free==1 && !signature_scope_valid());
+    start(); signature_scope_enter(&build); signature_scope_seed_saturation(); signature_scope_enter(&child); signature_scope_snapshot(&result); assert(result.overflow && !signature_scope_valid());
+    start(); for(unsigned i=0;i<SIGNATURE_SCOPE_STACK_LIMIT+1;i++)signature_scope_enter(&child); signature_scope_snapshot(&result); assert(result.depth==SIGNATURE_SCOPE_STACK_LIMIT && result.stack_overflow==1 && !signature_scope_valid());
+    start(); signature_scope_enter(NULL); signature_scope_snapshot(&result); assert(result.unknown_function==1 && !signature_scope_valid());
+    Function wrong={.name="$module99_body_signature",.param_count=2}; start(); signature_scope_enter(&wrong); signature_scope_snapshot(&result); assert(result.unexpected_label==1 && !signature_scope_valid());
+    wrong.name=lookup.name; wrong.param_count=1; start(); signature_scope_enter(&wrong); signature_scope_snapshot(&result); assert(result.invalid_arity==1 && !signature_scope_valid());
+    start(); signature_scope_execution_created(); signature_scope_enter(&build); finish(&build); signature_scope_enter(&lookup); finish(&lookup); assert(!signature_scope_valid());
+    start(); signature_scope_enter(&build); signature_scope_enter(&lookup); finish(&lookup); assert(!signature_scope_valid());
+    puts("signature scope selfchecks passed"); return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-signature-schema-events.h</summary>
+
+File: `/tmp/panack-signature-schema-events.h`; SHA-256: `c6fb6929bc74141c018de84e761e9646488ccccdff65b6ef27fa2f556c6ff681`.
+
+```c
+#ifndef PANACK_SIGNATURE_SCHEMA_EVENTS_H
+#define PANACK_SIGNATURE_SCHEMA_EVENTS_H
+#include "panack-signature-scope.h"
+#include <stdbool.h>
+#include <stdint.h>
+typedef enum {
+    SIG_RUNTIME_CALLS, SIG_STRUCTURAL_CALLS, SIG_PREFLIGHT_NODES,
+    SIG_VALUE_NODES, SIG_COLLECTION_EDGES, SIG_UNIFORM_SHORTCUTS,
+    SIG_UNIFORM_SKIPPED, SIG_EQUAL_CALLS, SIG_EQUAL_PAIRS,
+    SIG_RESOLVE_CALLS, SIG_RESOLVE_GRAPH_NODES, SIG_HANDLE_ATTEMPTS,
+    SIG_HANDLE_REUSES, SIG_HANDLE_ALLOCATIONS, SIG_HANDLE_COMPLETED,
+    SIG_MEMBER_CALLS, SIG_EVENT_COUNT
+} SignatureSchemaEvent;
+typedef struct {
+    uint64_t events[SIG_EVENT_COUNT][SIGNATURE_SCOPE_COUNT + 1];
+    uint64_t invalid_events;
+    bool overflow;
+} SignatureSchemaObservation;
+void signature_schema_reset(void);
+void signature_schema_event(SignatureSchemaEvent event, uint64_t amount);
+void signature_schema_snapshot(SignatureSchemaObservation *out);
+void signature_schema_report(void);
+#endif
+```
+
+</details>
+
+<details>
+<summary>panack-signature-schema-events.c</summary>
+
+File: `/tmp/panack-signature-schema-events.c`; SHA-256: `a0b9ea3b308f52504aaaea84c2a43c746d637dde94b4de6023a3cff647de5306`.
+
+```c
+#include "panack-signature-schema-events.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+static _Thread_local SignatureSchemaObservation observation;
+static void add(uint64_t *value, uint64_t amount)
+{
+    if (UINT64_MAX - *value < amount) {
+        *value = UINT64_MAX;
+        observation.overflow = true;
+    } else *value += amount;
+}
+void signature_schema_reset(void) { memset(&observation, 0, sizeof observation); }
+void signature_schema_event(SignatureSchemaEvent event, uint64_t amount)
+{
+    if (!signature_scope_enabled()) return;
+    SignatureScope scope = signature_scope_current();
+    if ((unsigned)event >= SIG_EVENT_COUNT || (unsigned)scope >= SIGNATURE_SCOPE_COUNT) {
+        add(&observation.invalid_events, 1);
+        return;
+    }
+    add(&observation.events[event][scope], amount);
+    add(&observation.events[event][SIGNATURE_SCOPE_COUNT], amount);
+}
+void signature_schema_snapshot(SignatureSchemaObservation *out)
+{
+    if (out) *out = observation;
+}
+void signature_schema_report(void)
+{
+    static const char *const names[SIG_EVENT_COUNT] = {
+        "runtime_calls", "structural_calls", "preflight_nodes", "value_nodes",
+        "collection_edges", "uniform_shortcuts", "uniform_skipped", "equal_calls",
+        "equal_pairs", "resolve_calls", "resolve_graph_nodes", "handle_attempts",
+        "handle_reuses", "handle_allocations", "handle_completed", "member_calls"
+    };
+    fputs("signature_schema_v1_begin\n", stderr);
+    for (size_t event = 0; event < SIG_EVENT_COUNT; event++) {
+        fprintf(stderr, "event\t%s", names[event]);
+        for (size_t scope = 0; scope <= SIGNATURE_SCOPE_COUNT; scope++)
+            fprintf(stderr, "\t%" PRIu64, observation.events[event][scope]);
+        fputc('\n', stderr);
+    }
+    fprintf(stderr, "schema_flags\t%d\t%" PRIu64 "\n", observation.overflow,
+            observation.invalid_events);
+    fputs("signature_schema_v1_end\n", stderr);
+}
+```
+
+</details>
+
+<details>
+<summary>panack-signature-schema-counter-selfcheck.c</summary>
+
+File: `/tmp/panack-signature-schema-counter-selfcheck.c`; SHA-256: `7444ddb237fa4fae21121a3ce6e5cdecb3f953dc5ff48ad3bb7ca6651cd4bdcf`.
+
+```c
+#include "panack-signature-schema-events.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+static _Thread_local bool enabled;
+static _Thread_local SignatureScope current;
+bool signature_scope_enabled(void) { return enabled; }
+SignatureScope signature_scope_current(void) { return current; }
+static void *disabled_thread(void *unused)
+{
+    (void)unused;
+    signature_schema_event(SIG_RUNTIME_CALLS, 99);
+    SignatureSchemaObservation value;
+    signature_schema_snapshot(&value);
+    assert(value.events[SIG_RUNTIME_CALLS][SIGNATURE_SCOPE_COUNT] == 0);
+    return NULL;
+}
+int main(void)
+{
+    SignatureSchemaObservation value;
+    signature_schema_reset();
+    signature_schema_event(SIG_RUNTIME_CALLS, 99);
+    signature_schema_snapshot(&value);
+    assert(value.events[SIG_RUNTIME_CALLS][SIGNATURE_SCOPE_COUNT] == 0);
+    enabled = true;
+    for (unsigned scope = 0; scope < SIGNATURE_SCOPE_COUNT; scope++) {
+        current = (SignatureScope)scope;
+        signature_schema_event(SIG_RUNTIME_CALLS, scope + 1);
+    }
+    signature_schema_event(SIG_VALUE_NODES, 0);
+    signature_schema_snapshot(&value);
+    for (unsigned scope = 0; scope < SIGNATURE_SCOPE_COUNT; scope++)
+        assert(value.events[SIG_RUNTIME_CALLS][scope] == scope + 1);
+    assert(value.events[SIG_RUNTIME_CALLS][SIGNATURE_SCOPE_COUNT] == 6);
+    assert(!value.overflow && !value.invalid_events);
+    for (unsigned event = 1; event < SIG_EVENT_COUNT; event++)
+        for (unsigned scope = 0; scope <= SIGNATURE_SCOPE_COUNT; scope++)
+            assert(value.events[event][scope] == 0);
+    pthread_t child;
+    assert(!pthread_create(&child, NULL, disabled_thread, NULL));
+    assert(!pthread_join(child, NULL));
+    signature_schema_event((SignatureSchemaEvent)-1, 1);
+    current = (SignatureScope)SIGNATURE_SCOPE_COUNT;
+    signature_schema_event(SIG_VALUE_NODES, 1);
+    signature_schema_snapshot(&value);
+    assert(value.invalid_events == 2 && !value.overflow);
+    signature_schema_reset();
+    current = SIGNATURE_SCOPE_LOOKUP;
+    signature_schema_event(SIG_EQUAL_PAIRS, UINT64_MAX);
+    signature_schema_event(SIG_EQUAL_PAIRS, 1);
+    signature_schema_snapshot(&value);
+    assert(value.overflow && !value.invalid_events);
+    assert(value.events[SIG_EQUAL_PAIRS][SIGNATURE_SCOPE_LOOKUP] == UINT64_MAX);
+    assert(value.events[SIG_EQUAL_PAIRS][SIGNATURE_SCOPE_COUNT] == UINT64_MAX);
+    signature_schema_reset();
+    signature_schema_snapshot(&value);
+    assert(!value.overflow && !value.invalid_events);
+    signature_schema_snapshot(NULL);
+    puts("schema event counters: ok");
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-signature-schema-generate.cjs</summary>
+
+File: `/tmp/panack-signature-schema-generate.cjs`; SHA-256: `67072d2c188390386300e5647c4779e658809705c50645d2f1ea6f09c6b541c4`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
+const source='src/vm/schema.c';let text=fs.readFileSync(source,'utf8');
+const original=text;const changes=[];
+function replace(label,from,to){assert.equal(text.split(from).length-1,1,label);text=text.replace(from,to);changes.push({label,from,to});}
+function scoped(label,start,end,from,to){const a=text.indexOf(start),b=text.indexOf(end,a+start.length);assert(a>=0&&b>a,label);let part=text.slice(a,b);assert.equal(part.split(from).length-1,1,label);part=part.replace(from,to);text=text.slice(0,a)+part+text.slice(b);changes.push({label,start,end,from,to});}
+replace('include','#include "schema.h"','#include "schema.h"\n#include "/tmp/panack-signature-schema-events.h"');
+const structural='static VMSchemaStatus structural_check(',structEnd='VMSchemaStatus vm_schema_structural_check(';
+scoped('structural calls',structural,structEnd,'{\n    if (!matches)','{\n    signature_schema_event(SIG_STRUCTURAL_CALLS, 1);\n    if (!matches)');
+scoped('preflight node',structural,structEnd,'const VMSchemaHandle *next = pending[--count];','signature_schema_event(SIG_PREFLIGHT_NODES, 1);\n        const VMSchemaHandle *next = pending[--count];');
+scoped('value node',structural,structEnd,'if (!actual) return SCHEMA_OK;','signature_schema_event(SIG_VALUE_NODES, 1);\n            if (!actual) return SCHEMA_OK;');
+scoped('uniform skip',structural,structEnd,'            frames[top].next = actual->as.sequence.count;','        {\n            signature_schema_event(SIG_UNIFORM_SHORTCUTS, 1);\n            signature_schema_event(SIG_UNIFORM_SKIPPED, actual->as.sequence.count - 1);\n            frames[top].next = actual->as.sequence.count;\n        }');
+scoped('collection edge',structural,structEnd,'        frames[depth].type = expected->arguments[','        signature_schema_event(SIG_COLLECTION_EDGES, 1);\n        frames[depth].type = expected->arguments[');
+scoped('member calls','static VMSchemaStatus members_check(','VMSchemaStatus vm_schema_record_fields_check(','{\n    if (!matches)','{\n    signature_schema_event(SIG_MEMBER_CALLS, 1);\n    if (!matches)');
+const runtime='VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Value *value,\n                                         bool *matches, size_t *work)\n{';
+replace('runtime calls',runtime,runtime+'\n    signature_schema_event(SIG_RUNTIME_CALLS, 1);');
+const nh='static VMSchemaStatus new_handle(',nhEnd='VMSchemaStatus vm_schema_http_response_type(';
+scoped('handle attempt',nh,nhEnd,'{\n    if (base','{\n    signature_schema_event(SIG_HANDLE_ATTEMPTS, 1);\n    if (base');
+scoped('handle reuse',nh,nhEnd,'        *out = shared;','        signature_schema_event(SIG_HANDLE_REUSES, 1);\n        *out = shared;');
+scoped('handle allocation',nh,nhEnd,'    *handle = (VMSchemaHandle){','    signature_schema_event(SIG_HANDLE_ALLOCATIONS, 1);\n    *handle = (VMSchemaHandle){');
+scoped('handle complete',nh,nhEnd,'    *out = handle;','    signature_schema_event(SIG_HANDLE_COMPLETED, 1);\n    *out = handle;');
+scoped('resolver calls','VMSchemaStatus vm_schema_resolve(','VMSchemaTypeKind vm_schema_handle_kind(','{\n    if (!out)','{\n    signature_schema_event(SIG_RESOLVE_CALLS, 1);\n    if (!out)');
+scoped('resolver graph nodes','VMSchemaStatus vm_schema_resolve(','VMSchemaTypeKind vm_schema_handle_kind(','        uint32_t i = workspace->resolution.order[completed];','        signature_schema_event(SIG_RESOLVE_GRAPH_NODES, 1);\n        uint32_t i = workspace->resolution.order[completed];');
+const eq='static VMSchemaStatus handle_equal_work(const VMSchemaHandle *left, const VMSchemaHandle *right,\n                                         bool *equal, size_t *work, size_t limit)\n{';
+replace('equality calls',eq,eq+'\n    signature_schema_event(SIG_EQUAL_CALLS, 1);');
+scoped('equality pairs',eq,'VMSchemaStatus vm_schema_handle_equal(','        const VMSchemaHandle *a = pairs[i].left, *b = pairs[i].right;','        signature_schema_event(SIG_EQUAL_PAIRS, 1);\n        const VMSchemaHandle *a = pairs[i].left, *b = pairs[i].right;');
+const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
+fs.writeFileSync('/tmp/panack-signature-schema.c',text);fs.writeFileSync('/tmp/panack-signature-schema-patch.json',JSON.stringify({source,sourceSha256:sha(original),instrumentedSha256:sha(text),generatorSha256:sha(fs.readFileSync(__filename)),changes},null,2)+'\n');
+```
+
+</details>
+
+<details>
+<summary>panack-signature-schema-real-selfcheck.c</summary>
+
+File: `/tmp/panack-signature-schema-real-selfcheck.c`; SHA-256: `68fac927c853e757469b70e913b56dc9eb45fbf0efe64e426bfc1bfbe4d85538`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "schema.h"
+#include "program.h"
+#include "value.h"
+#include "/tmp/panack-signature-scope.h"
+#include "/tmp/panack-signature-schema-events.h"
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Real schema/value fixtures. All preparation precedes counted observations. */
+typedef struct {
+    VMSchemaBudget *budget;
+    VMSchemaOwner *owner;
+    VMSchemaHandle *types[6];
+    Value *leaf, *raw, *number, *key;
+    Value *empty_array, *numbers, *uniform, *mixed, *map, *empty_map;
+} Fixture;
+static void fixture_create(Fixture *f)
+{
+    memset(f, 0, sizeof(*f));
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "fixture.panack", "Leaf", 0, 0, 0};
+    VMSchemaType types[] = {
+        {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+        {SCHEMA_COLLECTION, SCHEMA_MAP, VM_SCHEMA_CLOSED, 2, 2}
+    };
+    uint32_t arguments[] = {1, 0, 2, 4}, binder = 0;
+    VMSchemaInput input = {&record, 1, types, 6, arguments, 4, NULL, 0, &binder, 1};
+    VMSchemaStatus status = SCHEMA_INVALID;
+    f->budget = vm_schema_budget_create(SIZE_MAX); assert(f->budget);
+    f->owner = vm_schema_owner_create(f->budget, &input, &status);
+    assert(f->owner && status == SCHEMA_OK);
+    for (uint32_t i = 0; i < 6; i++)
+        assert(vm_schema_resolve(f->owner, i, VM_SCHEMA_CLOSED, NULL, 0, &f->types[i]) == SCHEMA_OK);
+    assert(vm_schema_record_create(f->types[0], NULL, 0, &f->leaf) == SCHEMA_OK);
+    f->raw = named_value(V_RECORD, "Leaf", NULL, NULL, 0); assert(f->raw);
+    f->number = value_size(7); assert(f->number);
+    f->key = value_data(V_STR, (const uint8_t *)"key", 3); assert(f->key);
+    f->empty_array = value_sequence(V_ARRAY, NULL, 0); assert(f->empty_array);
+    Value *numbers[] = {f->number, f->number, f->number};
+    f->numbers = value_sequence(V_ARRAY, numbers, 3); assert(f->numbers);
+    Value *uniform[] = {f->leaf, f->leaf, f->leaf};
+    f->uniform = value_sequence(V_ARRAY, uniform, 3);
+    assert(f->uniform && f->uniform->as.sequence.uniform_nominal);
+    Value *mixed[] = {f->leaf, f->raw};
+    f->mixed = value_sequence(V_ARRAY, mixed, 2);
+    assert(f->mixed && !f->mixed->as.sequence.uniform_nominal);
+    Value *map[] = {f->key, f->uniform};
+    f->map = value_sequence(V_MAP, map, 2); assert(f->map);
+    f->empty_map = value_sequence(V_MAP, NULL, 0); assert(f->empty_map);
+}
+static void fixture_destroy(Fixture *f)
+{
+    release(f->empty_map); release(f->map); release(f->mixed); release(f->uniform);
+    release(f->numbers); release(f->empty_array); release(f->key); release(f->number);
+    release(f->raw); release(f->leaf);
+    for (size_t i = 0; i < 6; i++) vm_schema_handle_release(f->types[i]);
+    vm_schema_owner_release(f->owner);
+    assert(vm_schema_budget_used(f->budget) == 0);
+    vm_schema_budget_release(f->budget);
+}
+/* Exact event assertions are appended after the diagnostic API is finalised. */
+
+typedef uint64_t Expected[SIG_EVENT_COUNT];
+static Function selected[] = {
+    {.name = "$module21_body_signatures", .param_count = 1},
+    {.name = "$module21_body_signature", .param_count = 2}
+};
+static Function nested = {.name = "selfcheck_nested", .param_count = 0};
+static unsigned checked;
+static void expect(SignatureScope scope, const Expected expected)
+{
+    SignatureSchemaObservation observation;
+    signature_schema_snapshot(&observation);
+    assert(!observation.overflow && !observation.invalid_events);
+    for (size_t event = 0; event < SIG_EVENT_COUNT; event++) {
+        for (size_t bucket = 0; bucket <= SIGNATURE_SCOPE_COUNT; bucket++) {
+            uint64_t wanted = bucket == (size_t)scope || bucket == SIGNATURE_SCOPE_COUNT
+                ? expected[event] : 0;
+            if (observation.events[event][bucket] != wanted) {
+                fprintf(stderr, "event=%zu scope=%zu actual=%llu expected=%llu\n", event, bucket,
+                    (unsigned long long)observation.events[event][bucket], (unsigned long long)wanted);
+                assert(observation.events[event][bucket] == wanted);
+            }
+        }
+    }
+    checked++;
+}
+static void check(SignatureScope scope, VMSchemaHandle *type, Value *value,
+                  bool accepted, const Expected expected, bool child)
+{
+    Function *function = &selected[scope - 1];
+    signature_schema_reset();
+    signature_scope_enter(function);
+    if (child) signature_scope_enter(&nested);
+    bool matches = !accepted;
+    assert(vm_schema_runtime_check(type, value, &matches) == SCHEMA_OK);
+    assert(matches == accepted);
+    if (child) { signature_scope_return(&nested); signature_scope_free(&nested); }
+    signature_scope_return(function); signature_scope_free(function);
+    expect(scope, expected);
+}
+int main(void)
+{
+    Fixture f; fixture_create(&f);
+    signature_scope_begin(); signature_scope_execution_created();
+    const Expected nominal = {[SIG_RUNTIME_CALLS]=1, [SIG_EQUAL_CALLS]=1, [SIG_EQUAL_PAIRS]=1};
+    const Expected scalar = {[SIG_RUNTIME_CALLS]=1};
+    const Expected empty_array = {[SIG_RUNTIME_CALLS]=1, [SIG_STRUCTURAL_CALLS]=1,
+        [SIG_PREFLIGHT_NODES]=2, [SIG_VALUE_NODES]=1};
+    const Expected numbers = {[SIG_RUNTIME_CALLS]=1, [SIG_STRUCTURAL_CALLS]=1,
+        [SIG_PREFLIGHT_NODES]=2, [SIG_VALUE_NODES]=4, [SIG_COLLECTION_EDGES]=3};
+    const Expected uniform = {[SIG_RUNTIME_CALLS]=1, [SIG_STRUCTURAL_CALLS]=1,
+        [SIG_PREFLIGHT_NODES]=2, [SIG_VALUE_NODES]=2, [SIG_COLLECTION_EDGES]=1,
+        [SIG_UNIFORM_SHORTCUTS]=1, [SIG_UNIFORM_SKIPPED]=2,
+        [SIG_EQUAL_CALLS]=1, [SIG_EQUAL_PAIRS]=1};
+    const Expected mixed = {[SIG_RUNTIME_CALLS]=1, [SIG_STRUCTURAL_CALLS]=1,
+        [SIG_PREFLIGHT_NODES]=2, [SIG_VALUE_NODES]=3, [SIG_COLLECTION_EDGES]=2,
+        [SIG_EQUAL_CALLS]=1, [SIG_EQUAL_PAIRS]=1};
+    const Expected map = {[SIG_RUNTIME_CALLS]=1, [SIG_STRUCTURAL_CALLS]=1,
+        [SIG_PREFLIGHT_NODES]=4, [SIG_VALUE_NODES]=4, [SIG_COLLECTION_EDGES]=3,
+        [SIG_UNIFORM_SHORTCUTS]=1, [SIG_UNIFORM_SKIPPED]=2,
+        [SIG_EQUAL_CALLS]=1, [SIG_EQUAL_PAIRS]=1};
+    const Expected empty_map = {[SIG_RUNTIME_CALLS]=1, [SIG_STRUCTURAL_CALLS]=1,
+        [SIG_PREFLIGHT_NODES]=4, [SIG_VALUE_NODES]=1};
+    for (SignatureScope scope = SIGNATURE_SCOPE_CONSTRUCTION; scope < SIGNATURE_SCOPE_COUNT; scope++) {
+        check(scope, f.types[0], f.leaf, true, nominal, false);
+        check(scope, f.types[1], f.number, true, scalar, false);
+        check(scope, f.types[3], f.empty_array, true, empty_array, false);
+        check(scope, f.types[3], f.numbers, true, numbers, false);
+        check(scope, f.types[4], f.uniform, true, uniform, false);
+        check(scope, f.types[4], f.mixed, false, mixed, false);
+        check(scope, f.types[5], f.map, true, map, true);
+        check(scope, f.types[5], f.empty_map, true, empty_map, false);
+        Function *function = &selected[scope - 1];
+        signature_schema_reset(); signature_scope_enter(function);
+        VMSchemaHandle *resolved = NULL;
+        assert(vm_schema_resolve(f.owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &resolved) == SCHEMA_OK);
+        assert(resolved == f.types[0]); vm_schema_handle_release(resolved);
+        signature_scope_return(function); signature_scope_free(function);
+        const Expected reuse = {[SIG_RESOLVE_CALLS]=1, [SIG_HANDLE_ATTEMPTS]=1,
+            [SIG_HANDLE_REUSES]=1};
+        expect(scope, reuse);
+        signature_schema_reset(); signature_scope_enter(function);
+        assert(vm_schema_resolve(f.owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &resolved) == SCHEMA_OK);
+        assert(resolved != f.types[3]); vm_schema_handle_release(resolved);
+        signature_scope_return(function); signature_scope_free(function);
+        const Expected allocation = {[SIG_RESOLVE_CALLS]=1, [SIG_RESOLVE_GRAPH_NODES]=2,
+            [SIG_HANDLE_ATTEMPTS]=2, [SIG_HANDLE_REUSES]=1,
+            [SIG_HANDLE_ALLOCATIONS]=1, [SIG_HANDLE_COMPLETED]=1};
+        expect(scope, allocation);
+        signature_schema_reset(); signature_scope_enter(function);
+        Value *record = NULL;
+        assert(vm_schema_record_create(f.types[0], NULL, 0, &record) == SCHEMA_OK);
+        release(record);
+        signature_scope_return(function); signature_scope_free(function);
+        const Expected members = {[SIG_MEMBER_CALLS]=1};
+        expect(scope, members);
+    }
+    /* Outside both selected roots, real schema work belongs only to REST. */
+    signature_schema_reset();
+    bool matches = false;
+    assert(vm_schema_runtime_check(f.types[0], f.leaf, &matches) == SCHEMA_OK && matches);
+    expect(SIGNATURE_SCOPE_REST, nominal);
+    assert(signature_scope_valid());
+    fixture_destroy(&f);
+    printf("schema real selfcheck: %u exact vectors passed\n", checked);
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-signature-schema-real-build.sh</summary>
+
+File: `/tmp/panack-signature-schema-real-build.sh`; SHA-256: `731c2e22a835ec4f42c6e64cae18ee8fd2e65bc55a9c051819ad06d88ba05716`.
+
+```sh
+set -eu
+for mode in normal sanitize; do
+  if [ "$mode" = normal ]; then
+    objects=build/vm
+    flags='-O2'
+  else
+    objects=build/sanitize/vm
+    flags='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined'
+  fi
+  set --
+  for object in "$objects"/*.o; do
+    case "$object" in */main.o|*/schema.o|*/compiler-observer.o) ;; *) set -- "$@" "$object" ;; esac
+  done
+  cc $flags -std=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -I/tmp -pthread \
+    /tmp/panack-signature-schema-real-selfcheck.c /tmp/panack-signature-schema.c \
+    /tmp/panack-signature-schema-events.c /tmp/panack-signature-scope.c "$@" \
+    -o "/tmp/panack-signature-schema-real-$mode" \
+    -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+  "/tmp/panack-signature-schema-real-$mode"
+done
+```
+
+</details>
+
+<details>
+<summary>panack-signature-scope-metadata.c</summary>
+
+File: `/tmp/panack-signature-scope-metadata.c`; SHA-256: `baa9bc27a973b0fe1570162243276077524e6540cfbf652004a11e420d48cad6`.
+
+```c
+#include "decode.h"
+#include "verify.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(int argc, char **argv)
+{
+    assert(argc == 2);
+    FILE *input = fopen(argv[1], "rb"); assert(input);
+    assert(fseek(input, 0, SEEK_END) == 0);
+    long length = ftell(input); assert(length > 0 && (unsigned long)length <= MAX_ARTIFACT);
+    rewind(input);
+    uint8_t *bytes = malloc((size_t)length); assert(bytes);
+    assert(fread(bytes, 1, (size_t)length, input) == (size_t)length);
+    assert(fclose(input) == 0);
+    Program program = {0}; const char *error = NULL;
+    assert(decode(bytes, (size_t)length, &program, &error));
+    assert(verify(&program, &error));
+    const char *suffixes[] = {"_body_signatures", "_body_signature"};
+    for (size_t target = 0; target < 2; target++) {
+        size_t matches = 0;
+        for (size_t i = 0; i < program.count; i++) {
+            Function *function = &program.functions[i];
+            size_t size = strlen(function->name), suffix = strlen(suffixes[target]);
+            if (size >= suffix && !strcmp(function->name + size - suffix, suffixes[target])) {
+                assert(function->param_count == (target == 0 ? 1u : 2u));
+                printf("%zu\t%zu\t%s\t%zu\n", target, i, function->name, function->param_count);
+                matches++;
+            }
+        }
+        assert(matches == 1);
+    }
+    free_program(&program); free(bytes);
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-signature-scope-metadata-build.sh</summary>
+
+File: `/tmp/panack-signature-scope-metadata-build.sh`; SHA-256: `c3c9bd48981288fbed6a3b7fc9b563d98b5ce8dcc89339cd69239b3b0775875a`.
+
+```sh
+set -eu
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread /tmp/panack-signature-scope-metadata.c build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-signature-scope-metadata -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+</details>
+
+<details>
+<summary>panack-signature-diagnostic-wrapper.c</summary>
+
+File: `/tmp/panack-signature-diagnostic-wrapper.c`; SHA-256: `aa578083875704e59dbc8f2cde06e081aea21ecc6acef5b5acebdcac93c9ad20`.
+
+```c
+#include "/tmp/panack-signature-scope.h"
+#include "/tmp/panack-signature-schema-events.h"
+#include <stdio.h>
+#include <stdlib.h>
+static int returned_status=-1;
+static bool returned=false;
+int signature_diagnostic_original_main(int argc,char **argv);
+static void report(void) {
+    if (!signature_scope_enabled()) { fputs("SIGNATURE_DIAGNOSTIC\tstatus\tavailable=0\n",stderr); return; }
+    signature_scope_report(); signature_schema_report();
+    fprintf(stderr,"SIGNATURE_DIAGNOSTIC\tstatus\tavailable=1\treturned=%u\texit_status=%d\n",returned?1u:0u,returned_status);
+}
+int main(int argc,char **argv) {
+    signature_schema_reset(); signature_scope_begin();
+    if(atexit(report)){fputs("SIGNATURE_DIAGNOSTIC\terror\tatexit-registration-failed\n",stderr);return 125;}
+    returned_status=signature_diagnostic_original_main(argc,argv); returned=true; return returned_status;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-signature-diagnostic-build.cjs</summary>
+
+File: `/tmp/panack-signature-diagnostic-build.cjs`; SHA-256: `dbc0503c078e1bf6cee16bfec461f0f8278491be11a1d8e60277f45fe1fc7fee`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const root=process.cwd(),revision='729c729d975b1ac109e1ee7ea30b028a9422afce';
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+function git(file){const r=spawnSync('git',['show',revision+':'+file],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,fs.readFileSync(file,'utf8'));return r.stdout;}
+const original=git('src/vm/execute.c');let execute=original;
+const heap='    VMExecution *execution = calloc(1, sizeof(VMExecution));';assert.equal(execute.split(heap).length,2);execute=execute.replace(heap,'    signature_scope_execution_created();\n'+heap);
+const stack='    VMExecution execution = {.vm = vm, .status = VM_YIELDED};';assert.equal(execute.split(stack).length,2);execute=execute.replace(stack,'    signature_scope_execution_created();\n'+stack);
+fs.writeFileSync('/tmp/panack-signature-diagnostic-execute.c',execute);fs.writeFileSync('/tmp/panack-signature-diagnostic-main.c',git('src/vm/main.c'));
+const objects=["build/vm/utf8.o","build/vm/bigint.o","build/vm/buffer.o","build/vm/builtins.o","build/vm/builtins_collections.o","build/vm/builtins_http_state.o","build/vm/builtins_numeric.o","build/vm/builtins_text.o","build/vm/builtins_vm.o","build/vm/console_read.o","build/vm/console_write.o","build/vm/coverage.o","build/vm/coverage_session.o","build/vm/decode.o","build/vm/digest.o","build/vm/filesystem_stage.o","build/vm/gzip_stream.o","build/vm/host.o","build/vm/host_capabilities.o","build/vm/host_types.o","build/vm/http_runtime.o","build/vm/http_state.o","build/vm/http_transport.o","build/vm/numeric.o","build/vm/process_async.o","build/vm/program.o","build/vm/render.o","build/vm/root_read.o","build/vm/snapshot.o","build/vm/state.o","build/vm/tasks.o","build/vm/tcp.o","build/vm/tcp_server.o","build/vm/typed_native.o","build/vm/value.o","build/vm/verify.o","build/vm/worker_group.o","build/vm/worker_queue.o","build/vm/worker_service.o","build/vm/worker_wait.o"].map(f=>path.resolve(f));
+const sources=['/tmp/panack-signature-diagnostic-execute.c','/tmp/panack-signature-diagnostic-main.c','/tmp/panack-signature-diagnostic-wrapper.c','/tmp/panack-signature-scope.c','/tmp/panack-signature-scope.h','/tmp/panack-signature-schema-events.c','/tmp/panack-signature-schema-events.h','/tmp/panack-signature-schema.c','/tmp/panack-signature-schema-generate.cjs','/tmp/panack-signature-schema-patch.json'];
+const headers=fs.readdirSync('src/vm').filter(f=>f.endsWith('.h')).map(f=>path.resolve('src/vm',f));
+const inputs=[...sources,...headers,...objects,'/opt/homebrew/opt/openssl@3/lib/libcrypto.a',__filename].map(file=>({file,sha256:hash(file)}));
+const report={completed:false,revision,root,inputs,commands:[],patch:'Two calls to signature_scope_execution_created(): heap factory and synchronous stack execution; Frame layout and all existing observer hook locations unchanged.'};
+const save=()=>fs.writeFileSync('/tmp/panack-signature-diagnostic-build-report.json',JSON.stringify(report,null,2)+'\n');save();
+function run(id,args){const r=spawnSync('cc',args,{encoding:'utf8'});fs.writeFileSync('/tmp/panack-signature-diagnostic-'+id+'.stdout',r.stdout||'');fs.writeFileSync('/tmp/panack-signature-diagnostic-'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);report.commands.push({id,args});save();}
+const flags=['-O2','-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-I/tmp','-pthread'];
+run('execute-build',[...flags,'-DPANACK_VM_TEST_OBSERVER="/tmp/panack-signature-scope.h"','-c',sources[0],'-o','/tmp/panack-signature-diagnostic-execute.o']);
+run('main-build',[...flags,'-Dmain=signature_diagnostic_original_main','-c',sources[1],'-o','/tmp/panack-signature-diagnostic-main.o']);
+run('schema-build',[...flags,'-c','/tmp/panack-signature-schema.c','-o','/tmp/panack-signature-diagnostic-schema.o']);
+run('link',[...flags,'/tmp/panack-signature-diagnostic-wrapper.c','/tmp/panack-signature-scope.c','/tmp/panack-signature-schema-events.c','/tmp/panack-signature-diagnostic-execute.o','/tmp/panack-signature-diagnostic-main.o','/tmp/panack-signature-diagnostic-schema.o',...objects,'-o','/tmp/panack-signature-diagnostic-vm','-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a']);
+for(const f of inputs)assert.equal(hash(f.file),f.sha256,f.file);
+report.vmSha256=hash('/tmp/panack-signature-diagnostic-vm');report.completed=true;save();console.log(report.vmSha256);
+```
+
+</details>
+
+<details>
+<summary>panack-signature-diagnostic-run.cjs</summary>
+
+File: `/tmp/panack-signature-diagnostic-run.cjs`; SHA-256: `7f69b28bb91653271e6d133b395fad122dc276c7d9b84efc92332aca6d47c3e0`.
+
+```javascript
+'use strict';
+// Four serial diagnostic compilations; counters are hook-interval attribution, not timings.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+const EVENTS=['runtime_calls','structural_calls','preflight_nodes','value_nodes','collection_edges','uniform_shortcuts','uniform_skipped','equal_calls','equal_pairs','resolve_calls','resolve_graph_nodes','handle_attempts','handle_reuses','handle_allocations','handle_completed','member_calls'];
+const LABELS=['$module21_body_signatures','$module21_body_signature'];
+const uint=s=>{assert.match(s,/^(0|[1-9][0-9]*)$/);const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+function fields(line,prefix,keys){const p=line.split('\t');assert.equal(p.shift(),prefix);const out={};assert.equal(p.length,keys.length);keys.forEach((key,i)=>{assert(p[i].startsWith(key+'='));out[key]=p[i].slice(key.length+1);});return out;}
+function parse(raw){
+ assert(raw.endsWith('\n'));const lines=raw.slice(0,-1).split('\n');assert.equal(lines.length,25);
+ const scope='main-thread-only;own-admission-excluded;nested-admission-included;result-validation-included;own-teardown-excluded;descendant-teardown-in-ancestor;post-enter-caller-cleanup-included';assert.equal(lines[0],'SIGNATURE_SCOPE\tscope\t'+scope);
+ const keys=['entries','returns','frees','depth','maximum_depth','execution_created','underflow','mismatch','duplicate_return','aborted_free','unknown_function','unexpected_label','invalid_arity','stack_overflow','overflow'];
+ assert(lines[1].startsWith('SIGNATURE_SCOPE\tstatus\t'));const status=fields(lines[1].slice('SIGNATURE_SCOPE\t'.length),'status',keys);for(const v of Object.values(status))uint(v);
+ assert(uint(status.entries)>0n);assert.equal(status.entries,status.returns);assert.equal(status.entries,status.frees);assert.equal(status.depth,'0');assert.equal(status.execution_created,'1');assert(uint(status.maximum_depth)>0n&&uint(status.maximum_depth)<=4096n);
+ for(const key of keys.slice(6))assert.equal(status[key],'0',key);
+ const targets=LABELS.map((label,i)=>{assert(lines[2+i].startsWith('SIGNATURE_SCOPE\ttarget\t'));const t=fields(lines[2+i].slice('SIGNATURE_SCOPE\t'.length),'target',['index','label','entries','returns','frees']);assert.equal(t.index,String(i+1));assert.equal(t.label,label);assert(uint(t.entries)>0n);assert.equal(t.entries,t.returns);assert.equal(t.entries,t.frees);assert(uint(t.entries)<=uint(status.entries));return t;});assert(uint(targets[0].entries)+uint(targets[1].entries)<=uint(status.entries));assert.equal(lines[4],'SIGNATURE_SCOPE\tcomplete\t1');
+ assert.equal(lines[5],'signature_schema_v1_begin');const events={};EVENTS.forEach((name,i)=>{const row=lines[6+i].split('\t');assert.equal(row.length,6);assert.equal(row[0],'event');assert.equal(row[1],name);const[rest,construction,lookup,total]=row.slice(2);assert.equal(uint(rest)+uint(construction)+uint(lookup),uint(total));events[name]={rest,construction,lookup,total};});
+ assert.equal(lines[22],'schema_flags\t0\t0');assert.equal(lines[23],'signature_schema_v1_end');assert.equal(lines[24],'SIGNATURE_DIAGNOSTIC\tstatus\tavailable=1\treturned=1\texit_status=0');return{scope,status,targets,events};
+}
+function main(){
+ assert.equal(process.argv.length,2);const root=fs.realpathSync(process.cwd()),base=path.join(root,'build/performance-remediation/signature-index'),target=fs.realpathSync(path.join(root,'build/performance-remediation/signature-prefilter/target')),vm='/tmp/panack-signature-diagnostic-vm',out='/tmp/panack-signature-diagnostic-results',output=path.join(out,'result.bc');
+ const compilers={v9:path.join(base,'after-v9.bc'),v10:path.join(base,'after-v10.bc')},compilerPins={v9:'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',v10:'6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b'};
+ const oracle=path.join(root,'build/performance-remediation/signature-prefilter/before-v9.bc'),oraclePin='dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8';
+ const build=JSON.parse(fs.readFileSync('/tmp/panack-signature-diagnostic-build-report.json'));assert.equal(build.completed,true);
+ const verifyPins=()=>{for(const[file,pin]of Object.entries(PINS))assert.equal(hash(file),pin,file);for(const input of build.inputs)assert.equal(hash(input.file),input.sha256);for(const[f,file]of Object.entries(compilers))assert.equal(hash(file),compilerPins[f]);assert.equal(hash(oracle),oraclePin);};verifyPins();
+ const mappings={v9:['169','168'],v10:['147','146']};for(const format of ['v9','v10']){const raw=fs.readFileSync(`/tmp/panack-signature-scope-${format}-metadata.tsv`,'utf8');assert.equal(raw,LABELS.map((label,i)=>`${i}\t${mappings[format][i]}\t${label}\t${i===0?1:2}\n`).join(''));}
+ const source=inventory(path.join(target,'src'),'src/'),sourceCommit='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';const tree=spawnSync('git',['ls-tree','-r','-z',sourceCommit,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0);const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(r=>[r.path,r.gitBlob]).sort(),expectedTree);
+ const verify=()=>{verifyPins();assert.deepEqual(inventory(path.join(target,'src'),'src/'),source);};const expected=fs.readFileSync(oracle);
+ fs.mkdirSync(out,{mode:0o700});const report={completed:false,measurement:'four serial diagnostic compilations only; no timings',runnerSha256:hash(__filename),pins:PINS,compilerPins,oraclePin,sourceCommit,sourceManifestSha256:digest(JSON.stringify(source)),labels:LABELS,metadataIndices:mappings,buildProvenance:build,runs:[]};const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');
+ try{
+  for(let repeat=1;repeat<=2;repeat++)for(const format of ['v9','v10']){verify();assert(!fs.existsSync(output));const id=`${format}-${repeat}`,args=['run',compilers[format],'compile','src/compiler/main.panack','-o',output];report.active={id,args};save();const r=spawnSync(vm,args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});const stdout=path.join(out,id+'.stdout'),stderr=path.join(out,id+'.diagnostic.tsv');fs.writeFileSync(stdout,r.stdout||'');fs.writeFileSync(stderr,r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.signal,null);assert.equal(r.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected));const counters=parse(r.stderr),retained=path.join(out,id+'.bc');fs.renameSync(output,retained);const row={id,repeat,format,args,output:retained,outputSha256:hash(retained),stdoutSha256:hash(stdout),rawReportSha256:hash(stderr),counters};report.runs.push(row);delete report.active;save();if(repeat===2)assert.deepEqual(counters,report.runs.find(x=>x.format===format).counters,'same-format repeat counters differ');verify();console.log(JSON.stringify({id,targets:counters.targets}));}
+  assert.equal(report.runs.length,4);assert.deepEqual(report.runs[0].counters.targets,report.runs[1].counters.targets,'explicit target count mapping differs across formats');verify();report.completed=true;save();
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+const PINS={
+  "/tmp/panack-signature-diagnostic-vm": "6d5729df639be332ced24eec0229ab7bdf008ec55eaf39cae1158fd6eae8f514",
+  "/tmp/panack-signature-diagnostic-build-report.json": "5713ab13f84f7835724f221a9435da20808c6547a2ce5a7d97a4fd3718df3143",
+  "/tmp/panack-signature-scope-v9-metadata.tsv": "b08b20050eb7e7b9ba4162bebe3b887f907aab0b74c40666a2e5e9b4f694e296",
+  "/tmp/panack-signature-scope-v10-metadata.tsv": "fcd08450baafe242ac2ab3a4657d065475611cb6debdcedea1b1975619aa1cc5"
+};
+module.exports={parse,EVENTS};
+if(require.main===module)main();
+```
+
+</details>
+
+<details>
+<summary>panack-signature-native-sample.cjs</summary>
+
+File: `/tmp/panack-signature-native-sample.cjs`; SHA-256: `78da120b500d278a818de116af90eab1d26cad9231f402ee96bea922019bffce`.
+
+```javascript
+'use strict';
+// Four predeclared native-stack profiles. Elapsed timestamps diagnose coverage only.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawn,spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function capture(command,args,options){
+ const before=Date.now(),beforeMono=process.hrtime.bigint(),child=spawn(command,args,{...options,stdio:['ignore','pipe','pipe']});let stdout='',stderr='',error=null;
+ const record={command,args,pid:child.pid,spawnRequestedAt:new Date(before).toISOString(),spawnRequestedMonoNs:String(beforeMono),spawnedAt:null,closedAt:null};
+ const observed=[]; const observe=(stream,data)=>{ observed.push({stream,at:new Date().toISOString(),monoNs:String(process.hrtime.bigint()),text:String(data)}); };
+ child.stdout.on('data',d=>{stdout+=d;observe('stdout',d);});child.stderr.on('data',d=>{stderr+=d;observe('stderr',d);});
+ child.on('exit',()=>{record.exitedAt=new Date().toISOString();record.exitedMonoNs=String(process.hrtime.bigint());});child.on('error',e=>{error=e;});child.on('spawn',()=>{record.spawnedAt=new Date().toISOString();});
+ const done=new Promise(resolve=>child.on('close',(status,signal)=>{record.closedAt=new Date().toISOString();record.closedMonoNs=String(process.hrtime.bigint());resolve({...record,status,signal,error:error?String(error):null,stdout,stderr,observed});}));return{child,record,done};
+}
+function profileMetadata(raw,pid,vm){
+ const single=re=>{const all=[...raw.matchAll(re)];assert.equal(all.length,1,'missing/ambiguous sample metadata '+re);return all[0][1].trim();};
+ const processLine=single(/^Process:\s+(.+)$/gm);assert(processLine.endsWith(`[${pid}]`),'sample PID differs');
+ const executable=path.basename(vm);assert(processLine.startsWith(executable+' '),'sample executable differs');
+ const sampledPath=single(/^Path:\s+(.+)$/gm);assert.equal(path.basename(sampledPath),executable);
+ const launchTime=single(/^Launch Time:\s+(.+)$/gm),sampleTime=single(/^Date\/Time:\s+(.+)$/gm);const launchMs=Date.parse(launchTime),sampleMs=Date.parse(sampleTime);assert(Number.isFinite(launchMs)&&Number.isFinite(sampleMs));assert(sampleMs>=launchMs);
+ assert(raw.includes('Call graph:\n'));assert(/\n\s+[1-9][0-9]* Thread_/.test(raw),'empty call graph');assert(raw.includes('(in '+executable+')'),'no sampled VM symbol');assert(raw.includes('com.apple.main-thread'),'no main-thread callgraph');
+ const callGraph=raw.slice(raw.indexOf('Call graph:'),raw.indexOf('Total number in stack')<0?undefined:raw.indexOf('Total number in stack'));
+ const threadRootSamples=[...callGraph.matchAll(/^    ([1-9][0-9]*) (Thread_[^\n]+)$/gm)].map(m=>({samples:m[1],thread:m[2],main:m[2].includes('com.apple.main-thread')}));assert(threadRootSamples.length>0);assert.equal(threadRootSamples.filter(x=>x.main).length,1);
+ return{processLine,sampledPath,launchTime,sampleTime,headerAttachDelayMs:sampleMs-launchMs,threadRootSamples,mainThreadSamples:threadRootSamples.find(x=>x.main).samples,allThreadRootSamples:String(threadRootSamples.reduce((n,x)=>n+BigInt(x.samples),0n))};
+}
+async function main(){
+ assert.equal(process.argv.length,2);const root=fs.realpathSync(process.cwd()),base=path.join(root,'build/performance-remediation/signature-index'),target=fs.realpathSync(path.join(root,'build/performance-remediation/signature-prefilter/target')),vm=path.join(root,'build/performance-remediation/direct-call-index-vm'),sample='/usr/bin/sample';
+ const compilers={v9:path.join(base,'after-v9.bc'),v10:path.join(base,'after-v10.bc')},oracle=path.join(root,'build/performance-remediation/signature-prefilter/before-v9.bc');
+ const pins={[vm]:'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d',[compilers.v9]:'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',[compilers.v10]:'6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b',[oracle]:'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',[sample]:'569d1e8f29e32e0557fdfffb7620e20126fab5df90f9e1bce4c6930ccded7363'};
+ const source=inventory(path.join(target,'src'),'src/'),sourceCommit='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';const tree=spawnSync('git',['ls-tree','-r','-z',sourceCommit,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0);assert.deepEqual(source.map(x=>[x.path,x.gitBlob]).sort(),tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort());
+ const verify=()=>{for(const[f,p]of Object.entries(pins))assert.equal(hash(f),p,f);assert.deepEqual(inventory(path.join(target,'src'),'src/'),source);};verify();
+ const out='/tmp/panack-signature-native-sample-results',output=path.join(out,'result.bc'),expected=fs.readFileSync(oracle);fs.mkdirSync(out,{mode:0o700});
+ const plan=[{id:'v9-1',format:'v9'},{id:'v10-1',format:'v10'},{id:'v10-2',format:'v10'},{id:'v9-2',format:'v9'}];
+ const report={completed:false,runnerSha256:hash(__filename),pins,sourceCommit,sourceManifestSha256:digest(JSON.stringify(source)),cwd:target,outputPath:output,plan,sampleDurationSeconds:60,sampleIntervalMilliseconds:1,maximumHeaderAttachDelayMs:1000,maximumSamplerRequestDelayMs:1000,method:'Four serial own-child PID profiles on the normal VM; launch sampler immediately after child spawn, no intentional sleep/warmup. Retain all runs, no exclusions or replacement runs.',limitations:['Profiler suspends all threads each tick and perturbs execution. All timestamps diagnose coverage, not acceptance or comparative performance.','Initial child startup precedes attachment. Record requested launch delay and sample header Date/Time minus Launch Time; neither establishes zero startup gap or an exact first sampled instruction.','Counts describe observed stacks, not wall-time fractions or comparable CPU percentages across phases/formats. Look for repeated native call-chain hotspots.','Sampling-completed receipt after compiler exit is only a coverage proxy: pipe delivery may lag actual sampling completion. Fail early coverage if header attach delay or sampler request delay exceeds the predeclared 1000 ms bound.',
+'Process-name/path headers can be privacy-sanitised; validate exact owned PID and executable basename plus pinned binary, not a broad name match.'],runs:[]};const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');
+ let activeChild=null,activeSampler=null;
+ try{
+  for(const item of plan){
+   verify();assert(!fs.existsSync(output));const childArgs=['run',compilers[item.format],'compile','src/compiler/main.panack','-o',output];
+   const child=capture(vm,childArgs,{cwd:target,env});activeChild=child;assert(Number.isInteger(child.child.pid));
+   const sampleFile=path.join(out,item.id+'.sample.txt');const sampler=capture(sample,[String(child.child.pid),'60','1','-mayDie','-file',sampleFile],{cwd:target,env});activeSampler=sampler;
+   report.active={...item,child:child.record,sampler:sampler.record};save();
+   let timedOut=false;const watchdog=setTimeout(()=>{timedOut=true;child.child.kill('SIGKILL');sampler.child.kill('SIGKILL');},180000);
+   const [compilerRun,samplerRun]=await Promise.all([child.done,sampler.done]);clearTimeout(watchdog);activeChild=null;activeSampler=null;
+   for(const[name,r]of [['compiler',compilerRun],['sampler',samplerRun]]){fs.writeFileSync(path.join(out,item.id+'.'+name+'.stdout'),r.stdout);fs.writeFileSync(path.join(out,item.id+'.'+name+'.stderr'),r.stderr);}
+   const row={...item,compiler:{...compilerRun},sampler:{...samplerRun},timedOut,samplerLaunchDelayNs:String(BigInt(samplerRun.spawnRequestedMonoNs)-BigInt(compilerRun.spawnRequestedMonoNs)),coverageValid:false,outputValid:false};delete row.compiler.stdout;delete row.compiler.stderr;delete row.sampler.stdout;delete row.sampler.stderr;report.runs.push(row);delete report.active;row.logs=Object.fromEntries(['compiler.stdout','compiler.stderr','sampler.stdout','sampler.stderr'].map(suffix=>[suffix,hash(path.join(out,item.id+'.'+suffix))]));save();
+   try {
+   assert(!timedOut,'profile watchdog expired');for(const run of [compilerRun,samplerRun]){assert.equal(run.error,null);assert.equal(run.status,0,run.stderr);assert.equal(run.signal,null);}
+   assert.equal(compilerRun.stderr,'');assert.equal(compilerRun.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected),'output differs');
+   const retained=path.join(out,item.id+'.bc');fs.renameSync(output,retained);row.output=retained;row.outputSha256=hash(retained);row.outputValid=true;save();
+   assert(BigInt(samplerRun.closedMonoNs)>=BigInt(compilerRun.closedMonoNs),'sampler finished before compiler; profile does not cover through completion');
+   const completion=samplerRun.observed.find(x=>x.text.includes('Sampling completed'));assert(completion,'sampling completion marker absent');row.samplingCompletedObserved=completion;assert(compilerRun.exitedMonoNs);assert(BigInt(completion.monoNs)>=BigInt(compilerRun.exitedMonoNs),'sampling completion observed before compiler exit; endpoint coverage uncertain');
+   assert(fs.existsSync(sampleFile));const raw=fs.readFileSync(sampleFile,'utf8');row.metadata=profileMetadata(raw,compilerRun.pid,vm);assert(row.metadata.headerAttachDelayMs<=report.maximumHeaderAttachDelayMs,'late header attach exceeds predeclared bound');assert(BigInt(row.samplerLaunchDelayNs)<=BigInt(report.maximumSamplerRequestDelayMs)*1000000n,'sampler request delay exceeds predeclared bound');row.sampleSha256=hash(sampleFile);
+   row.samplerLaunchDelayNs=String(BigInt(samplerRun.spawnRequestedMonoNs)-BigInt(compilerRun.spawnRequestedMonoNs));row.coverageValid=true;
+   row.logs=Object.fromEntries(['compiler.stdout','compiler.stderr','sampler.stdout','sampler.stderr'].map(suffix=>[suffix,hash(path.join(out,item.id+'.'+suffix))]));save();verify();console.log(JSON.stringify({id:item.id,outputSha256:row.outputSha256,sampleSha256:row.sampleSha256,headerAttachDelayMs:row.metadata.headerAttachDelayMs}));
+   } catch(error) {row.validationError=error.stack;if(fs.existsSync(output)){row.unvalidatedOutput=path.join(out,item.id+'.unvalidated.bc');fs.renameSync(output,row.unvalidatedOutput);row.unvalidatedOutputSha256=hash(row.unvalidatedOutput);}save();verify();console.log(JSON.stringify({id:item.id,validationError:error.message}));}
+  }
+  assert.equal(report.runs.length,4);verify();report.executionFinished=true;report.completed=report.runs.every(r=>r.coverageValid&&r.outputValid&&!r.validationError);save();assert(report.completed,'one or more retained profiles failed validation; no exclusions or replacement runs');
+ }catch(error){if(activeChild)activeChild.child.kill('SIGKILL');if(activeSampler)activeSampler.child.kill('SIGKILL');report.error=error.stack;save();throw error;}
+}
+module.exports={profileMetadata};
+if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1;});
+```
+
+</details>
+
+### Retained-result census reproduction sources
+
+These exact sources use the original runtime revision above. First complete the
+preceding diagnostic build, which supplies the object inventory consumed by this
+build script. Save the files under their named `/tmp` paths, then run the generator,
+build script and workload runner in that order from the checkout. The build also
+executes normal and sanitizer fixture checks. Existing result directories are
+refused. The same platform and pin/relocation limitations as the preceding archive
+apply; a changed build is a new experiment, not the original measured binary.
+
+`/tmp/panack-result-schema.h`, SHA-256 `473a866032e8957a75065dd35423cd19d3ebfef235ac5b2ad375e562610c20f4`:
+
+```c
+#ifndef RESULT_SCHEMA_H
+#define RESULT_SCHEMA_H
+#include <stdbool.h>
+#include <stdint.h>
+enum { RESULT_KINDS=10, RESULT_GENERIC=3, RESULT_ROWS=300, RESULT_FIELDS=8 };
+enum { R_REQUEST, R_MATCH, R_POPULATED, R_CLOSED, R_ELIGIBLE, R_GRAPH, R_ALLOC, R_SATURATED };
+typedef struct {
+    uint64_t rows[RESULT_ROWS][RESULT_FIELDS];
+    uint64_t graph_total, alloc_total, invalid_out, nested, depth, max_depth, invalid, requests;
+    bool overflow;
+} ResultObservation;
+void result_begin(void);
+void result_reset(void);
+bool result_enabled(void);
+int result_enter(unsigned kind, unsigned actual, unsigned generic, bool valid_out, bool match, bool populated, bool closed, bool saturated);
+void result_leave(int previous);
+void result_graph(void);
+void result_alloc(void);
+void result_snapshot(ResultObservation *out);
+void result_report(void);
+#ifdef RESULT_SELFTEST
+void result_seed(void);
+#endif
+#endif
+```
+
+`/tmp/panack-result-schema-support.c`, SHA-256 `724d8ad0be9520827e34cd6d0c8997afd04f768c391e1a286ef08719c15fdf23`:
+
+```c
+#include "panack-result-schema.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+static _Thread_local ResultObservation state;
+static _Thread_local bool enabled;
+static _Thread_local int active=-1;
+static void add(uint64_t *counter) { if(*counter==UINT64_MAX) state.overflow=true; else ++*counter; }
+void result_reset(void) { memset(&state,0,sizeof state); active=-1; }
+void result_begin(void) { result_reset(); enabled=true; }
+bool result_enabled(void) { return enabled; }
+int result_enter(unsigned kind,unsigned actual,unsigned generic,bool valid_out,bool match,bool populated,bool closed,bool saturated)
+{
+    if(!enabled) return -1;
+    int previous=active; active=-1;
+    add(&state.requests); if(state.depth) add(&state.nested); add(&state.depth);
+    if(state.depth>state.max_depth) state.max_depth=state.depth;
+    if(!valid_out) add(&state.invalid_out);
+    if(kind>=RESULT_KINDS||actual>=RESULT_KINDS||generic>=RESULT_GENERIC){add(&state.invalid);return previous;}
+    unsigned row=(kind*RESULT_KINDS+actual)*RESULT_GENERIC+generic;
+    add(&state.rows[row][R_REQUEST]);
+    if(match) {
+        add(&state.rows[row][R_MATCH]);
+        if(populated) {
+            add(&state.rows[row][R_POPULATED]);
+            if(saturated) add(&state.rows[row][R_SATURATED]);
+            if(closed) add(&state.rows[row][R_CLOSED]);
+            else if(valid_out) { add(&state.rows[row][R_ELIGIBLE]); active=(int)row; }
+        }
+    }
+    return previous;
+}
+void result_leave(int previous)
+{
+    if(!enabled) return;
+    if(!state.depth) add(&state.invalid); else --state.depth;
+    active=previous;
+}
+void result_graph(void) { if(enabled){add(&state.graph_total);if(active>=0)add(&state.rows[active][R_GRAPH]);} }
+void result_alloc(void) { if(enabled){add(&state.alloc_total);if(active>=0)add(&state.rows[active][R_ALLOC]);} }
+void result_snapshot(ResultObservation *out) { *out=state; }
+void result_report(void)
+{
+    if(!enabled){fputs("RESULT_SCHEMA\tunavailable\n",stderr);return;}
+    fputs("RESULT_SCHEMA\tbegin\t1\tmain-thread-only;innermost-call-resolve-exclusive\n",stderr);
+    fprintf(stderr,"totals\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%u\n",state.requests,state.graph_total,state.alloc_total,state.invalid_out,state.nested,state.depth,state.max_depth,state.invalid,(uint64_t)RESULT_ROWS,state.overflow?1u:0u);
+    for(unsigned row=0;row<RESULT_ROWS;row++){
+        fprintf(stderr,"row\t%u\t%u\t%u",row/(RESULT_GENERIC*RESULT_KINDS),(row/RESULT_GENERIC)%RESULT_KINDS,row%RESULT_GENERIC);
+        for(unsigned field=0;field<RESULT_FIELDS;field++)fprintf(stderr,"\t%"PRIu64,state.rows[row][field]);
+        fputc('\n',stderr);
+    }
+    fputs("RESULT_SCHEMA\tend\t1\n",stderr);
+}
+#ifdef RESULT_SELFTEST
+void result_seed(void){ state.requests=state.rows[0][R_REQUEST]=UINT64_MAX; }
+#endif
+```
+
+`/tmp/panack-result-schema-selfcheck.c`, SHA-256 `711dbb66332194588de60153c0acbc33c92841e04a67cde77d275a8598e9eee7`:
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "schema.h"
+#include "panack-result-schema.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+static unsigned row(unsigned expression,unsigned actual,unsigned generic) { return (expression*RESULT_KINDS+actual)*RESULT_GENERIC+generic; }
+static void vector(unsigned row, const uint64_t expected[RESULT_FIELDS], uint64_t requests,
+                   uint64_t graph, uint64_t alloc, uint64_t invalid_out)
+{
+    ResultObservation got; result_snapshot(&got);
+    assert(got.requests==requests && got.graph_total==graph && got.alloc_total==alloc);
+    assert(got.invalid_out==invalid_out && !got.depth && !got.nested && !got.invalid && !got.overflow);
+    for(unsigned r=0;r<RESULT_ROWS;r++)for(unsigned c=0;c<RESULT_FIELDS;c++)
+        assert(got.rows[r][c]==(r==row?expected[c]:0));
+}
+static void *disabled(void *unused)
+{
+    (void)unused; assert(!result_enabled());
+    int previous=result_enter(0,0,0,true,true,true,false,false);result_alloc();result_graph();result_leave(previous);
+    ResultObservation got;result_snapshot(&got);ResultObservation zero={0};assert(!memcmp(&got,&zero,sizeof got));
+    return NULL;
+}
+int main(void)
+{
+    VMSchemaType types[]={
+        {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1},
+        {SCHEMA_PARAMETER,0,1,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,1,1},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1},
+        {SCHEMA_PARAMETER,0,2,0,0}
+    };
+    uint32_t arguments[]={0,2},binders[]={0,1,1},parameter=1;
+    VMSchemaInput input={.types=types,.type_count=6,.arguments=arguments,.argument_count=2,.binders=binders,.binder_count=3};
+    VMSchemaFunction contracts[]={{17,0,0,1,1,SCHEMA_PURE},{91,1,1,0,3,SCHEMA_PURE},{92,2,1,0,5,SCHEMA_PURE}};
+    VMSchemaFunctions functions={contracts,3,&parameter,1};
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;VMSchemaOwner *owner=vm_schema_owner_create_with_functions(budget,&input,&functions,&status);
+    assert(owner&&status==SCHEMA_OK);VMSchemaHandle *natural=NULL,*out=NULL;
+    assert(vm_schema_resolve(owner,0,VM_SCHEMA_CLOSED,NULL,0,&natural)==SCHEMA_OK);
+    result_begin();VMSchemaCall *call=NULL,*generic=NULL,*parameter_call=NULL;
+    assert(vm_schema_call_create(owner,17,NULL,0,&call)==SCHEMA_OK);
+    const uint64_t construction[RESULT_FIELDS]={2,2,0,0,0,0,0};vector(row(SCHEMA_COLLECTION,9,0),construction,2,4,2,0);
+    result_reset();assert(vm_schema_call_resolve(call,1,&out)==SCHEMA_OK);
+    assert(out!=vm_schema_call_result(call));vm_schema_handle_release(out);
+    const uint64_t hit[RESULT_FIELDS]={1,1,1,0,1,2,1};vector(row(SCHEMA_COLLECTION,SCHEMA_COLLECTION,0),hit,1,2,1,0);
+    result_reset();assert(vm_schema_call_resolve(call,4,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    const uint64_t miss[RESULT_FIELDS]={1,0,0,0,0,0,0};vector(row(SCHEMA_COLLECTION,9,0),miss,1,2,1,0);
+    result_reset();assert(vm_schema_call_resolve(call,1,NULL)==SCHEMA_INVALID);
+    const uint64_t nullout[RESULT_FIELDS]={1,0,0,0,0,0,0};vector(row(9,9,2),nullout,1,0,0,1);
+    result_reset();assert(vm_schema_call_create(owner,91,&natural,1,&generic)==SCHEMA_OK);
+    const uint64_t generic_create[RESULT_FIELDS]={1,1,0,0,0,0,0};vector(row(SCHEMA_COLLECTION,9,1),generic_create,1,2,1,0);
+    result_reset();assert(vm_schema_call_resolve(generic,3,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    vector(row(SCHEMA_COLLECTION,SCHEMA_COLLECTION,1),hit,1,2,1,0);
+    result_reset();out=natural;assert(vm_schema_call_resolve(NULL,0,&out)==SCHEMA_INVALID&&!out);
+    vector(row(9,9,2),miss,1,0,0,0);
+    result_reset();out=natural;assert(vm_schema_call_resolve(call,UINT32_MAX,&out)==SCHEMA_INVALID&&!out);
+    vector(row(9,9,0),miss,1,0,0,0);
+    result_reset();VMSchemaHandle *array=vm_schema_call_result(call);
+    assert(vm_schema_call_create(owner,92,&array,1,&parameter_call)==SCHEMA_OK);
+    vector(row(SCHEMA_PARAMETER,9,1),generic_create,1,0,0,0);
+    result_reset();assert(vm_schema_call_resolve(parameter_call,5,&out)==SCHEMA_OK&&out==array);
+    vm_schema_handle_release(out);const uint64_t parameter_hit[RESULT_FIELDS]={1,1,1,0,1,0,0};
+    vector(row(SCHEMA_PARAMETER,SCHEMA_COLLECTION,1),parameter_hit,1,0,0,0);
+    vm_schema_budget_close(budget);result_reset();out=natural;
+    assert(vm_schema_call_resolve(call,1,&out)==SCHEMA_CLOSED&&!out);
+    const uint64_t closed[RESULT_FIELDS]={1,1,1,1,0,0,0};vector(row(SCHEMA_COLLECTION,SCHEMA_COLLECTION,0),closed,1,0,0,0);
+    result_reset();int outer=result_enter(3,3,0,true,true,true,false,false);
+    result_alloc();int inner=result_enter(3,3,1,true,false,false,false,false);result_alloc();result_leave(inner);
+    result_graph();result_leave(outer);ResultObservation got;result_snapshot(&got);
+    assert(got.nested==1&&got.max_depth==2&&!got.depth&&got.alloc_total==2&&got.graph_total==1);
+    assert(got.rows[row(3,3,0)][R_ALLOC]==1&&got.rows[row(3,3,0)][R_GRAPH]==1&&!got.rows[row(3,3,1)][R_ALLOC]);
+    result_reset();result_seed();int previous=result_enter(0,0,0,true,false,false,false,false);result_leave(previous);
+    result_snapshot(&got);assert(got.overflow&&got.requests==UINT64_MAX&&got.rows[0][R_REQUEST]==UINT64_MAX);
+    pthread_t thread;assert(!pthread_create(&thread,NULL,disabled,NULL));assert(!pthread_join(thread,NULL));
+    vm_schema_call_release(parameter_call);vm_schema_call_release(generic);vm_schema_call_release(call);vm_schema_handle_release(natural);
+    vm_schema_owner_release(owner);assert(!vm_schema_budget_used(budget));vm_schema_budget_release(budget);
+    puts("result schema selfcheck: 11 exact real vectors; nesting, saturation and disabled-thread passed");
+    return 0;
+}
+```
+
+`/tmp/panack-result-schema-wrapper.c`, SHA-256 `4534dcfaf892b8ec0136e7066ada9d2ef1b36e1e2cab9cf7628a9247f988006a`:
+
+```c
+#include "panack-result-schema.h"
+#include <stdio.h>
+#include <stdlib.h>
+static int status=-1;static bool returned;
+int result_original_main(int argc,char **argv);
+static void report(void){result_report();fprintf(stderr,"RESULT_SCHEMA\tstatus\tavailable=%u\treturned=%u\texit_status=%d\n",result_enabled()?1u:0u,returned?1u:0u,status);}
+int main(int argc,char **argv){result_begin();if(atexit(report))return 125;status=result_original_main(argc,argv);returned=true;return status;}
+```
+
+`/tmp/panack-result-schema-generate.cjs`, SHA-256 `f695d9d46d82144dfea52e062502ad237d16202916f3eab72555a957081d612e`:
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
+const source='src/vm/schema.c',original=fs.readFileSync(source,'utf8');let text=original;const changes=[];
+function replace(label,from,to){assert.equal(text.split(from).length-1,1,label);text=text.replace(from,to);changes.push({label,from,to});}
+replace('include','#include "schema.h"','#include "schema.h"\n#include "/tmp/panack-result-schema.h"');
+replace('call resolver',`    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!call) return SCHEMA_INVALID;
+    return vm_schema_resolve(call->owner, expression, call->function->binder,
+                             call->types, call->generic_count, out);`,
+`    if (!out) {
+        int previous = result_enter(RESULT_KINDS - 1, RESULT_KINDS - 1, 2,
+                                    false, false, false, false, false);
+        result_leave(previous);
+        return SCHEMA_INVALID;
+    }
+    *out = NULL;
+    unsigned kind = call && expression < call->owner->tables.type_count
+        ? (unsigned)call->owner->tables.types[expression].kind : RESULT_KINDS - 1;
+    bool match = call && expression == call->function->result;
+    VMSchemaHandle *result = match ? vm_schema_call_result(call) : NULL;
+    int previous = result_enter(kind, result ? (unsigned)result->kind : RESULT_KINDS - 1,
+                                call ? (call->generic_count ? 1u : 0u) : 2u,
+                                true, match, result != NULL, call && call->owner->budget->closed,
+                                result && result->refs == SIZE_MAX);
+    VMSchemaStatus status = call ? vm_schema_resolve(call->owner, expression, call->function->binder,
+                                                   call->types, call->generic_count, out) : SCHEMA_INVALID;
+    result_leave(previous);
+    return status;`);
+replace('graph visit','        uint32_t i = workspace->resolution.order[completed];','        result_graph();\n        uint32_t i = workspace->resolution.order[completed];');
+replace('allocated handle','    *handle = (VMSchemaHandle){','    result_alloc();\n    *handle = (VMSchemaHandle){');
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+fs.writeFileSync('/tmp/panack-result-schema.c',text);fs.writeFileSync('/tmp/panack-result-schema-patch.json',JSON.stringify({source,sourceSha256:hash(original),instrumentedSha256:hash(text),generatorSha256:hash(fs.readFileSync(__filename)),changes},null,2)+'\n');
+```
+
+`/tmp/panack-result-schema-build.cjs`, SHA-256 `30ff96e71dd45184b4d8ed1f68995000329ab38c118cf30ae68faf188fadec08`:
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const old=JSON.parse(fs.readFileSync('/tmp/panack-signature-diagnostic-build-report.json'));
+const objects=old.inputs.filter(x=>x.file.endsWith('.o')).map(x=>x.file);objects.push(require('path').resolve('build/vm/execute.o'));
+const revision='729c729d975b1ac109e1ee7ea30b028a9422afce';
+for(const source of ['schema.c','main.c']){let r=spawnSync('git',['show',revision+':src/vm/'+source],{encoding:'utf8'});assert.equal(r.status,0);assert.equal(r.stdout,fs.readFileSync('src/vm/'+source,'utf8'));}
+fs.copyFileSync('src/vm/main.c','/tmp/panack-result-schema-main.c');
+const files=['/tmp/panack-result-schema.c','/tmp/panack-result-schema.h','/tmp/panack-result-schema-support.c','/tmp/panack-result-schema-selfcheck.c','/tmp/panack-result-schema-wrapper.c','/tmp/panack-result-schema-main.c','/tmp/panack-result-schema-generate.cjs','/tmp/panack-result-schema-patch.json',__filename,...objects,...objects.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'))];
+files.push(...fs.readdirSync('src/vm').filter(x=>x.endsWith('.h')).map(x=>'src/vm/'+x),'/opt/homebrew/opt/openssl@3/lib/libcrypto.a');
+const report={completed:false,revision,inputs:files.map(file=>({file,sha256:hash(file)})),commands:[]};const save=()=>fs.writeFileSync('/tmp/panack-result-schema-build-report.json',JSON.stringify(report,null,2)+'\n');save();
+const flags=['-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-I/tmp','-pthread'];const libs=['-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+function run(id,cmd,args){const r=spawnSync(cmd,args,{encoding:'utf8'});fs.writeFileSync('/tmp/panack-result-schema-'+id+'.stdout',r.stdout||'');fs.writeFileSync('/tmp/panack-result-schema-'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);report.commands.push({id,cmd,args,stdout:r.stdout,stderr:r.stderr});save();}
+for(const mode of ['normal','sanitize']){const extra=mode==='normal'?['-O2']:['-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined'];const objs=mode==='normal'?objects:objects.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'));const bin='/tmp/panack-result-schema-selfcheck-'+mode;
+run('build-'+mode,'cc',[...extra,...flags,'-DRESULT_SELFTEST','/tmp/panack-result-schema-selfcheck.c','/tmp/panack-result-schema.c','/tmp/panack-result-schema-support.c',...objs,'-o',bin,...libs]);run('check-'+mode,bin,[]);}
+run('main','cc',['-O2',...flags,'-Dmain=result_original_main','-c','/tmp/panack-result-schema-main.c','-o','/tmp/panack-result-schema-main.o']);
+run('vm','cc',['-O2',...flags,'/tmp/panack-result-schema-wrapper.c','/tmp/panack-result-schema-support.c','/tmp/panack-result-schema.c','/tmp/panack-result-schema-main.o',...objects,'-o','/tmp/panack-result-schema-vm',...libs]);
+for(const f of report.inputs)assert.equal(hash(f.file),f.sha256);
+report.vmSha256=hash('/tmp/panack-result-schema-vm');report.completed=true;save();console.log(report.vmSha256);
+```
+
+`/tmp/panack-result-schema-run.cjs`, SHA-256 `9b81cbeaa1f117f9df5efc377ac6a1aa9b7aefdd6c371afc585427d8a96a2a48`:
+
+```javascript
+'use strict';
+// Two fixed v10 diagnostic compilations; no timings.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+
+const VM_PIN="444c3a391ba9cacc64bcf53ba25c963b69a56d169a974317c982b61f8329c522";
+const BUILD_PIN="32401668c622351043589cbd76c42200a81a3dce41f1bc1b2e3d6c1d50e096be";
+
+const uint=s=>{assert.match(s,/^(0|[1-9][0-9]*)$/);const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+function parse(raw){
+ const lines=raw.trimEnd().split('\n');assert.equal(lines.length,304);assert(raw.endsWith('\n'));
+ assert.equal(lines[0],'RESULT_SCHEMA\tbegin\t1\tmain-thread-only;innermost-call-resolve-exclusive');
+ const t=lines[1].split('\t');assert.equal(t.shift(),'totals');assert.equal(t.length,10);t.forEach(uint);
+ const [requests,graph,alloc,invalid_out,nested,depth,max_depth,invalid,rowcount,overflow]=t;
+ assert.equal(invalid_out,'0');assert.equal(depth,'0');assert.equal(invalid,'0');assert.equal(rowcount,'300');assert.equal(overflow,'0');assert(uint(requests)>0n);assert(uint(max_depth)>0n);
+ let requestSum=0n,graphSum=0n,allocSum=0n;const rows=[];
+ for(let index=0;index<300;index++){
+  const parts=lines[index+2].split('\t');assert.equal(parts.shift(),'row');assert.equal(parts.length,11);parts.forEach(uint);
+  const [expression_kind,result_kind,generic,...values]=parts;
+  assert.equal(Number(expression_kind),Math.floor(index/30));assert.equal(Number(result_kind),Math.floor(index/3)%10);assert.equal(Number(generic),index%3);
+  const [request,match,populated,closed,eligible,graph_nodes,allocations,saturated]=values.map(uint);
+  assert(match<=request&&populated<=match&&closed<=populated&&eligible===populated-closed&&saturated<=populated);
+  if(!eligible)assert(graph_nodes===0n&&allocations===0n);
+  if(Number(generic)===2||Number(expression_kind)===9)assert.equal(request,0n);
+  if(Number(result_kind)===9)assert.equal(populated,0n);
+  requestSum+=request;graphSum+=graph_nodes;allocSum+=allocations;
+  rows.push({expression_kind,result_kind,generic,requests:values[0],matches:values[1],populated:values[2],closed:values[3],eligible:values[4],graph_nodes:values[5],allocations:values[6],saturated:values[7]});
+ }
+ assert.equal(requestSum,uint(requests));assert(graphSum<=uint(graph));assert(allocSum<=uint(alloc));
+ assert.equal(lines[302],'RESULT_SCHEMA\tend\t1');assert.equal(lines[303],'RESULT_SCHEMA\tstatus\tavailable=1\treturned=1\texit_status=0');
+ return {totals:{requests,graph,alloc,invalid_out,nested,depth,max_depth,invalid,overflow},eligibleGraph:graphSum.toString(),eligibleAllocations:allocSum.toString(),rows};
+}
+function main(){
+ assert.equal(process.argv.length,2);const root=fs.realpathSync(process.cwd()),target=fs.realpathSync('build/performance-remediation/signature-prefilter/target');
+ const vm='/tmp/panack-result-schema-vm',compiler=path.resolve('build/performance-remediation/signature-index/after-v10.bc'),oracle=path.resolve('build/performance-remediation/signature-prefilter/before-v9.bc'),out='/tmp/panack-result-schema-results',output=path.join(out,'result.bc');
+ const build=JSON.parse(fs.readFileSync('/tmp/panack-result-schema-build-report.json'));assert.equal(build.completed,true);
+ const compilerPin='6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b',oraclePin='dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8';
+ const source=inventory(path.join(target,'src'),'src/'),sourceCommit='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+ const tree=spawnSync('git',['ls-tree','-r','-z',sourceCommit,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0);
+ const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(r=>[r.path,r.gitBlob]).sort(),expectedTree);
+ function verify(){assert.equal(hash(vm),VM_PIN);assert.equal(hash('/tmp/panack-result-schema-build-report.json'),BUILD_PIN);assert.equal(hash(compiler),compilerPin);assert.equal(hash(oracle),oraclePin);for(const input of build.inputs)assert.equal(hash(input.file),input.sha256,input.file);assert.deepEqual(inventory(path.join(target,'src'),'src/'),source);}
+ verify();const expected=fs.readFileSync(oracle);fs.mkdirSync(out,{mode:0o700});
+ const report={completed:false,measurement:'two fixed v10 repeats; counts only; no timing claims',runnerSha256:hash(__filename),vmSha256:VM_PIN,buildSha256:BUILD_PIN,compilerPin,oraclePin,sourceCommit,sourceManifestSha256:digest(JSON.stringify(source)),buildProvenance:build,runs:[]};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');
+ try {for(let repeat=1;repeat<=2;repeat++){
+  verify();assert(!fs.existsSync(output));const id='v10-'+repeat,args=['run',compiler,'compile','src/compiler/main.panack','-o',output];report.active={id,args};save();
+  const r=spawnSync(vm,args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});
+  fs.writeFileSync(path.join(out,id+'.stdout'),r.stdout||'');fs.writeFileSync(path.join(out,id+'.diagnostic.tsv'),r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.signal,null);assert.equal(r.stdout,'wrote '+output+'\n');assert(fs.readFileSync(output).equals(expected));
+  const counters=parse(r.stderr),retained=path.join(out,id+'.bc');fs.renameSync(output,retained);report.runs.push({id,args,outputSha256:hash(retained),rawSha256:hash(path.join(out,id+'.diagnostic.tsv')),counters});delete report.active;save();verify();console.log(JSON.stringify({id,totals:counters.totals,eligibleAllocations:counters.eligibleAllocations}));
+ }assert.deepEqual(report.runs[0].counters,report.runs[1].counters);report.completed=true;save();}
+ catch(error){report.error=error.stack;save();throw error;}
+}
+module.exports={parse};if(require.main===module)main();
+```
+
 ## GI#789 shared body-signature index, 11 December 2026
 
 The compiler now builds a reusable body-signature index for each complete checking

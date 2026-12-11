@@ -2051,6 +2051,15 @@ VMSchemaStatus vm_schema_call_resolve(VMSchemaCall *call, uint32_t expression,
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
     if (!call) return SCHEMA_INVALID;
+    if (expression == call->function->result && !call->owner->budget->closed) {
+        VMSchemaHandle *result = vm_schema_call_result(call);
+        /* Construction leaves this slot empty. A saturated retained result
+         * still permits the resolver to build a distinct compound handle. */
+        if (result && vm_schema_handle_retain(result)) {
+            *out = result;
+            return SCHEMA_OK;
+        }
+    }
     return vm_schema_resolve(call->owner, expression, call->function->binder,
                              call->types, call->generic_count, out);
 }

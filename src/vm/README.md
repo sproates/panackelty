@@ -37,6 +37,13 @@ it does not provide general adoption of untyped values. Verification-derived
 result indexes are not serialized. Native result allocation and schema ownership
 are covered by the typed execution allocation-failure tests.
 
+Within a typed call, resolving its exact result expression reuses the already
+resolved result handle when the schema budget is open. The caller receives its
+own retained reference. Empty construction slots, other expressions and failed
+retains use the general resolver; a closed budget preserves its existing error
+behaviour. This adds no cache or persistent storage. Value and guard checks still
+run, although successful reuse can avoid allocation and identity-comparison work.
+
 The native representation, ownership, allocation, and reclamation rules are
 specified in [`VALUE_MODEL.md`](VALUE_MODEL.md).
 

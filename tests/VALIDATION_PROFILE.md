@@ -6,6 +6,2025 @@
 
 # Validation profiling baseline
 
+## GI#789 closed compound root sharing, 11 December 2026
+
+**The first ordinary-link comparison does not justify acceptance.** Typed v10
+median wall time improves **2.76%**, but ordinary v9 worsens **1.96%**, with three
+of four v9 pairs slower. A separate schema-last comparison supports provisional
+development retention of the combined sharing and link-order change: typed wall
+time improves 4.74%, while v9 pair directions are mixed. The original adverse
+series remains separate. Broader performance and memory acceptance remain open.
+
+### Product design and ownership
+
+Baseline runtime revision is `ba32acb311d0a2f486fda516a0bbc0490046d645`.
+The candidate adds owner-local weak slots indexed by schema expression and a
+charged immutable bitmap identifying transitively closed expressions. Closure
+is derived after complete owner validation: parameters are dependent, ordinary
+arguments precede their parent, and guard bases have already been validated
+closed, including forward edges. Nominal declaration fields are not handle
+expression dependencies.
+
+Only requested closed compound roots and guards consult or publish these slots.
+Parameter aliases, core leaves, nullary nominal leaves and other nullary leaves
+keep their existing paths. Output clearing and general expression, owner,
+binder, generic-count, argument-owner and closed-budget admission precede a
+lookup. A successful retain returns the live root; retain failure falls through
+to the original resolver. Graph children neither consult nor publish root slots.
+A fresh root is published only after complete successful resolution and cleanup.
+
+A handle's live weak-slot pointer shares storage with its zero-reference
+release-worklist link. Matching slots are cleared before that storage is reused
+at every zero-reference transition: root, ordinary child and guard base. Clearing
+checks pointer identity, so an old saturated root cannot clear its replacement's
+slot. Handles retain the owner; the owner's slots do not retain handles. This
+avoids a cycle and permits ordinary teardown after the last external reference.
+
+Measured native layout is **384 bytes for the owner header versus 368 before**;
+the handle header remains **64 bytes**. On this platform charged storage adds
+`8 * type_count` bytes for pointers and `8 * ceil(type_count / 64)` bytes for
+the bitmap, with alignment included in the complete owner charge. Relative
+charge tests cover the bitmap boundary and a one-byte-short owner budget.
+No Value/Instruction layout, public API or bytecode-format change is involved.
+
+Reuse intentionally reduces allocation and can reduce identity-comparison work;
+it does not preserve the previous allocation-failure schedule. Actual value,
+structural, guard, effect and ownership checks remain in place. Closed-expression
+counts in the following origin record motivated the experiment; they did not
+establish live sharing or a timing improvement.
+
+### Correctness and fixture adaptations
+
+Focused schema unit/fault checks pass. **Full normal and ASan/UBSan native module
+and allocation-fault suites pass**, with **7,052 allocation failures checked**
+in each full fault run. Sanitizer executions use `detect_leaks=0` and
+`halt_on_error=1`; fixtures also assert explicit ownership, budget and fault-live
+cleanup. Canonical compiler, functional and bootstrap programme validation is
+still deferred and is not implied by these native checks.
+
+New tracked tests cover warm identity reuse, distinct expressions and owners,
+absence of child lookup/publication, dependent generic isolation, closed roots
+under valid generic environments, invalid warm-hit admission, forward guard
+bases and predicates, escaped ownership, cached-child final release, charged
+storage, partial allocation failure and retry. Private normal/sanitizer fixtures
+include the exact production schema source without adding a public test hook.
+They check both saturated overwrite release orders, all three zero-reference
+transitions, partial child-retain rollback, exact-budget hit/miss behavior and
+the measured layout.
+
+Four existing fixture premises changed deliberately:
+
+- The shared-call fault fixture uses distinct equivalent expression IDs for its
+  two parameters and result, preserving its original partial-construction
+  allocation sites and minimum count. A separate expression remains a cold miss.
+- The aggregate member-work fixture constructs its stored value from a distinct
+  equivalent root expression, retaining the original comparison-work limits and
+  record/variant failure assertions.
+- The phantom comparison fixture uses a second equivalent root expression to
+  retain independent child graphs. Its original `SCHEMA_LIMIT` and self-identity
+  assertions remain unchanged.
+- Repeated resolution of the same closed expression in `closed_handles` now
+  expects pointer identity; owner, type, substitution and lifetime checks remain.
+
+The first focused run failed at the phantom fixture's old distinct-root premise;
+the next failed at `closed_handles`' old pointer-distinct expectation. Those
+runs are preserved, and the fixture changes above address the intended sharing
+behavior rather than relaxing a limit. A batch audit checked remaining deliberate
+nonidentity/allocation boundaries. Final full suites passed afterward. Independent
+read-only review found no outstanding product, test or diagnostic issue.
+
+Exact suite commands, run serially before any compiler measurements:
+
+```sh
+make native-module-build native-fault-build
+build/vm/test_modules schemas
+build/fault/test_faults schemas
+make native-unit
+make native-fault
+make BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/sanitize/vm/test_modules
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/sanitize/fault/test_faults
+node /tmp/panack-root-sharing-private-build.cjs
+```
+
+### Actual live-sharing diagnostic
+
+Two fixed current-v10 compilations produced exact frozen-oracle bytecode and
+identical counters. The copied diagnostic schema adds only fixed main-thread TLS
+counters; instrumentation adds no shadow map, allocation or I/O in the observed
+paths. The underlying resolver still allocates on misses. Disabled
+threads contribute nothing. Normal and ASan/UBSan counter fixtures check exact
+hit/miss/publication/replacement/clear/allocation counts and thread exclusion.
+The runner checks complete reports, bounded integers, input pins, exact output,
+repeat equality and lifecycle reconciliation.
+
+| Observation, identical in both runs | Count |
+| --- | ---: |
+| Eligible root lookups | 23,377,052 |
+| Hits | 13,917,409 |
+| Misses | 9,459,643 |
+| Empty-slot publications | 9,459,643 |
+| Matching slot clears | 9,459,643 |
+| Failed retains / replacements / stale clears | 0 / 0 / 0 |
+| Peak / final occupied weak slots | 48 / 0 |
+| Invalid / overflow flags | 0 / 0 |
+| Successful handle allocations | 13,602,213 |
+
+The observed hit rate is **59.5345%**. Successful `new_handle` mallocs fall from
+**27,782,261** in the immediately preceding origin census to **13,602,213**, a
+reduction of **14,180,048 (51.0399%)**. Both diagnostics use the same compiler,
+frozen source and exact output oracle. These counts include successful mallocs
+for handles that could later be rolled back; they are not retained-memory or
+elapsed-time measurements. Peak slot occupancy is not an owner/handle byte count.
+The equality `lookups = hits + misses` holds, and empty publications minus
+matching clears equals zero final live slots. Replacement/stale-clear and
+retain-failure counters are retained separately rather than counted as gains.
+
+### First ordinary-link timing series: adverse v9, not accepted
+
+The completed protocol retains four warmups, one per runtime/format, followed by
+four balanced adjacent before/after rounds across both formats: **20 launches,
+16 measured rows**. Only the runtime changes within a format. Fresh processes,
+fixed compiler artifacts, frozen source, exact output and input hashes are
+checked for every row. Source/input hashing warms filesystem pages; this is not
+a cold-filesystem measurement. There are no omitted or replacement observations.
+
+| Variant | Wall median s (range) | User median s | Instructions, billions | Peak RSS median MiB |
+| --- | ---: | ---: | ---: | ---: |
+| before9 | 13.275 (13.21–13.63) | 13.060 | 299.936 | 524.59 |
+| after9 | 13.535 (13.42–13.63) | 13.280 | 300.655 | 524.10 |
+| before10 | 17.230 (17.17–18.06) | 16.975 | 381.757 | 515.27 |
+| after10 | 16.755 (16.63–16.96) | 16.500 | 368.463 | 509.85 |
+
+| Format | Wall change | User change | Instruction change | Peak RSS change | Wall pairs faster / slower |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v9 | +1.96% | +1.68% | +0.24% | −0.09% | 1 / 3 |
+| v10 | −2.76% | −2.80% | −3.48% | −1.05% | 4 / 0 |
+
+Every v10 pair has fewer instructions and lower wall time. Every v9 pair has
+more instructions; three have higher wall time. The v10 median improves by
+0.475 seconds. The apparent cross-format gap falls by 0.735 seconds, but 0.260
+seconds of that change comes from slower v9 and must not be credited as typed
+progress. This small four-pair sample establishes neither statistical significance
+nor a cause for the ordinary-runtime movement. Code placement and environmental
+variation remain possible explanations; the series does not distinguish them.
+Peak RSS is process high-water memory, not live schema retention.
+
+### Separate schema-last comparison: completed
+
+This single predeclared comparison evaluates the **combined change: closed-root
+sharing plus schema-last project linking**, against the retained ordinary-link
+baseline. It does not isolate the cause of the first series' v9 slowdown. That
+adverse series remains preserved separately above and below; results are not
+pooled. There was no padding, alignment tuning, order search or replacement run.
+
+The build copied 42 byte-identical non-schema project objects, preserving their
+existing sorted order, then linked the respective schema object, followed by all
+original libraries. Baseline schema was reconstructed from `ba32acb3` with
+identical pinned headers and reproduced its original object hash exactly.
+The schema-last baseline binary was inspected only; it was not another timed arm.
+Outputs use the production basename `panack-vm` in separate directories.
+
+Link maps show **592 of 593** shared non-schema project text symbols with equal
+addresses and sizes. The linker-placed `host.o:_host_call.cold.1` moves from
+`0x100215DA8` to `0x100216028`, retaining size `0x28`. This is **not matched
+layout**. No claim is made that executable bytes, library placement, unwind data,
+other data or link-edit information match. All maps, symbol inventories and load
+commands are retained with the build report.
+
+Four retained warmups precede four balanced adjacent measured rounds for each
+format. All 20 launches succeeded with exact oracle output; every raw time field,
+stdout and retained artifact hash was checked again by the analyser. Input/source
+hashing warms filesystem pages. No row was omitted or replaced.
+
+| Variant | Wall median s (range) | User median s | System median s | Instructions median (range) | RSS median bytes (range) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| before9 | 13.420 (13.22–13.50) | 13.165 | 0.195 | 300008718563 (299748323672–300045303150) | 547594240 (545013760–556711936) |
+| after9 | 13.280 (13.14–13.63) | 13.035 | 0.195 | 299982537516 (299896385676–300149394178) | 553852928 (536920064–555253760) |
+| before10 | 17.415 (17.37–17.44) | 17.090 | 0.215 | 381855175615.5 (381784928600–382025732575) | 544268288 (531316736–546881536) |
+| after10 | 16.590 (16.42–16.73) | 16.335 | 0.195 | 368131002313 (368101976268–368206089911) | 530980864 (523042816–534839296) |
+
+Typed median wall time falls **0.825s (4.74%)**, retired instructions **3.59%**,
+and peak RSS **2.44%**. Every typed pair improves on all three measures.
+Ordinary-v9 median wall falls **0.140s (1.04%)**, with mixed two-faster/two-slower
+pairs; retired instructions change **−0.0087%**. Its peak-RSS median increases
+**6,258,688 bytes (1.14%)**, with overlapping observed ranges. These four pairs do
+not establish a general absence of regression or statistical significance.
+
+The within-series typed gap changes from **3.995s (29.77%)** to **3.310s
+(24.92%)**. Both format medians improve; no gain is credited to slower v9 in this
+series. These are limited development observations. The same-artifact typed
+improvement and independent review support provisional development retention of
+the combined change; broad programme acceptance remains open.
+Peak RSS measures whole-process high-water memory, not live schema retention.
+The successful diagnostic allocation reduction above remains separate count
+evidence, not an explanation of the measured wall-time difference.
+
+| Round | Format | Wall difference s | Wall change | Instruction difference | Instruction change | RSS difference bytes | RSS change |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | v9 | 0.08 | +0.605% | 193290700 | +0.064% | 8781824 | +1.611% |
+| 1 | v10 | -0.84 | -4.817% | -13597024955 | -3.561% | -10190848 | -1.870% |
+| 2 | v9 | -0.18 | -1.339% | 118423248 | +0.039% | 3751936 | +0.682% |
+| 2 | v10 | -0.79 | -4.548% | -13642883670 | -3.573% | -12484608 | -2.283% |
+| 3 | v9 | -0.36 | -2.667% | -21842490 | -0.007% | -19791872 | -3.555% |
+| 3 | v10 | -0.69 | -3.961% | -13787276669 | -3.610% | -15941632 | -2.933% |
+| 4 | v9 | 0.23 | +1.716% | -90080520 | -0.030% | 10223616 | +1.876% |
+| 4 | v10 | -0.99 | -5.686% | -13923756307 | -3.645% | -8273920 | -1.557% |
+
+All schema-last observations, including the four predeclared warmups:
+
+| Phase | Round | Variant | Wall s | User s | System s | RSS bytes | Retired instructions |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| warmup | 0 | before9 | 13.07 | 12.84 | 0.19 | 554647552 | 299963988577 |
+| warmup | 0 | after9 | 13.71 | 13.08 | 0.21 | 554680320 | 300012695201 |
+| warmup | 0 | before10 | 17.37 | 16.97 | 0.27 | 536526848 | 382066143074 |
+| warmup | 0 | after10 | 16.66 | 16.42 | 0.19 | 522305536 | 367996740019 |
+| measured | 1 | before9 | 13.22 | 13.01 | 0.18 | 545013760 | 299748323672 |
+| measured | 1 | after9 | 13.30 | 13.06 | 0.20 | 553795584 | 299941614372 |
+| measured | 1 | before10 | 17.44 | 17.11 | 0.21 | 545030144 | 381803114866 |
+| measured | 1 | after10 | 16.60 | 16.32 | 0.21 | 534839296 | 368206089911 |
+| measured | 2 | after10 | 16.58 | 16.35 | 0.20 | 534396928 | 368142044930 |
+| measured | 2 | before10 | 17.37 | 17.07 | 0.22 | 546881536 | 381784928600 |
+| measured | 2 | after9 | 13.26 | 13.01 | 0.20 | 553910272 | 300149394178 |
+| measured | 2 | before9 | 13.44 | 13.16 | 0.20 | 550158336 | 300030970930 |
+| measured | 3 | before9 | 13.50 | 13.25 | 0.20 | 556711936 | 300045303150 |
+| measured | 3 | after9 | 13.14 | 12.93 | 0.17 | 536920064 | 300023460660 |
+| measured | 3 | before10 | 17.42 | 17.13 | 0.21 | 543506432 | 381907236365 |
+| measured | 3 | after10 | 16.73 | 16.47 | 0.19 | 527564800 | 368119959696 |
+| measured | 4 | after10 | 16.42 | 16.18 | 0.19 | 523042816 | 368101976268 |
+| measured | 4 | before10 | 17.41 | 16.96 | 0.29 | 531316736 | 382025732575 |
+| measured | 4 | after9 | 13.63 | 13.35 | 0.19 | 555253760 | 299896385676 |
+| measured | 4 | before9 | 13.40 | 13.17 | 0.19 | 545030144 | 299986466196 |
+
+#### Schema-last pins and reproduction
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Ordinary-link baseline VM | `2211979dbe5af8b3a36fcfd20e152a87ca55d483206ab8a788e184b4fe92e058` |
+| Schema-last baseline VM (static inspection only) | `5085d70be2abcac4bf3a28ffd937e154d5609b70d882ae7a41004af384756b51` |
+| Schema-last candidate VM | `cfb870dec2cfefbf037dd5ef6bec6e27536967a4d73b43c5210ba2b66544f27d` |
+| Baseline schema.o | `50e928448cb102d8f1741644c44d27d9c7318ae4c23952e7f44cda85771947ff` |
+| Candidate schema.o | `b475dc2398677590fb68df43f78fc929ac55a9712cec4f0a3b3195d2ad56cfc5` |
+| Build report | `023c89a2f8b3b98f909776239660960d0be73ce4f98071a2e1ebcdc2c6ca165f` |
+| Twenty-row report | `47bc1b545cec9ad1a5daa38c8505dde31906bed28f02fed4189581f4253e0f8b` |
+| Analysis | `ddb41ed250974f70763106cb518f01719645aa300b84483a6ebda36c4e6739ba` |
+| Build script | `1b1f273a5bc87d6095f9c4bfb25d3072474631f77b2f64b5e89147d68f402274` |
+| Paired runner | `11726bd557101cc78d876ffa443e347c8ad7dedf318687608a0389f63927314b` |
+| Analyser | `53117fde631733f81e8084119b7475b55af85f8aa6a0c037adc2e707c3e0e9aa` |
+
+Compiler pins remain `fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed`
+(v9) and `6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b`
+(v10), target revision `154ab5d8c26b0bf61dcc13a758f5928d4c55e537`, and exact
+output `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+Build maps, logs and its 91 pinned inputs are recorded beneath
+`build/performance-remediation/closed-schema-last/`. All timing outputs and raw
+metrics remain in `/tmp/panack-closed-schema-last-pairs/`.
+
+The following informational recipe reconstructs the exact runner and analyser
+from their already-embedded first-series sources below, avoiding duplicate
+archives. Check the resulting hashes against the table before use. The build
+script is archived verbatim afterward. Run from the core checkout with the
+pinned ordinary/candidate build reports and objects prepared as documented above.
+Use fresh output directories; preserve original evidence. Rebuilt binaries and
+reports require reviewed new pins if platform/toolchain paths differ.
+
+```javascript
+const fs = require('fs');
+const runner = fs.readFileSync('/tmp/panack-closed-schema-sharing-pairs.cjs', 'utf8')
+  .replace("out='/tmp/panack-closed-schema-sharing-pairs'",
+           "out='/tmp/panack-closed-schema-last-pairs'");
+fs.writeFileSync('/tmp/panack-closed-schema-last-pairs.cjs', runner, {flag: 'wx'});
+const analyser = fs.readFileSync('/tmp/panack-closed-schema-sharing-analyse.cjs', 'utf8')
+  .replaceAll('panack-closed-schema-sharing', 'panack-closed-schema-last');
+fs.writeFileSync('/tmp/panack-closed-schema-last-analyse.cjs', analyser, {flag: 'wx'});
+```
+
+```sh
+node /tmp/panack-closed-schema-last-build.cjs
+# Review inputs, resulting pins and static placement before any serial timings.
+node /tmp/panack-closed-schema-last-pairs.cjs \
+  build/performance-remediation/closed-schema-last/after/panack-vm \
+  build/performance-remediation/closed-schema-last/build-report.json \
+  023c89a2f8b3b98f909776239660960d0be73ce4f98071a2e1ebcdc2c6ca165f
+node /tmp/panack-closed-schema-last-analyse.cjs
+```
+
+<details>
+<summary>panack-closed-schema-last-build.cjs</summary>
+
+File: `/tmp/panack-closed-schema-last-build.cjs`; SHA-256:
+`1b1f273a5bc87d6095f9c4bfb25d3072474631f77b2f64b5e89147d68f402274`.
+
+```javascript
+'use strict';
+// Build-only experiment: one schema-last order, no padding or order search.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const root=fs.realpathSync(process.cwd()),out=path.join(root,'build/performance-remediation/closed-schema-last');
+const baselineReport='/tmp/panack-result-reuse-build-report.json',candidateReport='/tmp/panack-root-sharing-diagnostic-build-report.json';
+const BASE_REPORT='a698965197a94397c3c3f3f4369d78d2757b2378edb88465f7ed3029a1074116',CAND_REPORT='386bb5da74353b6b7968b5a66aa37e6b2ed46a4d80829dc8c6f55eac78e16f42';
+const revision='ba32acb311d0a2f486fda516a0bbc0490046d645',hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+assert.equal(hash(baselineReport),BASE_REPORT);assert.equal(hash(candidateReport),CAND_REPORT);
+const before=JSON.parse(fs.readFileSync(baselineReport)),after=JSON.parse(fs.readFileSync(candidateReport));assert(before.completed&&after.completed);
+const objectMap=r=>new Map(r.inputs.filter(x=>/(^|\/)build\/vm\/[^/]+\.o$/.test(x.file)).map(x=>[path.basename(x.file),{...x,file:path.resolve(root,x.file)}]));
+const bm=objectMap(before),am=objectMap(after);assert.equal(bm.size,43);assert.deepEqual([...bm.keys()].sort(),[...am.keys()].sort());
+for(const [name,row]of am){assert.equal(hash(row.file),row.sha256);if(name!=='schema.o')assert.equal(row.sha256,bm.get(name).sha256,name);}
+const baselineVm=path.join(root,'build/performance-remediation/result-schema-reuse-vm'),candidateVm=path.join(root,'build/performance-remediation/closed-root-sharing-vm');
+assert.equal(hash(baselineVm),'2211979dbe5af8b3a36fcfd20e152a87ca55d483206ab8a788e184b4fe92e058');assert.equal(hash(candidateVm),'b192ea10648f3cc095980e604d475d8db68ff5c7814a102bc07745d17c3068ef');
+const headers=after.inputs.filter(x=>/^src\/vm\/[^/]+\.h$/.test(x.file));assert(headers.length>0);
+const beforeHeaders=new Map(before.inputs.map(x=>[path.resolve(root,x.file),x.sha256]));
+for(const row of headers){assert.equal(hash(row.file),row.sha256);assert.equal(beforeHeaders.get(path.resolve(root,row.file)),row.sha256,row.file);}
+const lib='/opt/homebrew/opt/openssl@3/lib/libcrypto.a';assert.equal(hash(lib),after.inputs.find(x=>x.file===lib).sha256);assert.equal(hash(lib),before.inputs.find(x=>x.file===lib).sha256);
+fs.mkdirSync(out,{mode:0o700});fs.mkdirSync(path.join(out,'objects'));fs.mkdirSync(path.join(out,'baseline/src/vm'),{recursive:true});fs.mkdirSync(path.join(out,'baseline/build/vm'),{recursive:true});
+const report={completed:false,baselineRevision:revision,method:'One schema-last order:42 identical non-schema project objects in existing sorted order,then schema.o,then libraries. No padding or tuning. Static address comparison is partial; library layout/unwind/data/linkedit can differ.',runnerSha256:hash(__filename),baselineBuildReportSha256:BASE_REPORT,candidateBuildReportSha256:CAND_REPORT,commands:[],inputs:[{file:baselineReport,sha256:BASE_REPORT},{file:candidateReport,sha256:CAND_REPORT},{file:baselineVm,sha256:hash(baselineVm)},{file:candidateVm,sha256:hash(candidateVm)},{file:lib,sha256:hash(lib)},{file:__filename,sha256:hash(__filename)}]};
+const reportPath=path.join(out,'build-report.json'),save=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');save();
+function run(id,cmd,args,cwd=root){const r=spawnSync(cmd,args,{cwd,encoding:'utf8',maxBuffer:32*1024*1024});fs.writeFileSync(path.join(out,id+'.stdout'),r.stdout||'');fs.writeFileSync(path.join(out,id+'.stderr'),r.stderr||'');report.commands.push({id,cmd,args,cwd,status:r.status});save();assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout;}
+try{
+for(const row of headers){const dest=path.join(out,'baseline',row.file);fs.copyFileSync(row.file,dest);report.inputs.push({file:dest,sha256:hash(dest)});}
+const source=run('baseline-source','git',['show',revision+':src/vm/schema.c']);const sourcePath=path.join(out,'baseline/src/vm/schema.c');fs.writeFileSync(sourcePath,source);assert.equal(hash(sourcePath),'abf62730a2249e5e9c94840bdf7688085b5e69c58a5129219078633ca7a2d3df');report.inputs.push({file:sourcePath,sha256:hash(sourcePath)});
+for(const [name,row]of am){const dest=path.join(out,'objects',name);fs.copyFileSync(row.file,dest);assert.equal(hash(dest),row.sha256);report.inputs.push({file:dest,sha256:row.sha256});}
+run('compiler-version','cc',['--version']);run('linker-version','ld',['-v']);assert.equal(run('curl-cflags','curl-config',['--cflags']).trim(),'','unexpected original compile flags');assert.equal(run('curl-libs','curl-config',['--libs']).trim(),'-lcurl');
+run('baseline-schema','cc',['-I/opt/homebrew/opt/openssl@3/include','-pthread','-O2','-std=c11','-Wall','-Wextra','-Werror','-pedantic','-MMD','-MP','-c','src/vm/schema.c','-o','build/vm/schema.o'],path.join(out,'baseline'));
+const baselineSchema=path.join(out,'baseline/build/vm/schema.o');assert.equal(hash(baselineSchema),bm.get('schema.o').sha256,'baseline object must reproduce exact original bytes; do not relax');report.inputs.push({file:baselineSchema,sha256:hash(baselineSchema)});
+const common=[...am.keys()].filter(x=>x!=='schema.o').sort().map(x=>path.join(out,'objects',x));const libs=['-lcurl','-pthread','-lz',lib];
+for(const [variant,schema]of [['before',baselineSchema],['after',path.join(out,'objects/schema.o')]]){const variantDir=path.join(out,variant);fs.mkdirSync(variantDir);const vm=path.join(variantDir,'panack-vm');run(variant+'-link','cc',['-O2',...common,schema,'-Wl,-map,'+path.join(out,variant+'.map'),'-o',vm,...libs]);run(variant+'-nm','nm',['-n',vm]);run(variant+'-load-commands','otool',['-l',vm]);report[variant]={vm,sha256:hash(vm),schemaSha256:hash(schema),linkOrder:[...common,schema,...libs]};}
+function symbols(file){const lines=fs.readFileSync(file,'utf8').split('\n'),objects=new Map(),sections=[];let mode='';const rows=[];for(const line of lines){if(line.startsWith('# Object files:'))mode='objects';else if(line.startsWith('# Sections:'))mode='sections';else if(line.startsWith('# Symbols:'))mode='symbols';else if(line.startsWith('# Dead Stripped Symbols:'))mode='dead';else if(mode==='objects'){const m=line.match(/^\[\s*(\d+)\]\s+(.+)$/);if(m)objects.set(Number(m[1]),m[2]);}else if(mode==='sections'){const m=line.match(/^(0x[0-9A-Fa-f]+)\s+(0x[0-9A-Fa-f]+)\s+__TEXT\s+__text\s*$/);if(m)sections.push([BigInt(m[1]),BigInt(m[1])+BigInt(m[2])]);}else if(mode==='symbols'){const m=line.match(/^(0x[0-9A-Fa-f]+)\s+(0x[0-9A-Fa-f]+)\s+\[\s*(\d+)\]\s+(.+)$/);if(!m)continue;const owner=objects.get(Number(m[3])),address=BigInt(m[1]);if(owner&&common.includes(owner)&&sections.some(([a,b])=>address>=a&&address<b))rows.push({object:path.basename(owner),name:m[4],address:m[1],size:m[2]});}}assert(rows.length>0);return rows.sort((a,b)=>(a.object+'\0'+a.name).localeCompare(b.object+'\0'+b.name));}
+const left=symbols(path.join(out,'before.map')),right=symbols(path.join(out,'after.map'));const key=x=>x.object+'\0'+x.name;assert.equal(new Set(left.map(key)).size,left.length);assert.equal(new Set(right.map(key)).size,right.length);assert.deepEqual(left.map(key),right.map(key));const changes=left.flatMap((x,i)=>x.address!==right[i].address||x.size!==right[i].size?[{before:x,after:right[i]}]:[]);report.sharedProjectText={symbols:left.length,identical:left.length-changes.length,changes,claim:changes.length?'Shared project text placement differs; do not call it matched.':'All mapped shared non-schema project __TEXT,__text symbol addresses and sizes match; executable bytes and library layout are not claimed identical.'};fs.writeFileSync(path.join(out,'shared-text.json'),JSON.stringify({before:left,after:right},null,2)+'\n');
+for(const input of report.inputs)assert.equal(hash(input.file),input.sha256,input.file);assert.equal(hash(baselineReport),BASE_REPORT);assert.equal(hash(candidateReport),CAND_REPORT);report.vmSha256=report.after.sha256;report.completed=true;save();console.log(JSON.stringify({report:reportPath,sha256:hash(reportPath),before:report.before,after:report.after,sharedProjectText:report.sharedProjectText},null,2));
+}catch(error){report.error=error.stack;save();throw error;}
+```
+
+</details>
+
+### Durable build verification
+
+Both normal VM targets now put schema.o last among project objects and retain
+libraries after all objects. Both depend on Makefile, so a changed link order
+forces relinking. Test and observer link recipes are unchanged.
+
+`make panack-vm build/vm/panack-vm` succeeds, and a subsequent `make -q`
+for both targets succeeds. The build-directory VM exactly reproduces measured
+SHA-256 `cfb870dec2cfefbf037dd5ef6bec6e27536967a4d73b43c5210ba2b66544f27d`.
+The top-level VM hashes to
+`7c237982cb5f255337df1dd812fc882d865f9eff5f0c646fccf7f3365911da80`.
+Both files contain 4,719,352 bytes; exactly 48 bytes differ: the 16-byte Mach-O
+UUID at offsets [1688,1704) and the corresponding first-page SHA-256 signature
+hash at [4682742,4682774). Each stored page hash matches its actual first
+4,096-byte page, and both pass `codesign --verify --strict`. Every other byte,
+including machine code, data and layout, is identical. This metadata-only
+difference does not require another timing series. It is distinct from the
+partial baseline-versus-candidate static placement comparison above.
+
+The ordinary-v9 peak-RSS increase remains an unresolved observation, including
+three increases across four pairs. The next performance step is to attribute
+remaining typed execution cost and assess memory. Final compiler/bootstrap/full
+validation and broader programme acceptance remain open; this is a development
+checkpoint, with no default-format, stable-installation or publication change.
+
+### All first-series observations
+
+Warmups are preserved below and excluded only from the predeclared measured
+summaries. All 20 emitted outputs match the same oracle exactly.
+
+| Observation | Wall s | User s | System s | Peak RSS bytes | Retired instructions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| warmup-0-before9 | 13.17 | 12.91 | 0.20 | 550,027,264 | 300,010,584,063 |
+| warmup-0-after9 | 13.67 | 13.10 | 0.20 | 549,912,576 | 300,992,706,469 |
+| warmup-0-before10 | 17.18 | 16.93 | 0.19 | 538,116,096 | 381,685,350,868 |
+| warmup-0-after10 | 16.72 | 16.47 | 0.20 | 535,150,592 | 369,328,299,690 |
+| measured-1-before9 | 13.21 | 12.96 | 0.19 | 553,517,056 | 299,885,822,155 |
+| measured-1-after9 | 13.54 | 13.25 | 0.23 | 553,943,040 | 300,280,167,406 |
+| measured-1-before10 | 18.06 | 17.53 | 0.27 | 538,607,616 | 382,277,940,677 |
+| measured-1-after10 | 16.84 | 16.57 | 0.20 | 541,114,368 | 368,354,221,430 |
+| measured-2-after10 | 16.96 | 16.71 | 0.20 | 534,331,392 | 368,223,799,222 |
+| measured-2-before10 | 17.17 | 16.90 | 0.18 | 540,327,936 | 381,723,095,043 |
+| measured-2-after9 | 13.53 | 13.31 | 0.17 | 549,027,840 | 301,029,158,276 |
+| measured-2-before9 | 13.21 | 13.02 | 0.15 | 548,339,712 | 299,985,375,343 |
+| measured-3-before9 | 13.34 | 13.10 | 0.19 | 551,813,120 | 300,040,272,312 |
+| measured-3-after9 | 13.63 | 13.35 | 0.18 | 550,092,800 | 301,177,904,909 |
+| measured-3-before10 | 17.18 | 16.94 | 0.19 | 549,453,824 | 381,761,890,032 |
+| measured-3-after10 | 16.67 | 16.43 | 0.18 | 534,609,920 | 369,625,489,541 |
+| measured-4-after10 | 16.63 | 16.41 | 0.17 | 534,626,304 | 368,570,846,289 |
+| measured-4-before10 | 17.28 | 17.01 | 0.19 | 540,262,400 | 381,752,210,576 |
+| measured-4-after9 | 13.42 | 13.19 | 0.18 | 548,519,936 | 300,147,359,811 |
+| measured-4-before9 | 13.63 | 13.42 | 0.16 | 545,030,144 | 299,879,220,572 |
+
+### Pins and durable reproduction archive
+
+The candidate build report records 180 input hashes and exact commands. Its
+`vmSha256` describes the ordinary normal candidate; `diagnosticVmSha256` is
+separate. The earlier `panack-root-sharing-build-report.json` records only the
+private fixture build and is not the normal candidate provenance. Use
+`panack-root-sharing-diagnostic-build-report.json` for the candidate.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Baseline normal VM | `2211979dbe5af8b3a36fcfd20e152a87ca55d483206ab8a788e184b4fe92e058` |
+| Ordinary-link candidate normal VM | `b192ea10648f3cc095980e604d475d8db68ff5c7814a102bc07745d17c3068ef` |
+| Candidate diagnostic VM | `3dd318ff345839c3f364c086856983ad0d588cf64855227af61c9463b534972c` |
+| Fixed v9 compiler | `fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed` |
+| Fixed v10 compiler | `6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b` |
+| Frozen source manifest | `66e646e7ad6553c82b9cada5c6113ebd72f88e67820bf62ad1892fea9582d808` |
+| Frozen output oracle | `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8` |
+| Candidate/diagnostic build report | `386bb5da74353b6b7968b5a66aa37e6b2ed46a4d80829dc8c6f55eac78e16f42` |
+| Completed actual-hit report | `5e000590fc3108505769d176aaa6fde8b863a6b059ba87fed215a6fea7b42007` |
+| Actual-hit analysis | `aab561587f6c188bd0debdcc07931d48370673e8c78aa8c81a64b94444385b0b` |
+| Completed first timing report | `cdd43c873422f28361c6c09b3466fb2654bd682f588015aa6420097268daaf63` |
+| First timing analysis | `111a1d6c841a52280a6dac998d82c21abda8ef6f51e16fdb5fd3f750d7a631bd` |
+| Candidate schema.c | `e1d0e27c0e8eb4d9c6669610eeef1aabd4b51a295d36c68215a0b4297a54092f` |
+
+The frozen target revision is `154ab5d8c26b0bf61dcc13a758f5928d4c55e537`.
+Normal candidate: `build/performance-remediation/closed-root-sharing-vm`.
+Diagnostic results and retained bytecode: `/tmp/panack-root-sharing-results/`.
+First timing results: `/tmp/panack-closed-schema-sharing-pairs/`.
+These directories contain each raw report, stdout and emitted artifact.
+The exact counter report from either repeat is:
+
+```text
+ROOT_SHARING	begin	1	main-thread-only
+event	lookup	23377052
+event	hit	13917409
+event	miss	9459643
+event	retain_failed	0
+event	publish_empty	9459643
+event	publish_replace	0
+event	clear_match	9459643
+event	clear_stale	0
+event	allocation	13602213
+state	0	48	0	0
+ROOT_SHARING	end	1
+ROOT_SHARING	status	available=1	returned=1	exit_status=0
+```
+
+The blocks below preserve original source bytes and hashes, plus the exact
+production/test patch. They are informational archive material, not commands
+executed by documentation checks. Apply the patch to the baseline runtime
+revision, extract temporary sources to their stated filenames, and run from the
+core checkout. Generated schema/main copies and patch JSON are derivable from
+the archived generator and source patch; they are not duplicated. No personal
+checkout paths are embedded.
+
+The build obtains its unchanged object inventory from the previous signature
+diagnostic report. The following resolver-origin record archives the equivalent
+fresh-workspace inventory recipe and its dependencies. The private-build script
+uses that same inventory. The actual-hit runner generator reads the archived
+resolver-origin runner as its template; the exact generated runner is also
+included here, so that generation is optional. Its fixed original pins must not
+be silently relaxed. Compiler and frozen-target preparation are archived in the
+preceding signature-index/result-schema records. Reproduction under a different
+checkout path or toolchain records new report/binary hashes; it is not the
+original pinned executable. Preserve existing evidence and use fresh output
+directories rather than overwrite a recorded series.
+
+Reproduction order is the source/test patch, native and private checks above,
+then diagnostic generation/build and reviewed diagnostic runs. The first timing
+runner takes the normal candidate, its final build report and that report's
+SHA-256 as its three arguments. It does not build a candidate. The archived
+first-series analyser validates all raw rows and hashes before calculating the
+summaries. The completed schema-last comparison is recorded separately above.
+
+<details>
+<summary>/tmp/panack-root-sharing-product-tests.patch</summary>
+
+Zero-context patch; apply to the pinned baseline with `git apply --unidiff-zero`.
+Original SHA-256: `953e46339664488aaebfd820f762432071c8b924339d541f8f6ceeb661c32728`.
+
+```diff
+diff --git a/src/vm/schema.c b/src/vm/schema.c
+index 8b7d6561..03247f7e 100644
+--- a/src/vm/schema.c
++++ b/src/vm/schema.c
+@@ -80,0 +81,3 @@ struct VMSchemaOwner {
++    /* Closed compound roots share only while an external reference keeps them live. */
++    VMSchemaHandle **root_handles;
++    uint64_t *closed_types;
+@@ -86,0 +90 @@ typedef struct {
++    size_t root_handles, closed_types;
+@@ -691,0 +696,4 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
++        !area(&layout, input->type_count, sizeof(VMSchemaHandle *), alignof(VMSchemaHandle *),
++              &layout.root_handles) ||
++        !area(&layout, (input->type_count + 63) / 64, sizeof(uint64_t), alignof(uint64_t),
++              &layout.closed_types) ||
+@@ -724,0 +733,20 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
++    owner->root_handles = (VMSchemaHandle **)(bytes + layout.root_handles);
++    owner->closed_types = (uint64_t *)(bytes + layout.closed_types);
++    if (input->type_count) {
++        memset(owner->root_handles, 0, input->type_count * sizeof(VMSchemaHandle *));
++        memset(owner->closed_types, 0, ((input->type_count + 63) / 64) * sizeof(uint64_t));
++    }
++    /* Ordinary argument edges precede their parent. Guard validation already
++     * proves closed bases, including forward edges; declaration fields are not
++     * handle dependencies. Keep this immutable fact separate from generic arity. */
++    for (size_t i = 0; i < input->type_count; i++) {
++        const VMSchemaType *type = &input->types[i];
++        bool closed = type->kind != SCHEMA_PARAMETER;
++        if (type->kind != SCHEMA_GUARD) {
++            for (size_t j = 0; j < type->argument_count; j++) {
++                uint32_t child = input->arguments[type->argument_start + j];
++                closed = closed && (owner->closed_types[child / 64] & (UINT64_C(1) << (child % 64)));
++            }
++        }
++        if (closed) owner->closed_types[i / 64] |= UINT64_C(1) << (i % 64);
++    }
+@@ -934 +962,4 @@ struct VMSchemaHandle {
+-    struct VMSchemaHandle *release_next;
++    union {
++        VMSchemaHandle **weak_slot;
++        struct VMSchemaHandle *release_next;
++    };
+@@ -2138,0 +2170,5 @@ bool vm_schema_handle_retain(VMSchemaHandle *handle)
++static void clear_root_slot(VMSchemaHandle *handle)
++{
++    if (handle->weak_slot && *handle->weak_slot == handle) *handle->weak_slot = NULL;
++}
++
+@@ -2143,0 +2180 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
++    clear_root_slot(handle);
+@@ -2149,0 +2187 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
++                clear_root_slot(child);
+@@ -2154,0 +2193 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
++            clear_root_slot(handle->guard_base);
+@@ -2277,0 +2317,6 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
++    VMSchemaHandle **slot = owner->closed_types[expression / 64] & (UINT64_C(1) << (expression % 64))
++        ? &owner->root_handles[expression] : NULL;
++    if (slot && *slot && vm_schema_handle_retain(*slot)) {
++        *out = *slot;
++        return SCHEMA_OK;
++    }
+@@ -2326,0 +2372,6 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
++    if (status == SCHEMA_OK && slot) {
++        /* Only a completed fresh root owns this slot; graph children never
++         * consult or publish it. A failed retain may replace a saturated root. */
++        (*out)->weak_slot = slot;
++        *slot = *out;
++    }
+diff --git a/tests/unit/vm/native_faults.c b/tests/unit/vm/native_faults.c
+index ff7e4d5c..267b9807 100644
+--- a/tests/unit/vm/native_faults.c
++++ b/tests/unit/vm/native_faults.c
+@@ -144,0 +145,58 @@ static void schema_decode_preflight(void)
++static void schema_root_sharing_preflight(void)
++{
++    size_t sites = 0;
++    for (size_t failure = 0; failure <= sites; failure++) {
++        fault_reset(0);
++        size_t baseline = fault_live();
++        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
++            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
++            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
++            {SCHEMA_PARAMETER, 0, 0, 0, 0},
++            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1}};
++        uint32_t arguments[] = {0, 1, 3}, binder = 1;
++        VMSchemaInput input = {.types = types, .type_count = 5, .arguments = arguments,
++            .argument_count = 3, .binders = &binder, .binder_count = 1};
++        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
++        VMSchemaStatus status;
++        VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
++        size_t charge = vm_schema_budget_used(budget), live = fault_live();
++        VMSchemaHandle *root = NULL, *again = NULL, *child = NULL;
++        fault_reset(failure);
++        status = vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &root);
++        if (!failure) {
++            sites = fault_attempts();
++            assert(status == SCHEMA_OK && root && sites >= 3);
++        } else {
++            assert(status == SCHEMA_NO_MEMORY && !root && fault_triggered());
++            assert(vm_schema_budget_used(budget) == charge && fault_live() == live);
++            fault_reset(0);
++            assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &root) == SCHEMA_OK);
++        }
++        size_t complete = vm_schema_budget_used(budget);
++        fault_reset(1);
++        assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == root);
++        assert(!fault_attempts() && !fault_triggered() && vm_schema_budget_used(budget) == complete);
++        /* The same expression as an internal child was not published. */
++        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_NO_MEMORY && !child);
++        assert(fault_triggered() && vm_schema_budget_used(budget) == complete);
++        fault_reset(0);
++        vm_schema_handle_release(again); vm_schema_handle_release(root);
++        assert(vm_schema_budget_used(budget) == charge && fault_live() == live);
++        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_OK);
++        assert(vm_schema_resolve(owner, 4, 0, &child, 1, &root) == SCHEMA_OK);
++        vm_schema_handle_release(child); vm_schema_handle_release(root);
++        assert(vm_schema_budget_used(budget) == charge && fault_live() == live);
++        fault_reset(1);
++        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_NO_MEMORY && !child);
++        assert(fault_triggered());
++        fault_reset(0);
++        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_OK);
++        vm_schema_budget_close(budget); fault_reset(1);
++        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_CLOSED && !again);
++        assert(!fault_attempts() && !fault_triggered());
++        vm_schema_handle_release(child); vm_schema_owner_release(owner);
++        assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
++        fault_reset(0); assert(fault_live() == baseline);
++    }
++}
++
+@@ -153,0 +212,2 @@ static void schema_shared_calls_preflight(void)
++                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
++                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+@@ -156 +216,2 @@ static void schema_shared_calls_preflight(void)
+-        uint32_t argument = 0, binder = 0, parameters[] = {1, 1};
++        /* Distinct roots preserve all partial parameter/result failure sites. */
++        uint32_t argument = 0, binder = 0, parameters[] = {1, 2};
+@@ -158 +219 @@ static void schema_shared_calls_preflight(void)
+-                               .type_count = 3,
++                               .type_count = 5,
+@@ -163 +224 @@ static void schema_shared_calls_preflight(void)
+-        VMSchemaFunction contract = {257, 0, 0, 2, 1, SCHEMA_PURE};
++        VMSchemaFunction contract = {257, 0, 0, 2, 3, SCHEMA_PURE};
+@@ -191 +252 @@ static void schema_shared_calls_preflight(void)
+-        assert(vm_schema_call_resolve(call, 1, &result) == SCHEMA_OK);
++        assert(vm_schema_call_resolve(call, 3, &result) == SCHEMA_OK);
+@@ -197 +258 @@ static void schema_shared_calls_preflight(void)
+-        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_NO_MEMORY && !result);
++        assert(vm_schema_call_resolve(call, 4, &result) == SCHEMA_NO_MEMORY && !result);
+@@ -200 +261 @@ static void schema_shared_calls_preflight(void)
+-        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_OK);
++        assert(vm_schema_call_resolve(call, 4, &result) == SCHEMA_OK);
+@@ -3536,0 +3598 @@ int main(int argc, char **argv)
++        schema_root_sharing_preflight();
+diff --git a/tests/unit/vm/schema.c b/tests/unit/vm/schema.c
+index 58e15d57..c4880657 100644
+--- a/tests/unit/vm/schema.c
++++ b/tests/unit/vm/schema.c
+@@ -248 +248 @@ static void closed_handles(void) {
+-  assert(box != again && vm_schema_handle_owner(box) == owner);
++  assert(box == again && vm_schema_handle_owner(box) == owner);
+@@ -368 +368 @@ static void phantom_identity_and_comparison_work(void) {
+-  VMSchemaType wide_types[ROOT + 1];
++  VMSchemaType wide_types[ROOT + 2];
+@@ -385,0 +386,2 @@ static void phantom_identity_and_comparison_work(void) {
++  /* Distinct root expressions preserve independent comparison graphs. */
++  wide_types[ROOT + 1] = wide_types[ROOT];
+@@ -387 +389 @@ static void phantom_identity_and_comparison_work(void) {
+-      &record,        1,    wide_types, ROOT + 1, wide_arguments,
++      &record,        1,    wide_types, ROOT + 2, wide_arguments,
+@@ -393 +395 @@ static void phantom_identity_and_comparison_work(void) {
+-  assert(vm_schema_resolve(owner, ROOT, VM_SCHEMA_CLOSED, NULL, 0, &integer) ==
++  assert(vm_schema_resolve(owner, ROOT + 1, VM_SCHEMA_CLOSED, NULL, 0, &integer) ==
+@@ -2430 +2432 @@ static void nominal_member_aggregate_work(void) {
+-  VMSchemaType types[WIDTH + 5];
++  VMSchemaType types[WIDTH + 6];
+@@ -2440,0 +2443,2 @@ static void nominal_member_aggregate_work(void) {
++  /* A distinct value expression keeps member comparison work independent of sharing. */
++  types[LEAF + 4] = types[LEAF];
+@@ -2446 +2450 @@ static void nominal_member_aggregate_work(void) {
+-  VMSchemaInput input = {records, 4, types, WIDTH + 5, arguments, WIDTH + 1, fields, FIELDS, binders, 4};
++  VMSchemaInput input = {records, 4, types, WIDTH + 6, arguments, WIDTH + 1, fields, FIELDS, binders, 4};
+@@ -2454 +2458 @@ static void nominal_member_aggregate_work(void) {
+-  assert(vm_schema_resolve(owner, LEAF, VM_SCHEMA_CLOSED, NULL, 0, &leaf) == SCHEMA_OK);
++  assert(vm_schema_resolve(owner, LEAF + 4, VM_SCHEMA_CLOSED, NULL, 0, &leaf) == SCHEMA_OK);
+@@ -3387,0 +3392,117 @@ static void retained_call_results(void)
++static VMSchemaOwner *root_sharing_owner(VMSchemaBudget *budget)
++{
++  VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "roots", "Box", 0, 0, 1},
++    {SCHEMA_STANDALONE, "", "", "roots", "Nonempty", 1, 0, 0}};
++  VMSchemaType types[] = {
++    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
++    {SCHEMA_PARAMETER, 0, 0, 0, 0},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1},
++    {SCHEMA_GUARD, 1, VM_SCHEMA_CLOSED, 0, 0},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
++    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 1},
++    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1},
++    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 3, 1}
++  };
++  uint32_t arguments[] = {0, 1, 2, 5}, binders[] = {1, 0};
++  VMSchemaField field = {"value", 1};
++  VMSchemaInput input = {records, 2, types, 10, arguments, 4, &field, 1, binders, 2};
++  /* A forward guard base is validated closed before deriving root eligibility. */
++  VMSchemaGuard guard = {1, 6, 0, 1};
++  VMSchemaGuardNode node = {GUARD_LEN_GE, 0, 0, "1"};
++  VMSchemaGuards guards = {&guard, 1, &node, 1};
++  VMSchemaStatus status;
++  VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status);
++  assert(owner && status == SCHEMA_OK);
++  return owner;
++}
++
++static void closed_root_sharing(void)
++{
++  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
++  VMSchemaOwner *owner = root_sharing_owner(budget);
++  size_t baseline = vm_schema_budget_used(budget);
++  VMSchemaHandle *first = NULL, *again = NULL, *parent = NULL, *left = NULL, *right = NULL;
++  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
++  size_t used = vm_schema_budget_used(budget);
++  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == first);
++  assert(vm_schema_budget_used(budget) == used);
++  assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK);
++  assert(vm_schema_handle_argument(parent, 0) != first); /* No child lookup/publication. */
++  vm_schema_handle_release(parent);
++  assert(vm_schema_resolve(owner, 6, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK && parent != first);
++  bool equal = false;
++  assert(vm_schema_handle_equal(parent, first, &equal) == SCHEMA_OK && equal);
++  vm_schema_handle_release(parent);
++  /* A closed expression may share under a valid generic environment. */
++  assert(vm_schema_resolve(owner, 2, 0, &first, 1, &parent) == SCHEMA_OK && parent == first);
++  vm_schema_handle_release(parent);
++  assert(vm_schema_resolve(owner, 2, 0, NULL, 1, &parent) == SCHEMA_INVALID && !parent);
++  assert(vm_schema_resolve(owner, 2, 0, NULL, 0, &parent) == SCHEMA_INVALID && !parent);
++  assert(vm_schema_resolve(owner, 2, 99, &first, 1, &parent) == SCHEMA_INVALID && !parent);
++  VMSchemaOwner *foreign = root_sharing_owner(budget);
++  assert(vm_schema_resolve(foreign, 2, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK && parent != first);
++  assert(vm_schema_resolve(owner, 2, 0, &parent, 1, &left) == SCHEMA_INVALID && !left);
++  vm_schema_handle_release(parent); vm_schema_owner_release(foreign);
++  assert(vm_schema_resolve(owner, 3, 0, &first, 1, &left) == SCHEMA_OK);
++  assert(vm_schema_resolve(owner, 3, 0, &first, 1, &right) == SCHEMA_OK && right != left);
++  assert(vm_schema_handle_argument(left, 0) == first && vm_schema_handle_argument(right, 0) == first);
++  vm_schema_handle_release(first); vm_schema_handle_release(again);
++  vm_schema_handle_release(left); vm_schema_handle_release(right); /* Last root ref is a child. */
++  assert(vm_schema_budget_used(budget) == baseline);
++  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
++  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &left) == SCHEMA_OK);
++  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &right) == SCHEMA_OK && right == left);
++  vm_schema_handle_release(left); vm_schema_handle_release(right);
++  assert(vm_schema_resolve(owner, 8, 0, &first, 1, &left) == SCHEMA_OK);
++  assert(vm_schema_resolve(owner, 8, 0, &first, 1, &right) == SCHEMA_OK && right != left);
++  vm_schema_handle_release(left); vm_schema_handle_release(right); vm_schema_handle_release(first);
++  assert(vm_schema_resolve(owner, 5, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
++  assert(vm_schema_resolve(owner, 5, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == first);
++  assert(vm_schema_resolve(owner, 9, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK);
++  assert(vm_schema_handle_argument(parent, 0) != first);
++  vm_schema_handle_release(parent);
++  Value *empty = value_sequence(V_ARRAY, NULL, 0), *number = value_size(1);
++  Value *array = value_sequence(V_ARRAY, &number, 1); assert(empty && number && array);
++  assert(vm_schema_runtime_check(first, empty, &equal) == SCHEMA_OK && !equal);
++  assert(vm_schema_runtime_check(first, array, &equal) == SCHEMA_OK && equal);
++  release(array); release(number); release(empty);
++  vm_schema_budget_close(budget);
++  assert(vm_schema_resolve(owner, 5, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_CLOSED && !parent);
++  vm_schema_owner_release(owner);
++  assert(vm_schema_handle_kind(first) == SCHEMA_GUARD);
++  vm_schema_handle_release(first); vm_schema_handle_release(again);
++  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
++}
++
++static void root_slot_charge(void)
++{
++  VMSchemaType types[65];
++  types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
++  for (size_t i = 1; i < 65; i++)
++    types[i] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1};
++  uint32_t argument = 0;
++  VMSchemaInput input = {.types = types, .type_count = 1, .arguments = &argument, .argument_count = 1};
++  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
++  VMSchemaStatus status;
++  VMSchemaOwner *small = vm_schema_owner_create(budget, &input, &status); assert(small);
++  input.type_count = 65;
++  VMSchemaOwner *large = vm_schema_owner_create(budget, &input, &status); assert(large);
++  assert(vm_schema_owner_charge(large) - vm_schema_owner_charge(small) ==
++         64 * (sizeof(VMSchemaType) + sizeof(VMSchemaHandle *)) + sizeof(uint64_t));
++  VMSchemaHandle *a = NULL, *b = NULL, *again = NULL;
++  assert(vm_schema_resolve(large, 63, VM_SCHEMA_CLOSED, NULL, 0, &a) == SCHEMA_OK);
++  assert(vm_schema_resolve(large, 64, VM_SCHEMA_CLOSED, NULL, 0, &b) == SCHEMA_OK && a != b);
++  assert(vm_schema_resolve(large, 63, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == a);
++  vm_schema_handle_release(again);
++  assert(vm_schema_resolve(large, 64, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == b);
++  vm_schema_handle_release(again); vm_schema_handle_release(a); vm_schema_handle_release(b);
++  size_t charge = vm_schema_owner_charge(large);
++  vm_schema_owner_release(small); vm_schema_owner_release(large);
++  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
++  budget = vm_schema_budget_create(charge - 1); assert(budget);
++  assert(!vm_schema_owner_create(budget, &input, &status) && status == SCHEMA_LIMIT);
++  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
++}
++
+@@ -3388,0 +3510,2 @@ void schema_contracts(void) {
++  closed_root_sharing();
++  root_slot_charge();
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-private.c</summary>
+
+Original SHA-256: `0f9817c2f24c36caa5a76ca19cb3f45e978177dc63f55bef23762eb35a74c5bb`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "schema.c"
+#include <assert.h>
+#include <stdio.h>
+static VMSchemaOwner *root_sharing_owner(VMSchemaBudget *budget)
+{
+  VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "roots", "Box", 0, 0, 1},
+    {SCHEMA_STANDALONE, "", "", "roots", "Nonempty", 1, 0, 0}};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_PARAMETER, 0, 0, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1},
+    {SCHEMA_GUARD, 1, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 3, 1}
+  };
+  uint32_t arguments[] = {0, 1, 2, 5}, binders[] = {1, 0};
+  VMSchemaField field = {"value", 1};
+  VMSchemaInput input = {records, 2, types, 10, arguments, 4, &field, 1, binders, 2};
+  /* A forward guard base is validated closed before deriving root eligibility. */
+  VMSchemaGuard guard = {1, 6, 0, 1};
+  VMSchemaGuardNode node = {GUARD_LEN_GE, 0, 0, "1"};
+  VMSchemaGuards guards = {&guard, 1, &node, 1};
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status);
+  assert(owner && status == SCHEMA_OK);
+  return owner;
+}
+
+int main(void)
+{
+    printf("layout: owner=%zu handle=%zu slot_pointer=%zu bitmap_word=%zu\n",
+        sizeof(VMSchemaOwner),sizeof(VMSchemaHandle),sizeof(VMSchemaHandle *),sizeof(uint64_t));
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX);assert(budget);
+    VMSchemaOwner *owner=root_sharing_owner(budget);size_t base=vm_schema_budget_used(budget);
+    for(size_t i=0;i<owner->tables.type_count;i++)assert(!owner->root_handles[i]);
+    VMSchemaHandle *probe=NULL,*alias=NULL,*miss=NULL;
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&probe)==SCHEMA_OK);
+    size_t original_limit=budget->limit;budget->limit=budget->used;
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&alias)==SCHEMA_OK&&alias==probe);
+    assert(vm_schema_resolve(owner,6,VM_SCHEMA_CLOSED,NULL,0,&miss)==SCHEMA_LIMIT&&!miss);
+    budget->limit=original_limit;vm_schema_handle_release(alias);vm_schema_handle_release(probe);
+    assert(vm_schema_budget_used(budget)==base);
+    for(unsigned reverse=0;reverse<2;reverse++) {
+        VMSchemaHandle *old=NULL,*fresh=NULL,*hit=NULL;
+        assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&old)==SCHEMA_OK);
+        assert(old->weak_slot==&owner->root_handles[2]&&owner->root_handles[2]==old);
+        size_t refs=old->refs;old->refs=SIZE_MAX;
+        assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&fresh)==SCHEMA_OK&&fresh!=old);
+        assert(owner->root_handles[2]==fresh&&old->weak_slot==fresh->weak_slot);
+        old->refs=refs;
+        if(reverse) {
+            vm_schema_handle_release(fresh);assert(!owner->root_handles[2]);
+            vm_schema_handle_release(old);assert(!owner->root_handles[2]);
+        } else {
+            vm_schema_handle_release(old);assert(owner->root_handles[2]==fresh);
+            assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&hit)==SCHEMA_OK&&hit==fresh);
+            vm_schema_handle_release(hit);vm_schema_handle_release(fresh);assert(!owner->root_handles[2]);
+        }
+        assert(vm_schema_budget_used(budget)==base);
+    }
+    VMSchemaHandle *child=NULL,*parent=NULL;
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&child)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,3,0,&child,1,&parent)==SCHEMA_OK);
+    assert(!parent->weak_slot);vm_schema_handle_release(child);vm_schema_handle_release(parent);
+    assert(!owner->root_handles[2]&&vm_schema_budget_used(budget)==base);
+    assert(vm_schema_resolve(owner,5,VM_SCHEMA_CLOSED,NULL,0,&child)==SCHEMA_OK);
+    assert(new_handle(owner,SCHEMA_COLLECTION,SCHEMA_ARRAY,&child,1,NULL,&parent)==SCHEMA_OK);
+    vm_schema_handle_release(child);vm_schema_handle_release(parent);
+    assert(!owner->root_handles[5]&&vm_schema_budget_used(budget)==base);
+    /* Exercise a live cached root at the guard-base zero-reference transition. */
+    assert(vm_schema_resolve(owner,6,VM_SCHEMA_CLOSED,NULL,0,&child)==SCHEMA_OK);
+    assert(new_handle(owner,SCHEMA_GUARD,1,NULL,0,child,&parent)==SCHEMA_OK);
+    vm_schema_handle_release(child);vm_schema_handle_release(parent);
+    assert(!owner->root_handles[6]&&vm_schema_budget_used(budget)==base);
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&child)==SCHEMA_OK);
+    size_t refs=child->refs,used=vm_schema_budget_used(budget);child->refs=SIZE_MAX;
+    assert(new_handle(owner,SCHEMA_COLLECTION,SCHEMA_ARRAY,&child,1,NULL,&parent)==SCHEMA_LIMIT);
+    child->refs=refs;assert(owner->root_handles[2]==child&&vm_schema_budget_used(budget)==used);
+    vm_schema_handle_release(child);assert(!owner->root_handles[2]);
+    vm_schema_owner_release(owner);assert(!vm_schema_budget_used(budget));vm_schema_budget_release(budget);
+    puts("root sharing private checks: saturation replacement orders, all zero-ref transitions, rollback passed");
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-private-build.cjs</summary>
+
+Original SHA-256: `16ef14851a7246260db9960d3f6dcecba0b4858b0d9a67265a75c6c69db9a258`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const prior=JSON.parse(fs.readFileSync('/tmp/panack-signature-diagnostic-build-report.json'));
+const library=prior.inputs.filter(x=>x.file.endsWith('.o')).map(x=>x.file);
+library.push(path.resolve('build/vm/execute.o'));
+const flags=['-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-pthread'];
+const libs=['-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+const sourceFiles=fs.readdirSync('src/vm').filter(x=>/\.[ch]$/.test(x)).map(x=>'src/vm/'+x);
+const sourcePins=sourceFiles.map(file=>({file,sha256:hash(file)}));
+const report={completed:false,commands:[],sourcePins};
+const reportPath='/tmp/panack-root-sharing-build-report.json';const save=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');save();
+function run(id,cmd,args,env=process.env){const r=spawnSync(cmd,args,{encoding:'utf8',env});fs.writeFileSync('/tmp/panack-root-sharing-'+id+'.stdout',r.stdout||'');fs.writeFileSync('/tmp/panack-root-sharing-'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);report.commands.push({id,cmd,args,stdout:r.stdout,stderr:r.stderr});save();}
+for(const mode of ['normal','sanitize']){
+ const extra=mode==='normal'?['-O2']:['-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined'];
+ const objects=mode==='normal'?library:library.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'));
+ const output='/tmp/panack-root-sharing-private-'+mode;
+ run('private-build-'+mode,'cc',[...extra,...flags,'/tmp/panack-root-sharing-private.c',...objects,'-o',output,...libs]);
+ run('private-run-'+mode,output,[],{...process.env,ASAN_OPTIONS:'detect_leaks=0:halt_on_error=1',UBSAN_OPTIONS:'halt_on_error=1'});
+}
+report.inputs=[...sourceFiles,'/tmp/panack-root-sharing-private.c',__filename,...library,...library.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'))].map(file=>({file,sha256:hash(file)}));report.completed=true;save();
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-events.h</summary>
+
+Original SHA-256: `6d7bcc88cb1a124da088cf930d17784cb0f4f85a5590e4a703a6ec938a9a731d`.
+
+```c
+#ifndef ROOT_SHARING_EVENTS_H
+#define ROOT_SHARING_EVENTS_H
+#include <stdbool.h>
+#include <stdint.h>
+enum { ROOT_LOOKUP,ROOT_HIT,ROOT_MISS,ROOT_RETAIN_FAILED,ROOT_PUBLISH_EMPTY,
+       ROOT_PUBLISH_REPLACE,ROOT_CLEAR_MATCH,ROOT_CLEAR_STALE,ROOT_ALLOCATION,ROOT_EVENTS };
+typedef struct {uint64_t events[ROOT_EVENTS],live,max_live,invalid;bool overflow;} RootObservation;
+void root_begin(void);
+bool root_enabled(void);
+void root_event(unsigned event);
+void root_snapshot(RootObservation *out);
+void root_report(void);
+#endif
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-events.c</summary>
+
+Original SHA-256: `68f0b5e01167e525afcb420196177823a0471324893a18a9ef8d898eb035f6e1`.
+
+```c
+#include "panack-root-sharing-events.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+static _Thread_local RootObservation state;
+static _Thread_local bool enabled;
+static void increment(uint64_t *value){if(*value==UINT64_MAX)state.overflow=true;else ++*value;}
+void root_begin(void){memset(&state,0,sizeof state);enabled=true;}
+bool root_enabled(void){return enabled;}
+void root_event(unsigned event)
+{
+    if(!enabled)return;
+    if(event>=ROOT_EVENTS){increment(&state.invalid);return;}
+    increment(&state.events[event]);
+    if(event==ROOT_PUBLISH_EMPTY){increment(&state.live);if(state.live>state.max_live)state.max_live=state.live;}
+    if(event==ROOT_CLEAR_MATCH){if(state.live)--state.live;else increment(&state.invalid);}
+}
+void root_snapshot(RootObservation *out){*out=state;}
+void root_report(void)
+{
+    if(!enabled){fputs("ROOT_SHARING\tunavailable\n",stderr);return;}
+    fputs("ROOT_SHARING\tbegin\t1\tmain-thread-only\n",stderr);
+    static const char *const names[]={"lookup","hit","miss","retain_failed","publish_empty","publish_replace","clear_match","clear_stale","allocation"};
+    for(unsigned i=0;i<ROOT_EVENTS;i++)fprintf(stderr,"event\t%s\t%"PRIu64"\n",names[i],state.events[i]);
+    fprintf(stderr,"state\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%u\n",state.live,state.max_live,state.invalid,state.overflow?1u:0u);
+    fputs("ROOT_SHARING\tend\t1\n",stderr);
+}
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-counter-selfcheck.c</summary>
+
+Original SHA-256: `a6eb92f8cc42436aaa1a2f829cf37aaf7309049c1874257478cd57c76c0a6f25`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "/tmp/panack-root-sharing-instrumented.c"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+static void *disabled(void *unused){(void)unused;assert(!root_enabled());root_event(ROOT_LOOKUP);RootObservation got;root_snapshot(&got);for(unsigned i=0;i<ROOT_EVENTS;i++)assert(!got.events[i]);return NULL;}
+int main(void)
+{
+    VMSchemaType types[]={{SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,1,1}};
+    uint32_t arguments[]={0,1};VMSchemaInput input={.types=types,.type_count=3,.arguments=arguments,.argument_count=2};
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX);assert(budget);VMSchemaStatus status;
+    VMSchemaOwner *owner=vm_schema_owner_create(budget,&input,&status);assert(owner);
+    root_begin();VMSchemaHandle *first=NULL,*again=NULL,*parent=NULL,*fresh=NULL;
+    assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&first)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&again)==SCHEMA_OK&&again==first);
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&parent)==SCHEMA_OK);
+    vm_schema_handle_release(parent);vm_schema_handle_release(first);vm_schema_handle_release(again);
+    assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&first)==SCHEMA_OK);
+    first->refs=SIZE_MAX;assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&fresh)==SCHEMA_OK&&fresh!=first);
+    first->refs=1;vm_schema_handle_release(first);vm_schema_handle_release(fresh);
+    vm_schema_owner_release(owner);assert(!vm_schema_budget_used(budget));vm_schema_budget_release(budget);
+    RootObservation got;root_snapshot(&got);const uint64_t expected[]={5,1,4,1,3,1,3,1,7};
+    for(unsigned i=0;i<ROOT_EVENTS;i++)assert(got.events[i]==expected[i]);
+    assert(!got.live&&got.max_live==2&&!got.invalid&&!got.overflow);
+    pthread_t thread;assert(!pthread_create(&thread,NULL,disabled,NULL));assert(!pthread_join(thread,NULL));
+    puts("root sharing counters: exact hit/miss/publication/replacement/clear/allocation and disabled-thread checks passed");
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-generate.cjs</summary>
+
+Original SHA-256: `9f3e57cb1e29dee4f250d106757bfd0efee36473069b47dc738659c97fda69be`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');const source='src/vm/schema.c',original=fs.readFileSync(source,'utf8');let text=original;const changes=[];
+function replace(label,from,to){assert.equal(text.split(from).length-1,1,label);text=text.replace(from,to);changes.push({label,from,to});}
+replace('include','#include "schema.h"','#include "schema.h"\n#include "/tmp/panack-root-sharing-events.h"');
+replace('clear','    if (handle->weak_slot && *handle->weak_slot == handle) *handle->weak_slot = NULL;',`    if (handle->weak_slot) {
+        if (*handle->weak_slot == handle) {
+            root_event(ROOT_CLEAR_MATCH);
+            *handle->weak_slot = NULL;
+        } else root_event(ROOT_CLEAR_STALE);
+    }`);
+replace('lookup','    if (slot && *slot && vm_schema_handle_retain(*slot)) {','    if (slot) root_event(ROOT_LOOKUP);\n    if (slot && *slot && vm_schema_handle_retain(*slot)) {\n        root_event(ROOT_HIT);');
+replace('miss',`        *out = *slot;
+        return SCHEMA_OK;
+    }
+
+    SchemaWorkspace`,`        *out = *slot;
+        return SCHEMA_OK;
+    }
+    if (slot) {
+        root_event(ROOT_MISS);
+        if (*slot) root_event(ROOT_RETAIN_FAILED);
+    }
+
+    SchemaWorkspace`);
+replace('publication','        (*out)->weak_slot = slot;','        root_event(*slot ? ROOT_PUBLISH_REPLACE : ROOT_PUBLISH_EMPTY);\n        (*out)->weak_slot = slot;');
+replace('allocated','    *handle = (VMSchemaHandle){','    root_event(ROOT_ALLOCATION);\n    *handle = (VMSchemaHandle){');
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex');fs.writeFileSync('/tmp/panack-root-sharing-instrumented.c',text);fs.writeFileSync('/tmp/panack-root-sharing-patch.json',JSON.stringify({source,sourceSha256:hash(original),instrumentedSha256:hash(text),changes,generatorSha256:hash(fs.readFileSync(__filename))},null,2)+'\n');
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-diagnostic-build.cjs</summary>
+
+Original SHA-256: `cf4baf5af0922dc7d6bc58b7fe2456e2eb5f7cacbddf9f971fbfd702b017e383`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const old=JSON.parse(fs.readFileSync('/tmp/panack-signature-diagnostic-build-report.json'));
+const objects=old.inputs.filter(x=>x.file.endsWith('.o')).map(x=>x.file);objects.push(path.resolve('build/vm/execute.o'));
+const flags=['-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-I/tmp','-pthread'],libs=['-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+const report={completed:false,baselineRevision:'ba32acb311d0a2f486fda516a0bbc0490046d645',commands:[]};const file='/tmp/panack-root-sharing-diagnostic-build-report.json';const save=()=>fs.writeFileSync(file,JSON.stringify(report,null,2)+'\n');save();
+function run(id,cmd,args,env=process.env){const r=spawnSync(cmd,args,{encoding:'utf8',env});fs.writeFileSync('/tmp/panack-root-sharing-'+id+'.stdout',r.stdout||'');fs.writeFileSync('/tmp/panack-root-sharing-'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);report.commands.push({id,cmd,args,stdout:r.stdout,stderr:r.stderr});save();return r.stdout;}
+for(const mode of ['normal','sanitize']){
+ const extra=mode==='normal'?['-O2']:['-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined'];
+ const objs=mode==='normal'?objects:objects.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'));
+ const output='/tmp/panack-root-sharing-counter-'+mode;
+ run('counter-build-'+mode,'cc',[...extra,...flags,'/tmp/panack-root-sharing-counter-selfcheck.c','/tmp/panack-root-sharing-events.c',...objs,'-o',output,...libs]);
+ run('counter-run-'+mode,output,[],{...process.env,ASAN_OPTIONS:'detect_leaks=0:halt_on_error=1',UBSAN_OPTIONS:'halt_on_error=1'});
+}
+fs.copyFileSync('src/vm/main.c','/tmp/panack-root-sharing-main.c');
+run('main-build','cc',['-O2',...flags,'-Dmain=root_original_main','-c','/tmp/panack-root-sharing-main.c','-o','/tmp/panack-root-sharing-main.o']);
+run('diagnostic-link','cc',['-O2',...flags,'/tmp/panack-root-sharing-wrapper.c','/tmp/panack-root-sharing-events.c','/tmp/panack-root-sharing-instrumented.c','/tmp/panack-root-sharing-main.o',...objects,'-o','/tmp/panack-root-sharing-diagnostic-vm',...libs]);
+run('normal-candidate','make',['build/vm/panack-vm']);
+const candidate='build/performance-remediation/closed-root-sharing-vm';fs.copyFileSync('build/vm/panack-vm',candidate,fs.constants.COPYFILE_EXCL);fs.chmodSync(candidate,0o755);
+const sourceFiles=fs.readdirSync('src/vm').filter(x=>/\.[ch]$/.test(x)).map(x=>'src/vm/'+x);
+const inputFiles=[...sourceFiles,'Makefile','tests/unit/vm/schema.c','tests/unit/vm/native_faults.c',__filename,'/tmp/panack-root-sharing-counter-selfcheck.c','/tmp/panack-root-sharing-events.c','/tmp/panack-root-sharing-events.h','/tmp/panack-root-sharing-generate.cjs','/tmp/panack-root-sharing-patch.json','/tmp/panack-root-sharing-instrumented.c','/tmp/panack-root-sharing-wrapper.c','/tmp/panack-root-sharing-main.c',...objects,...objects.map(x=>x.replace('/build/vm/','/build/sanitize/vm/')),'build/vm/main.o','build/vm/schema.o','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+report.inputs=inputFiles.map(file=>({file,sha256:hash(file)}));report.candidate=candidate;report.vmSha256=hash(candidate);report.diagnosticVmSha256=hash('/tmp/panack-root-sharing-diagnostic-vm');report.completed=true;save();console.log(JSON.stringify({candidate,vmSha256:report.vmSha256,diagnosticVmSha256:report.diagnosticVmSha256,report:file,reportSha256:hash(file)}));
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-wrapper.c</summary>
+
+Original SHA-256: `6360c4c78583f46ddf24ddaf7b0692f406b3c062a3457e8a5d22afa1918e4cc6`.
+
+```c
+#include "panack-root-sharing-events.h"
+#include <stdio.h>
+#include <stdlib.h>
+static int status=-1;static bool returned;
+int root_original_main(int argc,char **argv);
+static void report(void){root_report();fprintf(stderr,"ROOT_SHARING\tstatus\tavailable=%u\treturned=%u\texit_status=%d\n",root_enabled()?1u:0u,returned?1u:0u,status);}
+int main(int argc,char **argv){root_begin();if(atexit(report))return 125;status=root_original_main(argc,argv);returned=true;return status;}
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-run-generate.cjs</summary>
+
+Original SHA-256: `c6ea130fa81c1b387f7f310a7c967740c113d408020792ade74aba79041c7172`.
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto');const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+let text=fs.readFileSync('/tmp/panack-resolver-origin-run.cjs','utf8').replaceAll('panack-resolver-origin','panack-root-sharing').replaceAll('panack-root-sharing-build-report.json','panack-root-sharing-diagnostic-build-report.json').replaceAll('panack-root-sharing-vm','panack-root-sharing-diagnostic-vm');
+const start=text.indexOf('function parse(raw)'),end=text.indexOf('function main(){',start);
+const parser=String.raw`function parse(raw){
+ const lines=raw.trimEnd().split('\n');assert.equal(lines.length,13);assert(raw.endsWith('\n'));
+ assert.equal(lines[0],'ROOT_SHARING\tbegin\t1\tmain-thread-only');
+ const names=['lookup','hit','miss','retain_failed','publish_empty','publish_replace','clear_match','clear_stale','allocation'],events={};
+ names.forEach((name,i)=>{const p=lines[i+1].split('\t');assert.equal(p.length,3);assert.equal(p[0],'event');assert.equal(p[1],name);uint(p[2]);events[name]=p[2];});
+ const p=lines[10].split('\t');assert.equal(p.shift(),'state');assert.equal(p.length,4);p.forEach(uint);const[live,max_live,invalid,overflow]=p;
+ assert.equal(live,'0');assert.equal(invalid,'0');assert.equal(overflow,'0');assert(uint(max_live)>0n);
+ const n=name=>uint(events[name]);assert(n('lookup')>0n);assert.equal(n('hit')+n('miss'),n('lookup'));assert(n('retain_failed')<=n('miss'));assert(n('publish_replace')<=n('retain_failed'));assert(n('publish_empty')+n('publish_replace')<=n('miss'));
+ assert.equal(n('publish_empty')-n('clear_match'),uint(live));assert.equal(n('publish_replace'),n('clear_stale'));assert(n('publish_empty')>=uint(max_live));
+ assert.equal(lines[11],'ROOT_SHARING\tend\t1');assert.equal(lines[12],'ROOT_SHARING\tstatus\tavailable=1\treturned=1\texit_status=0');
+ return {events,state:{live,max_live,invalid,overflow}};
+}
+`;
+text=text.slice(0,start)+parser+text.slice(end);
+text=text.replace(/const VM_PIN="[a-f0-9]+";/,'const VM_PIN='+JSON.stringify(hash('/tmp/panack-root-sharing-diagnostic-vm'))+';').replace(/const BUILD_PIN="[a-f0-9]+";/,'const BUILD_PIN='+JSON.stringify(hash('/tmp/panack-root-sharing-diagnostic-build-report.json'))+';');
+text=text.replace('totals:counters.totals,statuses:counters.statuses','events:counters.events,state:counters.state');
+fs.writeFileSync('/tmp/panack-root-sharing-run.cjs',text);
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-run.cjs</summary>
+
+Original SHA-256: `12fad89051a12e70d7a1cfb314a4afabf3f5a91709e19741f71a6bec4af009f3`.
+
+```javascript
+'use strict';
+// Two fixed v10 diagnostic compilations; no timings.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+
+const VM_PIN="3dd318ff345839c3f364c086856983ad0d588cf64855227af61c9463b534972c";
+const BUILD_PIN="386bb5da74353b6b7968b5a66aa37e6b2ed46a4d80829dc8c6f55eac78e16f42";
+
+const uint=s=>{assert.match(s,/^(0|[1-9][0-9]*)$/);const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+function parse(raw){
+ const lines=raw.trimEnd().split('\n');assert.equal(lines.length,13);assert(raw.endsWith('\n'));
+ assert.equal(lines[0],'ROOT_SHARING\tbegin\t1\tmain-thread-only');
+ const names=['lookup','hit','miss','retain_failed','publish_empty','publish_replace','clear_match','clear_stale','allocation'],events={};
+ names.forEach((name,i)=>{const p=lines[i+1].split('\t');assert.equal(p.length,3);assert.equal(p[0],'event');assert.equal(p[1],name);uint(p[2]);events[name]=p[2];});
+ const p=lines[10].split('\t');assert.equal(p.shift(),'state');assert.equal(p.length,4);p.forEach(uint);const[live,max_live,invalid,overflow]=p;
+ assert.equal(live,'0');assert.equal(invalid,'0');assert.equal(overflow,'0');assert(uint(max_live)>0n);
+ const n=name=>uint(events[name]);assert(n('lookup')>0n);assert.equal(n('hit')+n('miss'),n('lookup'));assert(n('retain_failed')<=n('miss'));assert(n('publish_replace')<=n('retain_failed'));assert(n('publish_empty')+n('publish_replace')<=n('miss'));
+ assert.equal(n('publish_empty')-n('clear_match'),uint(live));assert.equal(n('publish_replace'),n('clear_stale'));assert(n('publish_empty')>=uint(max_live));
+ assert.equal(lines[11],'ROOT_SHARING\tend\t1');assert.equal(lines[12],'ROOT_SHARING\tstatus\tavailable=1\treturned=1\texit_status=0');
+ return {events,state:{live,max_live,invalid,overflow}};
+}
+function main(){
+ assert.equal(process.argv.length,2);const root=fs.realpathSync(process.cwd()),target=fs.realpathSync('build/performance-remediation/signature-prefilter/target');
+ const vm='/tmp/panack-root-sharing-diagnostic-vm',compiler=path.resolve('build/performance-remediation/signature-index/after-v10.bc'),oracle=path.resolve('build/performance-remediation/signature-prefilter/before-v9.bc'),out='/tmp/panack-root-sharing-results',output=path.join(out,'result.bc');
+ const build=JSON.parse(fs.readFileSync('/tmp/panack-root-sharing-diagnostic-build-report.json'));assert.equal(build.completed,true);
+ const compilerPin='6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b',oraclePin='dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8';
+ const source=inventory(path.join(target,'src'),'src/'),sourceCommit='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+ const tree=spawnSync('git',['ls-tree','-r','-z',sourceCommit,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0);
+ const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(r=>[r.path,r.gitBlob]).sort(),expectedTree);
+ function verify(){assert.equal(hash(vm),VM_PIN);assert.equal(hash('/tmp/panack-root-sharing-diagnostic-build-report.json'),BUILD_PIN);assert.equal(hash(compiler),compilerPin);assert.equal(hash(oracle),oraclePin);for(const input of build.inputs)assert.equal(hash(input.file),input.sha256,input.file);assert.deepEqual(inventory(path.join(target,'src'),'src/'),source);}
+ verify();const expected=fs.readFileSync(oracle);fs.mkdirSync(out,{mode:0o700});
+ const report={completed:false,measurement:'two fixed v10 repeats; counts only; no timing claims',runnerSha256:hash(__filename),vmSha256:VM_PIN,buildSha256:BUILD_PIN,compilerPin,oraclePin,sourceCommit,sourceManifestSha256:digest(JSON.stringify(source)),buildProvenance:build,runs:[]};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');
+ try {for(let repeat=1;repeat<=2;repeat++){
+  verify();assert(!fs.existsSync(output));const id='v10-'+repeat,args=['run',compiler,'compile','src/compiler/main.panack','-o',output];report.active={id,args};save();
+  const r=spawnSync(vm,args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});
+  fs.writeFileSync(path.join(out,id+'.stdout'),r.stdout||'');fs.writeFileSync(path.join(out,id+'.diagnostic.tsv'),r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.signal,null);assert.equal(r.stdout,'wrote '+output+'\n');assert(fs.readFileSync(output).equals(expected));
+  const counters=parse(r.stderr),retained=path.join(out,id+'.bc');fs.renameSync(output,retained);report.runs.push({id,args,outputSha256:hash(retained),rawSha256:hash(path.join(out,id+'.diagnostic.tsv')),counters});delete report.active;save();verify();console.log(JSON.stringify({id,events:counters.events,state:counters.state}));
+ }assert.deepEqual(report.runs[0].counters,report.runs[1].counters);report.completed=true;save();}
+ catch(error){report.error=error.stack;save();throw error;}
+}
+module.exports={parse};if(require.main===module)main();
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-root-sharing-analyse.cjs</summary>
+
+Original SHA-256: `42ae020b7ccbfb76b388da5811c32def9c1b599850548676bb0e714736cc559b`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict');
+const before=JSON.parse(fs.readFileSync('/tmp/panack-resolver-origin-results/report.json'));
+const after=JSON.parse(fs.readFileSync('/tmp/panack-root-sharing-results/report.json'));
+for(const report of [before,after]){assert.equal(report.completed,true);assert.equal(report.runs.length,2);assert.deepEqual(report.runs[0].counters,report.runs[1].counters);for(const run of report.runs)assert.equal(run.outputSha256,'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');}
+assert.equal(before.compilerPin,after.compilerPin);assert.equal(before.sourceManifestSha256,after.sourceManifestSha256);
+const events=after.runs[0].counters.events,state=after.runs[0].counters.state;
+const baseline=BigInt(before.runs[0].counters.totals.alloc),candidate=BigInt(events.allocation);
+const percent=(n,d)=>(Number(n*1000000n/d)/10000).toFixed(4);
+console.log(JSON.stringify({measurement:'diagnostic counts only, not timing evidence',events,state,hitPercent:percent(BigInt(events.hit),BigInt(events.lookup)),baselineAllocations:baseline.toString(),candidateAllocations:candidate.toString(),fewerAllocations:(baseline-candidate).toString(),allocationReductionPercent:percent(baseline-candidate,baseline)},null,2));
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-closed-schema-sharing-pairs.cjs</summary>
+
+Original SHA-256: `ff71b7d8860ad4c3d75d63b2562fc8ca29f7bae3a4fe460dc365c863903cea16`.
+
+```javascript
+'use strict';
+// Explicitly authorised, serial normal-VM comparison. No candidate building here.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const BASELINE_SHA='2211979dbe5af8b3a36fcfd20e152a87ca55d483206ab8a788e184b4fe92e058';
+const SOURCE='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+const ORACLE_SHA='dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8';
+const COMPILER_PINS={v9:'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',v10:'6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b'};
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function parseTime(raw) {
+  const one = re => { const matches = [...raw.matchAll(re)]; assert.equal(matches.length, 1, `ambiguous or absent time field ${re}`); return matches[0]; };
+  const t = one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g);
+  const rss = one(/(\d+)\s+maximum resident set size/g), ins = one(/(\d+)\s+instructions retired/g);
+  const row = {wall: Number(t[1]), user: Number(t[2]), sys: Number(t[3]), rss: Number(rss[1]), instructions: Number(ins[1])};
+  for (const n of Object.values(row)) assert(Number.isFinite(n) && n >= 0);
+  assert(Number.isSafeInteger(row.rss) && Number.isSafeInteger(row.instructions));
+  assert(row.rss > 0 && row.instructions > 0);
+  return row;
+}
+function validateCandidateReport(report){
+ assert.equal(report.completed,true,'candidate build incomplete');assert.match(report.vmSha256,/^[0-9a-f]{64}$/);assert.notEqual(report.vmSha256,BASELINE_SHA,'candidate is baseline VM');
+ assert(Array.isArray(report.inputs)&&report.inputs.length>0,'candidate build must retain hashed inputs');const seen=new Set();
+ for(const row of report.inputs){assert.equal(typeof row.file,'string');assert(row.file.length>0);assert(!seen.has(row.file),'duplicate candidate input');seen.add(row.file);assert.match(row.sha256,/^[0-9a-f]{64}$/);}
+ return report;
+}
+function main(){
+ assert.equal(process.argv.length,5,'usage: node runner.cjs CANDIDATE_VM CANDIDATE_BUILD_REPORT REPORT_SHA256');
+ const root=fs.realpathSync(process.cwd()),candidate=fs.realpathSync(process.argv[2]),buildFile=fs.realpathSync(process.argv[3]),buildReportSha256=process.argv[4];assert.match(buildReportSha256,/^[0-9a-f]{64}$/);assert.equal(hash(buildFile),buildReportSha256);
+ const build=validateCandidateReport(JSON.parse(fs.readFileSync(buildFile,'utf8'))),inputs=build.inputs.map(row=>({...row,file:path.resolve(root,row.file)}));assert.equal(new Set(inputs.map(row=>row.file)).size,inputs.length);
+ const baseline=path.join(root,'build/performance-remediation/result-schema-reuse-vm');assert.notEqual(candidate,fs.realpathSync(baseline));
+ const compilers={v9:path.join(root,'build/performance-remediation/signature-index/after-v9.bc'),v10:path.join(root,'build/performance-remediation/signature-index/after-v10.bc')};
+ const base=path.join(root,'build/performance-remediation/signature-prefilter'),target=fs.realpathSync(path.join(base,'target'));assert.equal(target,path.join(base,'target'),'frozen target must not redirect');
+ const oracle=path.join(base,'before-v9.bc'),expected=fs.readFileSync(oracle),out='/tmp/panack-closed-schema-sharing-pairs',output=path.join(out,'result.bc');
+ const pins=()=>{assert.equal(hash(baseline),BASELINE_SHA);assert.equal(hash(candidate),build.vmSha256);assert.equal(hash(buildFile),buildReportSha256);assert.equal(hash(oracle),ORACLE_SHA);for(const[format,file]of Object.entries(compilers))assert.equal(hash(file),COMPILER_PINS[format]);for(const input of inputs)assert.equal(hash(input.file),input.sha256,input.file);};pins();
+ const source=inventory(path.join(target,'src'),'src/');const tree=spawnSync('git',['ls-tree','-r','-z',SOURCE,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0,tree.stderr);
+ const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(row=>[row.path,row.gitBlob]).sort(),expectedTree);
+ const verify=()=>{pins();assert.deepEqual(inventory(path.join(target,'src'),'src/'),source,'frozen source changed');};
+ const variants={before9:{vm:baseline,format:'v9'},after9:{vm:candidate,format:'v9'},before10:{vm:baseline,format:'v10'},after10:{vm:candidate,format:'v10'}};
+ const plan=Object.keys(variants).map(variant=>({phase:'warmup',round:0,variant}));for(let round=1;round<=4;round++)for(const variant of round%2?['before9','after9','before10','after10']:['after10','before10','after9','before9'])plan.push({phase:'measured',round,variant});
+ fs.mkdirSync(out,{mode:0o700});const report={completed:false,runnerSha256:hash(__filename),baselineVm:{file:baseline,sha256:BASELINE_SHA},candidateVm:{file:candidate,sha256:build.vmSha256},candidateBuildFile:buildFile,candidateBuildReportSha256:buildReportSha256,candidateBuildProvenance:build,candidateInputFiles:inputs,compilers,compilerPins:COMPILER_PINS,sourceCommit:SOURCE,sourceManifestSha256:digest(JSON.stringify(source)),cwd:target,outputPath:output,expectedOutputSha256:ORACLE_SHA,plan,rows:[],method:'Four retained warmups (one per VM/format), followed by four balanced adjacent before/after measured rounds across v9/v10. Only VM varies within a format. No omissions, exclusions or replacement runs. Fresh serial processes; full compiler invocation. Both formats retained to detect ordinary-runtime or code-layout regressions. Hashing source and candidate inputs warms filesystem pages; this is not a cold-filesystem measurement. No acceptance threshold is defined by this runner.'};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const key of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(key))delete env[key];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');report.environment={LC_ALL:'C',PANACKELTY_BOOTSTRAP_ROOT:target,PANACKELTY_STDLIB_PATH:env.PANACKELTY_STDLIB_PATH};
+ try{
+  for(const item of plan){verify();assert(!fs.existsSync(output));const variant=variants[item.variant],id=`${item.phase}-${item.round}-${item.variant}`,args=['-l',variant.vm,'run',compilers[variant.format],'compile','src/compiler/main.panack','-o',output];report.activeRun={id,args};save();const result=spawnSync('/usr/bin/time',args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:32*1024*1024});const rawTime=path.join(out,id+'.time'),stdout=path.join(out,id+'.stdout');fs.writeFileSync(rawTime,result.stderr||'');fs.writeFileSync(stdout,result.stdout||'');assert.ifError(result.error);assert.equal(result.status,0,result.stderr);assert.equal(result.signal,null);assert.equal(result.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected),'output bytes differ');const retained=path.join(out,id+'.bc');fs.renameSync(output,retained);
+   const row={...item,id,format:variant.format,vmSha256:hash(variant.vm),compilerSha256:hash(compilers[variant.format]),...parseTime(result.stderr),output:retained,outputSha256:hash(retained),rawTimeSha256:hash(rawTime),stdoutSha256:hash(stdout)};report.rows.push(row);delete report.activeRun;save();verify();console.log(JSON.stringify(row));
+  }
+  assert.equal(report.rows.length,20);assert.equal(report.rows.filter(row=>row.phase==='warmup').length,4);verify();report.completed=true;save();
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+module.exports={validateCandidateReport,parseTime};
+if(require.main===module)main();
+```
+
+</details>
+
+<details>
+<summary>/tmp/panack-closed-schema-sharing-analyse.cjs</summary>
+
+Original SHA-256: `247dc44859fc06bb21a80a297b12a3af1fa66046584f6af9a544b590454065c9`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{parseTime}=require('/tmp/panack-closed-schema-sharing-pairs.cjs');
+const dir='/tmp/panack-closed-schema-sharing-pairs',file=dir+'/report.json',hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),r=JSON.parse(fs.readFileSync(file));
+assert.equal(r.completed,true);assert.equal(r.rows.length,20);assert.deepEqual(r.rows.map(({phase,round,variant})=>({phase,round,variant})),r.plan);
+for(const row of r.rows){assert.equal(hash(row.output),r.expectedOutputSha256);assert.equal(hash(row.output),row.outputSha256);assert.equal(hash(dir+'/'+row.id+'.stdout'),row.stdoutSha256);assert.equal(hash(dir+'/'+row.id+'.time'),row.rawTimeSha256);assert.equal(fs.readFileSync(dir+'/'+row.id+'.stdout','utf8'),`wrote ${r.outputPath}\n`);const metrics=parseTime(fs.readFileSync(dir+'/'+row.id+'.time','utf8'));for(const[k,v]of Object.entries(metrics))assert.equal(row[k],v);assert.equal(row.vmSha256,row.variant.startsWith('before')?r.baselineVm.sha256:r.candidateVm.sha256);assert.equal(row.compilerSha256,r.compilerPins[row.format]);}
+const median=a=>{a=[...a].sort((x,y)=>x-y);return(a[(a.length-1)>>1]+a[a.length>>1])/2;};const stats=a=>({median:median(a),minimum:Math.min(...a),maximum:Math.max(...a)});const change=(a,b)=>100*(b/a-1),measured=r.rows.filter(x=>x.phase==='measured'),variants={};
+for(const name of ['before9','after9','before10','after10']){const rows=measured.filter(x=>x.variant===name);assert.equal(rows.length,4);variants[name]=Object.fromEntries(['wall','user','sys','rss','instructions'].map(key=>[key,stats(rows.map(row=>row[key]))]));}
+const pairs=[];for(let round=1;round<=4;round++)for(const format of ['v9','v10']){const before=measured.find(x=>x.round===round&&x.format===format&&x.variant.startsWith('before')),after=measured.find(x=>x.round===round&&x.format===format&&x.variant.startsWith('after'));assert(before&&after);pairs.push({round,format,beforeId:before.id,afterId:after.id,beforeWall:before.wall,afterWall:after.wall,wallChangePercent:change(before.wall,after.wall),instructionChangePercent:change(before.instructions,after.instructions),rssChangePercent:change(before.rss,after.rss),wallDifferenceSeconds:after.wall-before.wall,beforeInstructions:before.instructions,afterInstructions:after.instructions,instructionDifference:after.instructions-before.instructions,beforeRss:before.rss,afterRss:after.rss,rssDifferenceBytes:after.rss-before.rss});}
+const summaries={};for(const format of ['v9','v10']){const suffix=format.slice(1),before=variants['before'+suffix],after=variants['after'+suffix],ps=pairs.filter(x=>x.format===format);summaries[format]={medianChangesPercent:Object.fromEntries(['wall','user','sys','rss','instructions'].map(k=>[k,change(before[k].median,after[k].median)])),pairedWallChangePercent:stats(ps.map(x=>x.wallChangePercent)),pairsLowerWall:ps.filter(x=>x.afterWall<x.beforeWall).length,pairsHigherWall:ps.filter(x=>x.afterWall>x.beforeWall).length,pairsEqualWall:ps.filter(x=>x.afterWall===x.beforeWall).length,peakRssMedianDeltaBytes:after.rss.median-before.rss.median};}
+const gap={beforeSeconds:variants.before10.wall.median-variants.before9.wall.median,afterSeconds:variants.after10.wall.median-variants.after9.wall.median,beforePercentAboveV9:change(variants.before9.wall.median,variants.before10.wall.median),afterPercentAboveV9:change(variants.after9.wall.median,variants.after10.wall.median)};gap.changeSeconds=gap.afterSeconds-gap.beforeSeconds;
+const analysis={sourceReportSha256:hash(file),analysisScriptSha256:hash(__filename),validation:'all20rows/rawmetrics/stdout/output hashes verified;4predeclaredwarmups retained and excluded only from measured summaries',variants,pairs,summaries,typedGap:gap,limitations:'Four paired observations per format; no acceptance threshold or statistical significance asserted. Fixed compiler/source within format. Ordinary-v9 movement can reflect layout or environmental noise; this series does not attribute a cause. PeakRSS is process high-water memory, not live retained schema bytes.'};fs.writeFileSync('/tmp/panack-closed-schema-sharing-analysis.json',JSON.stringify(analysis,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(analysis,null,2));
+```
+
+</details>
+
+## GI#789 resolver-origin attribution, 11 December 2026
+
+Two identical-count v10 diagnostic compilations at runtime revision
+`ba32acb311d0a2f486fda516a0bbc0490046d645` identify substantial remaining
+closed compound resolution work. This justifies a bounded sharing experiment,
+not retention or a performance claim. Both outputs exactly match the frozen
+compiler oracle; every resolver request succeeds and all overflow/invalid flags
+are zero. These are counts from instrumentation, not timings.
+
+| Nearest resolver origin | Requests | Ordered graph visits | Successful handle allocations | Allocation share |
+| --- | ---: | ---: | ---: | ---: |
+| rest | 162 | 486 | 162 | 0.0005% |
+| record_field | 37,244,050 | 19,005,939 | 12,955,799 | 46.6333% |
+| variant_payload | 5,669,243 | 937,542 | 506,780 | 1.8241% |
+| call_create_parameter | 21,992,690 | 7,566,778 | 3,720,979 | 13.3933% |
+| call_create_result | 9,883,942 | 7,916,064 | 3,714,083 | 13.3685% |
+| other_call_resolve | 42,199,802 | 14,613,928 | 6,884,458 | 24.7800% |
+| Total | 116,989,889 | 50,040,737 | 27,782,261 | 100% |
+
+Closed-expression requests account for **27,733,579 allocations (99.8247%)**;
+closed collection-root requests account for **16,838,227 (60.6078%)**.
+Record-field collection-root requests alone account for **12,141,015**,
+all closed and under nongeneric contexts. These allocation totals include
+handles constructed beneath the requested root, not only root handles.
+
+### Definitions and limits
+
+Saved/restored thread-local tags identify the nearest selected resolver edge.
+Call-construction parameter/result tags take precedence over their internal
+call-resolve delegation. Retained call-result hits never enter the resolver and
+are excluded from this remaining-work denominator. Stack-local resolver frames
+attribute visits and allocations exclusively to the current request; nested
+requests do not also charge their parent. Observed nesting and outside-resolver
+allocations are both zero; final depth is zero and maximum depth is one.
+
+The fixed 360 rows partition origin, zero/nonzero generic-argument count,
+requested root kind and closed/dependent/unknown classification. A successful
+request is dependent if its actual resolution encounters a parameter, including
+a direct parameter root; otherwise it is closed. Failed requests are unknown.
+Guard dependencies follow the existing walk; nominal declaration fields are not
+handle-expression edges. A generic environment can therefore contain a closed
+expression. The root binder sentinel alone does not prove closedness.
+
+Graph visits count the ordered resolver loop, excluding graph-order traversal.
+Allocations count successful handle mallocs, including any later rollback.
+The closed-work totals are an **opportunity upper bound**, not a live weak-cache
+hit rate: member handles can be released immediately. No shadow cache or extra
+dependency walk was added. Any candidate needs actual hit/miss evidence,
+ownership and budget tests, and separate normal-VM measurements in both formats.
+The existing 29.82% typed compiler gap and broad programme acceptance remain open.
+
+### Checks and provenance
+
+Normal and ASan/UBSan real-schema selfchecks passed 14 exact vectors covering
+all origins, generic dependent/closed fields, variants, separate call parameter
+and result construction, retained-result exclusion, direct parameters, guards,
+outside-resolver host allocation, malformed expressions and closed budgets.
+Synthetic checks cover nested exclusive attribution, saturation and disabled
+threads. An initial enum fixture violated the required zero field-start; it was
+corrected before these passing checks. This is diagnostic-fixture validation,
+not a new full product or sanitizer suite.
+
+Both retained runs `v10-1` and `v10-2` have identical counters and exact output
+bytes. The strict parser checks fixed row order, bounded integers, status and
+allocation partitions, complete reports, balanced depth and zero invalid/overflow
+flags. All build inputs and frozen source blobs are checked before and after
+both runs. Raw TSV/stdout and bytecode remain in
+`/tmp/panack-resolver-origin-results/`.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| report.json | `e526666242cbc3b47af441ec1a6a6c3f1d58ca1592cbcb1d9cf34ecb7e3ad909` |
+| panack-resolver-origin-analysis.json | `7718896b0b5eb62427bb511b8dd830c46c752298a49b79d260d977f64d4a00e9` |
+| panack-resolver-origin-build-report.json | `ba654e9dd1b5d065b70299a21e2ee18217e3abdd16ed072e4847d6691b0383eb` |
+| panack-resolver-origin-patch.json | `c9fdfc722840f3ab191ae5c67bdae532d97dce2f0afd9291d6e37ae58b6de886` |
+| panack-resolver-origin-vm | `1f93bc8d58a5df578242815e6d646b04707ee9cadf2b4556d8619fddcaa0ea77` |
+| panack-resolver-origin-schema.c | `19e3557f09f04c525c623a8533aef1e9f83f47358fe0a7e85a11a817da8e420b` |
+| Original schema.c | `abf62730a2249e5e9c94840bdf7688085b5e69c58a5129219078633ca7a2d3df` |
+| Fixed v10 compiler | `6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b` |
+| Expected emitted bytecode | `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8` |
+| Frozen source manifest | `66e646e7ad6553c82b9cada5c6113ebd72f88e67820bf62ad1892fea9582d808` |
+
+Frozen target revision is `154ab5d8c26b0bf61dcc13a758f5928d4c55e537`.
+The retained normal-runtime reference is result-schema-reuse VM
+`2211979dbe5af8b3a36fcfd20e152a87ca55d483206ab8a788e184b4fe92e058`;
+the instrumented VM above supplies counts only.
+
+### Durable reproduction sources
+
+The blocks below preserve exact original source bytes and their hashes. They are
+informational reproduction material, not commands executed by documentation
+checks. Extract them to their stated temporary filenames in an isolated workspace;
+run from a checkout of the runtime revision above. No personal checkout path is
+embedded. Compiler/target preparation is already archived in the preceding
+signature-index and result-schema records. The unchanged
+`panack-result-schema-run.cjs` source (SHA-256
+`9b81cbeaa1f117f9df5efc377ac6a1aa9b7aefdd6c371afc585427d8a96a2a48`)
+is embedded in the call-result opportunity record below and is the runner
+generator's template. Generated schema/main copies and patch JSON are derivable
+from these sources and the pinned revision, so are not duplicated.
+
+The build uses the object list from the earlier signature diagnostic build report,
+then adds ordinary execute.o. That earlier report can be reproduced from its
+archived recipe; alternatively the following equivalent selector recreates only
+the prerequisite object inventory in a fresh reproduction environment. It does
+not reproduce the earlier report's provenance or hash. The new origin build
+independently hashes every selected object. Do not overwrite retained evidence.
+
+```sh
+make -j4 native
+make -j4 BUILD_DIR=build/sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' build/sanitize/vm/panack-vm
+node - <<'JS'
+const fs = require('fs'), path = require('path');
+const objects = [
+  "build/vm/utf8.o",
+  "build/vm/bigint.o",
+  "build/vm/buffer.o",
+  "build/vm/builtins.o",
+  "build/vm/builtins_collections.o",
+  "build/vm/builtins_http_state.o",
+  "build/vm/builtins_numeric.o",
+  "build/vm/builtins_text.o",
+  "build/vm/builtins_vm.o",
+  "build/vm/console_read.o",
+  "build/vm/console_write.o",
+  "build/vm/coverage.o",
+  "build/vm/coverage_session.o",
+  "build/vm/decode.o",
+  "build/vm/digest.o",
+  "build/vm/filesystem_stage.o",
+  "build/vm/gzip_stream.o",
+  "build/vm/host.o",
+  "build/vm/host_capabilities.o",
+  "build/vm/host_types.o",
+  "build/vm/http_runtime.o",
+  "build/vm/http_state.o",
+  "build/vm/http_transport.o",
+  "build/vm/numeric.o",
+  "build/vm/process_async.o",
+  "build/vm/program.o",
+  "build/vm/render.o",
+  "build/vm/root_read.o",
+  "build/vm/snapshot.o",
+  "build/vm/state.o",
+  "build/vm/tasks.o",
+  "build/vm/tcp.o",
+  "build/vm/tcp_server.o",
+  "build/vm/typed_native.o",
+  "build/vm/value.o",
+  "build/vm/verify.o",
+  "build/vm/worker_group.o",
+  "build/vm/worker_queue.o",
+  "build/vm/worker_service.o",
+  "build/vm/worker_wait.o"
+];
+fs.writeFileSync('/tmp/panack-signature-diagnostic-build-report.json',
+  JSON.stringify({inputs: objects.map(file => ({file: path.resolve(file)}))}) + '\n', {flag: 'wx'});
+JS
+node /tmp/panack-resolver-origin-generate.cjs
+node /tmp/panack-resolver-origin-build.cjs
+node /tmp/panack-resolver-origin-run-generate.cjs
+# Review rebuilt inputs and newly generated VM/report pins before the serial runs.
+node /tmp/panack-resolver-origin-run.cjs
+node /tmp/panack-resolver-origin-analyse.cjs > /tmp/panack-resolver-origin-analysis.json
+```
+
+Platform paths, compiler/linker versions and object bytes can change rebuilt hashes.
+Preserve the original pinned runner as evidence and review any regenerated pins
+before execution; never relax checks during a run. The result directory must be
+absent, and the two compilations run serially without concurrent workloads.
+
+<details>
+<summary>panack-resolver-origin.h</summary>
+
+File: `/tmp/panack-resolver-origin.h`; SHA-256: `7fb537aaaaa56d45291c9c66f104164936d8a17eab1cc2ca6c75ea93db8f68f7`.
+
+```c
+#ifndef RESOLVER_ORIGIN_H
+#define RESOLVER_ORIGIN_H
+#include <stdbool.h>
+#include <stdint.h>
+enum { ORIGIN_REST, ORIGIN_FIELD, ORIGIN_PAYLOAD, ORIGIN_PARAMETER,
+       ORIGIN_RESULT, ORIGIN_CALL, ORIGIN_CATEGORIES };
+enum { ORIGIN_CLOSED, ORIGIN_DEPENDENT, ORIGIN_UNKNOWN, ORIGIN_CLOSURES };
+enum { ORIGIN_KINDS=10, ORIGIN_ROWS=360 };
+enum { ORIGIN_REQUESTS, ORIGIN_GRAPH, ORIGIN_ALLOC, ORIGIN_FIELDS };
+typedef struct OriginFrame {
+    struct OriginFrame *previous;
+    uint64_t graph, allocations;
+    unsigned category, generic, kind;
+    bool parameter;
+} OriginFrame;
+typedef struct {
+    uint64_t rows[ORIGIN_ROWS][ORIGIN_FIELDS], statuses[5];
+    uint64_t requests, graph, allocations, outside_allocations, depth, max_depth, nested, invalid;
+    bool overflow;
+} OriginObservation;
+void origin_begin(void);
+void origin_reset(void);
+bool origin_enabled(void);
+unsigned origin_category(void);
+unsigned origin_tag(unsigned category);
+void origin_restore(unsigned previous);
+void origin_enter(OriginFrame *frame,unsigned kind,bool generic);
+void origin_leave(OriginFrame *frame,unsigned status);
+void origin_node(bool parameter);
+void origin_parameter(void);
+void origin_allocation(void);
+void origin_snapshot(OriginObservation *out);
+void origin_report(void);
+#ifdef ORIGIN_SELFTEST
+void origin_seed(void);
+#endif
+#endif
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-support.c</summary>
+
+File: `/tmp/panack-resolver-origin-support.c`; SHA-256: `3224598c65f46cc002ae59dcc80b2cf3e5c9f495cf21ec4a54a53d88f7f805da`.
+
+```c
+#include "panack-resolver-origin.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+static _Thread_local OriginObservation state;
+static _Thread_local OriginFrame *active;
+static _Thread_local unsigned category;
+static _Thread_local bool enabled;
+static void add(uint64_t *counter,uint64_t amount)
+{
+    if(UINT64_MAX-*counter<amount){*counter=UINT64_MAX;state.overflow=true;}
+    else *counter+=amount;
+}
+void origin_reset(void){memset(&state,0,sizeof state);active=NULL;category=ORIGIN_REST;}
+void origin_begin(void){origin_reset();enabled=true;}
+bool origin_enabled(void){return enabled;}
+unsigned origin_category(void){return category;}
+unsigned origin_tag(unsigned next){unsigned previous=category;if(enabled)category=next;return previous;}
+void origin_restore(unsigned previous){if(enabled)category=previous;}
+void origin_enter(OriginFrame *frame,unsigned kind,bool generic)
+{
+    if(!enabled)return;
+    *frame=(OriginFrame){.previous=active,.category=category,.generic=generic?1u:0u,.kind=kind};
+    if(active)add(&state.nested,1);
+    active=frame;add(&state.depth,1);if(state.depth>state.max_depth)state.max_depth=state.depth;
+}
+void origin_leave(OriginFrame *frame,unsigned status)
+{
+    if(!enabled)return;
+    if(active!=frame||!state.depth){add(&state.invalid,1);return;}
+    active=frame->previous;state.depth--;
+    if(frame->category>=ORIGIN_CATEGORIES||frame->kind>=ORIGIN_KINDS||status>=5){add(&state.invalid,1);return;}
+    unsigned closed=status==0?(frame->parameter?ORIGIN_DEPENDENT:ORIGIN_CLOSED):ORIGIN_UNKNOWN;
+    unsigned row=((frame->category*2+frame->generic)*ORIGIN_KINDS+frame->kind)*ORIGIN_CLOSURES+closed;
+    add(&state.rows[row][ORIGIN_REQUESTS],1);add(&state.rows[row][ORIGIN_GRAPH],frame->graph);
+    add(&state.rows[row][ORIGIN_ALLOC],frame->allocations);add(&state.requests,1);add(&state.statuses[status],1);
+}
+void origin_node(bool parameter)
+{
+    if(!enabled)return;
+    add(&state.graph,1);if(active){add(&active->graph,1);active->parameter|=parameter;}else add(&state.invalid,1);
+}
+void origin_parameter(void){if(enabled&&active)active->parameter=true;}
+void origin_allocation(void)
+{
+    if(!enabled)return;
+    add(&state.allocations,1);if(active)add(&active->allocations,1);else add(&state.outside_allocations,1);
+}
+void origin_snapshot(OriginObservation *out){*out=state;}
+void origin_report(void)
+{
+    if(!enabled){fputs("RESOLVER_ORIGIN\tunavailable\n",stderr);return;}
+    fputs("RESOLVER_ORIGIN\tbegin\t1\tmain-thread-only;nearest-category;exclusive-resolver-frame\n",stderr);
+    fprintf(stderr,"totals\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%"PRIu64"\t%u\n",state.requests,state.graph,state.allocations,state.outside_allocations,state.depth,state.max_depth,state.nested,state.invalid,state.overflow?1u:0u);
+    fputs("statuses",stderr);for(unsigned i=0;i<5;i++)fprintf(stderr,"\t%"PRIu64,state.statuses[i]);fputc('\n',stderr);
+    for(unsigned row=0;row<ORIGIN_ROWS;row++){
+        unsigned part=row/ORIGIN_CLOSURES,kind=part%ORIGIN_KINDS;part/=ORIGIN_KINDS;
+        fprintf(stderr,"row\t%u\t%u\t%u\t%u",part/2,part%2,kind,row%ORIGIN_CLOSURES);
+        for(unsigned f=0;f<ORIGIN_FIELDS;f++)fprintf(stderr,"\t%"PRIu64,state.rows[row][f]);
+        fputc('\n',stderr);
+    }
+    fputs("RESOLVER_ORIGIN\tend\t1\n",stderr);
+}
+#ifdef ORIGIN_SELFTEST
+void origin_seed(void){state.requests=UINT64_MAX;}
+#endif
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-selfcheck.c</summary>
+
+File: `/tmp/panack-resolver-origin-selfcheck.c`; SHA-256: `d4e159b004a722a6d48bc4b2b149fc0e91688db8d8b02ad832b61adf4ae94ff2`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "schema.h"
+#include "panack-resolver-origin.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+static unsigned checks;
+static unsigned row(unsigned category,unsigned generic,unsigned kind,unsigned closed)
+{ return ((category*2+generic)*ORIGIN_KINDS+kind)*ORIGIN_CLOSURES+closed; }
+typedef struct {unsigned row;uint64_t requests,graph,allocations;} Expected;
+static void check(const Expected *expected,size_t count,unsigned status,uint64_t outside)
+{
+    OriginObservation got;origin_snapshot(&got);uint64_t requests=0,graph=0,allocations=outside;
+    assert(!got.invalid&&!got.overflow&&!got.depth&&!got.nested&&origin_category()==ORIGIN_REST);
+    for(unsigned r=0;r<ORIGIN_ROWS;r++){
+        uint64_t want[ORIGIN_FIELDS]={0};
+        for(size_t i=0;i<count;i++)if(expected[i].row==r){want[0]+=expected[i].requests;want[1]+=expected[i].graph;want[2]+=expected[i].allocations;}
+        for(unsigned f=0;f<ORIGIN_FIELDS;f++)assert(got.rows[r][f]==want[f]);
+        requests+=want[0];graph+=want[1];allocations+=want[2];
+    }
+    assert(got.requests==requests&&got.graph==graph&&got.allocations==allocations&&got.outside_allocations==outside);
+    for(unsigned i=0;i<5;i++)assert(got.statuses[i]==(i==status?requests:0));checks++;
+}
+static void one(unsigned category,unsigned generic,unsigned kind,unsigned closed,
+                uint64_t graph,uint64_t allocations,unsigned status)
+{
+    Expected expected={row(category,generic,kind,closed),1,graph,allocations};check(&expected,1,status,0);
+}
+static void *disabled(void *unused)
+{
+    (void)unused;assert(!origin_enabled());OriginFrame frame;origin_enter(&frame,0,false);
+    origin_node(true);origin_allocation();origin_leave(&frame,0);
+    OriginObservation got,zero={0};origin_snapshot(&got);assert(!memcmp(&got,&zero,sizeof got));return NULL;
+}
+int main(void)
+{
+    VMSchemaRecord records[]={
+        {SCHEMA_STANDALONE,"","","origin.panack","Closed",0,0,1},
+        {SCHEMA_STANDALONE,"","","origin.panack","Generic",1,1,2},
+        {SCHEMA_STANDALONE,"","","origin.panack","Variant",2,0,0},
+        {SCHEMA_STANDALONE,"","","origin.panack","Guard",6,0,0}
+    };
+    VMSchemaType types[]={
+        {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1},
+        {SCHEMA_PARAMETER,0,1,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,1,1},
+        {SCHEMA_PARAMETER,0,4,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,2,1},
+        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_NOMINAL,1,VM_SCHEMA_CLOSED,3,1},
+        {SCHEMA_NOMINAL,2,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_GUARD,3,VM_SCHEMA_CLOSED,0,0}
+    };
+    uint32_t arguments[]={0,2,4,0},binders[]={0,1,0,0,1,0,0},parameters[]={1,1,5},payload=1;
+    VMSchemaField fields[]={{"closed",1},{"dependent",3},{"closed",1}};
+    VMSchemaInput input={records,4,types,10,arguments,4,fields,3,binders,7};
+    VMSchemaFunction contracts[]={{7,3,0,1,1,SCHEMA_PURE},{11,4,1,2,5,SCHEMA_PURE},{19,5,3,0,0,SCHEMA_PURE}};
+    VMSchemaFunctions functions={contracts,3,parameters,3};
+    VMSchemaEnum group={2,0,1};VMSchemaVariant variant={"Some",0,1};
+    VMSchemaVariants variants={&group,1,&variant,1,&payload,1};
+    VMSchemaGuard guard={3,0,0,3};
+    VMSchemaGuardNode nodes[]={{GUARD_CANDIDATE,0,0,""},{GUARD_NAT_LITERAL,0,0,"7"},{GUARD_TERM_EQ,0,1,""}};
+    VMSchemaGuards guards={&guard,1,nodes,3};
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX);assert(budget);VMSchemaStatus status;
+    VMSchemaOwner *owner=vm_schema_owner_create_guarded(budget,&input,&functions,&variants,&guards,&status);assert(owner&&status==SCHEMA_OK);
+    VMSchemaHandle *natural=NULL,*closed=NULL,*generic=NULL,*choice=NULL,*out=NULL;
+    assert(vm_schema_resolve(owner,0,VM_SCHEMA_CLOSED,NULL,0,&natural)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,6,VM_SCHEMA_CLOSED,NULL,0,&closed)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,7,VM_SCHEMA_CLOSED,NULL,0,&generic)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,8,VM_SCHEMA_CLOSED,NULL,0,&choice)==SCHEMA_OK);
+    VMSchemaCall *scalar=NULL,*call=NULL,*generic_call=NULL;
+    assert(vm_schema_call_create(owner,19,NULL,0,&scalar)==SCHEMA_OK);
+    origin_begin();
+    assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_REST,0,SCHEMA_COLLECTION,ORIGIN_CLOSED,2,1,SCHEMA_OK);
+    origin_reset();assert(vm_schema_record_field(closed,0,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_FIELD,0,SCHEMA_COLLECTION,ORIGIN_CLOSED,2,1,SCHEMA_OK);
+    origin_reset();assert(vm_schema_record_field(generic,0,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_FIELD,1,SCHEMA_COLLECTION,ORIGIN_DEPENDENT,2,1,SCHEMA_OK);
+    origin_reset();assert(vm_schema_record_field(generic,1,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_FIELD,1,SCHEMA_COLLECTION,ORIGIN_CLOSED,2,1,SCHEMA_OK);
+    origin_reset();assert(vm_schema_variant_payload(choice,0,0,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_PAYLOAD,0,SCHEMA_COLLECTION,ORIGIN_CLOSED,2,1,SCHEMA_OK);
+    origin_reset();assert(vm_schema_call_create(owner,7,NULL,0,&call)==SCHEMA_OK);
+    Expected construction[]={{row(ORIGIN_PARAMETER,0,SCHEMA_COLLECTION,ORIGIN_CLOSED),1,2,1},
+        {row(ORIGIN_RESULT,0,SCHEMA_COLLECTION,ORIGIN_CLOSED),1,2,1}};check(construction,2,SCHEMA_OK,0);
+    origin_reset();assert(vm_schema_call_resolve(call,1,&out)==SCHEMA_OK);vm_schema_handle_release(out);check(NULL,0,SCHEMA_OK,0);
+    origin_reset();assert(vm_schema_call_create(owner,11,&natural,1,&generic_call)==SCHEMA_OK);
+    Expected generic_construction[]={{row(ORIGIN_PARAMETER,1,SCHEMA_COLLECTION,ORIGIN_CLOSED),1,2,1},
+        {row(ORIGIN_PARAMETER,1,SCHEMA_COLLECTION,ORIGIN_DEPENDENT),1,2,1},
+        {row(ORIGIN_RESULT,1,SCHEMA_COLLECTION,ORIGIN_DEPENDENT),1,2,1}};check(generic_construction,3,SCHEMA_OK,0);
+    origin_reset();assert(vm_schema_call_resolve(scalar,1,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_CALL,0,SCHEMA_COLLECTION,ORIGIN_CLOSED,2,1,SCHEMA_OK);
+    origin_reset();assert(vm_schema_resolve(owner,4,4,&natural,1,&out)==SCHEMA_OK&&out==natural);vm_schema_handle_release(out);
+    one(ORIGIN_REST,1,SCHEMA_PARAMETER,ORIGIN_DEPENDENT,0,0,SCHEMA_OK);
+    origin_reset();assert(vm_schema_http_response_type(owner,&out)==SCHEMA_OK);vm_schema_handle_release(out);check(NULL,0,SCHEMA_OK,1);
+    origin_reset();assert(vm_schema_resolve(owner,UINT32_MAX,VM_SCHEMA_CLOSED,NULL,0,&out)==SCHEMA_INVALID&&!out);
+    one(ORIGIN_REST,0,9,ORIGIN_UNKNOWN,0,0,SCHEMA_INVALID);
+    origin_reset();assert(vm_schema_resolve(owner,9,VM_SCHEMA_CLOSED,NULL,0,&out)==SCHEMA_OK);vm_schema_handle_release(out);
+    one(ORIGIN_REST,0,SCHEMA_GUARD,ORIGIN_CLOSED,2,1,SCHEMA_OK);
+    vm_schema_budget_close(budget);origin_reset();assert(vm_schema_record_field(closed,0,&out)==SCHEMA_CLOSED&&!out);
+    one(ORIGIN_FIELD,0,SCHEMA_COLLECTION,ORIGIN_UNKNOWN,0,0,SCHEMA_CLOSED);
+    origin_reset();OriginFrame outer,inner;unsigned previous=origin_tag(ORIGIN_FIELD);origin_enter(&outer,SCHEMA_COLLECTION,false);
+    origin_node(false);origin_allocation();unsigned nested=origin_tag(ORIGIN_CALL);origin_enter(&inner,SCHEMA_PARAMETER,true);
+    origin_parameter();origin_allocation();origin_leave(&inner,SCHEMA_OK);origin_restore(nested);origin_node(false);origin_leave(&outer,SCHEMA_OK);origin_restore(previous);
+    OriginObservation got;origin_snapshot(&got);assert(got.nested==1&&got.max_depth==2&&!got.depth&&!got.invalid);
+    assert(got.rows[row(ORIGIN_FIELD,0,SCHEMA_COLLECTION,ORIGIN_CLOSED)][ORIGIN_GRAPH]==2);
+    assert(got.rows[row(ORIGIN_FIELD,0,SCHEMA_COLLECTION,ORIGIN_CLOSED)][ORIGIN_ALLOC]==1);
+    assert(got.rows[row(ORIGIN_CALL,1,SCHEMA_PARAMETER,ORIGIN_DEPENDENT)][ORIGIN_ALLOC]==1);
+    assert(got.allocations==2&&got.graph==2);
+    origin_reset();origin_seed();origin_enter(&outer,0,false);origin_leave(&outer,0);origin_snapshot(&got);assert(got.overflow&&got.requests==UINT64_MAX);
+    pthread_t thread;assert(!pthread_create(&thread,NULL,disabled,NULL));assert(!pthread_join(thread,NULL));
+    vm_schema_call_release(generic_call);vm_schema_call_release(call);vm_schema_call_release(scalar);
+    vm_schema_handle_release(choice);vm_schema_handle_release(generic);vm_schema_handle_release(closed);vm_schema_handle_release(natural);
+    vm_schema_owner_release(owner);assert(!vm_schema_budget_used(budget));vm_schema_budget_release(budget);
+    printf("resolver origin selfcheck: %u exact real vectors; exclusive nesting, saturation and thread exclusion passed\n",checks);
+    return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-wrapper.c</summary>
+
+File: `/tmp/panack-resolver-origin-wrapper.c`; SHA-256: `7d640c942679798f70a7502ffd64d6541f696486960d89565d12f1a001088134`.
+
+```c
+#include "panack-resolver-origin.h"
+#include <stdio.h>
+#include <stdlib.h>
+static int status=-1;static bool returned;
+int origin_original_main(int argc,char **argv);
+static void report(void){origin_report();fprintf(stderr,"RESOLVER_ORIGIN\tstatus\tavailable=%u\treturned=%u\texit_status=%d\n",origin_enabled()?1u:0u,returned?1u:0u,status);}
+int main(int argc,char **argv){origin_begin();if(atexit(report))return 125;status=origin_original_main(argc,argv);returned=true;return status;}
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-generate.cjs</summary>
+
+File: `/tmp/panack-resolver-origin-generate.cjs`; SHA-256: `21d7b6a4a393f6e340d08030ac9723cd67b95792b10dd282059c4a554dcae3b2`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
+const source='src/vm/schema.c',original=fs.readFileSync(source,'utf8');let text=original;const changes=[];
+function replace(label,from,to){assert.equal(text.split(from).length-1,1,label);text=text.replace(from,to);changes.push({label,from,to});}
+replace('include','#include "schema.h"','#include "schema.h"\n#include "/tmp/panack-resolver-origin.h"');
+replace('member helpers','VMSchemaStatus vm_schema_variant_payload(',`static VMSchemaStatus origin_resolve(unsigned category, VMSchemaOwner *owner,
+    uint32_t expression, uint32_t binder, VMSchemaHandle *const *arguments,
+    size_t count, VMSchemaHandle **out)
+{
+    unsigned previous = origin_tag(category);
+    VMSchemaStatus status = vm_schema_resolve(owner, expression, binder, arguments, count, out);
+    origin_restore(previous);
+    return status;
+}
+
+VMSchemaStatus vm_schema_variant_payload(`);
+replace('payload edge','return vm_schema_resolve(owner, expression, binder, type->arguments, type->count, out);','return origin_resolve(ORIGIN_PAYLOAD, owner, expression, binder, type->arguments, type->count, out);');
+replace('field edge','return vm_schema_resolve(owner, expression, record->binder, type->arguments, type->count, out);','return origin_resolve(ORIGIN_FIELD, owner, expression, record->binder, type->arguments, type->count, out);');
+replace('other call edge',`    return vm_schema_resolve(call->owner, expression, call->function->binder,
+                             call->types, call->generic_count, out);`,`    unsigned category = origin_category();
+    if (category != ORIGIN_PARAMETER && category != ORIGIN_RESULT) category = ORIGIN_CALL;
+    return origin_resolve(category, call->owner, expression, call->function->binder,
+                          call->types, call->generic_count, out);`);
+replace('call helper','VMSchemaStatus vm_schema_call_create(',`static VMSchemaStatus origin_call_resolve(unsigned category, VMSchemaCall *call,
+    uint32_t expression, VMSchemaHandle **out)
+{
+    unsigned previous = origin_tag(category);
+    VMSchemaStatus status = vm_schema_call_resolve(call, expression, out);
+    origin_restore(previous);
+    return status;
+}
+
+VMSchemaStatus vm_schema_call_create(`);
+replace('parameter edge','status = vm_schema_call_resolve(call, expression, &call->types[count + i]);','status = origin_call_resolve(ORIGIN_PARAMETER, call, expression, &call->types[count + i]);');
+replace('result edge','status = vm_schema_call_resolve(call, contract->result,','status = origin_call_resolve(ORIGIN_RESULT, call, contract->result,');
+replace('resolver implementation','VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,','static VMSchemaStatus origin_resolve_impl(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,');
+replace('resolver wrapper','VMSchemaOwner *vm_schema_handle_owner(',`VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,
+                                 VMSchemaHandle *const *arguments, size_t count,
+                                 VMSchemaHandle **out)
+{
+    unsigned kind = out && owner && expression < owner->tables.type_count
+        ? (unsigned)owner->tables.types[expression].kind : ORIGIN_KINDS - 1;
+    OriginFrame frame;
+    origin_enter(&frame, kind, count != 0);
+    VMSchemaStatus status = origin_resolve_impl(owner, expression, binder, arguments, count, out);
+    origin_leave(&frame, (unsigned)status);
+    return status;
+}
+
+VMSchemaOwner *vm_schema_handle_owner(`);
+replace('root parameter','    if (root->kind == SCHEMA_PARAMETER) {','    if (root->kind == SCHEMA_PARAMETER) {\n        origin_parameter();');
+replace('graph node',`        const VMSchemaType *type = &owner->tables.types[i];
+        if (type->kind == SCHEMA_PARAMETER) {`,`        const VMSchemaType *type = &owner->tables.types[i];
+        origin_node(type->kind == SCHEMA_PARAMETER);
+        if (type->kind == SCHEMA_PARAMETER) {`);
+replace('allocated handle','    *handle = (VMSchemaHandle){','    origin_allocation();\n    *handle = (VMSchemaHandle){');
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+fs.writeFileSync('/tmp/panack-resolver-origin-schema.c',text);fs.writeFileSync('/tmp/panack-resolver-origin-patch.json',JSON.stringify({source,sourceSha256:hash(original),instrumentedSha256:hash(text),generatorSha256:hash(fs.readFileSync(__filename)),changes},null,2)+'\n');
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-build.cjs</summary>
+
+File: `/tmp/panack-resolver-origin-build.cjs`; SHA-256: `b161801757e7067f6ca435ea1a8d01e20ee702e210282aa92c6a12439a6ff3d4`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const old=JSON.parse(fs.readFileSync('/tmp/panack-signature-diagnostic-build-report.json'));
+const objects=old.inputs.filter(x=>x.file.endsWith('.o')).map(x=>x.file);objects.push(require('path').resolve('build/vm/execute.o'));
+const revision='ba32acb311d0a2f486fda516a0bbc0490046d645';
+for(const source of ['schema.c','main.c']){let r=spawnSync('git',['show',revision+':src/vm/'+source],{encoding:'utf8'});assert.equal(r.status,0);assert.equal(r.stdout,fs.readFileSync('src/vm/'+source,'utf8'));}
+fs.copyFileSync('src/vm/main.c','/tmp/panack-resolver-origin-main.c');
+const files=['/tmp/panack-resolver-origin-schema.c','/tmp/panack-resolver-origin.h','/tmp/panack-resolver-origin-support.c','/tmp/panack-resolver-origin-selfcheck.c','/tmp/panack-resolver-origin-wrapper.c','/tmp/panack-resolver-origin-main.c','/tmp/panack-resolver-origin-generate.cjs','/tmp/panack-resolver-origin-patch.json',__filename,...objects,...objects.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'))];
+files.push(...fs.readdirSync('src/vm').filter(x=>x.endsWith('.h')).map(x=>'src/vm/'+x),'/opt/homebrew/opt/openssl@3/lib/libcrypto.a');
+const report={completed:false,revision,inputs:files.map(file=>({file,sha256:hash(file)})),commands:[]};const save=()=>fs.writeFileSync('/tmp/panack-resolver-origin-build-report.json',JSON.stringify(report,null,2)+'\n');save();
+const flags=['-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-I/tmp','-pthread'];const libs=['-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];
+function run(id,cmd,args){const r=spawnSync(cmd,args,{encoding:'utf8'});fs.writeFileSync('/tmp/panack-resolver-origin-'+id+'.stdout',r.stdout||'');fs.writeFileSync('/tmp/panack-resolver-origin-'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);report.commands.push({id,cmd,args,stdout:r.stdout,stderr:r.stderr});save();}
+for(const mode of ['normal','sanitize']){const extra=mode==='normal'?['-O2']:['-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined'];const objs=mode==='normal'?objects:objects.map(x=>x.replace('/build/vm/','/build/sanitize/vm/'));const bin='/tmp/panack-resolver-origin-selfcheck-'+mode;
+run('build-'+mode,'cc',[...extra,...flags,'-DORIGIN_SELFTEST','/tmp/panack-resolver-origin-selfcheck.c','/tmp/panack-resolver-origin-schema.c','/tmp/panack-resolver-origin-support.c',...objs,'-o',bin,...libs]);run('check-'+mode,bin,[]);}
+run('main','cc',['-O2',...flags,'-Dmain=origin_original_main','-c','/tmp/panack-resolver-origin-main.c','-o','/tmp/panack-resolver-origin-main.o']);
+run('vm','cc',['-O2',...flags,'/tmp/panack-resolver-origin-wrapper.c','/tmp/panack-resolver-origin-support.c','/tmp/panack-resolver-origin-schema.c','/tmp/panack-resolver-origin-main.o',...objects,'-o','/tmp/panack-resolver-origin-vm',...libs]);
+for(const f of report.inputs)assert.equal(hash(f.file),f.sha256);
+report.vmSha256=hash('/tmp/panack-resolver-origin-vm');report.completed=true;save();console.log(report.vmSha256);
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-run-generate.cjs</summary>
+
+File: `/tmp/panack-resolver-origin-run-generate.cjs`; SHA-256: `1a95b464d58c077b456014365b402d1ee3d9227c658840e73d715848aebc1baa`.
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto');const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+let text=fs.readFileSync('/tmp/panack-result-schema-run.cjs','utf8').replaceAll('panack-result-schema','panack-resolver-origin');
+const start=text.indexOf('function parse(raw)'),end=text.indexOf('function main(){',start);
+const parse=String.raw`function parse(raw){
+ const lines=raw.trimEnd().split('\n');assert.equal(lines.length,365);assert(raw.endsWith('\n'));
+ assert.equal(lines[0],'RESOLVER_ORIGIN\tbegin\t1\tmain-thread-only;nearest-category;exclusive-resolver-frame');
+ const t=lines[1].split('\t');assert.equal(t.shift(),'totals');assert.equal(t.length,9);t.forEach(uint);
+ const [requests,graph,alloc,outside_alloc,depth,max_depth,nested,invalid,overflow]=t;
+ assert.equal(depth,'0');assert.equal(invalid,'0');assert.equal(overflow,'0');assert(uint(requests)>0n);assert(uint(max_depth)>0n);
+ const statuses=lines[2].split('\t');assert.equal(statuses.shift(),'statuses');assert.equal(statuses.length,5);statuses.forEach(uint);assert.equal(statuses.reduce((s,x)=>s+uint(x),0n),uint(requests));
+ let requestSum=0n,graphSum=0n,allocSum=0n,success=0n,failures=0n;const rows=[];
+ for(let index=0;index<360;index++){
+  const parts=lines[index+3].split('\t');assert.equal(parts.shift(),'row');assert.equal(parts.length,7);parts.forEach(uint);
+  const [category,generic,kind,closed,request,graph_nodes,allocations]=parts;
+  assert.equal(Number(category),Math.floor(index/60));assert.equal(Number(generic),Math.floor(index/30)%2);assert.equal(Number(kind),Math.floor(index/3)%10);assert.equal(Number(closed),index%3);
+  if(!uint(request))assert(uint(graph_nodes)===0n&&uint(allocations)===0n);
+  if(closed==='2')failures+=uint(request);else success+=uint(request);
+  if(kind==='9')assert(closed==='2'||uint(request)===0n);
+  if(kind==='2'&&closed==='0')assert.equal(uint(request),0n);
+  if(generic==='0'&&closed==='1')assert.equal(uint(request),0n);
+  requestSum+=uint(request);graphSum+=uint(graph_nodes);allocSum+=uint(allocations);
+  rows.push({category,generic,kind,closed,requests:request,graph_nodes,allocations});
+ }
+ assert.equal(requestSum,uint(requests));assert.equal(graphSum,uint(graph));assert.equal(allocSum+uint(outside_alloc),uint(alloc));assert.equal(success,uint(statuses[0]));assert.equal(failures,uint(requests)-success);
+ assert.equal(lines[363],'RESOLVER_ORIGIN\tend\t1');assert.equal(lines[364],'RESOLVER_ORIGIN\tstatus\tavailable=1\treturned=1\texit_status=0');
+ return {totals:{requests,graph,alloc,outside_alloc,depth,max_depth,nested,invalid,overflow},statuses,rows};
+}
+`;
+text=text.slice(0,start)+parse+text.slice(end);
+text=text.replace(/const VM_PIN="[a-f0-9]+";/,'const VM_PIN='+JSON.stringify(hash('/tmp/panack-resolver-origin-vm'))+';').replace(/const BUILD_PIN="[a-f0-9]+";/,'const BUILD_PIN='+JSON.stringify(hash('/tmp/panack-resolver-origin-build-report.json'))+';');
+text=text.replace('eligibleAllocations:counters.eligibleAllocations','statuses:counters.statuses');
+fs.writeFileSync('/tmp/panack-resolver-origin-run.cjs',text);
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-run.cjs</summary>
+
+File: `/tmp/panack-resolver-origin-run.cjs`; SHA-256: `42d040f7f63e0d8e315fa014d51b89c3fe10b96d06e649d67d9b172b395bde47`.
+
+```javascript
+'use strict';
+// Two fixed v10 diagnostic compilations; no timings.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+
+const VM_PIN="1f93bc8d58a5df578242815e6d646b04707ee9cadf2b4556d8619fddcaa0ea77";
+const BUILD_PIN="ba654e9dd1b5d065b70299a21e2ee18217e3abdd16ed072e4847d6691b0383eb";
+
+const uint=s=>{assert.match(s,/^(0|[1-9][0-9]*)$/);const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+function parse(raw){
+ const lines=raw.trimEnd().split('\n');assert.equal(lines.length,365);assert(raw.endsWith('\n'));
+ assert.equal(lines[0],'RESOLVER_ORIGIN\tbegin\t1\tmain-thread-only;nearest-category;exclusive-resolver-frame');
+ const t=lines[1].split('\t');assert.equal(t.shift(),'totals');assert.equal(t.length,9);t.forEach(uint);
+ const [requests,graph,alloc,outside_alloc,depth,max_depth,nested,invalid,overflow]=t;
+ assert.equal(depth,'0');assert.equal(invalid,'0');assert.equal(overflow,'0');assert(uint(requests)>0n);assert(uint(max_depth)>0n);
+ const statuses=lines[2].split('\t');assert.equal(statuses.shift(),'statuses');assert.equal(statuses.length,5);statuses.forEach(uint);assert.equal(statuses.reduce((s,x)=>s+uint(x),0n),uint(requests));
+ let requestSum=0n,graphSum=0n,allocSum=0n,success=0n,failures=0n;const rows=[];
+ for(let index=0;index<360;index++){
+  const parts=lines[index+3].split('\t');assert.equal(parts.shift(),'row');assert.equal(parts.length,7);parts.forEach(uint);
+  const [category,generic,kind,closed,request,graph_nodes,allocations]=parts;
+  assert.equal(Number(category),Math.floor(index/60));assert.equal(Number(generic),Math.floor(index/30)%2);assert.equal(Number(kind),Math.floor(index/3)%10);assert.equal(Number(closed),index%3);
+  if(!uint(request))assert(uint(graph_nodes)===0n&&uint(allocations)===0n);
+  if(closed==='2')failures+=uint(request);else success+=uint(request);
+  if(kind==='9')assert(closed==='2'||uint(request)===0n);
+  if(kind==='2'&&closed==='0')assert.equal(uint(request),0n);
+  if(generic==='0'&&closed==='1')assert.equal(uint(request),0n);
+  requestSum+=uint(request);graphSum+=uint(graph_nodes);allocSum+=uint(allocations);
+  rows.push({category,generic,kind,closed,requests:request,graph_nodes,allocations});
+ }
+ assert.equal(requestSum,uint(requests));assert.equal(graphSum,uint(graph));assert.equal(allocSum+uint(outside_alloc),uint(alloc));assert.equal(success,uint(statuses[0]));assert.equal(failures,uint(requests)-success);
+ assert.equal(lines[363],'RESOLVER_ORIGIN\tend\t1');assert.equal(lines[364],'RESOLVER_ORIGIN\tstatus\tavailable=1\treturned=1\texit_status=0');
+ return {totals:{requests,graph,alloc,outside_alloc,depth,max_depth,nested,invalid,overflow},statuses,rows};
+}
+function main(){
+ assert.equal(process.argv.length,2);const root=fs.realpathSync(process.cwd()),target=fs.realpathSync('build/performance-remediation/signature-prefilter/target');
+ const vm='/tmp/panack-resolver-origin-vm',compiler=path.resolve('build/performance-remediation/signature-index/after-v10.bc'),oracle=path.resolve('build/performance-remediation/signature-prefilter/before-v9.bc'),out='/tmp/panack-resolver-origin-results',output=path.join(out,'result.bc');
+ const build=JSON.parse(fs.readFileSync('/tmp/panack-resolver-origin-build-report.json'));assert.equal(build.completed,true);
+ const compilerPin='6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b',oraclePin='dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8';
+ const source=inventory(path.join(target,'src'),'src/'),sourceCommit='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+ const tree=spawnSync('git',['ls-tree','-r','-z',sourceCommit,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0);
+ const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(r=>[r.path,r.gitBlob]).sort(),expectedTree);
+ function verify(){assert.equal(hash(vm),VM_PIN);assert.equal(hash('/tmp/panack-resolver-origin-build-report.json'),BUILD_PIN);assert.equal(hash(compiler),compilerPin);assert.equal(hash(oracle),oraclePin);for(const input of build.inputs)assert.equal(hash(input.file),input.sha256,input.file);assert.deepEqual(inventory(path.join(target,'src'),'src/'),source);}
+ verify();const expected=fs.readFileSync(oracle);fs.mkdirSync(out,{mode:0o700});
+ const report={completed:false,measurement:'two fixed v10 repeats; counts only; no timing claims',runnerSha256:hash(__filename),vmSha256:VM_PIN,buildSha256:BUILD_PIN,compilerPin,oraclePin,sourceCommit,sourceManifestSha256:digest(JSON.stringify(source)),buildProvenance:build,runs:[]};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');
+ try {for(let repeat=1;repeat<=2;repeat++){
+  verify();assert(!fs.existsSync(output));const id='v10-'+repeat,args=['run',compiler,'compile','src/compiler/main.panack','-o',output];report.active={id,args};save();
+  const r=spawnSync(vm,args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});
+  fs.writeFileSync(path.join(out,id+'.stdout'),r.stdout||'');fs.writeFileSync(path.join(out,id+'.diagnostic.tsv'),r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.signal,null);assert.equal(r.stdout,'wrote '+output+'\n');assert(fs.readFileSync(output).equals(expected));
+  const counters=parse(r.stderr),retained=path.join(out,id+'.bc');fs.renameSync(output,retained);report.runs.push({id,args,outputSha256:hash(retained),rawSha256:hash(path.join(out,id+'.diagnostic.tsv')),counters});delete report.active;save();verify();console.log(JSON.stringify({id,totals:counters.totals,statuses:counters.statuses}));
+ }assert.deepEqual(report.runs[0].counters,report.runs[1].counters);report.completed=true;save();}
+ catch(error){report.error=error.stack;save();throw error;}
+}
+module.exports={parse};if(require.main===module)main();
+```
+
+</details>
+
+<details>
+<summary>panack-resolver-origin-analyse.cjs</summary>
+
+File: `/tmp/panack-resolver-origin-analyse.cjs`; SHA-256: `9e4fed552d8bea94263fd63d4fbab1b42c4427796ba2b7988a8e3f3ed90f3b75`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict');
+const report=JSON.parse(fs.readFileSync('/tmp/panack-resolver-origin-results/report.json'));
+assert.equal(report.completed,true);assert.equal(report.runs.length,2);
+assert.deepEqual(report.runs[0].counters,report.runs[1].counters);
+for(const run of report.runs)assert.equal(run.outputSha256,'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+const counters=report.runs[0].counters,total=BigInt(counters.totals.alloc);
+const sum=(rows,key)=>rows.reduce((n,row)=>n+BigInt(row[key]),0n);
+const pct=n=>(Number(n*1000000n/total)/10000).toFixed(4);
+const names=['rest','record_field','variant_payload','call_create_parameter','call_create_result','other_call_resolve'];
+const categories=names.map((name,i)=>{const rows=counters.rows.filter(row=>Number(row.category)===i),closed=rows.filter(row=>row.closed==='0');const allocations=sum(rows,'allocations');return{name,requests:sum(rows,'requests'),graph:sum(rows,'graph_nodes'),allocations,allocationPercent:pct(allocations),closedAllocations:sum(closed,'allocations'),genericAllocations:sum(rows.filter(row=>row.generic==='1'),'allocations')};});
+const closed=counters.rows.filter(row=>row.closed==='0'),collections=closed.filter(row=>row.kind==='3');
+const output={measurement:'counts only; closed-expression work is not a live-sharing hit rate',totals:counters.totals,statuses:counters.statuses,categories,closedAllocations:sum(closed,'allocations'),closedAllocationPercent:pct(sum(closed,'allocations')),closedCollectionAllocations:sum(collections,'allocations'),closedCollectionAllocationPercent:pct(sum(collections,'allocations'))};
+console.log(JSON.stringify(output,(key,value)=>typeof value==='bigint'?value.toString():value,2));
+```
+
+</details>
+
 ## GI#789 retained call-result schemas, 11 December 2026
 
 This change is provisionally retained as a small development improvement. Full

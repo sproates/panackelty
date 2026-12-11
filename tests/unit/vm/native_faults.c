@@ -142,6 +142,64 @@ static void schema_decode_preflight(void)
     vm_schema_budget_release(budget);
 }
 
+static void schema_root_sharing_preflight(void)
+{
+    size_t sites = 0;
+    for (size_t failure = 0; failure <= sites; failure++) {
+        fault_reset(0);
+        size_t baseline = fault_live();
+        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+            {SCHEMA_PARAMETER, 0, 0, 0, 0},
+            {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1}};
+        uint32_t arguments[] = {0, 1, 3}, binder = 1;
+        VMSchemaInput input = {.types = types, .type_count = 5, .arguments = arguments,
+            .argument_count = 3, .binders = &binder, .binder_count = 1};
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status); assert(owner);
+        size_t charge = vm_schema_budget_used(budget), live = fault_live();
+        VMSchemaHandle *root = NULL, *again = NULL, *child = NULL;
+        fault_reset(failure);
+        status = vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &root);
+        if (!failure) {
+            sites = fault_attempts();
+            assert(status == SCHEMA_OK && root && sites >= 3);
+        } else {
+            assert(status == SCHEMA_NO_MEMORY && !root && fault_triggered());
+            assert(vm_schema_budget_used(budget) == charge && fault_live() == live);
+            fault_reset(0);
+            assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &root) == SCHEMA_OK);
+        }
+        size_t complete = vm_schema_budget_used(budget);
+        fault_reset(1);
+        assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == root);
+        assert(!fault_attempts() && !fault_triggered() && vm_schema_budget_used(budget) == complete);
+        /* The same expression as an internal child was not published. */
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_NO_MEMORY && !child);
+        assert(fault_triggered() && vm_schema_budget_used(budget) == complete);
+        fault_reset(0);
+        vm_schema_handle_release(again); vm_schema_handle_release(root);
+        assert(vm_schema_budget_used(budget) == charge && fault_live() == live);
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_OK);
+        assert(vm_schema_resolve(owner, 4, 0, &child, 1, &root) == SCHEMA_OK);
+        vm_schema_handle_release(child); vm_schema_handle_release(root);
+        assert(vm_schema_budget_used(budget) == charge && fault_live() == live);
+        fault_reset(1);
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_NO_MEMORY && !child);
+        assert(fault_triggered());
+        fault_reset(0);
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &child) == SCHEMA_OK);
+        vm_schema_budget_close(budget); fault_reset(1);
+        assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_CLOSED && !again);
+        assert(!fault_attempts() && !fault_triggered());
+        vm_schema_handle_release(child); vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+        fault_reset(0); assert(fault_live() == baseline);
+    }
+}
+
 static void schema_shared_calls_preflight(void)
 {
     size_t sites = 0;
@@ -152,15 +210,18 @@ static void schema_shared_calls_preflight(void)
         assert(budget);
         VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
                                 {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
                                 {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
-        uint32_t argument = 0, binder = 0, parameters[] = {1, 1};
+        /* Distinct roots preserve all partial parameter/result failure sites. */
+        uint32_t argument = 0, binder = 0, parameters[] = {1, 2};
         VMSchemaInput input = {.types = types,
-                               .type_count = 3,
+                               .type_count = 5,
                                .arguments = &argument,
                                .argument_count = 1,
                                .binders = &binder,
                                .binder_count = 1};
-        VMSchemaFunction contract = {257, 0, 0, 2, 1, SCHEMA_PURE};
+        VMSchemaFunction contract = {257, 0, 0, 2, 3, SCHEMA_PURE};
         VMSchemaFunctions functions = {&contract, 1, parameters, 2};
         VMSchemaStatus status;
         VMSchemaOwner *owner =
@@ -188,16 +249,16 @@ static void schema_shared_calls_preflight(void)
         assert(!fault_attempts() && !fault_triggered());
         assert(vm_schema_budget_used(budget) == complete);
         VMSchemaHandle *result = NULL;
-        assert(vm_schema_call_resolve(call, 1, &result) == SCHEMA_OK);
+        assert(vm_schema_call_resolve(call, 3, &result) == SCHEMA_OK);
         assert(result == vm_schema_call_result(call));
         assert(!fault_attempts() && !fault_triggered());
         assert(vm_schema_budget_used(budget) == complete);
         vm_schema_handle_release(result);
         /* Equal but differently indexed expressions retain normal allocation failure. */
-        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_NO_MEMORY && !result);
+        assert(vm_schema_call_resolve(call, 4, &result) == SCHEMA_NO_MEMORY && !result);
         assert(fault_triggered() && vm_schema_budget_used(budget) == complete);
         fault_reset(0);
-        assert(vm_schema_call_resolve(call, 2, &result) == SCHEMA_OK);
+        assert(vm_schema_call_resolve(call, 4, &result) == SCHEMA_OK);
         assert(result != vm_schema_call_result(call));
         vm_schema_handle_release(result);
         assert(vm_schema_budget_used(budget) == complete);
@@ -3534,6 +3595,7 @@ int main(int argc, char **argv)
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_decode_preflight();
         schema_shared_calls_preflight();
+        schema_root_sharing_preflight();
         schema_shallow_preflight();
         schema_scalar_preflight();
         schema_leaf_sharing_preflight(SCHEMA_NOMINAL);

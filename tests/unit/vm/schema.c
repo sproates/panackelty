@@ -245,7 +245,7 @@ static void closed_handles(void) {
          SCHEMA_OK);
   assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &again) ==
          SCHEMA_OK);
-  assert(box != again && vm_schema_handle_owner(box) == owner);
+  assert(box == again && vm_schema_handle_owner(box) == owner);
   assert(vm_schema_handle_kind(box) == SCHEMA_NOMINAL &&
          vm_schema_handle_target(box) == 0);
   assert(vm_schema_handle_arity(box) == 1 &&
@@ -365,7 +365,7 @@ static void phantom_identity_and_comparison_work(void) {
    * cap independently of depth and queue-size bounds. Core Str leaves alone
    * now share handles and would no longer require these comparisons. */
   enum { LEAVES = 512, GROUPS = 8, WIDTH = 64, ROOT = LEAVES + GROUPS + 1 };
-  VMSchemaType wide_types[ROOT + 1];
+  VMSchemaType wide_types[ROOT + 2];
   uint32_t wide_arguments[LEAVES + WIDTH + 1];
   arity = WIDTH;
   record.field_count = 0;
@@ -383,14 +383,16 @@ static void phantom_identity_and_comparison_work(void) {
     wide_arguments[LEAVES + i + 1] = (uint32_t)(LEAVES + i % GROUPS + 1);
   wide_types[ROOT] =
       (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, LEAVES + 1, WIDTH};
+  /* Distinct root expressions preserve independent comparison graphs. */
+  wide_types[ROOT + 1] = wide_types[ROOT];
   input = (VMSchemaInput){
-      &record,        1,    wide_types, ROOT + 1, wide_arguments,
+      &record,        1,    wide_types, ROOT + 2, wide_arguments,
       LEAVES + WIDTH + 1, NULL, 0,          &arity,   1};
   owner = vm_schema_owner_create(budget, &input, &status);
   assert(owner);
   assert(vm_schema_resolve(owner, ROOT, VM_SCHEMA_CLOSED, NULL, 0, &nat) ==
          SCHEMA_OK);
-  assert(vm_schema_resolve(owner, ROOT, VM_SCHEMA_CLOSED, NULL, 0, &integer) ==
+  assert(vm_schema_resolve(owner, ROOT + 1, VM_SCHEMA_CLOSED, NULL, 0, &integer) ==
          SCHEMA_OK);
   assert(vm_schema_handle_equal(nat, integer, &equal) == SCHEMA_LIMIT &&
          !equal);
@@ -2427,7 +2429,7 @@ static void nominal_member_aggregate_work(void) {
     {SCHEMA_STANDALONE, "", "", "m", "Exceeds", 2, 0, FIELDS},
     {SCHEMA_STANDALONE, "", "", "m", "Choice", 3, 0, 0}
   };
-  VMSchemaType types[WIDTH + 5];
+  VMSchemaType types[WIDTH + 6];
   VMSchemaField fields[FIELDS]; char names[FIELDS][12];
   types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
   arguments[0] = 0;
@@ -2438,12 +2440,14 @@ static void nominal_member_aggregate_work(void) {
   types[LEAF] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, WIDTH};
   for (size_t i = 1; i < 4; i++)
     types[LEAF + i] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)i, VM_SCHEMA_CLOSED, 0, 0};
+  /* A distinct value expression keeps member comparison work independent of sharing. */
+  types[LEAF + 4] = types[LEAF];
   for (size_t i = 0; i < FIELDS; i++) {
     snprintf(names[i], sizeof(names[i]), "field%zu", i);
     fields[i] = (VMSchemaField){names[i], LEAF};
   }
   for (size_t i = 0; i < 61; i++) payloads[i] = LEAF;
-  VMSchemaInput input = {records, 4, types, WIDTH + 5, arguments, WIDTH + 1, fields, FIELDS, binders, 4};
+  VMSchemaInput input = {records, 4, types, WIDTH + 6, arguments, WIDTH + 1, fields, FIELDS, binders, 4};
   VMSchemaEnum group = {3, 0, 2};
   VMSchemaVariant variants[] = {{"Fits", 0, FIELDS - 1}, {"Exceeds", FIELDS - 1, FIELDS}};
   VMSchemaVariants choices = {&group, 1, variants, 2, payloads, 61};
@@ -2451,7 +2455,7 @@ static void nominal_member_aggregate_work(void) {
   VMSchemaStatus status;
   VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, NULL, &choices, &status); assert(owner);
   VMSchemaHandle *leaf = NULL, *fits = NULL, *exceeds = NULL, *choice = NULL;
-  assert(vm_schema_resolve(owner, LEAF, VM_SCHEMA_CLOSED, NULL, 0, &leaf) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, LEAF + 4, VM_SCHEMA_CLOSED, NULL, 0, &leaf) == SCHEMA_OK);
   assert(vm_schema_resolve(owner, LEAF + 1, VM_SCHEMA_CLOSED, NULL, 0, &fits) == SCHEMA_OK);
   assert(vm_schema_resolve(owner, LEAF + 2, VM_SCHEMA_CLOSED, NULL, 0, &exceeds) == SCHEMA_OK);
   assert(vm_schema_resolve(owner, LEAF + 3, VM_SCHEMA_CLOSED, NULL, 0, &choice) == SCHEMA_OK);
@@ -3385,7 +3389,126 @@ static void retained_call_results(void)
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static VMSchemaOwner *root_sharing_owner(VMSchemaBudget *budget)
+{
+  VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "roots", "Box", 0, 0, 1},
+    {SCHEMA_STANDALONE, "", "", "roots", "Nonempty", 1, 0, 0}};
+  VMSchemaType types[] = {
+    {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_PARAMETER, 0, 0, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1},
+    {SCHEMA_GUARD, 1, VM_SCHEMA_CLOSED, 0, 0},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 1},
+    {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1},
+    {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 3, 1}
+  };
+  uint32_t arguments[] = {0, 1, 2, 5}, binders[] = {1, 0};
+  VMSchemaField field = {"value", 1};
+  VMSchemaInput input = {records, 2, types, 10, arguments, 4, &field, 1, binders, 2};
+  /* A forward guard base is validated closed before deriving root eligibility. */
+  VMSchemaGuard guard = {1, 6, 0, 1};
+  VMSchemaGuardNode node = {GUARD_LEN_GE, 0, 0, "1"};
+  VMSchemaGuards guards = {&guard, 1, &node, 1};
+  VMSchemaStatus status;
+  VMSchemaOwner *owner = vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status);
+  assert(owner && status == SCHEMA_OK);
+  return owner;
+}
+
+static void closed_root_sharing(void)
+{
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaOwner *owner = root_sharing_owner(budget);
+  size_t baseline = vm_schema_budget_used(budget);
+  VMSchemaHandle *first = NULL, *again = NULL, *parent = NULL, *left = NULL, *right = NULL;
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+  size_t used = vm_schema_budget_used(budget);
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == first);
+  assert(vm_schema_budget_used(budget) == used);
+  assert(vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK);
+  assert(vm_schema_handle_argument(parent, 0) != first); /* No child lookup/publication. */
+  vm_schema_handle_release(parent);
+  assert(vm_schema_resolve(owner, 6, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK && parent != first);
+  bool equal = false;
+  assert(vm_schema_handle_equal(parent, first, &equal) == SCHEMA_OK && equal);
+  vm_schema_handle_release(parent);
+  /* A closed expression may share under a valid generic environment. */
+  assert(vm_schema_resolve(owner, 2, 0, &first, 1, &parent) == SCHEMA_OK && parent == first);
+  vm_schema_handle_release(parent);
+  assert(vm_schema_resolve(owner, 2, 0, NULL, 1, &parent) == SCHEMA_INVALID && !parent);
+  assert(vm_schema_resolve(owner, 2, 0, NULL, 0, &parent) == SCHEMA_INVALID && !parent);
+  assert(vm_schema_resolve(owner, 2, 99, &first, 1, &parent) == SCHEMA_INVALID && !parent);
+  VMSchemaOwner *foreign = root_sharing_owner(budget);
+  assert(vm_schema_resolve(foreign, 2, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK && parent != first);
+  assert(vm_schema_resolve(owner, 2, 0, &parent, 1, &left) == SCHEMA_INVALID && !left);
+  vm_schema_handle_release(parent); vm_schema_owner_release(foreign);
+  assert(vm_schema_resolve(owner, 3, 0, &first, 1, &left) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 3, 0, &first, 1, &right) == SCHEMA_OK && right != left);
+  assert(vm_schema_handle_argument(left, 0) == first && vm_schema_handle_argument(right, 0) == first);
+  vm_schema_handle_release(first); vm_schema_handle_release(again);
+  vm_schema_handle_release(left); vm_schema_handle_release(right); /* Last root ref is a child. */
+  assert(vm_schema_budget_used(budget) == baseline);
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &left) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 7, VM_SCHEMA_CLOSED, NULL, 0, &right) == SCHEMA_OK && right == left);
+  vm_schema_handle_release(left); vm_schema_handle_release(right);
+  assert(vm_schema_resolve(owner, 8, 0, &first, 1, &left) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 8, 0, &first, 1, &right) == SCHEMA_OK && right != left);
+  vm_schema_handle_release(left); vm_schema_handle_release(right); vm_schema_handle_release(first);
+  assert(vm_schema_resolve(owner, 5, VM_SCHEMA_CLOSED, NULL, 0, &first) == SCHEMA_OK);
+  assert(vm_schema_resolve(owner, 5, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == first);
+  assert(vm_schema_resolve(owner, 9, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK);
+  assert(vm_schema_handle_argument(parent, 0) != first);
+  vm_schema_handle_release(parent);
+  Value *empty = value_sequence(V_ARRAY, NULL, 0), *number = value_size(1);
+  Value *array = value_sequence(V_ARRAY, &number, 1); assert(empty && number && array);
+  assert(vm_schema_runtime_check(first, empty, &equal) == SCHEMA_OK && !equal);
+  assert(vm_schema_runtime_check(first, array, &equal) == SCHEMA_OK && equal);
+  release(array); release(number); release(empty);
+  vm_schema_budget_close(budget);
+  assert(vm_schema_resolve(owner, 5, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_CLOSED && !parent);
+  vm_schema_owner_release(owner);
+  assert(vm_schema_handle_kind(first) == SCHEMA_GUARD);
+  vm_schema_handle_release(first); vm_schema_handle_release(again);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
+static void root_slot_charge(void)
+{
+  VMSchemaType types[65];
+  types[0] = (VMSchemaType){SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+  for (size_t i = 1; i < 65; i++)
+    types[i] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1};
+  uint32_t argument = 0;
+  VMSchemaInput input = {.types = types, .type_count = 1, .arguments = &argument, .argument_count = 1};
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
+  VMSchemaStatus status;
+  VMSchemaOwner *small = vm_schema_owner_create(budget, &input, &status); assert(small);
+  input.type_count = 65;
+  VMSchemaOwner *large = vm_schema_owner_create(budget, &input, &status); assert(large);
+  assert(vm_schema_owner_charge(large) - vm_schema_owner_charge(small) ==
+         64 * (sizeof(VMSchemaType) + sizeof(VMSchemaHandle *)) + sizeof(uint64_t));
+  VMSchemaHandle *a = NULL, *b = NULL, *again = NULL;
+  assert(vm_schema_resolve(large, 63, VM_SCHEMA_CLOSED, NULL, 0, &a) == SCHEMA_OK);
+  assert(vm_schema_resolve(large, 64, VM_SCHEMA_CLOSED, NULL, 0, &b) == SCHEMA_OK && a != b);
+  assert(vm_schema_resolve(large, 63, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == a);
+  vm_schema_handle_release(again);
+  assert(vm_schema_resolve(large, 64, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK && again == b);
+  vm_schema_handle_release(again); vm_schema_handle_release(a); vm_schema_handle_release(b);
+  size_t charge = vm_schema_owner_charge(large);
+  vm_schema_owner_release(small); vm_schema_owner_release(large);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+  budget = vm_schema_budget_create(charge - 1); assert(budget);
+  assert(!vm_schema_owner_create(budget, &input, &status) && status == SCHEMA_LIMIT);
+  assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  closed_root_sharing();
+  root_slot_charge();
   retained_call_results();
   shared_call_environments();
   shared_core_handles();

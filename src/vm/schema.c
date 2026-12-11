@@ -78,12 +78,16 @@ struct VMSchemaOwner {
     VMSchemaHandle *core_handles[SCHEMA_VOID + 1];
     /* Weak slots indexed by function-table position, not sparse function IDs. */
     VMSchemaCall **calls;
+    /* Closed compound roots share only while an external reference keeps them live. */
+    VMSchemaHandle **root_handles;
+    uint64_t *closed_types;
     uint64_t arithmetic_guards[(VM_SCHEMA_MAX_DECLARATIONS + 63) / 64];
 };
 
 typedef struct {
     size_t size, records, types, arguments, fields, binders, text, functions, parameters, calls;
     size_t enums, variants, payloads, guards, guard_nodes, guard_limbs, guard_index, nominal_handles;
+    size_t root_handles, closed_types;
 } Layout;
 
 VMSchemaBudget *vm_schema_budget_create(size_t limit)
@@ -689,6 +693,10 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
               &layout.records) ||
         !area(&layout, input->type_count, sizeof(VMSchemaType), alignof(VMSchemaType),
               &layout.types) ||
+        !area(&layout, input->type_count, sizeof(VMSchemaHandle *), alignof(VMSchemaHandle *),
+              &layout.root_handles) ||
+        !area(&layout, (input->type_count + 63) / 64, sizeof(uint64_t), alignof(uint64_t),
+              &layout.closed_types) ||
         !area(&layout, input->argument_count, sizeof(uint32_t), alignof(uint32_t),
               &layout.arguments) ||
         !area(&layout, input->field_count, sizeof(VMSchemaField), alignof(VMSchemaField),
@@ -722,6 +730,26 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
     }
     uint8_t *bytes = (uint8_t *)owner;
     *owner = (VMSchemaOwner){.refs = 1, .charge = layout.size, .budget = budget, .tables = *input};
+    owner->root_handles = (VMSchemaHandle **)(bytes + layout.root_handles);
+    owner->closed_types = (uint64_t *)(bytes + layout.closed_types);
+    if (input->type_count) {
+        memset(owner->root_handles, 0, input->type_count * sizeof(VMSchemaHandle *));
+        memset(owner->closed_types, 0, ((input->type_count + 63) / 64) * sizeof(uint64_t));
+    }
+    /* Ordinary argument edges precede their parent. Guard validation already
+     * proves closed bases, including forward edges; declaration fields are not
+     * handle dependencies. Keep this immutable fact separate from generic arity. */
+    for (size_t i = 0; i < input->type_count; i++) {
+        const VMSchemaType *type = &input->types[i];
+        bool closed = type->kind != SCHEMA_PARAMETER;
+        if (type->kind != SCHEMA_GUARD) {
+            for (size_t j = 0; j < type->argument_count; j++) {
+                uint32_t child = input->arguments[type->argument_start + j];
+                closed = closed && (owner->closed_types[child / 64] & (UINT64_C(1) << (child % 64)));
+            }
+        }
+        if (closed) owner->closed_types[i / 64] |= UINT64_C(1) << (i % 64);
+    }
     owner->calls = (VMSchemaCall **)(bytes + layout.calls);
     if (functions->function_count)
         memset(owner->calls, 0, functions->function_count * sizeof(VMSchemaCall *));
@@ -931,7 +959,10 @@ struct VMSchemaHandle {
     VMSchemaOwner *owner;
     VMSchemaTypeKind kind;
     uint32_t target;
-    struct VMSchemaHandle *release_next;
+    union {
+        VMSchemaHandle **weak_slot;
+        struct VMSchemaHandle *release_next;
+    };
     /* Not a public type argument. Retained so closed-budget checks allocate nothing. */
     struct VMSchemaHandle *guard_base;
     struct VMSchemaHandle *arguments[];
@@ -2136,22 +2167,30 @@ bool vm_schema_handle_retain(VMSchemaHandle *handle)
     return true;
 }
 
+static void clear_root_slot(VMSchemaHandle *handle)
+{
+    if (handle->weak_slot && *handle->weak_slot == handle) *handle->weak_slot = NULL;
+}
+
 void vm_schema_handle_release(VMSchemaHandle *handle)
 {
     if (!handle || --handle->refs) {
         return;
     }
+    clear_root_slot(handle);
     handle->release_next = NULL;
     while (handle) {
         VMSchemaHandle *next = handle->release_next;
         for (size_t i = 0; i < handle->count; i++) {
             VMSchemaHandle *child = handle->arguments[i];
             if (!--child->refs) {
+                clear_root_slot(child);
                 child->release_next = next;
                 next = child;
             }
         }
         if (handle->guard_base && !--handle->guard_base->refs) {
+            clear_root_slot(handle->guard_base);
             handle->guard_base->release_next = next; next = handle->guard_base;
         }
         VMSchemaOwner *owner = handle->owner;
@@ -2275,6 +2314,12 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
     if (root->kind != SCHEMA_GUARD && !root->argument_count) {
         return new_handle(owner, root->kind, root->target, NULL, 0, NULL, out);
     }
+    VMSchemaHandle **slot = owner->closed_types[expression / 64] & (UINT64_C(1) << (expression % 64))
+        ? &owner->root_handles[expression] : NULL;
+    if (slot && *slot && vm_schema_handle_retain(*slot)) {
+        *out = *slot;
+        return SCHEMA_OK;
+    }
 
     SchemaWorkspace *workspace = &owner->budget->workspace;
     size_t ordered = 0;
@@ -2323,6 +2368,12 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
         uint32_t i = workspace->resolution.order[item];
         vm_schema_handle_release(resolved[i]);
         resolved[i] = NULL;
+    }
+    if (status == SCHEMA_OK && slot) {
+        /* Only a completed fresh root owns this slot; graph children never
+         * consult or publish it. A failed retain may replace a saturated root. */
+        (*out)->weak_slot = slot;
+        *slot = *out;
     }
     return status;
 }

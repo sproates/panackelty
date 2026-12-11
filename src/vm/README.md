@@ -41,8 +41,18 @@ Within a typed call, resolving its exact result expression reuses the already
 resolved result handle when the schema budget is open. The caller receives its
 own retained reference. Empty construction slots, other expressions and failed
 retains use the general resolver; a closed budget preserves its existing error
-behaviour. This adds no cache or persistent storage. Value and guard checks still
+behaviour. Call-result reuse needs no separate storage. Value and guard checks still
 run, although successful reuse can avoid allocation and identity-comparison work.
+
+The general resolver also weakly shares fully closed compound roots by expression
+index within one schema owner. Generic-dependent expressions and graph children
+use the original resolution path. Owner, binder, argument and budget checks still
+precede lookup, and failed retains fall back to construction. The cache owns no
+handle references; final release clears its matching slot before using the same
+handle storage for the destruction worklist. Handle size is unchanged. The owner
+is charged for one pointer per type expression and one closedness bit per
+expression, rounded to 64-bit words, plus header and alignment costs. Runtime
+value, collection and guard checks remain active.
 
 The native representation, ownership, allocation, and reclamation rules are
 specified in [`VALUE_MODEL.md`](VALUE_MODEL.md).

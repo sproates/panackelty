@@ -321,12 +321,14 @@ identity-root-audit:
 # Compile each VM component separately. Dependency files track header edits.
 VM_SOURCES := $(sort $(wildcard src/vm/*.c))
 VM_OBJECTS := $(patsubst src/vm/%.c,$(BUILD_DIR)/vm/%.o,$(VM_SOURCES))
+# Keep schema implementation growth after the other VM components at link time.
+VM_LINK_OBJECTS := $(filter-out $(BUILD_DIR)/vm/schema.o,$(VM_OBJECTS)) $(BUILD_DIR)/vm/schema.o
 VM_LIBRARY_OBJECTS := $(filter-out $(BUILD_DIR)/vm/main.o,$(VM_OBJECTS))
 export PANACK_NATIVE_MODULE_TEST := $(abspath $(BUILD_DIR)/vm/test_modules)
 VM_WARNINGS := -std=c11 -Wall -Wextra -Werror -pedantic
 
-panack-vm: $(VM_OBJECTS)
-	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_OBJECTS) -o $@ $(LDLIBS)
+panack-vm: $(VM_OBJECTS) Makefile
+	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_LINK_OBJECTS) -o $@ $(LDLIBS)
 
 $(BUILD_DIR)/vm/%.o: src/vm/%.c
 	@mkdir -p "$(@D)"
@@ -382,8 +384,8 @@ native-fault: native-fault-build
 .PHONY: native-unit native-module-build native-sanitize native-instrumented-check
 native-module-build: $(BUILD_DIR)/vm/test_modules
 
-$(BUILD_DIR)/vm/panack-vm: $(VM_OBJECTS)
-	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_OBJECTS) -o $@ $(LDLIBS)
+$(BUILD_DIR)/vm/panack-vm: $(VM_OBJECTS) Makefile
+	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_LINK_OBJECTS) -o $@ $(LDLIBS)
 
 native-unit: $(BUILD_DIR)/vm/test_modules
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/vm/test_modules)"

@@ -233,6 +233,32 @@ v9. Next, quantify repeated resolution during record-member validation and call
 construction before choosing another optimisation. Final seed/full validation,
 wider performance acceptance and default-v10 promotion remain open.
 
+The subsequent [resolver-origin census](../../../tests/VALIDATION_PROFILE.md#gi789-resolver-origin-attribution-11-december-2026)
+finds 27,782,261 remaining handle allocations in the fixed typed compiler workload.
+Record-field resolution accounts for 12,955,799; call-construction parameters and
+results account for 7,435,062. Closed collection-root requests account for
+16,838,227 allocations across all origins (60.61%), including their descendant
+handles. Two diagnostic repeats agree exactly and preserve the frozen compiler
+output. These counts motivate a bounded trial of weak sharing for closed compound
+roots; they are neither live-hit counts nor predicted runtime savings. The trial
+must preserve generic binding and weak-slot cleanup, keep per-handle storage
+unchanged, and demonstrate useful reuse and whole-workload performance before
+retention. Performance acceptance remains open.
+
+The [closed-root sharing trial](../../../tests/VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+now demonstrates 13,917,409 live hits and 51.04% fewer schema-handle allocations
+on the fixed typed compiler workload. Full normal and sanitizer native suites
+pass. The first ordinary-link timing series improved v10 but slowed v9 and was
+not retained as-is. A separate sharing-plus-schema-last comparison improves
+v10 median wall time from 17.415 to 16.590s (4.74%), with all four pairs faster.
+V9 medians are 13.420 and 13.280s, with mixed pair directions; its median peak
+RSS rises 5.97 MiB (1.14%), which remains an unresolved memory observation.
+This supports provisional development retention, not programme acceptance.
+Typed execution remains 24.92% above v9 in this series. Next, attribute the
+remaining typed execution cost and assess the memory observation; final
+seed/full validation, broader performance acceptance and default-v10 promotion
+remain open. No website or release-publication change is involved.
+
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains
 the descriptor and charges one Value header; binding compares the declared payload

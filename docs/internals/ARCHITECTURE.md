@@ -290,7 +290,12 @@ supports generic record construction and direct calls with hidden type arguments
 opcode operands refer to caller-scoped schema expressions, which resolve into a
 separate callee environment rather than ordinary source values. Actual arguments,
 constructed fields and returned values are checked against those instantiated
-contracts. The writer delegates to `typed_body_codec.panack`, which consumes checked
+contracts. Schema owners weakly share closed compound expression roots while
+external references keep them alive. Generic-dependent expressions remain
+environment-specific; no graph-child cache or strongly retained member cycle is
+introduced. Weak slots and closure bits are charged to the owner, and final
+handle release clears a matching slot before iterative destruction. The writer
+delegates to `typed_body_codec.panack`, which consumes checked
 module signatures and bodies rather than the ordinary emitter's erased calls.
 Binder-scoped type expressions preserve inferred and explicit generic arguments;
 structural local identities determine emitted names. `typed_constants.panack`

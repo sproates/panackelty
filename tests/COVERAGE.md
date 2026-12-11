@@ -3355,6 +3355,20 @@ saturation/output-alias checks and their reproduction sources are recorded in th
 they do not add a public test API. This development checkpoint does not replace
 the pending full programme validation.
 
+Closed-root sharing tests cover exact expression identity, owner separation,
+generic-dependent isolation, closed roots used as generic children, forward guard
+bases, preserved guard rejection, bitmap word boundaries and owner quota charges.
+Fault injection checks cold construction rollback, allocation-free live hits,
+uncached graph children, last-reference invalidation and retry. Existing
+comparison-work fixtures use distinct equivalent roots to retain their original
+limit assertions; the repeated-root identity assertion now checks sharing.
+Full normal and ASan/UBSan native suites pass, with 7,052 allocation failures in
+each default fault sweep. Isolated tests cover saturated replacement release
+orders and all three zero-reference paths. The
+[sharing record](VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+retains those fixtures and distinguishes diagnostic counts from performance
+acceptance. Canonical full-programme validation remains pending.
+
 Native scalar schema checks exercise all twelve core contracts against every VM
 value kind, rejecting nominal and collection handles even when numeric target IDs
 coincide. Real Nat/Int values preserve representation-sensitive inequality and

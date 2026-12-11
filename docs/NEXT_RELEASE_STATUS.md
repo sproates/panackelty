@@ -1,5 +1,78 @@
 # Next release status
 
+## Current concurrency decision record, 11 December 2026
+
+This is the current summary for GI#789's supporting concurrency work, through
+e8454ea4 on feature/typed-worker-transport. The optimisation investigation has
+stopped. The retained runtime passed local correctness validation, but performance
+acceptance, integration of the current branch and default-v10 promotion remain
+open. The owner's earlier rejection of the measured overhead has not been
+superseded by an acceptance decision.
+
+The checkpoint narratives below are historical evidence. Their instructions to
+start another optimisation, and descriptions of then-missing implementation, do
+not override this summary or the
+[current execution checkpoint](roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint).
+This record does not allocate concurrency or the HTML/crawler programme to a release.
+
+### What the performance evidence establishes
+
+Keep these comparisons separate. They use different pinned candidates and answer
+different questions; their improvements cannot be combined into one programme
+speed-up.
+
+| Question | Retained evidence | Remaining limitation |
+| --- | --- | --- |
+| Did remediation improve the initially slow typed compiler? | Schema-resolution sharing, compact value headers, call/handle reuse, verified dispatch and compiler indexing are retained; the checkpoints below link their checks and comparisons. | Earlier complete-system timings include compiler improvements. They do not establish that the new runtime itself has no overhead. |
+| What does the new runtime cost ordinary programs? | The [63-cell assessment](../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026) runs the same indexed v9 compiler on historical and current runtimes. Uncached medians are 13.29s and 13.83s; peak RSS is 462.891 and 527.156 MiB. | The 4.06% time and 13.88% RSS increases remain unresolved. Empty-cache and edited builds also rise in all three matched rounds. Later scheduler changes were not a fresh broad compiler measurement. |
+| What does typed v10 add? | In that assessment, uncached compilation takes 17.04s and 506.797 MiB, versus current-v9 13.83s and 527.156 MiB. | This is 23.21% more time, with lower peak RSS in this case. Empty-cache and edited builds add roughly 27% and 23%; typed tree and array execution also remain slower. Default promotion is held. |
+| What does the cooperative byte pipeline cost? | The latest [48-cell READY-root series](../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026) records candidate native medians of 0.503s serial, 0.920s with one handler, 1.217s with two and 1.366s with four, for the same total work. | Queues and scheduling provide isolation and lifecycle behaviour absent from direct serial execution. This fixture shows their cost, not CPU scaling; all handlers share one native owner thread. Per-record latency and typed/composite performance remain unmeasured. |
+| Were the scheduler changes worth retaining? | Collection/settlement guards improve their fixed worker comparisons. The final READY-root change lowers one/two-handler medians by 3.35%/5.37%; every worker instruction pair is lower. | Serial and four-handler wall results remain mixed; four-handler RSS is higher in five of six pairs. Retention is not broader performance acceptance. |
+| Is another scheduler optimisation justified now? | The [final six profiles](../tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026) and all 96 batch checks pass. Independent review supports stopping. | Merged profile addresses prevent isolating a material removable preparation cost. No extra state counter or automatic optimisation trial is selected. |
+
+The broad comparison has three repetitions per scenario and reports descriptive
+ranges, not statistical confidence. Warm-cache 40/40/50ms observations are too
+close to timer resolution for a precise percentage claim. RSS is process high-water
+memory, not retained live allocation. No new timing run was performed for this
+consolidation, and no numerical acceptance threshold has been invented.
+
+### Implemented foundation and open gates
+
+Typed composite transport is implemented in the development checkpoint. Saved
+v10 fixtures exercise records, variants, collections, generic calls and awaits,
+nominal identity, snapshot ownership and typed endpoint checks. Source adapters
+provide send/receive; the native host still creates and owns the service.
+Do not turn older byte-only checkpoint limitations into new implementation tasks.
+
+| Gate | Current state | Required next outcome |
+| --- | --- | --- |
+| Existing runtime correctness | Normal and supported sanitizer native suites pass. Latest canonical make check passed in 1227.4s at the retained READY-root implementation. | Close the recorded task-owner/real-network same-time wake regression gap. Future product edits require their affected checks and a final canonical run. |
+| Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Use the existing native-owner/source-handler boundary for the next composed acceptance case. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
+| Typed eligibility and lifetime | Composite transport, retained aliases and generic received-handler admission have implementation and regression evidence. | Reconcile the contract's whitelist, rejection and lifetime cases against the final composed fixture. General acceptance is not established by isolated successes. |
+| Application completion | Transport commitment, notification and lease release are tested. | Define awaited durable sink acknowledgement/finalisation, shared drain deadlines, independent request/response/output progress and real host cancellation/quiescence. Queue delivery alone does not prove durable output. |
+| Representative worker acceptance | A fixed cooperative byte pipeline is measured; typed/composite correctness is exercised separately. | Exercise useful source-free v10 composite work with backpressure, failure, cancellation and exact output/drain oracles. Measure throughput, memory, per-record latency and admission/copy costs once this composed path exists. Keep copying attribution unresolved until a matched control supports it. |
+| Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
+| Writer/seed and integration | v10 execution is opt-in; the development branch is not a released feature. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
+
+### Recommended continuation
+
+Retain the reviewed improvements and keep default v9. Close the bounded
+real-network wake regression, then define application completion and drain semantics
+for a composed native-owned service. Use that contract to reconcile typed/lifetime
+coverage and assess useful composite work and latency. A public owner API and
+multicore execution remain separate scope decisions, not implied prerequisites
+for this existing service boundary.
+
+Final writer/seed checks, affected performance comparisons and integration remain
+required before promotion. The delivery maintainer owns these engineering and
+evidence actions; only the owner can accept the trade-offs or change release scope.
+Passing a test or agreeing to continue is not acceptance of the remaining costs.
+The wider HTML toolkit/crawler remains open; this record does not claim parser,
+selector or crawler delivery. No website content changes are needed for this
+unreleased evidence-only checkpoint.
+
+## Performance remediation history
+
 GI#789 performance acceptance now has an explicit
 [analysis and optimisation checklist](roadmap/records/typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance),
 agreed on 10 December 2026. The

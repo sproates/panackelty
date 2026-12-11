@@ -4,8 +4,12 @@ Implementation proposal, 7 December 2026, for [GI#789](https://github.com/sproat
 This develops the [schema verification boundary](worker-schema-verification-boundary.md)
 and the [composite payload contract](composite-worker-payload-contract.md), using
 [the executable experiments](../../../tests/experiments/worker_payload/README.md).
-It specifies the proposed semantic boundary. It is not the current bytecode format,
-a completed implementation, or a release allocation.
+It originated as a proposed semantic boundary. The current checkpoint below
+records the subsequently implemented opt-in v10 path; later proposal and historical
+slice sections preserve their original boundaries. They do not establish current
+missing work or a release allocation. The
+[current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+consolidates retained performance evidence, unresolved costs and remaining gates.
 
 ## Current development execution checkpoint
 

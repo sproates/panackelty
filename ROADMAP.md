@@ -401,8 +401,12 @@ addresses prevent attributing a substantial cost to the removable preparation
 scan. Independent review supports stopping this search without another state
 counter or runtime trial. The scan guard remains an unselected hypothesis;
 remaining overhead is neither dismissed nor accepted. The delivery maintainer's
-next step is to present the retained gains and unresolved performance trade-offs
-for owner disposition, alongside the remaining concurrency acceptance gates.
+consolidated [decision record](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+now presents retained gains, unresolved costs and remaining acceptance gates.
+The recommended continuation is the real-network wake regression, followed by
+application completion/drain semantics and a representative composed native-owned
+service case. Public owner construction and multicore execution remain explicit
+scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 
 The [READY-root trial](tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)

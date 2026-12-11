@@ -1,5 +1,13 @@
 # Specification coverage
 
+The [worker execution attribution controls](VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+pass 25 separate fixed runs through direct, resumable, queue-free group and two
+pipeline observation modes, all with the same saved artifact and exact outputs.
+Lifecycle/ownership and cancellation preflights pass. These evidence-only controls
+identify task/group execution as the next performance target; they do not change
+runtime behaviour or default coverage, establish additive cost shares, or satisfy
+the outstanding performance acceptance gate.
+
 The [cooperative byte pipeline assessment](VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
 checks a fixed 256-record source workload through serial and one/two/four-handler
 native-owned execution. All 16 measured runs preserve exact outputs; worker runs

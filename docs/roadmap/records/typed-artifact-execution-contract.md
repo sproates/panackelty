@@ -1583,7 +1583,26 @@ observations. Preserve every side-effecting poll, transfer, lease release, task
 outcome and final output check. Assertions contain required API calls, so disabling
 assertions is not a valid observation control. Review these controls before
 timing and retain all planned observations without searching for favourable
-configurations. This follow-up is planned, not executed by the pipeline assessment.
+configurations. This follow-up uses a separate harness directory and leaves the
+pipeline assessment's pinned files intact. Freeze five modes (direct, resume,
+group, pipeline and pipeline without observation), with five position-balanced
+rounds and a fresh direct reference in each round: 25 cells, without pooling the
+earlier results. Preparation and untimed correctness checks precede measurement.
+Disabled observation means backpressure is unmeasured, not absent. The resumable
+control includes its setup and teardown, and differences between modes must not
+be summed into independent cost shares. This follow-up is not part of the earlier
+16-cell pipeline assessment.
+
+The [25-cell attribution results](../../../tests/VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+now pass all exact-output and lifecycle checks after independent review. Native
+medians are 0.538s direct, 0.640s resumable, 1.089s queue-free group, 1.103s full
+pipeline and 1.096s without observation. The group already incurs substantial
+cost without queues; removing observation has mixed pair directions. Audit the
+repeated status/settlement scans around each single-instruction task/group pump
+next. Identify work invariant within one fixed-time, single-thread outer pump
+before selecting at most one guarded reduction. Preserve instruction-level
+cancellation, failure and sibling-stop propagation, event-pressure handling and
+authority checks. No runtime change is selected or measured by this checkpoint.
 
 Audit existing copy boundaries and bytes separately. Do not call a residual
 pipeline-minus-control difference copying cost: producer/consumer bytecode,

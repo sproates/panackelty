@@ -384,6 +384,16 @@ fix is selected. Transport attribution, composite performance, per-record latenc
 and explicit acceptance remain open. Broad compiler micro-optimisation stays
 stopped and default-v10 promotion remains held.
 
+The [bounded execution-path attribution](tests/VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+now passes all 25 separate fixed cells. Median native times are 0.538s direct,
+0.640s resumable, 1.089s for a queue-free worker group, 1.103s full pipeline and
+1.096s with read-only observation disabled. The no-queue group already exhibits
+substantial extra work; observation removal has mixed pair directions. The next
+target is repeated task/group bookkeeping around each instruction, beginning with
+an invariant audit that preserves cancellation, failure and authority boundaries.
+No runtime fix, additive cost allocation or transport attribution is claimed.
+The earlier 16-cell series stays intact and is not pooled with these controls.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

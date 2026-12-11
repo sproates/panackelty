@@ -1,10 +1,11 @@
+import project/src/compiler/body_types::{body_signatures}
 pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
 import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
   TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
-import project/src/compiler/module_effects::{check_module_effects}
+import project/src/compiler/module_effects::{check_module_effects_indexed}
 import project/src/compiler/module_bindings::{DeclarationIdentity,
   ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
   ModulePackageIdentity.ToolchainModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
@@ -18,7 +19,7 @@ import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIden
   SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
   SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync, SignatureEffect.SignatureOrdinary,
   check_module_signatures, substitute_signature_type}
-import project/src/compiler/module_bodies::{check_typed_module_bodies, check_module_guards, body_anonymous_functions}
+import project/src/compiler/module_bodies::{check_typed_module_bodies_indexed, check_module_guards_indexed, body_anonymous_functions}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
   BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
 import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
@@ -1636,10 +1637,12 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() ||
         signature.binding.kind == ModuleGuardedType() { records = records.append(signature) }
   }
+  // Reuse the complete signature snapshot through guards, bodies and effects.
+  indexed_signatures = body_signatures(all_signatures)
   for source_module in modules {
-    guards = check_module_guards(graph,modules,all_signatures,source_module)
+    guards = check_module_guards_indexed(graph,modules,indexed_signatures,source_module)
     if guards.diagnostics.len() != 0 { return Error("typed guard checking failed: " + guards.diagnostics[0].message) }
-    if check_module_effects(graph,modules,all_signatures,guards.functions,false).diagnostics.len() != 0 {
+    if check_module_effects_indexed(graph,modules,indexed_signatures,guards.functions,false).diagnostics.len() != 0 {
       return Error("typed guard effect checking failed")
     }
   }
@@ -1647,7 +1650,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
   mut checked_functions: [BoundFunctionBody] = []
   mut selected: [BoundFunctionBody] = []
   for source_module in modules {
-    checked = check_typed_module_bodies(graph, modules, all_signatures, source_module)
+    checked = check_typed_module_bodies_indexed(graph, modules, indexed_signatures, source_module)
     if checked.diagnostics.len() != 0 {
       return Error((if source_module.bindings.identity == builtin_owner_module() { "typed core body checking failed: " } else { "typed body checking failed: " }) + checked.diagnostics[0].message)
     }
@@ -1662,7 +1665,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     }
     if source_module.bindings.identity == entry_module { selected = checked.functions }
   }
-  effects = check_module_effects(graph, modules, all_signatures, effect_functions, false)
+  effects = check_module_effects_indexed(graph, modules, indexed_signatures, effect_functions, false)
   if effects.diagnostics.len() != 0 { return Error("typed effect checking failed: " + effects.diagnostics[0].message) }
   mut reached: Set[DeclarationIdentity] = set()
   for function in selected { reached = reached.add(function.signature.binding.identity) }

@@ -1,5 +1,6 @@
 import stdlib/testing as testing
 import stdlib/host as host
+import project/src/compiler/body_types::{body_signatures}
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_check_state_core_call, body_intrinsic_shape, body_intrinsic_value_type, body_checked_intrinsic_call}
 import project/src/compiler/body_model::{BodyContext, BoundBody, BodyResult, BodyNode.BodyEmpty, BodyNode.BodyCall, BodyTarget.BodyCore, CallArgumentEvidence}
 import project/src/compiler/module_bindings::{ModuleIdentity, ModulePackageIdentity.StandaloneModulePackage, DeclarationIdentity}
@@ -18,8 +19,9 @@ pure defer_type(context: BodyContext, child: BoundBody, expected: SignatureType,
 
 main(): Void {
   owner = DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), "intrinsics.panack"), "main")
-  context = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), true, None(), 0, false)
-  quiet = BodyContext(ModuleBindingGraph([], []), [], [], owner, [], map(), false, None(), 0, false)
+  signatures = body_signatures([])
+  context = BodyContext(ModuleBindingGraph([], []), [], signatures, owner, [], map(), true, None(), 0, false)
+  quiet = BodyContext(ModuleBindingGraph([], []), [], signatures, owner, [], map(), false, None(), 0, false)
   start = SourcePos("intrinsics.panack", 10, 2, 3)
   span = SourceSpan(start, SourcePos("intrinsics.panack", 14, 2, 7))
   nat = SignatureType(SignatureCore("Nat"), [])

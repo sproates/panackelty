@@ -1,3 +1,5 @@
+pub import project/src/compiler/body_model::{BodySignatures}
+import project/src/compiler/body_types::{body_signatures}
 pub import project/src/compiler/module_bodies::{SignatureType}
 import project/src/compiler/lexer::{prior_index}
 import project/src/compiler/module_bodies::{body_state_payload_restricted}
@@ -251,7 +253,7 @@ pure module_local_body(context: BodyContext, body: BoundBody, known: Set[Declara
 }
 
 pure module_local_functions(graph: ModuleBindingGraph, modules: [LoadedModule],
-    signatures: [ModuleSignature], functions: [BoundFunctionBody], retain: Bool): LocalPermissions {
+    signatures: BodySignatures, functions: [BoundFunctionBody], retain: Bool): LocalPermissions {
   mut reasons: Map[DeclarationIdentity,[EffectDependency]] = map()
   mut known: Set[DeclarationIdentity] = set()
   mut changed = true
@@ -519,6 +521,16 @@ pub pure check_module_effects(
   functions: [BoundFunctionBody],
   retain: Bool
 ): CheckedModuleEffects {
+  check_module_effects_indexed(graph, modules, body_signatures(signatures), functions, retain)
+}
+
+pub pure check_module_effects_indexed(
+  graph: ModuleBindingGraph,
+  modules: [LoadedModule],
+  signatures: BodySignatures,
+  functions: [BoundFunctionBody],
+  retain: Bool
+): CheckedModuleEffects {
   mut diagnostics: [Diagnostic] = []
   mut evidence: [EffectEvidence] = []
   mut function_types: Map[Str, Bool] = map()
@@ -723,6 +735,13 @@ pub pure check_function_effect_facts(
   graph: ModuleBindingGraph, modules: [LoadedModule], signatures: [ModuleSignature],
   functions: [FunctionEffectFacts]
 ): CheckedModuleEffects {
+  check_function_effect_facts_indexed(graph, modules, body_signatures(signatures), functions)
+}
+
+pub pure check_function_effect_facts_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  functions: [FunctionEffectFacts]
+): CheckedModuleEffects {
   mut known: Set[DeclarationIdentity] = set()
   mut changed = true
   while changed {
@@ -846,6 +865,11 @@ pure state_parameter_indices(type: SignatureType, owner: DeclarationIdentity): [
 // same facts and checks them against every current call-site instantiation.
 pub pure check_state_payload_facts(graph: ModuleBindingGraph, modules: [LoadedModule],
   signatures: [ModuleSignature], functions: [FunctionEffectFacts]): [Diagnostic] {
+  check_state_payload_facts_indexed(graph, modules, body_signatures(signatures), functions)
+}
+
+pub pure check_state_payload_facts_indexed(graph: ModuleBindingGraph, modules: [LoadedModule],
+  signatures: BodySignatures, functions: [FunctionEffectFacts]): [Diagnostic] {
   mut required: Map[DeclarationIdentity,[Nat]] = map()
   for function in functions {
     mut parameters: [Nat] = []

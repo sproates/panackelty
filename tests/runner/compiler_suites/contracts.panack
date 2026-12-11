@@ -1,3 +1,4 @@
+import project/src/compiler/body_types::{body_signatures}
 import project/src/compiler/module_bindings::{ModuleBodyAvailability.CompleteModuleBodies}
 import project/src/compiler/domain_guards as domain
 import stdlib/core::{ControlCharacterPosition}
@@ -107,7 +108,7 @@ pure readable_compiler_contracts(): [TestResult] {
   parsed: ParsedModule = ParsedModule(program, [], [])
   bindings: ModuleBindings = ModuleBindings(module_identity, [], [], map(), None())
   module: LoadedModule = LoadedModule("readability.panack", parsed, program, bindings, loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
-  context: BodyContext = BodyContext(ModuleBindingGraph([bindings], []), [module], [], owner, [], map(), false, None(), 0, false)
+  context: BodyContext = BodyContext(ModuleBindingGraph([bindings], []), [module], body_signatures([]), owner, [], map(), false, None(), 0, false)
   natural: SignatureType = SignatureType(SignatureCore("Nat"), [])
   integer: SignatureType = SignatureType(SignatureCore("Int"), [])
   text: SignatureType = SignatureType(SignatureCore("Str"), [])

@@ -6,6 +6,663 @@
 
 # Validation profiling baseline
 
+## GI#789 shared body-signature index, 11 December 2026
+
+The compiler now builds a reusable body-signature index for each complete checking
+pass. The fixed compiler workload improves in every measured pair: median wall
+time falls 31.92% for v9 and 25.34% for v10. This is retained as a development
+improvement. Typed performance acceptance remains open: the v10/v9 median gap
+widens from 3.405s to 3.795s, and v10 peak RSS median rises 8.84 MiB (1.71%).
+The final seed/full-validation cycle and broader programme acceptance are pending.
+
+### Ownership and behaviour
+
+The earlier observer identified 101,122,155 full-scan comparison opportunities in
+body lookup for the frozen compiler workload. The new implementation groups
+signatures by name, then compares complete declaration identity within the selected
+bucket. Buckets retain source order and last-match selection, including duplicate
+identities with different payloads. Module path, package kind and package version
+remain part of identity. Emission lookup is unchanged.
+
+`BodySignatures` pairs the exact ordered array with its immutable name buckets.
+The loader constructs one wrapper after collecting the complete signature set;
+typed preparation constructs its own wrapper at its separate collection boundary.
+Both share their wrapper through guards, bodies, effects and state checks.
+Derived contexts, completion and fixed-point helpers preserve that wrapper.
+A later checking pass builds a fresh wrapper, including when cached bodies are
+reused. Indexes are not stored in body caches. Matching array lengths never imply
+matching signature sets.
+
+Ordered traversal remains available for initial domain facts. Existing standalone
+array-taking checking APIs build once per call; production pipelines use shared
+indexed entry points. The sole production wrapper constructor is the builder.
+Map construction and bucket appending still have costs, and a same-name bucket
+can still require a full scan. This does not promise constant-time lookup or a
+universal speed-up.
+
+The change is limited to compiler source. VM implementation, bytecode formats,
+public language semantics, stable installation and release allocation are
+unchanged. The component README describes ownership. Existing language and
+architecture contracts remain accurate; no website update is required.
+
+### Correctness and validation limits
+
+- Compiler module-bindings: **4,071 passed**.
+- Compiler contracts: **467 passed**.
+- Intrinsic contracts: **14 passed**.
+- Saved v10 fixture: **32 passed**.
+- Native oracle artifact contracts passed with the candidate v9 compiler.
+- Candidate v9 self-compilation is byte-identical to its baseline-built artifact.
+- The rebuilt typed writer regenerates byte-identical candidate v10 compiler bytes.
+- Every output in the 20-row performance series is byte-identical to the frozen
+  baseline output, including warmups.
+
+The broad suite includes 38 lookup-related assertions: the previous 24 plus
+14 new checks. The additions comprise eight order/set/context checks and six
+alias/substitution checks. They cover exact ordered traversal, same-name bucket
+order, reordered duplicates, same-length replacement and removal, separate old
+and new contexts, and a derived context used after its creator's locals leave
+scope. Alias lookup preserves original owners and generic binder substitution.
+
+The isolated v10 fixture copies the lookup helpers and tests exactly. Its 32
+assertions include 12 unchanged emission lookups; the six alias/substitution
+assertions run only in the broader suite. These counts overlap and must not be
+summed as distinct coverage. Focused self-compilation is not the canonical
+bootstrap proof, and this checkpoint does not claim full programme validation.
+
+### Paired compiler measurements
+
+One warmup per variant preceded four balanced measured rounds. Before/after runs
+are adjacent, and pair/format order reverses on alternate rounds. Medians exclude
+only the four predeclared warmups. All observations are retained below.
+
+| Format | Before wall | Indexed wall | Wall change | Instructions change | Peak RSS change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v9 | 19.050s | 12.970s | -31.92% | -32.83% | -0.41% |
+| v10 | 22.455s | 16.765s | -25.34% | -24.91% | +1.71% |
+
+Wall ranges are 18.98–19.41s before versus 12.79–13.20s indexed for v9, and
+22.11–22.58s versus 16.68–16.81s for v10. All eight measured pairs improve.
+Retired instructions fall in both formats, supporting a reduction in work.
+
+The ordinary compiler benefits more. The v10/v9 ratio changes from 17.87% longer
+to 29.26% longer; its absolute gap grows 0.390s. This does not establish where the
+remaining typed cost occurs. V10 RSS medians are 541,671,424 and 550,944,768 bytes;
+ranges overlap (539,312,128–552,452,096 and 539,017,216–553,648,128).
+V9 RSS median falls 0.41%. Peak RSS is process high-water memory, not live index
+storage or an allocation count. Neither the memory change nor the larger typed
+gap is attributed to a particular operation by these measurements.
+
+The next bounded investigation should attribute typed work in index construction
+and repeated lookup before choosing another rewrite. Preserve the nominal wrapper:
+a direct map argument uses structural collection validation, whereas nominal
+argument admission can use its schema stamp. That source-level distinction is a
+reason to measure first, not measured attribution or a delivered optimisation.
+
+### Scoped construction and memory evidence
+
+Four synthetic index fixtures run in both formats: 1,655 distinct names or
+32 declarations sharing one name, each with one or twenty scoped build/use cycles.
+The index is local to a helper that returns only a scalar checksum. Distinct-name
+cases check first/middle/last and missing lookup; same-name cases require the last
+duplicate payload and a missing lookup. All eight saved artifacts verify and all
+eight executions return the exact expected checksum.
+
+Peak RSS from one to twenty cycles rises 368 KiB (v9) and 480 KiB (v10) for the
+1,655-entry case, and 64/128 KiB for the same-name case. These are single fresh
+process observations of high-water memory. They do not measure live retained
+bytes, establish leak freedom or explain the full compiler's RSS change.
+Fixture setup, startup, lookup and teardown are included; this is not an isolated
+construction timer or a compiler performance comparison. The smallest wall times
+round to zero. The broad compiler measurements above remain the performance
+basis for retaining this change.
+
+An initial synthetic fixture used an unproven Nat subtraction for its final array
+index. That compile failed before any timed run. The fixture was corrected to
+use its known final index literal; data, query order and expected checksums stayed
+unchanged. Failed preparation evidence is retained separately and contributes no
+measurement rows. The correction does not change production source.
+
+| Case | Format | Cycles | Wall s | Peak RSS bytes | Retired instructions |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1,655 distinct | v9 | 1 | 0.02 | 19415040 | 590639963 |
+| 1,655 distinct | v10 | 1 | 0.02 | 12238848 | 574324929 |
+| 1,655 distinct | v9 | 20 | 0.30 | 19791872 | 8336414291 |
+| 1,655 distinct | v10 | 20 | 0.31 | 12730368 | 8349934957 |
+| 32 same-name | v9 | 1 | 0.00 | 14057472 | 95415392 |
+| 32 same-name | v10 | 1 | 0.00 | 6701056 | 36607456 |
+| 32 same-name | v9 | 20 | 0.00 | 14123008 | 103446964 |
+| 32 same-name | v10 | 20 | 0.00 | 6832128 | 46685081 |
+
+| Saved fixture | SHA-256 |
+| --- | --- |
+| compiler-sized-1-index-v9 | `c383a98e1d5c6b215d70550ee6120d1fadc740d72b4f92359d6288212b67983b` |
+| compiler-sized-1-index-v10 | `209415a5ad0c463a8e58f261c449bb34d4ffd6600b7f0cbe0a14e517e1a7839d` |
+| compiler-sized-20-index-v9 | `7de4738ab24c94457b8ab2b7eab90b795984bbc730a443f9ca73f1f4a195720b` |
+| compiler-sized-20-index-v10 | `e5fe2c23b080bf584644f215855c0d7a0ff9d166c6b1880aff907a57f10dc980` |
+| same-name-1-index-v9 | `27a38bdcf993570fd19b233bab7047112f0860ab953903d7b5d4a7fa2d993f34` |
+| same-name-1-index-v10 | `00a336e51bec45567cbfbd75321963e3e8dfff6cb9559af95a6c4f666a214d56` |
+| same-name-20-index-v9 | `ab3ef8ce032db971b9d90d39f1cc14f19a98bc0d9167ee9b3931e0fa5ad927fc` |
+| same-name-20-index-v10 | `633f194b5e1ed8a64ad70bcdc36f051893929eb43b0bee8effd11e989a47e7d0` |
+
+Complete scoped-memory report SHA-256:
+`05ade082643a4f326c0e54562357b15bc6459c4debcb197c0d2ea732df670c36`.
+The delivery maintainer retains ownership of the remaining typed-time and
+peak-memory attribution before programme acceptance.
+
+
+### Inputs, protocol and reproduction
+
+The candidate parent is `3e9da84711431d44f533107ccb18fd761c56210e`.
+The frozen compilation target remains source revision
+`154ab5d8c26b0bf61dcc13a758f5928d4c55e537`, verified against all 243 Git blobs.
+Its manifest SHA-256 is `66e646e7ad6553c82b9cada5c6113ebd72f88e67820bf62ad1892fea9582d808`.
+Only the running compiler changes in each timing pair. Working directory,
+bootstrap root, standard library and output path are fixed within the series.
+Index construction, use and teardown are naturally included in each full compiler
+invocation. Fresh processes run serially with no concurrent project builds or
+tests. Source hashing warms filesystem pages; this is a local warmed workload,
+not a cold-start measurement. Normal desktop activity and CPU frequency remain
+uncontrolled. Hardware/toolchain match the preceding signature-lookup record.
+
+The candidate build snapshots all 243 current source files, recording manifest
+`5f3687937b8c2e200d907d2d1f98bdc33da8586ce1d384c55cc3e4d8f8177b6a` and production patch
+`f23d72ce73566d92e237eb0486562059752bfb1901f81479d370d0885c29facc`. Both compiler formats pass VM verification.
+Initial development failures were a missing public type re-export and a missing
+explicit enum-variant import in a test; both were corrected before measurements.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Fixed VM | `1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d` |
+| Before v9 | `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8` |
+| Before v10 | `fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8` |
+| Indexed v9 | `fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed` |
+| Indexed v10 | `6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b` |
+| Candidate-built typed writer | `7d0b319acabc358b5fdec97d3288ab819c3ec712a7ee7f74c19267adfe3546a9` |
+| Saved v10 lookup fixture | `f327e7bb651ab279d6339958094a64db186c1691df1e9d613bd3b576499302da` |
+| Build report | `4b88019d5d8b6abf403cf9d4b7f85b94bbf48d6ec1b07e91f358156e003a43c6` |
+| Correctness report | `7f7293674722d941727aff688c4a09645fce9a2e563ba17dfb97de6095699d04` |
+| Paired report | `632a5e89aa00c17eadf21715604efc2211c15e1ac78e8056b5af8bf8646efa52` |
+
+Candidate v9/v10 sizes are 1,603,909 and 1,684,549 bytes. The retained baseline
+artifacts and VM use the preceding record's build provenance. Reproduction starts
+with those pinned artifacts and the source at this checkpoint. Save the scripts
+below to their labelled paths, generate the typed and lifetime fixtures, run the
+build, then finalise candidate/build-report pins before timing. Run correctness
+separately, then finalise its report/writer pins before scoped-memory checks.
+Each experiment directory refuses overwrite. Reports retain absolute invocation
+paths; a different checkout location requires freshly verified report pins while
+preserving source and artifact checks, rather than expecting identical metadata.
+Retain all raw logs and complete reports. Reproduce focused tests with:
+
+```sh
+export PANACK_PROBE_SEED="$PWD/build/performance-remediation/signature-index/after-v9.bc"
+export PANACK_PROBE_VM="$PWD/build/performance-remediation/direct-call-index-vm"
+export PANACK_PROBE_CACHE="$PWD/build/performance-remediation/signature-index/test-cache"
+export PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
+sh tests/run_probe.sh tests/runner/compiler_module_bindings_unit.panack
+sh tests/run_probe.sh tests/runner/compiler_contracts_unit.panack
+sh tests/run_probe.sh tests/runner/intrinsic_contracts_unit.panack
+make native-oracle-artifacts SEED_COMPILER="$PANACK_PROBE_SEED"
+```
+
+### Raw compiler observations
+
+| Phase | Round | Variant | Wall s | User s | System s | Peak RSS bytes | Retired instructions |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| warmup | 0 | before9 | 18.83 | 18.64 | 0.14 | 548159488 | 446231090679 |
+| warmup | 0 | before10 | 21.98 | 21.80 | 0.13 | 557006848 | 513314858138 |
+| warmup | 0 | after9 | 12.73 | 12.59 | 0.12 | 550273024 | 299815265223 |
+| warmup | 0 | after10 | 16.71 | 16.47 | 0.15 | 543801344 | 385623357837 |
+| measured | 1 | before9 | 18.98 | 18.82 | 0.13 | 553779200 | 446286508869 |
+| measured | 1 | after9 | 12.79 | 12.64 | 0.13 | 556056576 | 299856670974 |
+| measured | 1 | before10 | 22.58 | 22.38 | 0.13 | 539312128 | 513315728327 |
+| measured | 1 | after10 | 16.68 | 16.51 | 0.13 | 553648128 | 385386905211 |
+| measured | 2 | after10 | 16.75 | 16.59 | 0.12 | 552894464 | 385421565026 |
+| measured | 2 | before10 | 22.11 | 21.92 | 0.13 | 552452096 | 513345412782 |
+| measured | 2 | after9 | 13.00 | 12.78 | 0.13 | 551485440 | 299786856068 |
+| measured | 2 | before9 | 19.07 | 18.86 | 0.15 | 547307520 | 446491768760 |
+| measured | 3 | before9 | 19.41 | 19.12 | 0.19 | 547209216 | 446508194290 |
+| measured | 3 | after9 | 13.20 | 12.96 | 0.12 | 544227328 | 300003766543 |
+| measured | 3 | before10 | 22.47 | 22.27 | 0.14 | 539787264 | 513409072347 |
+| measured | 3 | after10 | 16.81 | 16.65 | 0.12 | 548995072 | 385512242987 |
+| measured | 4 | after10 | 16.78 | 16.61 | 0.11 | 539017216 | 385493937823 |
+| measured | 4 | before10 | 22.44 | 22.27 | 0.13 | 543555584 | 513251336084 |
+| measured | 4 | after9 | 12.94 | 12.76 | 0.14 | 544931840 | 299797245559 |
+| measured | 4 | before9 | 19.03 | 18.85 | 0.14 | 553582592 | 446305558300 |
+
+### Retained reproduction scripts
+
+File: `/tmp/panack-signature-index-build.cjs`; SHA-256: `80c221af1b9fe11234526b9d988592d05492e755f7ba9589c6b4ba3c7cc8185d`.
+
+```javascript
+'use strict';
+// Preparation script: run only after source review and explicit build authorisation.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function main(){
+ assert.equal(process.argv.length,2);
+ const root=fs.realpathSync(process.cwd()),dir=path.join(root,'build/performance-remediation/signature-index');
+ const original=path.join(root,'build/performance-remediation/signature-prefilter');
+ const vm=path.join(root,'build/performance-remediation/direct-call-index-vm'),writer=path.join(root,'build/probes/typed-execution.bc');
+ const pins={ [vm]:'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d', [writer]:'c44c3891652f349c8c052c9c60828cdf1580193a3870b08b5b49b3b5c3e0b0d8', [path.join(original,'before-v9.bc')]:'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8', [path.join(original,'before-v10.bc')]:'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8'};
+ const verifyPins=()=>{for(const[file,pin]of Object.entries(pins))assert.equal(hash(file),pin,file);};verifyPins();
+ const source=inventory(path.join(root,'src'),'src/');assert(source.length>0);
+ fs.mkdirSync(dir,{mode:0o700}); // Never reuse or overwrite previous experiment evidence.
+ const snapshot=path.join(dir,'source');fs.mkdirSync(snapshot);
+ for(const row of source){const destination=path.join(snapshot,row.path);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.copyFileSync(path.join(root,row.path),destination,fs.constants.COPYFILE_EXCL);}
+ assert.deepEqual(inventory(path.join(snapshot,'src'),'src/'),source);
+ const report={completed:false,runnerSha256:hash(__filename),pins,sourceManifestSha256:digest(JSON.stringify(source)),sourceSnapshot:'source',sources:source,commands:[],artifacts:[]};
+ const save=()=>fs.writeFileSync(path.join(dir,'build-report.json'),JSON.stringify(report,null,2)+'\n');save();
+ function git(args){const r=spawnSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout;}
+ report.gitHead=git(['rev-parse','HEAD']).trim();report.gitSourceStatus=git(['status','--porcelain=v1','--','src']);
+ const patch=git(['diff','--binary','HEAD','--','src']);fs.writeFileSync(path.join(dir,'production-source.patch'),patch);report.productionPatchSha256=digest(patch);
+ const verify=()=>{verifyPins();assert.deepEqual(inventory(path.join(root,'src'),'src/'),source,'production source changed during build');assert.deepEqual(inventory(path.join(snapshot,'src'),'src/'),source,'snapshot changed');};
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];
+ env.PANACKELTY_BOOTSTRAP_ROOT=snapshot;env.PANACKELTY_STDLIB_PATH=path.join(snapshot,'src/stdlib');
+ report.environment={LC_ALL:'C',PANACKELTY_BOOTSTRAP_ROOT:snapshot,PANACKELTY_STDLIB_PATH:env.PANACKELTY_STDLIB_PATH};save();
+ function run(id,args){verify();report.activeCommand={id,args};save();const r=spawnSync(vm,args,{cwd:snapshot,env,encoding:'utf8',timeout:300000,maxBuffer:32*1024*1024});const stdout=path.join(dir,id+'.stdout'),stderr=path.join(dir,id+'.stderr');fs.writeFileSync(stdout,r.stdout||'');fs.writeFileSync(stderr,r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);assert.equal(r.signal,null);report.commands.push({id,args,status:r.status,stdoutSha256:hash(stdout),stderrSha256:hash(stderr)});delete report.activeCommand;save();verify();return r.stdout;}
+ try{
+  const v9=path.join(dir,'after-v9.bc'),v10=path.join(dir,'after-v10.bc');
+  assert.equal(run('build-v9',['run',path.join(original,'before-v9.bc'),'compile','src/compiler/main.panack','-o',v9]),`wrote ${v9}\n`);
+  const hex=run('build-v10',['run',writer,'--project','src/compiler/main.panack']);assert.match(hex,/^(?:[0-9a-f]{2})+\n$/);fs.writeFileSync(v10,Buffer.from(hex.slice(0,-1),'hex'),{flag:'wx'});
+  for(const format of ['v9','v10']){const file=path.join(dir,'after-'+format+'.bc');run('check-'+format,['check',file]);report.artifacts.push({name:'after-'+format,file:path.basename(file),sha256:hash(file),bytes:fs.statSync(file).size});save();}
+  verify();report.completed=true;save();console.log(JSON.stringify(report.artifacts));
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+if(require.main===module)main();
+module.exports={inventory};
+```
+
+File: `/tmp/panack-signature-index-pairs.cjs`; SHA-256: `ceb2f0e3c1737bcd5a5d4f4a7e8fd6b6f0bdf6fa647aae39cafd43b366392c6a`.
+
+```javascript
+'use strict';
+// Run from the checkout only after review and serial-workload authorisation.
+const fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const crypto = require('crypto'), {spawnSync} = require('child_process');
+const SOURCE = '154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+const VM_SHA = '1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d';
+const PINS = {
+  before9: 'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',
+  before10: 'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8',
+  after9: 'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',
+  after10: '6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b',
+};
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function parseTime(raw) {
+  const one = re => { const matches = [...raw.matchAll(re)]; assert.equal(matches.length, 1, `ambiguous or absent time field ${re}`); return matches[0]; };
+  const t = one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g);
+  const rss = one(/(\d+)\s+maximum resident set size/g), ins = one(/(\d+)\s+instructions retired/g);
+  const row = {wall: Number(t[1]), user: Number(t[2]), sys: Number(t[3]), rss: Number(rss[1]), instructions: Number(ins[1])};
+  for (const n of Object.values(row)) assert(Number.isFinite(n) && n >= 0);
+  assert(Number.isSafeInteger(row.rss) && Number.isSafeInteger(row.instructions));
+  assert(row.rss > 0 && row.instructions > 0);
+  return row;
+}
+function main() {
+  assert.equal(process.argv.length, 2, 'no arguments supported');
+  for (const pin of Object.values(PINS)) assert.match(pin, /^[0-9a-f]{64}$/, 'candidate pins must be explicitly finalised');
+  const root = fs.realpathSync(process.cwd());
+  const base = path.join(root, 'build/performance-remediation/signature-prefilter');
+  const candidateBase = path.join(root, 'build/performance-remediation/signature-index');
+  const buildReportFile = path.join(candidateBase, 'build-report.json');
+  const buildReportSha256 = '4b88019d5d8b6abf403cf9d4b7f85b94bbf48d6ec1b07e91f358156e003a43c6';
+  assert.match(buildReportSha256, /^[0-9a-f]{64}$/);
+  assert.equal(hash(buildReportFile), buildReportSha256);
+  const buildProvenance = JSON.parse(fs.readFileSync(buildReportFile, 'utf8'));
+  assert.equal(buildProvenance.completed, true);
+  const target = fs.realpathSync(path.join(base, 'target'));
+  assert.equal(target, path.join(base, 'target'), 'target must not redirect via symlinks');
+  const vm = path.join(root, 'build/performance-remediation/direct-call-index-vm');
+  const variants = Object.fromEntries(Object.keys(PINS).map(key => [key, path.join(key.startsWith('after') ? candidateBase : base, key.replace(/(9|10)$/, '-v$1') + '.bc')]));
+  const out = '/tmp/panack-signature-index-pairs', output = path.join(out, 'result.bc');
+  const expected = fs.readFileSync(variants.before9);
+  const pins = () => { assert.equal(hash(vm), VM_SHA); for (const [key, file] of Object.entries(variants)) assert.equal(hash(file), PINS[key], key); };
+  pins();
+  const source = inventory(path.join(target, 'src'), 'src/');
+  const tree = spawnSync('git', ['ls-tree', '-r', '-z', SOURCE, '--', 'src'], {cwd: root, encoding: 'utf8'});
+  assert.ifError(tree.error); assert.equal(tree.status, 0, tree.stderr);
+  const expectedTree = tree.stdout.split('\0').filter(Boolean).map(line => {
+    const m = line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/); assert(m, `unsupported tree entry ${line}`);
+    return {path: m[2], gitBlob: m[1]};
+  }).sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const actualTree = source.map(({path,gitBlob}) => ({path,gitBlob})).sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  assert.deepEqual(actualTree, expectedTree, 'frozen target differs from pinned Git source');
+  const verify = () => { assert.equal(hash(buildReportFile), buildReportSha256); pins(); assert.deepEqual(inventory(path.join(target, 'src'), 'src/'), source, 'target source changed'); };
+  fs.mkdirSync(out, {mode: 0o700}); // Refuse overwrite of any previous evidence.
+  const plan = Object.keys(variants).map(variant => ({phase: 'warmup', round: 0, variant}));
+  for (let round = 1; round <= 4; round++) for (const variant of round % 2 ?
+    ['before9','after9','before10','after10'] : ['after10','before10','after9','before9']) plan.push({phase: 'measured', round, variant});
+  const report = {completed: false, buildReportSha256, buildProvenance, sourceCommit: SOURCE, sourceManifestSha256: digest(JSON.stringify(source)),
+    runnerSha256: hash(__filename), vm: {file: vm, sha256: VM_SHA}, compilerPins: PINS, compilers: variants,
+    cwd: target, outputPath: output, expectedOutputSha256: PINS.before9,
+    method: 'Four warmups (one per variant), then four balanced rounds of adjacent before/after pairs. All rows retained; no exclusions. Fresh processes, serial, compiler only; index construction and destruction are included naturally in the full compiler invocation. Source hashing before and after each row warms filesystem pages; this is not a cold-filesystem measurement.', plan, rows: []};
+  const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, 'source-manifest.json'), JSON.stringify(source, null, 2) + '\n');
+  save();
+  const env = {...process.env, LC_ALL: 'C'};
+  for (const key of Object.keys(env)) if (/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(key)) delete env[key];
+  env.PANACKELTY_BOOTSTRAP_ROOT = target; env.PANACKELTY_STDLIB_PATH = path.join(target, 'src/stdlib');
+  report.compilerEnvironment = {LC_ALL: env.LC_ALL, PANACKELTY_BOOTSTRAP_ROOT: target, PANACKELTY_STDLIB_PATH: env.PANACKELTY_STDLIB_PATH};
+  try {
+    for (const item of plan) {
+      verify(); assert(!fs.existsSync(output), 'unretained prior result.bc');
+      const id = `${item.phase}-${item.round}-${item.variant}`;
+      const args = ['-l', vm, 'run', variants[item.variant], 'compile', 'src/compiler/main.panack', '-o', output];
+      report.activeRun = {id, args}; save();
+      const result = spawnSync('/usr/bin/time', args, {cwd: target, env, encoding: 'utf8', timeout: 300000, maxBuffer: 32 * 1024 * 1024});
+      fs.writeFileSync(path.join(out, id + '.time'), result.stderr || '');
+      fs.writeFileSync(path.join(out, id + '.stdout'), result.stdout || '');
+      assert.ifError(result.error); assert.equal(result.status, 0, result.stderr); assert.equal(result.signal, null);
+      assert.equal(result.stdout, `wrote ${output}\n`);
+      assert(fs.readFileSync(output).equals(expected), `${id}: output byte mismatch`);
+      const retained = path.join(out, id + '.bc'); fs.renameSync(output, retained);
+      const row = {...item, id, ...parseTime(result.stderr), output: retained, outputSha256: hash(retained), compilerSha256: hash(variants[item.variant])};
+      report.rows.push(row); delete report.activeRun; save();
+      verify(); console.log(JSON.stringify(row));
+    }
+    assert.equal(report.rows.length, 20); verify(); report.completed = true; save();
+  } catch (error) { report.error = error.stack; save(); throw error; }
+}
+if (require.main === module) main();
+module.exports = {parseTime, inventory};
+```
+
+File: `/tmp/panack-signature-index-analyse.cjs`; SHA-256: `2f5dc6ee83a5dc98b55347e033ba9d431256b7f4cb50442546b1f6e40851f245`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');const dir='/tmp/panack-signature-index-pairs',r=JSON.parse(fs.readFileSync(dir+'/report.json'));assert(r.completed);assert.equal(r.rows.length,20);const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');const median=a=>{const b=[...a].sort((x,y)=>x-y);return (b[(b.length-1)>>1]+b[b.length>>1])/2;};const {parseTime}=require('/tmp/panack-signature-index-pairs.cjs');for(const row of r.rows){assert.equal(sha(row.output),r.expectedOutputSha256);for(const [k,v]of Object.entries(parseTime(fs.readFileSync(dir+'/'+row.id+'.time','utf8'))))assert.equal(row[k],v);}
+const out={completed:true,formats:{}};for(const fmt of ['9','10']){const before=r.rows.filter(x=>x.phase==='measured'&&x.variant==='before'+fmt),after=r.rows.filter(x=>x.phase==='measured'&&x.variant==='after'+fmt);assert.equal(before.length,4);assert.equal(after.length,4);const stats={};for(const key of ['wall','user','sys','rss','instructions']){const b=median(before.map(x=>x[key])),a=median(after.map(x=>x[key]));stats[key]={beforeMedian:b,afterMedian:a,changePercent:100*(a/b-1),beforeRange:[Math.min(...before.map(x=>x[key])),Math.max(...before.map(x=>x[key]))],afterRange:[Math.min(...after.map(x=>x[key])),Math.max(...after.map(x=>x[key]))]};}stats.wallPairs=before.map(b=>{const a=after.find(x=>x.round===b.round);return {round:b.round,before:b.wall,after:a.wall,changePercent:100*(a.wall/b.wall-1)};});out.formats['v'+fmt]=stats;}fs.writeFileSync('/tmp/panack-signature-index-analysis.json',JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify(out,null,2));
+```
+
+File: `/tmp/panack-signature-index-typed-generate.rb`; SHA-256: `6f9b4639fa0d092ff4cea36fc39a4fcf395a94f4a7706f2d1262cb40f2b2a12b`.
+
+```ruby
+require 'digest'
+source_path = 'tests/runner/compiler_suites/module_bindings.panack'
+source = File.read(source_path)
+def section(source, first, following)
+  start = source.index(first) or abort "missing #{first}"
+  finish = source.index(following, start) or abort "missing #{following}"
+  source[start...finish]
+end
+parse = section(source, 'pure namespace_parse(', 'pure namespace_parse_error(')
+setup = section(source, 'pure signature_test_module(', 'pure signature_test_error(')
+tests = section(source, 'pure signature_lookup_fixture(', 'pure namespace_signature_tests(')
+imports = <<~'PANACK'
+// Isolated typed-artifact execution of the exact signature lookup regression cases.
+import project/src/compiler/body_types::{body_signature, body_signatures}
+import project/src/compiler/body_model::{BodyContext}
+import project/src/compiler/body_domains::{body_context_with_facts}
+import project/src/compiler/lexer::{lex_file}
+import project/src/compiler/parser::{ParsedModule, TopLevel, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, parse_module_complete, indexed_program}
+import project/src/compiler/types::{Diagnostic, SourcePos, SourceSpan}
+import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity, ModuleDeclarationBinding, LoadedModule, ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage, ModulePackageIdentity.ToolchainModulePackage, ModuleDeclarationKind.ModuleRecord, ModuleBodyAvailability.CompleteModuleBodies, collect_module_bindings, loaded_module_declaration_index}
+import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import project/src/compiler/module_signatures::{ModuleSignature, SignatureSlot, SignatureType, SignatureTypeIdentity.SignatureCore}
+import project/src/compiler/module_emission::{module_emission_program, module_emission_symbol}
+import stdlib/testing as std_testing
+import stdlib/testing::{TestResult}
+import stdlib/host as std_host
+
+PANACK
+main = <<~'PANACK'
+main(): Void {
+  results = signature_lookup_tests()
+  if results.len() != 32 {
+    print("signature lookup fixture must contain exactly 32 assertions")
+    std_host.exit(2)
+  }
+  if std_testing.report(results) > 0 { std_host.exit(1) }
+}
+PANACK
+output = imports + parse + setup + "\n" + tests + main
+File.write('/tmp/panack-signature-index-typed.panack', output)
+File.write('/tmp/panack-signature-index-typed-provenance.txt',
+  "Source: #{source_path}\n" +
+  "Source SHA256: #{Digest::SHA256.hexdigest(source)}\n" +
+  "Generator SHA256: #{Digest::SHA256.file(__FILE__).hexdigest}\n" +
+  "Exact extracted lookup helper/test block SHA256: #{Digest::SHA256.hexdigest(tests)}\n" +
+  "Exact namespace_parse block SHA256: #{Digest::SHA256.hexdigest(parse)}\n" +
+  "Exact signature_test_module block SHA256: #{Digest::SHA256.hexdigest(setup)}\n" +
+  "Fixture SHA256: #{Digest::SHA256.hexdigest(output)}\n")
+abort 'lookup block not copied exactly' unless output.include?(tests)
+
+abort "parse helper not copied exactly" unless output.include?(parse)
+abort "setup helper not copied exactly" unless output.include?(setup)
+```
+
+File: `/tmp/panack-signature-index-correctness.cjs`; SHA-256: `d8804b71c12785dd3b75053bed97a03d190d46ea40f5c3a3ce94efba7975f8f6`.
+
+```javascript
+'use strict';
+// Explicitly authorised serial correctness work only; no timing measurements.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function main(){
+ assert.equal(process.argv.length,2);const root=fs.realpathSync(process.cwd()),dir=path.join(root,'build/performance-remediation/signature-index'),out=path.join(dir,'correctness'),snapshot=path.join(dir,'source');
+ const vm=path.join(root,'build/performance-remediation/direct-call-index-vm'),v9=path.join(dir,'after-v9.bc'),v10=path.join(dir,'after-v10.bc'),buildReport=path.join(dir,'build-report.json');
+ const fixtureSource='/tmp/panack-signature-index-typed.panack',generator='/tmp/panack-signature-index-typed-generate.rb';
+ const pins={[vm]:'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d',[v9]:'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',[v10]:'6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b',[buildReport]:'4b88019d5d8b6abf403cf9d4b7f85b94bbf48d6ec1b07e91f358156e003a43c6',[fixtureSource]:'def24e3fe353f21e2fb3aed9703c8832beb412c08bcc29ff9ca5d11fb945757d',[generator]:'6f9b4639fa0d092ff4cea36fc39a4fcf395a94f4a7706f2d1262cb40f2b2a12b'};
+ const build=JSON.parse(fs.readFileSync(buildReport));assert.equal(build.completed,true);
+ const verifyPins=()=>{for(const[f,p]of Object.entries(pins))assert.equal(hash(f),p,f);};verifyPins();
+ const source=inventory(path.join(snapshot,'src'),'src/');assert.deepEqual(source,build.sources);assert.deepEqual(inventory(path.join(root,'src'),'src/'),source,'production differs from candidate snapshot');
+ const tests=inventory(path.join(root,'tests/runner'),'tests/runner/');
+ const support=['tests/run_probe.sh','tests/probe_dependencies.awk','tests/profile_command.sh'].map(f=>({file:f,sha256:hash(path.join(root,f))}));
+ const verify=()=>{verifyPins();assert.deepEqual(inventory(path.join(snapshot,'src'),'src/'),source);assert.deepEqual(inventory(path.join(root,'src'),'src/'),source);assert.deepEqual(inventory(path.join(root,'tests/runner'),'tests/runner/'),tests);for(const f of support)assert.equal(hash(path.join(root,f.file)),f.sha256);};
+ const writer=path.join(dir,'typed-writer.bc');assert(!fs.existsSync(writer),'do not overwrite typed writer');fs.mkdirSync(out,{mode:0o700});
+ const report={completed:false,measurement:'correctness only; no timings',runnerSha256:hash(__filename),pins,sourceManifestSha256:digest(JSON.stringify(source)),testInputs:tests,support,commands:[],artifacts:[],checks:{}};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];
+ function environment(base){return {...env,PANACKELTY_BOOTSTRAP_ROOT:base,PANACKELTY_STDLIB_PATH:path.join(base,'src/stdlib')};}
+ function run(id,command,args,cwd,runEnv){verify();report.active={id,command,args,cwd};save();const r=spawnSync(command,args,{cwd,env:runEnv,encoding:'utf8',timeout:300000,maxBuffer:32*1024*1024});const stdout=path.join(out,id+'.stdout'),stderr=path.join(out,id+'.stderr');fs.writeFileSync(stdout,r.stdout||'');fs.writeFileSync(stderr,r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);assert.equal(r.signal,null);assert.equal(r.stderr,'','unexpected stderr');report.commands.push({id,command,args,cwd,status:r.status,stdoutSha256:hash(stdout),stderrSha256:hash(stderr)});delete report.active;save();verify();return r.stdout;}
+ function retain(name,file){pins[file]=hash(file);report.artifacts.push({name,file,sha256:hash(file),bytes:fs.statSync(file).size});save();}
+ function decode(id,hex,file){assert.match(hex,/^(?:[0-9a-f]{2})+\n$/);fs.writeFileSync(file,Buffer.from(hex.slice(0,-1),'hex'),{flag:'wx'});retain(id,file);assert.equal(run('check-'+id,vm,['check',file],root,environment(root)),'ok\n');}
+ try{
+  const generated=run('regenerate-fixture','ruby',[generator],root,environment(root));assert.equal(generated,'');verifyPins();
+  fs.copyFileSync('/tmp/panack-signature-index-typed-provenance.txt',path.join(out,'typed-fixture-provenance.txt'),fs.constants.COPYFILE_EXCL);
+  report.fixtureGeneratorSha256=hash(generator);report.fixtureProvenanceSha256=hash(path.join(out,'typed-fixture-provenance.txt'));save();
+  const fixture=path.join(out,'signature-index-typed.panack');fs.copyFileSync(fixtureSource,fixture,fs.constants.COPYFILE_EXCL);assert.equal(hash(fixture),pins[fixtureSource]);retain('typed-fixture-source',fixture);
+  const probeEnv={...environment(root),PANACK_PROBE_VM:vm,PANACK_PROBE_SEED:v9,PANACK_PROBE_CACHE:path.join(out,'probe-cache')};
+  assert.equal(run('build-typed-writer','sh',['tests/run_probe.sh','--compile','tests/runner/typed_execution.panack',writer],root,probeEnv),`wrote ${writer}\n`);retain('typed-writer',writer);assert.equal(run('check-typed-writer',vm,['check',writer],root,environment(root)),'ok\n');
+  const selfcompiled=path.join(out,'selfcompiled-v9.bc');assert.equal(run('selfcompile-v9',vm,['run',v9,'compile','src/compiler/main.panack','-o',selfcompiled],snapshot,environment(snapshot)),`wrote ${selfcompiled}\n`);retain('selfcompiled-v9',selfcompiled);assert(fs.readFileSync(selfcompiled).equals(fs.readFileSync(v9)),'v9 selfcompile differs');report.checks.v9SelfcompileExact=true;save();
+  const rewritten=path.join(out,'rewritten-v10.bc');decode('rewritten-v10',run('write-compiler-v10',vm,['run',writer,'--project','src/compiler/main.panack'],snapshot,environment(snapshot)),rewritten);assert(fs.readFileSync(rewritten).equals(fs.readFileSync(v10)),'new typed writer changes v10 compiler bytes');report.checks.newTypedWriterCompilerExact=true;save();
+  const typedFixture=path.join(out,'signature-index-typed-v10.bc');decode('typed-fixture',run('write-fixture-v10',vm,['run',writer,'--project',path.relative(root,fixture)],root,environment(root)),typedFixture);
+  const fixtureOutput=run('execute-fixture-v10',vm,['run',typedFixture],root,environment(root));assert(fixtureOutput.endsWith('\n'));const lines=fixtureOutput.slice(0,-1).split('\n');assert.equal(lines.length,33);assert.equal(lines.pop(),'tests: 32, failures: 0');assert(lines.every(l=>l.startsWith('PASS ')));assert.equal(new Set(lines).size,32);report.checks.typedFixture32Passed=true;
+  verify();report.completed=true;save();console.log(JSON.stringify(report.checks));
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+if(require.main===module)main();
+```
+
+File: `/tmp/panack-signature-index-lifetime-generate.cjs`; SHA-256: `c4bfc391dc26ebf9aee382ef10bbaa0e75246a5bb97dfc50ecdd47b291f76b91`.
+
+```javascript
+'use strict';
+// Generates optional saved-program inputs only. Does not compile or execute them.
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
+const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
+const sourcePath='tests/runner/compiler_suites/module_bindings.panack',source=fs.readFileSync(sourcePath,'utf8');
+function between(text,start,end){const a=text.indexOf(start),b=text.indexOf(end,a);assert(a>=0&&b>a);return text.slice(a,b);}
+const helper=between(source,'pure signature_lookup_fixture(','// Exercise the private emission lookup');
+const baselinePath='build/performance-remediation/signature-prefilter/target/src/compiler/body_types.panack';
+const baseline=fs.readFileSync(baselinePath,'utf8');
+const oldLookup=between(baseline,'pub pure body_signature(','pub pure body_type_text(');
+const linear=oldLookup.replace('pub pure body_signature(','pure lifetime_linear_signature(');
+assert(oldLookup.includes('signatures: [ModuleSignature]'));
+const imports=`import project/src/compiler/body_types::{body_signature, body_signatures}
+import project/src/compiler/module_signatures::{ModuleSignature, SignatureSlot, SignatureType, SignatureTypeIdentity.SignatureCore}
+import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity, ModuleDeclarationBinding, ModulePackageIdentity.StandaloneModulePackage, ModuleDeclarationKind.ModuleRecord}
+import project/src/compiler/types::{SourcePos, SourceSpan}
+import stdlib/host as std_host
+
+`;
+const dir='/tmp/panack-signature-index-lifetime';fs.mkdirSync(dir,{mode:0o700});
+const report={measurement:'Optional construction/use/drop diagnostic, not compiler performance acceptance',sourcePath,sourceSha256:digest(source),helperSha256:digest(helper),baselinePath,baselineLookupSha256:digest(oldLookup),linearRename:'body_signature -> lifetime_linear_signature; otherwise exact function block',generatorSha256:digest(fs.readFileSync(__filename)),cases:[],limitations:['Whole-process timing includes fixture creation, VM startup, up to three hit lookups and one missing lookup per nonempty cycle; this is not a pure index-construction timer.','Index exists only in a helper returning a scalar; no outer collection retains it. VM execution/lifetime still requires verification.','Peak RSS is high-water process memory, not live allocations or proof of leak freedom.','Distinct-name 1655 matches the observed compiler array length, but synthetic owner/name distribution and up-to-three-hit query mix do not reproduce full compiler work.','Compare index versus linear at the same fixture and repeat count; keep diagnostics separate from full compiler measurements.'],suggestedExecution:'After explicit authorisation: compile each fixture to saved v9 bytecode using pinned baseline compiler and current/snapshotted sources; VM-check each; execute on fixed VM1c86 in serial fresh processes with /usr/bin/time -l, exact expected stdout, all raw logs and pins retained. Do not include fixture compilation in execution timings. Use balanced before/after ordering if comparing timings; do not claim statistical significance from a single pair.'};
+for(const [label,n,collision]of [['empty',0,false],['small',32,false],['compiler-sized',1655,false],['same-name',32,true]])for(const cycles of [1,20])for(const mode of ['linear','index']){
+ const id=`${label}-${cycles}-${mode}`,queries=collision?`[signatures[${Math.max(0,n-1)}]]`:`[signatures[0],signatures[${Math.floor(n/2)}],signatures[${Math.max(0,n-1)}]]`;
+ const lookup=mode==='index'?'body_signature(indexed, identity)':'lifetime_linear_signature(signatures, identity)';
+ const code=imports+helper+linear+`
+// Each invocation owns its index and returns only a scalar checksum.
+pure lifetime_cycle(signatures: [ModuleSignature], owner: ModuleIdentity): Nat {
+  ${mode==='index'?'indexed = body_signatures(signatures)':''}
+  mut count: Nat = 0
+  if signatures.len() > 0 {
+    for expected in ${queries} {
+      identity = expected.binding.identity
+      if ${lookup} == Some(expected) { count = count + 1 }
+    }
+  }
+  identity = DeclarationIdentity(owner, "Missing")
+  if ${lookup} == None() { count = count + 1 }
+  count
+}
+main(): Void {
+  owner = ModuleIdentity(StandaloneModulePackage(), "lifetime.panack")
+  mut signatures: [ModuleSignature] = []
+  for i in 0..${n} {
+    name = ${collision?'"Repeated"':'"Name${i}"'}
+    signatures = signatures.append(signature_lookup_fixture(DeclarationIdentity(owner, name), "Payload\${i}"))
+  }
+  mut checksum: Nat = 0
+  for cycle in 0..${cycles} { checksum = checksum + lifetime_cycle(signatures, owner) }
+  if checksum != ${(n===0?1:collision?2:4)*cycles} { std_host.exit(1) }
+  print("checksum=${(n===0?1:collision?2:4)*cycles}")
+}
+`;
+ const file=dir+'/'+id+'.panack';fs.writeFileSync(file,code,{flag:'wx'});assert(code.includes(helper)&&code.includes(linear));report.cases.push({id,file,mode,size:n,cycles,collision,expectedStdout:`checksum=${(n===0?1:collision?2:4)*cycles}\n`,sha256:digest(code)});
+}
+fs.writeFileSync(dir+'/provenance.json',JSON.stringify(report,null,2)+'\n');
+```
+
+File: `/tmp/panack-signature-index-scoped-memory.cjs`; SHA-256: `85a80005f49dfe7248c41f7a60d1d24ae69b37089d928dcca5a1e86ddbe862eb`.
+
+```javascript
+'use strict';
+// Optional scoped construction/release high-water evidence, not performance acceptance or a leak-freedom test.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function parseTime(raw) {
+  const one = re => { const matches = [...raw.matchAll(re)]; assert.equal(matches.length, 1, `ambiguous or absent time field ${re}`); return matches[0]; };
+  const t = one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g);
+  const rss = one(/(\d+)\s+maximum resident set size/g), ins = one(/(\d+)\s+instructions retired/g);
+  const row = {wall: Number(t[1]), user: Number(t[2]), sys: Number(t[3]), rss: Number(rss[1]), instructions: Number(ins[1])};
+  for (const n of Object.values(row)) assert(Number.isFinite(n) && n >= 0);
+  assert(Number.isSafeInteger(row.rss) && Number.isSafeInteger(row.instructions));
+  assert(row.rss > 0 && row.instructions > 0);
+  return row;
+}
+const FIXTURE_IDS=['compiler-sized-1-index','compiler-sized-20-index','same-name-1-index','same-name-20-index'];
+const WRITER_SHA='7d0b319acabc358b5fdec97d3288ab819c3ec712a7ee7f74c19267adfe3546a9';
+const CORRECTNESS_SHA='7f7293674722d941727aff688c4a09645fce9a2e563ba17dfb97de6095699d04';
+function main(){
+ assert.equal(process.argv.length,2);assert.match(WRITER_SHA,/^[0-9a-f]{64}$/);assert.match(CORRECTNESS_SHA,/^[0-9a-f]{64}$/);
+ const root=fs.realpathSync(process.cwd()),base=path.join(root,'build/performance-remediation/signature-index'),snapshot=path.join(base,'source');
+ const out='/tmp/panack-signature-index-scoped-memory-results',work=path.join(base,'scoped-memory'),vm=path.join(root,'build/performance-remediation/direct-call-index-vm'),compiler=path.join(base,'after-v9.bc'),writer=path.join(base,'typed-writer.bc'),correctness=path.join(base,'correctness/report.json'),buildFile=path.join(base,'build-report.json');
+ const fixtureDir='/tmp/panack-signature-index-lifetime',provenanceFile=path.join(fixtureDir,'provenance.json');
+ const pins={[vm]:'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d',[compiler]:'fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed',[writer]:WRITER_SHA,[correctness]:CORRECTNESS_SHA,[buildFile]:'4b88019d5d8b6abf403cf9d4b7f85b94bbf48d6ec1b07e91f358156e003a43c6',[provenanceFile]:'48f49feaebc6c828f3afafe0631c5605ccff9f9d922080e95ea7837d6ec47bcf'};
+ const checkPins=()=>{for(const[f,p]of Object.entries(pins))assert.equal(hash(f),p,f);};checkPins();
+ const prior=JSON.parse(fs.readFileSync(correctness)),build=JSON.parse(fs.readFileSync(buildFile)),provenance=JSON.parse(fs.readFileSync(provenanceFile));assert.equal(prior.completed,true);assert.equal(build.completed,true);assert.equal(prior.checks.v9SelfcompileExact,true);assert.equal(prior.checks.newTypedWriterCompilerExact,true);assert.equal(prior.checks.typedFixture32Passed,true);
+ const fixtures=FIXTURE_IDS.map(id=>{const found=provenance.cases.filter(r=>r.id===id);assert.equal(found.length,1);const f=found[0];assert.equal(f.mode,'index');assert([1,20].includes(f.cycles));assert.equal(f.size,f.collision?32:1655);assert.equal(f.file,path.join(fixtureDir,id+'.panack'));assert.equal(hash(f.file),f.sha256);pins[f.file]=f.sha256;return f;});
+ const source=inventory(path.join(snapshot,'src'),'src/');assert.deepEqual(source,build.sources);
+ const verify=()=>{checkPins();assert.deepEqual(inventory(path.join(snapshot,'src'),'src/'),source);assert.deepEqual(inventory(path.join(root,'src'),'src/'),source);};verify();
+ fs.mkdirSync(out,{mode:0o700});fs.mkdirSync(work,{mode:0o700});
+ const report={completed:false,runnerSha256:hash(__filename),measurement:'scoped construction/use/release high-water evidence; no performance baseline, statistical claim, or general leak-freedom claim',scope:'Four index-only sources, each compiled to v9 and v10; one fresh serial execution per artifact. K=1/20; distinct1655/same-name32. The helper returns only a scalar and does not retain the index in outer collections.',limitations:provenance.limitations,pins,sourceManifestSha256:digest(JSON.stringify(source)),fixtures,builds:[],runs:[]};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];
+ const compileEnv={...env,PANACKELTY_BOOTSTRAP_ROOT:root,PANACKELTY_STDLIB_PATH:path.join(root,'src/stdlib')};
+ function run(id,command,args,runEnv,timed){verify();report.activeRun={id,command,args};save();const r=spawnSync(command,args,{cwd:root,env:runEnv,encoding:'utf8',timeout:300000,maxBuffer:32*1024*1024});const stdout=path.join(out,id+'.stdout'),stderr=path.join(out,id+(timed?'.time':'.stderr'));fs.writeFileSync(stdout,r.stdout||'');fs.writeFileSync(stderr,r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr||r.stdout);assert.equal(r.signal,null);if(!timed)assert.equal(r.stderr,'');verify();delete report.activeRun;return{stdout:r.stdout,stderr:r.stderr,args,stdoutSha256:hash(stdout),rawStderrSha256:hash(stderr)};}
+ try{
+  const artifacts=[];
+  for(const f of fixtures){
+   const copied=path.join(work,f.id+'.panack');fs.copyFileSync(f.file,copied,fs.constants.COPYFILE_EXCL);pins[copied]=f.sha256;const relative=path.relative(root,copied);
+   for(const format of ['v9','v10']){
+    const id=f.id+'-'+format,artifact=path.join(work,id+'.bc');
+    const built=run('build-'+id,vm,format==='v9'?['run',compiler,'compile',relative,'-o',artifact]:['run',writer,'--project',relative],compileEnv,false);
+    if(format==='v9')assert.equal(built.stdout,`wrote ${artifact}\n`);else{assert.match(built.stdout,/^(?:[0-9a-f]{2})+\n$/);fs.writeFileSync(artifact,Buffer.from(built.stdout.slice(0,-1),'hex'),{flag:'wx'});}
+    pins[artifact]=hash(artifact);const checked=run('check-'+id,vm,['check',artifact],env,false);assert.equal(checked.stdout,'ok\n');
+    const row={id,fixtureId:f.id,format,artifact,artifactSha256:pins[artifact],build:built,check:checked};
+    // Large hexadecimal stdout stays in the raw log, not the JSON report.
+    delete row.build.stdout;delete row.build.stderr;delete row.check.stdout;delete row.check.stderr;
+    report.builds.push(row);artifacts.push({...row,expectedStdout:f.expectedStdout,size:f.size,cycles:f.cycles,collision:f.collision});save();
+   }
+  }
+  for(const artifact of artifacts){
+   const result=run('execute-'+artifact.id,'/usr/bin/time',['-l',vm,'run',artifact.artifact],env,true);assert.equal(result.stdout,artifact.expectedStdout);
+   const row={id:artifact.id,fixtureId:artifact.fixtureId,format:artifact.format,size:artifact.size,cycles:artifact.cycles,collision:artifact.collision,artifactSha256:artifact.artifactSha256,...parseTime(result.stderr),stdoutSha256:result.stdoutSha256,rawTimeSha256:result.rawStderrSha256};report.runs.push(row);save();console.log(JSON.stringify(row));
+  }
+  assert.equal(report.builds.length,8);assert.equal(report.runs.length,8);verify();report.completed=true;save();
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+if(require.main===module)main();
+```
+
 ## GI#789 signature lookup experiments, 11 December 2026
 
 Timing experiments were recorded on 10 December; the follow-up attribution was

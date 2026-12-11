@@ -1,11 +1,18 @@
 # Specification coverage
 
-Signature lookup regressions cover both body lookup and the public record-emission
-path: first/middle/last positions, empty and missing lookups, duplicate identities
-selecting the last payload, same names across module paths/package kinds/versions,
-and independently constructed equal strings. The 24 assertions pass in the
-4,057-case module-bindings suite for both rejected lookup experiments and the
-restored baseline. Typed-fixture execution was gated and is not claimed.
+Signature lookup regressions cover both indexed body lookup and the public
+record-emission path: positions, empty/missing lookups, duplicate identities,
+module/package identity and independently constructed equal strings. Eight new
+checks cover ordered traversal, collision order, rebuilt same-length sets and
+derived contexts, including use after their creator returns. Six further checks
+cover alias identity and generic substitution. The module-bindings suite passes
+4,071 assertions; its 38 lookup-related assertions include 12 unchanged emission
+checks. The exact isolated saved-v10 fixture passes 32 of those assertions; six
+alias/substitution checks run only in the broader suite. Compiler contracts and
+intrinsic contracts pass 467 and 14 assertions. Candidate self-compilation and
+typed-writer parity preserve exact compiler bytes. The
+[performance record](VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+retains measurement limits and pending full-programme acceptance.
 
 Terminal equality regressions cover exact scalar and byte comparisons, empty
 named/sequence values, resource identity, mixed and shared children, and ordered

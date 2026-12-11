@@ -274,6 +274,20 @@ set and shared through body contexts, preserving full identity and last-match
 selection while measuring construction and retained memory. No optimisation is
 retained from this checkpoint; acceptance and promotion remain held.
 
+The [shared body-signature index](tests/VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+is retained as a development improvement. One immutable index per complete checking
+pass is shared through guards, bodies, effects and derived contexts; lookup keeps
+full identity and last-match behaviour. All eight measured compiler pairs improve:
+v9 medians fall 19.050 to 12.970s (31.92%), and v10 22.455 to 16.765s (25.34%).
+All outputs are byte-identical. The v10/v9 median gap nevertheless grows from
+3.405 to 3.795s (29.26% over indexed v9), and v10 peak RSS median rises 8.84 MiB
+(1.71%, with overlapping ranges). These concerns remain open. Focused suites pass
+4,071, 467 and 14 assertions; the saved v10 fixture passes 32. Candidate v9
+self-compilation and the rebuilt typed writer preserve exact compiler bytes.
+Next, attribute typed work in index construction and repeated lookup before
+another rewrite. Final seed/full validation, broader performance acceptance and
+default-v10 promotion remain held.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

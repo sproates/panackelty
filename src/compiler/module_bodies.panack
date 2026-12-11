@@ -1,3 +1,5 @@
+pub import project/src/compiler/body_model::{BodySignatures}
+import project/src/compiler/body_types::{body_signatures}
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text}
 pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody, BodySolution, BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty, BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid}
 import project/src/compiler/parser::{expression_type_argument_spans, MatchPattern}
@@ -2719,7 +2721,7 @@ pub pure check_module_bodies(
   signatures: [ModuleSignature],
   module: LoadedModule
 ): CheckedModuleBodies {
-  check_module_bodies_mode(graph, modules, signatures, module, false, false)
+  check_module_bodies_mode(graph, modules, body_signatures(signatures), module, false, false)
 }
 
 // Guard predicates are declaration contracts. Their synthetic bodies are used
@@ -2739,6 +2741,13 @@ pure record_operand_errors(context: BodyContext, term: BoundBody): [Diagnostic] 
 }
 
 pub pure check_module_guards(graph: ModuleBindingGraph, modules: [LoadedModule], signatures: [ModuleSignature], module: LoadedModule): CheckedModuleBodies {
+  check_module_guards_indexed(graph, modules, body_signatures(signatures), module)
+}
+
+pub pure check_module_guards_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  module: LoadedModule
+): CheckedModuleBodies {
   mut functions: [BoundFunctionBody] = []
   mut diagnostics: [Diagnostic] = []
   for declaration in module.parsed.program.declarations {
@@ -2780,24 +2789,40 @@ pub pure check_module_bodies_explained(
   module: LoadedModule,
   retain_guard_conversions: Bool
 ): CheckedModuleBodies {
+  check_module_bodies_explained_indexed(
+    graph, modules, body_signatures(signatures), module, retain_guard_conversions
+  )
+}
+
+pub pure check_module_bodies_explained_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  module: LoadedModule, retain_guard_conversions: Bool
+): CheckedModuleBodies {
   check_module_bodies_mode(graph, modules, signatures, module, retain_guard_conversions, false)
 }
 
 pub pure check_typed_module_bodies(graph: ModuleBindingGraph, modules: [LoadedModule],
   signatures: [ModuleSignature], module: LoadedModule): CheckedModuleBodies {
+  check_typed_module_bodies_indexed(graph, modules, body_signatures(signatures), module)
+}
+
+pub pure check_typed_module_bodies_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  module: LoadedModule
+): CheckedModuleBodies {
   check_module_bodies_mode(graph, modules, signatures, module, true, true)
 }
 
 pure check_module_bodies_mode(
   graph: ModuleBindingGraph,
   modules: [LoadedModule],
-  signatures: [ModuleSignature],
+  signatures: BodySignatures,
   module: LoadedModule,
   retain_guard_conversions: Bool,
   typed_guard_retention: Bool
 ): CheckedModuleBodies {
   mut functions: [BoundFunctionBody] = []
-  mut initial_facts = domain_initial_flow(signatures)
+  mut initial_facts = domain_initial_flow(signatures.ordered)
   if retain_guard_conversions && initial_facts.has("$domain") {
     initial_facts = initial_facts.put("$domain-explain",initial_facts.get("$domain"))
   }

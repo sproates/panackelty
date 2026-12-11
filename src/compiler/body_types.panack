@@ -1,5 +1,5 @@
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure}
-pub import project/src/compiler/body_model::{BodyContext, BodyResult, BodySolution}
+pub import project/src/compiler/body_model::{BodyContext, BodyResult, BodySolution, BodySignatures}
 import project/src/compiler/body_model::{BodyNode.BodyEmpty}
 import project/src/compiler/module_signatures::{signature_declaration, substitute_signature_type}
 import project/src/compiler/module_bindings::{ModulePackageIdentity.ToolchainModulePackage}
@@ -16,18 +16,35 @@ pub pure body_core_type(name: Str): Option[SignatureType] {
   Some(SignatureType(SignatureCore(name), []))
 }
 
+// Build once for a complete checking snapshot, never for an individual lookup.
+// Buckets retain source order and duplicate identities for last-match selection.
+pub pure body_signatures(signatures: [ModuleSignature]): BodySignatures {
+  mut by_name: Map[Str, [ModuleSignature]] = map()
+  for signature in signatures {
+    name = signature.binding.identity.name
+    bucket = if by_name.has(name) {
+      by_name.get(name).append(signature)
+    } else {
+      [signature]
+    }
+    by_name = by_name.put(name, bucket)
+  }
+  BodySignatures(signatures, by_name)
+}
+
 pub pure body_signature(
-  signatures: [ModuleSignature],
+  signatures: BodySignatures,
   identity: DeclarationIdentity
 ): Option[ModuleSignature] {
   mut found: Option[ModuleSignature] = None()
-
-  for signature in signatures {
-    if signature.binding.identity == identity {
-      found = Some(signature)
+  name = identity.name
+  if signatures.by_name.has(name) {
+    for signature in signatures.by_name.get(name) {
+      if signature.binding.identity == identity {
+        found = Some(signature)
+      }
     }
   }
-
   found
 }
 

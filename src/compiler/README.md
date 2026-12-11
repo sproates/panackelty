@@ -138,7 +138,14 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   Nominal/resource traversal lives in `body_types.panack`; general inference
   remains in `module_bodies.panack`.
 - Body checking has four supporting owners. `body_types.panack` handles signature
-  lookup, compatibility, joins and resource-type traversal. `body_evidence.panack`
+  lookup, compatibility, joins and resource-type traversal. Its `body_signatures`
+  builder pairs an exact ordered signature set with immutable name buckets.
+  The loader and typed preparation each build one index after collecting their
+  complete signature set, then share it through guards, bodies, effects and
+  derived contexts. Lookup compares full declaration identity within a bucket
+  and preserves last-match selection. Standalone array-taking checking APIs
+  build their own index for that call; indexes are not retained in body caches.
+  `body_evidence.panack`
   contains read-only evidence visitors, including traversal into anonymous bodies.
   `body_domains.panack` owns guard conversion and flow-fact reasoning over checked
   values. `body_calls.panack` checks already-bound core calls and constructs their

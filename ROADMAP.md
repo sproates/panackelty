@@ -424,10 +424,12 @@ supported sanitizer checks with exact output and ownership accounting. The origi
 four-wait-record resource rejection is preserved; eight reviewed assessment slots
 pass without changing runtime defaults. The [first fixed typed workload series](tests/VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
 now records all twenty cells: native wall medians 10.779ms serial and
-18.637/18.125/21.775ms for W1/W2/W4. The short-batch worker overhead remains
-material and unaccepted; fixture-owner bookkeeping is included. Per-record
-latency and copy-cost attribution remain open, without restarting optimisation
-automatically.
+18.637/18.125/21.775ms for W1/W2/W4. Fixture-owner bookkeeping is included.
+The engineering recommendation is to retain the cooperative implementation without another optimisation search. The
+[separate instrumented latency series](tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026)
+now passes all twenty cells, with worker p95 medians of 0.231–0.247 ms. Copy-cost
+attribution remains unresolved; this does not accept the separate ordinary-runtime
+or opt-in v10 compiler regressions.
 Real sink/backend acceptance and
 representative composite performance remain open. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.

@@ -6,6 +6,68 @@
 
 # Validation profiling baseline
 
+## GI#789 typed order latency observation, 12 December 2026
+
+The separate observer completes all twenty fixed cells: four retained warmups,
+then four rotated fresh-process rounds for serial/W1/W2/W4. Every cell preserves
+all 256 canonical results; worker cells also preserve the exact operation, lease
+and retained-snapshot accounting from the throughput assessment. No timed cell
+failed, was replaced or was discarded. This closes the instrumented per-record
+observation task, without establishing a production latency guarantee.
+
+| Mode | p50, ms | p95, ms | p99, ms | Maximum, ms |
+| --- | --- | --- | --- | --- |
+| Serial | 0.0390 | 0.0460 | 0.0525 | 0.0620 |
+| W1 | 0.2000 | 0.2365 | 0.2530 | 0.2570 |
+| W2 | 0.2085 | 0.2305 | 0.2510 | 0.2615 |
+| W4 | 0.2210 | 0.2465 | 0.2615 | 0.2685 |
+
+Each table entry is the median of four per-run statistics, not a quantile of
+pooled samples. Each run uses nearest rank ceil(p × 256), including rank 256
+for its maximum. The per-run p95 ranges are 0.042–0.048 ms serial,
+0.225–0.252 ms W1, 0.224–0.261 ms W2 and 0.241–0.249 ms W4. The largest
+individual worker observation across measured runs is 0.284 ms. Observed clock
+values have microsecond granularity; fractional microseconds in the table come
+from averaging the middle two run statistics.
+
+Serial starts at price_order frame entry. Workers start at the producer's typed
+Order send frame entry, before admission, so subsequent admission and queue wait
+are included. Both end at collect_summary's successful typed-return hook, after
+the Summary is appended and the return value is validated, but before frame
+cleanup and caller continuation. These different starting points prohibit a
+worker/serial latency-overhead ratio. The measurements exclude backend completion
+and do not measure network latency, copying alone or multicore execution.
+Observer checks and clocks add overhead; these are instrumented observations,
+not uninstrumented production timings. No acceptance threshold was invented.
+
+The isolated executable uses existing PANACK_VM_TEST_OBSERVER hooks and unchanged
+runtime sources at 85de1f4a. Exact function pointers, nominal payload schemas,
+run ID and record ID correlate bounded 256-element start/end arrays. Each ID has
+one pricing and collection event, plus one input and output send in worker modes.
+All selected frames return and free, with zero live selected frames at finish;
+per-ID start-before-end is required without imposing global completion order.
+Canonical result and source-ownership checks run after the observations.
+
+Normal and supported ASan/UBSan builds pass untimed preflight and all four
+individual modes. A deliberately omitted completion for ID zero is rejected by
+both builds before a trace can be written. The first build's missing schema-header
+failure is retained, then corrected before validation and protocol freeze.
+The final source was self-reviewed against the frame-entry/return/free hook sites
+and the unchanged source helpers. The same fixed corpus, artifact, queue limits
+and pump order as the throughput series are retained. Existing preview servers
+remain running and host load is recorded; no idle-machine claim is made.
+
+Local evidence is retained under /tmp/panack-order-latency. The frozen manifest
+SHA-256 is 1e60ee4219c667ea5b92f1e5b3a9bdaecad868833b3aabec22c1e8d3cedd6de4;
+completed series is 111c72958eb450436f71fb959957abf18fff2e56c710f3353024228048f4aa68;
+correctness record is 33ff313d051da28eaa18902fd623d54755107765ddbc02bd82ec74a5a59863b1.
+The manifest pins observer/harness sources, executables, scripts, correctness,
+artifact, oracle and fixture; series results pin each trace, output and log.
+These are local assessment artefacts, not permanent public regression fixtures.
+No product, runtime, shared harness or release files change. Informational checks
+apply; the prior canonical product validation remains the applicable baseline.
+There is no website change because this records unreleased internal acceptance.
+
 ## GI#789 typed order performance comparison, 11 December 2026
 
 The first fixed typed-order series retains four warmups and sixteen measured

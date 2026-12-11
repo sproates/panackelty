@@ -178,16 +178,27 @@ are recorded; no idle-machine or statistical-confidence claim is made.
 Performance acceptance remains open. No repeated series or optimisation is
 selected automatically.
 
-Per-record latency needs a separate observer executable using existing test
-hooks, not a production clock bridge. Bound start/end storage to 256 IDs and
+Per-record latency now uses a separate observer executable with existing test
+hooks, without a production clock bridge. Bound start/end storage to 256 IDs and
 verify exact function/frame correlation before measuring. Serial starts at
 per-record pricing; cooperative starts at producer send attempt, including
-subsequent queue wait. Both end after the shared collection helper returns with
-the complete Summary appended. Validate start-before-end per ID, allowing valid
+subsequent queue wait. Both end at the shared collection helper's successful
+typed-return hook, with the complete Summary appended and validated, before frame cleanup and caller
+continuation. Validate start-before-end per ID, allowing valid
 out-of-order completion across handlers. Report the distributions separately,
 not as a worker-latency-overhead ratio or sink completion time. If hooks cannot
 establish exact correlation, leave latency open. The quantile rule and exact
 observer series must be frozen in the reviewed measurement manifest first.
+
+The [completed observation](../../../tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026)
+passes normal and supported sanitizer correlation checks, including rejection of
+a missing completion, then all twenty frozen cells. Worker per-run p95 medians
+are 0.2365/0.2305/0.2465 ms for W1/W2/W4. These instrumented timings close this
+observation task; sink latency and isolated copying cost remain unmeasured.
+The engineering recommendation is to retain the cooperative implementation
+without another optimisation search, while ordinary-runtime and opt-in v10
+compiler performance acceptance stay separate. Next resolve the confirmed
+resource-phantom eligibility discrepancy before the real-backend acceptance step.
 
 ## Separate real-backend step
 

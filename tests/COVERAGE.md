@@ -3369,6 +3369,13 @@ orders and all three zero-reference paths. The
 retains those fixtures and distinguishes diagnostic counts from performance
 acceptance. Canonical full-programme validation remains pending.
 
+The isolated scalar trial adds structural-check coverage across the core/value-kind
+matrix, all core contracts against Void, closed-budget read-only checks, null
+output and additional work-limit/overflow boundaries. The trial was rejected
+on performance evidence; these assertions pass on the restored runtime in
+normal and ASan/UBSan focused schema suites. See the
+[trial and restoration record](VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026).
+
 Native scalar schema checks exercise all twelve core contracts against every VM
 value kind, rejecting nominal and collection handles even when numeric target IDs
 coincide. Real Nat/Int values preserve representation-sensitive inequality and

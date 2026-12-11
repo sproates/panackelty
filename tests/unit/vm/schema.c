@@ -1959,6 +1959,11 @@ static void scalar_value_contracts(void) {
       bool expected = i < 12 && (kind == (int)cases[i].value ||
                                  (cases[i].schema == SCHEMA_INT && kind == V_NAT));
       assert(vm_schema_scalar_accepts(handles[i], &probe) == expected);
+      if (i < 12) {
+        bool matches = !expected;
+        assert(vm_schema_structural_check(handles[i], &probe, &matches) == SCHEMA_OK);
+        assert(matches == expected);
+      }
       assert(probe.kind == (ValueKind)kind && probe.refs == 1);
     }
     assert(!vm_schema_scalar_accepts(handles[i], NULL));
@@ -1987,6 +1992,10 @@ static void scalar_value_contracts(void) {
   }
   vm_schema_owner_release(owner); vm_schema_budget_close(budget);
   assert(vm_schema_scalar_accepts(handles[1], nat)); /* Read-only after host closure. */
+  bool matches = false;
+  assert(vm_schema_structural_check(handles[1], nat, &matches) == SCHEMA_OK && matches);
+  assert(vm_schema_structural_check(handles[1], value_void(), &matches) == SCHEMA_OK && !matches);
+  assert(vm_schema_structural_check(handles[1], nat, NULL) == SCHEMA_INVALID);
   assert(vm_schema_budget_used(budget) == before);
   release(nat); release(integer); release(negative);
   for (size_t i = 0; i < 14; i++) vm_schema_handle_release(handles[i]);
@@ -2121,7 +2130,8 @@ static void scalar_and_identity_work_boundaries(void)
     assert(vm_schema_record_create(nominal, &number, 1, &record) == SCHEMA_OK);
     size_t baseline = vm_schema_budget_used(budget);
     const size_t seeds[] = {0, VM_SCHEMA_MAX_VALUE_WORK - 2, VM_SCHEMA_MAX_VALUE_WORK - 1,
-                            VM_SCHEMA_MAX_VALUE_WORK, SIZE_MAX};
+                            VM_SCHEMA_MAX_VALUE_WORK, VM_SCHEMA_MAX_VALUE_WORK + 1,
+                            SIZE_MAX - 1, SIZE_MAX};
     for (size_t i = 0; i < sizeof(seeds) / sizeof(*seeds); i++) {
         size_t work = seeds[i];
         bool matches = true, fits = work <= VM_SCHEMA_MAX_VALUE_WORK - 2;
@@ -2939,6 +2949,9 @@ static void shared_core_handles(void) {
     assert(handle_charge && vm_schema_budget_used(budget) == before + handle_charge);
     assert(vm_schema_handle_kind(handles[target]) == SCHEMA_CORE);
     assert(vm_schema_handle_target(handles[target]) == target);
+    bool matches = target != SCHEMA_VOID;
+    assert(vm_schema_structural_check(handles[target], value_void(), &matches) == SCHEMA_OK);
+    assert(matches == (target == SCHEMA_VOID));
     assert(vm_schema_resolve(owner, target * 2 + 1, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_OK);
     assert(again == handles[target] && vm_schema_budget_used(budget) == before + handle_charge);
     vm_schema_handle_release(again);

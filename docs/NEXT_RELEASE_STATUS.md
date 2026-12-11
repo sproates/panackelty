@@ -234,6 +234,19 @@ remaining typed execution cost and assess the memory observation; final
 seed/full validation, broader performance acceptance and default-v10 promotion
 remain open. No website or release-publication change is involved.
 
+The [post-sharing investigation](../tests/VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026)
+retains four valid interior profiles and two identical work censuses. Scalar
+roots account for 25,956,611 structural checks; only 5,749 eligible child visits
+find a live weak slot. This favoured an isolated scalar trial over broader child
+sharing. That trial is rejected: typed median wall time rises 4.32%, with three
+of four pairs slower and effectively unchanged retired instructions. The
+retained runtime is restored exactly; additional scalar regression tests remain.
+Four separate v9 memory diagnostics observe no main-thread schema owners and
+only small, mixed live-allocator differences at execution return and cleanup.
+They neither explain nor erase the earlier RSS observation. No further runtime
+trial is selected here. Representative workload, memory, worker and final
+programme acceptance remain open; no default-v10 promotion is authorised.
+
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
 queue's exact payload type through generic `send` and `receive` wrappers. The

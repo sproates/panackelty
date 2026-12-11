@@ -1,13 +1,26 @@
 # Specification coverage
 
+The task-owner polling regression uses a supported State reservation wait to
+exercise the same-time, zero-budget READY transition. It checks repeated polls,
+return to WAITING while the reservation is held, exact completion after release,
+and cancellation from WAITING and READY. Cancellation must preserve the separate
+owner's reservation; terminal counts and reference ownership are checked after
+cleanup. This closes the polling/count assertion gap, not real-network task
+integration. VMTasks has no supported network capability grant; adding one
+requires a separate design decision. Normal and supported sanitizer native suites
+pass, and an isolated mutation fails the intended new assertion. Canonical make
+check passes in 1153.8 seconds; results are recorded in the
+[validation profile](VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026).
+
 READY-root counting has regressions for failed initial admission and capacity
 rejection, root/descendant separation, repeated wait/wake cycles, two independent
 roots receiving success/error completions together, deadlines after delivery,
 normal completion and cancellation from READY, WAITING and terminal states.
 Final normal and supported ASan/UBSan native suites pass. All 48 fixed pipeline
-observations preserve exact output and lifecycle accounting. The real-network
-wake helper path was source-reviewed; no dedicated task/network-count integration
-fixture is claimed. Canonical full validation passes, including unit, bootstrap,
+observations preserve exact output and lifecycle accounting. At that trial the
+polling transition was source-reviewed without a dedicated count regression;
+the supported State-poll case above now supplies that coverage. No real-network
+task fixture is claimed. Canonical full validation for that trial passes, including unit, bootstrap,
 functional, release-smoke and quick-start checks. The
 [trial record](VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
 retains mixed serial/four-worker timings and the small RSS increases.

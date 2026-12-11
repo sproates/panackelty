@@ -2,8 +2,8 @@
 
 ## Current concurrency decision record, 11 December 2026
 
-This is the current summary for GI#789's supporting concurrency work, through
-e8454ea4 on feature/typed-worker-transport. The optimisation investigation has
+This is the current summary for GI#789's supporting concurrency work on
+feature/typed-worker-transport, retaining the runtime from 1faecf6a. The optimisation investigation has
 stopped. The retained runtime passed local correctness validation, but performance
 acceptance, integration of the current branch and default-v10 promotion remain
 open. The owner's earlier rejection of the measured overhead has not been
@@ -46,7 +46,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 
 | Gate | Current state | Required next outcome |
 | --- | --- | --- |
-| Existing runtime correctness | Normal and supported sanitizer native suites pass. Latest canonical make check passed in 1227.4s at the retained READY-root implementation. | Close the recorded task-owner/real-network same-time wake regression gap. Future product edits require their affected checks and a final canonical run. |
+| Existing runtime correctness | The new supported State-poll regression checks same-time readiness, completion and cancellation. Normal/sanitizer suites, mutation sensitivity and canonical make check (1153.8s) pass; see its [validation record](../tests/VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026). | Real task networking is unavailable through the current owner API, not an omitted supported integration test. Any future network grant requires its own contract and acceptance. Future changes retain applicable focused and canonical validation. |
 | Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Use the existing native-owner/source-handler boundary for the next composed acceptance case. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
 | Typed eligibility and lifetime | Composite transport, retained aliases and generic received-handler admission have implementation and regression evidence. | Reconcile the contract's whitelist, rejection and lifetime cases against the final composed fixture. General acceptance is not established by isolated successes. |
 | Application completion | Transport commitment, notification and lease release are tested. | Define awaited durable sink acknowledgement/finalisation, shared drain deadlines, independent request/response/output progress and real host cancellation/quiescence. Queue delivery alone does not prove durable output. |
@@ -56,9 +56,15 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 
 ### Recommended continuation
 
-Retain the reviewed improvements and keep default v9. Close the bounded
-real-network wake regression, then define application completion and drain semantics
-for a composed native-owned service. Use that contract to reconcile typed/lifetime
+Retain the reviewed improvements and keep default v9. The polling/count gap is
+covered through supported State waits; the earlier real-network label was too
+broad because task-owner sessions cannot grant networking. Next define application
+completion and drain semantics for a composed native-owned service. The reviewed
+[bounded fixture proposal](roadmap/records/worker-application-completion-acceptance.md)
+records typed response/output/acknowledgement records, reserved control capacity,
+unknown outcomes and explicit shutdown barriers. The proposed capacities and
+forced-pressure schedule have source-level review; typed-helper compatibility and
+actual snapshot charges still require implementation preflight. Use that contract to reconcile typed/lifetime
 coverage and assess useful composite work and latency. A public owner API and
 multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.

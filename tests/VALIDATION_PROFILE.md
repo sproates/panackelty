@@ -6,6 +6,47 @@
 
 # Validation profiling baseline
 
+## GI#789 State-poll readiness regression, 11 December 2026
+
+This test-only checkpoint covers the supported task-owner polling transition
+after the READY-root optimisation. The earlier recommendation called this a
+real-network test gap, but VMTasks does not grant network access to its embedded
+executions. A fixture enabling a private execution would exercise an unsupported
+configuration. No permission API or runtime change is introduced.
+
+Instead, tests/unit/vm/tasks.c reserves a State value and admits an ordinary task
+that reads it. This reaches vm_execution_poll_network through its existing State
+wait path, with no pending fake-host completion. Every pump uses virtual time 7.
+Zero-budget polling changes the READY-root count from zero to one; repeated polls
+leave it at one. A dispatch while the reservation remains held returns to WAITING
+and count zero. Releasing the reservation permits exact-value completion. Two
+further cases cancel from WAITING and polled READY, checking that the independent
+owner's reservation remains held until explicitly released. All cases check
+terminal counts, repeated cancellation, teardown and retained-value references.
+
+Independent source and evidence reviews are clear. The complete normal and
+supported ASan/UBSan native module suites pass with empty stderr. Leak detection
+is disabled on this host; no leak-sanitizer result is claimed. The isolated
+mutation bypasses count maintenance only in the polling branch's READY assignment
+and fails at the new READY/count-one assertion with SIGABRT. Production sources
+and all 84 normal/sanitizer runtime objects remain unchanged; 169 input pins were
+checked before and after each focused command.
+
+The focused report and command logs are retained in
+/tmp/panack-state-wake-regression. validation-report.json has SHA-256
+5b97ac9974dbc8796f5400f110c82fd29c89bfb94ef7c8bf7be1420d673216c8;
+the tested tasks.c has SHA-256
+9e6f6db9e2274983482c7b7f1bf1c86c2f7fae0881f1ba87e6b39dc897ad1225.
+Canonical make check passes in 1153.8 seconds with the test source hash unchanged
+throughout. Its recorded phases are unit 743s, bootstrap 118s, functional 290s,
+release-smoke 12s and quick-start 1s; unit/bootstrap overlap, so these are not
+additive. full-check.json and full-check.log retain the command, timestamps,
+status and source hashes. The log SHA-256 is
+4ff166816b525af020f68094d799e47e6158abd9e26846e180adff9aebe1bdd7.
+Historical timing-budget warnings remain; correctness success is not performance
+acceptance. No benchmark measurements, bytecode, compiler or seed changes are
+part of this checkpoint.
+
 ## GI#789 final scheduler assessment, 11 December 2026
 
 The final bounded assessment stops without selecting another runtime change.

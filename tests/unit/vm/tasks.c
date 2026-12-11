@@ -7,6 +7,7 @@
 #include "buffer.h"
 #include "decode.h"
 #include "render.h"
+#include "state.h"
 #include "verify.h"
 
 #include <assert.h>
@@ -74,6 +75,72 @@ static VMOperationId pending(VMTasks *tasks, VMTaskId task, Value *expected)
     assert(vm_tasks_pending(tasks, task, &operation, &input) && input == expected);
     assert(vm_tasks_status(tasks, task) == TASK_WAITING);
     return operation;
+}
+
+/* State waits use the task owner's poll_network path without granting TCP. */
+static void state_waits_wake_at_unchanged_virtual_time(void)
+{
+    char *parameters[] = {"cell"};
+    Instruction code[] = {{.op = OP_LOAD, .name = "cell"},
+        {.op = OP_CALL, .name = "state_read", .arity = 1}, {.op = OP_RETURN}};
+    Function function = {.name = "read_cell", .params = parameters, .param_count = 1,
+                         .ins = code, .ins_count = 3};
+    Program program = {.functions = &function, .count = 1};
+    for (size_t mode = 0; mode < 3; mode++) {
+        StateStatus status;
+        Value *initial = value_size(42), *cell = state_create(initial, &status);
+        assert(cell && status == STATE_OK);
+        StateReservation reservation = {0};
+        assert(state_reserve(cell, &reservation) == STATE_OK);
+        VM vm = {.program = &program};
+        const char *error = NULL;
+        VMTasks *tasks = vm_tasks_create(&vm, 1, 1, &error);
+        assert(tasks && !error);
+        VMTaskId task = vm_tasks_spawn(tasks, root, &function, &cell, UINT64_MAX, &error);
+        assert(task.slot && !error && vm_tasks_ready_roots(tasks) == 1);
+        assert(vm_tasks_pump(tasks, 7, 100));
+        assert(vm_tasks_status(tasks, task) == TASK_WAITING && vm_tasks_ready_roots(tasks) == 0);
+        VMOperationId operation;
+        Value *input;
+        assert(!vm_tasks_pending(tasks, task, &operation, &input));
+        for (size_t i = 0; i < 3; i++) {
+            assert(vm_tasks_pump(tasks, 7, 0));
+            assert(vm_tasks_status(tasks, task) == TASK_READY && vm_tasks_ready_roots(tasks) == 1);
+        }
+        /* READY permits another resume; it does not mean the reservation ended. */
+        assert(vm_tasks_pump(tasks, 7, 1));
+        assert(vm_tasks_status(tasks, task) == TASK_WAITING && vm_tasks_ready_roots(tasks) == 0);
+        if (mode == 0) {
+            state_abort(&reservation);
+            assert(vm_tasks_pump(tasks, 7, 0));
+            assert(vm_tasks_status(tasks, task) == TASK_READY && vm_tasks_ready_roots(tasks) == 1);
+            assert(vm_tasks_pump(tasks, 7, 0) && vm_tasks_ready_roots(tasks) == 1);
+            assert(vm_tasks_pump(tasks, 7, 1));
+            assert(vm_tasks_status(tasks, task) == TASK_COMPLETED);
+            assert(vm_tasks_result(tasks, task) == initial);
+        } else {
+            if (mode == 2) {
+                assert(vm_tasks_pump(tasks, 7, 0) && vm_tasks_ready_roots(tasks) == 1);
+            }
+            assert(vm_tasks_cancel(tasks, task));
+            assert(vm_tasks_status(tasks, task) == TASK_CANCELLED);
+            assert(vm_tasks_result(tasks, task) == NULL);
+            /* Cancelling the waiter must not release the separate owner's lease. */
+            Value *snapshot = state_read(cell, &status);
+            assert(!snapshot && status == STATE_BUSY);
+            state_abort(&reservation);
+        }
+        assert(vm_tasks_ready_roots(tasks) == 0 && vm_tasks_terminal_count(tasks) == 1);
+        assert(vm_tasks_cancel(tasks, task) && vm_tasks_pump(tasks, 7, 0));
+        assert(vm_tasks_ready_roots(tasks) == 0 && vm_tasks_terminal_count(tasks) == 1);
+        assert(vm_tasks_destroy(tasks) && cell->refs == 1);
+        Value *snapshot = state_read(cell, &status);
+        assert(status == STATE_OK && snapshot == initial);
+        release(snapshot);
+        release(cell);
+        assert(initial->refs == 1);
+        release(initial);
+    }
 }
 
 static void ready_roots_follow_admission_and_transitions(void)
@@ -510,6 +577,7 @@ static void pending_execution_rejects_reentry(void)
 
 void task_contracts(void)
 {
+    state_waits_wake_at_unchanged_virtual_time();
     ready_roots_follow_admission_and_transitions();
     settlement_after_clean_pumps();
     terminal_counts_follow_settled_transitions();

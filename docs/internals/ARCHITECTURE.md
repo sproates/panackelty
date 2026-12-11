@@ -21,9 +21,11 @@ adds native-minted opaque endpoint arguments, separate typed send/receive waits
 and preallocated rejection completions. Per-group cursors rotate delivery across transfers and rejections;
 destruction checks task-level pending requests, including those not yet polled.
 Its owner must poll and drain outcomes
-independently of worker completion. Composite queue transport and sink
-acknowledgement remain separate work. No component exposes a source task API or
-a completed crawler.
+independently of worker completion. The
+[opt-in typed execution checkpoint](../roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint)
+extends this original byte-transport foundation with composite queue payloads.
+Application sink acknowledgement remains separate work. No component exposes a
+source task API or a completed crawler.
 
 Task owners maintain an exact count of READY roots, published only after successful
 admission and adjusted by the common status-transition helper. Descendants do not
@@ -31,6 +33,13 @@ contribute. A worker group owns a private task session containing its registered
 roots, so this count replaces only its preliminary runnable scan. The round-robin
 cursor scan, completion/deadline/network preparation and instruction-level
 failure/stop checks remain unchanged.
+
+The internal poll_network dispatcher also handles State reservation waits.
+Polling a live wait can make a task READY even while its operation remains
+unfinished; the next dispatch may return it to WAITING. Same-time zero-budget
+polls therefore maintain readiness without promising completion. Task-owner
+sessions do not expose an execution-level network grant. The State-poll
+regression exercises this supported transition without enabling task networking.
 
 Task owners count settled terminal tasks. Slots are append-only and terminal
 states are permanent, so this count cannot exceed the admitted capacity. Worker

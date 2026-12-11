@@ -6,6 +6,536 @@
 
 # Validation profiling baseline
 
+## GI#789 final scheduler assessment, 11 December 2026
+
+The final bounded assessment stops without selecting another runtime change.
+Six fixed profiles pass their coverage gates and all 96 independently checked
+batches pass. The evidence distinguishes instruction-execution ancestry from
+task-pump self work, but does not isolate a substantial removable preparation
+cost. This is an attribution limit, not evidence that the remaining overhead is
+negligible, necessary or accepted.
+
+### Fixed method and correctness
+
+The runtime remains at 1faecf6a418b624fd9e845064e407a86c458826e. The diagnostic
+harness links its 42 unchanged normal runtime objects, with the existing flags,
+object order and libraries. The saved v9 artifact and 256-record corpus are
+unchanged. Only the harness's main execution branch changes: sixteen fresh
+executions per process reuse one verified Program and immutable input corpus.
+Every batch creates and destroys its execution/group/service owners, checks
+canonical output and unchanged inputs, drains outcomes and queues, releases its
+result and writes a separate output file. Native clocks are disabled.
+
+Exactly six processes run serially: resume, group, W1 pipeline, W1 pipeline,
+group, resume. After a two-second launch delay, each owned numeric PID is sampled
+for five seconds at one-millisecond intervals. Exact executable and parent
+identity and a live non-zombie process are checked immediately before and after
+sampling. The runner requires a two-to-three-second request delay, a reported
+attachment between 1.5 and four seconds, and exactly one main-thread root with
+at least 1,000 aggregated observations. It never sums descendant rows to meet
+that gate. All six attempts pass; none is replaced. Reported attachment delays
+range from 2,027 to 2,052 milliseconds.
+
+Every process exits successfully with empty stderr and sixteen completion
+records. All 96 outputs match the independent 820,480-byte oracle, SHA-256
+481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd.
+Each pipeline batch checks 1,024 transfer outcomes, three completed tasks and
+empty queues; group batches complete one task. The single untimed preflight
+passes all five original modes, transform/invalid-UTF8 controls and held-lease
+cancellation/abort/drain. Twenty-one pure parser fixtures pass.
+
+These are interior windows from a repeated-batch diagnostic executable, not
+whole-workload profiles or measurements of the installed tool. Windows may cross
+batch checks and teardown; they are not equal-progress intervals. Sampling
+perturbs execution. Neither sampled runtimes nor sample-count ratios establish
+speed, exclusive cost shares or confidence intervals. No other project build or
+test runs during sampling.
+
+### Observed locations and interpretation
+
+| Process | Main-thread observations | Task-pump self observations | Largest mixed pump leaf row |
+| --- | ---: | ---: | ---: |
+| resume, first | 3,855 | 0 | 0 |
+| group, first | 3,861 | 390 | 317 |
+| W1 pipeline, first | 3,857 | 412 | 310 |
+| W1 pipeline, second | 3,869 | 432 | 332 |
+| group, second | 3,864 | 464 | 351 |
+| resume, second | 3,866 | 0 | 0 |
+
+The linked vm_tasks_pump starts at 0x10002db50 before the process image slide.
+The preparation scan occupies relative offsets [0x260, 0x394); network polling
+is called at +0x2cc, settlement at +0x398 and instruction advancement at +0x3f8.
+The prominent +1020 decimal (+0x3fc) caller frame is the return address after
+vm_execution_advance. Its inclusive samples are not preparation work.
+
+Preparation appears repeatedly at +664 decimal (+0x298), the task-status load
+inside the scan. However, the largest leaf rows combine that address with entry
+addresses and further undisplayed PCs. Their counts cannot all be assigned to
+the scan. A few smaller pipeline rows contain only scan PCs, establishing that
+the scan executes, not its material cost. Task-pump self totals also include
+entry, dispatch and return work. The scan range itself includes cancellation
+and readiness updates, not just inactive predicate checks.
+
+### Disposition and retained evidence
+
+Source review identifies a possible guard for owners with neither finite
+deadlines nor pollable waiting tasks. Maintaining an exact count would add an
+invariant across admission, status and pending-request transitions. A conservative
+count including every WAITING task would be simpler but skip fewer scans.
+Neither is selected. A structural counter would quantify an opportunity already
+visible in this fixture without resolving the merged-PC cost attribution, so
+the permitted extra diagnostic is not used. Independent review supports stopping
+this assessment. Reopen the hypothesis only with representative evidence of a
+material avoidable cost, not as the next automatic micro-optimisation.
+
+All raw profiles, batch outputs, process-state snapshots, logs, source copies,
+objects, disassembly and scripts remain in
+/tmp/panack-scheduler-preparation-profile. The 1,217 frozen input pins pass before
+and after sampling and in independent review. The first full disassembly capture
+exceeded the Node output buffer; its failed report and partial output are retained.
+Streaming extraction completed without relinking or repeating preflight.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| manifest.json | 619f3a64494389a9e818057700f3edccc9f0e7aec92eaece2c3a40a6fdbf302d |
+| results/report.json | 5f4b1f33221472cbeb9ef56a421751154f3847f1d8db38952b8f481bfe90c9ae |
+| results/analysis.json | 2be84cde6271024bd969e8dc3d63af313c7fe72c7d6cf676a8bfb5c501fd9efa |
+| profile-analyse.cjs | afdc15a1e88fce7faa0befb4c2de68f46b51089bfd05f1e5ae014e0902ab1afc |
+| profile-run.cjs | 9907a81603b03444ef37ee15cbb23121c70820c012dff7c0976f3fdff3b73f8b |
+| harness.c | 78acd0fcbe6fc0553b73a285d934e47d83a5215fa3798b4f791774efdf965c11 |
+| diagnostic executable | dad9b76f2c383fbba58e6ce7b05b8991815a6625561ef1a92f83fb047d1b13a3 |
+| saved artifact | 16c9e5d3b0d7bd77b0bfc77f74a0928c85aba3553f4277caf794974f7e9ab708 |
+
+<details>
+<summary>Compact raw attribution and six-process verification records</summary>
+
+The extraction preserves the printed ellipses and distinguishes inclusive node
+counts from self counts. It is pinned as attribution-evidence.json, SHA-256
+8f73386441a43d84d5bbc855b0169e913fcc4261258d45da9e55e9ea6c691d9b.
+
+```json
+{
+  "reportSha256": "5f4b1f33221472cbeb9ef56a421751154f3847f1d8db38952b8f481bfe90c9ae",
+  "analysisSha256": "2be84cde6271024bd969e8dc3d63af313c7fe72c7d6cf676a8bfb5c501fd9efa",
+  "extractorSha256": "beaa2b7c4eac8797e043e2585e67e5e0f261af3fa6ba51122fb97a351d5d2afe",
+  "method": "Exact selected raw call-tree lines plus six retained run gates; no new workload. Full outputs, profiles and1217pins were verified by profile-analyse.cjs. Counts are not cost shares.",
+  "runs": [
+    {
+      "id": "1-resume",
+      "mode": "resume",
+      "sampleSha256": "e0d6e59ee58a5b53fcd28406fbc3561102e6551c9d33ccaf399099d3d07dd018",
+      "gates": {
+        "coverageValid": true,
+        "outputsValid": true,
+        "errors": [],
+        "watchdog": false,
+        "childExit": 0,
+        "samplerExit": 0,
+        "ownedPid": 96678,
+        "parentPid": 96672,
+        "executable": "harness",
+        "beforeState": "R",
+        "afterState": "R",
+        "requestDelayNs": "2011770667",
+        "headerAttachDelayMs": 2052,
+        "mainThreadRoots": 1,
+        "mainRootObservations": "3855",
+        "otherThreadRoots": [],
+        "batchReports": 16,
+        "summary": {
+          "mode": "resume",
+          "requestedBatches": 16,
+          "completedBatches": 16
+        },
+        "outputs": 16,
+        "canonicalOutputSha256": "481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd"
+      },
+      "counts": {
+        "pumpSelf": 0,
+        "scanOnlySelf": 0,
+        "mixedOrCollapsedSelf": 0,
+        "advanceCallsiteDescendants": 0,
+        "namedAdvanceChildren": 0,
+        "settleCallsiteDescendants": 0
+      },
+      "pumpRows": []
+    },
+    {
+      "id": "2-group",
+      "mode": "group",
+      "sampleSha256": "ef83836216ddc1e06cc71b40cca3906ec2982559b8e334e6a3ade4642ee6e62c",
+      "gates": {
+        "coverageValid": true,
+        "outputsValid": true,
+        "errors": [],
+        "watchdog": false,
+        "childExit": 0,
+        "samplerExit": 0,
+        "ownedPid": 96732,
+        "parentPid": 96672,
+        "executable": "harness",
+        "beforeState": "R",
+        "afterState": "R",
+        "requestDelayNs": "2008312583",
+        "headerAttachDelayMs": 2029,
+        "mainThreadRoots": 1,
+        "mainRootObservations": "3861",
+        "otherThreadRoots": [],
+        "batchReports": 16,
+        "summary": {
+          "mode": "group",
+          "requestedBatches": 16,
+          "completedBatches": 16
+        },
+        "outputs": 16,
+        "canonicalOutputSha256": "481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd"
+      },
+      "counts": {
+        "pumpSelf": 390,
+        "scanOnlySelf": 0,
+        "mixedOrCollapsedSelf": 390,
+        "advanceCallsiteDescendants": 2976,
+        "namedAdvanceChildren": 2861,
+        "settleCallsiteDescendants": 80
+      },
+      "pumpRows": [
+        {
+          "line": 29,
+          "count": 2976,
+          "self": 0,
+          "raw": "        + ! : 2976 vm_tasks_pump  (in harness) + 1020  [0x100279f4c]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 339,
+          "count": 317,
+          "self": 317,
+          "raw": "        + ! : 317 vm_tasks_pump  (in harness) + 664,0,...  [0x100279de8,0x100279b50,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 341,
+          "count": 79,
+          "self": 0,
+          "raw": "        + ! : 79 vm_tasks_pump  (in harness) + 924  [0x100279eec]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 348,
+          "count": 73,
+          "self": 73,
+          "raw": "        + ! 73 vm_tasks_pump  (in harness) + 1336,1332,...  [0x10027a088,0x10027a084,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 353,
+          "count": 1,
+          "self": 0,
+          "raw": "        + !   1 vm_tasks_pump  (in harness) + 924  [0x100279eec]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        }
+      ]
+    },
+    {
+      "id": "3-pipeline",
+      "mode": "pipeline",
+      "sampleSha256": "f140f1b3747533f198f49a8461faf89f75bdc8fe7d1efb89385d213db1f6aeca",
+      "gates": {
+        "coverageValid": true,
+        "outputsValid": true,
+        "errors": [],
+        "watchdog": false,
+        "childExit": 0,
+        "samplerExit": 0,
+        "ownedPid": 96818,
+        "parentPid": 96672,
+        "executable": "harness",
+        "beforeState": "R",
+        "afterState": "R",
+        "requestDelayNs": "2008893042",
+        "headerAttachDelayMs": 2040,
+        "mainThreadRoots": 1,
+        "mainRootObservations": "3857",
+        "otherThreadRoots": [],
+        "batchReports": 16,
+        "summary": {
+          "mode": "pipeline",
+          "requestedBatches": 16,
+          "completedBatches": 16
+        },
+        "outputs": 16,
+        "canonicalOutputSha256": "481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd"
+      },
+      "counts": {
+        "pumpSelf": 412,
+        "scanOnlySelf": 2,
+        "mixedOrCollapsedSelf": 410,
+        "advanceCallsiteDescendants": 2883,
+        "namedAdvanceChildren": 2760,
+        "settleCallsiteDescendants": 96
+      },
+      "pumpRows": [
+        {
+          "line": 29,
+          "count": 2883,
+          "self": 0,
+          "raw": "        + ! : 2883 vm_tasks_pump  (in harness) + 1020  [0x1043a5f4c]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 349,
+          "count": 310,
+          "self": 310,
+          "raw": "        + ! : 310 vm_tasks_pump  (in harness) + 664,36,...  [0x1043a5de8,0x1043a5b74,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 350,
+          "count": 95,
+          "self": 0,
+          "raw": "        + ! : 95 vm_tasks_pump  (in harness) + 924  [0x1043a5eec]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 357,
+          "count": 98,
+          "self": 98,
+          "raw": "        + ! 98 vm_tasks_pump  (in harness) + 1336,1332,...  [0x1043a6088,0x1043a6084,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 411,
+          "count": 2,
+          "self": 2,
+          "raw": "        + ! : 2 vm_tasks_pump  (in harness) + 656,664  [0x1043a5de0,0x1043a5de8]",
+          "classification": "entire-visible-PC-set-in-scan"
+        },
+        {
+          "line": 412,
+          "count": 1,
+          "self": 0,
+          "raw": "        + ! : 1 vm_tasks_pump  (in harness) + 924  [0x1043a5eec]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 418,
+          "count": 2,
+          "self": 2,
+          "raw": "        + !   2 vm_tasks_pump  (in harness) + 52,656  [0x1043a5b84,0x1043a5de0]",
+          "classification": "unresolved-collapsed-or-mixed"
+        }
+      ]
+    },
+    {
+      "id": "4-pipeline",
+      "mode": "pipeline",
+      "sampleSha256": "b074717b62e8698c445a89c749ce7b073464a20e5465edce4630cea892a79ab9",
+      "gates": {
+        "coverageValid": true,
+        "outputsValid": true,
+        "errors": [],
+        "watchdog": false,
+        "childExit": 0,
+        "samplerExit": 0,
+        "ownedPid": 96901,
+        "parentPid": 96672,
+        "executable": "harness",
+        "beforeState": "R",
+        "afterState": "R",
+        "requestDelayNs": "2007136042",
+        "headerAttachDelayMs": 2041,
+        "mainThreadRoots": 1,
+        "mainRootObservations": "3869",
+        "otherThreadRoots": [],
+        "batchReports": 16,
+        "summary": {
+          "mode": "pipeline",
+          "requestedBatches": 16,
+          "completedBatches": 16
+        },
+        "outputs": 16,
+        "canonicalOutputSha256": "481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd"
+      },
+      "counts": {
+        "pumpSelf": 432,
+        "scanOnlySelf": 4,
+        "mixedOrCollapsedSelf": 428,
+        "advanceCallsiteDescendants": 2898,
+        "namedAdvanceChildren": 2796,
+        "settleCallsiteDescendants": 107
+      },
+      "pumpRows": [
+        {
+          "line": 29,
+          "count": 2897,
+          "self": 0,
+          "raw": "        + ! : 2897 vm_tasks_pump  (in harness) + 1020  [0x1023b1f4c]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 339,
+          "count": 332,
+          "self": 332,
+          "raw": "        + ! : 332 vm_tasks_pump  (in harness) + 664,84,...  [0x1023b1de8,0x1023b1ba4,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 340,
+          "count": 107,
+          "self": 0,
+          "raw": "        + ! : 107 vm_tasks_pump  (in harness) + 924  [0x1023b1eec]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 347,
+          "count": 96,
+          "self": 96,
+          "raw": "        + ! 96 vm_tasks_pump  (in harness) + 1336,1332,...  [0x1023b2088,0x1023b2084,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 411,
+          "count": 3,
+          "self": 3,
+          "raw": "        + ! : 3 vm_tasks_pump  (in harness) + 664  [0x1023b1de8]",
+          "classification": "entire-visible-PC-set-in-scan"
+        },
+        {
+          "line": 417,
+          "count": 1,
+          "self": 0,
+          "raw": "        + !   1 vm_tasks_pump  (in harness) + 1020  [0x1023b1f4c]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 427,
+          "count": 1,
+          "self": 1,
+          "raw": "        + !   1 vm_tasks_pump  (in harness) + 664  [0x1023b1de8]",
+          "classification": "entire-visible-PC-set-in-scan"
+        }
+      ]
+    },
+    {
+      "id": "5-group",
+      "mode": "group",
+      "sampleSha256": "e9266240876c590af2348bb5a382cb87a4f0857076ed34dadb849fb41ebfd8b7",
+      "gates": {
+        "coverageValid": true,
+        "outputsValid": true,
+        "errors": [],
+        "watchdog": false,
+        "childExit": 0,
+        "samplerExit": 0,
+        "ownedPid": 96968,
+        "parentPid": 96672,
+        "executable": "harness",
+        "beforeState": "R",
+        "afterState": "R",
+        "requestDelayNs": "2007479417",
+        "headerAttachDelayMs": 2038,
+        "mainThreadRoots": 1,
+        "mainRootObservations": "3864",
+        "otherThreadRoots": [],
+        "batchReports": 16,
+        "summary": {
+          "mode": "group",
+          "requestedBatches": 16,
+          "completedBatches": 16
+        },
+        "outputs": 16,
+        "canonicalOutputSha256": "481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd"
+      },
+      "counts": {
+        "pumpSelf": 464,
+        "scanOnlySelf": 0,
+        "mixedOrCollapsedSelf": 464,
+        "advanceCallsiteDescendants": 2897,
+        "namedAdvanceChildren": 2750,
+        "settleCallsiteDescendants": 95
+      },
+      "pumpRows": [
+        {
+          "line": 29,
+          "count": 2897,
+          "self": 0,
+          "raw": "        +   ! 2897 vm_tasks_pump  (in harness) + 1020  [0x102c19f4c]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 346,
+          "count": 351,
+          "self": 351,
+          "raw": "        +   ! 351 vm_tasks_pump  (in harness) + 664,84,...  [0x102c19de8,0x102c19ba4,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        },
+        {
+          "line": 347,
+          "count": 95,
+          "self": 0,
+          "raw": "        +   ! 95 vm_tasks_pump  (in harness) + 924  [0x102c19eec]",
+          "classification": "entire-visible-PC-set-outside-scan"
+        },
+        {
+          "line": 355,
+          "count": 113,
+          "self": 113,
+          "raw": "        +   113 vm_tasks_pump  (in harness) + 1336,1332,...  [0x102c1a088,0x102c1a084,...]",
+          "classification": "unresolved-collapsed-or-mixed"
+        }
+      ]
+    },
+    {
+      "id": "6-resume",
+      "mode": "resume",
+      "sampleSha256": "3a24d97447f696b02a1d66534638c8a38715e6e118d537bc6d3b9170b0149a87",
+      "gates": {
+        "coverageValid": true,
+        "outputsValid": true,
+        "errors": [],
+        "watchdog": false,
+        "childExit": 0,
+        "samplerExit": 0,
+        "ownedPid": 97052,
+        "parentPid": 96672,
+        "executable": "harness",
+        "beforeState": "R",
+        "afterState": "R",
+        "requestDelayNs": "2006768875",
+        "headerAttachDelayMs": 2027,
+        "mainThreadRoots": 1,
+        "mainRootObservations": "3866",
+        "otherThreadRoots": [],
+        "batchReports": 16,
+        "summary": {
+          "mode": "resume",
+          "requestedBatches": 16,
+          "completedBatches": 16
+        },
+        "outputs": 16,
+        "canonicalOutputSha256": "481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd"
+      },
+      "counts": {
+        "pumpSelf": 0,
+        "scanOnlySelf": 0,
+        "mixedOrCollapsedSelf": 0,
+        "advanceCallsiteDescendants": 0,
+        "namedAdvanceChildren": 0,
+        "settleCallsiteDescendants": 0
+      },
+      "pumpRows": []
+    }
+  ]
+}
+```
+
+</details>
+
+Runtime, compiler, bytecode, API and website behaviour remain unchanged. This
+checkpoint uses documentation checks; the prior canonical validation remains
+the correctness evidence for the unchanged runtime. Remaining performance
+trade-offs, representative acceptance and default-v10 promotion stay open.
+
 ## GI#789 READY-root trial, 11 December 2026
 
 This bounded trial compares the retained collection/settlement-guard runtime with

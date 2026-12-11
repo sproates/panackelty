@@ -1652,6 +1652,67 @@ quick-start checks. Normal and supported
 sanitizer native suites pass. The real-network wake uses the reviewed transition
 helper, but no dedicated task/network-count integration fixture is claimed.
 
+#### Final bounded scheduler assessment
+
+After the validated READY-root change at 1faecf6a, profile the remaining scheduler
+preparation before selecting at most one further optimisation batch. This is a
+bounded assessment, not an open-ended search or another broad compiler comparison.
+
+Use unchanged runtime objects and the saved attribution artifact and corpus.
+A diagnostic harness runs sixteen independently checked batches per process,
+reusing the verified Program and input corpus but creating fresh task, group and
+service owners. Check exact output bytes, input immutability and complete drain
+after every batch, with a final sixteen-of-sixteen summary. Run exactly six
+sampled processes: resume, group, W1 pipeline, then the reverse order. Keep task
+and queue limits, instruction quantum and workload unchanged.
+
+For each owned numeric child PID, wait two seconds, then sample for five seconds
+at one-millisecond intervals. Verify executable identity and a live, non-zombie
+child immediately before and after sampling. Reject a sampler request outside
+two to three seconds after launch, or a reported attachment outside 1.5 to four
+seconds; these bounds detect late attachment rather than establish equal progress.
+Require exactly one identifiable main-thread root with at least 1,000 aggregated
+sampling observations, successful
+exit and every batch oracle. Do not sum descendant rows or other threads into
+that count. Retain all attempts and sampling output, including failed gates;
+do not substitute or repeat runs. Record
+actual attach and window times as coverage metadata. Sampled timings are not
+performance measurements, and these interior windows are not whole-workload
+profiles. Run profiles serially without concurrent project builds or tests.
+
+Review repeated stack and leaf locations across both runs. Inclusive
+vm_tasks_pump samples alone cannot distinguish preparation from instruction
+execution. Inspect sampled addresses and assembly where needed. If attribution
+remains inseparable, permit one separately reviewed, fixed-counter diagnostic
+with exact output parity, then stop if the result remains inconclusive.
+
+A source audit identifies one possible guard: skip the deadline/network scan
+only when no task can satisfy either scan predicate. Always deliver queued
+completions first. Any count must cover descendants, successful admission, all
+status transitions and pending-request changes, including release and rollback.
+Finite deadlines remain active before expiry; pollable network waiters prevent
+skipping even when time is unchanged. This candidate is unselected and unmeasured.
+Its bookkeeping and a real same-time network-wake regression require particular
+review if profiling supports a trial.
+
+Select at most one candidate only when repeatable evidence identifies avoidable
+work and source review establishes cancellation, deadline, readiness and fairness
+invariants. Freeze one before/after series before that trial. Reject and close
+the assessment if the benefit or adverse controls are unconvincing; do not tune
+quantum, defer polling, enlarge limits or try a list of alternatives. A retained
+product change still requires focused checks, independent review and canonical
+full validation. Broader performance acceptance remains the owner's decision.
+
+The [completed six-profile assessment](../../../tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026)
+passes every coverage gate and all 96 batch oracles. It distinguishes task-pump
+self work from instruction-execution ancestry, but the profiler merges scan
+addresses with entry addresses in the dominant leaf rows. A material removable
+scan cost remains unresolved. Independent review supports stopping without a
+runtime change or another counter diagnostic: counting opportunities in this
+fixture would not resolve their time contribution. Keep the guard as an
+unselected hypothesis for future representative evidence. This closes the
+bounded investigation, not performance acceptance or the concurrency programme.
+
 #### Post-guard attribution and copy-boundary audit
 
 The validated guards in 62b5d5a9 justify one fresh, bounded attribution check

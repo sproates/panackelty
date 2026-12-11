@@ -394,6 +394,17 @@ an invariant audit that preserves cancellation, failure and authority boundaries
 No runtime fix, additive cost allocation or transport attribution is claimed.
 The earlier 16-cell series stays intact and is not pooled with these controls.
 
+The [final bounded scheduler assessment](tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026)
+passes six profiles and all 96 checked batches on the unchanged runtime.
+Instruction-execution ancestry is separated from task-pump self work, but merged
+addresses prevent attributing a substantial cost to the removable preparation
+scan. Independent review supports stopping this search without another state
+counter or runtime trial. The scan guard remains an unselected hypothesis;
+remaining overhead is neither dismissed nor accepted. The delivery maintainer's
+next step is to present the retained gains and unresolved performance trade-offs
+for owner disposition, alongside the remaining concurrency acceptance gates.
+No broad compiler rerun or default-v10 promotion follows from this assessment.
+
 The [READY-root trial](tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
 replaces only the worker group's preliminary registered-root scan with an exact
 count. Normal and supported sanitizer native checks pass, as do all 48 fixed

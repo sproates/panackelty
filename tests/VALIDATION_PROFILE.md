@@ -6,6 +6,73 @@
 
 # Validation profiling baseline
 
+## GI#789 typed application completion fixture, 11 December 2026
+
+This test-only checkpoint composes the existing native-owned typed service with
+a saved-v10 source handler. Eighteen fresh owner instances cover exact output,
+full data queues, a full completion ring with same-generation delivery retry,
+owner and source acknowledgement correlation, duplicate control inputs,
+cancellation before and after commitment, lost acknowledgement, unknown sink
+outcome, negative acknowledgement, finalisation failure and shared deadline
+gates. The controlled sink records exact bytes independently of the owner ledger.
+An explicit fake-host barrier prevents destruction before quiescence, including
+after an in-flight effect completes late. This does not prove real durability,
+backend cancellation, crash recovery, throughput or multicore execution.
+
+The fixed limits remain one message, buffered slot and receiver plus 4,096
+snapshot bytes per queue, with 64 nodes and 512 traversal-work units. The native
+owner reserves twelve operation records, six lease records and a 96-event trace
+before admission. Outcomes are matched by participant, queue, direction and
+operation generation; their expected committed/received/cancelled dispositions
+and exactly-once releases are checked. Successful completion requires all four
+participants to terminate normally and both identified positive Acks to be
+observed before finalisation.
+
+The source normaliser is explicitly ASCII-only. The original UTF-8 wrapper
+failed with unsupported typed native call host_decode_utf8; no compiler bridge
+or limit increase was added to make it compile. Fixed bodies ` A\r\n` and
+`B\t C\n` produce independent literal oracles `a\n` and `b c\n`. The runner removes
+the staged source, checks the v10 header and verified artifact, uses an unrelated
+execution directory with absent fallback roots and requires exact native stdout,
+empty stderr and unchanged bytecode.
+
+Development failures identified two fixture ownership mistakes, retained in
+/tmp/panack-application-protocol-2 and -3. Cancelled queued completions need a
+zero-instruction pump to release their snapshots. Separately, Error(ack.message)
+legitimately retains the negative-Ack snapshot after its lease is released. The
+final oracle derives that exact charge from an independent snapshot of the same
+record, requires empty queue slots everywhere and zero charged bytes elsewhere,
+and checks the Error/message after service destruction. Group destruction then
+releases the result. The service API cannot expose that budget afterward, so no
+directly observed final zero-byte transition is claimed. The independent snapshot
+preflight does observe its own charge return to zero.
+
+Independent review is clear after correcting helper-completion, wait-label,
+operation/disposition, deadline and quiescence assertions. The registered normal
+target passes in 18.8 seconds. Supported ASan/UBSan VM validation passes in 228.5
+seconds, including 178 native cases and the new artifact fixture. Leak detection
+is disabled on this host; this is not a leak-sanitizer result. An isolated source
+mutation removing only Ack run-ID validation fails with SIGABRT at the assertion
+that forbids Response2 progress without a validated acknowledgement. The actual
+fixture source and runtime remain unchanged.
+
+Evidence is retained in /tmp/panack-worker-application-validation, including
+normal.json, sanitizer.json and wrong-run-mutation/report.json. The final C
+fixture SHA-256 is e8e1930c68c7d9579ebf8804631dca4f1552b3b86633b2c0eb842673534fb47f;
+source SHA-256 is 5a110b7bce26b9a4669495505ab229e39cfbd59f6d4041208c07b602ea49a3a6.
+The reports pin all five test/build inputs before and after execution. Canonical
+make check passes in 1170.5 seconds with all five pins unchanged. Its phases are
+unit 745s, bootstrap 120s, functional 305s, release-smoke 12s and quick-start 1s;
+unit/bootstrap overlap, so these are not additive. full-check.json records the
+command, timestamps, status and input pins; full-check.log has SHA-256
+f7a39b0f5771ed04e50e2124c6f130d2162cb441afc122ed4d1d872ac78b5d24.
+Historical timing-budget warnings remain. No compiler, runtime, seed or
+bytecode-version changes are part of this checkpoint, and correctness success
+does not accept the programme's remaining performance costs. Specification,
+architecture and bootstrap documentation remain accurate because those product
+contracts did not change. No website update is needed for this unreleased test
+and evidence checkpoint.
+
 ## GI#789 State-poll readiness regression, 11 December 2026
 
 This test-only checkpoint covers the supported task-owner polling transition

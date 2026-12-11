@@ -13,6 +13,13 @@ consolidates retained performance evidence, unresolved costs and remaining gates
 
 ## Current development execution checkpoint
 
+The [application-completion fixture](worker-application-completion-acceptance.md)
+now composes saved-v10 typed Response/Output/Ack transport with controlled sink
+commitment, finalisation and shutdown. Eighteen schedules check pressure,
+cancellation, identity, shared deadlines and ownership. This adds bounded
+correctness evidence; real backend guarantees, representative composite
+performance and default-v10 promotion remain open.
+
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
 queue's exact payload type through generic `send` and `receive` wrappers. The

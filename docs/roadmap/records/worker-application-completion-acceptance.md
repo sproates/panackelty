@@ -1,16 +1,31 @@
-# Proposed worker application completion acceptance case
+# Worker application completion acceptance fixture
 
-Design checkpoint, 11 December 2026, supporting
-[GI#789](https://github.com/sproates/panackelty/issues/789). No implementation or
-performance acceptance is claimed by this document.
+Development checkpoint, 11 December 2026, supporting
+[GI#789](https://github.com/sproates/panackelty/issues/789). This bounded fixture
+checks application completion using the existing native-owned service. It does
+not establish production-backend or performance acceptance.
 
-This is a recommended bounded fixture design, not an agreed production guarantee. It extends the existing native-owner/source-handler boundary without a public worker constructor, source networking authority, multicore execution or new language syntax. The established contracts distinguish queue commitment from sink acknowledgement and leave sink finalisation, composed progress and real-host quiescence as later acceptance gates.
+The fixture is implemented on the coordinated development branch. Registered
+normal and supported ASan/UBSan VM checks pass, as does canonical make check
+(1170.5 seconds). The saved-v10 preflight checks helper waits, schema identities and
+fixed snapshot limits before exercising the protocol cases. See the
+[validation record](../../../tests/VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026).
+
+It extends the existing native-owner/source-handler tests without a public worker constructor, source networking authority, multicore execution or new language syntax. Queue commitment, sink acknowledgement and controlled finalisation have separate oracles. Real sink durability and host quiescence remain open acceptance gates.
 
 ## Concrete typed case
 
-Use a saved v10 artifact running after its fixture source has been removed. One persistent source handler processes two fixed item IDs using the existing byte normalisation transform. It receives typed Response records, emits typed Output records, then awaits typed Ack records through `stdlib/internal/worker/typed.panack`. The native owner supplies explicit invocation-bound endpoints. Typed source Result completions and endpoint minting are implemented; historical byte-only comments in `worker_service.h` are not the capability inventory.
+The runner compiles a saved v10 artifact, removes its staged fixture source and executes from an unrelated working directory with absent source/stdlib fallback roots. One persistent source handler processes two fixed item IDs using the prior byte normalisation loop on explicitly ASCII-only inputs. It receives typed Response records, emits typed Output records, then awaits typed Ack records through `stdlib/internal/worker/typed.panack`. The native owner supplies explicit invocation-bound endpoints. Typed source Result completions and endpoint minting are implemented; historical byte-only comments in `worker_service.h` are not the capability inventory.
 
-Proposed fixture records use ordinary existing record fields:
+Preflight found that the current typed writer rejects host_decode_utf8 through the
+checked UTF-8 wrapper. The reviewed fixture adjustment removes only that wrapper's
+decode/re-encode prepass and checks the frozen input bodies are ASCII before
+execution. The byte loop and exact output oracle are preserved for this domain.
+This fixture does not cover UTF-8 validation or add typed native-call support;
+the existing UTF-8 tests remain separate. The failed preflight is retained as
+evidence rather than described as successful compilation.
+
+Fixture records use ordinary existing record fields:
 
 | Record | Fields and meaning |
 | --- | --- |
@@ -28,11 +43,11 @@ only at batch publication needs a different ordering contract before adoption.
 
 Before any effectful admission, reserve the two-entry item ledger, correlation state, and independent control/outcome capacity. Each ledger entry records admission, expected content, transport dispositions, known sink outcome and acknowledgement observation. Setup or admission at full capacity rejects without starting an effect; no capacity increase, unbounded waiter or retry allocation rescues pressure.
 
-## Proposed pressure schedule
+## Pressure schedule
 
 Two IDs are sufficient only with deliberate gates. Freeze queue, bridge, receive-lease and control capacities before execution, using one buffered data item per queue and a one-entry task completion ring where supported. The native response producer commits the second response while the handler waits for acknowledgement of the first; the response data path therefore remains full while control must progress. Hold the first output receive lease across the sink gate, then release it independently of acknowledgement observation.
 
-A separate pressure subcase fills the applicable completion ring with a valid outstanding completion before making an Ack delivery ready. The owner must retain that same acknowledgement and retry completion delivery after space is drained, without resubmitting the item or duplicating a sink effect. The concrete harness must demonstrate the ring is actually full and the Ack remains pending; do not treat a normal source await as proof of pressure. Use the existing completion API and a dedicated bounded control participant if needed; its exact schedule/capacity ledger requires review before implementation freeze.
+A separate pressure subcase fills the applicable completion ring with a valid outstanding completion before making an Ack delivery ready. The owner must retain that same acknowledgement and retry completion delivery after space is drained, without resubmitting the item or duplicating a sink effect. The concrete harness must demonstrate the ring is actually full and the Ack remains pending; do not treat a normal source await as proof of pressure. The implementation uses the existing completion API and a dedicated bounded control participant, following the reviewed fixed capacity ledger and schedule below.
 
 Poll request admission, host-response readiness, output/sink progress and control independently, with bounded fair turns. Drain owner outcomes and leases while handlers remain live or suspended. No path may require the handler to finish, a data queue to become empty, or a source consumer to drain native owner records before the owner can make control progress.
 
@@ -51,11 +66,23 @@ Poll request admission, host-response readiness, output/sink progress and contro
 
 The controlled sink and host adapter provide explicit deterministic commit/failure/quiescence gates. They do not establish filesystem durability, process-crash recovery, socket ownership in VMTasks or actual host cancellation guarantees.
 
+Queue teardown and snapshot allocation lifetime are separate. In the negative-Ack
+case, returning Error(ack.message) retains a member of the typed Ack snapshot in
+the completed handler's result. Require zero message, buffered and receiver slots
+in every case, but permit precisely that snapshot's charge until the result is
+released. Derive the expected charge from a separate preflight of the same
+negative Ack, verify the error and its snapshot attachment after service
+destruction, then destroy the groups normally. Other cases require zero charged
+bytes before service destruction. The service API does not expose the retained
+budget after destruction, so this fixture cannot directly measure the final
+zero-byte transition. Existing snapshot lifetime tests cover reservation release;
+the new case checks the escaped result and ordinary group cleanup under sanitizers.
+
 ## Cancellation, acknowledgements and failure policy
 
 Keep the existing rule: cancellation before transport commitment can remove uncommitted work; cancellation after commitment does not undo its effects. Already committed transfers retain their owner outcomes even if the source never observes success. Retry only completion delivery for the same operation generation when an event ring is full, never the underlying transfer.
 
-For this fixture, recommend no automatic item replay after commitment. Distinguish:
+The fixture never automatically replays an item after commitment. It distinguishes:
 
 - **Known committed, Ack unobserved:** the owner has positive sink evidence, but the caller did not observe it. Preserve both facts and fail successful-run completion; do not call the item unprocessed or resend it.
 - **Unknown sink outcome:** the adapter cannot establish whether an effect committed. Preserve uncertainty; neither success nor rollback may be inferred.
@@ -63,7 +90,7 @@ For this fixture, recommend no automatic item replay after commitment. Distingui
 
 Reject wrong-run, wrong-item, wrong-content and stale acknowledgements before they change ledger state or resume an unrelated invocation. A duplicate acknowledgement must not add a second disposition, release a lease twice, or repeat a sink effect; record it as a rejected control input. Test both duplicates before and after the valid Ack has been observed. Application correlation never substitutes for runtime endpoint authority or operation generation validation.
 
-Proposed first-fixture finalisation policy: successful finalisation is permitted only when every admitted item is known committed and has an observed positive Ack. A negative Ack, rejection, failed effect or unknown outcome fails the run and follows an explicit abort/cleanup path. Lost acknowledgement also prevents successful completion. Abort does not roll back already committed effects. Finalisation failure itself fails the run and still requires cleanup.
+Successful finalisation is permitted only when every admitted item is known committed and has an observed positive Ack. A negative Ack, rejection, failed effect or unknown outcome fails the run and follows an explicit abort/cleanup path. Lost acknowledgement also prevents successful completion. Abort does not roll back already committed effects. Finalisation failure itself fails the run and still requires cleanup.
 
 ## Shared deadline and shutdown
 
@@ -71,11 +98,20 @@ Use one shared absolute work deadline across admission, host response, handling,
 
 Do not introduce a second cleanup deadline in this first fixture. After work failure the owner remains live until the controlled adapter explicitly reports quiescence, then all outstanding runtime records and leases are drained before destruction. Demonstrate that destruction is withheld while the barrier is closed, including after a late in-flight completion. This is a fake barrier oracle, not real-host quiescence acceptance or a production policy for an indefinitely stuck backend.
 
-## Acceptance and smallest next batch
+## Coverage and remaining acceptance
 
-Cover normal exact output; data pressure with continuing control progress; full event-ring retry; cancellation before and after output commitment; known sink commit with lost Ack; unknown sink outcome; sink rejection/failure; wrong/stale/duplicate acknowledgements; finalisation failure; deadline expiry with an in-flight operation; and late completion before explicit quiescence. Assert per-ID dispositions, no duplicate effect or implicit replay, no premature success Ack/finalisation, exactly one transport release/disposition, no post-quiescence callback, and zero remaining owner usage before successful destruction. Use deterministic gates and virtual deadlines, not sleeps or performance thresholds.
+Coverage includes normal exact output; data pressure with continuing control progress; full event-ring retry; cancellation before and after output commitment; known sink commit with lost Ack; unknown sink outcome; sink rejection; wrong/stale/duplicate acknowledgements; finalisation failure; deadline expiry with an in-flight operation; and late completion before explicit quiescence. Assertions check per-ID dispositions, no duplicate effect or implicit replay, no premature success Ack/finalisation, exactly one transport release/disposition, no post-quiescence callback and drained owner records before successful destruction. The retained-error snapshot exception is accounted for separately. Tests use deterministic gates and virtual deadlines, not sleeps or performance thresholds.
 
-The smallest next implementation batch is one typed saved-artifact handler and a native application-owner correctness fixture with the bounded ledger and controlled host/sink gates. Existing queue/source/snapshot tests remain independent. Normal and sanitizer execution should cover the fixture. The proposed capacity ledger and forced-pressure schedule below have source-level review; actual typed-helper compatibility and snapshot charges still require preflight before running the protocol cases. No reusable application framework or production API is selected here.
+The implementation consists of the [saved-artifact handler](../../../tests/fixtures/workers/application_completion.panack), [native application-owner fixture](../../../tests/unit/vm/worker_application.c) and [source-free runner](../../../tests/worker_application.cjs). Run it with `make worker-application-check`; it is also registered in `typed-execution-check` and the sanitizer VM shard. Existing queue/source/snapshot tests remain independent. No reusable application framework or production API is selected here.
+
+Eighteen fresh owner instances cover five success/finalisation schedules, four
+owner/source identity-rejection schedules, three otherwise-eligible deadline
+gates and six failure schedules. Every instance checks bounded operation
+identities and generations, exactly-once dispositions and lease release, explicit
+quiescence before destruction and exact sink bytes where a write occurs. The
+full-ring case proves delivery retry for the same operation while the response
+queue stays full. The negative-Ack case preserves the retained-result lifetime
+described above rather than asserting that lease release frees every alias.
 
 Production choices remain open: real sink durability/publication/crash recovery, compact content identity and durable deduplication, ledger persistence after cancellation, eventual retry/reconciliation policy, and recovery from a host that never quiesces. Existing primitives provide transport, checked typed payloads, invocation grants, revocation, generations, bounded outcomes, leases, close/drain/abort and task cancellation; those do not settle these application policies.
 
@@ -87,12 +123,12 @@ References: [source capability contract](source-worker-capability-contract.md),
 (typed_async_completions). Implementation/tests take precedence over historical
 capability comments.
 
-## Proposed capacity ledger and forced schedule
+## Fixed capacity ledger and schedule
 
-Design only; no implementation, compilation or execution performed. Source references
-are relative to the core checkout. This makes the proposal in
-the pressure schedule above concrete;
-it is a proposed next-batch schedule, not a validated fixture.
+The following reviewed schedule defines the fixture's fixed topology and
+capacity bounds. Source references are relative to the core checkout. The
+implementation retains these bounds; preflight failure is not repaired by
+increasing capacity.
 
 ### Participants and fixed capacities
 
@@ -112,7 +148,7 @@ configured typed service/endpoint binding in `tests/unit/vm/worker_source.c:481â
 | Output queue O | Same limits; its single message slot includes the held receive lease |
 | Ack queue A | Same limits; independent of R/O so a full data path cannot consume control storage |
 | Typed snapshot limits | Per queue `max_nodes=64,max_work=512`; fixed tiny record/byte fixtures must fit these declared ceilings; admission failure is failure, never a reason to increase limits mid-run |
-| Native control state | One outstanding operation ID per P/S/C, one H Ack operation ID, one held Output lease, one held Ack payload/correlation, two fixed sink ledger entries and bounded per-operation outcome counters |
+| Native control state | One outstanding operation ID per P/S/C, one H Ack operation ID, one held Output lease, one held Ack payload/correlation, two fixed sink ledger entries; twelve operation records, six lease records and a 96-entry event trace reserved before admission |
 
 Only H has a service invocation: R RECEIVE, O SEND, A RECEIVE. Mint its three
 schema-matching endpoints before start and bind once. C/P/S have **no invocation**
@@ -133,7 +169,7 @@ Include the simple helpers in the verified artifact (two P waits; four S waits:
 receive O1, send A1, receive O2, send A2). They do not acquire network authority.
 This reuses the internal native fixture protocol; it is not a new source task API.
 
-C is simpler: one real `print("control-ready")`, then return. The native owner
+C is simpler: one real `print("control")`, then return. The native owner
 captures and checks this exact control output, but deliberately withholds its
 successful print completion until the pressure gate. Unlike P/S, C is never routed
 through a service queue. Completing C acknowledges that captured print, not a
@@ -175,7 +211,9 @@ Drain a finished bridge outcome before reusing that participant's next wait.
    entries, two observed matching Acks and exact two sink outputs. Only then invoke
    the separately controlled finalisation step. Drain every terminal service/group
    outcome; release each receive lease once. Stop/end, abort and drain any remaining
-   buffered data on failure; assert zero usage and successful service destruction.
+   buffered data on failure; assert empty owner records and successful service
+   destruction, with only the separately checked negative-Ack result charge
+   permitted to outlive the service.
 
 ### Actual one-event-ring saturation, without a fake completion
 
@@ -216,7 +254,7 @@ queue capacity rejection and an uncommitted Ack. The immutable Ack contents and
 operation generation must survive; pointer identity of the bridge-private Result
 is not exposed and must not be asserted through an invented accessor.
 
-### Boundaries and review questions before implementation
+### Boundaries retained by the implementation
 
 - One handler alone cannot fill its own ring with another valid outstanding
   operation while waiting for Ack: C is necessary for this schedule. Putting C in
@@ -226,13 +264,14 @@ is not exposed and must not be asserted through an invented accessor.
   ring. Schedule assertions must account for publication occurring inside send or
   next, not assume source_poll is the sole publication point.
 - Fixed driver waits are an existing native fixture mechanism, not realistic
-  external I/O. The next batch must verify the saved helper functions' typed print
-  signatures and exact operation kinds before routing; no forged host completion
-  or source grant is permitted to rescue a mismatch.
+  external I/O. Preflight checks the saved helper functions' typed print
+  signatures and operation kinds; the controller checks exact request labels
+  and ordering before routing. No forged operation ID or source grant rescues a
+  mismatch.
 - Unknown sink outcome, lost/wrong/stale/duplicate Ack, cancellation and deadline
   subcases must reuse this ledger with explicit gate transitions; do not infer
   quiescence from a timeout or cancellation. The native fake host must expose a
   deterministic final barrier before destruction. No sleeps or new cleanup deadline.
-- This plan fixes topology and pressure assertions. Fixture serialization sizes and
-  all failure subcase sequences still need implementation review; this source-only
-  review does not claim the proposed record bodies have executed within the ceilings.
+- Snapshot preflight checks every frozen record against the declared ceilings and
+  releases its charge back to zero. Failure subcases retain exact transport
+  dispositions and distinguish controlled sink results from application success.

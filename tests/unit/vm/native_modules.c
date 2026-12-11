@@ -46,6 +46,7 @@ void worker_execution_contracts(void);
 void task_artifact(const char *path);
 void worker_dispatch_artifact(const char *path);
 void worker_source_artifact(const char *path);
+void worker_application_contracts(const char *path);
 void resumable_artifact(const char *path, size_t budget);
 
 /* Persist an opt-in checkpoint so timeout reporting survives child termination. */
@@ -1729,6 +1730,10 @@ int main(int argc, char **argv)
         schema_contracts();
         schema_variant_contracts();
         if (argc == 2) { puts("native schema contracts: ok"); return 0; }
+    }
+    if (argc == 3 && !strcmp(argv[1], "worker-application")) {
+        worker_application_contracts(argv[2]);
+        return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "worker-source")) {
         worker_source_artifact(argv[2]);

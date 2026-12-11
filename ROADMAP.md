@@ -405,9 +405,13 @@ consolidated [decision record](docs/NEXT_RELEASE_STATUS.md#current-concurrency-d
 now presents retained gains, unresolved costs and remaining acceptance gates.
 The supported State-poll regression covers same-time READY-count transitions;
 the earlier real-network test label was too broad because the task owner exposes
-no network grant. The recommended continuation is application completion/drain
-semantics and a representative composed native-owned
-service case. Public owner construction and multicore execution remain explicit
+no network grant. The [application-completion fixture](docs/roadmap/records/worker-application-completion-acceptance.md)
+now implements eighteen bounded saved-v10 schedules with typed Response/Output/Ack
+records, real completion-ring pressure, cancellation, unknown outcomes, shared
+deadlines and explicit fake-host quiescence. Independent review, focused normal
+and sanitizer checks, a mutation control and canonical make check (1170.5 seconds)
+pass. Real sink/backend acceptance and representative composite performance
+remain open. Public owner construction and multicore execution remain explicit
 scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 

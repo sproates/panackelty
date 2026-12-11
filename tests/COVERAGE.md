@@ -1,5 +1,21 @@
 # Specification coverage
 
+The [application-completion fixture](../docs/roadmap/records/worker-application-completion-acceptance.md)
+adds eighteen saved-v10 schedules composing typed Response, Output and Ack
+records with the native owner. It checks exact ASCII normalisation, full data
+and completion-ring pressure, same-generation delivery retry, per-operation
+transport dispositions, lease release, rejected/duplicate acknowledgements,
+known and unknown sink outcomes, cancellation, finalisation failure and shared
+deadline expiry. Explicit fake-host barriers prevent cleanup from treating a
+late completion as proof of quiescence. A negative Ack deliberately retains its
+snapshot through Error(ack.message); its charge is checked separately and the
+error remains valid after service destruction. Registered normal and supported
+ASan/UBSan VM checks pass, as does canonical make check in 1170.5 seconds. The
+[validation record](VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
+also retains the source mutation that fails the premature-progress assertion. This is bounded
+correctness coverage, not UTF-8, real durability, backend quiescence, throughput
+or multicore acceptance.
+
 The task-owner polling regression uses a supported State reservation wait to
 exercise the same-time, zero-budget READY transition. It checks repeated polls,
 return to WAITING while the reservation is held, exact completion after release,

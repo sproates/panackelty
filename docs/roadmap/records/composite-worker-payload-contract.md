@@ -8,6 +8,14 @@ transport boundary for review. The existing byte operations remain available;
 the development checkpoint below adds an internal typed adapter, without a public
 generic queue API or release allocation.
 
+The [11 December application-completion fixture](worker-application-completion-acceptance.md)
+adds composed saved-v10 Response/Output/Ack coverage under fixed data and control
+capacities. It distinguishes sink commitment, acknowledgement observation,
+finalisation and explicit fake-host quiescence, including an escaped negative-Ack
+error snapshot. Real backend guarantees and representative performance remain
+open; the [current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+owns the programme's remaining gates.
+
 ## Native development checkpoint, 9 December 2026
 
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
@@ -285,8 +293,9 @@ existing budget; nominal header quotas and snapshot quotas overlap conservativel
 The snapshot primitive does not reserve queue slots itself. Native fixed-schema
 queues now check a free message slot before copying and publish without further
 allocation. Native endpoint binding and typed async completion are implemented.
-Broader typed eligibility, sink acknowledgement and final acceptance remain
-outstanding.
+Broader typed eligibility reconciliation, real sink/backend guarantees and final
+acceptance remain outstanding. Controlled acknowledgement/finalisation coverage
+is now provided by the application fixture linked above.
 
 Native tests cover the full data-kind whitelist, exact charges, aliases, malformed
 layouts, mixed-schema aliases, copy-phase work exhaustion and 56 allocation-failure
@@ -584,8 +593,10 @@ Acceptance must cover:
   Measure snapshot cost and retained allocation charges for representative nested
   contexts, repeated aliases, many small fields and large response bytes.
 
-Sink acknowledgement/finalisation, crawler follow/admission policy, composed
-request/response/output progress and real host cancellation remain later gates.
+Real sink durability/publication, crawler follow/admission policy and real host
+cancellation remain later gates. The bounded application fixture covers
+controlled acknowledgement/finalisation and composed request/response/output
+progress; it does not substitute for those backend contracts.
 No website publication or release allocation follows from this internal proposal.
 
 ## Historical proposal evidence, 6 December 2026

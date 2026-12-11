@@ -47,10 +47,10 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Gate | Current state | Required next outcome |
 | --- | --- | --- |
 | Existing runtime correctness | The new supported State-poll regression checks same-time readiness, completion and cancellation. Normal/sanitizer suites, mutation sensitivity and canonical make check (1153.8s) pass; see its [validation record](../tests/VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026). | Real task networking is unavailable through the current owner API, not an omitted supported integration test. Any future network grant requires its own contract and acceptance. Future changes retain applicable focused and canonical validation. |
-| Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Use the existing native-owner/source-handler boundary for the next composed acceptance case. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
+| Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Keep subsequent composed acceptance within this existing boundary unless a separate scope decision changes it. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
 | Typed eligibility and lifetime | Composite transport, retained aliases and generic received-handler admission have implementation and regression evidence. | Reconcile the contract's whitelist, rejection and lifetime cases against the final composed fixture. General acceptance is not established by isolated successes. |
-| Application completion | Transport commitment, notification and lease release are tested. | Define awaited durable sink acknowledgement/finalisation, shared drain deadlines, independent request/response/output progress and real host cancellation/quiescence. Queue delivery alone does not prove durable output. |
-| Representative worker acceptance | A fixed cooperative byte pipeline is measured; typed/composite correctness is exercised separately. | Exercise useful source-free v10 composite work with backpressure, failure, cancellation and exact output/drain oracles. Measure throughput, memory, per-record latency and admission/copy costs once this composed path exists. Keep copying attribution unresolved until a matched control supports it. |
+| Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) composes typed Response/Output/Ack transport with sink acknowledgement, finalisation, independent control progress, a shared deadline and explicit fake-host quiescence. Eighteen schedules check success, pressure and failure. Independent review, normal/sanitizer checks, mutation sensitivity and canonical make check (1170.5s) pass. | Establish real sink durability/publication and host cancellation/quiescence against a selected backend. Controlled gates do not prove those production guarantees. |
+| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Reconcile typed eligibility/lifetime coverage and measure useful composite work, memory, per-record latency and admission/copy costs. Keep copying attribution unresolved until a matched control supports it. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
 | Writer/seed and integration | v10 execution is opt-in; the development branch is not a released feature. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
@@ -58,14 +58,14 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 
 Retain the reviewed improvements and keep default v9. The polling/count gap is
 covered through supported State waits; the earlier real-network label was too
-broad because task-owner sessions cannot grant networking. Next define application
-completion and drain semantics for a composed native-owned service. The reviewed
-[bounded fixture proposal](roadmap/records/worker-application-completion-acceptance.md)
-records typed response/output/acknowledgement records, reserved control capacity,
-unknown outcomes and explicit shutdown barriers. The proposed capacities and
-forced-pressure schedule have source-level review; typed-helper compatibility and
-actual snapshot charges still require implementation preflight. Use that contract to reconcile typed/lifetime
-coverage and assess useful composite work and latency. A public owner API and
+broad because task-owner sessions cannot grant networking. The
+[bounded application-completion fixture](roadmap/records/worker-application-completion-acceptance.md)
+now implements typed response/output/acknowledgement records, reserved control
+capacity, unknown outcomes and explicit shutdown barriers. Saved-v10 helper and
+snapshot preflights pass under the fixed limits. The [validation record](../tests/VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
+records passing focused normal/sanitizer, mutation and canonical checks. Next reconcile typed/lifetime coverage against this composed case
+and select representative composite work and backend acceptance contracts before
+measuring throughput and latency. A public owner API and
 multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
 

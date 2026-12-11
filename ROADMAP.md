@@ -419,7 +419,11 @@ capacity and pure/serial preflight now passes normal
 and supported sanitizer checks, with exact independent results and retained
 snapshot accounting. Its original 4096-work capacity failure is preserved; the
 reviewed assessment cap is 16384 without changing runtime defaults. Fixed
-cooperative W1/W2/W4 execution and cancellation preflight precede measurement.
+cooperative W1/W2/W4 execution and held-lease cancellation now pass normal and
+supported sanitizer checks with exact output and ownership accounting. The original
+four-wait-record resource rejection is preserved; eight reviewed assessment slots
+pass without changing runtime defaults. The next step freezes measurement inputs
+and observation rules before collecting performance results.
 Real sink/backend acceptance and
 representative composite performance remain open. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.

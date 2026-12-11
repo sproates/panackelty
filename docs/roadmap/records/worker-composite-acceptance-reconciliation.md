@@ -64,7 +64,7 @@ queue round-trip of matching-name text would strengthen composition coverage;
 it is not permission to prohibit existing v9 calls or a prerequisite for the
 next bounded workload preflight.
 
-## Selected next preflight: typed order processing
+## Typed order processing preflight
 
 Use a useful nested-data computation, separate from the earlier byte normaliser.
 First establish untimed source-free compilation, exact results, ownership and
@@ -99,7 +99,7 @@ alone is insufficient.
 | Tasks | Persistent producer, W handlers with exact 256/W quotas, persistent consumer |
 | Queues | Typed Order and Summary; sixteen message slots, one buffered slot each; four input receivers and one output receiver |
 | Snapshot limits | 8 MiB per queue, 256 nodes and 16384 work units per snapshot; revised after the original 4096-work rejection below |
-| Groups/service | Eight events per group, four waits per group, 1024-instruction pumps in fixed producer/handler/consumer order |
+| Groups/service | Eight events and eight wait records per group, 1024-instruction pumps in fixed producer/handler/consumer order |
 | Success | 256 sends and receives per queue, 1024 outcomes, exactly-once operations/releases, W+2 expected normal task outcomes and exact output |
 
 The initial single-Order probe used the original 4096-work bound before
@@ -121,10 +121,25 @@ Two excess-discount controls return the expected Error. Retaining 256 copied
 results charges 723196 bytes, with 2776–2874 bytes per result, and returns to zero
 after release. Normal and supported ASan/UBSan runs pass; independent code review
 is clear. See the [preflight evidence](../../../tests/VALIDATION_PROFILE.md#gi789-typed-order-capacity-preflight-11-december-2026).
-This completes capacity and pure/serial correctness preflight only. The source
-worker helpers compile but have not yet run through the cooperative owner.
-Next implement fixed W1/W2/W4 execution, operation/lease reconciliation and the
-cancellation control before considering measurements.
+That first stage established capacity and pure/serial correctness. The subsequent
+[cooperative preflight](../../../tests/VALIDATION_PROFILE.md#gi789-typed-cooperative-order-preflight-11-december-2026)
+now passes W1/W2/W4 with exact oracle output, 1024 unique operation outcomes and
+512 exact-once lease releases per mode. The two-worker held-output-lease
+cancellation control reconciles all ten operations and five leases, with zero
+queue charges before destruction. Normal and supported ASan/UBSan runs pass.
+Retained successful outputs remain valid after service/group destruction;
+723196 bytes is their observed charge before destruction, not a post-service
+zero reading. Independent review covers implementation and evidence. No timings
+were collected; the next step is the frozen measurement manifest.
+
+The first cooperative-owner run passed W1/W2 but W4 returned two resource-limit
+Errors with four wait records per group. Completed, undrained records can coexist
+with new admissions inside one group pump. Independent review selected one
+assessment-only revision to eight wait records, keeping corpus, quantum, drain
+cadence and turn cap fixed. This is a workload-specific capacity hypothesis,
+not a universal two-records-per-task bound or a runtime change. All selected
+modes and held-lease cancellation pass at eight. The original diagnostics remain
+preserved; no further capacity increase or scheduling change was made.
 
 All modes use the same price function and collection helper. Consumer results
 retain snapshot reservations after lease release, so output budget must cover

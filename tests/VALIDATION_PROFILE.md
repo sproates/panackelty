@@ -6,6 +6,83 @@
 
 # Validation profiling baseline
 
+## GI#789 typed cooperative order preflight, 11 December 2026
+
+This untimed assessment reuses the frozen saved-v10 source/artifact and independent
+oracle from the capacity preflight. It exercises one, two and four persistent
+handlers with the native owner, fixed producer/handler/consumer pump order and
+1024-instruction quantum. Queue byte/node/traversal caps remain 8 MiB, 256 and
+16384; sixteen message slots, one buffered slot, four input receivers and one
+output receiver are unchanged. This is correctness and ownership evidence, not
+multicore or throughput evidence.
+
+The original four-wait-record configuration passed W1 and W2 but did not finish
+W4. Preserved diagnostics show two handlers returned Error("worker queue resource
+limit"), leaving producer and consumer waiting after 128 results. It was not a
+scheduler deadlock. The native driver initially noticed only the fixed turn
+limit; it now validates terminal source Results immediately. Completed wait
+records remain occupied until the owner consumes their outcomes, so capacity
+cannot be inferred solely from the number of live tasks. Original attempts and
+partial canonical outputs remain under /tmp/panack-order-worker-preflight.
+
+Independent review selected one assessment-only increase from four to eight wait
+records per group. The source confirms that completed, undrained records can
+coexist with new requests within a group pump, consistent with the observed
+rejection. Eight is an evaluated bound for
+this corpus and cadence, not a universal two-records-per-task guarantee. No runtime
+default, queue limit, source program or turn cap changed.
+
+The revised normal preflight passes W1, W2 and W4. Each checks 1024 unique
+operation outcomes keyed by session/task/generation, matched to group, queue and
+direction; 512 uniquely tracked receive leases are released exactly once. Normal
+termination requires 3, 4 or 6 unique expected/completed tasks and successful
+source Results. Every field is checked against the independent oracle, duplicate
+or missing IDs reject, and each canonical output matches the frozen 57224 bytes.
+The result remains valid after service and group destruction. Empty queue slots
+are checked separately from retained snapshot bytes: input charge is zero and
+output charge is 723196 bytes, equal to an independent snapshot preflight.
+There is no unsupported post-service budget observation.
+
+The W2 cancellation control observes and holds an actual output lease before
+stopping every group. Zero-instruction pumps release cancelled delivery ownership;
+source outcomes are reconciled, queued data aborted/discarded, and every held or
+discarded lease released. Ten operation outcomes and five leases reconcile with
+four terminal tasks. Both queues have empty slots and zero charge before supported
+destruction. Source corpus fields, physical nodes and reference counts remain
+unchanged after every owner run. No throughput or latency was measured.
+
+Fresh normal and supported ASan/UBSan validation passes with identical JSON
+results, empty stderr and all six canonical outputs matching the independent
+oracle. Leak detection is disabled; ASAN_OPTIONS=detect_leaks=0 and
+UBSAN_OPTIONS=halt_on_error=1 are recorded. The runner pins 278 inputs/outputs,
+including native source, frozen source/artifact, compiler, VM sources/objects,
+standard library, oracle, executables, commands and environment, checking input
+pins again after execution. Saved-artifact verification and native execution use
+unrelated directories and absent source fallback roots.
+
+| Evidence under /tmp/panack-order-worker-preflight | SHA-256 |
+| --- | --- |
+| validation.json | bf459c6ea75d28c7a94c28fa7052dbca1d9f256b8fb0adad3c6d139122c82b61 |
+| probe.c | fe25e702b50bc72e87f8f70d215d2d53f343152946048e8fdb67101f96ab5bea |
+| validate.cjs | 86e081caf1278f92b567a2c4a7eedeb4fa10adb4e7940496bdc8e41f39eb2431 |
+| failure-evidence.json | 1d74a0c03b4aa02c35a1dea3884d2a4698214af2ae637db75411cc1b73ecbfab |
+
+W1 records 253 observations of a current waiting send against a full buffered
+slot. W2/W4 record none under this observer; that is not proof that no backpressure
+occurred. These observations do not measure latency or attribute cost.
+
+For reproduction, copy probe.c, probe.mk and validate.cjs to a fresh directory
+and retain the pinned prior artifact/source/oracle dependencies. The make fragment
+accepts PREFLIGHT_DIR and PROBE_NAME; the runner supplies them for normal and
+sanitizer links. It creates output paths exclusively and must not overwrite the
+preserved evidence. New runs need their own provenance. The successful run closes
+the untimed cooperative preflight, not performance acceptance or real-backend
+acceptance. Freeze the next measurement inputs and observer contract before any
+timed series. No product or registered test-harness file changed from bbdc58e0;
+applicable full validation remains the earlier 1d666bd6 result. These informational
+updates use make docs. SPEC.md, ARCHITECTURE.md, README.md and SELF_HOSTING.md
+remain accurate; no website update is needed for unreleased assessment evidence.
+
 ## GI#789 typed order capacity preflight, 11 December 2026
 
 The selected representative workload begins with source-free saved-v10 Order

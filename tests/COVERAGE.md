@@ -1,12 +1,22 @@
 # Specification coverage
 
+The isolated [cooperative order preflight](VALIDATION_PROFILE.md#gi789-typed-cooperative-order-preflight-11-december-2026)
+now passes W1/W2/W4 exact outputs, 1024 unique operation outcomes and 512 unique
+lease releases per mode, plus held-output-lease cancellation. Normal and supported
+ASan/UBSan runs agree. Successful results remain valid after service/group
+teardown; retained charge is checked before destruction. Cancellation directly
+checks zero queue charges before destruction. The original four-wait-record
+failure is retained; the reviewed eight-record assessment capacity passes.
+These are untimed assessment results, not canonical registration or performance
+acceptance.
+
 The isolated [typed order preflight](VALIDATION_PROFILE.md#gi789-typed-order-capacity-preflight-11-december-2026)
 checks exact/one-short snapshot work bounds, all 256 pure and serial results
 against an independent oracle, two invalid-discount paths and 256 retained
 snapshot charges returning to zero. Normal and supported ASan/UBSan runs pass.
 This is retained assessment evidence, not a newly registered canonical test;
-cooperative W1/W2/W4 execution, cancellation and performance remain untested for
-this workload. The original capacity rejection and source-proof failure are
+the later cooperative checkpoint above covers W1/W2/W4 and cancellation.
+Performance remains unmeasured for this workload. The original capacity rejection and source-proof failure are
 preserved alongside their reviewed dispositions.
 
 The [composite acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md)

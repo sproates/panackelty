@@ -1,5 +1,13 @@
 # Specification coverage
 
+The [fixed typed workload comparison](VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
+retains twenty successful fresh-process cells with exact oracle outputs and
+worker accounting. All four measurement branches also pass untimed normal and
+supported ASan/UBSan checks. This validates the reported fixed-batch evidence,
+not performance acceptance, per-record latency, copy-cost attribution or multicore
+execution. Original zero-cell guard failures and the serial-alias fixture mistake
+are retained.
+
 The isolated [cooperative order preflight](VALIDATION_PROFILE.md#gi789-typed-cooperative-order-preflight-11-december-2026)
 now passes W1/W2/W4 exact outputs, 1024 unique operation outcomes and 512 unique
 lease releases per mode, plus held-output-lease cancellation. Normal and supported
@@ -16,7 +24,8 @@ against an independent oracle, two invalid-discount paths and 256 retained
 snapshot charges returning to zero. Normal and supported ASan/UBSan runs pass.
 This is retained assessment evidence, not a newly registered canonical test;
 the later cooperative checkpoint above covers W1/W2/W4 and cancellation.
-Performance remains unmeasured for this workload. The original capacity rejection and source-proof failure are
+The fixed comparison above now supplies wall/CPU/RSS evidence; per-record
+latency remains unmeasured. The original capacity rejection and source-proof failure are
 preserved alongside their reviewed dispositions.
 
 The [composite acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md)

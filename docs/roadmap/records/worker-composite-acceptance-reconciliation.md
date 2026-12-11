@@ -69,7 +69,8 @@ next bounded workload preflight.
 Use a useful nested-data computation, separate from the earlier byte normaliser.
 First establish untimed source-free compilation, exact results, ownership and
 capacity fit. Freeze measurement inputs only after that preflight and review.
-No throughput or latency measurements have been performed for this design.
+The first fixed wall/CPU/RSS series is recorded below; per-record latency remains
+unmeasured.
 
 The proposed saved-v10 model is Line(SKU, quantity, unit price, optional fixed
 discount), Order(run, ID, lines, optional route), and Summary(run, ID, line totals,
@@ -130,7 +131,8 @@ queue charges before destruction. Normal and supported ASan/UBSan runs pass.
 Retained successful outputs remain valid after service/group destruction;
 723196 bytes is their observed charge before destruction, not a post-service
 zero reading. Independent review covers implementation and evidence. No timings
-were collected; the next step is the frozen measurement manifest.
+were collected in that correctness checkpoint. The subsequent fixed performance
+series below is separate evidence.
 
 The first cooperative-owner run passed W1/W2 but W4 returned two resource-limit
 Errors with four wait records per group. Completed, undrained records can coexist
@@ -158,12 +160,23 @@ process CPU and peak RSS. RSS includes startup and checking, and is not a live
 payload measurement. Pipeline-minus-serial includes several costs and cannot be
 called copying overhead or CPU scaling.
 
-After successful preflight, the proposed fixed series is one retained warmup per
+After successful preflight, the fixed series uses one retained warmup per
 mode and four rotated rounds, each in a fresh process without concurrent project
 workloads. Pin source, writer, artifact, executable, objects, flags, corpus,
 oracle, scripts and machine metadata. Retain every result and failure; report
 absolute values, ranges and matched comparisons without inventing an acceptance
 threshold or statistical confidence.
+
+The [first fixed series](../../../tests/VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
+now completes all twenty cells, retaining four warmups and four measured rounds
+per mode. Native wall medians are 10.779ms serial, 18.637ms W1, 18.125ms W2 and
+21.775ms W4. All outputs and ownership checks pass. The worker medians are
+1.73×, 1.68× and 2.02× serial for this short batch; overlapping ranges do not
+support a reliable W1/W2 ranking. The interval includes owner bookkeeping, so
+these are not isolated copy costs. Background previews and other host activity
+are recorded; no idle-machine or statistical-confidence claim is made.
+Performance acceptance remains open. No repeated series or optimisation is
+selected automatically.
 
 Per-record latency needs a separate observer executable using existing test
 hooks, not a production clock bridge. Bound start/end storage to 256 IDs and

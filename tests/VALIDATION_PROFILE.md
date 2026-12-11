@@ -6,6 +6,81 @@
 
 # Validation profiling baseline
 
+## GI#789 typed order performance comparison, 11 December 2026
+
+The first fixed typed-order series retains four warmups and sixteen measured
+cells: one warmup per serial/W1/W2/W4 mode, then four predeclared rotations, each
+in a fresh process. Every cell validates all 256 outputs against the independent
+oracle. Worker cells also reconcile 1024 unique outcomes, 512 lease releases and
+all expected tasks. No measured cell failed, was replaced or was discarded.
+The frozen corpus, artifact, 8 MiB / 256-node / 16384-work limits, eight wait
+records, queue limits and 1024-instruction pump quantum match the passed preflight.
+
+| Mode | Native wall median (range), ms | Native CPU median, ms | Process peak RSS median, MiB | Wall median / serial |
+| --- | --- | --- | --- | --- |
+| Serial | 10.779 (10.321–13.201) | 10.773 | 10.922 | 1.000 |
+| W1 | 18.637 (17.668–23.515) | 18.627 | 11.297 | 1.729 |
+| W2 | 18.125 (17.714–24.182) | 18.109 | 11.320 | 1.682 |
+| W4 | 21.775 (19.510–24.029) | 21.415 | 11.383 | 2.020 |
+
+All worker modes cost more than serial for this short fixed batch. The overlapping
+W1/W2 ranges do not establish a stable advantage for two workers. Four descriptive
+observations per mode are not statistical confidence; rotation does not create
+paired temporal controls. These results do not accept the overhead or supersede
+the owner's earlier performance concerns. They do not measure compiler overhead,
+copying alone, per-record latency or multicore scaling.
+
+Monotonic wall timing begins after artifact verification, base payload-schema,
+corpus and oracle preparation. It includes the compiled serial_orders call or
+worker owner creation, helper lookup and endpoint call-schema setup, scheduling,
+operation/lease accounting, result retention and owner teardown. Field-by-field
+oracle checking, canonical file writing and retained-result release are outside.
+The independent 256-call charge preflight and cancellation control do not run in
+measured processes. Serial retains ordinary values; workers retain queue snapshots.
+The worker comparison therefore includes fixture-owner accounting and lifecycle
+costs absent from direct serial execution; copying cost cannot be isolated from it.
+
+CPU uses getrusage around the wall interval, including the neighbouring clock
+calls. RSS is the process high-water mark sampled after verification, input
+preparation, execution, validation and cleanup, before final reporting. It is
+neither interval-only memory nor retained payload size. Native intervals are only
+10–24 ms, so scheduling and host-state variation materially limit generalisation.
+
+Two process-guard launches stopped with zero cells. The original broad guard
+classified four long-running HTTP preview servers as conflicting workloads; the
+first correction still queried executable names rather than full arguments. Both
+attempts are preserved in blocked-start and blocked-start-2. Before any timing,
+the guard was corrected to allow only the four identified PIDs with HTTP-server
+arguments, recording them as background processes. No server was stopped. No
+concurrent project build/test/benchmark was observed; the host was not otherwise idle.
+Recorded load averages were 2.88 / 3.81 / 4.03 before and after the short series.
+
+The harness's first untimed serial check incorrectly expected original reference
+counts while the result still legitimately retained route aliases. That failed
+attempt is preserved. The corrected check validates contents while live and
+checks reference restoration after releasing the result. Normal and supported
+ASan/UBSan preflight and all four untimed measurement branches then passed, with
+218 correctness pins. Leak detection was disabled. The measured runner validates
+those recorded hashes before launching, then rechecks its 141 pins after all cells.
+Every raw log, worker ledger and all twenty canonical outputs match; independent
+review verified the evidence. The manifest was frozen before the first sample.
+
+| Evidence under /tmp/panack-order-performance | SHA-256 |
+| --- | --- |
+| manifest.json | 8f5224ca1b6f425af21f4c83327fd7c6dbb3f0fc6ed7503f899d12ce8d5069f5 |
+| series.json | 0a75c65c2e3c995aa727034cacc1c0a96d01c5b2c62a0b5e275cb6bfc3519fb0 |
+| harness.c | 09047c24612e423fb64fbe6e2e79ccf1b4e6523d0c9200d885979a84b841c382 |
+
+Reproduction requires fresh output paths and the complete pinned dependencies.
+The runner refuses occupied result paths and failed or changed correctness pins.
+The allowlisted preview PIDs describe this host observation, not a portable
+exemption; another host requires its own explicit concurrency assessment and
+provenance before running. No automatic repeated series, threshold, optimisation
+trial or default-v10 promotion follows. Per-record latency needs a separately
+specified observer; performance disposition and real-backend acceptance remain
+open. No product or registered test-harness file changed, so this informational
+checkpoint uses make docs and retains prior applicable full validation.
+
 ## GI#789 typed cooperative order preflight, 11 December 2026
 
 This untimed assessment reuses the frozen saved-v10 source/artifact and independent

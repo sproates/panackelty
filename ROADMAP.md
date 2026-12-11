@@ -422,8 +422,12 @@ reviewed assessment cap is 16384 without changing runtime defaults. Fixed
 cooperative W1/W2/W4 execution and held-lease cancellation now pass normal and
 supported sanitizer checks with exact output and ownership accounting. The original
 four-wait-record resource rejection is preserved; eight reviewed assessment slots
-pass without changing runtime defaults. The next step freezes measurement inputs
-and observation rules before collecting performance results.
+pass without changing runtime defaults. The [first fixed typed workload series](tests/VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
+now records all twenty cells: native wall medians 10.779ms serial and
+18.637/18.125/21.775ms for W1/W2/W4. The short-batch worker overhead remains
+material and unaccepted; fixture-owner bookkeeping is included. Per-record
+latency and copy-cost attribution remain open, without restarting optimisation
+automatically.
 Real sink/backend acceptance and
 representative composite performance remain open. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.

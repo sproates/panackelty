@@ -24,8 +24,9 @@ against an independent oracle, two invalid-discount paths and 256 retained
 snapshot charges returning to zero. Normal and supported ASan/UBSan runs pass.
 This is retained assessment evidence, not a newly registered canonical test;
 the later cooperative checkpoint above covers W1/W2/W4 and cancellation.
-The fixed comparison above now supplies wall/CPU/RSS evidence; per-record
-latency remains unmeasured. The original capacity rejection and source-proof failure are
+The fixed comparison above now supplies wall/CPU/RSS evidence;
+the separate [instrumented latency observation](VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026)
+is complete. The original capacity rejection and source-proof failure are
 preserved alongside their reviewed dispositions.
 
 The [composite acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
@@ -36,10 +37,12 @@ they distinguish live sender-frame and independent peer ownership from adapter
 retention. Real State and derived-array holders retain a copied child in both
 release orders, keeping its reservation until the final holder is released.
 Focused normal and supported ASan/UBSan checks pass, as does canonical make
-check in 1149.5 seconds. A saved-v10 probe confirms resource-bearing phantom arguments are
-currently rejected even when no stored field uses them. That contract discrepancy
-and recursive-generic acceptance remain open; see the
-[validation record](VALIDATION_PROFILE.md#gi789-alias-and-admission-ownership-11-december-2026).
+check in 1149.5 seconds. A saved-v10 probe identified over-rejection of resource-bearing phantom arguments.
+The correction now tests 49 nominal instantiations, the highest parameter bit,
+regular/expanding recursion and parameter swapping, plus saved-v10 phantom queue
+round trips. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds.
+The unchanged baseline fails the new regression as expected. See the
+[validation record](VALIDATION_PROFILE.md#gi789-stored-parameter-eligibility-correction-12-december-2026).
 
 The [application-completion fixture](../docs/roadmap/records/worker-application-completion-acceptance.md)
 adds eighteen saved-v10 schedules composing typed Response, Output and Ack

@@ -6,6 +6,56 @@
 
 # Validation profiling baseline
 
+## GI#789 stored-parameter eligibility correction, 12 December 2026
+
+The runtime now derives nominal snapshot eligibility from parameters that reach
+stored fields or variant payloads. A bounded least fixed point handles recursive
+applications without expanding recursive handles. This fixes the confirmed
+Marker[Fn[Nat,Nat]] over-rejection while preserving rejection of stored resources,
+full nominal identity and the existing copy/value checks. A compile-time assertion
+keeps the schema workspace at 64 KiB; there is no persistent cache or new allocation.
+
+Normal and supported ASan/UBSan snapshot checks pass. The native fixture exercises
+49 declaration/argument combinations and two arity-64 boundary cases. Five saved-v10
+fixtures pass snapshot, queue and typed/generic worker dispatch after source
+removal, including callable-phantom and expanding-phantom records. Both isolated
+controls fail as expected: the unchanged baseline rejects the valid phantom, and
+a mutation that clears every stored-parameter mask admits the stored callable.
+Native allocation-failure sweeps remain enabled. Canonical make check passes in 1228 seconds.
+
+Logs are retained locally under /tmp/panack-phantom-*. The initial fixture build
+used a nonexistent C helper and was corrected to value_data; the first expanding
+enum source fixture failed contextual type inference and was replaced by an
+expanding record fixture, with the authoring limitation recorded separately.
+Neither failure was a production-runtime regression. No source syntax, compiler
+emission, seed, bytecode version, public owner API or website publication changes.
+The representative cooperative workload remains single-threaded; this correction
+does not accept the separate ordinary-runtime or opt-in v10 performance costs.
+
+A separate final-candidate regression comparison retains eight warmups and 32
+measured cells, alternating baseline/candidate order across four rounds per mode.
+Every cell preserves the independent canonical output and worker accounting.
+Native wall medians in ms (baseline → candidate) are serial 11.0835 → 11.4755,
+W1 18.6955 → 19.0660, W2 18.7865 → 19.2300 and W4 20.1260 → 20.1390.
+Worker median changes are approximately +2.0%, +2.4% and +0.1%; all mode ranges
+overlap. Serial also moves +3.5%, so these short observations cannot isolate the
+analysis cost or establish a small regression statistically. Candidate worker
+peak-RSS medians are 11.328–11.367 MiB versus 11.266–11.297 MiB baseline;
+these are process peaks, not retained allocations. No acceptance threshold or
+broader performance claim follows, and no optimisation search is selected.
+
+The final comparison ran after canonical validation, with existing preview
+servers preserved and host load recorded. Its local manifest at
+/tmp/panack-phantom-final-performance/manifest.json has SHA-256
+95a9aed9282875be0d6ceafe7cb11a9b5ffd3c5f7bc548ac618b22692b44a3f8;
+results.json is 3b604b6900ce13739345c8a6d2ac992b49fc243bee19726486781444c83b3d8e.
+The manifest pins both executables, inputs, harness, script, source/test files
+and canonical-validation log. The final schema.c hash is
+829f64cc67eae0099c17da2f5fd31e42efc45dc336c8750011af391da9d3ce46.
+An earlier 32-cell exploratory comparison is retained separately and is not pooled.
+The product and test sources remained unchanged throughout canonical validation,
+sanitizer checks and the final comparison. Final informational checks pass.
+
 ## GI#789 typed order latency observation, 12 December 2026
 
 The separate observer completes all twenty fixed cells: four retained warmups,

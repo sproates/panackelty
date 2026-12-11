@@ -413,8 +413,10 @@ and sanitizer checks, a mutation control and canonical make check (1170.5 second
 pass. The [acceptance reconciliation](docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
 adds shared guarded aliases, large-backed source prefixes and State/array-held
 snapshot lifetime checks. Focused normal/sanitizer checks and independent review
-pass, including canonical make check in 1149.5 seconds. A resource-phantom
-eligibility discrepancy is confirmed and remains open. The typed order-processing
+pass, including canonical make check in 1149.5 seconds. The resource-phantom
+eligibility discrepancy is now corrected with bounded stored-parameter analysis,
+regular/expanding recursion coverage and saved-v10 queue round trips. Focused
+normal/sanitizer checks pass; canonical make check passes in 1228 seconds. The typed order-processing
 capacity and pure/serial preflight now passes normal
 and supported sanitizer checks, with exact independent results and retained
 snapshot accounting. Its original 4096-work capacity failure is preserved; the

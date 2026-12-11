@@ -487,6 +487,103 @@ static void allocation_failures(Fixture *f)
 }
 
 #endif
+static void phantom_and_recursive_eligibility(void)
+{
+    /* Marker and Hidden store no T. Loop and Grow do; Spiral grows its unused
+     * argument indefinitely at the declaration level. Relay swaps parameters,
+     * so its second parameter is stored only after following recursion. */
+    VMSchemaRecord records[] = {
+        {SCHEMA_STANDALONE,"","","eligibility","Marker",0,0,1},
+        {SCHEMA_STANDALONE,"","","eligibility","Box",1,1,1},
+        {SCHEMA_STANDALONE,"","","eligibility","Loop",2,2,2},
+        {SCHEMA_STANDALONE,"","","eligibility","Grow",3,4,2},
+        {SCHEMA_STANDALONE,"","","eligibility","Hidden",4,6,1},
+        {SCHEMA_STANDALONE,"","","eligibility","Relay",5,7,2},
+        {SCHEMA_STANDALONE,"","","eligibility","Spiral",6,9,1}};
+    uint32_t binders[] = {1,1,1,1,1,2,1};
+    uint32_t arguments[] = {0,0,0,0,10,9,15,14,17,11,13,12,20,22,23,24};
+    VMSchemaType types[80] = {
+        {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_CORE,SCHEMA_STR,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_CALLABLE,SCHEMA_PURE,VM_SCHEMA_CLOSED,0,2},
+        {SCHEMA_STATE,0,VM_SCHEMA_CLOSED,2,1},
+        {SCHEMA_ENDPOINT,0,VM_SCHEMA_CLOSED,3,1},
+        {SCHEMA_HOST,SCHEMA_HTTP_RESPONSE,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_CORE,SCHEMA_VOID,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_PARAMETER,0,0,0,0},
+        {SCHEMA_PARAMETER,0,1,0,0},
+        {SCHEMA_PARAMETER,0,2,0,0},
+        {SCHEMA_PARAMETER,0,3,0,0},
+        {SCHEMA_PARAMETER,0,4,0,0},
+        {SCHEMA_PARAMETER,0,5,0,0},
+        {SCHEMA_PARAMETER,1,5,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,4,1},
+        {SCHEMA_NOMINAL,2,VM_SCHEMA_CLOSED,5,1},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,6,1},
+        {SCHEMA_NOMINAL,3,VM_SCHEMA_CLOSED,7,1},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,8,1},
+        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,9,1},
+        {SCHEMA_NOMINAL,5,VM_SCHEMA_CLOSED,10,2},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,12,1},
+        {SCHEMA_PARAMETER,0,6,0,0},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,13,1},
+        {SCHEMA_NOMINAL,6,VM_SCHEMA_CLOSED,14,1},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,15,1}};
+    VMSchemaField fields[] = {{"text",1},{"value",8},{"value",9},{"children",16},
+        {"value",10},{"children",18},{"marker",19},{"value",12},{"children",21},{"children",25}};
+    uint32_t args[160]; memcpy(args,arguments,sizeof(arguments)); size_t ac=16,tc=26;
+    uint32_t roots[7][7];
+    for(uint32_t d=0;d<7;d++)for(uint32_t t=0;t<7;t++) {
+        roots[d][t]=(uint32_t)tc;
+        types[tc++]=(VMSchemaType){SCHEMA_NOMINAL,d,VM_SCHEMA_CLOSED,(uint32_t)ac,d==5?2:1};
+        if(d==5)args[ac++]=0; /* First parameter safe, second hidden by recursion. */
+        args[ac++]=t;
+    }
+    VMSchemaInput input={records,7,types,tc,args,ac,fields,10,binders,7};
+    VMSchemaStatus status;VMSchemaBudget *schemas=vm_schema_budget_create(SIZE_MAX);assert(schemas);
+    VMSchemaOwner *owner=vm_schema_owner_create(schemas,&input,&status);assert(owner&&status==SCHEMA_OK);
+    VMSnapshotBudget *snapshots=budget(SIZE_MAX);
+    for(uint32_t d=0;d<7;d++)for(uint32_t t=0;t<7;t++) {
+        VMSchemaHandle *type=NULL;assert(vm_schema_resolve(owner,roots[d][t],VM_SCHEMA_CLOSED,NULL,0,&type)==SCHEMA_OK);
+        bool expected=d==0||d==4||d==6||t<2;
+        assert(vm_schema_snapshot_eligible(type)==expected);
+        /* Alternating admissible and rejected calls reuse the same workspace. */
+        assert(vm_schema_snapshot_eligible(type)==expected);
+        if(d==0||d==6) {
+            Value *field=d==0?value_data(V_STR,(const uint8_t*)"marker",6):value_sequence(V_ARRAY,NULL,0),*value=NULL,*copy=NULL;assert(field);
+            assert(vm_schema_record_create(type,&field,1,&value)==SCHEMA_OK);
+            assert(vm_snapshot_create(snapshots,type,value,&copy)==SNAPSHOT_OK);
+            assert(copy!=value&&value_equal(value,copy)==VALUE_EQUAL);
+            release(value);release(field);release(copy);assert(!vm_snapshot_budget_used(snapshots));
+        }
+        vm_schema_handle_release(type);
+    }
+    vm_snapshot_budget_release(snapshots);vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(schemas));vm_schema_budget_release(schemas);
+}
+
+static void highest_snapshot_parameter(void)
+{
+    VMSchemaRecord record={SCHEMA_STANDALONE,"","","eligibility","Last",0,0,1};
+    VMSchemaType types[]={
+        {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_CALLABLE,SCHEMA_PURE,VM_SCHEMA_CLOSED,0,2},
+        {SCHEMA_PARAMETER,63,0,0,0},
+        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,2,64}};
+    uint32_t arguments[66]={0},binder=64;arguments[65]=1;
+    VMSchemaField field={"last",2};
+    VMSchemaInput input={&record,1,types,4,arguments,66,&field,1,&binder,1};
+    VMSchemaBudget *schemas=vm_schema_budget_create(SIZE_MAX);assert(schemas);
+    for(size_t stored=0;stored<2;stored++) {
+        record.field_count=stored;
+        VMSchemaStatus status;VMSchemaOwner *owner=vm_schema_owner_create(schemas,&input,&status);assert(owner);
+        VMSchemaHandle *type=NULL;assert(vm_schema_resolve(owner,3,VM_SCHEMA_CLOSED,NULL,0,&type)==SCHEMA_OK);
+        assert(vm_schema_snapshot_eligible(type)==!stored);
+        vm_schema_handle_release(type);vm_schema_owner_release(owner);assert(!vm_schema_budget_used(schemas));
+    }
+    vm_schema_budget_release(schemas);
+}
+
 static void benchmark(Fixture *f)
 {
     Value *items[64];for(size_t i=0;i<64;i++){items[i]=value_size(i);assert(items[i]);}
@@ -506,7 +603,7 @@ int main(int argc, char **argv)
 {
     Fixture f=fixture();
     if(argc==2&&!strcmp(argv[1],"--bench")){benchmark(&f);dispose(&f);return 0;}
-    assert(argc==1);scalars(&f);sharing(&f);retained_holder_lifetimes(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
+    assert(argc==1);highest_snapshot_parameter();phantom_and_recursive_eligibility();scalars(&f);sharing(&f);retained_holder_lifetimes(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
 #ifdef PANACK_TEST_INJECT
     allocation_failures(&f);
 #endif

@@ -16,7 +16,7 @@ assertions, rather than treating historical pending statements as missing code.
 | --- | --- | --- |
 | Data kinds and exact values | snapshot.c scalars/equivalent cover all twelve core kinds, decimal representation, native Path bytes, compact Range and exact/short budgets. | No repeated primitive matrix is needed. |
 | Records, variants, collections and identity | Native snapshot/queue tests and saved typed_snapshots fixtures cover nested data, shared nodes, foreign nominal owners, wrong handlers and exact endpoint schemas. | Catalogue/product spellings are not separate behaviour. |
-| Excluded resources | Callable, endpoint, State and host-schema tests reject ineligible schemas, including empty containers and unused variants. | Resource-bearing phantom arguments and recursive eligibility need the precise disposition below. |
+| Excluded resources | Callable, endpoint, State and host-schema tests reject ineligible schemas, including empty containers and unused variants. | Resource-bearing phantom arguments and bounded recursive eligibility now follow the stored-value contract, as recorded below. |
 | Shared plain/refined values | Guard and mixed-schema tests already exist. | New guard_snapshot_shared_aliases checks one physical scalar through plain and guarded fields, both field orders, valid/invalid values, exact shared-copy charge and unchanged nonzero quota on rejection. |
 | Source admission ownership | Existing typed_async_completions checks success, closed/quota rejection and cancellation before/after polling. | The same five modes now use a one-element prefix sharing a backing store with a 1 MiB hidden string. The sender's live parameter owns one original reference; the adapter owns none after admission. |
 | Escaped aliases | Existing tests retain children across queue/service/Program destruction, including the application fixture's Error(ack.message). | New retained_holder_lifetimes uses real State and derived-array holders. Both release orders keep the full reservation until the final holder is released, then observe zero charge. |
@@ -47,14 +47,32 @@ paths before native execution. Evidence is retained in
 /tmp/panack-phantom-resource-preflight/report.json, SHA-256
 006393a57e0053a784d020a710e9bce1fc9d4d159c9ed802faed6713428c623c.
 
-This confirms a discrepancy with the contract's broad stored-value/phantom
-principle: schema.c snapshot_handle inspects every concrete argument, even if
-no field stores it. The current implementation conservatively rejects resource
-arguments. This checkpoint neither broadens eligibility nor silently narrows
-the intended contract. Resource-phantom policy and bounded regular/expanding
-generic transport tests remain an explicit compatibility gate. An unused generic
-handler parameter is a different case and does not settle nominal phantom
-transport.
+That probe established the original discrepancy. The 12 December correction now
+follows the agreed stored-value principle. A bounded least fixed point identifies
+which declaration parameters reach stored fields or any enum variant payload.
+Eligibility follows only those nominal arguments, while retaining every argument
+in nominal identity. Stored resources, empty resource containers and unused
+resource-bearing variants remain rejected.
+
+Native tests cover 49 declaration/argument combinations: direct and nested
+phantoms, stored parameters, regular recursion, expanding recursion and parameter
+swapping that reveals a resource only through recursion. Arguments include Nat,
+Str, callable, State, endpoint, host resource and Void. Two further cases exercise
+the highest parameter bit at arity 64. Phantom records and empty expanding
+recursive records copy with exact equality and return their snapshot charge to
+zero. Five saved-v10 fixtures include the new callable-phantom record and expanding
+phantom record, and exercise snapshot, queue, typed handler and generic handler
+round trips after source removal. Normal and supported ASan/UBSan checks pass;
+the new highest-parameter regression rejects both the unchanged runtime baseline
+and an isolated mutation that clears every stored-parameter mask.
+
+The fixed point uses the existing 64 KiB schema workspace, with a compile-time
+size assertion, no new allocations and no persistent cache. Its work shares the
+eligibility check's 65536-step limit; exhaustion rejects rather than using partial
+masks. Concrete handle traversal remains depth-bounded, and declaration recursion
+never expands handles. Canonical make check passes in 1228 seconds for this source change.
+This resolves the recorded phantom-policy discrepancy and the bounded recursive
+generic acceptance cases; it does not settle performance or backend acceptance.
 
 The callable-name boundary also depends on artifact version. Verified v10
 execution rejects ordinary function-name text as a callable; the current tests
@@ -197,8 +215,8 @@ are 0.2365/0.2305/0.2465 ms for W1/W2/W4. These instrumented timings close this
 observation task; sink latency and isolated copying cost remain unmeasured.
 The engineering recommendation is to retain the cooperative implementation
 without another optimisation search, while ordinary-runtime and opt-in v10
-compiler performance acceptance stay separate. Next resolve the confirmed
-resource-phantom eligibility discrepancy before the real-backend acceptance step.
+compiler performance acceptance stay separate. The type-eligibility correction below the original probe closes that discrepancy;
+real-backend acceptance is next.
 
 ## Separate real-backend step
 

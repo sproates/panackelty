@@ -54,6 +54,13 @@ is charged for one pointer per type expression and one closedness bit per
 expression, rounded to 64-bit words, plus header and alignment costs. Runtime
 value, collection and guard checks remain active.
 
+Snapshot eligibility computes a bounded fixed point of generic parameters that
+reach stored fields or variant payloads. Phantom resource arguments are allowed
+without erasing their nominal identity; stored resources still reject, including
+empty containers and unused variants. Recursive applications use the finite
+declaration graph rather than expanding handles. The existing schema workspace
+and eligibility work limit bound the analysis, with no persistent cache.
+
 The native representation, ownership, allocation, and reclamation rules are
 specified in [`VALUE_MODEL.md`](VALUE_MODEL.md).
 

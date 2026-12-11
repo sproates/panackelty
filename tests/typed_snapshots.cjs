@@ -6,6 +6,8 @@ function run(cmd,args){const r=spawnSync(cmd,args,{encoding:'utf8',timeout:90000
 try {
   const input=path.join(dir,'main.panack'),artifact=path.join(dir,'saved.bc');
   const cases=[
+    'record Marker[T] {text:Str} record Envelope {marker:Marker[Fn[Nat,Nat]]} pure main():Envelope {marker:Marker[Fn[Nat,Nat]]={text:"phantom"}; Envelope(marker)}',
+    'record Spiral[T] {children:[Spiral[[T]]]} record Envelope {chain:Spiral[Fn[Nat,Nat]]} pure main():Envelope {chain:Spiral[Fn[Nat,Nat]]={children:[]}; Envelope(chain)}',
     'record Box[T] {value:T} record Envelope {values:[Box[Str]], result:Result[Box[Unit],Str]} pure main():Envelope {box=Box("text"); Envelope([box,box],Ok(Box(())))}',
     'record Envelope {table:Map[Nat,Option[Str]], keys:Set[Nat]} pure main():Envelope {Envelope(map().put(1,Some("one")).put(2,None()),set().add(1).add(2))}',
     'record Envelope {path:Path, duration:Duration, raw:Bytes} pure main():Envelope {p=paths.from_native(buffers.empty().push(255)).value_or(paths.current()); Envelope(p,time.nanoseconds(42),buffers.empty().push(0).push(255))}'

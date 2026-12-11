@@ -582,6 +582,13 @@ destruction releases that charge only after the last copied node dies. Snapshot
 containers never gain lookup caches; application-created containers retain normal
 behaviour. Source array backing stores and hidden suffixes are omitted.
 
+Nominal snapshot eligibility follows parameters that reach stored fields or any
+variant payload. A bounded least fixed point over the finite declaration graph
+handles regular and expanding recursion without expanding type handles. Phantom
+arguments retain their nominal identity but do not introduce stored resources.
+The analysis reuses the existing 64 KiB schema workspace, allocates nothing and
+rejects on work-limit exhaustion; stored resources remain ineligible.
+
 Configured workspace is separate from payload quota: at most 4096 nodes and
 1048576 traversal steps, plus the existing 65536 schema-work bound. The accounting
 owner retains its fixed workspace until all snapshots are gone. It exposes usage

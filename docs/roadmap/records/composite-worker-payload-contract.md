@@ -363,12 +363,14 @@ argument eligibility while terminating, using the same lessons as the endpoint
 capture correction. Runtime validation remains mandatory for values produced by
 saved bytecode.
 
-The [11 December acceptance reconciliation](worker-composite-acceptance-reconciliation.md)
-confirms that current snapshot eligibility inspects all concrete type arguments,
-including phantom ones. A saved-v10 Marker[Fn[Nat,Nat]] with only a Str field is
-therefore rejected while Marker[Str] succeeds. This is an unresolved discrepancy
-with the stored-value principle above, not an agreed narrowing of that principle.
-Resource-phantom policy and bounded recursive-generic cases remain open.
+The [acceptance reconciliation](worker-composite-acceptance-reconciliation.md)
+records the corrected resource-phantom boundary. Snapshot eligibility derives
+which generic parameters reach stored fields or variant payloads, using a bounded
+least fixed point over declarations. Marker[Fn[Nat,Nat]] with only a Str field is
+eligible; a record storing that callable remains ineligible. Regular and expanding
+recursive declarations terminate without constructing an unbounded sequence of
+type handles. Work-limit exhaustion rejects eligibility; it never grants approval.
+Nominal identities still include every argument, including phantom arguments.
 
 Legacy v9 artifacts can represent callable names as strings. Verified v10
 execution rejects function-name text as callable authority; this transport

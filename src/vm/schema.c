@@ -48,12 +48,15 @@ typedef union {
     struct {
         bool types[VM_SCHEMA_MAX_TYPES], declarations[VM_SCHEMA_MAX_DECLARATIONS];
         uint32_t pending[VM_SCHEMA_MAX_TYPES];
+        uint64_t parameters[VM_SCHEMA_MAX_TYPES], stored[VM_SCHEMA_MAX_DECLARATIONS];
         size_t count;
     } snapshot;
     SchemaPair pairs[VM_SCHEMA_MAX_TYPES];
     uint32_t products[2][VM_SCHEMA_GUARD_PRODUCT_LIMBS];
     struct { uint32_t arena[8192], scratch[8192]; } arithmetic;
 } SchemaWorkspace;
+
+_Static_assert(sizeof(SchemaWorkspace) == 65536, "schema scratch budget must not grow");
 
 struct VMSchemaBudget {
     size_t refs, used, limit;
@@ -1991,6 +1994,79 @@ static void snapshot_declaration(const VMSchemaOwner *owner, uint32_t declaratio
     }
 }
 
+/* Discover the finite declaration graph, including recursive applications. No
+ * instantiated recursive handles or persistent eligibility cache are needed. */
+static bool snapshot_discover(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work)
+{
+    if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+    if (type->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, type->target, workspace);
+    if (type->guard_base && !snapshot_discover(type->guard_base, workspace, work)) return false;
+    for (size_t i = 0; i < type->count; i++)
+        if (!snapshot_discover(type->arguments[i], workspace, work)) return false;
+    return true;
+}
+
+static bool snapshot_parameters(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work)
+{
+    const VMSchemaOwner *owner = type->owner;
+    if (!snapshot_discover(type, workspace, work)) return false;
+    for (size_t i = 0; i < workspace->snapshot.count; i++) {
+        if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+        const VMSchemaType *next = vm_schema_type(owner, workspace->snapshot.pending[i]);
+        if (next->kind == SCHEMA_NOMINAL) snapshot_declaration(owner, next->target, workspace);
+        if (next->kind == SCHEMA_GUARD) snapshot_expression(workspace, vm_schema_guard(owner, next->target)->base);
+        for (size_t j = 0; j < next->argument_count; j++)
+            snapshot_expression(workspace, owner->tables.arguments[next->argument_start + j]);
+    }
+    memset(workspace->snapshot.stored, 0, owner->tables.record_count * sizeof(uint64_t));
+    if (!workspace->snapshot.count) return true;
+    memset(workspace->snapshot.parameters, 0, owner->tables.type_count * sizeof(uint64_t));
+    /* Least fixed point: a parameter matters only if some finite stored path
+     * reaches it. Masks are local to each expression's validated binder. Nominal
+     * applications substitute masks through their argument expressions. */
+    bool changed;
+    do {
+        changed = false;
+        for (size_t i = 0; i < workspace->snapshot.count; i++) {
+            if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+            uint32_t index = workspace->snapshot.pending[i];
+            const VMSchemaType *next = vm_schema_type(owner, index);
+            uint64_t mask = next->kind == SCHEMA_PARAMETER ? UINT64_C(1) << next->target : 0;
+            if (next->kind == SCHEMA_GUARD)
+                mask = workspace->snapshot.parameters[vm_schema_guard(owner, next->target)->base];
+            for (size_t j = 0; j < next->argument_count; j++) {
+                if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+                if (next->kind != SCHEMA_NOMINAL || (workspace->snapshot.stored[next->target] & (UINT64_C(1) << j)))
+                    mask |= workspace->snapshot.parameters[owner->tables.arguments[next->argument_start + j]];
+            }
+            if (mask != workspace->snapshot.parameters[index]) {
+                workspace->snapshot.parameters[index] = mask; changed = true;
+            }
+        }
+        for (uint32_t i = 0; i < owner->tables.record_count; i++) {
+            if (!workspace->snapshot.declarations[i]) continue;
+            if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+            const VMSchemaRecord *record = vm_schema_record(owner, i);
+            uint64_t mask = 0;
+            for (size_t j = 0; j < record->field_count; j++) {
+                if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+                mask |= workspace->snapshot.parameters[owner->tables.fields[record->field_start + j].type];
+            }
+            const VMSchemaEnum *group = vm_schema_enum(owner, i);
+            if (group) for (size_t j = 0; j < group->variant_count; j++) {
+                if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+                const VMSchemaVariant *variant = vm_schema_variant(owner, group->variant_start + j);
+                for (size_t k = 0; k < variant->payload_count; k++) {
+                    if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
+                    mask |= workspace->snapshot.parameters[owner->variants.payloads[variant->payload_start + k]];
+                }
+            }
+            if (mask != workspace->snapshot.stored[i]) { workspace->snapshot.stored[i] = mask; changed = true; }
+        }
+    } while (changed);
+    return true;
+}
+
 static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work)
 {
     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK ||
@@ -1999,7 +2075,8 @@ static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspa
     if (type->kind == SCHEMA_GUARD && (!type->guard_base || !snapshot_handle(type->guard_base, workspace, work))) return false;
     if (type->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, type->target, workspace);
     for (size_t i = 0; i < type->count; i++)
-        if (!snapshot_handle(type->arguments[i], workspace, work)) return false;
+        if ((type->kind != SCHEMA_NOMINAL || (workspace->snapshot.stored[type->target] & (UINT64_C(1) << i))) &&
+            !snapshot_handle(type->arguments[i], workspace, work)) return false;
     return true;
 }
 
@@ -2011,6 +2088,10 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
     memset(workspace->snapshot.declarations, 0, type->owner->tables.record_count * sizeof(bool));
     workspace->snapshot.count = 0;
     size_t work = 0;
+    if (!snapshot_parameters(type, workspace, &work)) return false;
+    memset(workspace->snapshot.types, 0, type->owner->tables.type_count * sizeof(bool));
+    memset(workspace->snapshot.declarations, 0, type->owner->tables.record_count * sizeof(bool));
+    workspace->snapshot.count = 0;
     if (!snapshot_handle(type, workspace, &work)) return false;
     /* Inspect unused variants, empty collections and recursive declarations as
      * contracts, so absent children cannot hide a callable, endpoint or State type. */
@@ -2021,7 +2102,8 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
         if (next->kind == SCHEMA_GUARD) snapshot_expression(workspace, vm_schema_guard(type->owner, next->target)->base);
         if (next->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, next->target, workspace);
         for (size_t j = 0; j < next->argument_count; j++)
-            snapshot_expression(workspace, type->owner->tables.arguments[next->argument_start + j]);
+            if (next->kind != SCHEMA_NOMINAL || (workspace->snapshot.stored[next->target] & (UINT64_C(1) << j)))
+                snapshot_expression(workspace, type->owner->tables.arguments[next->argument_start + j]);
     }
     return true;
 }

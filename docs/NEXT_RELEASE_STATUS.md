@@ -3,8 +3,9 @@
 ## Current concurrency decision record, 11 December 2026
 
 This is the current summary for GI#789's supporting concurrency work on
-feature/typed-worker-transport, retaining the runtime from 1faecf6a. The optimisation investigation has
-stopped. The retained runtime passed local correctness validation, but performance
+feature/typed-worker-transport. It retains the scheduler optimisations from
+1faecf6a and adds the 12 December stored-parameter eligibility correction.
+The optimisation investigation has stopped. The retained runtime passed local correctness validation, but performance
 acceptance, integration of the current branch and default-v10 promotion remain
 open. The owner's earlier rejection of the measured overhead has not been
 superseded by an acceptance decision.
@@ -34,10 +35,10 @@ implementation are outside this denominator.
 | Total | 100% | | 78 points |
 
 Foundation implementation earns most of the credit; final programme acceptance
-still depends on the gates below. The latest ownership regression batch adds
-validated evidence without closing the eligibility, real-backend or performance
-gates. A small preflight result alone does not justify raising these coarse
-completion estimates.
+still depends on the gates below. The validated stored-parameter correction closes the
+recorded phantom/recursive eligibility gap. The coarse
+78% baseline is retained pending the next programme assessment; real-backend,
+performance disposition and final writer/integration gates remain open.
 
 ### What the performance evidence establishes
 
@@ -74,7 +75,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | --- | --- | --- |
 | Existing runtime correctness | The new supported State-poll regression checks same-time readiness, completion and cancellation. Normal/sanitizer suites, mutation sensitivity and canonical make check (1153.8s) pass; see its [validation record](../tests/VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026). | Real task networking is unavailable through the current owner API, not an omitted supported integration test. Any future network grant requires its own contract and acceptance. Future changes retain applicable focused and canonical validation. |
 | Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Keep subsequent composed acceptance within this existing boundary unless a separate scope decision changes it. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
-| Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | Resolve the confirmed resource-phantom discrepancy and bounded recursive-generic eligibility coverage. General acceptance remains open. |
+| Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | The stored-parameter analysis now resolves the resource-phantom discrepancy and bounded recursive-generic cases. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds. Backend and programme acceptance remain open. |
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) composes typed Response/Output/Ack transport with sink acknowledgement, finalisation, independent control progress, a shared deadline and explicit fake-host quiescence. Eighteen schedules check success, pressure and failure. Independent review, normal/sanitizer checks, mutation sensitivity and canonical make check (1170.5s) pass. | Establish real sink durability/publication and host cancellation/quiescence against a selected backend. Controlled gates do not prove those production guarantees. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; real-backend acceptance remains open. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
@@ -105,8 +106,9 @@ coordination on one thread. The engineering recommendation is to retain this
 implementation without another optimisation search; this does not accept the
 separate ordinary-runtime or opt-in v10 compiler regressions. The instrumented
 per-record latency task is complete, with worker p95 medians of 0.231–0.247 ms.
-Next resolve the confirmed resource-phantom eligibility discrepancy, which remains
-an explicit compatibility gate. A local-file sink is a separate proposed backend
+The resource-phantom correction now passes focused normal/sanitizer checks and
+adds bounded recursive-generic coverage; canonical make check passes in 1228 seconds.
+A local-file sink is the next proposed backend
 contract, with process-observed write/close/readback rather than crash durability.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
@@ -117,7 +119,7 @@ evidence actions; only the owner can accept the trade-offs or change release sco
 Passing a test or agreeing to continue is not acceptance of the remaining costs.
 The wider HTML toolkit/crawler remains open; this record does not claim parser,
 selector or crawler delivery. No website content changes are needed for this
-unreleased evidence-only checkpoint.
+unreleased internal transport change.
 
 ## Performance remediation history
 

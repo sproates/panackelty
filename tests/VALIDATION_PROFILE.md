@@ -6,6 +6,1042 @@
 
 # Validation profiling baseline
 
+## GI#789 signature lookup experiments, 11 December 2026
+
+Timing experiments were recorded on 10 December; the follow-up attribution was
+completed on 11 December. Both bounded lookup rewrites are rejected. Production
+compiler source is restored to the baseline; 24 regression assertions are retained. The name prefilter slows
+both compiler formats in the full paired series. Reverse indexing also fails its
+predeclared v9 screening gate, so it does not proceed to a typed build or a full
+paired series.
+
+The first experiment reads the query name once, rejects different candidate
+names, then performs the existing complete declaration-identity comparison. It
+preserves the forward scan and last-match selection. The second removes that
+prefilter and scans backwards with a guarded Nat index, returning the first full
+identity match found from the end. This preserves last-match results but changes
+iteration, comparison and allocation work. Neither experiment changes the VM,
+bytecode format or public language semantics.
+
+### Correctness and retained tests
+
+The new assertions exercise both `body_signature` and the private emission lookup
+through the public record-emission path. They cover first, middle and last matches;
+empty arrays and absent names; duplicate identities with different payloads,
+requiring the last payload; same spelling across paths, package kinds and package
+versions; independently constructed equal strings; and an absent owner with a
+matching name. Emission fallback expectations differ from every candidate payload,
+so an incorrect name-only match cannot accidentally satisfy them.
+
+The compiler module-bindings suite passes all 4,057 assertions for the prefilter,
+the reverse scan and the restored baseline. These include the 24 new assertions.
+The prefilter also passes `make native-oracle-artifacts` with its candidate v9
+compiler, preserving existing golden artifacts and source execution checks.
+Every measured compiler output from both experiments has exact baseline bytes.
+An isolated 24-case typed fixture was prepared and reviewed, but execution and
+candidate self-host checks were gated on a worthwhile performance result and
+were not run for these rejected variants. No typed-fixture coverage is claimed.
+The final seed/full-validation and programme performance acceptance remain open.
+
+The language, runtime and architecture documentation remain accurate because
+production behaviour is unchanged. There is no website impact or release change.
+
+### Name-prefilter paired measurements
+
+One warmup per variant preceded four measured rounds. Each round kept the before
+and after runs adjacent, reversing pair and format order on alternate rounds.
+The following medians exclude the four explicitly designated warmups; all raw
+observations, including warmups, are retained below.
+
+| Format | Before median | Candidate median | Wall change | Instructions change | Peak RSS change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v9 | 19.200s | 20.570s | +7.14% | +3.04% | -0.21% |
+| v10 | 22.445s | 24.085s | +7.31% | +2.92% | +0.84% |
+
+All eight measured pairs are slower. Wall ranges are 18.91–19.60s before versus
+20.26–20.67s after for v9, and 22.34–22.63s versus 23.92–24.23s for v10.
+Retired instructions increase in both formats. These results reject this
+implementation; they do not isolate the cost of individual VM operations.
+
+### Reverse-scan screening result
+
+The screen was defined before execution: one warmup for each v9 compiler followed
+by one measured before/after pair. Escalation required both lower elapsed time
+and fewer retired instructions, followed by RSS review before authorising a
+separate balanced v9/v10 series. This is a conservative experiment-selection
+rule, not a programme acceptance budget. Screen rows would not have been pooled
+with any later series.
+
+The measured pair is 18.82s before and 23.74s after, with retired instructions
+rising from 446,167,385,955 to 608,230,448,878. Peak RSS is 548,945,920 and
+536,330,240 bytes respectively. The warmups also favour the baseline. The gate
+fails, and the reverse implementation is removed. One measured pair supports
+stopping this experiment under the stated rule; it is not a general regression
+estimate or a claim about the isolated cost of Nat arithmetic.
+
+### Attribution after restoring the baseline
+
+A separate diagnostic on 11 December uses the existing test-only VM frame-entry
+and return hooks. It selects exact full function names verified uniquely in both
+pinned compiler artifacts. The frame layout is unchanged. Fixed thread-local
+counters read only the validated signature-array length; they do not scan or
+retain its elements. Only the enabled main thread is counted.
+
+Both baseline formats produce the following identical counts, with exact expected
+compiler output bytes:
+
+| Lookup | Completed calls | Summed input lengths | Maximum input length |
+| --- | ---: | ---: | ---: |
+| `body_signature` | 61,101 | 101,122,155 | 1,655 |
+| `module_emission_signature` | 218 | 360,790 | 1,655 |
+
+For both targets, admitted entries equal valid entries and normal returns. All
+invalid-argument, unknown-name, unexpected-label and overflow counters are zero.
+Every observed array has 1,655 entries because calls multiplied by the maximum
+equals the sum, and no arrays are empty. That does not prove identical array
+storage or contents across calls.
+
+The restored functions compare full declaration identity once per array element,
+so these sums identify candidate-comparison opportunities in those two functions.
+They include pointer-identity shortcuts and must not be equated with the earlier
+structural-only record counts. They are not execution-time attribution. The
+observer itself is never used for performance measurements. One diagnostic run
+per format was performed; both reports and output artifacts are retained.
+
+The observer's normal and ASan/UBSan fixtures cover both targets, empty and repeated
+calls, invalid metadata and arguments, unknown/unexpected labels, disabled threads,
+missing entries/returns and counter saturation. Usage-only VM checks preserve
+original output and exit status. The workload parser additionally requires both
+targets to be observed, entry/return reconciliation, exact metadata mappings,
+integer bounds and a complete report.
+
+### Next bounded experiment
+
+Focus on body lookup, which accounts for 101.1 million full-scan opportunities.
+The initial index experiment should leave emission lookup unchanged. Prepare an
+immutable name-bucket index for the exact checked signature set, preserve source
+order within each bucket and retain the full declaration-identity comparison and
+last-match selection. Names narrow the candidates; they do not replace module,
+package or declaration identity.
+
+Prove the signature-set ownership and lifetime from the source before choosing the
+construction boundary. Build the index once for that shared set/checking pass,
+propagate it through derived body contexts and guard/type-checking paths, and
+rebuild it when the set changes. Do not infer reusable identity from matching
+array lengths or rebuild the map at each lookup/context clone. Retain ordered
+signature traversal where other compiler operations require it.
+
+Use the existing string-keyed map mechanism, measuring index construction as part
+of compilation as well as lookup cost and retained memory. The existing map's
+lookup acceleration does not make construction free. Add same-length/different-set
+stale-index checks, duplicate-order and owner-collision cases, alias/substitution
+coverage and retained-context lifecycle evidence. Keep the 24 lookup regressions,
+unchanged-output comparisons and balanced v9/v10 measurements. An index is a
+hypothesis for the next implementation batch, not a delivered optimisation or
+performance acceptance.
+
+### Comparison method and provenance
+
+Baseline source revision: `154ab5d8c26b0bf61dcc13a758f5928d4c55e537`.
+All timing runs use the same retained VM, SHA-256
+`1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d`.
+Only the running compiler artifact changes. The compilation target is a frozen
+copy of the baseline's complete src tree, verified against all 243 Git blobs and
+rechecked before and after each run. Its working directory, bootstrap root,
+standard library and output path are fixed within each series. This separates
+changed compiler execution from changes in the source it compiles. Every retained
+output is byte-identical to the before-v9 compiler, SHA-256
+`dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+
+The v9 candidates are built with the saved baseline v9 compiler. The prefilter's
+v10 candidate is emitted by the unchanged opt-in typed writer, SHA-256
+`c44c3891652f349c8c052c9c60828cdf1580193a3870b08b5b49b3b5c3e0b0d8`.
+Each artifact passes VM verification. Build reports pin both edited source files
+and the resulting artifacts. The paired runner pins those reports as well.
+
+Measurements use fresh processes and /usr/bin/time -l on Apple M5 Pro, macOS 26.5,
+with the retained Apple Clang 21 -O2 VM. No project builds or tests run concurrently
+with either measurement series. Application incremental caching is disabled;
+repeated source hashing warms filesystem pages. Normal desktop services, page
+caches and CPU frequency are uncontrolled. These are local warmed compiler
+workloads, not cold-start or general language performance claims. RSS is process
+peak resident memory, not an allocation count. Source-only compiler edits leave
+the VM and bytecode writer unchanged, so this checkpoint does not repeat unrelated
+saved runtime workloads. Programme-wide validation and performance acceptance
+remain separate.
+
+### Raw observations
+
+#### Name prefilter
+
+| Phase | Round | Variant | Wall s | User s | System s | Peak RSS bytes | Retired instructions |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| warmup | 0 | before9 | 18.79 | 18.59 | 0.16 | 565313536 | 446375946493 |
+| warmup | 0 | before10 | 22.13 | 21.90 | 0.15 | 552255488 | 513340009357 |
+| warmup | 0 | after9 | 20.32 | 20.13 | 0.15 | 549224448 | 459807400592 |
+| warmup | 0 | after10 | 24.35 | 24.10 | 0.17 | 549535744 | 528584190800 |
+| measured | 1 | before9 | 19.60 | 19.41 | 0.15 | 551518208 | 446495901373 |
+| measured | 1 | after9 | 20.57 | 20.38 | 0.15 | 563527680 | 459951238537 |
+| measured | 1 | before10 | 22.43 | 22.20 | 0.15 | 545144832 | 513439917001 |
+| measured | 1 | after10 | 24.16 | 23.96 | 0.14 | 548700160 | 528499850743 |
+| measured | 2 | after10 | 23.92 | 23.74 | 0.14 | 552878080 | 528350569170 |
+| measured | 2 | before10 | 22.34 | 22.16 | 0.12 | 547176448 | 513319506389 |
+| measured | 2 | after9 | 20.26 | 20.08 | 0.15 | 553172992 | 460055787666 |
+| measured | 2 | before9 | 18.91 | 18.74 | 0.13 | 556302336 | 446384213548 |
+| measured | 3 | before9 | 18.91 | 18.70 | 0.13 | 553762816 | 446228518209 |
+| measured | 3 | after9 | 20.57 | 20.38 | 0.14 | 549552128 | 459904901641 |
+| measured | 3 | before10 | 22.63 | 22.40 | 0.16 | 543752192 | 513409994694 |
+| measured | 3 | after10 | 24.23 | 24.04 | 0.14 | 544784384 | 528310363802 |
+| measured | 4 | after10 | 24.01 | 23.83 | 0.13 | 552828928 | 528327017532 |
+| measured | 4 | before10 | 22.46 | 22.24 | 0.14 | 562855936 | 513310679214 |
+| measured | 4 | after9 | 20.67 | 20.48 | 0.15 | 549732352 | 460081391243 |
+| measured | 4 | before9 | 19.49 | 19.23 | 0.18 | 543490048 | 446493134183 |
+
+Report SHA-256: `15a5fbf37dc15f6d24eae63c3f24e517ceab196e9d0b5ec56ab1fc8fc126f028`.
+
+#### Reverse screen
+
+| Phase | Round | Variant | Wall s | User s | System s | Peak RSS bytes | Retired instructions |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| warmup | 0 | before9 | 18.83 | 18.65 | 0.14 | 554549248 | 446435108505 |
+| warmup | 0 | after9 | 23.51 | 23.27 | 0.17 | 543457280 | 608125720542 |
+| measured | 1 | before9 | 18.82 | 18.68 | 0.10 | 548945920 | 446167385955 |
+| measured | 1 | after9 | 23.74 | 23.55 | 0.14 | 536330240 | 608230448878 |
+
+Report SHA-256: `c4595390a61aa1202099deb12f469fd4851a6e988419d7440b1898299a21665d`.
+
+### Reproduction
+
+The following patches and scripts are informational evidence for the measured
+experiments, not new test entry points. Apply each zero-context product patch
+independently to the pinned baseline with `git apply --unidiff-zero`. Keep the 24 regression assertions when switching
+variants. Save the scripts at their labelled paths. Recreate the frozen target
+with `git archive 154ab5d8 src` and extract it under
+`build/performance-remediation/signature-prefilter/target`. Preserve the pinned
+before-v9 and before-v10 artifacts in that directory’s parent. Run the build
+scripts from the checkout, inspect and pin the new build reports/artifacts, then
+run the reviewed timing scripts serially with fresh result directories. Local
+binary pins may differ on a new toolchain; recapture reviewed pins without
+removing source, artifact or byte-equivalence checks.
+
+File: `/tmp/panack-signature-prefilter-product-zero.patch`; SHA-256: `dc826561832b84123fd17805efd7656244f74073143ae60500ccdc9c2f87e9ea`.
+
+```diff
+--- a/src/compiler/body_types.panack
++++ b/src/compiler/body_types.panack
+@@ -22,0 +23 @@ pub pure body_signature(
++  name = identity.name
+@@ -26 +27 @@ pub pure body_signature(
+-    if signature.binding.identity == identity {
++    if signature.binding.identity.name == name && signature.binding.identity == identity {
+--- a/src/compiler/module_emission.panack
++++ b/src/compiler/module_emission.panack
+@@ -192,0 +193 @@ pure module_emission_signature(
++  name = identity.name
+@@ -195 +196 @@ pure module_emission_signature(
+-    if signature.binding.identity == identity {
++    if signature.binding.identity.name == name && signature.binding.identity == identity {
+```
+
+File: `/tmp/panack-signature-reverse-product-zero.patch`; SHA-256: `d49fa7d4d2e99ece7f2fc7a6625370d18f2127d94638811f1962aff2e5ef27e3`.
+
+```diff
+--- a/src/compiler/body_types.panack
++++ b/src/compiler/body_types.panack
+@@ -23,3 +23,5 @@ pub pure body_signature(
+-  mut found: Option[ModuleSignature] = None()
+-
+-  for signature in signatures {
++  // Searching backwards preserves the last matching signature.
++  mut index: Nat = signatures.len()
++  while index > 0 {
++    index = index - 1
++    signature = signatures[index]
+@@ -27 +29 @@ pub pure body_signature(
+-      found = Some(signature)
++      return Some(signature)
+@@ -30,2 +32 @@ pub pure body_signature(
+-
+-  found
++  None()
+--- a/src/compiler/module_emission.panack
++++ b/src/compiler/module_emission.panack
+@@ -193,2 +193,5 @@ pure module_emission_signature(
+-  mut selected: Option[ModuleSignature] = None()
+-  for signature in signatures {
++  // Searching backwards preserves the last matching signature.
++  mut index: Nat = signatures.len()
++  while index > 0 {
++    index = index - 1
++    signature = signatures[index]
+@@ -196,2 +199,2 @@ pure module_emission_signature(
+-      selected = Some(signature)
+-    } else {}
++      return Some(signature)
++    }
+@@ -199 +202 @@ pure module_emission_signature(
+-  selected
++  None()
+```
+
+File: `/tmp/panack-signature-prefilter-build.cjs`; SHA-256: `0522e97cf82ca1ba221b02c94f8699b6100664e2a1104c3815f017a3468bac07`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const root=process.cwd(),dir=path.resolve('build/performance-remediation/signature-prefilter');
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const vm=path.resolve('build/performance-remediation/direct-call-index-vm'),writer=path.resolve('build/probes/typed-execution.bc');
+assert.equal(sha(vm),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');
+assert.equal(sha(writer),'c44c3891652f349c8c052c9c60828cdf1580193a3870b08b5b49b3b5c3e0b0d8');
+const sources=['src/compiler/body_types.panack','src/compiler/module_emission.panack'].map(file=>({file,sha256:sha(file)}));
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];Object.assign(env,{PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root});
+function run(id,args){const r=spawnSync(vm,args,{env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});fs.writeFileSync(dir+'/'+id+'.stdout',r.stdout||'');fs.writeFileSync(dir+'/'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout;}
+run('build-v9',['run',dir+'/before-v9.bc','compile','src/compiler/main.panack','-o',dir+'/after-v9.bc']);
+const hex=run('build-v10',['run',writer,'--project','src/compiler/main.panack']);assert(/^(?:[0-9a-f]{2})+\n$/.test(hex),'invalid writer hex');fs.writeFileSync(dir+'/after-v10.bc',Buffer.from(hex.trim(),'hex'));
+for(const fmt of ['v9','v10'])run('check-'+fmt,['check',dir+'/after-'+fmt+'.bc']);
+for(const s of sources)assert.equal(sha(s.file),s.sha256);
+const report={sources,vmSha256:sha(vm),writerSha256:sha(writer),artifacts:['before-v9','before-v10','after-v9','after-v10'].map(name=>({name,sha256:sha(dir+'/'+name+'.bc'),bytes:fs.statSync(dir+'/'+name+'.bc').size}))};fs.writeFileSync(dir+'/build-report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
+```
+
+File: `/tmp/panack-signature-reverse-build.cjs`; SHA-256: `a512bd797cff8884ec7aa73159b0c3e836cc5a7a6fe46df5851c918fcf6292d5`.
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const root=process.cwd(),dir=path.resolve('build/performance-remediation/signature-reverse');fs.mkdirSync(dir);
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const vm=path.resolve('build/performance-remediation/direct-call-index-vm'),before=path.resolve('build/performance-remediation/signature-prefilter/before-v9.bc');
+assert.equal(sha(vm),'1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d');assert.equal(sha(before),'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8');
+const sources=['src/compiler/body_types.panack','src/compiler/module_emission.panack'].map(file=>({file,sha256:sha(file)}));
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(k.startsWith('PANACKELTY_')||k.startsWith('PANACK_PROBE_'))delete env[k];Object.assign(env,{PANACKELTY_STDLIB_PATH:root+'/src/stdlib',PANACKELTY_BOOTSTRAP_ROOT:root});
+function run(id,args){const r=spawnSync(vm,args,{env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});fs.writeFileSync(dir+'/'+id+'.stdout',r.stdout||'');fs.writeFileSync(dir+'/'+id+'.stderr',r.stderr||'');assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout;}
+const artifact=dir+'/after-v9.bc';assert.equal(run('build-v9',['run',before,'compile','src/compiler/main.panack','-o',artifact]),'wrote '+artifact+'\n');run('check-v9',['check',artifact]);for(const s of sources)assert.equal(sha(s.file),s.sha256);
+const report={sources,vmSha256:sha(vm),builderSha256:sha(before),artifacts:[{name:'after-v9',sha256:sha(artifact),bytes:fs.statSync(artifact).size}]};fs.writeFileSync(dir+'/build-report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
+```
+
+File: `/tmp/panack-signature-prefilter-pairs.cjs`; SHA-256: `3d89c7a4e6cd08e1b85bf5c5d65eec4534ae6a7c3565ef96f5bad49ad6bb7d8a`.
+
+```javascript
+'use strict';
+// Run from the checkout only after review and serial-workload authorisation.
+const fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const crypto = require('crypto'), {spawnSync} = require('child_process');
+const SOURCE = '154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+const VM_SHA = '1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d';
+const PINS = {
+  before9: 'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',
+  before10: 'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8',
+  after9: 'f566b99604d3ea28acb6fefd13601751735196c765ef90ff6c18d7fed7598b31',
+  after10: '7f20ebbd09f517ac6550b4c5d3dac82106a16bfbdad55949f151b9be663b1fe9',
+};
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function parseTime(raw) {
+  const one = re => { const matches = [...raw.matchAll(re)]; assert.equal(matches.length, 1, `ambiguous or absent time field ${re}`); return matches[0]; };
+  const t = one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g);
+  const rss = one(/(\d+)\s+maximum resident set size/g), ins = one(/(\d+)\s+instructions retired/g);
+  const row = {wall: Number(t[1]), user: Number(t[2]), sys: Number(t[3]), rss: Number(rss[1]), instructions: Number(ins[1])};
+  for (const n of Object.values(row)) assert(Number.isFinite(n) && n >= 0);
+  assert(Number.isSafeInteger(row.rss) && Number.isSafeInteger(row.instructions));
+  assert(row.rss > 0 && row.instructions > 0);
+  return row;
+}
+function main() {
+  assert.equal(process.argv.length, 2, 'no arguments supported');
+  for (const pin of Object.values(PINS)) assert.match(pin, /^[0-9a-f]{64}$/, 'candidate pins must be explicitly finalised');
+  const root = fs.realpathSync(process.cwd());
+  const base = path.join(root, 'build/performance-remediation/signature-prefilter');
+  const buildReportFile = path.join(base, 'build-report.json');
+  const buildReportSha256 = '1ff7d80ce8124cc3530295a144eb6504d0fa7cb8be965c6f664caecb97323070';
+  assert.equal(hash(buildReportFile), buildReportSha256);
+  const buildProvenance = JSON.parse(fs.readFileSync(buildReportFile, 'utf8'));
+  const target = fs.realpathSync(path.join(base, 'target'));
+  assert.equal(target, path.join(base, 'target'), 'target must not redirect via symlinks');
+  const vm = path.join(root, 'build/performance-remediation/direct-call-index-vm');
+  const variants = Object.fromEntries(Object.keys(PINS).map(key => [key, path.join(base, key.replace(/(9|10)$/, '-v$1') + '.bc')]));
+  const out = '/tmp/panack-signature-prefilter-pairs', output = path.join(out, 'result.bc');
+  const expected = fs.readFileSync(variants.before9);
+  const pins = () => { assert.equal(hash(vm), VM_SHA); for (const [key, file] of Object.entries(variants)) assert.equal(hash(file), PINS[key], key); };
+  pins();
+  const source = inventory(path.join(target, 'src'), 'src/');
+  const tree = spawnSync('git', ['ls-tree', '-r', '-z', SOURCE, '--', 'src'], {cwd: root, encoding: 'utf8'});
+  assert.ifError(tree.error); assert.equal(tree.status, 0, tree.stderr);
+  const expectedTree = tree.stdout.split('\0').filter(Boolean).map(line => {
+    const m = line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/); assert(m, `unsupported tree entry ${line}`);
+    return {path: m[2], gitBlob: m[1]};
+  }).sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const actualTree = source.map(({path,gitBlob}) => ({path,gitBlob})).sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  assert.deepEqual(actualTree, expectedTree, 'frozen target differs from pinned Git source');
+  const verify = () => { assert.equal(hash(buildReportFile), buildReportSha256); pins(); assert.deepEqual(inventory(path.join(target, 'src'), 'src/'), source, 'target source changed'); };
+  fs.mkdirSync(out, {mode: 0o700}); // Refuse overwrite of any previous evidence.
+  const plan = Object.keys(variants).map(variant => ({phase: 'warmup', round: 0, variant}));
+  for (let round = 1; round <= 4; round++) for (const variant of round % 2 ?
+    ['before9','after9','before10','after10'] : ['after10','before10','after9','before9']) plan.push({phase: 'measured', round, variant});
+  const report = {completed: false, buildReportSha256, buildProvenance, sourceCommit: SOURCE, sourceManifestSha256: digest(JSON.stringify(source)),
+    runnerSha256: hash(__filename), vm: {file: vm, sha256: VM_SHA}, compilerPins: PINS, compilers: variants,
+    cwd: target, outputPath: output, expectedOutputSha256: PINS.before9,
+    method: 'Four warmups (one per variant), then four balanced rounds of adjacent before/after pairs. All rows retained; no exclusions. Fresh processes, serial, compiler only. Source hashing before and after each row warms filesystem pages; this is not a cold-filesystem measurement.', plan, rows: []};
+  const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, 'source-manifest.json'), JSON.stringify(source, null, 2) + '\n');
+  save();
+  const env = {...process.env, LC_ALL: 'C'};
+  for (const key of Object.keys(env)) if (/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(key)) delete env[key];
+  env.PANACKELTY_BOOTSTRAP_ROOT = target; env.PANACKELTY_STDLIB_PATH = path.join(target, 'src/stdlib');
+  report.compilerEnvironment = {LC_ALL: env.LC_ALL, PANACKELTY_BOOTSTRAP_ROOT: target, PANACKELTY_STDLIB_PATH: env.PANACKELTY_STDLIB_PATH};
+  try {
+    for (const item of plan) {
+      verify(); assert(!fs.existsSync(output), 'unretained prior result.bc');
+      const id = `${item.phase}-${item.round}-${item.variant}`;
+      const args = ['-l', vm, 'run', variants[item.variant], 'compile', 'src/compiler/main.panack', '-o', output];
+      report.activeRun = {id, args}; save();
+      const result = spawnSync('/usr/bin/time', args, {cwd: target, env, encoding: 'utf8', timeout: 300000, maxBuffer: 32 * 1024 * 1024});
+      fs.writeFileSync(path.join(out, id + '.time'), result.stderr || '');
+      fs.writeFileSync(path.join(out, id + '.stdout'), result.stdout || '');
+      assert.ifError(result.error); assert.equal(result.status, 0, result.stderr); assert.equal(result.signal, null);
+      assert.equal(result.stdout, `wrote ${output}\n`);
+      assert(fs.readFileSync(output).equals(expected), `${id}: output byte mismatch`);
+      const retained = path.join(out, id + '.bc'); fs.renameSync(output, retained);
+      const row = {...item, id, ...parseTime(result.stderr), output: retained, outputSha256: hash(retained), compilerSha256: hash(variants[item.variant])};
+      report.rows.push(row); delete report.activeRun; save();
+      verify(); console.log(JSON.stringify(row));
+    }
+    assert.equal(report.rows.length, 20); verify(); report.completed = true; save();
+  } catch (error) { report.error = error.stack; save(); throw error; }
+}
+if (require.main === module) main();
+module.exports = {parseTime, inventory};
+```
+
+File: `/tmp/panack-signature-reverse-screen.cjs`; SHA-256: `ca2e4ea66a106b80a7c89f7712afff8ccf77e9f28ad57c56244b16278f42986a`.
+
+```javascript
+'use strict';
+// Run from the checkout only after review and serial-workload authorisation.
+const fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const crypto = require('crypto'), {spawnSync} = require('child_process');
+const SOURCE = '154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+const VM_SHA = '1c86d24b8c7c3e7cfbc722ce882c2c9866dd4ebce04555f2dd57074607b2592d';
+const PINS = {
+  before9: 'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',
+  after9: 'a61409ce11ea1595fad44470ab41af3fee1483545e8dd4775f3e5483056637b2',
+};
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+function parseTime(raw) {
+  const one = re => { const matches = [...raw.matchAll(re)]; assert.equal(matches.length, 1, `ambiguous or absent time field ${re}`); return matches[0]; };
+  const t = one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g);
+  const rss = one(/(\d+)\s+maximum resident set size/g), ins = one(/(\d+)\s+instructions retired/g);
+  const row = {wall: Number(t[1]), user: Number(t[2]), sys: Number(t[3]), rss: Number(rss[1]), instructions: Number(ins[1])};
+  for (const n of Object.values(row)) assert(Number.isFinite(n) && n >= 0);
+  assert(Number.isSafeInteger(row.rss) && Number.isSafeInteger(row.instructions));
+  assert(row.rss > 0 && row.instructions > 0);
+  return row;
+}
+function main() {
+  assert.equal(process.argv.length, 2, 'no arguments supported');
+  for (const pin of Object.values(PINS)) assert.match(pin, /^[0-9a-f]{64}$/, 'candidate pins must be explicitly finalised');
+  const root = fs.realpathSync(process.cwd());
+  const base = path.join(root, 'build/performance-remediation/signature-prefilter');
+  const candidateBase = path.join(root, 'build/performance-remediation/signature-reverse');
+  const buildReportFile = path.join(candidateBase, 'build-report.json');
+  const buildReportSha256 = 'a301323da7361e5f5b96e9b0aaef747650262d6921a7041c00b23f3edfa175ad';
+  assert.match(buildReportSha256, /^[0-9a-f]{64}$/, 'build provenance pin must be finalised');
+  assert.equal(hash(buildReportFile), buildReportSha256);
+  const buildProvenance = JSON.parse(fs.readFileSync(buildReportFile, 'utf8'));
+  const target = fs.realpathSync(path.join(base, 'target'));
+  assert.equal(target, path.join(base, 'target'), 'target must not redirect via symlinks');
+  const vm = path.join(root, 'build/performance-remediation/direct-call-index-vm');
+  const variants = {before9: path.join(base, 'before-v9.bc'), after9: path.join(candidateBase, 'after-v9.bc')};
+  const out = '/tmp/panack-signature-reverse-screen', output = path.join(out, 'result.bc');
+  const expected = fs.readFileSync(variants.before9);
+  const pins = () => { assert.equal(hash(vm), VM_SHA); for (const [key, file] of Object.entries(variants)) assert.equal(hash(file), PINS[key], key); };
+  pins();
+  const source = inventory(path.join(target, 'src'), 'src/');
+  const tree = spawnSync('git', ['ls-tree', '-r', '-z', SOURCE, '--', 'src'], {cwd: root, encoding: 'utf8'});
+  assert.ifError(tree.error); assert.equal(tree.status, 0, tree.stderr);
+  const expectedTree = tree.stdout.split('\0').filter(Boolean).map(line => {
+    const m = line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/); assert(m, `unsupported tree entry ${line}`);
+    return {path: m[2], gitBlob: m[1]};
+  }).sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const actualTree = source.map(({path,gitBlob}) => ({path,gitBlob})).sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  assert.deepEqual(actualTree, expectedTree, 'frozen target differs from pinned Git source');
+  const verify = () => { assert.equal(hash(buildReportFile), buildReportSha256); pins(); assert.deepEqual(inventory(path.join(target, 'src'), 'src/'), source, 'target source changed'); };
+  fs.mkdirSync(out, {mode: 0o700}); // Refuse overwrite of any previous evidence.
+  const plan = Object.keys(variants).map(variant => ({phase: 'warmup', round: 0, variant}));
+  for (const variant of ['before9', 'after9']) plan.push({phase: 'measured', round: 1, variant});
+  const report = {completed: false, screeningCriterion: {kind: 'conservative experiment selection, not a performance acceptance budget', predicate: 'measured candidate wall < baseline wall AND candidate retired instructions < baseline instructions', nextStep: 'If both are lower, review RSS before authorising a separate balanced v9/v10 series; do not pool these four screening rows with that series'}, escalationGatePassed: null, buildReportSha256, buildProvenance, sourceCommit: SOURCE, sourceManifestSha256: digest(JSON.stringify(source)),
+    runnerSha256: hash(__filename), vm: {file: vm, sha256: VM_SHA}, compilerPins: PINS, compilers: variants,
+    cwd: target, outputPath: output, expectedOutputSha256: PINS.before9,
+    method: 'Diagnostic screening only: v9 warmup before, warmup after, measured before, measured after. One measured pair is not acceptance evidence or a statistical performance claim. If promising, a separate v9/v10 balanced series is required; otherwise retain all four rows and reject the experiment. All rows retained; no exclusions. Fresh processes, serial, compiler only. Source hashing before and after each row warms filesystem pages; this is not a cold-filesystem measurement.', plan, rows: []};
+  const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, 'source-manifest.json'), JSON.stringify(source, null, 2) + '\n');
+  save();
+  const env = {...process.env, LC_ALL: 'C'};
+  for (const key of Object.keys(env)) if (/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(key)) delete env[key];
+  env.PANACKELTY_BOOTSTRAP_ROOT = target; env.PANACKELTY_STDLIB_PATH = path.join(target, 'src/stdlib');
+  report.compilerEnvironment = {LC_ALL: env.LC_ALL, PANACKELTY_BOOTSTRAP_ROOT: target, PANACKELTY_STDLIB_PATH: env.PANACKELTY_STDLIB_PATH};
+  try {
+    for (const item of plan) {
+      verify(); assert(!fs.existsSync(output), 'unretained prior result.bc');
+      const id = `${item.phase}-${item.round}-${item.variant}`;
+      const args = ['-l', vm, 'run', variants[item.variant], 'compile', 'src/compiler/main.panack', '-o', output];
+      report.activeRun = {id, args}; save();
+      const result = spawnSync('/usr/bin/time', args, {cwd: target, env, encoding: 'utf8', timeout: 300000, maxBuffer: 32 * 1024 * 1024});
+      fs.writeFileSync(path.join(out, id + '.time'), result.stderr || '');
+      fs.writeFileSync(path.join(out, id + '.stdout'), result.stdout || '');
+      assert.ifError(result.error); assert.equal(result.status, 0, result.stderr); assert.equal(result.signal, null);
+      assert.equal(result.stdout, `wrote ${output}\n`);
+      assert(fs.readFileSync(output).equals(expected), `${id}: output byte mismatch`);
+      const retained = path.join(out, id + '.bc'); fs.renameSync(output, retained);
+      const row = {...item, id, ...parseTime(result.stderr), output: retained, outputSha256: hash(retained), compilerSha256: hash(variants[item.variant])};
+      report.rows.push(row); delete report.activeRun; save();
+      verify(); console.log(JSON.stringify(row));
+    }
+    assert.equal(report.rows.length, 4); verify();
+    const baseline = report.rows.find(r => r.phase === 'measured' && r.variant === 'before9');
+    const candidate = report.rows.find(r => r.phase === 'measured' && r.variant === 'after9');
+    report.escalationGatePassed = candidate.wall < baseline.wall && candidate.instructions < baseline.instructions;
+    report.screeningComparison = {baselineId: baseline.id, candidateId: candidate.id, wallLower: candidate.wall < baseline.wall, instructionsLower: candidate.instructions < baseline.instructions, baselineRss: baseline.rss, candidateRss: candidate.rss, rssAssessmentRequiredBeforeFullSeries: report.escalationGatePassed};
+    report.completed = true; save();
+  } catch (error) { report.error = error.stack; save(); throw error; }
+}
+if (require.main === module) main();
+module.exports = {parseTime, inventory};
+```
+
+File: `/tmp/panack-signature-prefilter-analyse.cjs`; SHA-256: `e49c3cb23d3f2e29795eb551542b791d364f383acbd352339ca2b6b9f96218cb`.
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');const dir='/tmp/panack-signature-prefilter-pairs',r=JSON.parse(fs.readFileSync(dir+'/report.json'));assert(r.completed);assert.equal(r.rows.length,20);const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');const median=a=>{const b=[...a].sort((x,y)=>x-y);return (b[(b.length-1)>>1]+b[b.length>>1])/2;};const {parseTime}=require('/tmp/panack-signature-prefilter-pairs.cjs');for(const row of r.rows){assert.equal(sha(row.output),r.expectedOutputSha256);for(const [k,v]of Object.entries(parseTime(fs.readFileSync(dir+'/'+row.id+'.time','utf8'))))assert.equal(row[k],v);}
+const out={completed:true,formats:{}};for(const fmt of ['9','10']){const before=r.rows.filter(x=>x.phase==='measured'&&x.variant==='before'+fmt),after=r.rows.filter(x=>x.phase==='measured'&&x.variant==='after'+fmt);assert.equal(before.length,4);assert.equal(after.length,4);const stats={};for(const key of ['wall','user','sys','rss','instructions']){const b=median(before.map(x=>x[key])),a=median(after.map(x=>x[key]));stats[key]={beforeMedian:b,afterMedian:a,changePercent:100*(a/b-1),beforeRange:[Math.min(...before.map(x=>x[key])),Math.max(...before.map(x=>x[key]))],afterRange:[Math.min(...after.map(x=>x[key])),Math.max(...after.map(x=>x[key]))]};}stats.wallPairs=before.map(b=>{const a=after.find(x=>x.round===b.round);return {round:b.round,before:b.wall,after:a.wall,changePercent:100*(a.wall/b.wall-1)};});out.formats['v'+fmt]=stats;}fs.writeFileSync('/tmp/panack-signature-prefilter-analysis.json',JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify(out,null,2));
+```
+
+### Observer reproduction and raw reports
+
+The observer is isolated from the product VM. Copy the pinned `src/vm/execute.c`
+and `src/vm/main.c` into the corresponding `/tmp/panack-signature-observer-*.c`
+paths before the build. Save the following source files under their labels; run
+the metadata build script, extract each baseline compiler’s metadata using the
+metadata helper, then generate `labels.h`. Build and run normal/sanitizer mocks
+and the usage check before the reviewed two-run workload script. All other linked
+objects come from the unchanged baseline VM build. Recheck and recapture local
+binary/source/script pins if rebuilding, retaining every validity check. The usage
+smoke also requires `/tmp/panack-equality-census-baseline-vm`, the uninstrumented
+binary built in the [preceding census reproduction](#gi789-compiler-equality-census-10-december-2026).
+
+```sh
+set -eu
+cp src/vm/execute.c /tmp/panack-signature-observer-execute.c
+cp src/vm/main.c /tmp/panack-signature-observer-main.c
+sh /tmp/panack-signature-observer-metadata-build.sh
+/tmp/panack-signature-observer-metadata build/performance-remediation/signature-prefilter/before-v9.bc > /tmp/panack-signature-observer-v9-metadata.tsv
+/tmp/panack-signature-observer-metadata build/performance-remediation/signature-prefilter/before-v10.bc > /tmp/panack-signature-observer-v10-metadata.tsv
+ruby /tmp/panack-signature-observer-labels.rb
+sh /tmp/panack-signature-observer-build.sh
+/tmp/panack-signature-observer-selfcheck
+ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/panack-signature-observer-asan-selfcheck
+ruby /tmp/panack-signature-observer-smoke.rb
+# Review final pins before running this script against a fresh results directory.
+node /tmp/panack-signature-observer-run.cjs
+```
+
+v9 raw report, SHA-256 `17f8fd3405ff5b0e3ecf56fda5cc454fbbb5714961c878440eac07b43e7849b3`:
+
+```text
+SIGNATURE	scope	enabled-main-thread-only;other-threads-excluded
+SIGNATURE	status	overflow=0	unknown_entry_names=0	unknown_return_names=0	unexpected_entry_labels=0	unexpected_return_labels=0	ignored_entries=13646466	ignored_returns=13646466
+SIGNATURE	target	index=0	label=$module22_body_signature	entries=61101	valid=61101	returns=61101	empty=0	length_sum=101122155	maximum_length=1655	invalid_arity=0	null_arguments=0	null_array=0	non_array=0	invalid_return_arity=0
+SIGNATURE	target	index=1	label=$module42_module_emission_signature	entries=218	valid=218	returns=218	empty=0	length_sum=360790	maximum_length=1655	invalid_arity=0	null_arguments=0	null_array=0	non_array=0	invalid_return_arity=0
+SIGNATURE	complete	1
+```
+
+v10 raw report, SHA-256 `17f8fd3405ff5b0e3ecf56fda5cc454fbbb5714961c878440eac07b43e7849b3`:
+
+```text
+SIGNATURE	scope	enabled-main-thread-only;other-threads-excluded
+SIGNATURE	status	overflow=0	unknown_entry_names=0	unknown_return_names=0	unexpected_entry_labels=0	unexpected_return_labels=0	ignored_entries=13646466	ignored_returns=13646466
+SIGNATURE	target	index=0	label=$module22_body_signature	entries=61101	valid=61101	returns=61101	empty=0	length_sum=101122155	maximum_length=1655	invalid_arity=0	null_arguments=0	null_array=0	non_array=0	invalid_return_arity=0
+SIGNATURE	target	index=1	label=$module42_module_emission_signature	entries=218	valid=218	returns=218	empty=0	length_sum=360790	maximum_length=1655	invalid_arity=0	null_arguments=0	null_array=0	non_array=0	invalid_return_arity=0
+SIGNATURE	complete	1
+```
+
+File: `/tmp/panack-signature-observer.h`; SHA-256: `51b56a9cffbcdb46104a96e76edcc0f3bad5774ae86f1c27fffe94116c96c441`.
+
+```c
+#ifndef PANACK_SIGNATURE_OBSERVER_H
+#define PANACK_SIGNATURE_OBSERVER_H
+#include "program.h"
+#include "value.h"
+#include <stdint.h>
+#include <stdbool.h>
+typedef struct {
+    uint64_t entries, valid, returns, empty, length_sum, maximum_length;
+    uint64_t invalid_arity, null_arguments, null_array, non_array, invalid_return_arity;
+} SignatureTarget;
+typedef struct {
+    SignatureTarget targets[2];
+    uint64_t unknown_entry_names, unknown_return_names;
+    uint64_t unexpected_entry_labels, unexpected_return_labels;
+    uint64_t ignored_entries, ignored_returns;
+    bool overflow;
+} SignatureObservation;
+extern const char *const signature_observer_labels[2];
+void signature_observer_begin(void);
+void signature_observer_reset(void);
+void signature_observer_enter(const Function *function, Value *const *arguments);
+void signature_observer_return(const Function *function);
+void signature_observer_snapshot(SignatureObservation *out);
+void signature_observer_report(void);
+#define VM_TEST_FRAME_FIELDS
+#define VM_TEST_FRAME_ENTER(frame, function, arguments) signature_observer_enter(function, arguments)
+#define VM_TEST_FRAME_RETURN(frame, function) signature_observer_return(function)
+#define VM_TEST_FRAME_FREE(frame) ((void)(frame))
+#endif
+```
+
+File: `/tmp/panack-signature-observer.c`; SHA-256: `d82a8d0964e88e1307751d14b6b1a204a45bb6a8479b269f699e59c469e25d33`.
+
+```c
+#include "/tmp/panack-signature-observer.h"
+#include "/tmp/panack-signature-observer-labels.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+_Static_assert(sizeof(size_t) <= sizeof(uint64_t), "diagnostic length conversion");
+static _Thread_local SignatureObservation state;
+static _Thread_local bool enabled;
+static void add(uint64_t *counter, uint64_t count)
+{
+    if (UINT64_MAX - *counter < count) { *counter = UINT64_MAX; state.overflow = true; }
+    else *counter += count;
+}
+static int selected(const Function *function, bool returning)
+{
+    if (!function || !function->name) {
+        add(returning ? &state.unknown_return_names : &state.unknown_entry_names, 1);
+        return -1;
+    }
+    for (size_t i = 0; i < 2; i++) if (!strcmp(function->name, signature_observer_labels[i])) return (int)i;
+    const char *suffixes[] = {"body_signature", "module_emission_signature"};
+    size_t length = strlen(function->name);
+    for (size_t i = 0; i < 2; i++) {
+        size_t suffix = strlen(suffixes[i]);
+        if (length >= suffix && !strcmp(function->name + length - suffix, suffixes[i]) &&
+            (length == suffix || function->name[length - suffix - 1] == '_')) {
+            add(returning ? &state.unexpected_return_labels : &state.unexpected_entry_labels, 1);
+            return -1;
+        }
+    }
+    add(returning ? &state.ignored_returns : &state.ignored_entries, 1);
+    return -1;
+}
+void signature_observer_begin(void) { signature_observer_reset(); enabled = true; }
+void signature_observer_reset(void) { memset(&state, 0, sizeof(state)); }
+void signature_observer_snapshot(SignatureObservation *out) { *out = state; }
+void signature_observer_enter(const Function *function, Value *const *arguments)
+{
+    if (!enabled) return;
+    int index = selected(function, false);
+    if (index < 0) return;
+    SignatureTarget *target = &state.targets[index];
+    add(&target->entries, 1);
+    if (function->param_count != 2) { add(&target->invalid_arity, 1); return; }
+    if (!arguments) { add(&target->null_arguments, 1); return; }
+    if (!arguments[0]) { add(&target->null_array, 1); return; }
+    if (arguments[0]->kind != V_ARRAY) { add(&target->non_array, 1); return; }
+    uint64_t length = (uint64_t)arguments[0]->as.sequence.count;
+    add(&target->valid, 1);
+    add(&target->length_sum, length);
+    if (!length) add(&target->empty, 1);
+    if (length > target->maximum_length) target->maximum_length = length;
+}
+void signature_observer_return(const Function *function)
+{
+    if (!enabled) return;
+    int index = selected(function, true);
+    if (index < 0) return;
+    SignatureTarget *target = &state.targets[index];
+    if (function->param_count != 2) { add(&target->invalid_return_arity, 1); return; }
+    add(&target->returns, 1);
+}
+void signature_observer_report(void)
+{
+    if (!enabled) { fputs("SIGNATURE\tscope-unavailable\texit-thread-not-enabled\n", stderr); return; }
+    fputs("SIGNATURE\tscope\tenabled-main-thread-only;other-threads-excluded\n", stderr);
+    fprintf(stderr, "SIGNATURE\tstatus\toverflow=%u\tunknown_entry_names=%" PRIu64 "\tunknown_return_names=%" PRIu64 "\tunexpected_entry_labels=%" PRIu64 "\tunexpected_return_labels=%" PRIu64 "\tignored_entries=%" PRIu64 "\tignored_returns=%" PRIu64 "\n",
+        state.overflow ? 1u : 0u, state.unknown_entry_names, state.unknown_return_names,
+        state.unexpected_entry_labels, state.unexpected_return_labels, state.ignored_entries, state.ignored_returns);
+    for (size_t i = 0; i < 2; i++) {
+        SignatureTarget *t = &state.targets[i];
+        fprintf(stderr, "SIGNATURE\ttarget\tindex=%zu\tlabel=%s\tentries=%" PRIu64 "\tvalid=%" PRIu64 "\treturns=%" PRIu64 "\tempty=%" PRIu64 "\tlength_sum=%" PRIu64 "\tmaximum_length=%" PRIu64 "\tinvalid_arity=%" PRIu64 "\tnull_arguments=%" PRIu64 "\tnull_array=%" PRIu64 "\tnon_array=%" PRIu64 "\tinvalid_return_arity=%" PRIu64 "\n",
+            i, signature_observer_labels[i], t->entries, t->valid, t->returns, t->empty, t->length_sum, t->maximum_length,
+            t->invalid_arity, t->null_arguments, t->null_array, t->non_array, t->invalid_return_arity);
+    }
+    fputs("SIGNATURE\tcomplete\t1\n", stderr);
+}
+#ifdef SIGNATURE_OBSERVER_SELFTEST
+void signature_observer_seed_saturated(void)
+{
+    for (size_t i = 0; i < 2; i++) {
+        SignatureTarget *t = &state.targets[i];
+        t->entries = t->valid = t->returns = t->empty = t->length_sum = UINT64_MAX;
+        t->invalid_arity = t->null_arguments = t->null_array = t->non_array = t->invalid_return_arity = UINT64_MAX;
+    }
+    state.overflow = false;
+}
+#endif
+```
+
+File: `/tmp/panack-signature-observer-labels.h`; SHA-256: `03ad361581aeedba80b6fc858cc1ae3e736bc1cf72dac3823544895087d3c646`.
+
+```c
+const char *const signature_observer_labels[2] = {"$module22_body_signature", "$module42_module_emission_signature"};
+```
+
+File: `/tmp/panack-signature-observer-labels.rb`; SHA-256: `7f4f95dc0aa33dcadf1787b71ffa509a0d859e41732f425c4b6e5835e0303120`.
+
+```ruby
+a=File.readlines('/tmp/panack-signature-observer-v9-metadata.tsv').map{|line|line.chomp.split("\t")}
+b=File.readlines('/tmp/panack-signature-observer-v10-metadata.tsv').map{|line|line.chomp.split("\t")}
+raise 'v9/v10 labels differ' unless a.map{|row|row[2]}==b.map{|row|row[2]}
+raise 'wrong target count' unless a.length==2 && b.length==2
+[a,b].each do |rows|
+  rows.each_with_index do |row,index|
+    suffix=index==0 ? 'body_signature' : 'module_emission_signature'
+    raise 'unexpected metadata' unless row[0]==index.to_s && row[3]=='2' && row[2].match?(/\A\$module\d+_#{suffix}\z/)
+  end
+end
+File.write('/tmp/panack-signature-observer-labels.h', "const char *const signature_observer_labels[2] = {\"#{a[0][2]}\", \"#{a[1][2]}\"};\n")
+```
+
+File: `/tmp/panack-signature-observer-wrapper.c`; SHA-256: `83f5a9219cfbf22418d965aba5f217d483b0df42a6f51d155031c4620e8c5fae`.
+
+```c
+#include "/tmp/panack-signature-observer.h"
+#include <stdio.h>
+#include <stdlib.h>
+int signature_original_main(int argc, char **argv);
+int main(int argc, char **argv)
+{
+    signature_observer_begin();
+    if (atexit(signature_observer_report)) { fputs("SIGNATURE\terror\tatexit-registration-failed\n", stderr); return 125; }
+    return signature_original_main(argc, argv);
+}
+```
+
+File: `/tmp/panack-signature-observer-selfcheck.c`; SHA-256: `a6d2539bda3c73ab1bbf7b24580fb97aa65f2fae21bb317330f190ac0b1fd155`.
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "/tmp/panack-signature-observer.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+void signature_observer_seed_saturated(void);
+static void *disabled_thread(void *unused)
+{
+    (void)unused;
+    Function function = {.name = (char *)signature_observer_labels[0], .param_count = 2};
+    Value array = {.kind = V_ARRAY, .as.sequence = {.count = 999, .items = NULL}};
+    Value *arguments[] = {&array, NULL};
+    signature_observer_enter(&function, arguments); signature_observer_return(&function);
+    SignatureObservation actual, zero = {0};
+    signature_observer_snapshot(&actual);
+    assert(!memcmp(&actual, &zero, sizeof(actual)));
+    signature_observer_report();
+    return NULL;
+}
+int main(void)
+{
+    signature_observer_begin();
+    Function first = {.name = (char *)signature_observer_labels[0], .param_count = 2};
+    Function second = {.name = (char *)signature_observer_labels[1], .param_count = 2};
+    Value array = {.kind = V_ARRAY, .as.sequence = {.count = 3, .items = NULL}};
+    Value *arguments[] = {&array, NULL}; /* No array items or second argument are inspected. */
+    VM_TEST_FRAME_ENTER(NULL, &first, arguments); VM_TEST_FRAME_RETURN(NULL, &first);
+    array.as.sequence.count = 0;
+    VM_TEST_FRAME_ENTER(NULL, &first, arguments); VM_TEST_FRAME_RETURN(NULL, &first);
+    array.as.sequence.count = 3;
+    VM_TEST_FRAME_ENTER(NULL, &first, arguments); VM_TEST_FRAME_RETURN(NULL, &first);
+    array.as.sequence.count = 7;
+    VM_TEST_FRAME_ENTER(NULL, &second, arguments); VM_TEST_FRAME_RETURN(NULL, &second);
+    SignatureObservation actual, expected = {0};
+    expected.targets[0] = (SignatureTarget){.entries = 3, .valid = 3, .returns = 3, .empty = 1, .length_sum = 6, .maximum_length = 3};
+    expected.targets[1] = (SignatureTarget){.entries = 1, .valid = 1, .returns = 1, .length_sum = 7, .maximum_length = 7};
+    signature_observer_snapshot(&actual); assert(!memcmp(&actual, &expected, sizeof(actual)));
+    signature_observer_report();
+    pthread_t thread;
+    assert(!pthread_create(&thread, NULL, disabled_thread, NULL));
+    assert(!pthread_join(thread, NULL));
+    signature_observer_snapshot(&actual); assert(!memcmp(&actual, &expected, sizeof(actual)));
+    signature_observer_reset(); memset(&expected, 0, sizeof(expected));
+    first.param_count = 1;
+    signature_observer_enter(&first, NULL); signature_observer_return(&first);
+    first.param_count = 2;
+    signature_observer_enter(&first, NULL);
+    arguments[0] = NULL; signature_observer_enter(&first, arguments);
+    array.kind = V_BOOL; arguments[0] = &array; signature_observer_enter(&first, arguments);
+    signature_observer_enter(NULL, NULL); signature_observer_return(NULL);
+    Function nameless = {0}, alias = {.name = "$module999_body_signature", .param_count = 2};
+    Function unrelated = {.name = "unrelated", .param_count = 2};
+    signature_observer_enter(&nameless, NULL);
+    signature_observer_enter(&alias, NULL); signature_observer_return(&alias);
+    signature_observer_enter(&unrelated, NULL); signature_observer_return(&unrelated);
+    expected.targets[0] = (SignatureTarget){.entries = 4, .invalid_arity = 1, .null_arguments = 1, .null_array = 1, .non_array = 1, .invalid_return_arity = 1};
+    expected.unknown_entry_names = 2; expected.unknown_return_names = 1;
+    expected.unexpected_entry_labels = expected.unexpected_return_labels = 1;
+    expected.ignored_entries = expected.ignored_returns = 1;
+    signature_observer_snapshot(&actual); assert(!memcmp(&actual, &expected, sizeof(actual)));
+    signature_observer_reset();
+    array.kind = V_ARRAY; array.as.sequence.count = 0;
+    signature_observer_enter(&first, arguments);
+    signature_observer_snapshot(&actual);
+    assert(actual.targets[0].entries == 1 && actual.targets[0].valid == 1 && !actual.targets[0].returns);
+    signature_observer_reset();
+    signature_observer_return(&first); signature_observer_snapshot(&actual);
+    assert(!actual.targets[0].entries && actual.targets[0].returns == 1);
+    signature_observer_reset();
+    array.as.sequence.count = SIZE_MAX;
+    signature_observer_enter(&first, arguments); signature_observer_return(&first);
+    signature_observer_enter(&first, arguments); signature_observer_return(&first);
+    signature_observer_snapshot(&actual);
+    if (SIZE_MAX == UINT64_MAX) assert(actual.targets[0].length_sum == UINT64_MAX && actual.overflow);
+    signature_observer_reset(); signature_observer_seed_saturated();
+    array.as.sequence.count = 1;
+    signature_observer_enter(&first, arguments); signature_observer_return(&first);
+    signature_observer_snapshot(&actual);
+    assert(actual.overflow && actual.targets[0].entries == UINT64_MAX && actual.targets[0].valid == UINT64_MAX && actual.targets[0].returns == UINT64_MAX && actual.targets[0].length_sum == UINT64_MAX);
+    signature_observer_reset();
+    puts("signature observer exact counters, scope and saturation: ok");
+    return 0;
+}
+```
+
+File: `/tmp/panack-signature-observer-metadata.c`; SHA-256: `d27684b5d85244efccd41c361867781cd994c68324d218f97d4ed9611955c857`.
+
+```c
+#include "decode.h"
+#include "verify.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(int argc, char **argv)
+{
+    assert(argc == 2);
+    FILE *input = fopen(argv[1], "rb"); assert(input);
+    assert(fseek(input, 0, SEEK_END) == 0);
+    long length = ftell(input); assert(length > 0 && (unsigned long)length <= MAX_ARTIFACT);
+    rewind(input);
+    uint8_t *bytes = malloc((size_t)length); assert(bytes);
+    assert(fread(bytes, 1, (size_t)length, input) == (size_t)length);
+    assert(fclose(input) == 0);
+    Program program = {0}; const char *error = NULL;
+    assert(decode(bytes, (size_t)length, &program, &error));
+    assert(verify(&program, &error));
+    const char *suffixes[] = {"_body_signature", "_module_emission_signature"};
+    for (size_t target = 0; target < 2; target++) {
+        size_t matches = 0;
+        for (size_t i = 0; i < program.count; i++) {
+            Function *function = &program.functions[i];
+            size_t size = strlen(function->name), suffix = strlen(suffixes[target]);
+            if (size >= suffix && !strcmp(function->name + size - suffix, suffixes[target])) {
+                assert(function->param_count == 2);
+                printf("%zu\t%zu\t%s\t%zu\n", target, i, function->name, function->param_count);
+                matches++;
+            }
+        }
+        assert(matches == 1);
+    }
+    free_program(&program); free(bytes);
+    return 0;
+}
+```
+
+File: `/tmp/panack-signature-observer-metadata-build.sh`; SHA-256: `2d781e5014d729a9223c2932765216188f0b93b675b2fb1da120b754734955e3`.
+
+```sh
+set -eu
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread /tmp/panack-signature-observer-metadata.c build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/execute.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-signature-observer-metadata -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+```
+
+File: `/tmp/panack-signature-observer-build.sh`; SHA-256: `22ed44c5a787fe08ee0f77b1eec6aea1f8debaaf22b33e346a72bca977b40ba9`.
+
+```sh
+set -eu
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread -DPANACK_VM_TEST_OBSERVER\=\"/tmp/panack-signature-observer.h\" -c /tmp/panack-signature-observer-execute.c -o /tmp/panack-signature-observer-execute.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread -Dmain\=signature_original_main -c /tmp/panack-signature-observer-main.c -o /tmp/panack-signature-observer-main.o
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread /tmp/panack-signature-observer.c /tmp/panack-signature-observer-wrapper.c /tmp/panack-signature-observer-execute.o /tmp/panack-signature-observer-main.o build/vm/bigint.o build/vm/buffer.o build/vm/builtins.o build/vm/builtins_collections.o build/vm/builtins_http_state.o build/vm/builtins_numeric.o build/vm/builtins_text.o build/vm/builtins_vm.o build/vm/console_read.o build/vm/console_write.o build/vm/coverage.o build/vm/coverage_session.o build/vm/decode.o build/vm/digest.o build/vm/filesystem_stage.o build/vm/gzip_stream.o build/vm/host.o build/vm/host_capabilities.o build/vm/host_types.o build/vm/http_runtime.o build/vm/http_state.o build/vm/http_transport.o build/vm/numeric.o build/vm/process_async.o build/vm/program.o build/vm/render.o build/vm/root_read.o build/vm/schema.o build/vm/snapshot.o build/vm/state.o build/vm/tasks.o build/vm/tcp.o build/vm/tcp_server.o build/vm/typed_native.o build/vm/utf8.o build/vm/value.o build/vm/verify.o build/vm/worker_group.o build/vm/worker_queue.o build/vm/worker_service.o build/vm/worker_wait.o -o /tmp/panack-signature-observer-vm -lcurl -pthread -lz /opt/homebrew/opt/openssl@3/lib/libcrypto.a
+cc -O2 -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread -DSIGNATURE_OBSERVER_SELFTEST /tmp/panack-signature-observer.c /tmp/panack-signature-observer-selfcheck.c -o /tmp/panack-signature-observer-selfcheck
+cc -O1 -g -fno-omit-frame-pointer -fsanitize\=address,undefined -std\=c11 -Wall -Wextra -Werror -pedantic -Isrc/vm -pthread -DSIGNATURE_OBSERVER_SELFTEST /tmp/panack-signature-observer.c /tmp/panack-signature-observer-selfcheck.c -o /tmp/panack-signature-observer-asan-selfcheck
+```
+
+File: `/tmp/panack-signature-observer-smoke.rb`; SHA-256: `a2b50b145e354b125dfa7412ed360fec69e7005212b45e36c99fa38747bcb6f3`.
+
+```ruby
+pre='/tmp/panack-signature-observer'
+paths={'baseline'=>'/tmp/panack-equality-census-baseline-vm','observer'=>pre+'-vm'}
+statuses={}
+paths.each do |label,binary|
+  system(binary,out:pre+"-#{label}-usage.out",err:pre+"-#{label}-usage.err")
+  statuses[label]=$?.exitstatus
+end
+raise statuses.inspect unless statuses.values==[2,2]
+raise 'stdout changed' unless File.binread(pre+'-baseline-usage.out')==File.binread(pre+'-observer-usage.out')
+lines=File.readlines(pre+'-observer-usage.err')
+raise 'stderr changed' unless lines.reject{|line|line.start_with?("SIGNATURE\t")}.join==File.read(pre+'-baseline-usage.err')
+raise 'incomplete report' unless lines.include?("SIGNATURE\tcomplete\t1\n")
+puts 'usage-only exit2, stdout/stderr parity and complete report: ok'
+```
+
+File: `/tmp/panack-signature-observer-run.cjs`; SHA-256: `6745ef9a25678cb245cbedc93fe8886ca85369f428202f5e56380f49e8193b79`.
+
+```javascript
+'use strict';
+// Two baseline diagnostic compilations only; no timing interpretation.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const SOURCE='154ab5d8c26b0bf61dcc13a758f5928d4c55e537';
+const SELECTORS=[
+ {selector:'body_signature',name:'$module22_body_signature',arity:'2',indices:{v9:'176',v10:'154'}},
+ {selector:'module_emission_signature',name:'$module42_module_emission_signature',arity:'2',indices:{v9:'532',v10:'473'}}
+];
+const COMPILER_PINS={v9:'dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8',v10:'fde9e0e5574d646a1a586d9f3ac50a07072007cb8de987d038b8750afe9087f8'};
+const digest = (b, algorithm = 'sha256') => crypto.createHash(algorithm).update(b).digest('hex');
+const hash = f => digest(fs.readFileSync(f));
+function inventory(dir, prefix = '') {
+  const rows = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name), relative = prefix + name, st = fs.lstatSync(file);
+    assert(!st.isSymbolicLink(), `symlink: ${file}`);
+    if (st.isDirectory()) rows.push(...inventory(file, relative + '/'));
+    else {
+      assert(st.isFile(), `not regular: ${file}`);
+      const bytes = fs.readFileSync(file);
+      rows.push({path: relative, bytes: bytes.length, sha256: digest(bytes),
+        gitBlob: digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]), 'sha1')});
+    }
+  }
+  return rows;
+}
+
+const uint=s=>{assert.match(s,/^(0|[1-9][0-9]*)$/);const n=BigInt(s);assert(n<=(1n<<64n)-1n);return n;};
+function fields(line,tag,keys){const p=line.split('\t');assert.equal(p.shift(),'SIGNATURE');assert.equal(p.shift(),tag);assert.equal(p.length,keys.length);return Object.fromEntries(keys.map((k,i)=>{assert(p[i].startsWith(k+'='));return[k,p[i].slice(k.length+1)];}));}
+function parse(raw){
+ assert(raw.endsWith('\n'));const lines=raw.slice(0,-1).split('\n');assert.equal(lines.length,5);
+ assert.equal(lines[0],'SIGNATURE\tscope\tenabled-main-thread-only;other-threads-excluded');
+ assert.equal(lines[4],'SIGNATURE\tcomplete\t1');
+ const status=fields(lines[1],'status',['overflow','unknown_entry_names','unknown_return_names','unexpected_entry_labels','unexpected_return_labels','ignored_entries','ignored_returns']);
+ for(const [k,v] of Object.entries(status)){uint(v);if(!k.startsWith('ignored_'))assert.equal(v,'0',k);}
+ const targets=SELECTORS.map((selector,i)=>{
+  const t=fields(lines[2+i],'target',['index','label','entries','valid','returns','empty','length_sum','maximum_length','invalid_arity','null_arguments','null_array','non_array','invalid_return_arity']);
+  assert.equal(t.index,String(i));assert.equal(t.label,selector.name);
+  for(const[k,v]of Object.entries(t))if(k!=='label')uint(v);
+  assert(uint(t.entries)>0n);assert.equal(t.entries,t.valid);assert.equal(t.entries,t.returns);
+  for(const k of ['invalid_arity','null_arguments','null_array','non_array','invalid_return_arity'])assert.equal(t[k],'0',k);
+  const count=uint(t.valid),empty=uint(t.empty),sum=uint(t.length_sum),max=uint(t.maximum_length),nonempty=count-empty;
+  assert(empty<=count);assert(sum>=nonempty);assert(sum<=nonempty*max);assert(max<=sum);
+  assert.equal(max===0n,nonempty===0n);if(nonempty>0n)assert(sum>=max+nonempty-1n);
+  return t;
+ });
+ return{scope:'enabled-main-thread-only;other-threads-excluded',status,targets,complete:true};
+}
+function metadata(raw,format){
+ assert(raw.endsWith('\n'));const rows=raw.slice(0,-1).split('\n');assert.equal(rows.length,2);
+ return SELECTORS.map((s,i)=>{assert.equal(rows[i],[i,s.indices[format],s.name,s.arity].join('\t'));return {selector:s.selector,observerIndex:i,functionIndex:s.indices[format],rawLabel:s.name,arity:s.arity};});
+}
+function main(){
+ assert.equal(process.argv.length,2);
+ const root=fs.realpathSync(process.cwd()),base=path.join(root,'build/performance-remediation/signature-prefilter');
+ const target=fs.realpathSync(path.join(base,'target'));assert.equal(target,path.join(base,'target'));
+ const out='/tmp/panack-signature-observer-results',output=path.join(out,'result.bc'),vm='/tmp/panack-signature-observer-vm';
+ const compilers={v9:path.join(base,'before-v9.bc'),v10:path.join(base,'before-v10.bc')};
+ const verifyPins=()=>{for(const [file,pin]of Object.entries(OBSERVER_PINS))assert.equal(hash(file),pin,file);for(const[format,file]of Object.entries(compilers))assert.equal(hash(file),COMPILER_PINS[format],format);};
+ verifyPins();
+ const mappings=Object.fromEntries(['v9','v10'].map(f=>[f,metadata(fs.readFileSync(`/tmp/panack-signature-observer-${f}-metadata.tsv`,'utf8'),f)]));
+ const expected=fs.readFileSync(compilers.v9),source=inventory(path.join(target,'src'),'src/');
+ const tree=spawnSync('git',['ls-tree','-r','-z',SOURCE,'--','src'],{cwd:root,encoding:'utf8'});assert.ifError(tree.error);assert.equal(tree.status,0,tree.stderr);
+ const expectedTree=tree.stdout.split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();
+ assert.deepEqual(source.map(r=>[r.path,r.gitBlob]).sort(),expectedTree);
+ const verify=()=>{verifyPins();assert.deepEqual(inventory(path.join(target,'src'),'src/'),source);};
+ fs.mkdirSync(out,{mode:0o700});
+ const report={completed:false,measurement:'diagnostic observer only; no timings',scope:'main thread only; other threads excluded',runnerSha256:hash(__filename),observerPins:OBSERVER_PINS,compilerPins:COMPILER_PINS,compilers,sourceCommit:SOURCE,sourceManifestSha256:digest(JSON.stringify(source)),mappings,cwd:target,outputPath:output,runs:[]};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');
+ fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(k))delete env[k];
+ env.PANACKELTY_BOOTSTRAP_ROOT=target;env.PANACKELTY_STDLIB_PATH=path.join(target,'src/stdlib');
+ report.environment={LC_ALL:'C',PANACKELTY_BOOTSTRAP_ROOT:target,PANACKELTY_STDLIB_PATH:env.PANACKELTY_STDLIB_PATH};
+ try{
+  for(const format of ['v9','v10']){
+   verify();assert(!fs.existsSync(output));const args=['run',compilers[format],'compile','src/compiler/main.panack','-o',output];report.activeRun={format,args};save();
+   const run=spawnSync(vm,args,{cwd:target,env,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024});
+   const stdoutFile=path.join(out,format+'.stdout'),rawFile=path.join(out,format+'.observer.tsv');fs.writeFileSync(stdoutFile,run.stdout||'');fs.writeFileSync(rawFile,run.stderr||'');
+   assert.ifError(run.error);assert.equal(run.status,0,run.stderr);assert.equal(run.signal,null);assert.equal(run.stdout,`wrote ${output}\n`);assert(fs.readFileSync(output).equals(expected),'compiler output differs');
+   const observation=parse(run.stderr),retained=path.join(out,format+'.bc');fs.renameSync(output,retained);
+   report.runs.push({format,args,output:retained,outputSha256:hash(retained),stdoutSha256:hash(stdoutFile),rawReportSha256:hash(rawFile),observation});delete report.activeRun;save();verify();
+  }
+  report.comparison=SELECTORS.map((selector,index)=>{
+   const rows=report.runs.map(r=>({format:r.format,...mappings[r.format][index],counters:r.observation.targets[index]}));
+   const counts=rows.map(r=>Object.fromEntries(Object.entries(r.counters).filter(([k])=>!['index','label'].includes(k))));
+   assert.deepEqual(counts[0],counts[1],`selected counters differ for ${selector.selector}`);
+   return{selector:selector.selector,rows,equalCounters:true};
+  });
+  verify();assert.equal(report.runs.length,2);report.completed=true;save();
+ }catch(error){report.error=error.stack;save();throw error;}
+}
+// Pinned observer build inputs and decoded metadata; refreshed only after review.
+const OBSERVER_PINS={
+  "/tmp/panack-signature-observer-vm": "45981c8a263675536190d60872f954d1aac4e850373acb17552db8edc392ac41",
+  "/tmp/panack-signature-observer-execute.c": "c5ed47348326d7376ce695fae2d22fedd5de2446af387e585001051f81be1ba1",
+  "/tmp/panack-signature-observer-main.c": "7357110ab6c0cf66713bf71ed8fe3dcca8731c602511f3d36ec67e00e9a2d6bb",
+  "/tmp/panack-signature-observer-wrapper.c": "83f5a9219cfbf22418d965aba5f217d483b0df42a6f51d155031c4620e8c5fae",
+  "/tmp/panack-signature-observer.c": "d82a8d0964e88e1307751d14b6b1a204a45bb6a8479b269f699e59c469e25d33",
+  "/tmp/panack-signature-observer.h": "51b56a9cffbcdb46104a96e76edcc0f3bad5774ae86f1c27fffe94116c96c441",
+  "/tmp/panack-signature-observer-labels.h": "03ad361581aeedba80b6fc858cc1ae3e736bc1cf72dac3823544895087d3c646",
+  "/tmp/panack-signature-observer-build.sh": "22ed44c5a787fe08ee0f77b1eec6aea1f8debaaf22b33e346a72bca977b40ba9",
+  "/tmp/panack-signature-observer-metadata.c": "d27684b5d85244efccd41c361867781cd994c68324d218f97d4ed9611955c857",
+  "/tmp/panack-signature-observer-metadata-build.sh": "2d781e5014d729a9223c2932765216188f0b93b675b2fb1da120b754734955e3",
+  "/tmp/panack-signature-observer-v9-metadata.tsv": "0dcfc3de8324af9e4a874fe5ec26788d6595fb2d0dc6aac06ec60df1787bcca7",
+  "/tmp/panack-signature-observer-v10-metadata.tsv": "236c558eacebcc07c626613508b61f0ceaff391bee77cd21949c91cba2d58fd7"
+};
+module.exports={parse,metadata,inventory,SELECTORS};
+if(require.main===module)main();
+```
+
 ## GI#789 compiler equality census, 10 December 2026
 
 The retained compiler workload spends most of its `value_equal` calls entering

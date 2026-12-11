@@ -261,6 +261,19 @@ a name-mismatch prefilter in the two signature-array lookups, retaining full
 identity checks and last-match behaviour. No product change or speed-up is claimed
 here; performance acceptance and promotion remain held.
 
+The [signature lookup experiments](tests/VALIDATION_PROFILE.md#gi789-signature-lookup-experiments-11-december-2026)
+reject both rewrites. Name-prefilter compiler medians worsen 7.14% (v9) and
+7.31% (v10); reverse indexing fails its separate v9 screen. Original compiler
+source is restored, with 24 lookup regressions retained and all 4,057 focused
+assertions passing. A subsequent entry/return observer identifies 61,101 body
+lookups over 1,655-entry arrays, totalling 101,122,155 full-scan comparison
+opportunities; emission lookup contributes 360,790. Both baseline formats agree
+and preserve exact output bytes. Counts are not timings or proof of shared array
+identity. Next, assess an immutable name-bucket index bound to the exact signature
+set and shared through body contexts, preserving full identity and last-match
+selection while measuring construction and retained memory. No optimisation is
+retained from this checkpoint; acceptance and promotion remain held.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

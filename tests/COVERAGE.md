@@ -1,5 +1,12 @@
 # Specification coverage
 
+Signature lookup regressions cover both body lookup and the public record-emission
+path: first/middle/last positions, empty and missing lookups, duplicate identities
+selecting the last payload, same names across module paths/package kinds/versions,
+and independently constructed equal strings. The 24 assertions pass in the
+4,057-case module-bindings suite for both rejected lookup experiments and the
+restored baseline. Typed-fixture execution was gated and is not claimed.
+
 Terminal equality regressions cover exact scalar and byte comparisons, empty
 named/sequence values, resource identity, mixed and shared children, and ordered
 array/set/map comparisons. Depth-boundary fault tests at 31/32/33/64/65 frames

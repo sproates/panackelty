@@ -1,3 +1,5 @@
+import project/src/compiler/body_types::{body_signature}
+import project/src/compiler/module_signatures::{SignatureSlot}
 import project/src/compiler/body_cache_codec::{encode_checked_bodies, decode_checked_bodies}
 import project/src/compiler/capture_explanations::{capture_explanation_origin}
 import project/src/compiler/module_bindings::{module_internal_primitive, module_internal_primitive_name}
@@ -313,6 +315,7 @@ pub run_suite(): Void {
   results = results.concat(namespace_qualified_syntax_tests())
   results = results.concat(namespace_resolution_failure_tests())
   results = results.concat(namespace_lexical_receiver_tests())
+  results = results.concat(signature_lookup_tests())
   results = results.concat(namespace_signature_tests())
   results = results.concat(namespace_body_tests())
   results = results.concat(owned_mutation_fact_tests())
@@ -987,6 +990,137 @@ pure signature_test_type(graph: ModuleBindingGraph, modules: [LoadedModule], bin
     Ok(value) => value, Error(message) => SignatureType(SignatureCore("ERROR:" + message), [])
   }
 }
+
+pure signature_lookup_fixture(identity: DeclarationIdentity, type_name: Str): ModuleSignature {
+  position = SourcePos("lookup.panack", 0, 1, 1)
+  binding = ModuleDeclarationBinding(
+    identity, ModuleRecord(), true, SourceSpan(position, position), None(), None()
+  )
+  ModuleSignature(
+    binding, [], [SignatureSlot("value", SignatureType(SignatureCore(type_name), []))], None()
+  )
+}
+
+// Exercise the private emission lookup through its public record-emission path.
+pure signature_lookup_emitted_type(
+  signatures: [ModuleSignature], identity: DeclarationIdentity
+): Str {
+  module = signature_test_module(
+    identity.module, "record ${identity.name} { value: Bytes }"
+  )
+  graph = ModuleBindingGraph([module.bindings], [])
+  emitted = module_emission_program(graph, [module], signatures, [], identity.module)
+  symbol = module_emission_symbol(graph, identity.module, identity)
+  mut result = "missing record"
+  for declaration in emitted.program.declarations {
+    match declaration {
+      RecordDeclaration(name, parameters, fields) => {
+        if name == symbol && fields.len() == 1 {
+          result = fields[0].type_name
+        }
+      },
+      ImportDeclaration(path) => {},
+      TypeDeclaration(name, base, guard_name, guard) => {},
+      EnumDeclaration(name, parameters, variants) => {},
+      FunctionDeclaration(name, parameters, result_type, pure_flag, async_flag, body, types) => {}
+    }
+  }
+  if emitted.diagnostics.len() == 0 { result } else { "emission diagnostic" }
+}
+
+pure signature_lookup_tests(): [TestResult] {
+  owner = ModuleIdentity(StandaloneModulePackage(), "lookup.panack")
+  first = signature_lookup_fixture(DeclarationIdentity(owner, "First"), "Nat")
+  middle = signature_lookup_fixture(DeclarationIdentity(owner, "Middle"), "Int")
+  last = signature_lookup_fixture(DeclarationIdentity(owner, "Last"), "Str")
+  signatures = [first, middle, last]
+  mut results: [TestResult] = []
+  position_types = ["Nat", "Int", "Str"]
+  for index in 0..signatures.len() {
+    signature = signatures[index]
+    identity = signature.binding.identity
+    results = results.append(std_testing.expect(
+      "signature lookup finds ${identity.name} position",
+      body_signature(signatures, identity) == Some(signature), "wrong signature selected"
+    ))
+    results = results.append(std_testing.equal_str(
+      "emission lookup finds ${identity.name} position",
+      signature_lookup_emitted_type(signatures, identity), position_types[index]
+    ))
+  }
+  results = results.append(std_testing.expect(
+    "signature lookup empty input", body_signature([], first.binding.identity) == None(),
+    "empty signatures selected a value"
+  ))
+  results = results.append(std_testing.equal_str(
+    "emission lookup empty input retains source type",
+    signature_lookup_emitted_type([], first.binding.identity), "Bytes"
+  ))
+  missing = DeclarationIdentity(owner, "Missing")
+  results = results.append(std_testing.expect(
+    "signature lookup missing name", body_signature(signatures, missing) == None(),
+    "missing name selected a signature"
+  ))
+  results = results.append(std_testing.equal_str(
+    "emission lookup missing name retains source type",
+    signature_lookup_emitted_type(signatures, missing), "Bytes"
+  ))
+  replacement = signature_lookup_fixture(first.binding.identity, "Bool")
+  duplicates = signatures.append(replacement)
+  results = results.append(std_testing.expect(
+    "signature lookup duplicate identity keeps last payload",
+    body_signature(duplicates, first.binding.identity) == Some(replacement),
+    "earlier duplicate won"
+  ))
+  results = results.append(std_testing.equal_str(
+    "emission lookup duplicate identity keeps last payload",
+    signature_lookup_emitted_type(duplicates, first.binding.identity), "Bool"
+  ))
+
+  // Equal spelling must not collapse path, package kind or package version.
+  owners = [
+    owner,
+    ModuleIdentity(StandaloneModulePackage(), "other.panack"),
+    ModuleIdentity(ToolchainModulePackage(), "lookup.panack"),
+    ModuleIdentity(ManifestModulePackage("lookup", "1"), "lookup.panack"),
+    ModuleIdentity(ManifestModulePackage("lookup", "2"), "lookup.panack")
+  ]
+  type_names = ["Nat", "Int", "Str", "Bool", "Unit"]
+  mut collisions: [ModuleSignature] = []
+  for index in 0..owners.len() {
+    collisions = collisions.append(signature_lookup_fixture(
+      DeclarationIdentity(owners[index], "Item"), type_names[index]
+    ))
+  }
+  mut query_name = ""
+  for part in ["It", "em"] {
+    query_name = query_name + part
+  }
+  for index in 0..owners.len() {
+    identity = DeclarationIdentity(owners[index], query_name)
+    results = results.append(std_testing.expect(
+      "signature lookup same spelling owner ${index}",
+      body_signature(collisions, identity) == Some(collisions[index]), "owner identity lost"
+    ))
+    results = results.append(std_testing.equal_str(
+      "emission lookup same spelling owner ${index}",
+      signature_lookup_emitted_type(collisions, identity), type_names[index]
+    ))
+  }
+  absent_owner = DeclarationIdentity(
+    ModuleIdentity(ManifestModulePackage("lookup", "3"), "lookup.panack"), query_name
+  )
+  results = results.append(std_testing.expect(
+    "signature lookup matching spelling with absent owner",
+    body_signature(collisions, absent_owner) == None(), "foreign owner selected"
+  ))
+  results = results.append(std_testing.equal_str(
+    "emission lookup matching spelling with absent owner retains source type",
+    signature_lookup_emitted_type(collisions, absent_owner), "Bytes"
+  ))
+  results
+}
+
 pure namespace_signature_tests(): [TestResult] {
   mut results: [TestResult] = []
   match namespace_parse("import project/api as api; record Item { old: Nat }; record Item { latest: Str }") {

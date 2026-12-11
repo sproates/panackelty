@@ -372,6 +372,18 @@ statistical confidence or general acceptance. No runtime change or further
 optimisation trial was made; performance acceptance and default promotion remain
 explicit owner decisions.
 
+The [cooperative byte pipeline assessment](tests/VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+now passes all 16 fixed runs and lifecycle/output checks. For the same 256-record
+normalisation workload, median native time is 0.533s serial and 1.105/1.584/1.801s
+with one/two/four cooperative handlers. The 2.07x/2.97x/3.38x ratios are a material
+cost of this current pipeline, not a historical regression or multicore scaling
+result. Peak RSS rises by 0.102–0.180 MiB in this fixture. Runtime code is unchanged.
+The delivery maintainer owns the unresolved cost; the next bounded diagnostic
+will distinguish resumption, task bookkeeping and host observation before any
+fix is selected. Transport attribution, composite performance, per-record latency
+and explicit acceptance remain open. Broad compiler micro-optimisation stays
+stopped and default-v10 promotion remains held.
+
 The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
 proposes internal hidden schema arguments, checked construction/calls/conversion,
 transparent value behaviour and independently retained schema budgets. It defines

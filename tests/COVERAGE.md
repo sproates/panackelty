@@ -1,5 +1,15 @@
 # Specification coverage
 
+The [cooperative byte pipeline assessment](VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+checks a fixed 256-record source workload through serial and one/two/four-handler
+native-owned execution. All 16 measured runs preserve exact outputs; worker runs
+check 1,024 transfers, 512 lease releases, expected task completion and zero queue
+usage. Untimed literal-transform, invalid-UTF-8 and held-lease cancellation/drain
+controls pass after independent review. These standalone evidence fixtures add
+no default test target and establish no v10/composite performance, per-record
+latency, public owner API or multicore scaling acceptance. The measured execution
+cost remains unresolved; runtime and existing tests are unchanged.
+
 Signature lookup regressions cover both indexed body lookup and the public
 record-emission path: positions, empty/missing lookups, duplicate identities,
 module/package identity and independently constructed equal strings. Eight new

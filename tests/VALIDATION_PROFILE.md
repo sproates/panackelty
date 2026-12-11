@@ -6,6 +6,452 @@
 
 # Validation profiling baseline
 
+## GI#789 cooperative byte pipeline assessment, 11 December 2026
+
+**All 16 fixed runs pass, but this current cooperative pipeline has a material execution cost over direct serial processing.** Median native intervals are 0.533s serial, 1.105s with one handler, 1.584s with two and 1.801s with four. The matched work is 256 records in every case. This is the cost of this complete native-owned byte pipeline, including scheduling, queue isolation and host accounting; it does not identify the responsible subsystem, establish a historical regression or demonstrate multicore scaling.
+
+The runtime implementation is unchanged. The standalone harness links the same 42 production objects as the retained schema-last build, with its own native entry point; it is not the normal VM executable. Source revision is cb18b62303a0f8abb6bca152fa9518db675b2aef, on macOS 26.5 arm64 with Apple clang 21.0.0 and an O2 C11 harness build. The saved fixture is v9. No v10/composite transport, source owner construction, network service, durable sink or per-record latency acceptance is inferred.
+
+### Fixed workload and correctness
+
+The input corpus contains 256 unique decimal IDs, each followed by 56 copies of a manifest-like name/path/note body, about 4 KiB per record. Compiled Panackelty validates UTF-8, removes CR and blank lines, trims/collapses ASCII spaces and tabs and lowercases ASCII letters while preserving non-ASCII UTF-8. Serial and workers call the same function. The serial mode executes one whole-batch compiled loop. Worker modes admit one producer, W persistent handlers with exactly 256/W jobs each, and one consumer. No per-job group creation or slot recycling occurs.
+
+The independent oracle is a literal normalised name/path/note body, including café, plus each ID. Exact checks reject missing, duplicate or altered records. All 16 canonical output files contain the same 820,480 bytes and SHA-256 481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd. Each worker run checks 256 sends and 256 receives per queue, 1,024 transfer outcomes, 512 receive-lease releases, W+2 expected task completions, unchanged inputs and zero remaining queue usage. Queue commitment is not treated as consumer processing or durable acknowledgement.
+
+Each queue has 16 message slots, one buffered item and 131,072 bytes of payload capacity. Input/output receiver limits are four/one. Group event capacity is eight and service wait capacity is four per group. Poll/drain precedes producer, handler-group and consumer pumping, in that fixed order; each group receives 1,024 dispatched instructions, regardless of W. A one-million-turn bound rejects incomplete execution. Observed backpressure requires a pending source send after polling plus a full buffer. Counts below are repeated observations, not distinct blocked records or wait durations.
+
+The reviewed untimed preflight passes all four modes, literal small-transform and invalid-UTF-8 controls, and a W2 cancellation case with a held output lease followed by abort, drain, release and destruction. Review replaced a mirrored algorithmic oracle with the literal expectation and tightened the backpressure observation. An initial source compile rejected a Unit/Void branch mismatch and was corrected before preflight. Earlier preparation attempts remain retained; none are timing samples.
+
+### Measurement and results
+
+Four position-balanced rounds use orders serial/1/2/4, 1/2/4/serial, 2/4/serial/1 and 4/serial/1/2. All 16 planned cells pass, with no failed, replaced or omitted timed runs and no overlapping project build/test workload. All 298 manifest pins are checked before and after each run. The analyser reconciles raw stdout, process metrics, row order, statuses, output hashes and pins before aggregation.
+
+The monotonic native interval includes setup, admission, execution, transfer/task accounting, drain and group/service destruction. Serial includes its single execute call. Artifact decode, input generation, exact output checks/writing and common final input/program release are outside both intervals. Observer work remains part of the worker interval. Whole-process CPU, RSS and instructions have a broader scope. No component-level attribution or isolated copying/scheduling cost is established. Direct serial does not provide queue isolation. Four repetitions provide descriptive ranges, not statistical confidence or a universal overhead figure.
+
+| Mode | Native median (range), s | Median records/s | Process CPU median, s | Peak RSS median, MiB | Process instruction median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Serial | 0.533 (0.525–0.543) | 480.6 | 0.525 | 8.922 | 14551217995.5 |
+| 1 handler | 1.105 (1.098–1.136) | 231.6 | 1.095 | 9.023 | 28962597346.0 |
+| 2 handlers | 1.584 (1.557–1.605) | 161.7 | 1.565 | 9.086 | 32071904647.0 |
+| 4 handlers | 1.801 (1.772–1.849) | 142.2 | 1.780 | 9.102 | 38282784593.0 |
+
+Relative to serial, ratios of native medians are 2.07x, 2.97x and 3.38x for one, two and four handlers. Every round-matched worker case is slower than its serial case. Peak RSS medians remain within 0.18 MiB of serial in this fixture; this does not establish a whole-program memory bound or erase the earlier compiler RSS concern. Increasing cooperative handler count adds no CPU cores and does not improve throughput here.
+
+The delivery maintainer owns this unresolved performance concern. Proposed disposition: keep this implementation experimental and default v9 unchanged; do not claim worker performance acceptance. The next bounded diagnostic should separate resume-boundary costs, task/group bookkeeping and host observation before selecting a fix. Transport attribution remains open. The current result justifies investigating this specific gap, not reopening broad compiler micro-optimisation. Final programme validation, composite-worker performance, latency and explicit owner acceptance remain open.
+
+### All raw observations
+
+| Round | Mode | Native s | Process wall s | User s | System s | Peak RSS bytes | Instructions | Backpressure observations |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | serial | 0.543223 | 0.55 | 0.53 | 0.00 | 9371648 | 14558310140 | 0 |
+| 1 | 1 | 1.135717 | 1.14 | 1.13 | 0.00 | 9502720 | 28963838987 | 52323 |
+| 1 | 2 | 1.581703 | 1.58 | 1.57 | 0.00 | 9535488 | 32072161771 | 52069 |
+| 1 | 4 | 1.811713 | 1.81 | 1.78 | 0.00 | 9568256 | 38285397151 | 51584 |
+| 2 | 1 | 1.112117 | 1.11 | 1.09 | 0.01 | 9469952 | 28978900697 | 52323 |
+| 2 | 2 | 1.604967 | 1.61 | 1.58 | 0.00 | 9535488 | 32076277146 | 52069 |
+| 2 | 4 | 1.771998 | 1.77 | 1.76 | 0.00 | 9535488 | 38273761543 | 51584 |
+| 2 | serial | 0.525819 | 0.53 | 0.52 | 0.00 | 9371648 | 14551522505 | 0 |
+| 3 | 2 | 1.585346 | 1.59 | 1.56 | 0.00 | 9519104 | 32071647523 | 52069 |
+| 3 | 4 | 1.848932 | 1.85 | 1.81 | 0.01 | 9551872 | 38299015549 | 51584 |
+| 3 | serial | 0.539716 | 0.54 | 0.53 | 0.00 | 9306112 | 14550913486 | 0 |
+| 3 | 1 | 1.097523 | 1.10 | 1.09 | 0.00 | 9437184 | 28961355705 | 52323 |
+| 4 | 4 | 1.789954 | 1.79 | 1.78 | 0.00 | 9502720 | 38280172035 | 51584 |
+| 4 | serial | 0.525334 | 0.53 | 0.52 | 0.00 | 9338880 | 14550587419 | 0 |
+| 4 | 1 | 1.098458 | 1.10 | 1.09 | 0.00 | 9453568 | 28958112058 | 52323 |
+| 4 | 2 | 1.557234 | 1.56 | 1.55 | 0.00 | 9469952 | 32063087509 | 52069 |
+
+### Provenance and reproduction
+
+The local evidence directory is /tmp/panack-worker-pipeline-assessment; all 16 results and raw logs are retained separately under /tmp/panack-worker-pipeline-results. The manifest contains 298 absolute-path pins, including all 149 current Panack source files, the 42 runtime objects, sources/headers, saved fixture, native harness and measurement scripts. The build report retains 136 input hashes and the compiler command/flags. The raw manifest is machine-local; its absolute workspace paths are not published here.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Saved v9 fixture | 16c9e5d3b0d7bd77b0bfc77f74a0928c85aba3553f4277caf794974f7e9ab708 |
+| Native harness | b2b91ab6cbff013458b8da2a8cae329674a4ad295c6697e3677640e31dad4bb6 |
+| Native source | a54eccb4e088401cf48ba03b419adbbdb6d9648677bd2ff8afd9e76812b77b92 |
+| Panack source | ded2c6a0a563ed56aa6a1db2e5ee94dc504f6974546ce8fbf7112bb363253b87 |
+| Build recipe | d48fc56581381eb0890bf20c368d78a3bd433ce8958743253b67ea731b53d9a1 |
+| Build report | eec26b37fb4669b0692fcf12c5148fa58c91e1707d14e572c5968721fef2154d |
+| Frozen manifest | 386246d622390156ede82ac4616cc470671cbaa2e838846693f86cb8e2def2ff |
+| Completed report | 73757cc2394c575fbb543fcd6dad49ce4527a7b2adc1c6ddae5433d5277cbfa4 |
+| Analysis | 74ad49246fa729348c0579ce74c6c82681115218281947c5c0466f8b913582ba |
+| Timing runner | 8df6c0e6f8256e6776a1a8dd5042b9de7161047a96b63e1f6c10c119fd7583c1 |
+| Analyser | 905f94b399874f8bd627209cea6e34ee162c26fb417066f84d83362bffca34f4 |
+
+The fixed compiler is build/performance-remediation/signature-index/after-v9.bc (SHA-256 fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed). Compile pipeline.panack with the current VM and PANACKELTY_STDLIB_PATH pointing to src/stdlib, then run the archived build recipe from the checkout root. Run harness pipeline.bc preflight with a fresh output prefix before timing. Each timed case is harness pipeline.bc serial|1|2|4 output.bin; output creation refuses overwrite. Recreate a machine-local manifest from those prepared files and build inputs, with records=256, the expected output hash above, and cases in serial/1/2/4 order; args are the absolute artifact path, mode and literal $OUTPUT. Pin every consumed source, executable, artifact, oracle and script. The reviewed runner takes manifest and fresh result-directory paths; the analyser takes the report path and a new analysis path. A rebuild is a new comparison series, not a replacement observation.
+
+The exact workload, native observer and analysis sources used for this series are preserved below. These are informational evidence snapshots, not additional default test targets.
+
+<details>
+<summary>Panack fixture</summary>
+
+```text
+import stdlib/internal/worker/async as worker
+import stdlib/encoding/utf8 as utf8
+import stdlib/bytes as buffers
+
+pure pipeline_transform(data:Bytes):Result[Bytes,Str] {
+  text <- utf8.decode(data) or problem { return Error("invalid UTF-8") }
+  input = text.encode_utf8()
+  mut output:Bytes = buffers.empty()
+  mut index:Nat = 0
+  mut line:Bool = false
+  mut space:Bool = false
+  while index < input.length() {
+    byte = input.at(index)
+    if byte != 13 {
+    if byte == 10 {
+      if line { output = output.push(10) }
+      line = false
+      space = false
+    } else if byte == 32 || byte == 9 {
+      space = line
+    } else {
+      if space { output = output.push(32) }
+      output = output.push(if byte >= 65 && byte <= 90 { byte + 32 } else { byte })
+      line = true
+      space = false
+    }
+    }
+    index = index + 1
+  }
+  if line { output = output.push(10) }
+  Ok(output)
+}
+
+pure pipeline_serial(messages:[Bytes]):Result[[Bytes],Str] {
+  mut output:[Bytes] = []
+  for data in messages {
+    item <- pipeline_transform(data)
+    output = output.append(item)
+  }
+  Ok(output)
+}
+
+async pipeline_produce(output:WorkerEndpoint,messages:[Bytes]):Result[Unit,Str] {
+  for data in messages { await worker.send(output,data) or return }
+  Ok(())
+}
+
+async pipeline_process(input:WorkerEndpoint,output:WorkerEndpoint,count:Nat):Result[Unit,Str] {
+  mut index:Nat = 0
+  while index < count {
+    data <- await worker.receive(input)
+    result <- pipeline_transform(data)
+    await worker.send(output,result) or return
+    index = index + 1
+  }
+  Ok(())
+}
+
+async pipeline_consume(input:WorkerEndpoint,count:Nat):Result[[Bytes],Str] {
+  mut output:[Bytes] = []
+  mut index:Nat = 0
+  while index < count {
+    data <- await worker.receive(input)
+    output = output.append(data)
+    index = index + 1
+  }
+  Ok(output)
+}
+
+pure main():Unit { () }
+```
+
+</details>
+
+<details>
+<summary>Native harness</summary>
+
+```c
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "platform.h"
+#include "decode.h"
+#include "verify.h"
+#include "worker_service.h"
+#include <assert.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+enum { RECORDS=256, MAX_MESSAGE=8192, QUANTUM=1024, MAX_TURNS=1000000 };
+typedef struct { size_t outcomes, sends[2], receives[2], tasks, backpressure, releases; bool queues_empty; uint64_t wall_ns; } Metrics;
+typedef struct { bool set; size_t queue; VMQueueTicket ticket; } Held;
+static uint64_t now_ns(void) { struct timespec t; assert(!clock_gettime(CLOCK_MONOTONIC,&t)); return (uint64_t)t.tv_sec*UINT64_C(1000000000)+(uint64_t)t.tv_nsec; }
+static Function *find(Program *p,const char *suffix,size_t arity,bool async)
+{
+    Function *found=NULL; size_t n=strlen(suffix);
+    for(size_t i=0;i<p->count;i++){const char *name=p->functions[i].name;size_t length=strlen(name);if(!strcmp(name,suffix)||(length>n&&name[length-n-1]=='_'&&!strcmp(name+length-n,suffix))){assert(!found);found=&p->functions[i];}}
+    assert(found&&found->param_count==arity&&found->is_async==async);return found;
+}
+static bool ok(Value *v) { if(!v||v->kind!=V_VARIANT)return false;const char *s=v->as.named.name;size_t n=strlen(s);return !strcmp(s,"Ok")||(n>3&&!strcmp(s+n-3,"_Ok")); }
+static size_t corpus(size_t id,uint8_t *out)
+{
+    int n=snprintf((char *)out,MAX_MESSAGE,"%08zu\n",id);assert(n==9);size_t used=9;
+    static const char body[]="  Name = Example Item  \r\n\tPATH = /catalogue/alpha\t\r\n \t \r\n  Note = Caf\xc3\xa9  \r\n";
+    for(size_t i=0;i<56;i++){assert(used+sizeof(body)-1<MAX_MESSAGE);memcpy(out+used,body,sizeof(body)-1);used+=sizeof(body)-1;}return used;
+}
+static size_t expected_output(size_t id,uint8_t *out)
+{
+    int n=snprintf((char *)out,MAX_MESSAGE,"%08zu\n",id);assert(n==9);size_t used=9;
+    static const char body[]="name = example item\npath = /catalogue/alpha\nnote = caf\xc3\xa9\n";
+    for(size_t i=0;i<56;i++){assert(used+sizeof(body)-1<MAX_MESSAGE);memcpy(out+used,body,sizeof(body)-1);used+=sizeof(body)-1;}return used;
+}
+static Value *inputs(void)
+{
+    Value *items[RECORDS];uint8_t data[MAX_MESSAGE];
+    for(size_t i=0;i<RECORDS;i++){size_t n=corpus(i,data);items[i]=value_data(V_BYTES,data,n);assert(items[i]);}
+    Value *result=value_sequence(V_ARRAY,items,RECORDS);assert(result);for(size_t i=0;i<RECORDS;i++)release(items[i]);return result;
+}
+static void unchanged(Value *messages)
+{
+    uint8_t data[MAX_MESSAGE];assert(messages->kind==V_ARRAY&&messages->as.sequence.count==RECORDS);for(size_t i=0;i<RECORDS;i++){size_t n=corpus(i,data);Value *v=messages->as.sequence.items[i];assert(v->kind==V_BYTES&&v->as.bytes.length==n&&!memcmp(v->as.bytes.data,data,n));}
+}
+static void validate_write(Value *result,const char *path)
+{
+    assert(ok(result)&&result->as.named.count==1);Value *array=result->as.named.values[0];assert(array->kind==V_ARRAY&&array->as.sequence.count==RECORDS);
+    Value *ordered[RECORDS]={0};uint8_t expected[MAX_MESSAGE];
+    for(size_t i=0;i<RECORDS;i++){Value *v=array->as.sequence.items[i];assert(v&&v->kind==V_BYTES&&v->as.bytes.length>=9);size_t id=0;for(size_t j=0;j<8;j++){uint8_t b=v->as.bytes.data[j];assert(b>='0'&&b<='9');id=id*10+(b-'0');}assert(id<RECORDS&&!ordered[id]&&v->as.bytes.data[8]=='\n');size_t m=expected_output(id,expected);assert(v->as.bytes.length==m&&!memcmp(v->as.bytes.data,expected,m));ordered[id]=v;}
+    FILE *f=fopen(path,"wbx");assert(f);for(size_t i=0;i<RECORDS;i++){assert(ordered[i]);size_t n=ordered[i]->as.bytes.length;uint8_t size[4]={(uint8_t)(n>>24),(uint8_t)(n>>16),(uint8_t)(n>>8),(uint8_t)n};assert(fwrite(size,1,4,f)==4&&fwrite(ordered[i]->as.bytes.data,1,n,f)==n);}assert(!fclose(f));
+}
+static void drain(VMWorkerService *service,Metrics *m,bool cancellation,Held *held)
+{
+    VMServiceOutcome o;while(vm_worker_service_next(service,&o)){assert(o.queue<2);m->outcomes++;if(!cancellation)assert(o.status==(o.receive?QUEUE_RECEIVED:QUEUE_COMMITTED));if(o.status==QUEUE_COMMITTED)m->sends[o.queue]++;if(o.status==QUEUE_RECEIVED)m->receives[o.queue]++;
+        if(o.receive&&o.message.id){if(cancellation&&!held->set&&o.queue==1){held->set=true;held->queue=o.queue;held->ticket=o.message;}else{assert(vm_worker_service_release(service,o.queue,o.message));m->releases++;}}}
+}
+static bool pending_send(VMWorkerGroup *group)
+{
+    for(size_t i=0;i<vm_worker_group_capacity(group);i++){VMOperationId operation;Value *input=NULL;VMTaskId task=vm_worker_group_at(group,i);if(vm_worker_group_pending(group,task,&operation,&input)&&vm_worker_group_wait(group,operation)==TASK_WAIT_WORKER_SEND)return true;}
+    return false;
+}
+static Value *run_worker(VM *vm,Value *messages,size_t workers,bool measure,bool cancel,Metrics *m)
+{
+    assert(workers==1||workers==2||workers==4);const char *error=NULL;uint64_t start=measure?now_ns():0;
+    VMWorkerGroup *g[3]={vm_worker_group_create(vm,1,8,&error),vm_worker_group_create(vm,workers,8,&error),vm_worker_group_create(vm,1,8,&error)};assert(g[0]&&g[1]&&g[2]);
+    VMWorkerQueueLimits limits[2]={{16,1,4,16*MAX_MESSAGE},{16,1,1,16*MAX_MESSAGE}};VMWorkerService *service=vm_worker_service_create(g,3,4,limits,2);assert(service);
+    Value *count=value_size(RECORDS),*quota=value_size(RECORDS/workers);assert(count&&quota);VMTaskId consumer={0,0};
+    /* Prepare authority before minting endpoint arguments; registration remains frozen after start. */
+    uint8_t producer_grants[2]={VM_SERVICE_SEND,0};VMServiceInvocation token;assert(vm_worker_service_prepare(service,0,producer_grants,2,&token));Value *ep=vm_worker_service_endpoint(service,token,0);assert(ep);Value *pa[]={ep,messages};VMTaskId producer=vm_worker_group_add(g[0],find(vm->program,"pipeline_produce",2,true),pa,UINT64_MAX,&error);assert(producer.slot&&!error&&vm_worker_service_bind(service,token,producer)&&vm_worker_group_expect_completion(g[0],producer));release(ep);
+    for(size_t i=0;i<workers;i++){uint8_t grants[2]={VM_SERVICE_RECEIVE,VM_SERVICE_SEND};assert(vm_worker_service_prepare(service,1,grants,2,&token));Value *in=vm_worker_service_endpoint(service,token,0),*out=vm_worker_service_endpoint(service,token,1);assert(in&&out);Value *args[]={in,out,quota};VMTaskId task=vm_worker_group_add(g[1],find(vm->program,"pipeline_process",3,true),args,UINT64_MAX,&error);assert(task.slot&&!error&&vm_worker_service_bind(service,token,task)&&vm_worker_group_expect_completion(g[1],task));release(in);release(out);}
+    uint8_t consumer_grants[2]={0,VM_SERVICE_RECEIVE};assert(vm_worker_service_prepare(service,2,consumer_grants,2,&token));ep=vm_worker_service_endpoint(service,token,1);assert(ep);Value *ca[]={ep,count};consumer=vm_worker_group_add(g[2],find(vm->program,"pipeline_consume",2,true),ca,UINT64_MAX,&error);assert(consumer.slot&&!error&&vm_worker_service_bind(service,token,consumer)&&vm_worker_group_expect_completion(g[2],consumer));release(ep);release(count);release(quota);
+    for(size_t i=0;i<3;i++)assert(vm_worker_group_start(g[i]));Held held={0};bool stopped=false;
+    for(size_t turn=0;;turn++){assert(turn<MAX_TURNS);vm_worker_service_source_poll(service);drain(service,m,cancel,&held);
+        for(size_t q=0;q<2;q++){VMQueueUsage u=vm_worker_service_usage(service,q);if(u.buffered==1&&u.messages>u.buffered&&pending_send(g[q==0?0:1]))m->backpressure++;}
+        if(cancel&&held.set){for(size_t i=0;i<3;i++)vm_worker_group_stop(g[i]);stopped=true;break;}
+        bool done=true;for(size_t i=0;i<3;i++){assert(vm_worker_group_pump(g[i],0,QUANTUM)&&!vm_worker_group_failed(g[i]));done=done&&vm_worker_group_done(g[i]);}if(done)break;
+    }
+    vm_worker_service_source_poll(service);drain(service,m,cancel,&held);Value *result=NULL;
+    if(cancel){assert(stopped&&held.set);for(size_t q=0;q<2;q++){assert(vm_worker_service_abort(service,q));VMQueueTicket ticket;while(vm_worker_service_discarded(service,q,&ticket))assert(vm_worker_service_release(service,q,ticket));}assert(vm_worker_service_release(service,held.queue,held.ticket));}
+    else{result=retain(vm_worker_group_result(g[2],consumer));assert(result);for(size_t q=0;q<2;q++){assert(m->sends[q]==RECORDS&&m->receives[q]==RECORDS);assert(vm_worker_service_close(service,q));}assert(m->outcomes==4*RECORDS&&m->releases==2*RECORDS&&m->backpressure>0);}
+    for(size_t i=0;i<3;i++){VMWorkerOutcome o;while(vm_worker_group_next(g[i],&o)){assert(cancel?(o.reason==WORKER_STOPPED||o.reason==WORKER_EXPECTED):(o.reason==WORKER_EXPECTED&&o.status==TASK_COMPLETED));if(!cancel)assert(ok(vm_worker_group_result(g[i],o.task)));m->tasks++;}assert(vm_worker_group_done(g[i]));}
+    assert(m->tasks==workers+2);m->queues_empty=true;for(size_t q=0;q<2;q++){VMQueueUsage u=vm_worker_service_usage(service,q);assert(!u.messages&&!u.buffered&&!u.receivers&&!u.bytes);}assert(vm_worker_service_destroy(service));for(size_t i=0;i<3;i++)vm_worker_group_destroy(g[i]);if(measure)m->wall_ns=now_ns()-start;return result;
+}
+static Value *run_serial(VM *vm,Value *messages,bool measure,Metrics *m)
+{
+    uint64_t start=measure?now_ns():0;Value *args[]={messages};Value *result=execute(vm,find(vm->program,"pipeline_serial",1,false),args);assert(result&&!vm->error);if(measure)m->wall_ns=now_ns()-start;m->queues_empty=true;return result;
+}
+static void transform_controls(VM *vm)
+{
+    static const uint8_t input[]="  A \t B \r\n \t\r\nCaf\xc3\xa9\n";
+    static const uint8_t expected[]="a b\ncaf\xc3\xa9\n";
+    Value *value=value_data(V_BYTES,input,sizeof(input)-1);assert(value);Value *args[]={value};
+    Value *result=execute(vm,find(vm->program,"pipeline_transform",1,false),args);assert(ok(result)&&result->as.named.count==1);
+    Value *output=result->as.named.values[0];assert(output->kind==V_BYTES&&output->as.bytes.length==sizeof(expected)-1&&!memcmp(output->as.bytes.data,expected,sizeof(expected)-1));
+    assert(value->as.bytes.length==sizeof(input)-1&&!memcmp(value->as.bytes.data,input,sizeof(input)-1));release(result);release(value);
+    const uint8_t invalid[]={255};value=value_data(V_BYTES,invalid,1);assert(value);args[0]=value;
+    result=execute(vm,find(vm->program,"pipeline_transform",1,false),args);assert(result&&result->kind==V_VARIANT&&!ok(result)&&!vm->error);release(result);release(value);
+}
+int main(int argc,char **argv)
+{
+    assert(argc==4);FILE *f=fopen(argv[1],"rb");assert(f&&!fseek(f,0,SEEK_END));long length=ftell(f);assert(length>0&&!fseek(f,0,SEEK_SET));uint8_t *wire=malloc((size_t)length);assert(wire&&fread(wire,1,(size_t)length,f)==(size_t)length&&!fclose(f));Program p={0};const char *error=NULL;assert(decode(wire,(size_t)length,&p,&error)&&verify(&p,&error));assert(!p.typed_version&&!p.schema_owner);free(wire);VM vm={.program=&p};Value *messages=inputs();
+    if(!strcmp(argv[2],"preflight")){transform_controls(&vm);for(size_t c=0;c<4;c++){size_t w=c?((size_t)1<<(c-1)):0;Metrics m={0};Value *result=w?run_worker(&vm,messages,w,false,false,&m):run_serial(&vm,messages,false,&m);char path[4096];assert(snprintf(path,sizeof(path),"%s.%zu.bin",argv[3],w)>0);validate_write(result,path);unchanged(messages);release(result);printf("preflight mode=%zu outputs=%d outcomes=%zu tasks=%zu backpressure=%zu\n",w,RECORDS,m.outcomes,m.tasks,m.backpressure);}Metrics control={0};assert(!run_worker(&vm,messages,2,false,true,&control));unchanged(messages);puts("preflight held-lease cancellation/abort/drain: passed");}
+    else{size_t w=!strcmp(argv[2],"serial")?0:!strcmp(argv[2],"1")?1:!strcmp(argv[2],"2")?2:!strcmp(argv[2],"4")?4:SIZE_MAX;assert(w!=SIZE_MAX);Metrics m={0};Value *result=w?run_worker(&vm,messages,w,true,false,&m):run_serial(&vm,messages,true,&m);validate_write(result,argv[3]);unchanged(messages);release(result);printf("{\"completedRecords\":%d,\"wallNs\":%" PRIu64 ",\"outcomes\":%zu,\"tasksCompleted\":%zu,\"queuesEmpty\":true,\"backpressure\":%zu,\"outputsWritten\":%d}\n",RECORDS,m.wall_ns,m.outcomes,m.tasks,m.backpressure,RECORDS);}
+    release(messages);free_program(&p);return 0;
+}
+```
+
+</details>
+
+<details>
+<summary>Build recipe</summary>
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),cp=require('child_process'),crypto=require('crypto'),assert=require('assert/strict');const dir=__dirname,hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');const objects=fs.readdirSync('src/vm').filter(x=>x.endsWith('.c')&&x!=='main.c').sort().map(x=>'build/vm/'+x.replace(/\.c$/,'.o'));assert.equal(objects.length,42);const flags=['-O2','-std=c11','-Wall','-Wextra','-Werror','-pedantic','-Isrc/vm','-pthread'],libs=['-lcurl','-pthread','-lz','/opt/homebrew/opt/openssl@3/lib/libcrypto.a'];const report={completed:false,commands:[],inputs:[]};const save=()=>fs.writeFileSync(dir+'/build-report.json',JSON.stringify(report,null,2)+'\n');save();function run(id,cmd,args){const r=cp.spawnSync(cmd,args,{encoding:'utf8'});fs.writeFileSync(dir+'/'+id+'.stdout',r.stdout||'');fs.writeFileSync(dir+'/'+id+'.stderr',r.stderr||'');report.commands.push({id,cmd,args,status:r.status});save();assert.ifError(r.error);assert.equal(r.status,0,r.stderr);}
+run('toolchain','cc',['--version']);run('build','cc',[...flags,dir+'/harness.c',...objects,'-o',dir+'/harness',...libs]);const files=[__filename,dir+'/harness.c',dir+'/pipeline.panack',dir+'/pipeline.bc','panack-vm','build/performance-remediation/signature-index/after-v9.bc',...objects,...fs.readdirSync('src/vm').filter(x=>/\.[ch]$/.test(x)).map(x=>'src/vm/'+x),'Makefile',libs[3],dir+'/toolchain.stdout',dir+'/build.stdout',dir+'/build.stderr'];report.inputs=files.map(file=>({file,sha256:hash(file)}));report.executableSha256=hash(dir+'/harness');report.completed=true;save();console.log(report.executableSha256);
+```
+
+</details>
+
+<details>
+<summary>Timing runner</summary>
+
+```javascript
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const assert = require('assert/strict');
+const {spawnSync} = require('child_process');
+const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+function metrics(raw) {
+  function one(re) { const all = [...raw.matchAll(re)]; assert.equal(all.length, 1, String(re)); return all[0]; }
+  const wall = one(/^[ \t]*([\d.]+) real[ \t]+([\d.]+) user[ \t]+([\d.]+) sys[ \t]*$/gm);
+  const values = {wallSeconds: Number(wall[1]), userSeconds: Number(wall[2]), systemSeconds: Number(wall[3]),
+    peakRssBytes: Number(one(/^[ \t]*(\d+)[ \t]+maximum resident set size[ \t]*$/gm)[1]),
+    instructions: Number(one(/^[ \t]*(\d+)[ \t]+instructions retired[ \t]*$/gm)[1])};
+  for (const n of [values.wallSeconds, values.userSeconds, values.systemSeconds]) assert(Number.isFinite(n) && n >= 0);
+  for (const n of [values.peakRssBytes, values.instructions]) assert(Number.isSafeInteger(n) && n > 0);
+  return values;
+}
+function main() {
+  const [manifestPath, requestedOutput] = process.argv.slice(2);
+  const outputDir = requestedOutput && path.resolve(requestedOutput);
+  assert(manifestPath && outputDir && process.argv.length === 4);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert.deepEqual(manifest.cases.map(x => x.name), ['serial', '1', '2', '4']);
+  assert(manifest.pins.length);
+  assert.equal(manifest.records, 256);
+  assert(path.isAbsolute(manifest.cwd));
+  for (const test of manifest.cases) {
+    assert(path.isAbsolute(test.command));
+    for (const file of [test.command, test.args[0]]) {
+      assert(path.isAbsolute(file));
+      assert(manifest.pins.some(pin => pin.file === file), file);
+    }
+  }
+  assert(!fs.existsSync(outputDir), 'preserve previous attempts');
+  fs.mkdirSync(outputDir, {mode: 0o700});
+  const reportPath = path.join(outputDir, 'report.json');
+  const orders = [['serial', '1', '2', '4'], ['1', '2', '4', 'serial'],
+    ['2', '4', 'serial', '1'], ['4', 'serial', '1', '2']];
+  const report = {completed: false, manifest, manifestFile: path.resolve(manifestPath), manifestSha256: hash(manifestPath),
+    runnerSha256: hash(__filename), orders, rows: [],
+    limits: ['Current v9 cooperative byte pipeline only.',
+      'Four descriptive repetitions per case; no historical regression or multicore claim.',
+      'Whole-process metrics include loading, setup, checking, output and teardown.',
+      'No replacement observations or performance pass threshold.']};
+  const save = () => fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+  function verify() {
+    assert.equal(hash(manifestPath), report.manifestSha256);
+    assert.equal(hash(__filename), report.runnerSha256);
+    for (const pin of manifest.pins) assert.equal(hash(pin.file), pin.sha256, pin.file);
+  }
+  const env = {...process.env, LC_ALL: 'C'};
+  for (const key of Object.keys(env)) if (/^(PANACK|VALIDATION_PROFILE_)/.test(key)) delete env[key];
+  save();
+  try {
+    verify();
+    for (let round = 0; round < 4; round++) for (const name of orders[round]) {
+      const test = manifest.cases.find(x => x.name === name);
+      const id = `${round + 1}-${name}`;
+      const output = path.join(outputDir, id + '.outputs');
+      const args = test.args.map(x => x === '$OUTPUT' ? output : x);
+      const row = {id, round: round + 1, name, command: test.command, args, completed: false};
+      report.rows.push(row); save(); verify();
+      const run = spawnSync('/usr/bin/time', ['-l', test.command, ...args],
+        {cwd: manifest.cwd, env, encoding: 'utf8', timeout: 300000, maxBuffer: 16 * 1024 * 1024});
+      row.status = run.status; row.signal = run.signal; row.error = run.error ? String(run.error) : null;
+      for (const stream of ['stdout', 'stderr']) {
+        const file = path.join(outputDir, id + '.' + stream);
+        fs.writeFileSync(file, run[stream] || ''); row[stream] = {file, sha256: hash(file)};
+      }
+      save();
+      assert.ifError(run.error); assert.equal(run.status, 0, run.stderr); assert.equal(run.signal, null);
+      row.result = JSON.parse(run.stdout); row.process = metrics(run.stderr);
+      assert.equal(row.result.completedRecords, manifest.records);
+      assert.equal(row.result.outputsWritten, manifest.records);
+      assert.equal(row.result.outcomes, name === 'serial' ? 0 : 4 * manifest.records);
+      assert.equal(row.result.tasksCompleted, name === 'serial' ? 0 : Number(name) + 2);
+      assert.equal(row.result.queuesEmpty, true);
+      if (name !== 'serial') assert(row.result.backpressure > 0);
+      assert(Number.isSafeInteger(row.result.wallNs) && row.result.wallNs > 0);
+      row.output = {file: output, sha256: hash(output)};
+      assert.equal(row.output.sha256, manifest.expectedOutputSha256);
+      row.recordsPerSecond = manifest.records * 1e9 / row.result.wallNs;
+      verify(); row.completed = true; save();
+      console.log(JSON.stringify({id, wallNs: row.result.wallNs, completed: true}));
+    }
+    report.completed = true; save();
+  } catch (error) { report.error = error.stack; save(); throw error; }
+}
+if (require.main === module) main();
+module.exports = {metrics};
+```
+
+</details>
+
+<details>
+<summary>Analyser</summary>
+
+```javascript
+'use strict';
+const fs = require('fs'), assert = require('assert/strict'), crypto = require('crypto');
+const [input, output] = process.argv.slice(2);
+const report = JSON.parse(fs.readFileSync(input));
+assert(report.completed && report.rows.length === 16 && report.rows.every(x => x.completed));
+const {metrics} = require('/tmp/panack-worker-pipeline-timings.cjs');
+const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+assert.equal(hash('/tmp/panack-worker-pipeline-timings.cjs'), report.runnerSha256);
+assert.equal(hash(report.manifestFile), report.manifestSha256);
+assert.deepEqual(JSON.parse(fs.readFileSync(report.manifestFile)), report.manifest);
+assert.equal(report.manifest.records,256);
+for (const pin of report.manifest.pins) assert.equal(hash(pin.file),pin.sha256,pin.file);
+const orders = [['serial','1','2','4'],['1','2','4','serial'],['2','4','serial','1'],['4','serial','1','2']];
+assert.deepEqual(report.orders,orders);
+for (let i=0;i<16;i++) {
+  const row=report.rows[i], round=Math.floor(i/4)+1, name=orders[round-1][i%4];
+  assert.equal(row.name,name);assert.equal(row.round,round);assert.equal(row.id,round+'-'+name);
+  assert.equal(row.status,0);assert.equal(row.signal,null);assert.equal(row.error,null);
+  const test=report.manifest.cases.find(x=>x.name===name);
+  assert.equal(row.command,test.command);
+  assert.deepEqual(row.args,test.args.map(x=>x==='$OUTPUT'?row.output.file:x));
+  for(const item of [row.stdout,row.stderr,row.output]) assert.equal(hash(item.file),item.sha256,item.file);
+  assert.deepEqual(JSON.parse(fs.readFileSync(row.stdout.file)),row.result);
+  assert.deepEqual(metrics(fs.readFileSync(row.stderr.file,'utf8')),row.process);
+  assert.equal(row.output.sha256,report.manifest.expectedOutputSha256);
+  assert.equal(row.result.completedRecords,256);assert.equal(row.result.outputsWritten,256);
+  assert.equal(row.result.outcomes,name==='serial'?0:1024);
+  assert.equal(row.result.tasksCompleted,name==='serial'?0:Number(name)+2);
+  assert.equal(row.result.queuesEmpty,true);
+  assert(Number.isSafeInteger(row.result.wallNs)&&row.result.wallNs>0);
+  if(name!=='serial')assert(row.result.backpressure>0);
+  assert.equal(row.recordsPerSecond,256*1e9/row.result.wallNs);
+}
+const median = values => { const a = [...values].sort((x,y) => x-y); return (a[1]+a[2])/2; };
+const range = values => ({median: median(values), min: Math.min(...values), max: Math.max(...values)});
+const names = ['serial','1','2','4'];
+const summaries = names.map(name => {
+  const rows = report.rows.filter(x => x.name === name);
+  assert.equal(rows.length, 4); assert.deepEqual(rows.map(x=>x.round).sort(), [1,2,3,4]);
+  return {name, nativeSeconds: range(rows.map(x=>x.result.wallNs/1e9)),
+    throughputRecordsPerSecond: range(rows.map(x=>x.recordsPerSecond)),
+    processWallSeconds: range(rows.map(x=>x.process.wallSeconds)),
+    processCpuSeconds: range(rows.map(x=>x.process.userSeconds+x.process.systemSeconds)),
+    processPeakRssMiB: range(rows.map(x=>x.process.peakRssBytes/1048576)),
+    instructions: range(rows.map(x=>x.process.instructions)),
+    backpressure: rows.map(x=>x.result.backpressure)};
+});
+const comparisons = names.slice(1).map(name => ({name,
+  medianWallIncreasePercent: (summaries.find(x=>x.name===name).nativeSeconds.median / summaries[0].nativeSeconds.median - 1)*100,
+  rounds: [1,2,3,4].map(round=> {
+    const a=report.rows.find(x=>x.round===round && x.name==='serial');
+    const b=report.rows.find(x=>x.round===round && x.name===name);
+    return {round, wallDifferenceSeconds: (b.result.wallNs-a.result.wallNs)/1e9,
+      wallIncreasePercent: (b.result.wallNs/a.result.wallNs-1)*100};
+  })}));
+const analysis = {reportSha256: crypto.createHash('sha256').update(fs.readFileSync(input)).digest('hex'),
+  summaries, comparisons, note: 'Current cooperative byte pipeline only. Internal interval includes setup, execution and drain; whole-process metrics have broader scope. Four samples are descriptive. Direct serial does not provide queue isolation. No per-record latency or CPU parallelism measurement.'};
+fs.writeFileSync(output, JSON.stringify(analysis,null,2)+'\n');
+console.log(JSON.stringify(analysis,null,2));
+```
+
+</details>
+
 ## GI#789 bounded representative assessment, 11 December 2026
 
 This assessment separates historical-to-current ordinary runtime overhead from

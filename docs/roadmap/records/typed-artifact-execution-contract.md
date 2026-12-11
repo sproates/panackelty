@@ -1446,6 +1446,151 @@ assessment supersedes their next-work sequencing, including the old candidate
 selection and instructions to begin further optimisation. Their correctness,
 measurement and explicit-acceptance requirements still apply.
 
+#### Cooperative worker pipeline assessment, 11 December 2026
+
+The owner agreed to stop speculative micro-optimisation and continue with the
+remaining worker assessment. The next deliverable is a bounded measurement of
+useful processing through the existing native-owned service. Runtime semantics,
+the default artifact version and the performance acceptance gate stay unchanged.
+The [completed assessment](../../../tests/VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+now records all 16 successful runs. Median native time is 0.533s serial and
+1.105/1.584/1.801s with one/two/four cooperative handlers. These material costs
+remain unresolved; passing correctness checks does not accept the performance.
+
+The existing source endpoint fixture already runs a producer, two handlers and a
+consumer through two byte queues. Extend that shape to persistent handler loops
+with a fixed total number of input records. Do not create a group for every job:
+task slots are fixed admissions, and repeated group setup would answer a different
+question. Native code supplies the owner and opaque endpoint capabilities; actual
+payload processing remains compiled Panackelty code.
+
+Use a deterministic batch-processing workload: decode UTF-8 records, normalise
+their text and encode a result containing the input ID.
+The serial and queued paths must call the same processing function, consume the
+same input bytes and check every expected output. This represents local record
+processing inside a service pipeline, not HTML parsing, crawling, network I/O or
+durable storage. A checksum alone cannot establish exact output equivalence.
+
+Compare direct serial processing with one, two and four persistent cooperative
+handlers. Choose a total record count divisible by four and give each handler an
+exact N/W receive/process/send quota. The serial case processes the entire batch
+in one compiled loop, with equivalent result collection and checking placement;
+N separate native calls would add a different dispatch cost. Keep total work
+fixed when handler count changes. Describe the direct
+comparison as the cost of opting into transport and scheduling: serial execution
+does not provide queue isolation. Add a serial copy control only if it can reproduce
+the queue's actual copy boundaries; otherwise state that copying and scheduling
+costs have not been separated. Do not equate a shallow retained alias with a copied
+payload. These comparisons cannot establish multicore speed-up or regression
+against an earlier runtime without a compatible historical worker baseline.
+
+Before implementation, freeze the record corpus and expected outputs, bytecode
+format, batch size, queue capacities, event limits, pump budget and host polling
+order. Start with one byte-transport case on current v9. A v10 byte-transport
+comparison or composite snapshot case needs its own equivalent workload and
+review; neither is silently covered by the first case. A small untimed correctness
+preflight may resolve feasibility, but do not use exploratory timings to choose
+favourable input sizes or configurations.
+
+The first case fixes N at 256, with approximately 4 KiB of UTF-8 manifest-like
+text per record and an exact decimal ID. The shared transform validates UTF-8,
+removes carriage returns, collapses ASCII space/tab runs, trims line edges,
+discards blank lines and lowercases ASCII letters while preserving other UTF-8
+bytes. The corpus includes CRLF, tabs, blank lines and non-ASCII text. An
+independent host oracle checks the complete output for every ID. Input generation
+and artifact loading precede the native timer; setup, execution and drain are
+inside it; exact result checking and canonical output writing follow it in both
+paths. Per-record latency is left unmeasured in this first case.
+
+Initial fixed limits are one buffered item and 16 retained messages per queue,
+four input receivers and one output receiver, and 131,072 payload bytes per
+queue. Each group has eight completion events; the service allows four waits per
+group. Each group receives 1,024 dispatched instructions per pump in fixed
+producer/handler/consumer order. Preflight must establish that these limits
+support all four configurations, including complete lease accounting. A failed
+preflight is retained and any necessary revision is reviewed before timing.
+
+The pump budget applies to the whole handler group, not to each handler. Keep
+the producer/handler/consumer polling order and per-group budget fixed as handler
+count changes. Reserve service outcome and message capacity for outstanding
+operations and unreleased leases as well as buffered payloads.
+
+The harness must account for lifecycle as well as outputs:
+
+- Admit the producer, fixed handlers and consumer once, with least-required
+  endpoint grants. Keep owner, artifact and payload lifetimes explicit.
+- Count successful sends and receives on both queues, release every received
+  lease exactly once and distinguish queue commitment from consumer processing.
+  Successful completion requires exactly N sends and N receives per queue (4N
+  transfer outcomes overall), W+2 completed tasks and the exact N expected outputs.
+- Shut down normally only after all submitted records are processed, all workers
+  terminate as expected, all outcomes are drained and queue usage is zero.
+  Closing an input queue must not discard accepted work. Unexpected closure,
+  malformed payloads, missing/duplicate IDs or exhausted limits fail the run.
+- Exercise backpressure with bounded queues and verify that it really occurred.
+  A send must remain pending after service polling because transport is full;
+  an ordinary await before its first poll is not evidence of backpressure.
+  Repeated observations of a full queue count as samples, not distinct blocked
+  records or elapsed queue-wait time.
+  Do not silently increase capacity or retry a committed transfer to finish a run.
+- Keep cancellation, abort and escaped-lifetime checks separate from throughput
+  runs. Existing correctness evidence remains relevant; the new harness must
+  check its own error cleanup and progress bounds before timing.
+
+Measure end-to-end processing wall time and throughput over exactly the declared
+completed records. Declare whether artifact load, setup and teardown are inside
+each interval, and report their cost separately where measured. Process CPU and
+peak RSS describe the whole measured process. Per-record latency needs explicit
+start and end events on one monotonic clock: producer submission attempt through
+consumer completion includes backpressure, while send commitment through receive
+does not measure processing completion. If current observation hooks cannot
+measure that interval without changing the runtime, leave per-record latency
+open rather than relabelling queue readiness as completion.
+
+Review the fixture and observer before timing. Use four predeclared balanced
+rounds across serial and the three handler counts, retain all attempts and exact
+outputs, and run without overlapping project builds or tests. Publish absolute
+times, ranges and matched comparisons, with no invented pass threshold or claim
+of statistical confidence. Preserve artifact and source hashes, commands, limits,
+raw results and validation evidence. Finish this bounded assessment before
+selecting any further runtime optimisation.
+
+The native interval includes the host's polling, accounting and observation
+work. It measures this complete fixture, not an isolated queue primitive or a
+minimum runtime overhead that applies to every application.
+
+The delivery maintainer owns preparation, independent review, corrections and
+the evidence record. If the existing API cannot support the chosen workload,
+record the specific missing capability and revise the plan before extending the
+runtime. Source owner creation, CPU parallelism, composite-transport performance,
+durable sink acknowledgement and final programme acceptance remain separate gaps.
+There is no website impact because this assessment changes no published feature.
+
+#### Bounded attribution follow-up
+
+The pipeline result warrants one focused harness-control study, owned by the
+delivery maintainer. Keep the same saved artifact and corpus, with no runtime
+edits, pump-parameter search or compiler remeasurement. Compare the complete
+serial batch through direct execute, one resumable execution advanced one
+instruction at a time, and one worker group running that serial batch without
+endpoints. These controls can distinguish resume-boundary costs from task/group
+bookkeeping without changing payload computation. The one-instruction budget
+matches the current task owner's actual resume calls; the outer 1,024-instruction
+pump quantum does not mean a single 1,024-instruction interpreter resume.
+
+Add one W1 pipeline control that omits only read-only per-turn backpressure
+observations. Preserve every side-effecting poll, transfer, lease release, task
+outcome and final output check. Assertions contain required API calls, so disabling
+assertions is not a valid observation control. Review these controls before
+timing and retain all planned observations without searching for favourable
+configurations. This follow-up is planned, not executed by the pipeline assessment.
+
+Audit existing copy boundaries and bytes separately. Do not call a residual
+pipeline-minus-control difference copying cost: producer/consumer bytecode,
+await admission and service polling remain in it. A matched copy-only control
+would need separate review. Keep that attribution open rather than silently
+expanding this diagnostic into another optimisation programme.
+
 #### 1. Extend and pin the comparison suite
 
 Retain the measured `77ab7a82` candidate and the historical VM

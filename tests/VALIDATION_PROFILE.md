@@ -6,6 +6,484 @@
 
 # Validation profiling baseline
 
+## GI#789 bounded representative assessment, 11 December 2026
+
+This assessment separates historical-to-current ordinary runtime overhead from
+current ordinary-to-typed overhead. Historical and current ordinary compilation
+both execute the same current indexed v9 compiler. It is not a fresh comparison
+of the complete pre-concurrency system, and earlier compiler timings are not
+pooled with these observations. Runtime implementation remained unchanged.
+
+All 63 predeclared cells passed, including the first retained historical-runtime
+compatibility compilation. Independent reconciliation verified 450 startup
+stdout/stderr pairs, 54 complete time-l metric sets, 36 actual compiler bytecode
+outputs and 18 saved-program outputs. No attempt was replaced or omitted.
+
+Uncached compiler medians were 13.29s historical ordinary, 13.83s current ordinary
+and 17.04s current typed. The two separate differences of medians are +0.54s
+(+4.06%) and +3.21s (+23.21%). All three round-matched comparisons were slower
+for both transitions in uncached, empty-cache and edited compilation. Saved
+retention and array ordinary-runtime wall effects were mixed; their typed wall
+observations were higher in every round. Startup observations were variable.
+These are bounded descriptive findings, not general acceptance or a no-regression
+claim. There are no speed thresholds or statistical-confidence claims.
+
+### Method and checks
+
+H9 is the retained d5bbd969 runtime; C9 and C10 share the retained schema-last
+runtime. C9 uses the same v9 compiler/artifacts as H9; C10 uses corresponding
+v10 artifacts. Three position-balanced rounds use H9/C9/C10, C9/C10/H9 and
+C10/H9/C9. Comparisons are round-matched, not simultaneous or always adjacent.
+The seven scenarios each contain nine cells. Uncached compiler cells run first,
+then saved startup/retention/arrays, then each private cache's cold/warm/edited
+sequence. No warmups or extra reference compilations were performed.
+
+Preparation and repeated pin checks are untimed. The frozen 243-file source tree
+was copied to a private workspace; 83 runtime C/header files were checked against
+40e87ef0 throughout. The 129 source files relevant to the earlier independent
+cache references match this frozen source exactly. All 16 artifact/provenance pins
+and 91 current-build inputs were rechecked. Historical cache-protocol source also
+matches; actual execution compatibility was confirmed by the retained first cell.
+
+Each of nine variant/round combinations has its own mode-0700 cache. Cold requires
+zero module hits, warm requires a whole-build/source-input hit, and edited requires
+positive module reuse. Only the isolated module_cache.panack changes, by one
+PANACK-MODULE-2 to PANACK-MODULE-3 replacement. Original bytes were restored after
+each cell and verified after completion. Uncached/cold/warm output equals the
+independent original oracle; edited output equals the independent edited oracle.
+All compiler cells use the same result.bc path before retaining a per-cell copy.
+
+Retention performs ten fixture repetitions and arrays performs fifty within each
+saved program. Startup contains fifty fresh launches per cell (450 in total),
+with exact hello stdout and empty stderr for every launch. Its monotonic batch
+wall includes host launch orchestration and in-memory output checks; file/report
+writes occur afterwards. Startup has no measured user/system/RSS/instruction
+fields and is not a VM-only latency estimate. Other cells use /usr/bin/time -l.
+
+Cold denotes empty compilation cache, not cold filesystem: hashing and preceding
+runs warm filesystem pages. Compiler metrics include process startup, decoding,
+validation, cache I/O where enabled and output writing. Saved fixtures are retained
+bytecode, not rebuilt from current language semantics. RSS is a process high-water
+observation, not live retained allocation. Three repetitions provide ranges only.
+Warm-cache medians of 0.04s and 0.05s differ by 10ms at the tool's 0.01s display
+resolution; this does not support a precise percentage speed inference. No metrics
+are pooled across scenarios, and differences of medians are distinct from medians
+of round-matched differences.
+
+### Absolute observations
+
+Cells show median [minimum, maximum]. Wall/user/system are seconds, RSS is MiB
+(1,048,576 bytes), and instructions are billions. Startup is separate below.
+
+| Scenario | Variant | Wall s | User s | System s | RSS MiB | Instructions billion |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| uncached | H9 | 13.290 [13.150, 13.300] | 13.020 [12.880, 13.070] | 0.180 [0.170, 0.190] | 462.891 [461.375, 464.547] | 293.603525 [293.488467, 293.627902] |
+| uncached | C9 | 13.830 [13.580, 14.290] | 13.560 [13.290, 13.970] | 0.220 [0.220, 0.230] | 527.156 [524.453, 529.094] | 299.592452 [299.495367, 299.699547] |
+| uncached | C10 | 17.040 [17.020, 17.280] | 16.750 [16.730, 16.860] | 0.220 [0.210, 0.260] | 506.797 [499.781, 508.453] | 368.001602 [367.721696, 368.477542] |
+| retention | H9 | 1.790 [1.790, 1.840] | 1.750 [1.740, 1.760] | 0.020 [0.020, 0.030] | 54.266 [54.219, 54.281] | 43.272719 [43.239642, 43.629402] |
+| retention | C9 | 1.770 [1.770, 1.850] | 1.740 [1.730, 1.820] | 0.020 [0.020, 0.020] | 62.563 [62.516, 62.578] | 42.538914 [42.538637, 42.542392] |
+| retention | C10 | 2.090 [2.080, 2.120] | 2.050 [2.050, 2.070] | 0.020 [0.020, 0.020] | 62.688 [62.672, 62.703] | 54.061164 [53.982865, 54.243112] |
+| arrays | H9 | 0.750 [0.710, 0.790] | 0.740 [0.690, 0.770] | 0.010 [0.010, 0.010] | 26.656 [23.750, 27.203] | 20.117679 [20.116710, 20.368186] |
+| arrays | C9 | 0.770 [0.740, 0.790] | 0.740 [0.730, 0.760] | 0.010 [0.010, 0.010] | 30.234 [26.047, 30.297] | 19.297653 [19.294038, 19.313642] |
+| arrays | C10 | 0.910 [0.890, 0.920] | 0.890 [0.880, 0.900] | 0.010 [0.010, 0.010] | 26.109 [26.094, 27.422] | 23.923235 [23.920918, 23.930324] |
+| cold | H9 | 15.130 [14.910, 15.340] | 14.710 [14.540, 14.810] | 0.300 [0.280, 0.320] | 502.625 [502.281, 506.625] | 337.476257 [337.342826, 337.512741] |
+| cold | C9 | 15.690 [15.640, 15.710] | 15.250 [15.210, 15.260] | 0.330 [0.310, 0.340] | 561.422 [555.031, 563.859] | 346.279866 [346.118862, 346.554672] |
+| cold | C10 | 19.860 [19.710, 19.920] | 19.200 [19.020, 19.290] | 0.390 [0.380, 0.430] | 527.922 [523.219, 537.750] | 426.349505 [426.340761, 426.580788] |
+| warm | H9 | 0.040 [0.040, 0.050] | 0.020 [0.020, 0.020] | 0.010 [0.010, 0.010] | 59.484 [59.469, 60.031] | 0.624308 [0.622354, 0.625196] |
+| warm | C9 | 0.040 [0.040, 0.040] | 0.020 [0.020, 0.020] | 0.010 [0.010, 0.010] | 57.766 [57.422, 57.781] | 0.651325 [0.650560, 0.651581] |
+| warm | C10 | 0.050 [0.050, 0.050] | 0.030 [0.030, 0.030] | 0.010 [0.010, 0.010] | 58.375 [58.313, 58.422] | 0.744706 [0.743401, 0.748449] |
+| edited | H9 | 5.980 [5.960, 6.080] | 5.810 [5.740, 5.880] | 0.140 [0.140, 0.160] | 217.313 [202.250, 220.672] | 145.457138 [145.446480, 145.579570] |
+| edited | C9 | 6.190 [6.120, 6.280] | 6.000 [5.930, 6.030] | 0.160 [0.150, 0.180] | 237.969 [234.281, 239.359] | 149.029194 [148.907531, 149.098171] |
+| edited | C10 | 7.640 [7.540, 8.030] | 7.430 [7.340, 7.600] | 0.180 [0.170, 0.230] | 224.813 [209.891, 224.938] | 182.548271 [182.495359, 182.673862] |
+
+| Startup variant | 50-launch batch seconds | Milliseconds per launch |
+| --- | ---: | ---: |
+| H9 | 0.176 [0.150, 0.178] | 3.524 [3.009, 3.555] |
+| C9 | 0.150 [0.147, 0.208] | 3.003 [2.944, 4.164] |
+| C10 | 0.165 [0.164, 0.169] | 3.307 [3.278, 3.383] |
+
+### Round-matched effects
+
+Positive means the destination is higher. Each cell lists rounds 1/2/3.
+RSS deltas use MiB, instructions use billions, time uses seconds except startup
+milliseconds per launch. Percentages use each round’s source value; undefined
+means its rounded source metric was zero. Warm time percentages are omitted
+because their measurement granularity dominates the small difference.
+
+| Scenario | Transition | Metric | Absolute deltas R1 / R2 / R3 | Percentage deltas R1 / R2 / R3 |
+| --- | --- | --- | ---: | ---: |
+| uncached | H9 → C9 | wall | 0.290 / 0.680 / 0.990 | 2.18% / 5.17% / 7.44% |
+| uncached | H9 → C9 | user | 0.270 / 0.680 / 0.900 | 2.07% / 5.28% / 6.89% |
+| uncached | H9 → C9 | sys | 0.030 / 0.040 / 0.060 | 15.79% / 22.22% / 35.29% |
+| uncached | H9 → C9 | rss | 65.781 / 66.203 / 59.906 | 14.26% / 14.30% / 12.90% |
+| uncached | H9 → C9 | instructions | 5.891841 / 6.071645 / 6.103986 | 2.01% / 2.07% / 2.08% |
+| uncached | C9 → C10 | wall | 3.700 / 3.210 / 2.730 | 27.25% / 23.21% / 19.10% |
+| uncached | C9 → C10 | user | 3.570 / 3.190 / 2.760 | 26.86% / 23.53% / 19.76% |
+| uncached | C9 → C10 | sys | 0.040 / -0.010 / -0.010 | 18.18% / -4.55% / -4.35% |
+| uncached | C9 → C10 | rss | -18.703 / -22.297 / -24.672 | -3.55% / -4.21% / -4.70% |
+| uncached | C9 → C10 | instructions | 68.226329 / 68.777996 / 68.409149 | 22.78% / 22.95% / 22.83% |
+| startup | H9 → C9 | msPerLaunch | -0.066 / -0.552 / 0.640 | -2.19% / -15.54% / 18.17% |
+| startup | C9 → C10 | msPerLaunch | 0.334 / 0.305 / -0.781 | 11.35% / 10.15% / -18.76% |
+| retention | H9 → C9 | wall | -0.020 / -0.070 / 0.060 | -1.12% / -3.80% / 3.35% |
+| retention | H9 → C9 | user | -0.010 / -0.010 / 0.060 | -0.57% / -0.57% / 3.41% |
+| retention | H9 → C9 | sys | 0.000 / -0.010 / 0.000 | 0.00% / -33.33% / 0.00% |
+| retention | H9 → C9 | rss | 8.297 / 8.359 / 8.234 | 15.29% / 15.42% / 15.17% |
+| retention | H9 → C9 | instructions | -0.701005 / -0.730327 / -1.090488 | -1.62% / -1.69% / -2.50% |
+| retention | C9 → C10 | wall | 0.350 / 0.320 / 0.230 | 19.77% / 18.08% / 12.43% |
+| retention | C9 → C10 | user | 0.340 / 0.310 / 0.230 | 19.65% / 17.82% / 12.64% |
+| retention | C9 → C10 | sys | 0.000 / 0.000 / 0.000 | 0.00% / 0.00% / 0.00% |
+| retention | C9 → C10 | rss | 0.109 / 0.109 / 0.188 | 0.17% / 0.17% / 0.30% |
+| retention | C9 → C10 | instructions | 11.704474 / 11.518772 / 11.443951 | 27.51% / 27.08% / 26.90% |
+| arrays | H9 → C9 | wall | 0.060 / 0.000 / -0.010 | 8.45% / 0.00% / -1.33% |
+| arrays | H9 → C9 | user | 0.050 / -0.010 / -0.010 | 7.25% / -1.30% / -1.35% |
+| arrays | H9 → C9 | sys | 0.000 / 0.000 / 0.000 | 0.00% / 0.00% / 0.00% |
+| arrays | H9 → C9 | rss | 6.484 / 3.641 / -1.156 | 27.30% / 13.66% / -4.25% |
+| arrays | H9 → C9 | instructions | -0.820026 / -1.074148 / -0.803068 | -4.08% / -5.27% / -3.99% |
+| arrays | C9 → C10 | wall | 0.140 / 0.130 / 0.150 | 18.18% / 16.46% / 20.27% |
+| arrays | C9 → C10 | user | 0.160 / 0.130 / 0.150 | 21.62% / 17.11% / 20.55% |
+| arrays | C9 → C10 | sys | 0.000 / 0.000 / 0.000 | 0.00% / 0.00% / 0.00% |
+| arrays | C9 → C10 | rss | -2.813 / -4.203 / 0.063 | -9.30% / -13.87% / 0.24% |
+| arrays | C9 → C10 | instructions | 4.625582 / 4.636286 / 4.607276 | 23.97% / 24.03% / 23.86% |
+| cold | H9 → C9 | wall | 0.370 / 0.510 / 0.780 | 2.41% / 3.37% / 5.23% |
+| cold | H9 → C9 | user | 0.440 / 0.500 / 0.720 | 2.97% / 3.40% / 4.95% |
+| cold | H9 → C9 | sys | 0.020 / 0.010 / 0.050 | 6.25% / 3.33% / 17.86% |
+| cold | H9 → C9 | rss | 59.141 / 52.406 / 57.234 | 11.77% / 10.43% / 11.30% |
+| cold | H9 → C9 | instructions | 9.078415 / 8.767125 / 8.776036 | 2.69% / 2.60% / 2.60% |
+| cold | C9 → C10 | wall | 4.000 / 4.280 / 4.170 | 25.46% / 27.37% / 26.58% |
+| cold | C9 → C10 | user | 3.770 / 3.990 / 4.030 | 24.72% / 26.23% / 26.41% |
+| cold | C9 → C10 | sys | 0.040 / 0.120 / 0.060 | 11.76% / 38.71% / 18.18% |
+| cold | C9 → C10 | rss | -23.672 / -31.813 / -35.938 | -4.22% / -5.73% / -6.37% |
+| cold | C9 → C10 | instructions | 79.786089 / 80.300922 / 80.230643 | 23.02% / 23.19% / 23.18% |
+| warm | H9 → C9 | wall | 0.000 / -0.010 / 0.000 | resolution-limited |
+| warm | H9 → C9 | user | 0.000 / 0.000 / 0.000 | resolution-limited |
+| warm | H9 → C9 | sys | 0.000 / 0.000 / 0.000 | resolution-limited |
+| warm | H9 → C9 | rss | -1.719 / -2.609 / -1.688 | -2.89% / -4.35% / -2.84% |
+| warm | H9 → C9 | instructions | 0.028970 / 0.026385 / 0.026252 | 4.65% / 4.22% / 4.20% |
+| warm | C9 → C10 | wall | 0.010 / 0.010 / 0.010 | resolution-limited |
+| warm | C9 → C10 | user | 0.010 / 0.010 / 0.010 | resolution-limited |
+| warm | C9 → C10 | sys | 0.000 / 0.000 / 0.000 | resolution-limited |
+| warm | C9 → C10 | rss | 0.609 / 1.000 / 0.531 | 1.05% / 1.74% / 0.92% |
+| warm | C9 → C10 | instructions | 0.097124 / 0.093125 / 0.092840 | 14.91% / 14.29% / 14.27% |
+| edited | H9 → C9 | wall | 0.200 / 0.230 / 0.140 | 3.29% / 3.86% / 2.34% |
+| edited | H9 → C9 | user | 0.150 / 0.260 / 0.120 | 2.55% / 4.53% / 2.07% |
+| edited | H9 → C9 | sys | 0.040 / 0.000 / 0.010 | 28.57% / 0.00% / 7.14% |
+| edited | H9 → C9 | rss | 13.609 / 35.719 / 22.047 | 6.17% / 17.66% / 10.15% |
+| edited | H9 → C9 | instructions | 3.641033 / 3.449624 / 3.461051 | 2.50% / 2.37% / 2.38% |
+| edited | C9 → C10 | wall | 1.360 / 1.350 / 1.910 | 21.66% / 21.81% / 31.21% |
+| edited | C9 → C10 | user | 1.400 / 1.340 / 1.670 | 23.22% / 22.33% / 28.16% |
+| edited | C9 → C10 | sys | 0.000 / 0.010 / 0.080 | 0.00% / 6.25% / 53.33% |
+| edited | C9 → C10 | rss | -9.469 / -13.031 / -29.469 | -4.04% / -5.48% / -12.31% |
+| edited | C9 → C10 | instructions | 33.397188 / 33.519077 / 33.766331 | 22.40% / 22.49% / 22.68% |
+
+### All retained raw cells
+
+Time-l fields retain their reported decimal values; RSS remains bytes and
+instructions remain integer counts. Startup rows show batch seconds and derived
+ms/launch only. All 63 rows passed. Full raw logs and bytecode outputs remain in
+/tmp/panack-acceptance-assessment; row IDs identify each retained file.
+
+| ID | Wall s | User s | System s | RSS bytes | Instructions | Startup batch s | Startup ms/launch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01-uncached-1-historical9 | 13.29 | 13.02 | 0.19 | 483786752 | 293603525462 | — | — |
+| 02-uncached-1-current9 | 13.58 | 13.29 | 0.22 | 552763392 | 299495366786 | — | — |
+| 03-uncached-1-current10 | 17.28 | 16.86 | 0.26 | 533151744 | 367721695996 | — | — |
+| 04-uncached-2-current9 | 13.83 | 13.56 | 0.22 | 554795008 | 299699546648 | — | — |
+| 05-uncached-2-current10 | 17.04 | 16.75 | 0.21 | 531415040 | 368477542495 | — | — |
+| 06-uncached-2-historical9 | 13.15 | 12.88 | 0.18 | 485376000 | 293627901809 | — | — |
+| 07-uncached-3-current10 | 17.02 | 16.73 | 0.22 | 524058624 | 368001601572 | — | — |
+| 08-uncached-3-historical9 | 13.3 | 13.07 | 0.17 | 487112704 | 293488466880 | — | — |
+| 09-uncached-3-current9 | 14.29 | 13.97 | 0.23 | 549928960 | 299592452493 | — | — |
+| 10-startup-1-historical9 | — | — | — | — | — | 0.150467417 | 3.00934834 |
+| 11-startup-1-current9 | — | — | — | — | — | 0.147178083 | 2.94356166 |
+| 12-startup-1-current10 | — | — | — | — | — | 0.163875667 | 3.27751334 |
+| 13-retention-1-historical9 | 1.79 | 1.74 | 0.02 | 56901632 | 43239642377 | — | — |
+| 14-retention-1-current9 | 1.77 | 1.73 | 0.02 | 65601536 | 42538637089 | — | — |
+| 15-retention-1-current10 | 2.12 | 2.07 | 0.02 | 65716224 | 54243111568 | — | — |
+| 16-arrays-1-historical9 | 0.71 | 0.69 | 0.01 | 24903680 | 20117678667 | — | — |
+| 17-arrays-1-current9 | 0.77 | 0.74 | 0.01 | 31703040 | 19297652649 | — | — |
+| 18-arrays-1-current10 | 0.91 | 0.9 | 0.01 | 28753920 | 23923234522 | — | — |
+| 19-startup-2-current9 | — | — | — | — | — | 0.150134584 | 3.00269168 |
+| 20-startup-2-current10 | — | — | — | — | — | 0.165374708 | 3.30749416 |
+| 21-startup-2-historical9 | — | — | — | — | — | 0.177751459 | 3.55502918 |
+| 22-retention-2-current9 | 1.77 | 1.74 | 0.02 | 65617920 | 42542392249 | — | — |
+| 23-retention-2-current10 | 2.09 | 2.05 | 0.02 | 65732608 | 54061164468 | — | — |
+| 24-retention-2-historical9 | 1.84 | 1.75 | 0.03 | 56852480 | 43272719004 | — | — |
+| 25-arrays-2-current9 | 0.79 | 0.76 | 0.01 | 31768576 | 19294037874 | — | — |
+| 26-arrays-2-current10 | 0.92 | 0.89 | 0.01 | 27361280 | 23930323836 | — | — |
+| 27-arrays-2-historical9 | 0.79 | 0.77 | 0.01 | 27951104 | 20368186362 | — | — |
+| 28-startup-3-current10 | — | — | — | — | — | 0.169164916 | 3.38329832 |
+| 29-startup-3-historical9 | — | — | — | — | — | 0.176208083 | 3.52416166 |
+| 30-startup-3-current9 | — | — | — | — | — | 0.208216583 | 4.16433166 |
+| 31-retention-3-current10 | 2.08 | 2.05 | 0.02 | 65748992 | 53982865075 | — | — |
+| 32-retention-3-historical9 | 1.79 | 1.76 | 0.02 | 56918016 | 43629402196 | — | — |
+| 33-retention-3-current9 | 1.85 | 1.82 | 0.02 | 65552384 | 42538914273 | — | — |
+| 34-arrays-3-current10 | 0.89 | 0.88 | 0.01 | 27377664 | 23920917834 | — | — |
+| 35-arrays-3-historical9 | 0.75 | 0.74 | 0.01 | 28524544 | 20116709891 | — | — |
+| 36-arrays-3-current9 | 0.74 | 0.73 | 0.01 | 27312128 | 19313641928 | — | — |
+| 37-cold-1-historical9 | 15.34 | 14.81 | 0.32 | 526680064 | 337476256583 | — | — |
+| 38-warm-1-historical9 | 0.04 | 0.02 | 0.01 | 62373888 | 622354035 | — | — |
+| 39-edited-1-historical9 | 6.08 | 5.88 | 0.14 | 231391232 | 145457138002 | — | — |
+| 40-cold-1-current9 | 15.71 | 15.25 | 0.34 | 588693504 | 346554671936 | — | — |
+| 41-warm-1-current9 | 0.04 | 0.02 | 0.01 | 60571648 | 651324502 | — | — |
+| 42-edited-1-current9 | 6.28 | 6.03 | 0.18 | 245661696 | 149098171036 | — | — |
+| 43-cold-1-current10 | 19.71 | 19.02 | 0.38 | 563871744 | 426340761300 | — | — |
+| 44-warm-1-current10 | 0.05 | 0.03 | 0.01 | 61210624 | 748448987 | — | — |
+| 45-edited-1-current10 | 7.64 | 7.43 | 0.18 | 235732992 | 182495359055 | — | — |
+| 46-cold-2-current9 | 15.64 | 15.21 | 0.31 | 581992448 | 346279866153 | — | — |
+| 47-warm-2-current9 | 0.04 | 0.02 | 0.01 | 60211200 | 651581032 | — | — |
+| 48-edited-2-current9 | 6.19 | 6 | 0.16 | 249528320 | 149029193975 | — | — |
+| 49-cold-2-current10 | 19.92 | 19.2 | 0.43 | 548634624 | 426580788262 | — | — |
+| 50-warm-2-current10 | 0.05 | 0.03 | 0.01 | 61259776 | 744706233 | — | — |
+| 51-edited-2-current10 | 7.54 | 7.34 | 0.17 | 235864064 | 182548270811 | — | — |
+| 52-cold-2-historical9 | 15.13 | 14.71 | 0.3 | 527040512 | 337512741418 | — | — |
+| 53-warm-2-historical9 | 0.05 | 0.02 | 0.01 | 62947328 | 625196173 | — | — |
+| 54-edited-2-historical9 | 5.96 | 5.74 | 0.16 | 212074496 | 145579570412 | — | — |
+| 55-cold-3-current10 | 19.86 | 19.29 | 0.39 | 553566208 | 426349504536 | — | — |
+| 56-warm-3-current10 | 0.05 | 0.03 | 0.01 | 61145088 | 743400800 | — | — |
+| 57-edited-3-current10 | 8.03 | 7.6 | 0.23 | 220086272 | 182673862138 | — | — |
+| 58-cold-3-historical9 | 14.91 | 14.54 | 0.28 | 531234816 | 337342825963 | — | — |
+| 59-warm-3-historical9 | 0.04 | 0.02 | 0.01 | 62357504 | 624308434 | — | — |
+| 60-edited-3-historical9 | 5.98 | 5.81 | 0.14 | 227868672 | 145446480177 | — | — |
+| 61-cold-3-current9 | 15.69 | 15.26 | 0.33 | 591249408 | 346118861767 | — | — |
+| 62-warm-3-current9 | 0.04 | 0.02 | 0.01 | 60588032 | 650560418 | — | — |
+| 63-edited-3-current9 | 6.12 | 5.93 | 0.15 | 250986496 | 148907531308 | — | — |
+
+### Provenance and reproduction
+
+Run the scripts from the core checkout. Reuse the immutable build/artifact
+preparation recorded in “GI#789 cached builds and saved workloads”, “GI#789 shared
+body-signature index”, and the schema-last portion of “GI#789 closed compound root
+sharing”. The runner verifies exact artifact and source bytes rather than
+rebuilding them. The archived earlier saved/cache preparation scripts supply the
+fixtures and independent original/edited references. Historical runtime is the
+retained d5bbd969 build. This record adds no new runtime or compiler build.
+
+The runner is exact original source, with configurable repository cwd and no
+embedded personal checkout path. Its provenance JSON contains original local
+locations; relocation requires corresponding paths and reviewed provenance repins,
+not bypassing hash checks. Existing results are never overwritten: reproducing
+requires preserving the old directory separately before a separately authorised
+run. Pure parser/local checks and --check do not execute a VM.
+
+```sh
+node /tmp/panack-acceptance-assessment-check.cjs
+node /tmp/panack-acceptance-assessment.cjs --check
+# Only when the fixed series is authorised and the result directory is absent:
+node /tmp/panack-acceptance-assessment.cjs
+node /tmp/panack-acceptance-assessment-analyse.cjs
+```
+
+| Evidence | SHA-256 |
+| --- | --- |
+| /tmp/panack-acceptance-assessment.cjs | 6549da775f9a0735a6caba07fca82706ef51acbf8e9283ef86e7e2e2b8b96de8 |
+| /tmp/panack-acceptance-assessment-analyse.cjs | 4ce9f73ca032dea56abb36a9c6be4b477db11781d0ac4067cad0294a3e589587 |
+| /tmp/panack-acceptance-assessment-check.cjs | 00cca0bbf6250f2c1a0108eb70245c6d0926e66ebc236485811462ce41a33599 |
+| /tmp/panack-acceptance-assessment/report.json | d684461e563ea721b245bb4d7064b3daf81f706ed347e28d37ec85614cb7e1c6 |
+| /tmp/panack-acceptance-assessment-analysis.json | babcf30a1aedb27517214bfb03b9c14f8c8cd0bcb19d7f258c360a46c42c0ad7 |
+| /tmp/panack-acceptance-assessment-preflight.json | 91333bfd731a1f0f2835203f73f8575a88c1c2c19460067f915f66353e570ea8 |
+| /tmp/panack-acceptance-assessment-check-report.json | af13d2f3886697a5ca69e0575b519355afd2036c33383add2d4e76319dbd9858 |
+
+| Immutable input | SHA-256 |
+| --- | --- |
+| build/performance-baseline-d5bbd969/panack-vm | 1a172c666bb7a63b49710fc268fc847924a2d9af84b4422fedcea1f94c49f59d |
+| build/performance-remediation/closed-schema-last/after/panack-vm | cfb870dec2cfefbf037dd5ef6bec6e27536967a4d73b43c5210ba2b66544f27d |
+| build/performance-remediation/closed-schema-last/build-report.json | 023c89a2f8b3b98f909776239660960d0be73ce4f98071a2e1ebcdc2c6ca165f |
+| build/performance-remediation/signature-index/after-v9.bc | fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed |
+| build/performance-remediation/signature-index/after-v10.bc | 6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b |
+| /tmp/panack-saved-comparison/provenance.json | 2ab1f16c7c54f2e50643a97a817ec252d44f33676b373848c803e7bf4ecc3b27 |
+| /tmp/panack-saved-repeated-comparison/provenance.json | b751aa0ece81dfef8de6f6027cc85601471c2f63235c73328e2cdca1f79d22b0 |
+| /tmp/panack-cache-comparison/report.json | 90c1fa874bc095997ad0184c5e98a77ad2fd59d3cbc71f6496d438030bdea651 |
+| /tmp/panack-cache-comparison/reference-original.bc | dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8 |
+| /tmp/panack-cache-comparison/reference-edited.bc | 9fc3c6f9b0e43673957d2452a0a97f4e730412f9a3511a685d461ffc817b4021 |
+| /tmp/panack-saved-comparison/hello/v9.bc | 8d2d96ce704a62535b1df7bfa275c84f2b5b1a72d9c1935a2bb6a4f5c7634b83 |
+| /tmp/panack-saved-comparison/hello/v10.bc | e83c7454690792bc9fe03f28a775dd71f707202c6fdcee5476d2a5099c82ab52 |
+| /tmp/panack-saved-repeated-comparison/retention/v9.bc | 78c2bf69d20e7d3c92e3b52e4fb53031ccbed61fb64329d6afa94897adc2d797 |
+| /tmp/panack-saved-repeated-comparison/retention/v10.bc | 632c71943d660663a335fffd941e3d32065f666c855b796b0c00290fc97e574f |
+| /tmp/panack-saved-repeated-comparison/arrays/v9.bc | dd03565b06f437ef72449f5b8a99d6b386ea510fc422df74860515491a6cb6ad |
+| /tmp/panack-saved-repeated-comparison/arrays/v10.bc | e4d4175338ac9390db422a22df4d9a1f3fe91ef0758b2fddf89ae27518710a38 |
+
+Frozen target revision: 154ab5d8c26b0bf61dcc13a758f5928d4c55e537. Runtime source revision:
+40e87ef02851f9ac646f9997c726cd9316ec7340. Frozen source manifest SHA-256:
+66e646e7ad6553c82b9cada5c6113ebd72f88e67820bf62ad1892fea9582d808; runtime source manifest SHA-256:
+f25aaa3bd1271137fde1b2e1edaeaec4a31b7b8095273729906060aabdb6c819. These hashes describe the runner’s compact JSON
+inventory encoding, not the pretty-printed manifest file.
+
+<details>
+<summary>panack-acceptance-assessment.cjs — exact reproduction source</summary>
+
+SHA-256: 6549da775f9a0735a6caba07fca82706ef51acbf8e9283ef86e7e2e2b8b96de8
+
+```javascript
+'use strict';
+// Fixed descriptive assessment. No builds, tuning, replacement runs or thresholds.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const OUT='/tmp/panack-acceptance-assessment',SOURCE='154ab5d8c26b0bf61dcc13a758f5928d4c55e537',CURRENT_SOURCE='40e87ef02851f9ac646f9997c726cd9316ec7340';
+const digest=(b,algorithm='sha256')=>crypto.createHash(algorithm).update(b).digest('hex'),hash=f=>digest(fs.readFileSync(f));
+const constants={historicalVm:['build/performance-baseline-d5bbd969/panack-vm','1a172c666bb7a63b49710fc268fc847924a2d9af84b4422fedcea1f94c49f59d'],currentVm:['build/performance-remediation/closed-schema-last/after/panack-vm','cfb870dec2cfefbf037dd5ef6bec6e27536967a4d73b43c5210ba2b66544f27d'],currentBuild:['build/performance-remediation/closed-schema-last/build-report.json','023c89a2f8b3b98f909776239660960d0be73ce4f98071a2e1ebcdc2c6ca165f'],v9:['build/performance-remediation/signature-index/after-v9.bc','fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed'],v10:['build/performance-remediation/signature-index/after-v10.bc','6dac6ff743c47ebf6b7ad2d6b178ac38d286fa37a658f5b5d3c49390a655177b'],saved:['/tmp/panack-saved-comparison/provenance.json','2ab1f16c7c54f2e50643a97a817ec252d44f33676b373848c803e7bf4ecc3b27'],repeated:['/tmp/panack-saved-repeated-comparison/provenance.json','b751aa0ece81dfef8de6f6027cc85601471c2f63235c73328e2cdca1f79d22b0'],cacheEvidence:['/tmp/panack-cache-comparison/report.json','90c1fa874bc095997ad0184c5e98a77ad2fd59d3cbc71f6496d438030bdea651'],original:['/tmp/panack-cache-comparison/reference-original.bc','dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8'],edited:['/tmp/panack-cache-comparison/reference-edited.bc','9fc3c6f9b0e43673957d2452a0a97f4e730412f9a3511a685d461ffc817b4021']};
+function inventory(dir,prefix=''){const rows=[];for(const name of fs.readdirSync(dir).sort()){const file=path.join(dir,name),relative=prefix+name,st=fs.lstatSync(file);assert(!st.isSymbolicLink(),file);if(st.isDirectory())rows.push(...inventory(file,relative+'/'));else{assert(st.isFile(),file);const bytes=fs.readFileSync(file);rows.push({path:relative,bytes:bytes.length,sha256:digest(bytes),gitBlob:digest(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`),bytes]),'sha1')});}}return rows;}
+function parseTime(raw){const one=re=>{const all=[...raw.matchAll(re)];assert.equal(all.length,1,'missing/ambiguous metric '+re);return all[0];};const t=one(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/g),rss=one(/(\d+)\s+maximum resident set size/g),ins=one(/(\d+)\s+instructions retired/g);const result={wall:Number(t[1]),user:Number(t[2]),sys:Number(t[3]),rss:Number(rss[1]),instructions:Number(ins[1])};for(const n of Object.values(result))assert(Number.isFinite(n)&&n>=0);assert(Number.isSafeInteger(result.rss)&&result.rss>0);assert(Number.isSafeInteger(result.instructions)&&result.instructions>0);return result;}
+function requireTrace(raw,phase){const trace=raw.split('\n').filter(x=>x.startsWith('compile cache:')),text=trace.join('\n');if(phase==='cold')assert(/compile cache: module hits 0(?:\n|$)/.test(text),'cold zero hits absent');else if(phase==='warm')assert(/compile cache: (?:hit|source inputs hit)(?:\n|$)/.test(text),'warm whole-build hit absent');else if(phase==='edited')assert(/compile cache: (?:code )?module hits [1-9][0-9]*(?:\n|$)/.test(text),'edited positive module reuse absent');else assert.fail('unknown cache phase');return trace;}
+const orders=[['historical9','current9','current10'],['current9','current10','historical9'],['current10','historical9','current9']];
+function makePlan(){const plan=[];for(let round=1;round<=3;round++)for(const variant of orders[round-1])plan.push({scenario:'uncached',round,variant});for(let round=1;round<=3;round++)for(const scenario of ['startup','retention','arrays'])for(const variant of orders[round-1])plan.push({scenario,round,variant});for(let round=1;round<=3;round++)for(const variant of orders[round-1])for(const scenario of ['cold','warm','edited'])plan.push({scenario,round,variant});assert.equal(plan.length,63);return plan.map((x,i)=>({...x,index:i+1,id:`${String(i+1).padStart(2,'0')}-${x.scenario}-${x.round}-${x.variant}`}));}
+function preflight(root){root=fs.realpathSync(root);const files=Object.fromEntries(Object.entries(constants).map(([name,[file]])=>[name,path.resolve(root,file)]));const pins=Object.fromEntries(Object.entries(constants).map(([name,[,pin]])=>[files[name],pin]));for(const[f,p]of Object.entries(pins)){assert(fs.lstatSync(f).isFile()&&!fs.lstatSync(f).isSymbolicLink(),f);assert.equal(hash(f),p,f);}
+ const build=JSON.parse(fs.readFileSync(files.currentBuild));assert(build.completed);assert.equal(build.vmSha256,constants.currentVm[1]);for(const x of build.inputs)assert.equal(hash(x.file),x.sha256,x.file);
+ const target=path.join(root,'build/performance-remediation/signature-prefilter/target');assert.equal(fs.realpathSync(target),target);const source=inventory(path.join(target,'src'),'src/');
+ const git=(args)=>{const r=spawnSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024});assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout;};
+ const tree=git(['ls-tree','-r','-z',SOURCE,'--','src']).split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).sort();assert.deepEqual(source.map(x=>[x.path,x.gitBlob]).sort(),tree);
+ const current=inventory(path.join(root,'src/vm'),'src/vm/').filter(x=>/\.[ch]$/.test(x.path));const currentTree=git(['ls-tree','-r','-z',CURRENT_SOURCE,'--','src/vm']).split('\0').filter(Boolean).map(line=>{const m=line.match(/^100(?:644|755) blob ([0-9a-f]{40})\t(.+)$/);assert(m);return[m[2],m[1]];}).filter(([f])=>/\.[ch]$/.test(f)).sort();assert.deepEqual(current.map(x=>[x.path,x.gitBlob]).sort(),currentTree,'runtime implementation changed');
+ const saved=JSON.parse(fs.readFileSync(files.saved)),repeated=JSON.parse(fs.readFileSync(files.repeated));const fixtures={startup:saved.fixtures.hello,retention:repeated.fixtures.retention,arrays:repeated.fixtures.arrays};assert.equal(fixtures.retention.repetitions,10);assert.equal(fixtures.arrays.repetitions,50);for(const x of Object.values(fixtures)){assert.equal(digest(x.source),x.sourceSha256);for(const [format,y]of Object.entries(x.artifacts)){assert.equal(hash(y.file),y.sha256);assert.equal(fs.statSync(y.file).size,y.bytes);assert.equal(fs.readFileSync(y.file).readUInt16BE(9),Number(format.slice(1)));pins[y.file]=y.sha256;}}
+ const cache=JSON.parse(fs.readFileSync(files.cacheEvidence));assert(cache.completed&&cache.historical.included);assert.equal(cache.originalReference.sha256,constants.original[1]);assert.equal(cache.editedReferenceSha256,constants.edited[1]);
+ const relevant=source.filter(x=>cache.sourceDirectories.some(dir=>x.path.startsWith(dir+'/')));assert.equal(relevant.length,cache.sources.length);const old=new Map(cache.sources.map(x=>[x.path,x]));for(const x of relevant){assert.equal(old.get(x.path)?.sha256,x.sha256,'cache oracle source differs '+x.path);assert.equal(old.get(x.path).gitBlob,x.gitBlob);}
+ assert.equal(git(['show','d5bbd969a344b42727a921492a9ed6766fd80709:src/compiler/module_cache.panack']),fs.readFileSync(path.join(target,'src/compiler/module_cache.panack'),'utf8'),'cache protocol mismatch');
+ const originalSource=fs.readFileSync(path.join(target,'src/compiler/module_cache.panack'),'utf8');assert.equal(originalSource.split('PANACK-MODULE-2').length,2);const editedSource=originalSource.replace('PANACK-MODULE-2','PANACK-MODULE-3');
+ return{root,files,pins,build,target,source,current,fixtures,originalSource,editedSource,oracleSourceEquivalence:{sourceRevision:cache.sourceRevision,frozenRevision:SOURCE,matchedFiles:relevant.length,priorCacheReportSha256:constants.cacheEvidence[1],originalOracleSha256:constants.original[1],editedOracleSha256:constants.edited[1],edit:'Exactly one PANACK-MODULE-2 -> PANACK-MODULE-3 replacement in src/compiler/module_cache.panack; original independent references reused, not recompiled.'}};
+}
+function main(){assert(process.argv.length===2||(process.argv.length===3&&process.argv[2]==='--check'),'only --check supported');const p=preflight(process.cwd());if(process.argv[2]==='--check'){console.log(JSON.stringify({checked:true,scope:'read-only pins/source/artifact compatibility by metadata; no VM execution',sourceFiles:p.source.length,runtimeSourceFiles:p.current.length,buildInputs:p.build.inputs.length,pins:Object.keys(p.pins).length,oracleSourceEquivalence:p.oracleSourceEquivalence,plan:makePlan()}));return;}
+ assert(!fs.existsSync(OUT),'preserve existing results');fs.mkdirSync(OUT,{mode:0o700});const out=fs.realpathSync(OUT);assert(!out.startsWith(p.root+'/'));const workspace=path.join(out,'workspace');fs.mkdirSync(workspace,{mode:0o700});for(const x of p.source){const dest=path.join(workspace,x.path);fs.mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});fs.copyFileSync(path.join(p.target,x.path),dest);fs.chmodSync(dest,0o600);assert.equal(hash(dest),x.sha256);}
+ const output=path.join(out,'result.bc'),editPath=path.join(workspace,'src/compiler/module_cache.panack');assert(fs.realpathSync(editPath).startsWith(workspace+'/'));const variants={historical9:{vm:p.files.historicalVm,format:'v9'},current9:{vm:p.files.currentVm,format:'v9'},current10:{vm:p.files.currentVm,format:'v10'}},plan=makePlan();
+ const report={completed:false,runnerSha256:hash(__filename),sourceCommit:SOURCE,runtimeSourceCommit:CURRENT_SOURCE,pins:p.pins,currentBuildReport:p.files.currentBuild,buildInputs:p.build.inputs,sourceManifestSha256:digest(JSON.stringify(p.source)),runtimeSourceManifestSha256:digest(JSON.stringify(p.current)),oracleSourceEquivalence:p.oracleSourceEquivalence,fixtures:p.fixtures,variants,plan,rows:[],outputPath:output,cwd:workspace,orders,compatibilityGate:'First retained cell: historical VM running indexed v9 compiler. Failure stops; unsupported compatibility is a recorded gap, not a substituted artifact.',method:'63 cells; three position-balanced rounds across historical ordinary, current ordinary, current typed. No warmups, replacements, exclusions or pooling. Fixed runtime/artifact bytes. Startup cells each contain50fresh sequential launches and measure batch wall latency only.',limitations:['Three repetitions give bounded descriptive observations, not statistical confidence or speed thresholds.','Cold means empty compile cache, not cold OS filesystem. Input hashing and earlier runs warm files.','Startup batch includes process launch and host orchestration; it has no VM-only user/RSS/instruction metric.','Compiler cells include process startup, decoding, validation, cache I/O where enabled and output writing.','Historical->current ordinary and current ordinary->typed are separate comparisons. Historical v10 is unsupported/not tested.','Saved workloads use retained independently prepared bytecode, not rebuilt fixtures or changed compiler semantics.'],historicalCompatibilityPassed:false};
+ const save=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'source-manifest.json'),JSON.stringify(p.source,null,2)+'\n');save();
+ const env={...process.env,LC_ALL:'C'};for(const key of Object.keys(env))if(/^(PANACKELTY_|PANACK_PROBE_|VALIDATION_PROFILE_)/.test(key))delete env[key];
+ function restore(){if(fs.readFileSync(editPath,'utf8')!==p.originalSource)fs.writeFileSync(editPath,p.originalSource);}
+ function verify(edited=false){for(const[f,pin]of Object.entries(p.pins))assert.equal(hash(f),pin,f);for(const x of p.build.inputs)assert.equal(hash(x.file),x.sha256,x.file);assert.deepEqual(inventory(path.join(p.root,'src/vm'),'src/vm/').filter(x=>/\.[ch]$/.test(x.path)),p.current,'runtime source changed');assert.deepEqual(inventory(path.join(p.target,'src'),'src/'),p.source,'frozen source changed');const actual=inventory(path.join(workspace,'src'),'src/');assert.equal(actual.length,p.source.length);for(let i=0;i<actual.length;i++){assert.equal(actual[i].path,p.source[i].path);assert.equal(actual[i].sha256,edited&&actual[i].path==='src/compiler/module_cache.panack'?digest(p.editedSource):p.source[i].sha256);}}
+ function capture(row,command,args,runEnv,suffix){const r=spawnSync(command,args,{cwd:workspace,env:runEnv,encoding:'utf8',timeout:300000,maxBuffer:32*1024*1024});const result={command,args,status:r.status,signal:r.signal,error:r.error?String(r.error):null};for(const stream of ['stdout','stderr']){const file=path.join(out,row.id+suffix+'.'+stream);fs.writeFileSync(file,r[stream]||'');result[stream]={file,sha256:hash(file)};}return{...result,stdoutText:r.stdout||'',stderrText:r.stderr||''};}
+ function validProcess(r){assert.equal(r.error,null);assert.equal(r.status,0,r.stderrText);assert.equal(r.signal,null);}
+ try{for(const item of plan){const variant=variants[item.variant],edited=item.scenario==='edited';restore();if(edited)fs.writeFileSync(editPath,p.editedSource);verify(edited);assert(!fs.existsSync(output));const row={...item,vmSha256:p.pins[variant.vm],format:variant.format,completed:false};report.rows.push(row);save();
+  try{if(item.scenario==='startup'){const fixture=p.fixtures.startup,artifact=fixture.artifacts[variant.format];row.artifactSha256=artifact.sha256;row.launches=[];const start=process.hrtime.bigint();try{for(let launch=0;launch<50;launch++){const args=['run',artifact.file],raw=spawnSync(variant.vm,args,{cwd:workspace,env,encoding:'utf8',timeout:300000,maxBuffer:1024*1024});const run={command:variant.vm,args,status:raw.status,signal:raw.signal,error:raw.error?String(raw.error):null,stdoutText:raw.stdout||'',stderrText:raw.stderr||''};row.launches.push(run);validProcess(run);assert.equal(run.stderrText,'');assert.equal(run.stdoutText,fixture.expected);}}finally{row.batchWall=Number(process.hrtime.bigint()-start)/1e9;row.launchCount=row.launches.length;for(let i=0;i<row.launches.length;i++)for(const stream of ['stdout','stderr']){const file=path.join(out,row.id+'.launch-'+String(i+1).padStart(2,'0')+'.'+stream);fs.writeFileSync(file,row.launches[i][stream+'Text']);row.launches[i][stream]={file,sha256:hash(file)};}save();}assert.equal(row.launchCount,50);row.msPerLaunch=row.batchWall*1000/50;row.metricScope='50-launch batch wall including orchestration and in-memory output checks; log/report writes occur after timing; no VM-only CPU/RSS/instructions';}
+  else{const compiler=['uncached','cold','warm','edited'].includes(item.scenario);let args,runEnv={...env};if(compiler){row.compilerSha256=p.pins[p.files[variant.format]];runEnv.PANACKELTY_BOOTSTRAP_ROOT=workspace;runEnv.PANACKELTY_STDLIB_PATH=path.join(workspace,'src/stdlib');args=['run',p.files[variant.format]];if(item.scenario!=='uncached'){const cache=path.join(out,'caches','round-'+item.round,item.variant);if(item.scenario==='cold'){assert(!fs.existsSync(cache));fs.mkdirSync(cache,{recursive:true,mode:0o700});assert.equal(fs.statSync(cache).mode&0o777,0o700);assert.equal(fs.readdirSync(cache).length,0);}else assert(fs.statSync(cache).isDirectory());row.cache=cache;runEnv.PANACKELTY_COMPILE_CACHE_DIR=cache;runEnv.PANACKELTY_COMPILE_CACHE_TRACE='1';runEnv.PANACKELTY_VM_PATH=variant.vm;runEnv.PANACKELTY_COMPILER_PATH=p.files[variant.format];args.push('--local-compile-cache');}args.push('compile','src/compiler/main.panack','-o',output);}else{const fixture=p.fixtures[item.scenario],artifact=fixture.artifacts[variant.format];row.artifactSha256=artifact.sha256;args=['run',artifact.file];}
+   const run=capture(row,'/usr/bin/time',['-l',variant.vm,...args],runEnv,'');row.process={...run};if(fs.existsSync(output)){row.output=path.join(out,row.id+'.bc');fs.renameSync(output,row.output);row.outputSha256=hash(row.output);}save();validProcess(run);Object.assign(row,parseTime(run.stderrText));if(compiler){assert.equal(run.stdoutText,'wrote '+output+'\n');const reference=edited?p.files.edited:p.files.original;assert(row.output);assert(fs.readFileSync(row.output).equals(fs.readFileSync(reference)),'compiler output differs from independent oracle');row.referenceSha256=p.pins[reference];if(item.scenario!=='uncached')row.trace=requireTrace(run.stderrText,item.scenario);}else assert.equal(run.stdoutText,p.fixtures[item.scenario].expected);}
+   row.completed=true;if(item.index===1)report.historicalCompatibilityPassed=true;save();verify(edited);console.log(JSON.stringify({id:row.id,completed:true,wall:row.wall,msPerLaunch:row.msPerLaunch,outputSha256:row.outputSha256}));
+  }catch(error){row.error=error.stack;save();throw error;}finally{restore();}
+ }
+ assert.equal(report.rows.length,63);assert(report.rows.every(x=>x.completed));verify();report.completed=true;save();}catch(error){report.error=error.stack;save();throw error;}finally{restore();assert.equal(hash(editPath),digest(p.originalSource));}
+}
+module.exports={parseTime,requireTrace,makePlan,preflight};if(require.main===module)main();
+```
+
+</details>
+
+<details>
+<summary>panack-acceptance-assessment-analyse.cjs — exact reproduction source</summary>
+
+SHA-256: 4ce9f73ca032dea56abb36a9c6be4b477db11781d0ac4067cad0294a3e589587
+
+```javascript
+'use strict';
+// Read-only evidence verification and descriptive summaries; never runs a VM.
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
+const runner='/tmp/panack-acceptance-assessment.cjs',reportFile='/tmp/panack-acceptance-assessment/report.json';
+const {parseTime,requireTrace,makePlan,preflight}=require(runner);
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const p=preflight(process.cwd()),r=JSON.parse(fs.readFileSync(reportFile));
+assert(r.completed&&r.historicalCompatibilityPassed&&!r.error);assert.equal(r.runnerSha256,hash(runner));assert.deepEqual(r.plan,makePlan());assert.equal(r.rows.length,63);
+const counts={cells:63,startupLaunches:0,timeMetrics:0,compilerOutputs:0,savedOutputs:0};
+function verifyProcess(x){assert.equal(x.status,0);assert.equal(x.signal,null);assert.equal(x.error,null);for(const s of ['stdout','stderr']){assert.equal(hash(x[s].file),x[s].sha256);assert.equal(fs.readFileSync(x[s].file,'utf8'),x[s+'Text']);}}
+for(let i=0;i<63;i++){const x=r.rows[i];for(const[k,v]of Object.entries(r.plan[i]))assert.equal(x[k],v);assert(x.completed&&!x.error);assert.equal(x.vmSha256,hash(r.variants[x.variant].vm));assert.equal(x.format,r.variants[x.variant].format);
+ if(x.scenario==='startup'){assert.equal(x.launches.length,50);assert.equal(x.launchCount,50);assert.equal(x.msPerLaunch,x.batchWall*1000/50);assert(Number.isFinite(x.batchWall)&&x.batchWall>0);for(const z of x.launches){verifyProcess(z);assert.equal(z.command,r.variants[x.variant].vm);assert.equal(z.stdoutText,r.fixtures.startup.expected);assert.equal(z.stderrText,'');counts.startupLaunches++;}}
+ else{verifyProcess(x.process);assert.equal(x.process.command,'/usr/bin/time');assert.equal(x.process.args[1],r.variants[x.variant].vm);const metrics=parseTime(x.process.stderrText);for(const[k,v]of Object.entries(metrics))assert.equal(x[k],v);counts.timeMetrics++;
+ if(x.output){const ref=x.scenario==='edited'?p.files.edited:p.files.original;assert.equal(hash(x.output),x.outputSha256);assert.equal(x.referenceSha256,hash(ref));assert(fs.readFileSync(x.output).equals(fs.readFileSync(ref)));assert.equal(x.process.stdoutText,`wrote ${r.outputPath}\n`);assert.equal(x.compilerSha256,hash(p.files[x.format]));counts.compilerOutputs++;}
+ else{assert.equal(x.process.stdoutText,r.fixtures[x.scenario].expected);assert.equal(x.artifactSha256,r.fixtures[x.scenario].artifacts[x.format].sha256);counts.savedOutputs++;}
+ if(['cold','warm','edited'].includes(x.scenario)){assert.deepEqual(requireTrace(x.process.stderrText,x.scenario),x.trace);assert(x.cache.endsWith(`/round-${x.round}/${x.variant}`));}}
+}
+assert.deepEqual(counts,{cells:63,startupLaunches:450,timeMetrics:54,compilerOutputs:36,savedOutputs:18});
+for(const x of p.source)assert.equal(hash(r.cwd+'/'+x.path),x.sha256,'isolated source not restored');
+const stats=a=>{const b=[...a].sort((x,y)=>x-y);assert.equal(b.length,3);return{median:b[1],min:b[0],max:b[2]};};
+const summaries={},comparisons={};
+for(const scenario of ['uncached','startup','retention','arrays','cold','warm','edited']){const metrics=scenario==='startup'?['batchWall','msPerLaunch']:['wall','user','sys','rss','instructions'];summaries[scenario]={};comparisons[scenario]={};for(const variant of ['historical9','current9','current10']){const rows=r.rows.filter(x=>x.scenario===scenario&&x.variant===variant);summaries[scenario][variant]=Object.fromEntries(metrics.map(m=>[m,stats(rows.map(x=>x[m]))]));}
+ for(const[a,b]of [['historical9','current9'],['current9','current10']]){const rounds=[1,2,3].map(round=>{const before=r.rows.find(x=>x.scenario===scenario&&x.variant===a&&x.round===round),after=r.rows.find(x=>x.scenario===scenario&&x.variant===b&&x.round===round);return{round,metrics:Object.fromEntries(metrics.map(m=>[m,{before:before[m],after:after[m],delta:after[m]-before[m],percent:before[m]===0?null:(after[m]/before[m]-1)*100}]))};});comparisons[scenario][a+'->'+b]={rounds,metrics:Object.fromEntries(metrics.map(m=>{const a0=summaries[scenario][a][m].median,b0=summaries[scenario][b][m].median;return[m,{differenceOfMedians:b0-a0,percentOfMedians:a0===0?null:(b0/a0-1)*100,pairedDelta:stats(rounds.map(x=>x.metrics[m].delta)),pairedPercent:rounds.some(x=>x.metrics[m].percent===null)?null:stats(rounds.map(x=>x.metrics[m].percent))}];}))};}}
+const out={verified:true,reportSha256:hash(reportFile),runnerSha256:hash(runner),analyserSha256:hash(__filename),counts,summaries,comparisons,limitations:['Three observations per scenario/variant; descriptive ranges, not confidence intervals.','Round matched differences are not simultaneous or always adjacent observations.','Historical ordinary uses the same current indexed v9 compiler; not a full historical system comparison.','Startup batch wall is separate from time-l process metrics; includes launch/orchestration.','No pooling, speed threshold or overall acceptance conclusion.']};
+fs.writeFileSync('/tmp/panack-acceptance-assessment-analysis.json',JSON.stringify(out,null,2)+'\n');
+console.log(JSON.stringify({reportSha256:out.reportSha256,analysisSha256:hash('/tmp/panack-acceptance-assessment-analysis.json'),analyserSha256:out.analyserSha256,counts}));
+for(const[s,v]of Object.entries(summaries)){const m=s==='startup'?'msPerLaunch':'wall';console.log(s,JSON.stringify(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,x[m]]))),JSON.stringify(Object.fromEntries(Object.entries(comparisons[s]).map(([k,x])=>[k,x.metrics[m]]))));}
+```
+
+</details>
+
+<details>
+<summary>panack-acceptance-assessment-check.cjs — exact reproduction source</summary>
+
+SHA-256: 00cca0bbf6250f2c1a0108eb70245c6d0926e66ebc236485811462ce41a33599
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{parseTime,requireTrace,makePlan}=require('/tmp/panack-acceptance-assessment.cjs');const checks=[];const test=(name,fn)=>{fn();checks.push(name);},bad=(name,fn)=>test(name,()=>assert.throws(fn));
+const raw='1.23 real 1.00 user 0.05 sys\n 123456 maximum resident set size\n 123456789 instructions retired\n';test('metrics exact',()=>assert.deepEqual(parseTime(raw),{wall:1.23,user:1,sys:0.05,rss:123456,instructions:123456789}));test('cache trace allowed beside metrics',()=>assert.equal(parseTime('compile cache: hit\n'+raw).wall,1.23));bad('missing instructions',()=>parseTime(raw.replace(/.*instructions retired\n/,'')));bad('duplicated fields',()=>parseTime(raw+raw));bad('zero RSS',()=>parseTime(raw.replace('123456 maximum','0 maximum')));bad('unsafe instruction precision',()=>parseTime(raw.replace('123456789 instructions','9007199254740992 instructions')));
+const evidence=JSON.parse(fs.readFileSync('/tmp/panack-cache-comparison/report.json'));for(const phase of ['cold','warm','edited'])test('retained real trace '+phase,()=>{const sample=evidence.samples.find(x=>x.phase===phase);assert(sample);requireTrace(sample.trace.join('\n')+'\n',phase);});bad('cold positive hits',()=>requireTrace('compile cache: module hits 2\n','cold'));bad('warm module-only hits',()=>requireTrace('compile cache: module hits 2\n','warm'));bad('edited zero reuse',()=>requireTrace('compile cache: module hits 0\n','edited'));bad('unknown phase',()=>requireTrace('','other'));
+const p=makePlan();test('exact63 and unique IDs',()=>{assert.equal(p.length,63);assert.equal(new Set(p.map(x=>x.id)).size,63);});test('historical indexed compiler gate first',()=>assert.deepEqual(p[0],{scenario:'uncached',round:1,variant:'historical9',index:1,id:'01-uncached-1-historical9'}));test('three samples every scenario/variant',()=>{for(const scenario of ['uncached','startup','retention','arrays','cold','warm','edited'])for(const variant of ['historical9','current9','current10'])assert.equal(p.filter(x=>x.scenario===scenario&&x.variant===variant).length,3);});test('position balance each scenario',()=>{for(const scenario of ['uncached','startup','retention','arrays','cold','warm','edited'])for(const variant of ['historical9','current9','current10']){const positions=[];for(let round=1;round<=3;round++)positions.push(p.filter(x=>x.scenario===scenario&&x.round===round).findIndex(x=>x.variant===variant));assert.deepEqual(positions.sort(),[0,1,2]);}});test('private nine caches; sequential cold/warm/edited',()=>{const cache=new Map();for(const x of p.filter(x=>['cold','warm','edited'].includes(x.scenario))){const key=x.round+'/'+x.variant;if(!cache.has(key))cache.set(key,[]);cache.get(key).push(x.scenario);}assert.equal(cache.size,9);for(const seq of cache.values())assert.deepEqual(seq,['cold','warm','edited']);});
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');const report={completed:true,scope:'pure parser/plan checks; no VM or compiler execution',runnerSha256:hash('/tmp/panack-acceptance-assessment.cjs'),fixtureSha256:hash(__filename),checks};fs.writeFileSync('/tmp/panack-acceptance-assessment-check-report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
+```
+
+</details>
+
+### GI#789 bounded worker correctness assessment, 11 December 2026
+
+**Five existing worker correctness selections pass. Representative throughput, latency and worker-count scaling remain unassessed.** No new dispatch-only benchmark driver was added. These fixtures establish correctness within the supported boundary, not performance acceptance or improvement against a historical release.
+
+The native task/worker owner is experimental, internal and **single-threaded/cooperative** (`src/vm/tasks.h`, `src/vm/tasks.c`, `src/vm/worker_group.h`). The source adapters `src/stdlib/internal/worker/async.panack` and `typed.panack` expose byte and typed send/receive operations. They do not provide source owner creation, spawning or endpoint construction. Native owners create queues/endpoints and admit verified handlers. Send success acknowledges queue commitment, not sink processing or durability. These results do not establish CPU parallelism, a stable public embedding ABI or production service latency guarantees.
+
+#### Executed correctness selections
+
+The existing typed native runner predated the current runtime, so its existing build target was refreshed. A current typed writer was compiled from `tests/runner/typed_execution.panack` through the existing probe tool using a fixed compiler and an isolated output/cache path. All five selections ran serially, with input hashes checked before and after each. No product or test source changes were required.
+
+| Selection | Passing assertions |
+| --- | --- |
+| `build/vm/test_modules worker-execution` | Scheduling/supervision, FIFO/aliases, event pressure, stale generations, cancellation commitment boundaries, close/drain/abort, ended-worker reconciliation, invocation permissions and typed source/service ownership. |
+| `tests/worker_dispatch.sh` | Serial source and saved bytecode output exactly `food` then `drinks:tea`; wrong context rejection; native contextual dispatch after source removal. |
+| `tests/worker_endpoints.sh` | Source endpoint restrictions and source-free byte transport. Producer/two-handler/consumer checks `food:page` and `drinks:tea:page`, eight transfer outcomes, and permission-revocation recovery. |
+| `tests/typed_worker_source.cjs` | Byte/composite adapters, generic/native-await contracts, source-free execution, schema/owner rejection, recovery and ownership. |
+| `tests/typed_snapshots.cjs` | Three payload families through direct, queued, worker and generic-worker snapshots, escaped lifetime and typed handler allocation-failure checks. |
+
+Snapshot payloads cover shared generic record aliases and Result, Map/Set, and Path/Duration/raw Bytes. Relevant native sources are `tests/unit/vm/worker_execution.c`, `worker_service.c`, `worker_source.c`, `worker_callable.c` and `typed_execution.c`; ordinary source fixtures are `tests/fixtures/workers/contextual_dispatch.panack` and `endpoint_dispatch.panack`. Snapshot tests also invoke the native fault runner against generated artifacts.
+
+The scripts remove fixture source before saved-artifact execution and deliberately clean their temporary directories afterward. Exact tracked fixtures and writer/runtime inputs are pinned; transient generated artifacts are not claimed to remain retained. Snapshot, cancellation, queue pressure and drain assertions are correctness checks independent of timing.
+
+Exact final success messages:
+
+```text
+native worker execution contracts: ok
+contextual worker source, bytecode and native admission: ok
+source worker endpoint execution and restrictions: ok
+typed worker source: byte and composite adapters, independent native await contracts, source-free execution and rejection boundaries passed
+typed snapshots, queues and handlers: saved values, schema admission and escaped lifetime passed
+```
+
+#### Commands and provenance
+
+Source revision: `b5253d1c75469ab9eb0a187b4b2a35ca7a5b4a7e`. Commands ran from the core checkout:
+
+```sh
+make panack-vm native-module-build native-fault-build build/vm/test_typed_execution
+PANACK_PROBE_VM=./panack-vm PANACK_PROBE_SEED=build/performance-remediation/signature-index/after-v9.bc PANACK_PROBE_CACHE=/tmp/panack-worker-assessment/probe-cache sh tests/run_probe.sh --compile tests/runner/typed_execution.panack /tmp/panack-worker-assessment/typed-execution.bc
+build/vm/test_modules worker-execution
+PANACK_TEST_COMPILER="$PWD/build/performance-remediation/signature-index/after-v9.bc" PANACK_NATIVE_MODULE_TEST="$PWD/build/vm/test_modules" sh tests/worker_dispatch.sh
+PANACK_TEST_COMPILER="$PWD/build/performance-remediation/signature-index/after-v9.bc" PANACK_NATIVE_MODULE_TEST="$PWD/build/vm/test_modules" sh tests/worker_endpoints.sh
+node tests/typed_worker_source.cjs /tmp/panack-worker-assessment/typed-execution.bc build/vm/test_typed_execution build/fault/test_faults
+node tests/typed_snapshots.cjs /tmp/panack-worker-assessment/typed-execution.bc build/vm/test_typed_execution build/fault/test_faults
+```
+
+The assessment runner sets `LC_ALL=C`, removes inherited `PANACK*` and `VALIDATION_PROFILE_*` overrides, then supplies the explicit compiler/module-runner overrides. The dispatch shell also invokes `bin/panack` for saved-bytecode execution; that launcher, its bootstrap compiler and VERSION are pinned too. The completed report retains 305 input hashes, exact commands, statuses and raw output hashes. Recorded durations describe correctness execution, not benchmark results. Build/probe logs and dependency fingerprints remain under `/tmp/panack-worker-assessment/`.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Current top-level VM | `7c237982cb5f255337df1dd812fc882d865f9eff5f0c646fccf7f3365911da80` |
+| Fixed v9 compiler | `fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed` |
+| Current typed writer | `7d0b319acabc358b5fdec97d3288ab819c3ec712a7ee7f74c19267adfe3546a9` |
+| Native module runner | `e578cabdcfd4ab1c47ef03b66efe1cb261b91b17fd202a2d4c3759a1bc22b4d2` |
+| Typed native runner | `83ac35a20cd5ffffbf68d8b740a71e2af5bd449d1c2322046b01cf043c6c276b` |
+| Native fault runner | `197c916ccbc872543e83e865be35fb0c015771a7a5dffd5d16fbdebe9cd1b5a8` |
+| Existing launcher | `465536ccba67cc06c747b7a54278106629843067856ee7184485450121d29692` |
+| Launcher bootstrap compiler | `73ade0fde36d60c196564a13140f7cfe8aca031e7b5a7460b2fac65ed66d6576` |
+| Completed report | `c21dbd682a2a0aaa3a39730f618f5ebe84150fcc225bd51c9e651765f13a1915` |
+| Assessment runner | `2700f249462151eeb8e9b6b2738c830843312ee9de9beebac828d659dbf7f50f` |
+
+#### Performance and historical gaps
+
+No established like-for-like fixed-work serial versus one/two/four-worker throughput baseline was identified. Existing task counts exercise cooperative correctness, not multicore scaling. A new driver would initially measure dispatch/group-setup batching overhead and need its own workload and historical-runtime equivalence review. It was deliberately not added here.
+
+`tests/unit/vm/snapshot.c --bench` compares deep snapshots with shallow retained arrays. Those operations have different isolation and allocation semantics, so that probe cannot substitute for equivalent worker-versus-serial performance acceptance. Historical `tests/experiments/worker_payload/` probes establish bounded prototype behavior, not current production throughput.
+
+A future representative assessment would require equivalent computation and payload isolation, declared queue/task limits, exact completion/drain accounting, independent cancellation/lifetime checks, retained artifacts and a compatible historical baseline. Current correctness results leave throughput, latency, scaling and historical performance acceptance explicitly open.
+
 ## GI#789 isolated core structural check, 11 December 2026
 
 **The scalar shortcut is rejected and the retained runtime restored.** The complete series shows no useful typed instruction reduction and worse typed wall time. Additional regression tests and all diagnostic evidence are retained; no performance acceptance is claimed.

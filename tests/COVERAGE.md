@@ -3376,6 +3376,14 @@ on performance evidence; these assertions pass on the restored runtime in
 normal and ASan/UBSan focused schema suites. See the
 [trial and restoration record](VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026).
 
+The bounded representative assessment refreshes five existing normal worker
+correctness selections against the retained runtime and a current typed writer.
+Scheduling, typed/ordinary endpoint dispatch, source restrictions, snapshots,
+queue ownership and cancellation/drain assertions pass. These are existing
+coverage checks, not new tests or worker performance measurements; representative
+throughput, latency and scaling remain unmeasured. See the
+[assessment record](VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026).
+
 Native scalar schema checks exercise all twelve core contracts against every VM
 value kind, rejecting nominal and collection handles even when numeric target IDs
 coincide. Real Nat/Int values preserve representation-sensitive inequality and

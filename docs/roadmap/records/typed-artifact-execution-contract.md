@@ -1318,6 +1318,23 @@ They neither explain nor erase the earlier RSS observation. No further runtime
 trial is selected here. Representative workload, memory, worker and final
 programme acceptance remain open; no default-v10 promotion is authorised.
 
+The owner-directed [bounded representative assessment](../../../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+now completes all 63 cells with exact outputs and expected cache traces. Both
+ordinary runtime arms use the same current indexed v9 compiler; this isolates
+runtime changes rather than comparing different compiler implementations.
+Uncached medians are 13.29s historical, 13.83s current v9 and 17.04s current v10.
+Across uncached, empty-cache and edited builds, current ordinary wall overhead is
+3.5–4.1% and peak-RSS overhead 9.5–13.9%; v10 adds 23–27% wall time over current
+v9 while using 3.9–6.0% less peak RSS. Tree/array typed costs remain visible too.
+Unchanged cached builds measure 40/40/50ms, too coarse for a precise ratio claim.
+Five existing worker correctness selections pass, but the current native task
+owner is single-threaded/cooperative and source adapters expose send/receive,
+not owner creation. Representative worker throughput, latency and scaling remain
+unmeasured. Three repetitions per scenario provide descriptive evidence, not
+statistical confidence or general acceptance. No runtime change or further
+optimisation trial was made; performance acceptance and default promotion remain
+explicit owner decisions.
+
 1. **Audit earlier optimisations.** Identify the relevant compiler and VM changes
    from history and their regression cases. Check array prefix sharing and copy
    behaviour, compiler caches, verifier traversal, call dispatch and allocation
@@ -1378,6 +1395,56 @@ The first observations are 18.95s historical-v9, 21.49s current-v9 and 42.65s
 current-v10 median compiler-source compilation, with 460.56, 574.44 and 571.75 MiB
 median peak RSS respectively. These are exploratory measurements, not universal
 language performance figures. The delivery maintainer owns the work below.
+
+#### Bounded acceptance assessment, 11 December 2026
+
+The owner agreed to move from open-ended micro-optimisation to a bounded
+representative assessment. Hold the retained runtime implementation steady and
+make no further optimisation trial part of this assessment. This changes the next
+work, not the outstanding acceptance decision or default-v10 promotion gate.
+
+Use a fresh three-variant comparison: the pre-GI#789 runtime with the current
+indexed v9 compiler, the retained current runtime with exactly that same v9
+compiler, and the current runtime with the corresponding v10 compiler. The first
+retained historical run must establish compatibility; do not assume that an old
+runtime can execute the newer compiler. Separate historical-to-current ordinary
+runtime effects from current v9-to-v10 effects. Earlier faster end-to-end compiler
+results include compiler improvements and are not proof of zero runtime overhead.
+
+The fixed comparison covers uncached compilation, empty application cache,
+unchanged warm cache, an isolated edited incremental build, saved-program startup,
+retained-tree construction and collection-heavy execution. Use three predeclared
+position-balanced rounds, unchanged artifacts and exact output checks. Preserve
+all attempts, raw observations and spread; do not pool older runs, replace adverse
+observations or invent a numeric pass threshold. Application-cache state is not
+an operating-system cold-cache claim. Startup launch latency is separate from
+steady execution, and three repetitions provide descriptive evidence rather than
+statistical confidence.
+
+Assess the existing worker scheduling, snapshot, queue, cancellation and drain
+contracts separately. The current task owner executes cooperatively on one thread;
+source adapters expose send/receive but not owner construction. Native-host
+1/2/4-task comparisons can assess scheduling and transport overhead against fixed
+serial work, if a matched fixture is available. They cannot demonstrate multicore
+CPU scaling. Missing source/API or parallel-execution coverage must remain visible,
+not be replaced by prototype measurements or implementation added to this task.
+
+Complete fixture preparation and correctness checks before timed runs. Run all
+benchmarks serially without other project builds/tests. Review the complete
+results independently and present the remaining time, memory and worker gaps for
+an explicit owner decision. A material regression may justify a separately scoped
+fix; this assessment does not automatically start another optimisation loop.
+Final bootstrap/full validation and release permissions remain unchanged.
+
+The fixed assessment is complete; its [results and coverage limits](../../../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+are recorded. It did not select another optimisation or satisfy the outstanding
+worker-performance and explicit-owner-acceptance gates. Do not rerun this plan
+automatically as a new tuning loop.
+
+The numbered sections below preserve the earlier remediation plan. This bounded
+assessment supersedes their next-work sequencing, including the old candidate
+selection and instructions to begin further optimisation. Their correctness,
+measurement and explicit-acceptance requirements still apply.
 
 #### 1. Extend and pin the comparison suite
 

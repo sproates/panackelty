@@ -272,6 +272,23 @@ They neither explain nor erase the earlier RSS observation. No further runtime
 trial is selected here. Representative workload, memory, worker and final
 programme acceptance remain open; no default-v10 promotion is authorised.
 
+The owner-directed [bounded representative assessment](../../../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+now completes all 63 cells with exact outputs and expected cache traces. Both
+ordinary runtime arms use the same current indexed v9 compiler; this isolates
+runtime changes rather than comparing different compiler implementations.
+Uncached medians are 13.29s historical, 13.83s current v9 and 17.04s current v10.
+Across uncached, empty-cache and edited builds, current ordinary wall overhead is
+3.5–4.1% and peak-RSS overhead 9.5–13.9%; v10 adds 23–27% wall time over current
+v9 while using 3.9–6.0% less peak RSS. Tree/array typed costs remain visible too.
+Unchanged cached builds measure 40/40/50ms, too coarse for a precise ratio claim.
+Five existing worker correctness selections pass, but the current native task
+owner is single-threaded/cooperative and source adapters expose send/receive,
+not owner creation. Representative worker throughput, latency and scaling remain
+unmeasured. Three repetitions per scenario provide descriptive evidence, not
+statistical confidence or general acceptance. No runtime change or further
+optimisation trial was made; performance acceptance and default promotion remain
+explicit owner decisions.
+
 GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
 parameterised schema storage and the existing Value schema pointer. Minting retains
 the descriptor and charges one Value header; binding compares the declared payload

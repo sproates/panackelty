@@ -15,6 +15,30 @@ not override this summary or the
 [current execution checkpoint](roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint).
 This record does not allocate concurrency or the HTML/crawler programme to a release.
 
+### Provisional programme estimate
+
+The 11 December status assessment estimates 78% engineering progress for the
+current native-owned cooperative concurrency scope. These coarse weights are a
+new provisional baseline, not accepted release completion or a time forecast.
+Keep them stable in later reports unless evidence changes the scope or estimate.
+Public source-level worker construction, multicore execution and the HTML/crawler
+implementation are outside this denominator.
+
+| Area | Weight | Estimated completion | Contribution |
+| --- | --- | --- | --- |
+| Scheduler, queues, cancellation and ownership | 30% | 100% | 30 points |
+| Typed v10 execution and composite transport | 30% | 90% | 27 points |
+| Application completion and real backend | 10% | 60% | 6 points |
+| Performance analysis and acceptance | 20% | 65% | 13 points |
+| Writer/seed transition and integration | 10% | 20% | 2 points |
+| Total | 100% | | 78 points |
+
+Foundation implementation earns most of the credit; final programme acceptance
+still depends on the gates below. The latest ownership regression batch adds
+validated evidence without closing the eligibility, real-backend or performance
+gates. A small preflight result alone does not justify raising these coarse
+completion estimates.
+
 ### What the performance evidence establishes
 
 Keep these comparisons separate. They use different pinned candidates and answer
@@ -50,7 +74,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Keep subsequent composed acceptance within this existing boundary unless a separate scope decision changes it. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
 | Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | Resolve the confirmed resource-phantom discrepancy and bounded recursive-generic eligibility coverage. General acceptance remains open. |
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) composes typed Response/Output/Ack transport with sink acknowledgement, finalisation, independent control progress, a shared deadline and explicit fake-host quiescence. Eighteen schedules check success, pressure and failure. Independent review, normal/sanitizer checks, mutation sensitivity and canonical make check (1170.5s) pass. | Establish real sink durability/publication and host cancellation/quiescence against a selected backend. Controlled gates do not prove those production guarantees. |
-| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Complete the selected order-processing preflight, then measure useful composite work, memory, per-record latency and admission/copy costs. Keep copying attribution unresolved until a matched control supports it. |
+| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity and pure/serial result preflight pass. Complete fixed W1/W2/W4 owner execution and cancellation checks, then measure useful composite work, memory, per-record latency and admission/copy costs. Keep copying attribution unresolved until a matched control supports it. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
 | Writer/seed and integration | v10 execution is opt-in; the development branch is not a released feature. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
@@ -65,9 +89,12 @@ capacity, unknown outcomes and explicit shutdown barriers. Saved-v10 helper and
 snapshot preflights pass under the fixed limits. The [validation record](../tests/VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
 records passing focused normal/sanitizer, mutation and canonical checks. The
 [acceptance reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md)
-now selects an untimed saved-v10 order-processing preflight with exact results,
-fixed capacities and ownership checks. Complete and review that preflight before
-freezing throughput and latency measurements. Resource-phantom eligibility remains
+now records passing untimed saved-v10 capacity and pure/serial result checks for
+256 nested-data inputs. The original 4096-work rejection is preserved; the
+reviewed assessment cap is 16384, with no runtime-default change. All retained
+result snapshots fit within 8 MiB and release to zero. Next run the fixed
+cooperative W1/W2/W4 paths and cancellation control before freezing throughput
+and latency measurements. Resource-phantom eligibility remains
 an explicit compatibility gate. A local-file sink is a separate proposed backend
 contract, with process-observed write/close/readback rather than crash durability.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites

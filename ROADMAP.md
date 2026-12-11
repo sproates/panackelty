@@ -414,8 +414,13 @@ pass. The [acceptance reconciliation](docs/roadmap/records/worker-composite-acce
 adds shared guarded aliases, large-backed source prefixes and State/array-held
 snapshot lifetime checks. Focused normal/sanitizer checks and independent review
 pass, including canonical make check in 1149.5 seconds. A resource-phantom
-eligibility discrepancy is confirmed and remains open. The next selected step is an untimed typed
-order-processing preflight before measurement. Real sink/backend acceptance and
+eligibility discrepancy is confirmed and remains open. The typed order-processing
+capacity and pure/serial preflight now passes normal
+and supported sanitizer checks, with exact independent results and retained
+snapshot accounting. Its original 4096-work capacity failure is preserved; the
+reviewed assessment cap is 16384 without changing runtime defaults. Fixed
+cooperative W1/W2/W4 execution and cancellation preflight precede measurement.
+Real sink/backend acceptance and
 representative composite performance remain open. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.

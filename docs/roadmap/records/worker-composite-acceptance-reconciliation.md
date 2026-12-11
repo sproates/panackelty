@@ -74,16 +74,20 @@ No throughput or latency measurements have been performed for this design.
 The proposed saved-v10 model is Line(SKU, quantity, unit price, optional fixed
 discount), Order(run, ID, lines, optional route), and Summary(run, ID, line totals,
 total, discounted SKUs, route). Numeric fields are Nat; variants are Option and
-collections are arrays. Process 256 orders with sixteen lines each. For ID i
+collections are arrays. Process 256 orders with sixteen lines each. Use run ID 1 and IDs 0 through 255. For ID i
 and line j, use SKU=1000+j, quantity=1+(i+j)%4 and unit price=100+7*j. Discount is
 Some((i+j)%7) when j%3=0, otherwise None; route is Some("catalogue") for even IDs
 and None for odd IDs. Each line total is quantity times price minus the optional
 discount. Preserve Some(0), every line total and the original route variant.
-Use a checked subtraction path; no unchecked arithmetic or new native bridge
-is needed.
+Reject discounts larger than the gross price, then use exact signed arithmetic
+and the existing checked natural-number projection, as core Str.ends_with does.
+The first direct Nat subtraction failed because the checker supports constant
+bounds, not relations between two variables. Preserve that diagnostic; no
+unchecked arithmetic, compiler change or new native bridge is introduced.
 
 An independent BigInt oracle calculates every field and emits canonical bytes
-before timing. Encode numeric fields and array lengths as unsigned 64-bit
+before timing. Prefix the canonical result with an unsigned 64-bit record count
+and emit records sorted by ID. Encode numeric fields and array lengths as unsigned 64-bit
 big-endian values; encode the route with a 0/1 tag and, for Some, a 32-bit byte
 length plus its ASCII bytes. Native output checking rejects missing/duplicate
 IDs and checks every field, then orders records by ID outside timing. A checksum
@@ -94,18 +98,33 @@ alone is insufficient.
 | Modes | One serial whole-batch call; cooperative W1, W2 and W4 |
 | Tasks | Persistent producer, W handlers with exact 256/W quotas, persistent consumer |
 | Queues | Typed Order and Summary; sixteen message slots, one buffered slot each; four input receivers and one output receiver |
-| Snapshot limits | 8 MiB per queue, 256 nodes and 4096 work units per snapshot |
+| Snapshot limits | 8 MiB per queue, 256 nodes and 16384 work units per snapshot; revised after the original 4096-work rejection below |
 | Groups/service | Eight events per group, four waits per group, 1024-instruction pumps in fixed producer/handler/consumer order |
 | Success | 256 sends and receives per queue, 1024 outcomes, exactly-once operations/releases, W+2 expected normal task outcomes and exact output |
 
-Start with a single ordinary Order snapshot under those unchanged bounds before
+The initial single-Order probe used the original 4096-work bound before
 building the scheduler driver. A read-only implementation assessment estimates
 91–92 physical nodes for distinct scalar/Option values. The current linear memo
 search charges both planning comparisons and copy lookups; an unshared n-node
 tree needs (n−1)(n+2) traversal work, or 8370–8554 for those shapes. Shared values
-can change that cost. This is an estimate, not a measured fit result, and suggests
-the proposed 4096 limit may fail. Preserve any failure and review the bound or
-corpus explicitly; do not silently alter sharing or raise the limit.
+can change that cost. The executed saved-v10 probe now confirms those physical node counts and
+SNAPSHOT_LIMIT at 4096 for both route shapes, with null output, zero snapshot
+charge and unchanged source fields, pointers and references. Independent review
+verified the evidence. The assessment cap is explicitly revised to 16384 while
+retaining the sixteen-line corpus, ordinary allocation, 8 MiB and 256-node bounds.
+This changes no runtime default and establishes no performance improvement.
+The predeclared exact/one-short controls pass: Some route succeeds at 8554 and
+rejects at 8553; None succeeds at 8370 and rejects at 8369. Both succeed at 16384.
+The pricing function executes all 256 inputs and one whole-batch serial call;
+every result field and both canonical outputs match the independent oracle.
+Two excess-discount controls return the expected Error. Retaining 256 copied
+results charges 723196 bytes, with 2776–2874 bytes per result, and returns to zero
+after release. Normal and supported ASan/UBSan runs pass; independent code review
+is clear. See the [preflight evidence](../../../tests/VALIDATION_PROFILE.md#gi789-typed-order-capacity-preflight-11-december-2026).
+This completes capacity and pure/serial correctness preflight only. The source
+worker helpers compile but have not yet run through the cooperative owner.
+Next implement fixed W1/W2/W4 execution, operation/lease reconciliation and the
+cancellation control before considering measurements.
 
 All modes use the same price function and collection helper. Consumer results
 retain snapshot reservations after lease release, so output budget must cover

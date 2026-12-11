@@ -1,5 +1,14 @@
 # Specification coverage
 
+The isolated [typed order preflight](VALIDATION_PROFILE.md#gi789-typed-order-capacity-preflight-11-december-2026)
+checks exact/one-short snapshot work bounds, all 256 pure and serial results
+against an independent oracle, two invalid-discount paths and 256 retained
+snapshot charges returning to zero. Normal and supported ASan/UBSan runs pass.
+This is retained assessment evidence, not a newly registered canonical test;
+cooperative W1/W2/W4 execution, cancellation and performance remain untested for
+this workload. The original capacity rejection and source-proof failure are
+preserved alongside their reviewed dispositions.
+
 The [composite acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
 adds shared scalars in plain/refined fields in both orders, valid and invalid
 guards, exact shared-copy charge and unchanged quota on rejection. Existing five

@@ -6,6 +6,86 @@
 
 # Validation profiling baseline
 
+## GI#789 typed order capacity preflight, 11 December 2026
+
+The selected representative workload begins with source-free saved-v10 Order
+snapshots. The original 8 MiB / 256-node / 4096-work probe constructs ordinary
+sixteen-Line Orders with independently allocated values. Actual traversal counts
+are 92 nodes with Some route and 91 with None route. Both return SNAPSHOT_LIMIT,
+null output and zero snapshot charge, preserving every source field, pointer and
+reference count. This is an observed assessment-capacity failure, not a runtime
+regression or a throughput measurement.
+
+The initial evidence is retained unchanged in
+/tmp/panack-order-capacity-preflight. Its report SHA-256 is
+7c42794fdb53da4c963b68ecfbe4b99b9ade65637bc1897fd32df4ee32d68a97.
+Independent review verified all 218 pins, exact results and source-free execution:
+the staged source was removed, execution used an unrelated directory and source
+fallback roots were absent. Compile, check and probe stderr were empty. The
+schema budget is private to the decoded owner and is not directly observed;
+this record does not claim otherwise.
+
+The reviewed disposition retains the corpus and explicitly revises only this
+assessment's traversal cap to 16384, with the byte/node caps unchanged. The two
+predeclared tree-work boundaries are 8370 and 8554; exact-fit and one-short
+controls were required without searching limits. Summary output and retained
+256-result capacity also required preflight before scheduler implementation.
+
+An independent Node BigInt oracle fixes run ID 1, IDs 0 through 255 and sixteen
+lines per order. It verifies every field, 1536 Some discounts including 219
+Some(0), 128 routes of each variant and hand-calculated totals for IDs 0, 1 and
+255. Its canonical output is 57,224 bytes with SHA-256
+d499b8eeb5115fbc542832a12f0432a6ac9e48be93a6bf8660078a844a76438d.
+The manifest at /tmp/panack-order-oracle/manifest.json has SHA-256
+5458695e8ecd6ab6ab6e3d4bdc77d26055f6232f164c9d8fea59682cb1daef88.
+Independent review decoded both binary representations through exact EOF and
+checked all formulas and artifact hashes. This oracle is independent of the
+Panackelty transform and is not evidence of worker execution.
+
+The revised preflight compiles all six source helpers. Its first direct Nat
+subtraction failed with the recorded underflow-proof diagnostic; the corrected
+source uses the existing core signed-arithmetic/checked-projection idiom, retaining
+the explicit excess-discount rejection. Both per-order and serial negative
+controls return the exact expected Error. No compiler or runtime change was made.
+
+The predeclared Some-route boundary succeeds at 8554 work and rejects at 8553;
+None succeeds at 8370 and rejects at 8369. Copies charge 9600 and 9506 bytes,
+respectively, and both also pass at the revised 16384 cap. All 256 actual
+price_order results are checked field by field against the independent oracle,
+then copied and retained under one 8 MiB budget. The total observed charge is
+723196 bytes; individual results charge 2776–2874 bytes. Every source graph and
+reference count is preserved after results are released. Releasing all snapshots
+returns the budget to zero. A separate single serial_orders invocation processes
+the whole corpus. Both canonical files exactly match the oracle's 57224 bytes.
+
+Fresh normal and supported ASan/UBSan runs pass with identical results and empty
+stderr. ASAN_OPTIONS=detect_leaks=0 and UBSAN_OPTIONS=halt_on_error=1 were used;
+this is not LeakSanitizer coverage. The original rejection evidence remains
+unchanged. The revised report pins source, artifact, executable, VM sources and
+objects, compiler writer, standard library, oracle and command logs before/after:
+
+| Evidence | SHA-256 |
+| --- | --- |
+| /tmp/panack-order-capacity-revised/validation.json | c9829c3c818fa09800ce9da81c737a16b6d3e9e8f1dfb4ecff728b79d53286f4 |
+| orders.panack | a62335820aaab221ece58f01cec46a5313fe978982e74448f0945af5c86b03f1 |
+| orders.bc | 0048814effc13387ab75c1317cb32a8712fe3516774ccb8e18a8174ab04e722c |
+| probe.c | 251a0e5b80a3617407cf9167ea9abb40e1958f425bd9bd3b84132b79b33fd19d |
+
+For reproduction, copy all reproduction inputs into a fresh assessment
+directory. Relocate both hard-coded assessment-directory paths in the copied
+probe.mk and retain the pinned oracle dependency. Recapture provenance for the
+relocated run; do not edit the preserved scripts. Copy the corrected orders.panack
+to staged/main.panack, then run compile.cjs from the repository root. That script removes the staged source after compilation; validate.cjs
+starts from the compiled artifact and creates fresh output directories. Preserve
+original evidence rather than rerunning into occupied paths. Independent review
+verified all 279 report pins and all four fresh canonical outputs.
+
+No W1/W2/W4 owner execution, cancellation control or latency/throughput series
+ran in this checkpoint. Those remain next. No product/build/test-harness file
+changed from 1d666bd6, whose full check remains applicable; this informational
+record uses make docs. SPEC.md, ARCHITECTURE.md, README.md and SELF_HOSTING.md
+remain accurate, and there is no website impact for this unreleased assessment.
+
 ## GI#789 alias and admission ownership, 11 December 2026
 
 This test-only batch reconciles composite transport coverage and adds three

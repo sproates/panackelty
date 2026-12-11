@@ -1610,6 +1610,57 @@ await admission and service polling remain in it. A matched copy-only control
 would need separate review. Keep that attribution open rather than silently
 expanding this diagnostic into another optimisation programme.
 
+#### Post-guard attribution and copy-boundary audit
+
+The validated guards in 62b5d5a9 justify one fresh, bounded attribution check
+before choosing another runtime change. Keep the original five-case harness,
+saved v9 artifact and corpus unchanged. Compare the original pre-guard executable
+with the retained current runtime through direct execution, single-instruction
+resume, a queue-free group, the full W1 pipeline and the pipeline without read-only
+backpressure observation. Freeze six rotated mode rounds with alternating adjacent
+before/after pairs, 60 observations total. Pair order is balanced; mode positions
+are rotated but not fully balanced across six rounds and five modes. Retain all
+observations and report within-current execution-path contrasts separately from
+before/after effects. No broad compiler rerun, parameter search or further runtime
+trial is included. Passing this study does not close performance acceptance.
+
+The [completed 60-cell comparison](../../../tests/VALIDATION_PROFILE.md#gi789-post-guard-worker-attribution-11-december-2026)
+confirms 11.19%/11.24% lower group/pipeline medians against the original runtime,
+with every matched pair faster. Current group/resume remains 1.492 times; the
+pipeline/group contrast is 1.015 times with mixed rounds. Direct execution is
+1.43% slower by median with mixed pairs, so ordinary-runtime parity remains open.
+The delivery maintainer owns the remaining scheduling cost and adverse direct
+control. Keep the retained guards, preserve the copy-attribution gap, and review
+a bounded candidate separately before any additional runtime trial.
+
+The source audit identifies a possible exact READY-task count to replace only the
+worker group's preliminary runnable scan. It must account for successful admission
+and every READY transition, including completion, network readiness, waiting,
+cancellation and failure. It must preserve the existing registered-worker predicate,
+not silently widen it to any future runnable descendants. Failed admission must
+not alter it. Preserve the task scheduler's cursor scan and all pump preparation,
+fairness and instruction-level
+sibling-stop checks. This is an unmeasured candidate, not an implemented or selected
+optimisation. Fresh evidence and invariant review must precede any trial.
+
+The current byte pipeline copies payload bytes at two boundaries per queue
+crossing: queue admission allocates and copies the sender's bytes in
+src/vm/worker_queue.c; receive delivery creates an independent Bytes value through
+value_data in src/vm/worker_wait.c. Releasing the receive lease frees the queue
+copy while the receiving value remains valid. Prepared completion results are
+retained across event-pressure retries, rather than recopied on each retry.
+For the fixed 256 records, the input payload is 4,209 bytes and the transformed
+output 3,201 bytes. Two copies at each of two crossings imply 3,793,920 payload
+bytes copied in the successful fixture, excluding terminators, wrappers and
+transform-internal allocations. This is source-derived byte accounting, not a
+measured duration or a claim about typed composite transport.
+
+Pipeline-minus-group time also changes producer/consumer bytecode, task count,
+await admission, authority checking, polling, completion construction and lease
+accounting. It cannot identify copying cost. A matched copy-only control would
+need separate review; this audit does not remove the ownership copies or weaken
+cancellation, publication or lease-release boundaries.
+
 #### Unchanged settlement guard
 
 The second candidate skips settlement only when no task body has finished since

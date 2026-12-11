@@ -6,6 +6,466 @@
 
 # Validation profiling baseline
 
+## GI#789 post-guard worker attribution, 11 December 2026
+
+This evidence-only comparison holds the five-mode native harness, saved v9 program
+and 256-record corpus fixed. It compares the original runtime at 8f87cdfe with
+current runtime 62b5d5a, which includes both retained collection and settlement
+guards. Neither guard is isolated by this comparison. No runtime, compiler,
+bytecode or project source was changed, and there was no parameter tuning.
+
+All 60 predeclared observations completed with exact output bytes and lifecycle
+checks. Every observation is retained; none was replaced or excluded. These six
+repetitions per mode and runtime give descriptive medians and ranges, not
+statistical confidence, general acceptance or a no-regression conclusion. The
+prior full validation passed at 62b5d5a; no full check was rerun for this
+evidence-only exercise.
+
+Native interval medians fell by 11.19% for group, 11.24% for pipeline and
+12.47% for pipeline-no-observer; all six before/after pairs were lower in each
+of those modes. Direct and resume were mixed, with median changes of +1.43% and
+-1.55%; these do not establish unchanged serial behaviour. In the current
+runtime, resume/direct and group/resume median ratios were 1.213 and 1.492.
+Pipeline/group was 1.015 and no-observer/pipeline was 1.004, with mixed individual
+rounds. Removing the observer did not show a repeatable advantage in this series.
+
+### Method and interval boundaries
+
+Modes are direct, resume, group, pipeline and pipeline-no-observer. Direct uses
+one ordinary whole-batch execute; resume uses one VMExecution advanced with budget
+one; group uses one whole-batch task with pump budget 1024. Those three execute
+the same saved serial function. Pipeline modes use the unchanged producer,
+handler and consumer with the existing queue limits and scheduling order.
+No-observer omits only per-turn read-only backpressure inspection: its reported
+zero means unmeasured, not absence of backpressure. All work runs on one native
+owner thread; this is not a multicore-scaling test.
+
+There are six rounds of five adjacent before/after pairs. Modes rotate modulo
+five, with round six repeating the first order; mode position is therefore not
+fully balanced. Pair order alternates before/after and after/before by round.
+No prior series is pooled. Native wallNs includes mode setup, admission,
+execution and owner teardown. Whole-process time-l metrics additionally include
+loading, input construction, final independent checking and output writing.
+Process wall time has 0.01s displayed granularity; native clock resolution and
+measurement noise still apply to the finer printed interval. No per-record
+latency is measured. Throughput in the machine-readable analysis is 256 records
+divided by native interval, not an independently sampled metric.
+
+Before linking, all 327 retained baseline copies and all 637 current settlement
+pins were verified. The exact original attribution harness source, saved program
+and independent literal output oracle were copied. The current harness was linked
+against 42 existing objects with the original flags, ordering and libraries;
+there was no runtime rebuild. All build and preflight logs remain retained.
+The five-mode untimed preflight passed exact outputs and literal-transform,
+invalid-UTF-8 and held-lease cancellation/abort/full-drain controls. All five
+outputs and all 60 timed outputs equal the 820480-byte oracle.
+
+The frozen manifest has 991 pins. They cover the retained baseline copies,
+current inputs and preparation outputs and are checked before and after every
+cell. The shell-captured build summary is written after its input snapshot;
+freeze.cjs explicitly verifies that exact final summary against the immutable
+build report and freezes its final bytes. All other snapshot hashes must match.
+The independent analyser also verifies the frozen manifest, mode order, all row
+IDs and argv, log/output paths, raw metrics and lifecycle fields. The initial
+analyser is preserved; its later strengthening changes no runner or timing pin.
+A strict output-path check first rejected the analyser’s /private/tmp alias
+where the runner used the predeclared /tmp spelling. That failed analysis and
+its source are retained; the final check uses the exact command spelling. No
+workload observation was repeated or changed.
+
+Resume/direct includes setup, captured-execution ownership and budget-one
+resumption. Group/resume changes admission and scheduling as well as execution
+boundaries. These current-runtime comparisons cannot be added as independent cost
+shares, and their residuals must not be labelled copying cost. Mixed or small
+serial differences do not establish unchanged performance.
+
+### Absolute observations
+
+Entries are median [minimum, maximum], six values each. All time columns are
+seconds, RSS is MiB and instructions are billions. Native and process intervals
+are deliberately separate.
+
+| Mode | Runtime | Native s | Process s | User s | System s | RSS MiB | Instructions billion |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| direct | before | 0.514 [0.502, 0.528] | 0.520 [0.500, 0.970] | 0.510 [0.500, 0.520] | 0.000 [0.000, 0.000] | 8.977 [8.938, 8.984] | 14.410288 [14.403940, 14.644941] |
+| direct | after | 0.522 [0.489, 0.529] | 0.525 [0.490, 0.530] | 0.510 [0.490, 0.520] | 0.000 [0.000, 0.000] | 8.992 [8.938, 9.016] | 14.409062 [14.404605, 14.559429] |
+| resume | before | 0.642 [0.615, 0.669] | 0.645 [0.620, 0.670] | 0.635 [0.610, 0.660] | 0.000 [0.000, 0.000] | 8.961 [8.875, 9.016] | 17.562880 [17.482857, 17.639189] |
+| resume | after | 0.632 [0.617, 0.659] | 0.635 [0.620, 0.660] | 0.630 [0.610, 0.650] | 0.000 [0.000, 0.000] | 9.000 [8.938, 9.031] | 17.561439 [17.483142, 17.639863] |
+| group | before | 1.063 [1.016, 1.109] | 1.065 [1.020, 1.110] | 1.050 [1.010, 1.100] | 0.000 [0.000, 0.010] | 8.977 [8.922, 9.000] | 28.626705 [28.542853, 28.784116] |
+| group | after | 0.944 [0.917, 0.955] | 0.940 [0.920, 0.960] | 0.940 [0.910, 0.950] | 0.000 [0.000, 0.000] | 9.000 [8.938, 9.031] | 25.200169 [25.198901, 25.355012] |
+| pipeline | before | 1.079 [1.042, 1.093] | 1.080 [1.040, 1.090] | 1.070 [1.040, 1.080] | 0.000 [0.000, 0.000] | 9.055 [9.000, 9.109] | 28.815073 [28.813329, 28.818229] |
+| pipeline | after | 0.958 [0.923, 1.011] | 0.960 [0.920, 1.010] | 0.950 [0.920, 1.000] | 0.000 [0.000, 0.000] | 9.078 [9.047, 9.141] | 25.464196 [25.461965, 25.470005] |
+| pipeline-no-observer | before | 1.099 [1.053, 1.125] | 1.100 [1.050, 1.130] | 1.090 [1.050, 1.110] | 0.000 [0.000, 0.000] | 9.023 [9.000, 9.094] | 28.789928 [28.785537, 28.794361] |
+| pipeline-no-observer | after | 0.962 [0.940, 1.016] | 0.960 [0.940, 1.020] | 0.955 [0.930, 1.010] | 0.000 [0.000, 0.000] | 9.070 [9.016, 9.078] | 25.435014 [25.433605, 25.439588] |
+
+### Before/after and current-mode effects
+
+Positive means the destination is higher. Native time, process time, user and
+system deltas are seconds; RSS is MiB and instructions are billions. The first
+column of effects is the difference of medians; paired cells show the median
+and range of six same-round differences. Current mode pairs are not adjacent
+observations. Percentages are descriptive ratios of medians, not confidence
+estimates or additive cost attribution. A percentage is n/a when its baseline
+median is zero.
+
+| Comparison | Metric | Difference of medians | Percent of medians | Round-matched delta median [min, max] |
+| --- | --- | ---: | ---: | ---: |
+| before → after: direct | nativeSeconds | 0.007 | 1.43% | 0.001 [-0.015, 0.026] |
+| before → after: direct | wallSeconds | 0.005 | 0.96% | -0.005 [-0.450, 0.030] |
+| before → after: direct | userSeconds | 0.000 | 0.00% | -0.005 [-0.010, 0.020] |
+| before → after: direct | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| before → after: direct | peakRssBytes | 0.016 | 0.17% | 0.016 [-0.047, 0.063] |
+| before → after: direct | instructions | -0.001226 | -0.01% | -0.001114 [-0.240336, 0.148394] |
+| before → after: resume | nativeSeconds | -0.010 | -1.55% | -0.009 [-0.032, 0.022] |
+| before → after: resume | wallSeconds | -0.010 | -1.55% | -0.010 [-0.040, 0.020] |
+| before → after: resume | userSeconds | -0.005 | -0.79% | -0.010 [-0.030, 0.020] |
+| before → after: resume | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| before → after: resume | peakRssBytes | 0.039 | 0.44% | 0.031 [-0.031, 0.125] |
+| before → after: resume | instructions | -0.001441 | -0.01% | -0.001125 [-0.152133, 0.155635] |
+| before → after: group | nativeSeconds | -0.119 | -11.19% | -0.114 [-0.180, -0.071] |
+| before → after: group | wallSeconds | -0.125 | -11.74% | -0.115 [-0.180, -0.080] |
+| before → after: group | userSeconds | -0.110 | -10.48% | -0.105 [-0.160, -0.070] |
+| before → after: group | systemSeconds | 0.000 | n/a | 0.000 [-0.010, 0.000] |
+| before → after: group | peakRssBytes | 0.023 | 0.26% | 0.031 [-0.063, 0.078] |
+| before → after: group | instructions | -3.426535 | -11.97% | -3.426627 [-3.584297, -3.189520] |
+| before → after: pipeline | nativeSeconds | -0.121 | -11.24% | -0.114 [-0.165, -0.071] |
+| before → after: pipeline | wallSeconds | -0.120 | -11.11% | -0.110 [-0.170, -0.070] |
+| before → after: pipeline | userSeconds | -0.120 | -11.21% | -0.110 [-0.160, -0.070] |
+| before → after: pipeline | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| before → after: pipeline | peakRssBytes | 0.023 | 0.26% | 0.023 [-0.031, 0.141] |
+| before → after: pipeline | instructions | -3.350877 | -11.63% | -3.350759 [-3.354299, -3.347741] |
+| before → after: pipeline-no-observer | nativeSeconds | -0.137 | -12.47% | -0.119 [-0.181, -0.074] |
+| before → after: pipeline-no-observer | wallSeconds | -0.140 | -12.73% | -0.120 [-0.180, -0.070] |
+| before → after: pipeline-no-observer | userSeconds | -0.135 | -12.39% | -0.120 [-0.180, -0.070] |
+| before → after: pipeline-no-observer | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| before → after: pipeline-no-observer | peakRssBytes | 0.047 | 0.52% | 0.023 [-0.031, 0.078] |
+| before → after: pipeline-no-observer | instructions | -3.354914 | -11.65% | -3.353334 [-3.358936, -3.351433] |
+| current: resume/direct | nativeSeconds | 0.111 | 21.27% | 0.113 [0.108, 0.141] |
+| current: resume/direct | wallSeconds | 0.110 | 20.95% | 0.115 [0.110, 0.140] |
+| current: resume/direct | userSeconds | 0.120 | 23.53% | 0.115 [0.110, 0.140] |
+| current: resume/direct | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| current: resume/direct | peakRssBytes | 0.008 | 0.09% | 0.008 [-0.031, 0.047] |
+| current: resume/direct | instructions | 3.152377 | 21.88% | 3.152790 [2.925984, 3.234464] |
+| current: group/resume | nativeSeconds | 0.311 | 49.21% | 0.307 [0.296, 0.312] |
+| current: group/resume | wallSeconds | 0.305 | 48.03% | 0.305 [0.300, 0.310] |
+| current: group/resume | userSeconds | 0.310 | 49.21% | 0.310 [0.300, 0.310] |
+| current: group/resume | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| current: group/resume | peakRssBytes | 0.000 | 0.00% | -0.016 [-0.094, 0.063] |
+| current: group/resume | instructions | 7.638730 | 43.50% | 7.639774 [7.559957, 7.869799] |
+| current: pipeline/group | nativeSeconds | 0.014 | 1.50% | 0.026 [-0.013, 0.055] |
+| current: pipeline/group | wallSeconds | 0.020 | 2.13% | 0.030 [-0.020, 0.050] |
+| current: pipeline/group | userSeconds | 0.010 | 1.06% | 0.025 [-0.010, 0.050] |
+| current: pipeline/group | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| current: pipeline/group | peakRssBytes | 0.078 | 0.87% | 0.109 [0.047, 0.156] |
+| current: pipeline/group | instructions | 0.264026 | 1.05% | 0.262870 [0.107070, 0.270185] |
+| current: pipeline-no-observer/pipeline | nativeSeconds | 0.004 | 0.44% | 0.009 [-0.009, 0.037] |
+| current: pipeline-no-observer/pipeline | wallSeconds | 0.000 | 0.00% | 0.010 [-0.010, 0.040] |
+| current: pipeline-no-observer/pipeline | userSeconds | 0.005 | 0.53% | 0.010 [-0.010, 0.030] |
+| current: pipeline-no-observer/pipeline | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| current: pipeline-no-observer/pipeline | peakRssBytes | -0.008 | -0.09% | -0.016 [-0.125, 0.031] |
+| current: pipeline-no-observer/pipeline | instructions | -0.029182 | -0.11% | -0.028513 [-0.036400, -0.022378] |
+
+All individual round-matched values, ratios and metric summaries remain in
+analysis.json. No performance threshold or acceptance decision is inferred here.
+
+### All raw observations
+
+Each row passed. Native time retains integer nanoseconds; process metrics retain
+the exact time-l values. RSS is bytes and instructions integer counts. Canonical
+output and raw stdout/stderr are retained under each row ID.
+
+| ID | Native ns | Process s | User s | System s | RSS bytes | Instructions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1-direct-before | 512655000 | 0.97 | 0.51 | 0 | 9420800 | 14409541900 |
+| 1-direct-after | 517787000 | 0.52 | 0.51 | 0 | 9420800 | 14408167082 |
+| 1-resume-before | 662464000 | 0.67 | 0.65 | 0 | 9453568 | 17488212449 |
+| 1-resume-after | 630390000 | 0.63 | 0.62 | 0 | 9469952 | 17485212913 |
+| 1-group-before | 1016219000 | 1.02 | 1.01 | 0 | 9355264 | 28544532375 |
+| 1-group-after | 935764000 | 0.94 | 0.93 | 0 | 9437184 | 25355011937 |
+| 1-pipeline-before | 1087669000 | 1.09 | 1.08 | 0 | 9453568 | 28815280851 |
+| 1-pipeline-after | 923165000 | 0.92 | 0.92 | 0 | 9486336 | 25462081576 |
+| 1-pipeline-no-observer-before | 1078116000 | 1.08 | 1.07 | 0 | 9437184 | 28791435377 |
+| 1-pipeline-no-observer-after | 960627000 | 0.96 | 0.95 | 0 | 9519104 | 25435068901 |
+| 2-resume-after | 616723000 | 0.62 | 0.61 | 0 | 9437184 | 17485413780 |
+| 2-resume-before | 625741000 | 0.63 | 0.62 | 0 | 9306112 | 17637547090 |
+| 2-group-after | 917000000 | 0.92 | 0.91 | 0 | 9371648 | 25204188874 |
+| 2-group-before | 1097489000 | 1.1 | 1.07 | 0.01 | 9404416 | 28716151309 |
+| 2-pipeline-after | 949249000 | 0.95 | 0.94 | 0 | 9535488 | 25464972874 |
+| 2-pipeline-before | 1076564000 | 1.08 | 1.07 | 0 | 9519104 | 28814865189 |
+| 2-pipeline-no-observer-after | 939789000 | 0.94 | 0.93 | 0 | 9519104 | 25434959117 |
+| 2-pipeline-no-observer-before | 1120979000 | 1.12 | 1.11 | 0 | 9469952 | 28786608142 |
+| 2-direct-after | 503694000 | 0.5 | 0.5 | 0 | 9453568 | 14559429365 |
+| 2-direct-before | 518338000 | 0.52 | 0.51 | 0 | 9404416 | 14411034982 |
+| 3-group-before | 1016187000 | 1.02 | 1.01 | 0 | 9420800 | 28542852519 |
+| 3-group-after | 944746000 | 0.94 | 0.94 | 0 | 9437184 | 25198901494 |
+| 3-pipeline-before | 1042008000 | 1.04 | 1.04 | 0 | 9437184 | 28813328803 |
+| 3-pipeline-after | 966409000 | 0.97 | 0.96 | 0 | 9584640 | 25464461439 |
+| 3-pipeline-no-observer-before | 1052854000 | 1.05 | 1.05 | 0 | 9469952 | 28785537253 |
+| 3-pipeline-no-observer-after | 963426000 | 0.96 | 0.96 | 0 | 9453568 | 25433642341 |
+| 3-direct-before | 502782000 | 0.5 | 0.5 | 0 | 9420800 | 14403939964 |
+| 3-direct-after | 529230000 | 0.53 | 0.52 | 0 | 9453568 | 14409957856 |
+| 3-resume-before | 615335000 | 0.62 | 0.61 | 0 | 9355264 | 17482856868 |
+| 3-resume-after | 636857000 | 0.64 | 0.63 | 0 | 9437184 | 17638492187 |
+| 4-pipeline-after | 935301000 | 0.94 | 0.93 | 0 | 9519104 | 25461965061 |
+| 4-pipeline-before | 1045859000 | 1.05 | 1.04 | 0 | 9469952 | 28813591721 |
+| 4-pipeline-no-observer-after | 950400000 | 0.95 | 0.94 | 0 | 9502720 | 25439587557 |
+| 4-pipeline-no-observer-before | 1124944000 | 1.13 | 1.11 | 0 | 9535488 | 28794360671 |
+| 4-direct-after | 488963000 | 0.49 | 0.49 | 0 | 9404416 | 14404604613 |
+| 4-direct-before | 501926000 | 0.5 | 0.5 | 0 | 9404416 | 14644940998 |
+| 4-resume-after | 630380000 | 0.63 | 0.63 | 0 | 9371648 | 17637464507 |
+| 4-resume-before | 634645000 | 0.64 | 0.63 | 0 | 9404416 | 17637565725 |
+| 4-group-after | 942665000 | 0.94 | 0.94 | 0 | 9437184 | 25199636395 |
+| 4-group-before | 1068154000 | 1.07 | 1.05 | 0 | 9388032 | 28552623825 |
+| 5-pipeline-no-observer-before | 1089687000 | 1.09 | 1.08 | 0 | 9453568 | 28792540621 |
+| 5-pipeline-no-observer-after | 1016035000 | 1.02 | 1.01 | 0 | 9453568 | 25433604730 |
+| 5-direct-before | 515763000 | 0.52 | 0.51 | 0 | 9371648 | 14406252432 |
+| 5-direct-after | 525660000 | 0.53 | 0.52 | 0 | 9437184 | 14405399153 |
+| 5-resume-before | 668891000 | 0.67 | 0.66 | 0 | 9437184 | 17639189121 |
+| 5-resume-after | 659301000 | 0.66 | 0.65 | 0 | 9469952 | 17639862954 |
+| 5-group-before | 1057042000 | 1.06 | 1.05 | 0 | 9437184 | 28784116424 |
+| 5-group-after | 955328000 | 0.96 | 0.95 | 0 | 9371648 | 25199819789 |
+| 5-pipeline-before | 1081713000 | 1.08 | 1.07 | 0 | 9551872 | 28817745428 |
+| 5-pipeline-after | 1010648000 | 1.01 | 1 | 0 | 9519104 | 25470004544 |
+| 6-direct-after | 525313000 | 0.53 | 0.51 | 0 | 9371648 | 14411476423 |
+| 6-direct-before | 528088000 | 0.53 | 0.52 | 0 | 9420800 | 14558859370 |
+| 6-resume-after | 634556000 | 0.64 | 0.63 | 0 | 9420800 | 17483142176 |
+| 6-resume-before | 650219000 | 0.65 | 0.64 | 0 | 9388032 | 17485291454 |
+| 6-group-after | 945806000 | 0.95 | 0.94 | 0 | 9469952 | 25200518973 |
+| 6-group-before | 1109055000 | 1.11 | 1.1 | 0 | 9420800 | 28700785229 |
+| 6-pipeline-after | 975920000 | 0.98 | 0.97 | 0 | 9519104 | 25463930147 |
+| 6-pipeline-before | 1092562000 | 1.09 | 1.08 | 0 | 9519104 | 28818229114 |
+| 6-pipeline-no-observer-after | 987828000 | 0.99 | 0.98 | 0 | 9519104 | 25436986965 |
+| 6-pipeline-no-observer-before | 1108526000 | 1.11 | 1.1 | 0 | 9437184 | 28788419882 |
+
+### Pins and exact reproduction sources
+
+The two runtime revisions are recoverable commits; no intermediate product patch
+is needed. Reuse the original five-mode harness preparation and retained input
+archive documented in the earlier worker attribution record, and the current
+settlement build provenance. The harness source and saved program are unchanged,
+not regenerated for this series. Original local provenance records use absolute
+paths; relocation requires reviewed path/provenance repins while preserving
+content checks. The scripts below use the repository cwd and contain no personal
+checkout path. Existing results are refused rather than overwritten.
+
+| Input/evidence | SHA-256 |
+| --- | --- |
+| before-harness | d4694abc49439517cbc3e4cdce4d8aac735abbae6cd264dc63696bdc02e2b465 |
+| after-harness | 22a83da98a6991d36001ac53b5206e86952fbc96c9b9e37997a3040a0634a800 |
+| harness.c | f7698b8f301aba69049e10b9ce7ae6efc8144d3612ff85fb8e4e288067e30247 |
+| pipeline.panack | ded2c6a0a563ed56aa6a1db2e5ee94dc504f6974546ce8fbf7112bb363253b87 |
+| pipeline.bc | 16c9e5d3b0d7bd77b0bfc77f74a0928c85aba3553f4277caf794974f7e9ab708 |
+| expected.bin | 481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd |
+| manifest.json | f0e189b7090711a87612ec6af1439bfb24bb3ad9d154e732a1839682f99a6a92 |
+| build-report.json | 4f8ca4b0c7a9a00881b83e2ccb46f4fe1aed92c67681aa9431ecae54299f60f2 |
+| results/report.json | 990b6bcef82b3b5790101ce0e643809ca647e1e7471562fac38a9a936ecdda7e |
+| results/analysis.json | a27657e7780db9c1d781c652ecbe43fafa0b416cc2844401b5f0759022f5bf4f |
+| analyse.initial.cjs | 3077cd3d4af16211636f37178d853e9dc515b5b2601f477d8a6dd2e1ead982e4 |
+| run.cjs | bfd3858012fc0b93b3d6b0bbc20fbb674ac10774ba09dacd7c456584995a95aa |
+| analyse.cjs | 71b53e44a25dc8af37a323669943b93f9c06b6b8d01c530e1f71247e0b51de43 |
+
+From the pinned core checkout, with a fresh /tmp/panack-post-guard-attribution
+directory containing the scripts, the preparation and separate authorised timing
+steps are:
+
+```sh
+node /tmp/panack-post-guard-attribution/build.cjs > /tmp/panack-post-guard-attribution/build-run.stdout 2> /tmp/panack-post-guard-attribution/build-run.stderr
+node /tmp/panack-post-guard-attribution/check.cjs
+node /tmp/panack-post-guard-attribution/freeze.cjs
+# After review and exclusive scheduling approval:
+node /tmp/panack-post-guard-attribution/run.cjs /tmp/panack-post-guard-attribution/manifest.json /tmp/panack-post-guard-attribution/results
+node /tmp/panack-post-guard-attribution/analyse.cjs
+```
+
+The executed build report inventories every actual input; the final manifest
+records the precise files present when frozen. Analysis and record generation
+were added afterwards and are separately hashed. Adding those files before a
+reproduction freeze changes the manifest inventory and its hash, not the workload.
+
+<details>
+<summary>build.cjs: exact reproduction source</summary>
+
+SHA-256: 3a929562d381a7c931b1482f58d4a37c2a1215f06539243af8c0777112efe0ca
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const d=__dirname,root=fs.realpathSync(process.cwd()),hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const baseFile='/tmp/panack-terminal-collection-comparison/baseline-pins.json',currentFile='/tmp/panack-settlement-comparison/manifest.json';
+assert.equal(hash(baseFile),'220c86ca312881fa181d645c43e34418c6ff21e293381f32d7528300189c4230');assert.equal(hash(currentFile),'d73b550f61b00458bc06c33823c8598aec6d56307cfc22cb8eb65ca2122656c6');
+const base=JSON.parse(fs.readFileSync(baseFile)),current=JSON.parse(fs.readFileSync(currentFile));assert.equal(base.pins.length,327);assert.equal(current.pins.length,637);
+const inputs=new Map();function pin(file,sha){file=fs.realpathSync(file);assert.equal(hash(file),sha,file);if(inputs.has(file))assert.equal(inputs.get(file),sha);inputs.set(file,sha);}
+for(const p of base.pins)pin(p.copy,p.sha256);for(const p of current.pins)pin(p.file,p.sha256);pin(baseFile,hash(baseFile));pin(currentFile,hash(currentFile));
+function prior(name){const p=base.pins.find(x=>x.file.endsWith('/panack-worker-attribution-assessment/'+name));assert(p,name);return p;}
+for(const [from,to]of [['harness','before-harness'],['harness.c','harness.c'],['pipeline.bc','pipeline.bc'],['pipeline.panack','pipeline.panack'],['expected.bin','expected.bin']]){const p=prior(from);fs.copyFileSync(p.copy,d+'/'+to,fs.constants.COPYFILE_EXCL);pin(d+'/'+to,p.sha256);}
+const oldBuild=JSON.parse(fs.readFileSync(prior('build-report.json').copy));const objects=oldBuild.inputs.filter(x=>x.file.endsWith('.o')).map(x=>path.resolve(root,x.file));assert.equal(objects.length,42);for(const file of objects){const p=current.pins.find(x=>fs.realpathSync(x.file)===file);assert(p,file);pin(file,p.sha256);}
+const oldCommand=oldBuild.commands.find(x=>x.id==='build');const args=oldCommand.args.map(x=>x.endsWith('/harness.c')?d+'/harness.c':x.endsWith('/harness')?d+'/after-harness':x);assert.equal(args.filter(x=>x.endsWith('.o')).length,42);
+const report={completed:false,baselineManifestSha256:base.sourceManifestSha256,baselineCopies:327,currentPins:637,commands:[],objects:objects.map(file=>({file,sha256:hash(file)})),originalBuildCommand:oldCommand,args};
+const save=()=>fs.writeFileSync(d+'/build-report.json',JSON.stringify(report,null,2)+'\n');assert(!fs.existsSync(d+'/build-report.json'));save();
+const verify=()=>{for(const[f,h]of inputs)assert.equal(hash(f),h,f);};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACK|VALIDATION_PROFILE_)/.test(k))delete env[k];
+function run(id,cmd,args){verify();const z=spawnSync(cmd,args,{cwd:root,env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});for(const s of ['stdout','stderr'])fs.writeFileSync(d+'/'+id+'.'+s,z[s]||'',{flag:'wx'});report.commands.push({id,cmd,args,status:z.status,signal:z.signal,error:z.error?String(z.error):null});save();assert.ifError(z.error);assert.equal(z.status,0,z.stderr);assert.equal(z.signal,null);verify();return z;}
+try{run('toolchain','cc',['--version']);run('link','cc',args);pin(d+'/after-harness',hash(d+'/after-harness'));const z=run('preflight',d+'/after-harness',[d+'/pipeline.bc','preflight',d+'/preflight']);assert.equal(z.stderr,'');const modes=['direct','resume','group','pipeline','pipeline-no-observer'];const lines=z.stdout.trim().split('\n');assert.equal(lines.length,6);for(let i=0;i<5;i++){const mode=modes[i],m=lines[i].match(/^preflight mode=(\S+) outputs=(\d+) outcomes=(\d+) tasks=(\d+) backpressure=(\d+)$/);assert(m);assert.equal(m[1],mode);assert.equal(+m[2],256);assert.equal(+m[3],mode.startsWith('pipeline')?1024:0);assert.equal(+m[4],mode.startsWith('pipeline')?3:mode==='group'?1:0);if(mode==='pipeline')assert(+m[5]>0);else assert.equal(+m[5],0);assert(fs.readFileSync(d+'/preflight.'+mode+'.bin').equals(fs.readFileSync(d+'/expected.bin')));pin(d+'/preflight.'+mode+'.bin',hash(d+'/expected.bin'));}assert.equal(lines[5],'preflight held-lease cancellation/abort/drain: passed');
+ for(const file of fs.readdirSync(d).filter(x=>x!=='build-report.json'&&fs.statSync(d+'/'+x).isFile()))pin(d+'/'+file,hash(d+'/'+file));report.inputs=[...inputs].map(([file,sha256])=>({file,sha256}));report.beforeSha256=hash(d+'/before-harness');report.afterSha256=hash(d+'/after-harness');report.completed=true;save();console.log(JSON.stringify({before:report.beforeSha256,after:report.afterSha256,inputs:report.inputs.length,report:hash(d+'/build-report.json')}));
+}catch(e){report.error=e.stack;save();throw e;}
+```
+
+</details>
+
+<details>
+<summary>check.cjs: exact reproduction source</summary>
+
+SHA-256: f44d7a0aabd34a1c741184e81c1e32d776cbcfc46cd032c464ed5385d64f2e65
+
+```javascript
+'use strict';
+const assert=require('assert/strict');const {metrics}=require('./run.cjs');
+const valid=' 1.25 real 1.10 user 0.05 sys\n 1048576 maximum resident set size\n 123456 instructions retired\n';assert.deepEqual(metrics(valid),{wallSeconds:1.25,userSeconds:1.10,systemSeconds:.05,peakRssBytes:1048576,instructions:123456});
+for(const bad of [valid+valid,valid.replace('123456','0'),valid.replace('1048576','0'),valid.replace(' instructions retired',' unknown'),valid.replace('1.25','NaN')])assert.throws(()=>metrics(bad));
+const names=['direct','resume','group','pipeline','pipeline-no-observer'],plan=[];for(let round=0;round<6;round++){const i=round%5;for(const name of [...names.slice(i),...names.slice(0,i)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,name,variant});}assert.equal(plan.length,60);for(const name of names)for(const variant of ['before','after'])assert.equal(plan.filter(x=>x.name===name&&x.variant===variant).length,6);for(let i=0;i<60;i+=2){assert.equal(plan[i].name,plan[i+1].name);assert.equal(plan[i].round,plan[i+1].round);assert.notEqual(plan[i].variant,plan[i+1].variant);}console.log('PASS parser controls and fixed60-cell plan; no VM execution');
+```
+
+</details>
+
+<details>
+<summary>freeze.cjs: exact reproduction source</summary>
+
+SHA-256: 48b3fd10370b41c129085e9aaa12d88235fcbf424b878b50f7456b51803388f0
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict');const d=fs.realpathSync(__dirname),hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const r=JSON.parse(fs.readFileSync(d+'/build-report.json'));assert(r.completed&&!r.error);const pins=new Map();
+// The shell-captured summary is written after the build's input snapshot.
+// Reconcile that one producer-owned output exactly, then freeze its final bytes.
+const summary=d+'/build-run.stdout';assert.equal(fs.readFileSync(summary,'utf8'),JSON.stringify({before:r.beforeSha256,after:r.afterSha256,inputs:r.inputs.length,report:hash(d+'/build-report.json')})+'\n');
+for(const p of r.inputs){if(p.file===summary)assert.equal(p.sha256,crypto.createHash('sha256').update('').digest('hex'));else assert.equal(hash(p.file),p.sha256,p.file);pins.set(p.file,hash(p.file));}
+for(const name of fs.readdirSync(d)){const file=d+'/'+name;if(fs.statSync(file).isFile()&&name!=='manifest.json')pins.set(file,hash(file));}
+const manifest={cwd:fs.realpathSync(process.cwd()),records:256,variants:{before:d+'/before-harness',after:d+'/after-harness'},artifact:d+'/pipeline.bc',expectedOutput:d+'/expected.bin',expectedOutputSha256:'481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd',buildReportSha256:hash(d+'/build-report.json'),baselineCopiedPins:327,currentSettlementPins:637,pins:[...pins].map(([file,sha256])=>({file,sha256})),method:'60 cells; five modes, six rotated mode rounds; alternating adjacent before/after order. Rotation is not fully position-balanced. No pooling or replacement cells.'};assert.equal(hash(manifest.expectedOutput),manifest.expectedOutputSha256);fs.writeFileSync(d+'/manifest.json',JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({pins:manifest.pins.length,sha256:hash(d+'/manifest.json')}));
+```
+
+</details>
+
+<details>
+<summary>run.cjs: exact reproduction source</summary>
+
+SHA-256: bfd3858012fc0b93b3d6b0bbc20fbb674ac10774ba09dacd7c456584995a95aa
+
+```javascript
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const assert = require('assert/strict');
+const {spawnSync} = require('child_process');
+const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+function metrics(raw) {
+  function one(re) { const all = [...raw.matchAll(re)]; assert.equal(all.length, 1, String(re)); return all[0]; }
+  const wall = one(/^[ \t]*([\d.]+) real[ \t]+([\d.]+) user[ \t]+([\d.]+) sys[ \t]*$/gm);
+  const values = {wallSeconds: Number(wall[1]), userSeconds: Number(wall[2]), systemSeconds: Number(wall[3]),
+    peakRssBytes: Number(one(/^[ \t]*(\d+)[ \t]+maximum resident set size[ \t]*$/gm)[1]),
+    instructions: Number(one(/^[ \t]*(\d+)[ \t]+instructions retired[ \t]*$/gm)[1])};
+  for (const n of [values.wallSeconds, values.userSeconds, values.systemSeconds]) assert(Number.isFinite(n) && n >= 0);
+  for (const n of [values.peakRssBytes, values.instructions]) assert(Number.isSafeInteger(n) && n > 0);
+  return values;
+}
+function main() {
+  const [manifestPath, requestedOutput] = process.argv.slice(2);
+  const outputDir = requestedOutput && path.resolve(requestedOutput);
+  assert(manifestPath && outputDir && process.argv.length === 4);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert.deepEqual(Object.keys(manifest.variants), ['before', 'after']);
+  assert(manifest.pins.length);
+  assert.equal(manifest.records, 256);
+  assert(path.isAbsolute(manifest.cwd));
+  for (const command of Object.values(manifest.variants)) {
+    const test = {command, args:[manifest.artifact]};
+    assert(path.isAbsolute(test.command));
+    for (const file of [test.command, test.args[0]]) {
+      assert(path.isAbsolute(file));
+      assert(manifest.pins.some(pin => pin.file === file), file);
+    }
+  }
+  assert(!fs.existsSync(outputDir), 'preserve previous attempts');
+  fs.mkdirSync(outputDir, {mode: 0o700});
+  const reportPath = path.join(outputDir, 'report.json');
+  const names = ['direct', 'resume', 'group', 'pipeline', 'pipeline-no-observer'];
+  const orders = Array.from({length:6}, (_, round) => { const i=round%5; return [...names.slice(i), ...names.slice(0,i)]; });
+  const report = {completed: false, manifest, manifestFile: path.resolve(manifestPath), manifestSha256: hash(manifestPath),
+    runnerSha256: hash(__filename), orders, rows: [],
+    limits: ['Same-artifact before/after comparison; old series are not pooled.',
+      'Six rotated mode rounds, not fully position-balanced; alternating adjacent before/after pairs. No multicore or additive-cost claim.',
+      'Whole-process metrics include loading, setup, checking, output and teardown.',
+      'No replacement observations or performance pass threshold.']};
+  const save = () => fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+  function verify() {
+    assert.equal(hash(manifestPath), report.manifestSha256);
+    assert.equal(hash(__filename), report.runnerSha256);
+    for (const pin of manifest.pins) assert.equal(hash(pin.file), pin.sha256, pin.file);
+  }
+  const env = {...process.env, LC_ALL: 'C'};
+  for (const key of Object.keys(env)) if (/^(PANACK|VALIDATION_PROFILE_)/.test(key)) delete env[key];
+  save();
+  try {
+    verify();
+    for (let round = 0; round < 6; round++) for (const name of orders[round]) for (const variant of (round%2 ? ['after','before'] : ['before','after'])) {
+      const test = {command:manifest.variants[variant],args:[manifest.artifact,name,'$OUTPUT']};
+      const id = `${round + 1}-${name}-${variant}`;
+      const output = path.join(outputDir, id + '.outputs');
+      const args = test.args.map(x => x === '$OUTPUT' ? output : x);
+      const row = {id, round: round + 1, name, variant, command: test.command, args, completed: false};
+      report.rows.push(row); save(); verify();
+      const run = spawnSync('/usr/bin/time', ['-l', test.command, ...args],
+        {cwd: manifest.cwd, env, encoding: 'utf8', timeout: 300000, maxBuffer: 16 * 1024 * 1024});
+      row.status = run.status; row.signal = run.signal; row.error = run.error ? String(run.error) : null;
+      for (const stream of ['stdout', 'stderr']) {
+        const file = path.join(outputDir, id + '.' + stream);
+        fs.writeFileSync(file, run[stream] || ''); row[stream] = {file, sha256: hash(file)};
+      }
+      save();
+      assert.ifError(run.error); assert.equal(run.status, 0, run.stderr); assert.equal(run.signal, null);
+      row.result = JSON.parse(run.stdout); row.process = metrics(run.stderr);
+      assert.equal(row.result.completedRecords, manifest.records);
+      assert.equal(row.result.outputsWritten, manifest.records);
+      assert.equal(row.result.outcomes, name.startsWith('pipeline') ? 4 * manifest.records : 0);
+      assert.equal(row.result.tasksCompleted, name.startsWith('pipeline') ? 3 : name === 'group' ? 1 : 0);
+      assert.equal(row.result.queuesEmpty, true);
+      if (name === 'pipeline') assert(row.result.backpressure > 0);
+      else assert.equal(row.result.backpressure, 0);
+      assert(Number.isSafeInteger(row.result.wallNs) && row.result.wallNs > 0);
+      row.output = {file: output, sha256: hash(output)};
+      assert.equal(row.output.sha256, manifest.expectedOutputSha256);
+      assert(fs.readFileSync(output).equals(fs.readFileSync(manifest.expectedOutput)));
+      row.recordsPerSecond = manifest.records * 1e9 / row.result.wallNs;
+      verify(); row.completed = true; save();
+      console.log(JSON.stringify({id, wallNs: row.result.wallNs, completed: true}));
+    }
+    assert.equal(report.rows.length,60); report.completed = true; save();
+  } catch (error) { report.error = error.stack; save(); throw error; }
+}
+if (require.main === module) main();
+module.exports = {metrics};
+```
+
+</details>
+
+<details>
+<summary>analyse.cjs: exact reproduction source</summary>
+
+SHA-256: 71b53e44a25dc8af37a323669943b93f9c06b6b8d01c530e1f71247e0b51de43
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict');const d=__dirname,hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'),{metrics}=require('./run.cjs');const r=JSON.parse(fs.readFileSync(d+'/results/report.json'));assert(r.completed&&!r.error);assert.equal(hash(d+'/manifest.json'),r.manifestSha256);assert.deepEqual(r.manifest,JSON.parse(fs.readFileSync(d+'/manifest.json')));assert.equal(hash(d+'/run.cjs'),r.runnerSha256);for(const p of r.manifest.pins)assert.equal(hash(p.file),p.sha256,p.file);
+const modes=['direct','resume','group','pipeline','pipeline-no-observer'],plan=[];for(let round=0;round<6;round++){const i=round%5;for(const name of [...modes.slice(i),...modes.slice(0,i)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,name,variant});}assert.deepEqual(r.orders,Array.from({length:6},(_,round)=>{const i=round%5;return [...modes.slice(i),...modes.slice(0,i)];}));assert.equal(r.rows.length,60);for(let i=0;i<60;i++){const x=r.rows[i];for(const[k,v]of Object.entries(plan[i]))assert.equal(x[k],v);assert.equal(x.id,`${x.round}-${x.name}-${x.variant}`);const expectedOutput='/tmp/panack-post-guard-attribution/results/'+x.id+'.outputs';assert.deepEqual(x.args,[r.manifest.artifact,x.name,expectedOutput]);assert.equal(x.output.file,expectedOutput);for(const stream of ['stdout','stderr'])assert.equal(x[stream].file,'/tmp/panack-post-guard-attribution/results/'+x.id+'.'+stream);assert(x.completed);assert.equal(x.status,0);assert.equal(x.signal,null);assert.equal(x.error,null);assert.equal(x.command,r.manifest.variants[x.variant]);for(const stream of ['stdout','stderr'])assert.equal(hash(x[stream].file),x[stream].sha256);assert.deepEqual(JSON.parse(fs.readFileSync(x.stdout.file,'utf8')),x.result);assert.deepEqual(metrics(fs.readFileSync(x.stderr.file,'utf8')),x.process);assert.equal(hash(x.output.file),x.output.sha256);assert.equal(x.output.sha256,r.manifest.expectedOutputSha256);assert(fs.readFileSync(x.output.file).equals(fs.readFileSync(r.manifest.expectedOutput)));assert.equal(x.result.completedRecords,256);assert.equal(x.result.outputsWritten,256);assert.equal(x.result.queuesEmpty,true);assert.equal(x.result.outcomes,x.name.startsWith('pipeline')?1024:0);assert.equal(x.result.tasksCompleted,x.name.startsWith('pipeline')?3:x.name==='group'?1:0);if(x.name==='pipeline')assert(x.result.backpressure>0);else assert.equal(x.result.backpressure,0);assert(Number.isSafeInteger(x.result.wallNs)&&x.result.wallNs>0);assert.equal(x.recordsPerSecond,256e9/x.result.wallNs);}
+const stat=a=>{assert.equal(a.length,6);const b=[...a].sort((x,y)=>x-y);return{median:(b[2]+b[3])/2,min:b[0],max:b[5]};};const values=x=>({nativeSeconds:x.result.wallNs/1e9,...x.process,recordsPerSecond:x.recordsPerSecond});const keys=Object.keys(values(r.rows[0]));const summaries={};for(const mode of modes){summaries[mode]={};for(const variant of ['before','after']){const rows=r.rows.filter(x=>x.name===mode&&x.variant===variant);summaries[mode][variant]=Object.fromEntries(keys.map(k=>[k,stat(rows.map(x=>values(x)[k]))]));}}
+function compare(beforeName,beforeVariant,afterName,afterVariant){const rounds=Array.from({length:6},(_,i)=>{const round=i+1,b=values(r.rows.find(x=>x.round===round&&x.name===beforeName&&x.variant===beforeVariant)),a=values(r.rows.find(x=>x.round===round&&x.name===afterName&&x.variant===afterVariant));return{round,metrics:Object.fromEntries(keys.map(k=>[k,{before:b[k],after:a[k],delta:a[k]-b[k],ratio:b[k]===0?null:a[k]/b[k],percent:b[k]===0?null:(a[k]/b[k]-1)*100}]))};});return{rounds,metrics:Object.fromEntries(keys.map(k=>{const b=summaries[beforeName][beforeVariant][k].median,a=summaries[afterName][afterVariant][k].median;return[k,{differenceOfMedians:a-b,ratioOfMedians:b===0?null:a/b,percentOfMedians:b===0?null:(a/b-1)*100,pairedDelta:stat(rounds.map(x=>x.metrics[k].delta)),pairedPercent:rounds.some(x=>x.metrics[k].percent===null)?null:stat(rounds.map(x=>x.metrics[k].percent))}];}))};}
+const beforeAfter=Object.fromEntries(modes.map(mode=>[mode,compare(mode,'before',mode,'after')]));const currentWithinModes=Object.fromEntries([['direct','resume'],['resume','group'],['group','pipeline'],['pipeline','pipeline-no-observer']].map(([a,b])=>[b+'/'+a,compare(a,'after',b,'after')]));
+const out={verified:true,reportSha256:hash(d+'/results/report.json'),manifestSha256:r.manifestSha256,runnerSha256:r.runnerSha256,analyserSha256:hash(__filename),verifiedRows:60,verifiedCanonicalOutputs:60,summaries,beforeAfter,currentWithinModes,limits:['Six descriptive observations per variant/mode, not statistical confidence.','Same-round mode comparisons are not adjacent or equal-execution intervals; not additive cost components.','Native interval differs from whole-process time-l metrics.','Both retained guards differ from original runtime; not an isolated attribution to one guard.','All attempts retained; no pooling or replacement observations.']};fs.writeFileSync(d+'/results/analysis.json',JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify({report:out.reportSha256,analysis:hash(d+'/results/analysis.json'),analyser:out.analyserSha256}));for(const mode of modes)console.log(mode,JSON.stringify({before:summaries[mode].before.nativeSeconds,after:summaries[mode].after.nativeSeconds,effect:beforeAfter[mode].metrics.nativeSeconds}));for(const[k,v]of Object.entries(currentWithinModes))console.log(k,JSON.stringify(v.metrics.nativeSeconds));
+```
+
+</details>
+
 ## GI#789 combined scheduling guards, 11 December 2026
 
 **Both guards reduce repeated worker bookkeeping.** In this fresh 72-cell comparison, one/two/four-handler native wall medians improve 9.87%/13.84%/17.47% against the original runtime. All six matched worker pairs improve for each mode, both against the original and against the collection-only candidate. The serial control is 1.43% slower by median, with overlapping ranges and two faster/four slower pairs. It does not establish ordinary-program parity. Both guards are retained on the development branch; overall concurrency performance acceptance stays open.

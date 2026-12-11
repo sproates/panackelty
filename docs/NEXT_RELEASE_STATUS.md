@@ -286,6 +286,18 @@ an invariant audit that preserves cancellation, failure and authority boundaries
 No runtime fix, additive cost allocation or transport attribution is claimed.
 The earlier 16-cell series stays intact and is not pooled with these controls.
 
+The [post-guard attribution check](../tests/VALIDATION_PROFILE.md#gi789-post-guard-worker-attribution-11-december-2026)
+passes all 60 fixed observations. Against the original runtime, the retained
+guards reduce queue-free group and W1 pipeline medians by 11.19%/11.24%, with all
+six matched pairs faster in each mode. This confirms the existing change, rather
+than adding another optimisation. Current group/resume time remains 1.492 times;
+pipeline/group is 1.015 times with mixed rounds and cannot be attributed to copies.
+Direct execution is 1.43% slower by median, with mixed pairs; ordinary-runtime
+parity and broader performance acceptance remain open. A source audit records
+3,793,920 payload bytes copied across the fixed byte pipeline, not their duration.
+An exact READY count remains an unmeasured candidate; no runtime change or further
+timing trial is selected by this evidence-only checkpoint.
+
 The [combined scheduling guards](../tests/VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
 now skip unchanged outcome collection and settlement scans while preserving all
 pump preparation and instruction-level failure checks. All 72 fixed observations

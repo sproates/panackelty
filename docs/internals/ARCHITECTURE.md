@@ -25,6 +25,13 @@ independently of worker completion. Composite queue transport and sink
 acknowledgement remain separate work. No component exposes a source task API or
 a completed crawler.
 
+Task owners maintain an exact count of READY roots, published only after successful
+admission and adjusted by the common status-transition helper. Descendants do not
+contribute. A worker group owns a private task session containing its registered
+roots, so this count replaces only its preliminary runnable scan. The round-robin
+cursor scan, completion/deadline/network preparation and instruction-level
+failure/stop checks remain unchanged.
+
 Task owners count settled terminal tasks. Slots are append-only and terminal
 states are permanent, so this count cannot exceed the admitted capacity. Worker
 groups remember the count from their last complete outcome scan and skip that

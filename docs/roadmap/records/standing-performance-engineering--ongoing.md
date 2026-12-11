@@ -311,6 +311,18 @@ an invariant audit that preserves cancellation, failure and authority boundaries
 No runtime fix, additive cost allocation or transport attribution is claimed.
 The earlier 16-cell series stays intact and is not pooled with these controls.
 
+The [READY-root trial](../../../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+replaces only the worker group's preliminary registered-root scan with an exact
+count. Normal and supported sanitizer native checks pass, as do all 48 fixed
+observations. One/two-handler wall medians improve 3.35%/5.37%; two handlers improve
+in all six pairs with separated ranges, and every worker instruction pair is
+lower. Four-handler wall time and serial remain mixed; serial's median rises
+0.44%, while four-handler RSS rises in five of six pairs. Independent review
+supports retention. Canonical make check passes in 1227.4 seconds, including
+unit, bootstrap, functional, release-smoke and quick-start checks. The
+scheduler cursor, preparation and failure boundaries remain unchanged; broader
+performance acceptance stays open.
+
 The [post-guard attribution check](../../../tests/VALIDATION_PROFILE.md#gi789-post-guard-worker-attribution-11-december-2026)
 passes all 60 fixed observations. Against the original runtime, the retained
 guards reduce queue-free group and W1 pipeline medians by 11.19%/11.24%, with all

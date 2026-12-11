@@ -1610,6 +1610,48 @@ await admission and service polling remain in it. A matched copy-only control
 would need separate review. Keep that attribution open rather than silently
 expanding this diagnostic into another optimisation programme.
 
+#### Ready-root count trial
+
+The next bounded trial replaces only the worker group's preliminary runnable
+scan with an exact count of ready root tasks. Every group registration admits a
+root into its private task owner; no route exposes that owner for unrelated root
+admission. Counting roots therefore preserves the registered-worker predicate,
+including the exclusion of ready descendants. Count a root only after successful
+admission; rejected or partially initialised admissions must leave the count
+unchanged. A single status-transition helper maintains root membership on READY
+entry and exit, including same-state calls without drift. Existing terminal
+counting and dirty settlement remain unchanged.
+
+Keep the round-robin cursor scan, zero-budget completion/deadline/network
+preparation, and instruction-level failure/stop checks. Regressions must cover
+roots and descendants, failed admission, repeated wait/wake, successful and error
+completion, deadlines after delivery, cancellation in READY and WAITING, and
+repeated terminal cancellation. Independent invariant review precedes edits;
+exact-code review and normal/supported sanitizer checks precede timing.
+
+Preserve the validated pre-trial runtime at 14c8265b and the unchanged byte
+pipeline harness/artifact. Freeze six rotated rounds across serial and one/two/four
+handlers, alternating adjacent before/after pairs, 48 observations total. Pair
+order is balanced; six rounds do not fully balance four mode positions. Retain
+all attempts and exact output/lifecycle checks, native intervals and process
+CPU/RSS/instructions. Do not pool prior observations or tune pump parameters.
+Review the measured gain and adverse controls before deciding whether to retain
+the candidate; an unconvincing result should be recorded and the candidate
+reverted, not followed by an automatic parameter search. A retained runtime
+change requires canonical full validation before the development checkpoint.
+The owner still decides broader performance acceptance and default-v10 promotion.
+
+The candidate is implemented and the [48-cell result](../../../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+passes every output, lifecycle and input-pin check. One/two-handler median native
+time falls 3.35%/5.37%; the two-handler gain holds in all six pairs with separated
+ranges. Every worker instruction pair is lower. Four-handler wall and serial
+controls remain mixed; serial rises 0.44% by median and four-handler RSS rises in
+five of six pairs. Exact-code and evidence reviews support retention. Canonical make check passes
+in 1227.4 seconds, including unit, bootstrap, functional, release-smoke and
+quick-start checks. Normal and supported
+sanitizer native suites pass. The real-network wake uses the reviewed transition
+helper, but no dedicated task/network-count integration fixture is claimed.
+
 #### Post-guard attribution and copy-boundary audit
 
 The validated guards in 62b5d5a9 justify one fresh, bounded attribution check

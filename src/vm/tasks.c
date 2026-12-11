@@ -29,7 +29,7 @@ struct VMTasks {
     Completion *events;
     size_t count, capacity, event_capacity, event_head, event_count, cursor;
     uint64_t identity, now;
-    size_t registered, released, terminal_count;
+    size_t registered, released, terminal_count, ready_roots;
     bool pumping, settle_dirty;
     uint64_t worker_owner;
     VMWorkerAdmission worker_admission;
@@ -51,6 +51,16 @@ static const Task *lookup(const VMTasks *tasks, VMTaskId id)
 static Task *mutable_task(VMTasks *tasks, VMTaskId id)
 {
     return (Task *)lookup(tasks, id);
+}
+
+/* Initial admission is counted only after execution creation succeeds. */
+static void set_status(Task *task, VMTaskStatus status)
+{
+    if (!task->parent && task->status != status) {
+        if (task->status == TASK_READY) task->owner->ready_roots--;
+        if (status == TASK_READY) task->owner->ready_roots++;
+    }
+    task->status = status;
 }
 
 static bool terminal(const Task *task)
@@ -202,6 +212,7 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
     }
     vm_execution_enable_worker(task->execution, register_worker, task);
     tasks->count++;
+    if (!task->parent) tasks->ready_roots++;
     return (VMTaskId){tasks->identity, task->slot};
 }
 
@@ -264,7 +275,7 @@ static void finish_body(Task *task, VMTaskStatus outcome)
     task->vm.coverage = NULL;
     release_request(task);
     task->outcome = outcome;
-    task->status = TASK_JOINING;
+    set_status(task, TASK_JOINING);
     task->owner->settle_dirty = true;
 }
 
@@ -275,7 +286,7 @@ static void cancel_tree(VMTasks *tasks, size_t root)
         Task *task = &tasks->tasks[i];
         if (!terminal(task) && descendant(tasks, task, root)) {
             finish_body(task, TASK_CANCELLED);
-            task->status = TASK_CANCELLED;
+            set_status(task, TASK_CANCELLED);
             tasks->terminal_count++;
         }
     }
@@ -287,7 +298,7 @@ static void cancel_children(VMTasks *tasks, size_t parent)
         Task *task = &tasks->tasks[i];
         if (task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
             finish_body(task, TASK_CANCELLED);
-            task->status = TASK_CANCELLED;
+            set_status(task, TASK_CANCELLED);
             tasks->terminal_count++;
         }
     }
@@ -310,7 +321,7 @@ static void settle(VMTasks *tasks)
                 }
             }
             if (joined) {
-                task->status = task->outcome;
+                set_status(task, task->outcome);
                 tasks->terminal_count++;
             }
         }
@@ -408,7 +419,7 @@ static void deliver_completions(VMTasks *tasks)
             cancel_children(tasks, task->slot);
             settle(tasks);
         } else {
-            task->status = TASK_READY;
+            set_status(task, TASK_READY);
         }
     }
 }
@@ -429,7 +440,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
                    vm_execution_poll_network(task->execution, 0)) {
             /* Poll real services without waiting. An unfinished operation will
              * return to TASK_WAITING on its next budgeted dispatch. */
-            task->status = TASK_READY;
+            set_status(task, TASK_READY);
         }
     }
     settle(tasks);
@@ -449,7 +460,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
         budget--;
         VMExecutionStatus status = vm_execution_advance(task->execution, 1);
         if (status == VM_WAITING) {
-            task->status = TASK_WAITING;
+            set_status(task, TASK_WAITING);
         } else if (status != VM_YIELDED) {
             VMTaskStatus outcome = status == VM_COMPLETED ? TASK_COMPLETED
                                    : status == VM_EXITED  ? TASK_EXITED
@@ -463,6 +474,11 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
     }
     tasks->pumping = false;
     return true;
+}
+
+size_t vm_tasks_ready_roots(const VMTasks *tasks)
+{
+    return tasks ? tasks->ready_roots : 0;
 }
 
 size_t vm_tasks_terminal_count(const VMTasks *tasks)

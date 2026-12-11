@@ -76,6 +76,85 @@ static VMOperationId pending(VMTasks *tasks, VMTaskId task, Value *expected)
     return operation;
 }
 
+static void ready_roots_follow_admission_and_transitions(void)
+{
+    Value *value = value_size(7);
+    VMTasks *tasks = session(2, 1);
+    const char *error;
+    Value *invalid[] = {NULL};
+    /* The slot starts READY, but failed execution admission must not publish it. */
+    assert(!vm_tasks_spawn(tasks, root, &functions[0], invalid, UINT64_MAX, &error).slot);
+    assert(error && vm_tasks_ready_roots(tasks) == 0);
+    VMTaskId parent = spawn(tasks, root, 2, value, UINT64_MAX);
+    assert(vm_tasks_ready_roots(tasks) == 1);
+    assert(vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    VMTaskId child = spawn(tasks, parent, 5, value, UINT64_MAX);
+    assert(vm_tasks_status(tasks, child) == TASK_READY);
+    assert(vm_tasks_status(tasks, parent) == TASK_WAITING);
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(!vm_tasks_spawn(tasks, root, &functions[0], &value, UINT64_MAX, &error).slot);
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    for (size_t cycle = 0; cycle < 2; cycle++) {
+        VMOperationId operation = pending(tasks, parent, value);
+        assert(vm_tasks_complete(tasks, operation, NULL));
+        assert(vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_pump(tasks, 0, 0));
+        assert(vm_tasks_ready_roots(tasks) == 1);
+        assert(vm_tasks_pump(tasks, 0, 0));
+        assert(vm_tasks_ready_roots(tasks) == 1);
+        assert(vm_tasks_pump(tasks, 0, 100));
+        assert(vm_tasks_ready_roots(tasks) == 0);
+    }
+    assert(vm_tasks_status(tasks, parent) == TASK_JOINING);
+    assert(vm_tasks_cancel(tasks, child) && vm_tasks_cancel(tasks, parent));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_destroy(tasks));
+
+    tasks = session(2, 2);
+    VMTaskId first = spawn(tasks, root, 1, value, UINT64_MAX);
+    VMTaskId second = spawn(tasks, root, 1, value, UINT64_MAX);
+    assert(vm_tasks_ready_roots(tasks) == 2);
+    assert(vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_complete(tasks, pending(tasks, first, value), "root failure"));
+    assert(vm_tasks_complete(tasks, pending(tasks, second, value), NULL));
+    assert(vm_tasks_pump(tasks, 0, 0));
+    assert(vm_tasks_status(tasks, first) == TASK_TRAPPED);
+    assert(vm_tasks_status(tasks, second) == TASK_READY);
+    assert(vm_tasks_ready_roots(tasks) == 1);
+    assert(vm_tasks_cancel(tasks, second));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_cancel(tasks, first) && vm_tasks_cancel(tasks, second));
+    assert(vm_tasks_pump(tasks, 0, 0) && vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_destroy(tasks));
+
+    for (size_t mode = 0; mode < 4; mode++) {
+        tasks = session(1, 1);
+        parent = spawn(tasks, root, mode == 3 ? 0 : 1, value, mode == 2 ? 1 : UINT64_MAX);
+        assert(vm_tasks_ready_roots(tasks) == 1);
+        if (mode == 0) {
+            assert(vm_tasks_cancel(tasks, parent));
+        } else {
+            assert(vm_tasks_pump(tasks, 0, 100));
+            assert(vm_tasks_ready_roots(tasks) == 0);
+            if (mode == 1) assert(vm_tasks_cancel(tasks, parent));
+            if (mode == 2) {
+                VMOperationId operation = pending(tasks, parent, value);
+                assert(vm_tasks_complete(tasks, operation, NULL));
+                assert(vm_tasks_pump(tasks, 1, 0));
+                assert(vm_tasks_status(tasks, parent) == TASK_CANCELLED);
+            }
+        }
+        assert(vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_cancel(tasks, parent));
+        assert(vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_destroy(tasks));
+    }
+    assert(value->refs == 1);
+    release(value);
+}
+
 static void settlement_after_clean_pumps(void)
 {
     Value *value = value_size(7);
@@ -431,6 +510,7 @@ static void pending_execution_rejects_reentry(void)
 
 void task_contracts(void)
 {
+    ready_roots_follow_admission_and_transitions();
     settlement_after_clean_pumps();
     terminal_counts_follow_settled_transitions();
     const char *error;

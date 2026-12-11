@@ -6,6 +6,545 @@
 
 # Validation profiling baseline
 
+## GI#789 READY-root trial, 11 December 2026
+
+This bounded trial compares the retained collection/settlement-guard runtime with
+one candidate that maintains a READY-root count and uses it to skip the worker group's preliminary registered-root READY scan. The task scheduler's cursor scan remains. The candidate patch is preserved against
+14c8265b9c4be88fae5f568bfba054f20a1e99c6. There are two variants only, with no
+parameter tuning or pooling with earlier observations.
+
+All 48 predeclared cells passed the output, lifecycle, raw-metric and pin gates.
+No observation was replaced or excluded. Independent evidence review supports retention after canonical full validation; code correctness alone does not establish a useful trade-off.
+The serial control is retained alongside the cooperative one/two/four-worker
+pipeline modes. These six repetitions provide descriptive evidence, not
+statistical confidence, a multicore claim or a general no-regression conclusion.
+
+Native interval medians changed by +0.44% for serial, -3.35% for one worker,
+-5.37% for two workers and -0.84% for four workers. Serial and four-worker
+pairs were mixed; the two-worker native interval improved in every pair.
+All pipeline instruction pairs were lower, with instruction medians reduced
+by 3.61%, 3.52% and 3.32% respectively. RSS medians changed by -16KiB serial,
++8KiB one worker, +48KiB two workers and +56KiB four workers; ranges overlap.
+The two-worker wall ranges are separated; one worker improves in five of six
+pairs, four workers in four of six, and serial in two of six. Four-worker RSS is
+higher in five of six pairs despite overlapping ranges; its cause is unassigned.
+The first baseline serial process wall interval is 1.01s versus 0.5336s native;
+both remain retained with their different boundaries. No serial-parity or general
+memory-parity conclusion follows. The bounded instruction reduction and consistent
+two-worker improvement justify retention, not programme acceptance.
+
+### Correctness and preparation
+
+Final normal native-module validation passed in 6.652s; the sanitizer module suite
+passed in 8.506s with halt-on-error and leak detection disabled. Those durations
+are validation metadata, not benchmark observations. The added regression covers
+multiple independent roots and success/error delivery count transitions. The
+network-wake helper was source-reviewed, but there is no dedicated task/network-
+count fixture. These focused checks are distinct from canonical full validation;
+no full check ran before this trial's performance disposition. Canonical make
+check passes in 1227.4 seconds for the retained candidate, including unit,
+bootstrap, functional, release-smoke and quick-start checks. Historical timing
+budget warnings remain in the log; this is a correctness pass, not acceptance of
+validation speed.
+
+The initial compile failed because the first worker-group edit left an invalid
+loop fragment. Its diagnostic is retained. A separate preparation-script filename
+collision meant an intended normal validation invocation ran parser checks
+instead; it is not counted as validation. The native validation script was given
+a distinct name and the final normal suite rerun successfully. Initial and final
+reports/logs remain preserved; only the final exact-source proof was used for the
+candidate handoff. Neither issue caused a replacement timing observation.
+
+The identical pipeline harness source, saved-v9 artifact and independent literal
+oracle are used for both variants. All 991 baseline input copies were checked.
+The candidate links 42 existing normal runtime objects with the prior flags,
+object order and libraries; only tasks.o and worker_group.o differ, and the
+library is unchanged. The link does not rebuild runtime objects or bytecode.
+Untimed preflight passed all four modes and held-receive-lease cancellation,
+abort and full-drain checks. Canonical outputs are 820480 bytes. Both variants
+must produce exactly those bytes for all 256 records.
+
+The final manifest freezes 1172 pins. A separate 1144-entry mapping preserves
+candidate sources, objects and other build inputs, reusing immutable baseline
+copies where applicable. The exact product/test patch is retained independently
+of any later restoration. This preserves a rejected candidate without requiring
+its live checkout paths to remain unchanged.
+
+### Timing method
+
+There are six rounds of four adjacent before/after mode pairs. Modes rotate modulo
+four; pair order alternates by round. Six rotations are not fully mode-position-
+balanced. Every command, raw stdout/stderr, integer native wallNs and canonical
+output remains retained. Pin or correctness failures stop the series without a
+replacement. No speed threshold is encoded in the runner.
+
+Native wallNs includes setup, admission, execution and owner teardown. Whole-
+process time-l wall/user/system/RSS/instructions additionally include loading,
+input construction, output checking and writing. Keep those intervals separate.
+Process time has 0.01s displayed granularity. RSS is process high-water, not live
+retention. All workers run cooperatively on one native owner thread. Pipeline
+outcomes must total 1024; completed task counts are worker count+2, or zero for
+serial. Queues must finish empty and pipeline backpressure observations positive.
+No per-record latency or additive breakdown of costs is claimed.
+
+Percentage effects with a zero baseline median are shown as n/a.
+
+### Absolute observations
+
+Each entry is median [minimum, maximum] of six observations. Time is seconds,
+RSS MiB and instructions billions. Native and whole-process intervals are separate.
+
+| Mode | Variant | Native s | Process s | User s | System s | RSS MiB | Instructions billion |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| serial | before | 0.501 [0.493, 0.534] | 0.500 [0.490, 1.010] | 0.500 [0.490, 0.530] | 0.000 [0.000, 0.000] | 8.953 [8.938, 8.969] | 14.550945 [14.549246, 14.553588] |
+| serial | after | 0.503 [0.499, 0.519] | 0.500 [0.500, 0.520] | 0.500 [0.500, 0.510] | 0.000 [0.000, 0.000] | 8.938 [8.859, 8.984] | 14.552408 [14.549780, 14.705572] |
+| 1 | before | 0.952 [0.921, 0.980] | 0.950 [0.920, 0.980] | 0.950 [0.920, 0.970] | 0.000 [0.000, 0.000] | 9.047 [8.984, 9.094] | 25.605865 [25.605335, 25.612798] |
+| 1 | after | 0.920 [0.884, 0.988] | 0.920 [0.880, 0.990] | 0.915 [0.880, 0.980] | 0.000 [0.000, 0.000] | 9.055 [8.969, 9.078] | 24.680224 [24.527354, 24.682668] |
+| 2 | before | 1.286 [1.276, 1.330] | 1.285 [1.280, 1.330] | 1.285 [1.270, 1.310] | 0.000 [0.000, 0.000] | 9.031 [9.000, 9.094] | 26.443656 [26.442961, 26.452348] |
+| 2 | after | 1.217 [1.197, 1.242] | 1.215 [1.200, 1.240] | 1.210 [1.190, 1.240] | 0.000 [0.000, 0.000] | 9.078 [8.984, 9.078] | 25.513523 [25.358228, 25.514263] |
+| 4 | before | 1.377 [1.365, 1.420] | 1.380 [1.370, 1.420] | 1.370 [1.360, 1.410] | 0.000 [0.000, 0.000] | 9.117 [9.094, 9.141] | 28.120638 [28.118880, 28.131388] |
+| 4 | after | 1.366 [1.349, 1.390] | 1.370 [1.350, 1.390] | 1.360 [1.340, 1.380] | 0.000 [0.000, 0.000] | 9.172 [9.094, 9.219] | 27.188374 [27.038188, 27.191767] |
+
+### Paired effects
+
+Positive means candidate higher. Difference of medians is distinct from the
+median of six matched-round differences. Units follow the absolute table.
+
+| Mode | Metric | Difference of medians | Percent of medians | Paired delta median [min, max] |
+| --- | --- | ---: | ---: | ---: |
+| serial | nativeSeconds | 0.002 | 0.44% | 0.004 [-0.034, 0.019] |
+| serial | wallSeconds | 0.000 | 0.00% | 0.005 [-0.510, 0.020] |
+| serial | userSeconds | 0.000 | 0.00% | 0.005 [-0.030, 0.010] |
+| serial | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| serial | peakRssBytes | -0.016 | -0.17% | -0.031 [-0.109, 0.047] |
+| serial | instructions | 0.001463 | 0.01% | 0.002048 [-0.002685, 0.154106] |
+| 1 | nativeSeconds | -0.032 | -3.35% | -0.018 [-0.056, 0.008] |
+| 1 | wallSeconds | -0.030 | -3.16% | -0.015 [-0.060, 0.010] |
+| 1 | userSeconds | -0.035 | -3.68% | -0.025 [-0.050, 0.010] |
+| 1 | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| 1 | peakRssBytes | 0.008 | 0.09% | -0.031 [-0.078, 0.094] |
+| 1 | instructions | -0.925641 | -3.61% | -0.925958 [-1.085443, -0.922957] |
+| 2 | nativeSeconds | -0.069 | -5.37% | -0.071 [-0.133, -0.034] |
+| 2 | wallSeconds | -0.070 | -5.45% | -0.070 [-0.130, -0.040] |
+| 2 | userSeconds | -0.075 | -5.84% | -0.075 [-0.120, -0.030] |
+| 2 | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| 2 | peakRssBytes | 0.047 | 0.52% | 0.031 [-0.109, 0.078] |
+| 2 | instructions | -0.930133 | -3.52% | -0.934585 [-1.085368, -0.929182] |
+| 4 | nativeSeconds | -0.012 | -0.84% | -0.006 [-0.054, 0.013] |
+| 4 | wallSeconds | -0.010 | -0.72% | -0.005 [-0.050, 0.010] |
+| 4 | userSeconds | -0.010 | -0.73% | -0.010 [-0.050, 0.010] |
+| 4 | systemSeconds | 0.000 | n/a | 0.000 [0.000, 0.000] |
+| 4 | peakRssBytes | 0.055 | 0.60% | 0.055 [-0.047, 0.094] |
+| 4 | instructions | -0.932264 | -3.32% | -0.937404 [-1.087443, -0.929262] |
+
+| Mode | Native interval changes by round (%) | Instructions changes by round (%) | RSS changes by round (MiB) |
+| --- | --- | --- | --- |
+| serial | -6.30 / 0.33 / 1.10 / 1.85 / -1.96 / 3.89 | 1.059 / 1.040 / 0.018 / 0.004 / -0.018 / 0.010 | -0.109 / 0.047 / 0.031 / -0.063 / -0.031 / -0.031 |
+| 1 | -1.13 / -5.92 / -0.99 / -4.78 / -2.64 / 0.79 | -3.605 / -3.617 / -3.609 / -4.238 / -3.615 / -3.630 | 0.078 / -0.047 / 0.094 / -0.016 / -0.063 / -0.078 |
+| 2 | -4.39 / -9.98 / -3.70 / -2.64 / -6.69 / -6.79 | -4.104 / -3.549 / -3.514 / -3.519 / -4.096 / -3.514 | -0.063 / -0.109 / 0.078 / 0.063 / 0.000 / 0.063 |
+| 4 | 0.91 / -0.02 / 0.17 / -3.24 / -0.85 / -3.82 | -3.305 / -3.310 / -3.842 / -3.314 / -3.866 / -3.352 | 0.094 / 0.016 / 0.078 / 0.047 / -0.047 / 0.063 |
+
+### All raw observations
+
+Every row passed. Native interval is integer nanoseconds, RSS is bytes and
+instructions are integer counts. Whole-process times retain raw time-l decimals.
+
+| ID | Native ns | Process s | User s | System s | RSS bytes | Instructions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01-before-serial | 533600000 | 1.01 | 0.53 | 0 | 9404416 | 14551466002 |
+| 02-after-serial | 499971000 | 0.5 | 0.5 | 0 | 9289728 | 14705571584 |
+| 03-before-1 | 950847000 | 0.95 | 0.95 | 0 | 9437184 | 25605625117 |
+| 04-after-1 | 940078000 | 0.94 | 0.93 | 0 | 9519104 | 24682667657 |
+| 05-before-2 | 1280730000 | 1.28 | 1.28 | 0 | 9486336 | 26443596384 |
+| 06-after-2 | 1224557000 | 1.22 | 1.22 | 0 | 9420800 | 25358228183 |
+| 07-before-4 | 1377181000 | 1.38 | 1.37 | 0 | 9568256 | 28121029230 |
+| 08-after-4 | 1389767000 | 1.39 | 1.38 | 0 | 9666560 | 27191767019 |
+| 09-after-1 | 884298000 | 0.88 | 0.88 | 0 | 9486336 | 24679533493 |
+| 10-before-1 | 939913000 | 0.94 | 0.93 | 0 | 9535488 | 25605747044 |
+| 11-after-2 | 1197497000 | 1.2 | 1.19 | 0 | 9420800 | 25513641105 |
+| 12-before-2 | 1330209000 | 1.33 | 1.31 | 0 | 9535488 | 26452347831 |
+| 13-after-4 | 1364923000 | 1.37 | 1.36 | 0 | 9551872 | 27189442684 |
+| 14-before-4 | 1365139000 | 1.37 | 1.36 | 0 | 9535488 | 28120246216 |
+| 15-after-serial | 498876000 | 0.5 | 0.5 | 0 | 9420800 | 14704941236 |
+| 16-before-serial | 497217000 | 0.5 | 0.49 | 0 | 9371648 | 14553587841 |
+| 17-before-2 | 1280271000 | 1.28 | 1.28 | 0 | 9437184 | 26442960948 |
+| 18-after-2 | 1232948000 | 1.23 | 1.23 | 0 | 9519104 | 25513701398 |
+| 19-before-4 | 1370656000 | 1.37 | 1.37 | 0 | 9551872 | 28118879902 |
+| 20-after-4 | 1373010000 | 1.37 | 1.36 | 0 | 9633792 | 27038638481 |
+| 21-before-serial | 501619000 | 0.5 | 0.5 | 0 | 9371648 | 14550423439 |
+| 22-after-serial | 507135000 | 0.51 | 0.5 | 0 | 9404416 | 14553049576 |
+| 23-before-1 | 921411000 | 0.92 | 0.92 | 0 | 9420800 | 25605335168 |
+| 24-after-1 | 912248000 | 0.91 | 0.91 | 0 | 9519104 | 24681177229 |
+| 25-after-4 | 1349081000 | 1.35 | 1.34 | 0 | 9633792 | 27188256658 |
+| 26-before-4 | 1394224000 | 1.39 | 1.39 | 0 | 9584640 | 28120166931 |
+| 27-after-serial | 502034000 | 0.5 | 0.5 | 0 | 9306112 | 14549780153 |
+| 28-before-serial | 492910000 | 0.49 | 0.49 | 0 | 9371648 | 14549245987 |
+| 29-after-1 | 908305000 | 0.91 | 0.9 | 0 | 9502720 | 24527354304 |
+| 30-before-1 | 953912000 | 0.96 | 0.95 | 0 | 9519104 | 25612797786 |
+| 31-after-2 | 1242315000 | 1.24 | 1.24 | 0 | 9519104 | 25513403990 |
+| 32-before-2 | 1276031000 | 1.28 | 1.27 | 0 | 9453568 | 26443866426 |
+| 33-before-serial | 513600000 | 0.51 | 0.51 | 0 | 9404416 | 14552669280 |
+| 34-after-serial | 503523000 | 0.5 | 0.5 | 0 | 9371648 | 14549984039 |
+| 35-before-1 | 953597000 | 0.95 | 0.95 | 0 | 9486336 | 25605982823 |
+| 36-after-1 | 928416000 | 0.93 | 0.92 | 0 | 9420800 | 24680279878 |
+| 37-before-2 | 1296793000 | 1.3 | 1.29 | 0 | 9519104 | 26443714741 |
+| 38-after-2 | 1210058000 | 1.21 | 1.2 | 0 | 9519104 | 25360695113 |
+| 39-before-4 | 1377750000 | 1.38 | 1.37 | 0 | 9584640 | 28125631138 |
+| 40-after-4 | 1365978000 | 1.37 | 1.36 | 0 | 9535488 | 27038187839 |
+| 41-after-1 | 988158000 | 0.99 | 0.98 | 0 | 9404416 | 24680167344 |
+| 42-before-1 | 980443000 | 0.98 | 0.97 | 0 | 9486336 | 25609882724 |
+| 43-after-2 | 1204353000 | 1.21 | 1.2 | 0 | 9519104 | 25514262766 |
+| 44-before-2 | 1292140000 | 1.29 | 1.29 | 0 | 9453568 | 26443444694 |
+| 45-after-4 | 1365762000 | 1.37 | 1.36 | 0 | 9601024 | 27188491113 |
+| 46-before-4 | 1420010000 | 1.42 | 1.41 | 0 | 9535488 | 28131388306 |
+| 47-after-serial | 519030000 | 0.52 | 0.51 | 0 | 9371648 | 14551765530 |
+| 48-before-serial | 499581000 | 0.5 | 0.5 | 0 | 9404416 | 14550295756 |
+
+### Provenance and exact reproduction
+
+The retained prior pipeline harness/artifact preparation and settlement baseline
+provide unchanged inputs. The build script consumes the explicitly pinned final
+validation handoff and reproduces the isolated link. The original local provenance
+uses absolute paths; relocation requires reviewed path/provenance repins while
+preserving byte checks. Scripts use repository cwd and contain no personal
+checkout path. All prior evidence and failed preparation logs remain retained.
+
+| File | SHA-256 |
+| --- | --- |
+| before-harness | 7149d4f36f68379d004e481a9f59e26e67870b8791d0bef07aef0feb5ba2175e |
+| after-harness | a2fb44591c968dbe950adf36e921d0ae70cce54885bb8307e0120c1cc8c1dc44 |
+| harness.c | a54eccb4e088401cf48ba03b419adbbdb6d9648677bd2ff8afd9e76812b77b92 |
+| pipeline.bc | 16c9e5d3b0d7bd77b0bfc77f74a0928c85aba3553f4277caf794974f7e9ab708 |
+| expected.bin | 481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd |
+| handoff.json | 7479ff9bd12d1cfe04432f8e2f9806c8955222c46c214fb6cf9544bda32c8731 |
+| validation.json | df31881c4eea748dc5227a0975ea627132c629d65772212494307fca6e0bd763 |
+| sanitize-validation.json | 1fbb74c0fdd787b6aa1ff0ccc89090c32acd0c76c9301505f912d2d76d552137 |
+| build-report.json | bb322cb09f065ef405806cb0458bc1874fdc03e18e4f17787d39294cbea294b4 |
+| manifest.json | e07e56d9913e96d388072b55b8fe6c740a406aa93d8396f63e70298825e8f3f7 |
+| candidate.patch | 340749aba63c2fe8b7dcc541169611f9e1f06fdc66b1e3e1c0b46c542aa2b9d0 |
+| candidate-zero.patch | 990024a3544dfaa2a1fb811139c0e7fcfe7e3dc536ca6cbcbcf6e9fe60a99e68 |
+| patch-check.json | 0825cde25de1e51dd7c788b57bf567647fe7f54f50b7ffec5bc419fa129145cd |
+| candidate-pins.json | 27e914ce9a23a4b43cbe17c923e87cfdf0006e608ee8d9d103e0ef410fef1d1c |
+| results/report.json | cee226fabf31af7ffd91851d3b6a953754274bcde799b07aab3071b8589acb31 |
+| results/analysis.json | 245b32dbdf2cc2cb1b71d95efc1d3514a28d6c9c52f96347e6e7321d3677174e |
+| run.cjs | b21ec9474baf488799b42dd3c5f55dbb24a96debac807df404d3447e3038b501 |
+| analyse.cjs | e335be1ac340baef40be8e932c1e03069b050f5ca89b4373dfb499af8eed2609 |
+| build-first-attempt.stderr | c92b574dd2cce0e3f94d1fefb031af1995610550eda42a30e84d4d7135c45ace |
+
+Preparation requires the preserved baseline files and candidate source/objects.
+The map candidate-pins.json resolves original build inputs to immutable copies
+for verification after restoration. Applying the independently verified zero-context patch below with
+`git apply --unidiff-zero candidate-zero.patch` to the recorded
+base reconstructs product/test changes; it does not apply automatically. Build
+and timing output paths refuse existing results.
+
+```sh
+node /tmp/panack-ready-root-comparison/check.cjs
+# Only after final source/tests review and exclusive build authorisation:
+node /tmp/panack-ready-root-comparison/build.cjs /tmp/panack-ready-root-comparison/handoff.json 7479ff9bd12d1cfe04432f8e2f9806c8955222c46c214fb6cf9544bda32c8731
+node /tmp/panack-ready-root-comparison/freeze.cjs
+# Only after exact manifest review and timing authorisation:
+node /tmp/panack-ready-root-comparison/run.cjs /tmp/panack-ready-root-comparison/manifest.json /tmp/panack-ready-root-comparison/results
+node /tmp/panack-ready-root-comparison/analyse.cjs
+```
+
+The preserved snapshot mapping was created before manifest freeze. Exact file
+inventories affect provenance hashes; recreated locations must be recorded rather
+than represented as the original run. The source patch and scripts below preserve
+the candidate and measurement method even if product changes are rejected.
+
+<details>
+<summary>Candidate zero-context product/test patch against14c8265b</summary>
+
+SHA-256: 990024a3544dfaa2a1fb811139c0e7fcfe7e3dc536ca6cbcbcf6e9fe60a99e68
+
+```diff
+diff --git a/src/vm/tasks.c b/src/vm/tasks.c
+index 0741af09..6a621a17 100644
+--- a/src/vm/tasks.c
++++ b/src/vm/tasks.c
+@@ -32 +32 @@ struct VMTasks {
+-    size_t registered, released, terminal_count;
++    size_t registered, released, terminal_count, ready_roots;
+@@ -55,0 +56,10 @@ static Task *mutable_task(VMTasks *tasks, VMTaskId id)
++/* Initial admission is counted only after execution creation succeeds. */
++static void set_status(Task *task, VMTaskStatus status)
++{
++    if (!task->parent && task->status != status) {
++        if (task->status == TASK_READY) task->owner->ready_roots--;
++        if (status == TASK_READY) task->owner->ready_roots++;
++    }
++    task->status = status;
++}
++
+@@ -204,0 +215 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
++    if (!task->parent) tasks->ready_roots++;
+@@ -267 +278 @@ static void finish_body(Task *task, VMTaskStatus outcome)
+-    task->status = TASK_JOINING;
++    set_status(task, TASK_JOINING);
+@@ -278 +289 @@ static void cancel_tree(VMTasks *tasks, size_t root)
+-            task->status = TASK_CANCELLED;
++            set_status(task, TASK_CANCELLED);
+@@ -290 +301 @@ static void cancel_children(VMTasks *tasks, size_t parent)
+-            task->status = TASK_CANCELLED;
++            set_status(task, TASK_CANCELLED);
+@@ -313 +324 @@ static void settle(VMTasks *tasks)
+-                task->status = task->outcome;
++                set_status(task, task->outcome);
+@@ -411 +422 @@ static void deliver_completions(VMTasks *tasks)
+-            task->status = TASK_READY;
++            set_status(task, TASK_READY);
+@@ -432 +443 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
+-            task->status = TASK_READY;
++            set_status(task, TASK_READY);
+@@ -452 +463 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
+-            task->status = TASK_WAITING;
++            set_status(task, TASK_WAITING);
+@@ -467,0 +479,5 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
++size_t vm_tasks_ready_roots(const VMTasks *tasks)
++{
++    return tasks ? tasks->ready_roots : 0;
++}
++
+diff --git a/src/vm/tasks.h b/src/vm/tasks.h
+index 6f4c2de0..95eb0db5 100644
+--- a/src/vm/tasks.h
++++ b/src/vm/tasks.h
+@@ -64,0 +65,2 @@ bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
++/* READY roots only; descendants do not contribute to this count. */
++size_t vm_tasks_ready_roots(const VMTasks *tasks);
+diff --git a/src/vm/worker_group.c b/src/vm/worker_group.c
+index cbd878ee..d9feb67b 100644
+--- a/src/vm/worker_group.c
++++ b/src/vm/worker_group.c
+@@ -210,8 +210,2 @@ bool vm_worker_group_pump(VMWorkerGroup *group, uint64_t now, size_t budget)
+-        bool runnable = false;
+-        for (size_t i = 0; i < group->count; i++) {
+-            if (vm_tasks_status(group->tasks, group->workers[i].task) == TASK_READY) {
+-                runnable = true;
+-                break;
+-            }
+-        }
+-        if (!runnable) {
++        /* This private session contains exactly the registered worker roots. */
++        if (!vm_tasks_ready_roots(group->tasks)) {
+diff --git a/tests/unit/vm/tasks.c b/tests/unit/vm/tasks.c
+index 0346ee91..0bdc0d4b 100644
+--- a/tests/unit/vm/tasks.c
++++ b/tests/unit/vm/tasks.c
+@@ -78,0 +79,79 @@ static VMOperationId pending(VMTasks *tasks, VMTaskId task, Value *expected)
++static void ready_roots_follow_admission_and_transitions(void)
++{
++    Value *value = value_size(7);
++    VMTasks *tasks = session(2, 1);
++    const char *error;
++    Value *invalid[] = {NULL};
++    /* The slot starts READY, but failed execution admission must not publish it. */
++    assert(!vm_tasks_spawn(tasks, root, &functions[0], invalid, UINT64_MAX, &error).slot);
++    assert(error && vm_tasks_ready_roots(tasks) == 0);
++    VMTaskId parent = spawn(tasks, root, 2, value, UINT64_MAX);
++    assert(vm_tasks_ready_roots(tasks) == 1);
++    assert(vm_tasks_pump(tasks, 0, 100));
++    assert(vm_tasks_ready_roots(tasks) == 0);
++    VMTaskId child = spawn(tasks, parent, 5, value, UINT64_MAX);
++    assert(vm_tasks_status(tasks, child) == TASK_READY);
++    assert(vm_tasks_status(tasks, parent) == TASK_WAITING);
++    assert(vm_tasks_ready_roots(tasks) == 0);
++    assert(!vm_tasks_spawn(tasks, root, &functions[0], &value, UINT64_MAX, &error).slot);
++    assert(vm_tasks_ready_roots(tasks) == 0);
++    for (size_t cycle = 0; cycle < 2; cycle++) {
++        VMOperationId operation = pending(tasks, parent, value);
++        assert(vm_tasks_complete(tasks, operation, NULL));
++        assert(vm_tasks_ready_roots(tasks) == 0);
++        assert(vm_tasks_pump(tasks, 0, 0));
++        assert(vm_tasks_ready_roots(tasks) == 1);
++        assert(vm_tasks_pump(tasks, 0, 0));
++        assert(vm_tasks_ready_roots(tasks) == 1);
++        assert(vm_tasks_pump(tasks, 0, 100));
++        assert(vm_tasks_ready_roots(tasks) == 0);
++    }
++    assert(vm_tasks_status(tasks, parent) == TASK_JOINING);
++    assert(vm_tasks_cancel(tasks, child) && vm_tasks_cancel(tasks, parent));
++    assert(vm_tasks_ready_roots(tasks) == 0);
++    assert(vm_tasks_destroy(tasks));
++
++    tasks = session(2, 2);
++    VMTaskId first = spawn(tasks, root, 1, value, UINT64_MAX);
++    VMTaskId second = spawn(tasks, root, 1, value, UINT64_MAX);
++    assert(vm_tasks_ready_roots(tasks) == 2);
++    assert(vm_tasks_pump(tasks, 0, 100));
++    assert(vm_tasks_ready_roots(tasks) == 0);
++    assert(vm_tasks_complete(tasks, pending(tasks, first, value), "root failure"));
++    assert(vm_tasks_complete(tasks, pending(tasks, second, value), NULL));
++    assert(vm_tasks_pump(tasks, 0, 0));
++    assert(vm_tasks_status(tasks, first) == TASK_TRAPPED);
++    assert(vm_tasks_status(tasks, second) == TASK_READY);
++    assert(vm_tasks_ready_roots(tasks) == 1);
++    assert(vm_tasks_cancel(tasks, second));
++    assert(vm_tasks_ready_roots(tasks) == 0);
++    assert(vm_tasks_cancel(tasks, first) && vm_tasks_cancel(tasks, second));
++    assert(vm_tasks_pump(tasks, 0, 0) && vm_tasks_ready_roots(tasks) == 0);
++    assert(vm_tasks_destroy(tasks));
++
++    for (size_t mode = 0; mode < 4; mode++) {
++        tasks = session(1, 1);
++        parent = spawn(tasks, root, mode == 3 ? 0 : 1, value, mode == 2 ? 1 : UINT64_MAX);
++        assert(vm_tasks_ready_roots(tasks) == 1);
++        if (mode == 0) {
++            assert(vm_tasks_cancel(tasks, parent));
++        } else {
++            assert(vm_tasks_pump(tasks, 0, 100));
++            assert(vm_tasks_ready_roots(tasks) == 0);
++            if (mode == 1) assert(vm_tasks_cancel(tasks, parent));
++            if (mode == 2) {
++                VMOperationId operation = pending(tasks, parent, value);
++                assert(vm_tasks_complete(tasks, operation, NULL));
++                assert(vm_tasks_pump(tasks, 1, 0));
++                assert(vm_tasks_status(tasks, parent) == TASK_CANCELLED);
++            }
++        }
++        assert(vm_tasks_ready_roots(tasks) == 0);
++        assert(vm_tasks_cancel(tasks, parent));
++        assert(vm_tasks_ready_roots(tasks) == 0);
++        assert(vm_tasks_destroy(tasks));
++    }
++    assert(value->refs == 1);
++    release(value);
++}
++
+@@ -433,0 +513 @@ void task_contracts(void)
++    ready_roots_follow_admission_and_transitions();
+```
+
+</details>
+
+<details>
+<summary>build.cjs: exact source</summary>
+
+SHA-256: 6800f83c5ad294a0a921fe864458f1f5b6c59bd91a579cb79d328d6f2a1a7e15
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');const d=__dirname,root=fs.realpathSync(process.cwd()),hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const [proofFile,proofSha]=process.argv.slice(2);assert.equal(process.argv.length,4);assert.match(proofSha,/^[a-f0-9]{64}$/);assert.equal(hash(proofFile),proofSha);const proof=JSON.parse(fs.readFileSync(proofFile));assert.equal(proof.completed,true);const proofPins=proof.pins||proof.inputs;assert(Array.isArray(proofPins)&&proofPins.length>0,'proof requires nonempty checked file/sha256 pins');
+const baselineFile=d+'/baseline-pins.json';assert.equal(hash(baselineFile),'6556f724f98638a56a4d2515f5ac7dcc4cb222675842a9103f032289176dedb0');assert.equal(hash(d+'/baseline-manifest.json'),'f0e189b7090711a87612ec6af1439bfb24bb3ad9d154e732a1839682f99a6a92');const baseline=JSON.parse(fs.readFileSync(baselineFile));assert.equal(baseline.length,991);
+const pins=new Map();function pin(file,sha){file=fs.realpathSync(file);assert.equal(hash(file),sha,file);if(pins.has(file))assert.equal(pins.get(file),sha);pins.set(file,sha);}for(const p of baseline)pin(p.copy,p.sha256);for(const p of proofPins)pin(p.file,p.sha256);pin(proofFile,proofSha);pin(baselineFile,hash(baselineFile));pin(d+'/baseline-manifest.json',hash(d+'/baseline-manifest.json'));
+const old=name=>{const x=baseline.find(x=>x.file.endsWith('/panack-settlement-comparison/'+name));assert(x,name);return x;};for(const[from,to]of [['both-harness','before-harness'],['harness.c','harness.c'],['pipeline.bc','pipeline.bc']])pin(d+'/'+to,old(from).sha256);
+const oracle=baseline.find(x=>x.file.endsWith('/panack-post-guard-attribution/expected.bin'));assert(oracle);fs.copyFileSync(oracle.copy,d+'/expected.bin',fs.constants.COPYFILE_EXCL);pin(d+'/expected.bin',oracle.sha256);
+const prior=JSON.parse(fs.readFileSync(old('candidate-build.json').copy));const objects=prior.args.filter(x=>x.endsWith('.o')).map(x=>path.resolve(root,x));assert.equal(objects.length,42);for(const file of objects)pin(file,hash(file));for(const name of fs.readdirSync('src/vm'))if(/\.[ch]$/.test(name))pin('src/vm/'+name,hash('src/vm/'+name));pin('Makefile',hash('Makefile'));
+const args=prior.args.map(x=>x.endsWith('/harness.c')?d+'/harness.c':x.endsWith('/both-harness')?d+'/after-harness':x);for(const file of args.filter(x=>x.endsWith('.a')))pin(file,hash(file));
+for(const name of ['build.cjs','run.cjs','metrics.cjs','freeze.cjs','check.cjs','METHOD.md'])pin(d+'/'+name,hash(d+'/'+name));
+const report={completed:false,proofFile:fs.realpathSync(proofFile),proofSha256:proofSha,baselineCopies:991,commands:[],args,objects:objects.map(file=>({file,sha256:hash(file)}))};assert(!fs.existsSync(d+'/build-report.json'));const save=()=>fs.writeFileSync(d+'/build-report.json',JSON.stringify(report,null,2)+'\n');save();const verify=()=>{for(const[f,h]of pins)assert.equal(hash(f),h,f);};const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACK|VALIDATION_PROFILE_)/.test(k))delete env[k];
+function run(id,cmd,args){verify();const z=spawnSync(cmd,args,{cwd:root,env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});for(const s of ['stdout','stderr']){const f=d+'/'+id+'.'+s;fs.writeFileSync(f,z[s]||'',{flag:'wx'});pin(f,hash(f));}report.commands.push({id,cmd,args,status:z.status,signal:z.signal,error:z.error?String(z.error):null});save();assert.ifError(z.error);assert.equal(z.status,0,z.stderr);assert.equal(z.signal,null);verify();return z;}
+try{run('toolchain','cc',['--version']);run('link','cc',args);pin(d+'/after-harness',hash(d+'/after-harness'));const z=run('preflight',d+'/after-harness',[d+'/pipeline.bc','preflight',d+'/preflight']);assert.equal(z.stderr,'');const lines=z.stdout.trim().split('\n');assert.equal(lines.length,5);for(const[i,mode]of [0,1,2,4].entries()){const m=lines[i].match(/^preflight mode=(\d+) outputs=(\d+) outcomes=(\d+) tasks=(\d+) backpressure=(\d+)$/);assert(m);assert.equal(+m[1],mode);assert.equal(+m[2],256);assert.equal(+m[3],mode?1024:0);assert.equal(+m[4],mode?mode+2:0);if(mode)assert(+m[5]>0);else assert.equal(+m[5],0);const f=d+'/preflight.'+mode+'.bin';assert(fs.readFileSync(f).equals(fs.readFileSync(d+'/expected.bin')));pin(f,hash(f));}assert.equal(lines[4],'preflight held-lease cancellation/abort/drain: passed');verify();report.inputs=[...pins].map(([file,sha256])=>({file,sha256}));report.beforeSha256=hash(d+'/before-harness');report.afterSha256=hash(d+'/after-harness');report.completed=true;save();console.log(JSON.stringify({before:report.beforeSha256,after:report.afterSha256,inputs:report.inputs.length,report:hash(d+'/build-report.json')}));}catch(e){report.error=e.stack;save();throw e;}
+```
+
+</details>
+
+<details>
+<summary>metrics.cjs: exact source</summary>
+
+SHA-256: 4afefcb8ffac28d14d7b14d1605ee9cd81fec87d8985a0a65142912c346c0901
+
+```javascript
+'use strict';
+const assert=require('assert/strict');
+function metrics(raw) {
+  function one(re) { const all = [...raw.matchAll(re)]; assert.equal(all.length, 1, String(re)); return all[0]; }
+  const wall = one(/^[ \t]*([\d.]+) real[ \t]+([\d.]+) user[ \t]+([\d.]+) sys[ \t]*$/gm);
+  const values = {wallSeconds: Number(wall[1]), userSeconds: Number(wall[2]), systemSeconds: Number(wall[3]),
+    peakRssBytes: Number(one(/^[ \t]*(\d+)[ \t]+maximum resident set size[ \t]*$/gm)[1]),
+    instructions: Number(one(/^[ \t]*(\d+)[ \t]+instructions retired[ \t]*$/gm)[1])};
+  for (const n of [values.wallSeconds, values.userSeconds, values.systemSeconds]) assert(Number.isFinite(n) && n >= 0);
+  for (const n of [values.peakRssBytes, values.instructions]) assert(Number.isSafeInteger(n) && n > 0);
+  return values;
+}
+module.exports={metrics};
+```
+
+</details>
+
+<details>
+<summary>check.cjs: exact source</summary>
+
+SHA-256: 6bba7dd4e13231d84c5e0e36bb54ae5eb49d222484a55cc90081e9497fc74e1e
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto'),{metrics}=require('./metrics.cjs');const d=__dirname,hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');const baseline=JSON.parse(fs.readFileSync(d+'/baseline-pins.json'));assert.equal(baseline.length,991);for(const p of baseline)assert.equal(hash(p.copy),p.sha256,p.copy);for(const[a,b]of [['both-harness','before-harness'],['harness.c','harness.c'],['pipeline.bc','pipeline.bc']])assert.equal(hash(d+'/'+b),baseline.find(x=>x.file.endsWith('/panack-settlement-comparison/'+a)).sha256);
+const valid=' 1.25 real 1.10 user 0.05 sys\n 1048576 maximum resident set size\n 123456 instructions retired\n';assert.deepEqual(metrics(valid),{wallSeconds:1.25,userSeconds:1.10,systemSeconds:.05,peakRssBytes:1048576,instructions:123456});for(const bad of [valid+valid,valid.replace('123456','0'),valid.replace('1048576','0'),valid.replace(' instructions retired',' unknown'),valid.replace('1.25','NaN')])assert.throws(()=>metrics(bad));
+const modes=['serial','1','2','4'],plan=[];for(let round=0;round<6;round++)for(const mode of [...modes.slice(round%4),...modes.slice(0,round%4)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,mode,variant});assert.equal(plan.length,48);for(const mode of modes)for(const variant of ['before','after'])assert.equal(plan.filter(x=>x.mode===mode&&x.variant===variant).length,6);for(let i=0;i<48;i+=2){assert.equal(plan[i].mode,plan[i+1].mode);assert.equal(plan[i].round,plan[i+1].round);assert.notEqual(plan[i].variant,plan[i+1].variant);}console.log('PASS991baseline pins, executable/source/artifact identity, parser controls and48-cell plan; no VM execution');
+```
+
+</details>
+
+<details>
+<summary>freeze.cjs: exact source</summary>
+
+SHA-256: 688f191912119d064d9f67de4b375f49901e2f0fb3469678cd47dd5a85851617
+
+```javascript
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');const d=fs.realpathSync(__dirname),hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');const r=JSON.parse(fs.readFileSync(d+'/build-report.json'));assert(r.completed&&!r.error);const pins=new Map();for(const p of r.inputs){assert.equal(hash(p.file),p.sha256,p.file);pins.set(p.file,p.sha256);}for(const name of fs.readdirSync(d)){const f=d+'/'+name;if(fs.statSync(f).isFile()&&name!=='manifest.json')pins.set(f,hash(f));}const manifest={cwd:fs.realpathSync(process.cwd()),records:256,variants:{before:d+'/before-harness',after:d+'/after-harness'},artifact:d+'/pipeline.bc',expectedOutput:d+'/expected.bin',expectedOutputSha256:'481da068ca2c8c0cf0a7b978dca035815f604a411c9d96f154737605a550ecbd',buildReportSha256:hash(d+'/build-report.json'),pins:[...pins].map(([file,sha256])=>({file,sha256}))};assert.equal(hash(manifest.expectedOutput),manifest.expectedOutputSha256);fs.writeFileSync(d+'/manifest.json',JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({pins:manifest.pins.length,sha256:hash(d+'/manifest.json')}));
+```
+
+</details>
+
+<details>
+<summary>run.cjs: exact source</summary>
+
+SHA-256: b21ec9474baf488799b42dd3c5f55dbb24a96debac807df404d3447e3038b501
+
+```javascript
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{spawnSync}=require('child_process');
+const {metrics}=require('./metrics.cjs');
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const [manifestFile,destination]=process.argv.slice(2);assert(process.argv.length===4);
+const manifest=JSON.parse(fs.readFileSync(manifestFile));assert.equal(manifest.records,256);
+assert.deepEqual(Object.keys(manifest.variants),['before','after']);
+const out=path.resolve(destination);assert(!fs.existsSync(out));fs.mkdirSync(out,{mode:0o700});
+const modes=['serial','1','2','4'];const plan=[];
+for(let round=0;round<6;round++)for(const mode of [...modes.slice(round%4),...modes.slice(0,round%4)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,mode,variant});
+const report={completed:false,manifest,manifestFile:path.resolve(manifestFile),manifestSha256:hash(manifestFile),runnerSha256:hash(__filename),plan,rows:[],method:'48 cells: six rotated mode rounds (not fully position-balanced) with alternating before/after pairs. Same saved v9 artifact and native harness source. No replacement observations or pooling with older series.'};
+const save=()=>fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
+const verify=()=>{assert.equal(hash(manifestFile),report.manifestSha256);assert.equal(hash(__filename),report.runnerSha256);for(const x of manifest.pins)assert.equal(hash(x.file),x.sha256,x.file);};
+const env={...process.env,LC_ALL:'C'};for(const k of Object.keys(env))if(/^(PANACK|VALIDATION_PROFILE_)/.test(k))delete env[k];
+save();try{verify();for(let i=0;i<plan.length;i++){
+ const item=plan[i],id=String(i+1).padStart(2,'0')+'-'+item.variant+'-'+item.mode,output=out+'/'+id+'.outputs';
+ const row={...item,id,completed:false,command:manifest.variants[item.variant],args:[manifest.artifact,item.mode,output]};report.rows.push(row);save();verify();
+ const run=spawnSync('/usr/bin/time',['-l',row.command,...row.args],{cwd:manifest.cwd,env,encoding:'utf8',timeout:300000,maxBuffer:16*1024*1024});
+ row.status=run.status;row.signal=run.signal;row.error=run.error?String(run.error):null;
+ for(const stream of ['stdout','stderr']){const file=out+'/'+id+'.'+stream;fs.writeFileSync(file,run[stream]||'');row[stream]={file,sha256:hash(file)};}save();
+ assert.ifError(run.error);assert.equal(run.status,0,run.stderr);assert.equal(run.signal,null);
+ row.result=JSON.parse(run.stdout);row.process=metrics(run.stderr);
+ assert.equal(row.result.completedRecords,256);assert.equal(row.result.outputsWritten,256);
+ assert.equal(row.result.outcomes,item.mode==='serial'?0:1024);assert.equal(row.result.tasksCompleted,item.mode==='serial'?0:Number(item.mode)+2);
+ assert.equal(row.result.queuesEmpty,true);if(item.mode==='serial')assert.equal(row.result.backpressure,0);else assert(row.result.backpressure>0);
+ assert(Number.isSafeInteger(row.result.wallNs)&&row.result.wallNs>0);row.output={file:output,sha256:hash(output)};assert.equal(row.output.sha256,manifest.expectedOutputSha256);assert(fs.readFileSync(output).equals(fs.readFileSync(manifest.expectedOutput)));
+ verify();row.completed=true;save();console.log(JSON.stringify({id,wallNs:row.result.wallNs,completed:true}));
+}assert.equal(report.rows.length,48);report.completed=true;save();}catch(error){report.error=error.stack;save();throw error;}
+```
+
+</details>
+
+<details>
+<summary>analyse.cjs: exact source</summary>
+
+SHA-256: e335be1ac340baef40be8e932c1e03069b050f5ca89b4373dfb499af8eed2609
+
+```javascript
+'use strict';
+const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict'),path=require('path'),{metrics}=require('./metrics.cjs');const d=__dirname,out='/tmp/panack-ready-root-comparison/results',hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');const r=JSON.parse(fs.readFileSync(out+'/report.json'));assert(r.completed&&!r.error);assert.equal(hash(d+'/manifest.json'),r.manifestSha256);assert.deepEqual(r.manifest,JSON.parse(fs.readFileSync(d+'/manifest.json')));assert.equal(hash(d+'/run.cjs'),r.runnerSha256);for(const p of r.manifest.pins)assert.equal(hash(p.file),p.sha256,p.file);
+const modes=['serial','1','2','4'],plan=[];for(let round=0;round<6;round++)for(const mode of [...modes.slice(round%4),...modes.slice(0,round%4)])for(const variant of round%2?['after','before']:['before','after'])plan.push({round:round+1,mode,variant});assert.deepEqual(r.plan,plan);assert.equal(r.rows.length,48);
+for(let i=0;i<48;i++){const x=r.rows[i],id=String(i+1).padStart(2,'0')+'-'+plan[i].variant+'-'+plan[i].mode;for(const[k,v]of Object.entries(plan[i]))assert.equal(x[k],v);assert.equal(x.id,id);assert(x.completed&&!x.error);assert.equal(x.status,0);assert.equal(x.signal,null);assert.equal(x.command,r.manifest.variants[x.variant]);assert.deepEqual(x.args,[r.manifest.artifact,x.mode,out+'/'+id+'.outputs']);assert.equal(x.output.file,out+'/'+id+'.outputs');for(const s of ['stdout','stderr']){assert.equal(x[s].file,out+'/'+id+'.'+s);assert.equal(hash(x[s].file),x[s].sha256);}assert.deepEqual(JSON.parse(fs.readFileSync(x.stdout.file,'utf8')),x.result);assert.deepEqual(metrics(fs.readFileSync(x.stderr.file,'utf8')),x.process);assert.equal(hash(x.output.file),x.output.sha256);assert.equal(x.output.sha256,r.manifest.expectedOutputSha256);assert(fs.readFileSync(x.output.file).equals(fs.readFileSync(r.manifest.expectedOutput)));assert.equal(x.result.completedRecords,256);assert.equal(x.result.outputsWritten,256);assert.equal(x.result.outcomes,x.mode==='serial'?0:1024);assert.equal(x.result.tasksCompleted,x.mode==='serial'?0:Number(x.mode)+2);assert.equal(x.result.queuesEmpty,true);if(x.mode==='serial')assert.equal(x.result.backpressure,0);else assert(x.result.backpressure>0);assert(Number.isSafeInteger(x.result.wallNs)&&x.result.wallNs>0);}
+const stat=a=>{assert.equal(a.length,6);const b=[...a].sort((x,y)=>x-y);return{median:(b[2]+b[3])/2,min:b[0],max:b[5]};};const values=x=>({nativeSeconds:x.result.wallNs/1e9,...x.process,recordsPerSecond:256e9/x.result.wallNs});const keys=Object.keys(values(r.rows[0])),summaries={},paired={};
+for(const mode of modes){summaries[mode]={};for(const variant of ['before','after']){const rows=r.rows.filter(x=>x.mode===mode&&x.variant===variant);summaries[mode][variant]=Object.fromEntries(keys.map(k=>[k,stat(rows.map(x=>values(x)[k]))]));}const rounds=Array.from({length:6},(_,i)=>{const round=i+1,b=values(r.rows.find(x=>x.round===round&&x.mode===mode&&x.variant==='before')),a=values(r.rows.find(x=>x.round===round&&x.mode===mode&&x.variant==='after'));return{round,metrics:Object.fromEntries(keys.map(k=>[k,{before:b[k],after:a[k],delta:a[k]-b[k],percent:b[k]===0?null:(a[k]/b[k]-1)*100}]))};});paired[mode]={rounds,metrics:Object.fromEntries(keys.map(k=>{const b=summaries[mode].before[k].median,a=summaries[mode].after[k].median;return[k,{differenceOfMedians:a-b,percentOfMedians:b===0?null:(a/b-1)*100,pairedDelta:stat(rounds.map(x=>x.metrics[k].delta)),pairedPercent:rounds.some(x=>x.metrics[k].percent===null)?null:stat(rounds.map(x=>x.metrics[k].percent))}];}))};}
+const analysis={verified:true,reportSha256:hash(out+'/report.json'),runnerSha256:r.runnerSha256,manifestSha256:r.manifestSha256,analyserSha256:hash(__filename),rowsVerified:48,summaries,paired,limits:['Six descriptive observations per variant/mode; not confidence intervals.','Modes rotated but not fully position-balanced.','Native interval and whole-process metrics are distinct.','No pooling, replacements, additive cost claim or automated acceptance threshold.']};fs.writeFileSync(out+'/analysis.json',JSON.stringify(analysis,null,2)+'\n');console.log(JSON.stringify({report:analysis.reportSha256,analysis:hash(out+'/analysis.json'),analyser:analysis.analyserSha256}));for(const mode of modes)console.log(mode,JSON.stringify({before:summaries[mode].before.nativeSeconds,after:summaries[mode].after.nativeSeconds,native:paired[mode].metrics.nativeSeconds,instructions:paired[mode].metrics.instructions,rss:paired[mode].metrics.peakRssBytes}));
+```
+
+</details>
+
 ## GI#789 post-guard worker attribution, 11 December 2026
 
 This evidence-only comparison holds the five-mode native harness, saved v9 program

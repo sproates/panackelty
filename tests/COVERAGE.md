@@ -1,5 +1,17 @@
 # Specification coverage
 
+READY-root counting has regressions for failed initial admission and capacity
+rejection, root/descendant separation, repeated wait/wake cycles, two independent
+roots receiving success/error completions together, deadlines after delivery,
+normal completion and cancellation from READY, WAITING and terminal states.
+Final normal and supported ASan/UBSan native suites pass. All 48 fixed pipeline
+observations preserve exact output and lifecycle accounting. The real-network
+wake helper path was source-reviewed; no dedicated task/network-count integration
+fixture is claimed. Canonical full validation passes, including unit, bootstrap,
+functional, release-smoke and quick-start checks. The
+[trial record](VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+retains mixed serial/four-worker timings and the small RSS increases.
+
 The settlement guard has regressions for repeated clean zero-budget pumps, late
 success, completion at a deadline and a lower-index failing child cancelling a
 higher-index sibling already visited by the reverse traversal. Parent settlement,

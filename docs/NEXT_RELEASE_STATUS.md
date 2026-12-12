@@ -5,7 +5,9 @@
 This is the current summary for GI#789's supporting concurrency work on
 feature/typed-worker-transport. It retains the scheduler optimisations from
 1faecf6a and adds the 12 December stored-parameter eligibility correction.
-The optimisation investigation has stopped. The retained runtime passed local correctness validation, but performance
+The earlier optimisation search paused. On 12 December the owner clarified that
+performance is not settled and remains open to revisiting. A bounded reassessment
+of the final candidate is next before recommending integration. The retained runtime passed local correctness validation, but performance
 acceptance, integration of the current branch and default-v10 promotion remain
 open. The owner's earlier rejection of the measured overhead has not been
 superseded by an acceptance decision.
@@ -95,7 +97,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | The stored-parameter analysis now resolves the resource-phantom discrepancy and bounded recursive-generic cases. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds. The selected backend is recorded below; programme acceptance remains open. |
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
-| Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
+| Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Reassess the final candidate before a merge recommendation; further optimisation remains open, with no invented passing threshold. |
 | Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. Native typed disassembly passes focused normal/sanitizer checks and canonical make check (1207s). Typed source-map replay now passes both compiler fixed points, v9/v10 launcher checks and canonical make check (1157s); focused unmapped timing ranges overlap. | Perform applicable hosted integration validation and present retained performance evidence for owner disposition. Default promotion still requires explicit performance acceptance. |
 
 ### Recommended continuation
@@ -119,9 +121,10 @@ checks. Their original four-wait-record resource rejection is preserved; a
 reviewed assessment-only increase to eight passes. The first frozen throughput,
 CPU and process-RSS series now completes all twenty cells with exact results.
 Its 1.68–2.02× worker/serial median wall ratios include cooperative ownership and
-coordination on one thread. The engineering recommendation is to retain this
-implementation without another optimisation search; this does not accept the
-separate ordinary-runtime or opt-in v10 compiler regressions. The instrumented
+coordination on one thread. The earlier recommendation to retain this
+implementation without another optimisation search was not owner acceptance.
+The owner is prepared to revisit performance; reassessment must cover the
+worker costs and the separate ordinary-runtime and v10 compiler regressions. The instrumented
 per-record latency task is complete, with worker p95 medians of 0.231–0.247 ms.
 The resource-phantom correction now passes focused normal/sanitizer checks and
 adds bounded recursive-generic coverage; canonical make check passes in 1228 seconds.
@@ -148,8 +151,9 @@ charges anonymous interpolation lexing to its enclosing parser without renewing
 the deadline. Focused before/after unmapped timings overlap; broader performance
 disposition remains open. The earlier origin-capture checkpoint passed canonical
 make check in 1199 seconds.
-Next prepare hosted integration and the retained performance disposition before
-default-v10 promotion.
+Next reassess the final candidate under the retained matched-workload protocol,
+then recommend whether to optimise further or proceed to hosted integration.
+Default-v10 promotion remains held.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
 

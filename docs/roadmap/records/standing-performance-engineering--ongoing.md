@@ -19,8 +19,10 @@ establishment tranche below has its own stable denominator.
 
 The [12 December development integration proposal](concurrency-integration-disposition.md)
 keeps the ordinary-runtime and typed costs below open, with explicit responsible
-roles and pre-promotion review triggers. It requests permission to carry those
-costs on `next`; it does not record owner acceptance or default-v10 promotion.
+roles and pre-promotion review triggers. The owner's 12 December clarification
+keeps performance open to revisiting. A bounded final-candidate reassessment now
+precedes any recommendation to carry the costs on `next`; neither owner
+acceptance nor default-v10 promotion is recorded.
 
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).

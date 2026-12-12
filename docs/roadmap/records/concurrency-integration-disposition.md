@@ -5,6 +5,14 @@ supporting [GI#789](https://github.com/sproates/panackelty/issues/789).
 **Owner decision pending.** This record does not accept the previously rejected
 performance costs or allocate the work to a release.
 
+## Owner clarification, 12 December 2026
+
+Performance is not settled. The owner is prepared to revisit it. The earlier
+recommendation to stop investigating is not acceptance of the remaining costs,
+and development integration with those costs is not the presumed outcome.
+A fresh comparison of the final candidate comes before a merge recommendation.
+Further optimisation remains a possible outcome of that assessment.
+
 ## Proposed outcome
 
 Integrate the validated feature branch into `next` as a development checkpoint,
@@ -15,9 +23,10 @@ selected concurrency boundary. Public worker construction, multicore execution,
 HTML parsing and crawling are not delivered by this PR.
 
 The common VM changes also affect ordinary v9 programs. Keeping the typed writer
-opt-in does **not** isolate the measured ordinary-runtime overhead. The proposed
-permission is to carry that unresolved cost on `next` for continued development,
-while keeping release promotion and performance acceptance open.
+opt-in does **not** isolate the measured ordinary-runtime overhead. One possible
+disposition is to carry that unresolved cost on `next` for continued development,
+but that is not currently agreed or recommended ahead of reassessment. Release
+promotion and performance acceptance remain open.
 
 ## Evidence and proposed disposition
 
@@ -27,9 +36,9 @@ figures describe separate experiments; they cannot be combined into a speedup.
 
 | Concern | Retained evidence | Proposed disposition and review trigger |
 | --- | --- | --- |
-| Ordinary-runtime cost | The same indexed v9 compiler takes 13.29s on the historical runtime and 13.83s on the assessed runtime: +4.06%. Peak RSS rises from 462.891 to 527.156 MiB: +13.88%. | Permit development integration only. Keep this concern open under GI#789 and RM#123. The delivery maintainer must present a matched representative comparison and an explicit accept/remediate recommendation before promoting this runtime to `main` or a release. |
-| Typed v10 cost | Assessed compiler-source compilation takes 17.04s versus current-v9 13.83s: +23.21%, with lower RSS in that workload. Typed tree and array workloads also retain time costs. | Keep v10 opt-in and the seed/default writer on v9. The delivery maintainer must bring the retained and any materially changed workload evidence to the owner before default-v10 promotion. No automatic optimisation search is selected. |
-| Cooperative worker cost | Fixed serial/W1/W2/W4 composite-workload medians are 10.779/18.637/18.125/21.775 ms, with exact results and ownership accounting. Worker/serial ratios are 1.68–2.02×. | Retain the implementation for its isolation, backpressure and lifecycle semantics. It is one-thread coordination, not multicore scaling. The delivery maintainer must revisit the comparison if the owner model or representative workload changes; admission/copy attribution remains unresolved. |
+| Ordinary-runtime cost | The same indexed v9 compiler takes 13.29s on the historical runtime and 13.83s on the assessed runtime: +4.06%. Peak RSS rises from 462.891 to 527.156 MiB: +13.88%. | Reassess the final candidate before recommending development integration. Keep this concern open under GI#789 and RM#123. The delivery maintainer must present a matched representative comparison and an explicit accept/remediate recommendation before promoting this runtime to `main` or a release. |
+| Typed v10 cost | Assessed compiler-source compilation takes 17.04s versus current-v9 13.83s: +23.21%, with lower RSS in that workload. Typed tree and array workloads also retain time costs. | Keep v10 opt-in and the seed/default writer on v9. The delivery maintainer must bring the retained and any materially changed workload evidence to the owner before default-v10 promotion. Further optimisation remains open if the reassessment identifies a worthwhile target. |
+| Cooperative worker cost | Fixed serial/W1/W2/W4 composite-workload medians are 10.779/18.637/18.125/21.775 ms, with exact results and ownership accounting. Worker/serial ratios are 1.68–2.02×. | Reassess the cost alongside its isolation, backpressure and lifecycle semantics; do not treat the earlier retention recommendation as owner acceptance. It is one-thread coordination, not multicore scaling. The delivery maintainer must revisit the comparison if the owner model or representative workload changes; admission/copy attribution remains unresolved. |
 | Recent writer and mapping changes | Focused unmapped before/after ranges overlap; all compared artifacts match. Latest full local validation and both compiler fixed points pass. | Use these results for this incremental integration, without treating them as a new broad runtime assessment or acceptance of the costs above. |
 
 These are proposals for the owner's decision, not approved exceptions. The
@@ -37,6 +46,36 @@ implementation maintainer owns evidence and follow-up; the owner decides whether
 the trade-offs are acceptable. Keep the concerns visible in the standing
 performance scorecard until resolved or explicitly accepted with their review
 triggers. A green correctness pipeline alone cannot make that decision.
+
+## Bounded reassessment before the merge recommendation
+
+The delivery maintainer will reuse the [representative assessment protocol](../../../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+and fixed worker fixtures, preserving their correctness assertions and measurement
+limits. Do not compare unlike compiler revisions and attribute their differences
+to the runtime.
+
+1. Pin the final compiler, current VM and retained pre-concurrency VM by exact
+   hashes. Verify source and artifact equality for each matched comparison and
+   confirm that the retained harness still runs the intended scenarios.
+2. Repeat ordinary-v9 and opt-in-v10 compilation on the same host and inputs:
+   uncached, empty-cache, warm-cache and edited builds. Include the retained saved
+   execution workloads. Keep startup, compilation and execution results separate.
+3. Repeat serial/W1/W2/W4 on fixed total composite work, with the same ownership
+   and exact-output checks. Keep single-thread coordination distinct from CPU
+   scaling. Reuse the original warm-up and rotated repetition protocols; do not
+   benchmark alongside validation or profiling.
+4. Report wall/CPU time, peak RSS and ranges, with paired revisions, commands and
+   environment. Investigate inconsistent or timer-resolution-limited samples
+   before drawing a conclusion. Retain the original results alongside the new
+   measurements rather than replacing the baseline.
+5. For a material repeatable cost, identify the largest attributable component
+   before proposing a bounded optimisation. Present the owner with evidence and
+   an accept, optimise or defer recommendation. No new acceptance threshold is
+   assumed, and no cost is accepted merely because implementation tests pass.
+
+This is a bounded reassessment, not a commitment to an endless optimisation loop.
+An implementation trial follows a concrete finding, with unchanged correctness
+checks, comparable before/after evidence and applicable validation.
 
 ## Integration evidence and sequence
 
@@ -57,8 +96,8 @@ line in the accumulated branch.
 
 1. Prepare a draft PR into `next` with this proposal and the retained evidence.
    Preserve the existing no-CI development policy while the decision is pending.
-2. Obtain the owner's decision on development integration with the disclosed
-   costs and permission to run the integration checks.
+2. Complete the bounded reassessment, present a recommendation, and obtain the
+   owner's decision on development integration and integration checks.
 3. Run the existing `next`-target hosted checks for the exact integration head.
    Their bounded Linux smoke and shared gates are not the full release matrix.
    Address failures and revalidate changed behaviour before proceeding.

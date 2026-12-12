@@ -31,6 +31,21 @@ it is not an executable artifact entry point. Default compiler output and the Pa
 remain on v9; the native VM also executes the opt-in v10 profile. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
 for its provisional encoding, limits and ownership rules.
 
+`panack-vm disasm ARTIFACT.bc` decodes and verifies a complete v10 artifact before
+printing anything. It does not create an execution environment or invoke main.
+The development launcher exposes this for saved bytecode and temporary source
+compilation under `PANACKELTY_EXPERIMENTAL_TYPED=1`; default v9 listings retain
+the compiler's existing route. The native listing is diagnostic, not lossless
+assembly: it includes declaration identities, type expressions, binders, function
+contracts, fields, variants and every instruction operand. `tN` identifies an
+owner-local schema expression; instruction PCs are local to each function.
+Schema kind, effect and package numbers follow the development schema encoding.
+Guard rows identify the base and node range but explicitly mark predicates as
+not expanded. Strings quote and escape controls, including embedded NUL bytes.
+String constants retain their explicit byte lengths; v10 interpolation fragments
+reject embedded NUL bytes during decoding. No decoder or instruction layout
+change is required.
+
 The opt-in profile uses `typed_native.c` to reconstruct results from six approved
 Path/Duration helpers. Full canonical schema checks precede checked construction;
 it does not provide general adoption of untyped values. Verification-derived

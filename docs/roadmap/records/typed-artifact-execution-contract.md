@@ -19,9 +19,21 @@ v9. Whole-artifact and standalone input caches include the selected format in th
 keys; typed compilation does not reuse v9 body, encoded-function or source-summary
 caches. Package resolution and confinement remain owned by the existing launcher
 and loader. Library-only checks retain their existing semantic-check route.
-Source-map compilation, locate and source disassembly explicitly reject the typed
-mode until typed mapping/disassembly support is implemented. They never silently
-emit a v9 replacement. This is development support, not default-v10 promotion.
+The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
+v10 verifier and diagnostic renderer, without executing the inspected program.
+Source-map compilation and locate still reject typed mode explicitly; direct
+compiler-bytecode disassembly remains v9-only. No route silently emits a v9
+replacement. This is development support, not default-v10 promotion.
+
+The next source-map step must retain actual typed instruction origins during
+lowering. Append operations shift child PCs; match concatenation and loop jump
+patching preserve those origins. Generated conversions and epilogues need explicit
+lowered/generated attribution. A format-neutral map view must replace assumptions
+about v9 instruction objects and symbols, with a distinct typed replay profile.
+Mapped and unmapped v10 emission must remain byte-identical. Local replay retains
+exact artifact/source identity and bounded path handling. Reusing v9 instruction
+positions for v10 is not a valid mapping strategy. Required focused cases include
+branches, loops, matches, generic conversion, closures and generated epilogues.
 
 The [application-completion fixture](worker-application-completion-acceptance.md)
 now composes saved-v10 typed Response/Output/Ack transport with controlled sink

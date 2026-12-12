@@ -2,8 +2,14 @@
 
 The production typed-writer harness covers v9/v10 cache switching, cold/warm and
 edited builds, invalid input without publication, resolved local dependencies,
-exact source/saved output and explicit unsupported-map/disassembly errors through
-the panack launcher. These five focused groups pass with both v9- and v10-hosted candidate compilers.
+exact source/saved output and explicit unsupported-map errors through the panack
+launcher. The added sixth group checks typed source/saved disassembly equality,
+source-free inspection, composite/generic schema operands, no execution, invalid
+input and v9 rejection, and temporary-file cleanup. The native renderer unit
+checks all 37 opcodes, each constant kind, control/NUL escaping and output failure.
+All six launcher groups pass with both v9- and v10-hosted compilers. The renderer
+also passes ASan/UBSan; a deliberate constant-truncation mutation fails its test.
+Canonical make check passes in 1207 seconds for this disassembly change.
 Whole-artifact reuse is supported; typed module-code caching and source maps are
 not claimed. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
 for both fixed points, the refreshed v9 seed and full-suite validation (1158s).

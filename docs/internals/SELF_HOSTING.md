@@ -26,8 +26,8 @@ tracks the remaining transition and acceptance work.
 
 The 12 December integration adds the opt-in writer to the normal compiler driver,
 including standalone and manifest applications and format-separated whole-artifact
-caching. Source maps and source disassembly remain explicit unsupported routes in
-typed mode. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+caching. The launcher now supports verified native v10 disassembly of source and
+saved artifacts; typed source maps and locate remain explicit unsupported routes. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
 tracks the production-source fixed point and seed validation separately from the
 earlier isolated proof. The seed format and default writer remain v9.
 

@@ -6,6 +6,40 @@
 
 # Validation profiling baseline
 
+## GI#789 native typed disassembly, 12 December 2026
+
+The development launcher routes opt-in source and saved-v10 `disasm` through the
+native decoder/verifier and a streaming diagnostic renderer. Verification finishes
+before listing starts; the inspected program is never executed. Source inspection
+uses temporary compilation and removes that directory on success and failure.
+Default v9 disassembly remains unchanged. All 37 instruction opcodes, constants,
+schema expressions, nominal identities and function contracts are represented.
+Guard predicates are explicitly not expanded; this is not a lossless assembler
+format. Typed source maps and locate remain pending.
+
+Focused renderer checks pass. Six launcher groups pass with both v9- and
+v10-hosted compilers. The retained production v10 compiler itself disassembles successfully:
+136814 lines include 1270 functions/contracts, 608 type expressions and 35 enums.
+Normal renderer tests cover every
+opcode, all constant tags, embedded NUL in constants, escaping and output errors.
+The launcher cases cover source/saved listing equality, generic records, source-free
+inspection, malformed/unverified input, v9 rejection and temporary cleanup.
+A first renderer build caught a stale two-argument call during an intermediate
+API change. Self-review then found that typed interpolation already rejects NUL:
+the unnecessary raw-wire renderer and decoder offset were removed. The final
+change adds no decoder, instruction layout or execution-loop work. Existing
+compiler emission and seed bytes are untouched; earlier programme performance
+acceptance remains open. The final renderer passes ASan/UBSan. An isolated
+mutation replacing the constant byte length with strlen fails the NUL assertion.
+Header contracts and documentation checks pass. Final canonical make check
+passes in 1207 seconds (20 minutes 7 seconds): unit 772s, bootstrap 107s,
+release smoke 12s and quick start 1s. Functional and relocated-install checks pass
+within that run. The runner's historical budget warning is not an acceptance
+threshold. Logs are retained under /tmp/panack-typed-disasm-*.
+
+The first full run was stopped for this simplification, not counted
+as a pass. No release or website publication is part of this development command.
+
 ## GI#789 production writer integration, 12 December 2026
 
 The driver now selects the existing checked-module v10 writer with the development

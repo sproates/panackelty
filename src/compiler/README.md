@@ -8,9 +8,11 @@ v9. Whole-artifact and standalone input caches include the selected format in th
 keys; typed compilation does not reuse v9 body, encoded-function or source-summary
 caches. Package resolution and confinement remain owned by the existing launcher
 and loader. Library-only checks retain their existing semantic-check route.
-Source-map compilation, locate and source disassembly explicitly reject the typed
-mode until typed mapping/disassembly support is implemented. They never silently
-emit a v9 replacement. This is development support, not default-v10 promotion.
+The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
+v10 verifier and diagnostic renderer, without executing the inspected program.
+Source-map compilation and locate still reject typed mode explicitly; direct
+compiler-bytecode disassembly remains v9-only. No route silently emits a v9
+replacement. This is development support, not default-v10 promotion.
 
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload

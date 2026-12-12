@@ -62,12 +62,11 @@ absent "$work/stderr" 'compile cache: stored'
 printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
 pass
 
-case_name=typed-writer-map-and-disassembly-boundary
+case_name=typed-writer-map-boundary
 capture failure 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/map.json"
 contains "$work/stderr" 'typed source maps are not yet supported'
 [ ! -e "$work/mapped.bc" ] && [ ! -e "$work/map.json" ] || fail 'unsupported map published output'
-capture failure 30 "$panack" disasm "$project/main.panack"
-contains "$work/stderr" 'typed source disassembly is not yet supported'
+
 pass
 
 case_name=typed-writer-resolved-package-cache
@@ -94,6 +93,54 @@ printf '42\n1\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 pass
 
+case_name=typed-writer-disassembly-without-execution
+capture failure 30 "$panack" disasm "$work/v9.bc"
+[ ! -s "$work/stdout" ] || fail 'v9 artifact produced a typed listing'
+contains "$work/stderr" 'requires typed v10 bytecode'
+
+capture 0 30 "$panack" disasm "$project/main.panack"
+contains "$work/stdout" 'BYTECODE|10'
+contains "$work/stdout" 'FUNCTION|"main"|impure|[]'
+contains "$work/stdout" 'CALL|"print"|arity=1'
+absent "$work/stdout" 'wrote '
+awk '$0 == "42" { exit 1 }' "$work/stdout" || fail 'disassembly executed main'
+cp "$work/stdout" "$work/source-listing"
+capture 0 30 "$panack" disasm "$work/edited.bc"
+equal_files "$work/source-listing" "$work/stdout"
+capture failure 30 "$panack" disasm "$project/main.panack" extra
+printf 'not bytecode' > "$work/invalid-listing.bc"
+capture failure 30 "$panack" disasm "$work/invalid-listing.bc"
+[ ! -s "$work/stdout" ] || fail 'invalid artifact produced a listing'
+contains "$work/stderr" 'not a Panackelty bytecode file'
+printf 'PANACKBC\000\000\011\000\000' > "$work/no-main.bc"
+capture failure 30 "$panack" disasm "$work/no-main.bc"
+[ ! -s "$work/stdout" ] || fail 'unverified artifact produced a listing'
+contains "$work/stderr" 'main'
+cat > "$work/composite.panack" <<'SOURCE'
+record Item { value: Nat }
+pure identity[T](value: T): T { value }
+main(): Void { item = identity(Item(7)); print(item.value) }
+SOURCE
+capture 0 30 "$panack" compile "$work/composite.panack" -o "$work/composite.bc"
+capture 0 30 "$panack" disasm "$work/composite.panack"
+contains "$work/stdout" 'TYPED_RECORD|type=t'
+contains "$work/stdout" 'TYPED_CALL|"identity"|arity=1|types=[t'
+contains "$work/stdout" 'FIELD|'
+contains "$work/stdout" 'CONTRACT|'
+awk '$0 == "7" { exit 1 }' "$work/stdout" || fail 'composite listing executed main'
+cp "$work/stdout" "$work/composite-listing"
+rm "$work/composite.panack"
+capture 0 30 "$panack" disasm "$work/composite.bc"
+equal_files "$work/composite-listing" "$work/stdout"
+mkdir "$work/listing-temp"
+capture 0 30 env TMPDIR="$work/listing-temp" "$panack" disasm "$project/main.panack"
+[ -z "$(ls -A "$work/listing-temp")" ] || fail 'source listing left temporary files'
+printf 'not a program' > "$work/bad.panack"
+capture failure 30 env TMPDIR="$work/listing-temp" "$panack" disasm "$work/bad.panack"
+[ ! -s "$work/stdout" ] || fail 'invalid source produced a listing'
+[ -z "$(ls -A "$work/listing-temp")" ] || fail 'failed listing left temporary files'
+pass
+
 case_name=typed-writer-source-free-artifacts
 rm -rf "$project" "$work/application" "$work/library"
 mkdir "$work/execution"
@@ -101,6 +148,8 @@ cd "$work/execution"
 capture 0 30 "$panack" run "$work/package.bc" one two three
 printf '42\n3\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
+capture 0 30 "$panack" disasm "$work/edited.bc"
+equal_files "$work/source-listing" "$work/stdout"
 capture 0 30 "$panack" run "$work/v9.bc"
 printf '41\n0\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"

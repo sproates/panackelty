@@ -41,7 +41,7 @@ the selected application contract, moving that area from 60% to 100% and adding
 four weighted points. Performance disposition and final writer/integration gates
 remain open. The validated production writer/cache/manifest routes, refreshed v9
 seed and production v10 fixed point move writer/seed integration from 20% to 50%,
-adding three weighted points. Typed maps/disassembly and final integration are
+adding three weighted points. Typed maps and final integration are
 still unfinished. Stronger backend guarantees remain separate, unselected scope.
 
 ### What the performance evidence establishes
@@ -89,7 +89,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
-| Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. | Implement typed source maps/disassembly, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
+| Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. Native typed disassembly now passes focused normal/sanitizer checks and canonical make check (1207s). | Complete typed source maps, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
 ### Recommended continuation
 
@@ -128,8 +128,12 @@ groups and artifact preflight pass; v9 seed refresh, production v10 fixed point
 and canonical make check pass (1158 seconds). The seed refresh also exposed stale
 watchdog phase names; indexed and typed checking now retain bounded observation
 with deliberate-stall and mutation coverage. Typed
-source maps and source disassembly explicitly reject requests and remain pending.
-Next address those tooling routes and repeat
+source maps and locate explicitly reject requests and remain pending. Native
+v10 disassembly now covers verified source and saved artifacts without execution.
+All 37 opcodes, constants and schema references have focused coverage; sanitizer
+checks and canonical make check pass (1207 seconds). The conservative overall
+estimate stays at 85% while typed mapping and final integration remain open.
+Next complete typed mapping and repeat
 affected comparisons before
 integration or default-v10 promotion.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites

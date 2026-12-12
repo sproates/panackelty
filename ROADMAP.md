@@ -444,8 +444,11 @@ now passes a three-artifact v10 fixed point and source-free application checks;
 production standalone/manifest writer and whole-artifact cache integration now pass
 focused launcher checks with v9- and v10-hosted compilers. Both fixed points and
 v9 seed refresh pass; canonical make check passes in 1158 seconds, including
-repaired indexed/typed watchdog observation. Typed source maps
-and source disassembly remain explicitly unsupported. Public owner construction and
+repaired indexed/typed watchdog observation. Native typed disassembly now exposes
+verified instructions and schema contracts without executing the program; source
+and saved-artifact routes share the renderer. Focused normal/sanitizer checks and
+canonical make check pass (1207 seconds). Typed source maps and locate remain
+explicitly unsupported. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 

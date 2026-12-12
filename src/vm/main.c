@@ -1,6 +1,7 @@
 #include "platform.h"
 
 #include "decode.h"
+#include "disassemble.h"
 #include "host.h"
 #include "program.h"
 #include "value.h"
@@ -48,10 +49,14 @@ int main(int argc, char **argv)
         }
         session_arguments = i + 1;
     }
+    if (argc >= 2 && !strcmp(argv[1], "disasm") && argc != 3) {
+        fputs("usage: panack-vm disasm ARTIFACT.bc\n", stderr);
+        return 2;
+    }
     bool coverage_mode = argc >= 2 && !strcmp(argv[1], "coverage-run");
     if (!session_mode && (argc < 3 || (coverage_mode ? argc < 5 :
-        (strcmp(argv[1], "check") && strcmp(argv[1], "run"))))) {
-        fprintf(stderr, "usage: panack-vm <check|run> <program.bc> [arguments...]\n"
+        (strcmp(argv[1], "check") && strcmp(argv[1], "run") && strcmp(argv[1], "disasm"))))) {
+        fprintf(stderr, "usage: panack-vm <check|run|disasm> <program.bc> [arguments...]\n"
                         "       panack-vm coverage-run ARTIFACT.bc INVENTORY RAW [arguments...]\n");
         return 2;
     }
@@ -75,6 +80,19 @@ int main(int argc, char **argv)
         free_program(&p);
         puts("ok");
         return 0;
+    }
+    if (!strcmp(argv[1], "disasm")) {
+        if (p.typed_version != 10) {
+            free(data);
+            free_program(&p);
+            fputs("error: native disassembly requires typed v10 bytecode; use panack disasm without the typed opt-in for v9\n", stderr);
+            return 1;
+        }
+        bool listed = disassemble_program(stdout, &p) && fflush(stdout) == 0;
+        free(data);
+        free_program(&p);
+        if (!listed) fputs("error: could not write disassembly\n", stderr);
+        return listed ? 0 : 1;
     }
     char **environment = NULL;
     size_t env_count = 0;

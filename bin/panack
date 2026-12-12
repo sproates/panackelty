@@ -49,6 +49,26 @@ PANACKELTY_COMPILER_PATH=$compiler
 PANACKELTY_VM_PATH=$vm
 export PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH
 
+# Development typed listings use the native verifier and never execute the input.
+if [ "${1-}" = disasm ] && [ "${PANACKELTY_EXPERIMENTAL_TYPED:-}" = 1 ]; then
+  if [ "$#" -ne 2 ]; then
+    echo 'usage: panack disasm SOURCE.panack|ARTIFACT.bc' >&2
+    exit 2
+  fi
+  case "$2" in
+    *.bc) exec "$vm" disasm "$2" ;;
+    *.panack)
+      listing_work=$(mktemp -d "${TMPDIR:-/tmp}/panack-disasm.XXXXXX") || exit 1
+      trap 'rm -rf "$listing_work"' 0
+      trap 'exit 1' HUP INT TERM
+      PANACKELTY_STDLIB_PATH=$stdlib "$vm" run "$compiler" compile "$2" -o "$listing_work/program.bc" > "$listing_work/compile.out" || exit $?
+      "$vm" disasm "$listing_work/program.bc"
+      exit $?
+      ;;
+    *) echo 'error: expected a .panack source or .bc bytecode file' >&2; exit 1 ;;
+  esac
+fi
+
 # Incremental builds remain one-shot commands. The private cache is disposable;
 # inability to create it must not prevent an ordinary compilation.
 case "${1-}:${2-}" in

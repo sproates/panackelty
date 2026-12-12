@@ -12,6 +12,11 @@ The [comparison](../docs/roadmap/records/typed-call-cost.md) covers four profile
 six counting runs and 26 timed builds with identical output. Both prototypes
 remain isolated. The untyped TCP assertion and successful rechecks are recorded.
 
+The [follow-up](../docs/roadmap/records/typed-call-cost.md#rebuilding-after-final-release)
+adds six counting runs, a native module pass and eight timed builds.
+Every compiler output matched the seed. Reusing empty blocks reduced
+instructions without improving typed wall or CPU time. No VM change.
+
 ## GI#789 packed named-value storage, 12 December 2026
 
 The [record](../docs/roadmap/records/packed-named-value-storage.md) retains four

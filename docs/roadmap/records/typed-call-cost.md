@@ -94,6 +94,66 @@ Any reuse must preserve budget, lifetime and value checking.
 Both prototypes remain isolated. The shipped behaviour and the development
 runtime at e0c8cb39 are unchanged. Performance acceptance remains open.
 
+## Rebuilding after final release
+
+A separate counting VM ran v10, v9 and v10 against the frozen source.
+Both typed runs produced the same counts, v9 recorded zero and every output
+matched the seed. One owner supplied every observed non-generic contract.
+Requests split exactly into live hits and fresh builds. Each fresh build
+had one final release.
+
+| Other fresh non-generic builds since the same function's final release | Builds |
+| --- | ---: |
+| First use | 444 |
+| 0 | 3,256,269 |
+| 1–3 | 2,175,468 |
+| 4–15 | 2,595,374 |
+| 16–63 | 1,669,044 |
+| 64–255 | 826,596 |
+| 256 or more | 450,958 |
+
+In 8,027,111 builds (73.15%), at most 15 other builds intervened.
+In 8,679,449 builds all parameter and result handles were already live
+before resolving the first slot. The two groups overlap in 6,641,493 builds.
+A short interval alone says nothing about whether those handles survived
+continuously. A released environment cannot safely supply its old pointers.
+
+The next experiment reuses only empty storage. Each budget reserves 16 blocks
+of 80 bytes on this host, separate from the 64 KiB scratch workspace.
+Calls with no generic arguments and at most four parameters fit a block.
+Every call still incurs its original logical charge and resolves every slot.
+Final release clears the weak entry and releases all handles and the owner.
+The next allocation clears the type slots before use. Larger calls, generic
+calls and overflow use the heap. The extra 1,280 bytes per budget and the
+change in allocation failure sites need consideration before adoption.
+
+A separate instrumented copy recorded 8,982,124 block allocations and
+matching releases in each typed build (81.85% of fresh non-generic calls).
+Another 1,272,311 found all blocks busy and 719,718 were too large.
+The intervening v9 build recorded zero. All three outputs matched the seed.
+
+The isolated VM passed the native module suite. Eight fresh processes
+compared direct lookup with and without the blocks, reversing both format
+and VM order in round two. The source, binaries and output were checked
+for every run. Units match the table above.
+
+| Build | Format | Wall | CPU | Peak RSS | Instructions |
+| --- | --- | --- | --- | --- | --- |
+| Direct | v9 | 13.55 / 13.61 | 13.51 / 13.58 | 573.81 / 573.19 | 318.30 / 319.63 |
+| Direct | v10 | 15.86 / 16.03 | 15.82 / 15.98 | 562.92 / 563.41 | 380.28 / 380.41 |
+| Direct with blocks | v9 | 13.78 / 13.66 | 13.43 / 13.62 | 573.69 / 573.72 | 318.69 / 318.83 |
+| Direct with blocks | v10 | 15.89 / 16.07 | 15.85 / 16.02 | 561.98 / 562.31 | 377.51 / 376.81 |
+
+The v10 minus v9 wall gap fell from 2.31 to 2.11 seconds and from 2.42 to
+2.41 seconds. The v9 control slowed by 0.23 and 0.05 seconds. Typed wall
+and CPU times both rose by 0.03 and 0.04 seconds despite the reduction in
+instructions. Two pairs cannot establish a slowdown. They provide no timing
+case for taking on the extra storage and allocation paths. Leave them out.
+
+Direct lookup remains the stronger candidate. The next comparison should
+isolate the effect of code layout on that result and repeat the ordinary
+memory measurement before changing the runtime.
+
 ## Local evidence
 
 The [previous measurements](packed-named-value-storage.md) identify the
@@ -110,3 +170,7 @@ individual observations and trial sources.
 | typed-live-trial/schema.c | 93c146be2390a43f5f6293a34ea6337fca3ce74f2fcec7754ee029874ce6a70c |
 | typed-live-trial/recheck.json | 2310fa224ddbc0edd173201bedc35e7aae9afc5dd35077fe0dcc5fb82e3f7d53 |
 | typed-live-trial/pairs/report.json | e829d817f6d776e01f0df6b8ee2216dca1e5d62d2724f7d6c97e63197093d8f8 |
+| panack-typed-rebuild-counts/report.json | 0680e95ec0cd82262aff43e5f8ccb916d9da3613dcdad8f97aa8e931f6c129ee |
+| typed-block-trial/schema.c | 8f3c969de5ee0f9e63ea5c48b121520fbfeff95f381c6a19c91fe20381722320 |
+| typed-block-trial/pairs/report.json | a51a7ed5d9e85be0f1f9b26d4a785ec9ebc0802cb06f39aadc11e3e4899ace22 |
+| panack-typed-block-counts/report.json | e2b7205eaae58a3bef720e1f391ce03fdd82cc91e76577696c29f63e77283ded |

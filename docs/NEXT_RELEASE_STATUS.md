@@ -23,6 +23,8 @@ The PR remains draft, with hosted CI skipped and default v9 unchanged.
 The [typed call experiment](roadmap/records/typed-call-cost.md) isolated a
 repeatable 0.39–0.42s reduction in the v10 minus v9 gap with checked direct
 contract lookup. This remains a prototype. Ordinary peak memory needs review.
+Reusing empty call storage avoided 8,982,124 allocations per typed build.
+Neither timed pair showed faster typed execution, so we dropped that approach.
 
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do

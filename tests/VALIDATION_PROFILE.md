@@ -6,6 +6,17 @@
 
 # Validation profiling baseline
 
+## GI#789 nominal enum handles, 12 December 2026
+
+The [comparison](../docs/roadmap/records/nominal-enum-handles.md) covers six counting
+runs, eight prototype builds, 16 product compiler runs, 24 saved workloads
+and 12 v9 rechecks. All outputs matched. Native sanitizers passed.
+Full make check passed in 1,100 seconds against the 120 second target.
+Typed compiler wall time fell 4.52% and CPU time fell 4.74%. The typed
+wall median was 13.39% above v9 in this series. V9 wall medians changed
++0.40% initially and -0.22% in a separate recheck. Most v9 pairs slowed.
+Ordinary performance and acceptance remain open.
+
 ## GI#789 checked function lookup, 12 December 2026
 
 The [product record](../docs/roadmap/records/typed-call-cost.md#product-comparison)

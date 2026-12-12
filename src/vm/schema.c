@@ -966,8 +966,12 @@ struct VMSchemaHandle {
         VMSchemaHandle **weak_slot;
         struct VMSchemaHandle *release_next;
     };
-    /* Not a public type argument. Retained so closed-budget checks allocate nothing. */
-    struct VMSchemaHandle *guard_base;
+    union {
+        /* Guards retain their base so closed-budget checks allocate nothing. */
+        struct VMSchemaHandle *guard_base;
+        /* Nominal handles borrow from their immutable owner. NULL means record. */
+        const VMSchemaEnum *enum_group;
+    };
     struct VMSchemaHandle *arguments[];
 };
 
@@ -986,7 +990,7 @@ VMSchemaStatus vm_schema_variant_payload(VMSchemaHandle *type, size_t variant,
     *out = NULL;
     if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
     VMSchemaOwner *owner = type->owner;
-    const VMSchemaEnum *group = vm_schema_enum(owner, type->target);
+    const VMSchemaEnum *group = type->enum_group;
     if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
     const VMSchemaVariant *choice = &owner->variants.variants[group->variant_start + variant];
     if (payload >= choice->payload_count) return SCHEMA_INVALID;
@@ -1002,7 +1006,7 @@ VMSchemaStatus vm_schema_record_field(VMSchemaHandle *type, size_t field,
     *out = NULL;
     if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
     VMSchemaOwner *owner = type->owner;
-    if (vm_schema_enum(owner, type->target)) return SCHEMA_INVALID;
+    if (type->enum_group) return SCHEMA_INVALID;
     const VMSchemaRecord *record = &owner->tables.records[type->target];
     if (field >= record->field_count) return SCHEMA_INVALID;
     uint32_t expression = owner->tables.fields[record->field_start + field].type;
@@ -1382,7 +1386,7 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                     expected->kind == SCHEMA_STATE ? V_STATE :
                     expected->kind == SCHEMA_CALLABLE ? V_CLOSURE :
                     expected->kind == SCHEMA_ENDPOINT ? V_WORKER_ENDPOINT :
-                    vm_schema_enum(expected->owner, expected->target) ? V_VARIANT : V_RECORD;
+                    expected->enum_group ? V_VARIANT : V_RECORD;
                 if (actual->kind != kind || !actual->schema_type ||
                     (kind == V_CLOSURE && actual->as.named.count && !actual->as.named.schema_call)) return SCHEMA_OK;
                 if (expected->kind == SCHEMA_HOST && host_value_contract(actual) != actual->schema_type) return SCHEMA_OK;
@@ -1442,7 +1446,7 @@ static bool empty_array_member_check(VMSchemaHandle *type, bool is_variant,
         return false;
     uint32_t expression;
     if (is_variant) {
-        const VMSchemaEnum *group = vm_schema_enum(owner, type->target);
+        const VMSchemaEnum *group = type->enum_group;
         const VMSchemaVariant *choice = &owner->variants.variants[group->variant_start + variant];
         expression = owner->variants.payloads[choice->payload_start + field];
     } else expression = owner->tables.fields[record->field_start + field].type;
@@ -1476,7 +1480,7 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
     *matches = false;
     if (!type || type->kind != SCHEMA_NOMINAL || (count && !values)) return SCHEMA_INVALID;
     VMSchemaOwner *owner = type->owner;
-    const VMSchemaEnum *group = vm_schema_enum(owner, type->target);
+    const VMSchemaEnum *group = type->enum_group;
     size_t expected;
     if (is_variant) {
         if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
@@ -1551,7 +1555,7 @@ VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Va
         return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
     }
     if (type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
-    ValueKind kind = vm_schema_enum(type->owner, type->target) ? V_VARIANT : V_RECORD;
+    ValueKind kind = type->enum_group ? V_VARIANT : V_RECORD;
     if (value->kind != kind || !value->schema_type) return SCHEMA_OK;
     return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
 }
@@ -1601,7 +1605,7 @@ VMSchemaStatus vm_schema_record_create(VMSchemaHandle *type, Value *const *field
 static VMSchemaStatus variant_value(VMSchemaHandle *type, size_t variant,
                                     Value *const *payloads, size_t count, Value **out)
 {
-    const VMSchemaEnum *group = vm_schema_enum(type->owner, type->target);
+    const VMSchemaEnum *group = type->enum_group;
     const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
     VMSchemaBudget *budget = type->owner->budget;
     if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
@@ -1643,7 +1647,7 @@ VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t varian
     if (!matches) return SCHEMA_INVALID;
     *matches = false;
     if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
-    const VMSchemaEnum *group = vm_schema_enum(type->owner, type->target);
+    const VMSchemaEnum *group = type->enum_group;
     if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
     bool accepted = false;
     VMSchemaStatus status = vm_schema_runtime_check(type, value, &accepted);
@@ -1768,7 +1772,7 @@ static VMSchemaStatus convert_value(VMSchemaHandle *source, VMSchemaHandle *targ
         return status;
     }
     const VMSchemaRecord *record = vm_schema_record(source->owner, source->target);
-    const VMSchemaEnum *group = vm_schema_enum(source->owner, source->target);
+    const VMSchemaEnum *group = source->enum_group;
     size_t variant = 0, count = record->field_count;
     if (group) {
         for (; variant < group->variant_count; variant++) {
@@ -2048,7 +2052,8 @@ static bool snapshot_discover(const VMSchemaHandle *type, SchemaWorkspace *works
 {
     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return false;
     if (type->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, type->target, workspace);
-    if (type->guard_base && !snapshot_discover(type->guard_base, workspace, work)) return false;
+    if (type->kind == SCHEMA_GUARD && type->guard_base &&
+        !snapshot_discover(type->guard_base, workspace, work)) return false;
     for (size_t i = 0; i < type->count; i++)
         if (!snapshot_discover(type->arguments[i], workspace, work)) return false;
     return true;
@@ -2325,7 +2330,7 @@ void vm_schema_handle_release(VMSchemaHandle *handle)
                 next = child;
             }
         }
-        if (handle->guard_base && !--handle->guard_base->refs) {
+        if (handle->kind == SCHEMA_GUARD && handle->guard_base && !--handle->guard_base->refs) {
             clear_root_slot(handle->guard_base);
             handle->guard_base->release_next = next; next = handle->guard_base;
         }
@@ -2396,6 +2401,7 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
         if (!vm_schema_handle_retain(base)) { vm_schema_handle_release(handle); return SCHEMA_LIMIT; }
         handle->guard_base = base;
     }
+    if (kind == SCHEMA_NOMINAL) handle->enum_group = vm_schema_enum(owner, target);
     if (shared_slot) *shared_slot = handle;
     *out = handle;
     return SCHEMA_OK;

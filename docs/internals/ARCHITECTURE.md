@@ -941,6 +941,12 @@ completion values against their resolved contracts. Synchronous, resumable and
 captured/async typed entries require verified program authority and checked
 admission; metadata preparation alone does not permit execution.
 
+A nominal handle borrows its enum group from the immutable schema owner
+it retains. A null group denotes a record, including an empty record.
+An enum with no variants still has a group. The pointer shares storage
+with the base handle owned by guards. Only guards traverse or release
+that base. Declaration-only queries still search the ordered table.
+
 Record and variant values keep their header, child-pointer array, field-name
 pointers and copied text in one checked allocation. The packed flag fits existing
 Value padding, preserving its 80-byte size and prior member offsets on macOS

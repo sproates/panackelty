@@ -29,6 +29,13 @@ the product comparison. Ordinary performance and acceptance remain open.
 Reusing empty call storage avoided 8,982,124 allocations per typed build.
 Neither timed pair showed faster typed execution, so we dropped that approach.
 
+The [nominal handle change](roadmap/records/nominal-enum-handles.md) removes 99.25%
+of enum searches in the measured compiler workload. Full validation passed
+in 1,100 seconds. Typed compiler wall time fell 4.52% and CPU time fell 4.74%. The typed
+wall median was 13.39% above v9 in this series. V9 wall medians changed
++0.40% initially and -0.22% in a separate recheck. Most v9 pairs slowed.
+Ordinary performance and acceptance remain open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

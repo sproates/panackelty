@@ -50,6 +50,14 @@ the product comparison. Ordinary performance and acceptance remain open.
 The delivery maintainer should recheck v9 and saved arrays alongside the
 next candidate. Keep the change in development pending that review.
 
+The [nominal handle comparison](nominal-enum-handles.md) passed full validation in
+1,100 seconds against the 120 second target. Typed compiler wall time fell 4.52% and CPU time fell 4.74%. The typed
+wall median was 13.39% above v9 in this series. V9 wall medians changed
++0.40% initially and -0.22% in a separate recheck. Most v9 pairs slowed.
+Ordinary performance and acceptance remain open.
+Retain the change for development. The delivery maintainer should recheck
+ordinary compiler and array costs under controlled load before integration.
+
 ## Proposed outcome
 
 Integrate the validated feature branch into `next` as a development checkpoint,

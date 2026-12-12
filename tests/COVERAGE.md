@@ -1,5 +1,10 @@
 # Specification coverage
 
+Nominal handle tests distinguish an empty record from an uninhabited
+enum and exercise a sparse enum after dropping the caller's owner reference.
+They check snapshot eligibility and matching after budget closure and
+verify the final budget balance.
+
 The schema call tests exercise dense tables, missing IDs and sparse tables.
 A valid ID that indexes a different contract must resolve to the correct
 slot and enforce that slot's generic arity. See the

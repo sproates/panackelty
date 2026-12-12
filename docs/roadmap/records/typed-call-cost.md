@@ -278,6 +278,9 @@ and the rebuilt product show lower wall and CPU time in every typed pair.
 The delivery maintainer should revisit ordinary compiler and saved-array
 costs with the next candidate before acceptance. GI#789 remains open.
 
+The [follow-up](nominal-enum-handles.md) measures positive enum lookups and retains
+the result on each nominal handle.
+
 ## Local evidence
 
 The [previous measurements](packed-named-value-storage.md) identify the

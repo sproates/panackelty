@@ -2320,6 +2320,52 @@ static void structural_depth_contracts(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void nominal_group_lifetime(void)
+{
+    uint32_t binders[] = {0, 0, 0};
+    VMSchemaRecord records[] = {
+        {SCHEMA_STANDALONE, "", "", "m", "Never", 0, 0, 0},
+        {SCHEMA_STANDALONE, "", "", "m", "Empty", 1, 0, 0},
+        {SCHEMA_STANDALONE, "", "", "m", "Choice", 2, 0, 0}
+    };
+    VMSchemaType types[] = {
+        {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_NOMINAL, 2, VM_SCHEMA_CLOSED, 0, 0}
+    };
+    VMSchemaInput input = {records, 3, types, 3, NULL, 0, NULL, 0, binders, 3};
+    VMSchemaEnum groups[] = {{0, 0, 0}, {2, 0, 1}};
+    VMSchemaVariant variant = {"Ready", 0, 0};
+    VMSchemaVariants variants = {groups, 2, &variant, 1, NULL, 0};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, NULL, &variants, &status);
+    assert(owner && status == SCHEMA_OK);
+    VMSchemaHandle *never = NULL, *empty = NULL, *choice = NULL;
+    assert(vm_schema_resolve(owner, 0, VM_SCHEMA_CLOSED, NULL, 0, &never) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &empty) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &choice) == SCHEMA_OK);
+    vm_schema_owner_release(owner);
+    groups[1].variant_count = 0; /* Only the owner's immutable copy remains authoritative. */
+    Value *value = NULL;
+    assert(vm_schema_record_create(never, NULL, 0, &value) == SCHEMA_INVALID && !value);
+    assert(vm_schema_variant_create(never, 0, NULL, 0, &value) == SCHEMA_INVALID && !value);
+    assert(vm_schema_record_create(empty, NULL, 0, &value) == SCHEMA_OK);
+    release(value);
+    assert(vm_schema_variant_create(choice, 0, NULL, 0, &value) == SCHEMA_OK);
+    vm_schema_budget_close(budget);
+    bool matches = false;
+    assert(vm_schema_snapshot_eligible(choice));
+    assert(vm_schema_variant_match(choice, 0, value, &matches) == SCHEMA_OK && matches);
+    release(value);
+    vm_schema_handle_release(choice);
+    vm_schema_handle_release(empty);
+    vm_schema_handle_release(never);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void nominal_member_values(void) {
   uint32_t binders[] = {1, 1}, args[] = {2, 3, 1, 0, 0}, payloads[] = {3, 5};
   VMSchemaRecord records[] = {
@@ -3618,6 +3664,7 @@ void schema_contracts(void) {
   conversion_limits();
   conversion_stored_depth();
   nominal_member_aggregate_work();
+  nominal_group_lifetime();
   nominal_member_values();
   structural_depth_contracts();
   structural_value_contracts();

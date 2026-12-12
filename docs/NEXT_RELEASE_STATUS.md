@@ -80,7 +80,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
-| Writer/seed and integration | v10 execution is opt-in; the development branch is not a released feature. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
+| Writer/seed and integration | An isolated uncached candidate now reaches a byte-identical v10 self-build fixed point; saved application and old-reader checks pass. Production integration remains pending. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
 ### Recommended continuation
 
@@ -112,8 +112,11 @@ adds bounded recursive-generic coverage; canonical make check passes in 1228 sec
 The selected local-file sink now passes ten focused real-file schedules for
 process-observed write/close/readback and synchronous quiescence; canonical
 make check passes in 1173 seconds. This does not claim crash durability or asynchronous host
-cancellation. Next prepare the final writer/seed checks and consolidate the
-remaining performance disposition before integration or default-v10 promotion.
+cancellation. The [isolated transition proof](../tests/VALIDATION_PROFILE.md#gi789-isolated-writer-transition-proof-12-december-2026) now establishes an old-seed/new-writer chain with three identical
+v10 compiler artifacts, old-reader rejection and saved worker execution. Next
+integrate the production writer routes and their cache/manifest/source-map checks,
+then repeat affected comparisons and consolidate performance disposition before
+integration or default-v10 promotion.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
 

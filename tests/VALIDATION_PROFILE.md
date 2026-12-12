@@ -6,6 +6,53 @@
 
 # Validation profiling baseline
 
+## GI#789 isolated writer transition proof, 12 December 2026
+
+An isolated source copy of a4e28e54 adds a development-only environment switch
+at run_source_command. It loads the complete project and binding graph, then calls
+compile_checked_typed_modules for uncached standalone compilation. This is a
+transition experiment, not a checked-in CLI feature or default-writer promotion.
+The original driver remains the fallback when the switch is absent. Cached
+compilation is explicitly rejected by the experimental route.
+
+The retained v9 seed builds that candidate as v9. Its v9 self-build is identical;
+it then emits a v10 compiler which rebuilds itself twice with identical bytes.
+All artifacts pass the current native reader. The historical v9 reader accepts
+the candidate v9 compiler and rejects v10 with an unsupported-version diagnostic.
+
+| Artifact | Bytes | SHA-256 |
+| --- | --- | --- |
+| Candidate v9 and its self-build | 1773302 | 628ff8d85f197104d5dfccc8716f7a0cd77e07f71aab9f41f3154053e28d64cd |
+| Three successive v10 compiler builds | 1886967 | ea4ec2923e9f26879927a4ea5c1f169b43ae69f86f1bb584fa3eb7476c0d37c8 |
+
+The final compiler produces a default-v9 smoke program and opt-in v10 smoke and
+worker application artifacts. V9-hosted and v10-hosted typed writers emit identical
+smoke and worker bytes. Saved execution from an unrelated directory with absent
+fallback roots passes after moving fixture sources away: both versions print the
+exact expected line, the old reader runs v9, and the native worker application
+passes its eighteen controlled and ten real-file cases. The internal compiler
+cache flag reaches the explicit rejection and creates no artifact. This does not
+validate the installed shell wrapper or claim cache-format migration.
+
+Reports, source inventory, candidate driver and all failed preparations are retained
+under /tmp/panack-v10-transition. The initial self-build used inconsistent /tmp and
+/private/tmp roots; canonicalising the harness roots resolved it. Smoke fixture
+attempts incorrectly assumed console.println and used Result propagation in a Void
+entry point; the final fixture uses the existing print intrinsic. Initial cache
+checks passed the public wrapper flag directly to the compiler; the final check
+uses its actual --local-compile-cache entry flag. These harness corrections do not
+change the candidate source, runtime or acceptance assertions.
+
+Self-review checked exact artifact equality, source/binary pins, version headers,
+old-reader behaviour, saved execution and the explicit cache rejection. The final
+acceptance report contains fifteen successful or expected-rejection commands.
+No throughput conclusion follows from these correctness checks. Production writer
+integration, cache/manifest/source-map coverage, affected performance comparisons,
+full integration validation and owner performance disposition remain open. The
+checked-in source, seed, default v9 writer and stable installation are unchanged.
+This informational checkpoint uses make docs; the previous full check remains
+applicable to unchanged product code. No website impact or release allocation.
+
 ## GI#789 synchronous file-backend acceptance, 12 December 2026
 
 The registered application fixture now runs eighteen controlled schedules and

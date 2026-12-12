@@ -36,7 +36,10 @@ implementation are outside this denominator.
 
 Typed source-map replay, both compiler fixed points and full local validation
 move writer/integration from 50% to 70%, adding two points without changing the
-weights. Hosted integration and owner performance disposition remain open.
+weights. Hosted integration and owner performance disposition remain open. The
+[development integration proposal](roadmap/records/concurrency-integration-disposition.md)
+sets out the exact costs, responsible role, review triggers and approval sequence;
+it is not an accepted performance exception.
 
 Foundation implementation earns most of the credit; final programme acceptance
 still depends on the gates below. The validated stored-parameter correction closes the

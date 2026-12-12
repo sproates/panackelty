@@ -17,6 +17,11 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+The [12 December development integration proposal](concurrency-integration-disposition.md)
+keeps the ordinary-runtime and typed costs below open, with explicit responsible
+roles and pre-promotion review triggers. It requests permission to carry those
+costs on `next`; it does not record owner acceptance or default-v10 promotion.
+
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
 The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)

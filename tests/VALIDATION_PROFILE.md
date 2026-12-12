@@ -6,6 +6,15 @@
 
 # Validation profiling baseline
 
+## GI#789 compiler instruction attribution, 12 December 2026
+
+The [investigation](../docs/roadmap/records/typed-instruction-attribution.md)
+compares 19 counting runs and eight isolated timing runs against the
+reference output. All matched. The native result-name prototype passed
+native modules. No product behaviour changed. The roughly 47 billion
+extra instructions are a measured process total difference. Individual
+operation costs are sampled estimates.
+
 ## GI#789 flat collection checks, 12 December 2026
 
 The [experiment](../docs/roadmap/records/type-checking-after-enum-reuse.md#flat-traversal-experiment)

@@ -48,6 +48,12 @@ wall time fell 0.32% and v9 fell 0.04%. The typed median was 13.80% above
 v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Performance acceptance remains open.
 
+The [whole-build investigation](roadmap/records/typed-instruction-attribution.md)
+identified function entry and record construction as the largest sources
+of extra instructions. An isolated native result-name filter removed
+5.39–5.66 billion instructions per typed build. It needs layout, memory
+and ordinary compiler checks before adoption. The product is unchanged.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

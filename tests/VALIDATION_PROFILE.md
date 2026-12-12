@@ -6,6 +6,29 @@
 
 # Validation profiling baseline
 
+## GI#789 packed named-value storage, 12 December 2026
+
+The [record](../docs/roadmap/records/packed-named-value-storage.md) retains four
+profiles, the constructor census, both isolated prototypes, 34 prototype compiler
+cells, 36 saved controls, normal/sanitizer native checks and constructor failure
+sweeps. The final rebuilt product has its own 16 compiler and 24 saved-workload
+cells, with exact outputs. Ordinary-v9 compiler wall/CPU medians improve 8.22%/7.59%; typed-v10 improves 7.41%/7.35%. Peak RSS medians change -3.32% for v9 and -0.30% for v10. Typed compilation still takes 22.94% longer than current v9 in this series.
+
+Full canonical make check passes in 1050 seconds.
+unit 664s, bootstrap 98s, functional 273s, release-smoke 11s, quick-start 2s.
+The historical timing warning remains; this is not validation-time acceptance.
+Product VM SHA-256: d7092936b16217d0e54f824166ed87e058d13b49b5b2286e839e5c2c87d411b6.
+Full log: /tmp/panack-named-full.log, SHA-256 88e79161c1a2286255d8b44c2af8875cc71a74c33873bb38db98d362e7d91cc7.
+
+The final product also passes a consistently rebuilt ASan/UBSan native module
+suite, with leak detection disabled and explicit ownership checks retained.
+
+The first full run failed after 631 seconds because a console-read test required
+a historical minimum number of allocations. Actual-site failure coverage replaces
+that assumption, preserving all recovery and leak assertions. The complete
+native fault suite passes 6,470 injected failures. Performance acceptance remains
+open; no hosted CI, merge, release or default-v10 promotion is claimed.
+
 ## GI#789 empty-array member specialisation, 12 December 2026
 
 The [record](../docs/roadmap/records/empty-array-member-specialisation.md) retains

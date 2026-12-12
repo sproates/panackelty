@@ -3594,9 +3594,44 @@ static void typed_http_transport_allocations(void)
     typed_http_transport_fixture_destroy(&f);release(opened);
 }
 
+static void named_storage_allocation_boundaries(void)
+{
+    const size_t counts[] = {0, 1, 33};
+    for (unsigned kind = 0; kind < 2; kind++) for (size_t c = 0; c < 3; c++) {
+        fault_reset(0);
+        Value *child = value_size(42);
+        assert(child);
+        Value *items[33];
+        char *names[33];
+        for (size_t i = 0; i < 33; i++) { items[i] = child; names[i] = "field"; }
+        size_t live = fault_live(), count = counts[c];
+        for (size_t fail = 0; fail <= 1; fail++) {
+            fault_reset(fail);
+            Value *result = named_value(kind ? V_VARIANT : V_RECORD, "Name", names, items, count);
+            if (fail) {
+                assert(!result && fault_triggered() && fault_attempts() == fail);
+                assert(child->refs == 1 && fault_live() == live);
+            } else {
+                assert(result && !fault_triggered() && fault_attempts() == 1);
+                assert(child->refs == 1 + count && fault_live() == live + 1);
+                assert(!strcmp(result->as.named.name, "Name"));
+                release(result);
+                assert(child->refs == 1 && fault_live() == live);
+            }
+        }
+        fault_reset(1);
+        assert(!named_value(V_RECORD, "Overflow", names, items, SIZE_MAX));
+        assert(!fault_attempts() && !fault_triggered() && child->refs == 1 && fault_live() == live);
+        fault_reset(0);
+        release(child);
+        assert(!fault_live());
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "constructors"))) {
+        named_storage_allocation_boundaries();
         const size_t counts[] = {0, 1, 8, 9, 16};
         for (size_t mode = 0; mode < 8; mode++) {
             constructor_typed = (mode & 1) != 0;

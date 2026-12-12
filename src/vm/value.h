@@ -91,6 +91,7 @@ struct Value {
     /* Keep the flags beside the tag to share its alignment padding. */
     bool worker_endpoint_contained;
     bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
+    bool named_packed; /* Named payload shares the Value allocation. */
     struct VMSchemaHandle *schema_type; /* Owned only by checked typed construction. */
     struct VMSnapshotReservation *snapshot; /* Retained allocation charge, independent of queues. */
 

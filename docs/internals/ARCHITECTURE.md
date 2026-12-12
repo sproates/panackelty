@@ -939,6 +939,15 @@ completion values against their resolved contracts. Synchronous, resumable and
 captured/async typed entries require verified program authority and checked
 admission; metadata preparation alone does not permit execution.
 
+Record and variant values keep their header, child-pointer array, field-name
+pointers and copied text in one checked allocation. The packed flag fits existing
+Value padding, preserving its 80-byte size and prior member offsets on macOS
+arm64. Names remain independent copies and children remain retained references;
+there is no borrowed schema/program storage or global pool. Destruction releases
+children before freeing the enclosing allocation once. Ordinary closure storage
+retains its existing cleanup path. Snapshot accounting still charges the same
+logical header, pointer and text bytes.
+
 For non-generic record and variant construction, an empty Array with a validated
 closed core or zero-argument nominal element can be checked without materialising
 temporary schema handles. The specialisation applies only to a missing root

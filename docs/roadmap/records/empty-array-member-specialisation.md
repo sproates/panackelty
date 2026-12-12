@@ -10,6 +10,10 @@ This is a development optimisation, not performance acceptance. Ordinary-runtime
 RSS and the broader typed/worker costs remain open. Full canonical validation
 passes in 1217 seconds.
 
+The follow-up [packed named-value storage result](packed-named-value-storage.md)
+records the new profile, broader allocation reduction and final product evidence.
+This earlier series remains unchanged historical evidence.
+
 ## Why this path
 
 The refined v10/v9/v10 census produces exact compiler artifacts, identical typed

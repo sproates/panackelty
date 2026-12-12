@@ -60,6 +60,42 @@ static void record_module_progress(const char *stage)
     fclose(file);
 }
 
+static void named_values_keep_independent_storage(void)
+{
+    char title[] = "Record", first[] = "x", second[] = "longer_field", third[] = "unicode_é";
+    char *names[] = {first, second, third};
+    Value *child = value_size(42);
+    assert(child);
+    Value *items[] = {child, child, child};
+    Value *record = named_value(V_RECORD, title, names, items, 3);
+    assert(record && child->refs == 4);
+    title[0] = first[0] = second[0] = third[0] = '?';
+    assert(!strcmp(record->as.named.name, "Record"));
+    assert(!strcmp(record->as.named.names[0], "x"));
+    assert(!strcmp(record->as.named.names[1], "longer_field"));
+    assert(!strcmp(record->as.named.names[2], "unicode_é"));
+    for (size_t i = 0; i < 3; i++) assert(record->as.named.values[i] == child);
+    Value *variant = named_value(V_VARIANT, "Some", NULL, &record, 1);
+    assert(variant && record->refs == 2 && !variant->as.named.names);
+    release(record);
+    assert(!strcmp(variant->as.named.values[0]->as.named.names[2], "unicode_é"));
+    release(variant);
+    assert(child->refs == 1);
+    for (unsigned kind = 0; kind < 2; kind++) {
+        Value *empty = named_value(kind ? V_VARIANT : V_RECORD, "Empty", NULL, NULL, 0);
+        assert(empty && !empty->as.named.count && !strcmp(empty->as.named.name, "Empty"));
+        release(empty);
+    }
+    assert(!named_value(V_RECORD, "TooLarge", names, items, SIZE_MAX));
+    assert(child->refs == 1);
+    CaptureCheck status;
+    Value *closure = value_closure("target", &child, 1, &status);
+    assert(closure && status == CAPTURE_ALLOWED && child->refs == 2);
+    release(closure);
+    assert(child->refs == 1);
+    release(child);
+}
+
 static void values_own_copies_and_retain_children(void)
 {
     uint8_t bytes[] = {'a', 0, 'b'};
@@ -1905,6 +1941,7 @@ int main(int argc, char **argv)
     bigint_boundaries();
     record_module_progress("bigint_boundaries");
     values_own_copies_and_retain_children();
+    named_values_keep_independent_storage();
     record_module_progress("value_ownership");
     persistent_versions_keep_shared_children_alive();
     record_module_progress("persistent_versions");

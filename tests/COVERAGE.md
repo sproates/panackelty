@@ -1,5 +1,15 @@
 # Specification coverage
 
+Packed named-value tests cover independent name copies, differently sized and
+UTF-8 field names, repeated children, nested lifetime, empty records/variants,
+ordinary closure cleanup and impossible counts. Fault tests require exactly one
+allocation, unchanged child references/live allocations on failure, balanced
+cleanup and overflow rejection before allocation. Existing typed/untyped
+constructor sweeps pass. The console-read fault sweep now verifies actual
+allocation coverage rather than a historical minimum allocation count; recovery
+and leak assertions remain. Full canonical validation passes in 1050 seconds;
+see the [packed-storage record](../docs/roadmap/records/packed-named-value-storage.md).
+
 Empty-array member checks are compared with explicit public resolution and
 runtime validation across core, nominal and nested element contracts, missing
 and live handles, tight budgets, null/mismatching/populated values and work-limit

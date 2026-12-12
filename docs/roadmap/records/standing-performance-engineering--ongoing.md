@@ -33,6 +33,12 @@ RSS and saved-array controls remain mixed. Ordinary memory, remaining typed cost
 and worker-copy attribution remain open; neither owner acceptance nor default-v10
 promotion is recorded.
 
+The subsequent [packed named-value storage delivery](packed-named-value-storage.md)
+passes canonical validation and fresh final-executable comparisons. Ordinary-v9 compiler wall/CPU medians improve 8.22%/7.59%; typed-v10 improves 7.41%/7.35%. Peak RSS medians change -3.32% for v9 and -0.30% for v10. Typed compilation still takes 22.94% longer than current v9 in this series.
+The two-allocation prototype has lower compiler RSS than the selected faster
+one-allocation prototype; that trade-off and the failed historical-count test
+remain recorded. The owner has not accepted the remaining costs.
+
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
 The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)

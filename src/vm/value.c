@@ -157,12 +157,14 @@ static void release_contents(Value *v)
             vm_schema_call_release(v->as.named.schema_call);
         }
         for (size_t i = 0; i < v->as.named.count; i++) {
-            free(v->as.named.names ? v->as.named.names[i] : NULL);
+            if (!v->named_packed) free(v->as.named.names ? v->as.named.names[i] : NULL);
             release(v->as.named.values ? v->as.named.values[i] : NULL);
         }
-        free(v->as.named.name);
-        free(v->as.named.names);
-        free(v->as.named.values);
+        if (!v->named_packed) {
+            free(v->as.named.name);
+            free(v->as.named.names);
+            free(v->as.named.values);
+        }
         break;
     case V_ITER:
         release(v->as.iterator.iterable);
@@ -661,30 +663,53 @@ bool value_index(const Value *v, size_t *index)
     return v->kind == V_NAT && pn_big_fits_size(&v->as.integer, index);
 }
 
+/* The value, pointer arrays and copied names share one owned allocation.
+ * Publish children only after the checked layout and allocation succeed. */
 Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
 {
-    Value *v = value_new(kind);
-    if (!v) {
-        return NULL;
+    if (!name || (count && (!values || (kind == V_RECORD && !names))) ||
+        count > SIZE_MAX / sizeof(Value *)) return NULL;
+    size_t value_bytes = count * sizeof(Value *), names_offset = value_bytes;
+    size_t names_bytes = 0;
+    if (kind == V_RECORD) {
+        size_t padding = (_Alignof(char *) - names_offset % _Alignof(char *)) % _Alignof(char *);
+        if (padding > SIZE_MAX - names_offset || count > SIZE_MAX / sizeof(char *)) return NULL;
+        names_offset += padding;
+        names_bytes = count * sizeof(char *);
     }
-    v->as.named.name = copy_text(name);
-    v->as.named.count = count;
-    v->as.named.names = kind == V_RECORD ? calloc(count, sizeof(char *)) : NULL;
-    v->as.named.values = calloc(count, sizeof(Value *));
-    if (!v->as.named.name || (count && !v->as.named.values) ||
-        (kind == V_RECORD && count && !v->as.named.names)) {
-        release(v);
-        return NULL;
+    if (names_bytes > SIZE_MAX - names_offset) return NULL;
+    size_t text_offset = names_offset + names_bytes, bytes = text_offset;
+    size_t name_length = strlen(name);
+    if (name_length == SIZE_MAX || name_length + 1 > SIZE_MAX - bytes) return NULL;
+    bytes += name_length + 1;
+    if (kind == V_RECORD) for (size_t i = 0; i < count; i++) {
+        if (!names[i]) return NULL;
+        size_t length = strlen(names[i]);
+        if (length == SIZE_MAX || length + 1 > SIZE_MAX - bytes) return NULL;
+        bytes += length + 1;
     }
+    if (bytes > SIZE_MAX - sizeof(Value)) return NULL;
+    Value *v = malloc(sizeof(*v) + bytes);
+    if (!v) return NULL;
+    *v = (Value){.refs = 1, .kind = kind, .named_packed = true,
+                 .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT,
+                 .worker_endpoint_contained = kind == V_WORKER_ENDPOINT, .as.named = {0}};
+    unsigned char *storage = (unsigned char *)(v + 1);
+    v->as.named.values = (Value **)storage;
+    v->as.named.names = kind == V_RECORD ? (char **)(storage + names_offset) : NULL;
+    char *text = (char *)storage + text_offset;
+    v->as.named.name = text;
+    memcpy(text, name, name_length + 1);
+    text += name_length + 1;
     for (size_t i = 0; i < count; i++) {
         if (kind == V_RECORD) {
-            v->as.named.names[i] = copy_text(names[i]);
-            if (!v->as.named.names[i]) {
-                release(v);
-                return NULL;
-            }
+            size_t length = strlen(names[i]) + 1;
+            v->as.named.names[i] = text;
+            memcpy(text, names[i], length);
+            text += length;
         }
         v->as.named.values[i] = retain(values[i]);
+        v->as.named.count++;
         v->key_forbidden = v->key_forbidden || !values[i] || values[i]->key_forbidden;
         v->worker_endpoint_contained =
             v->worker_endpoint_contained || !values[i] || values[i]->worker_endpoint_contained;

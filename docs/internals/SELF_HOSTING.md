@@ -24,6 +24,13 @@ replacement.
 The default writer still emits v9; the [typed execution record](../roadmap/records/typed-artifact-execution-contract.md)
 tracks the remaining transition and acceptance work.
 
+The 12 December integration adds the opt-in writer to the normal compiler driver,
+including standalone and manifest applications and format-separated whole-artifact
+caching. Source maps and source disassembly remain explicit unsupported routes in
+typed mode. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+tracks the production-source fixed point and seed validation separately from the
+earlier isolated proof. The seed format and default writer remain v9.
+
 The milestones below preserve evidence from earlier stages. Their seed hashes,
 timings and statements such as “integration pending” describe those checkpoints,
 not the current seed or outstanding release work.

@@ -60,6 +60,15 @@ The bootstrap proof, seed refresh, normal validation and hosted CI entry points
 keep their existing commands; this target is the development build, not a
 substitute for acceptance checks. See [cache behaviour](../../tests/README.md#development-compiler-cache).
 
+For the development v10 writer, set `PANACKELTY_EXPERIMENTAL_TYPED=1` on the
+candidate compiler invocation. The refreshed development seed also supports this
+opt-in through `bin/panack` standalone and manifest application commands.
+Whole-artifact caching is separated by format; v9 module-code and summary caches
+are bypassed. Unset the variable for ordinary v9 emission. Typed source maps,
+locate and source disassembly currently fail explicitly; library-only checks
+retain their existing route. Neither this switch nor a successful build selects
+v10 as the release default.
+
 For reproducible local build/validation measurements, see the
 [bounded baseline harness](../../tests/README.md#reproducible-build-and-validation-baseline).
 It runs in a disposable checkout and retains exact candidate inputs and repeated

@@ -341,11 +341,11 @@ export PANACK_COMPILER_WATCHDOG_DIR := $(abspath $(BUILD_DIR))/validation/compil
 .PHONY: compiler-watchdog-build compiler-watchdog-check
 compiler-watchdog-build: $(BUILD_DIR)/vm/compiler-watchdog $(BUILD_DIR)/vm/compiler-observer-vm
 
-$(BUILD_DIR)/vm/compiler-watchdog: tests/compiler_watchdog/main.c tests/compiler_watchdog/budget.h src/vm/platform.h
+$(BUILD_DIR)/vm/compiler-watchdog: tests/compiler_watchdog/main.c tests/compiler_watchdog/budget.h tests/compiler_watchdog/phases.h src/vm/platform.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< -o $@
 
-$(BUILD_DIR)/vm/compiler-observer.o: src/vm/execute.c tests/compiler_watchdog/observer.h
+$(BUILD_DIR)/vm/compiler-observer.o: src/vm/execute.c tests/compiler_watchdog/observer.h tests/compiler_watchdog/phases.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -DPANACK_VM_TEST_OBSERVER='"../../tests/compiler_watchdog/observer.h"' -MMD -MP -c $< -o $@
 

@@ -51,7 +51,7 @@ expect 125 "$watchdog" 2 "$work/launch-failure" /missing/panack-observer
 grep -q 'execute observed compiler' "$work/err"
 grep -q 'Evidence:' "$work/err"
 source=tests/functional/cases/hello_world/main.panack
-for phase in check_module_signatures check_module_bodies_explained bind_body_block bind_body_block_expected compile_program serialize_bytecode; do
+for phase in check_module_signatures check_module_guards_indexed check_module_effects_indexed check_module_bodies_explained_indexed check_module_bodies_explained bind_body_block bind_body_block_expected compile_program serialize_bytecode; do
     mkdir "$work/$phase"
     if [ "$phase" = bind_body_block ] || [ "$phase" = bind_body_block_expected ]; then
         expect 124 env PANACK_COMPILER_STALL="$phase" PANACK_COMPILER_STALL_FUNCTION=main \
@@ -60,11 +60,16 @@ for phase in check_module_signatures check_module_bodies_explained bind_body_blo
     else
         expect 124 env PANACK_COMPILER_STALL="$phase" \
             "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v9.bc run "$source"
-        grep -q "$phase" "$work/err"
+        grep -q "${phase%_indexed}" "$work/err"
     fi
-    case "$phase" in check_module*) grep -q 'Module: .*\.panack' "$work/err" ;; esac
+    case "$phase" in check_module_signatures|check_module_guards*|check_module_bodies*) grep -q 'Module: .*\.panack' "$work/err" ;; esac
     grep -q 'Compiler evidence:' "$work/err"
 done
+mkdir "$work/typed-body"
+expect 124 env PANACKELTY_EXPERIMENTAL_TYPED=1 PANACK_COMPILER_STALL=check_typed_module_bodies_indexed \
+    "$watchdog" 2 "$work/typed-body" "$observer" run bootstrap/compiler-v9.bc run "$source"
+grep -q 'check_typed_module_bodies' "$work/err"
+grep -q 'Module: .*\.panack' "$work/err"
 mkdir "$work/recovery"
 expect 0 "$watchdog" 90 "$work/recovery" "$observer" run bootstrap/compiler-v9.bc run "$source"
 cmp tests/functional/cases/hello_world/expected.stdout "$work/out"

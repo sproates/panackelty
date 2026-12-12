@@ -6,6 +6,91 @@
 
 # Validation profiling baseline
 
+## GI#789 production writer integration, 12 December 2026
+
+The driver now selects the existing checked-module v10 writer with the development
+PANACKELTY_EXPERIMENTAL_TYPED=1 switch. Standalone and resolved application routes
+share this selection. Whole-artifact cache keys include the format; standalone
+input-cache replay uses the same key. Typed misses load complete source and bypass
+v9 module-body, encoded-function and source-summary reuse. Source diagnostics and
+package confinement remain checked before emission. Library-only checks remain
+semantic checks, not typed executable validation.
+
+Five focused launcher harness groups pass: cross-format cache isolation and fresh
+argument forwarding, edited/fresh artifact equivalence and invalid-input rejection,
+unsupported map/disassembly rejection without output, local dependency packages
+with warm/fresh equality, and saved v9/v10 execution after removing project sources.
+The first two harness attempts exposed whitespace in the platform's od output;
+the version assertion now normalises nonempty numeric fields. Failed runs are
+retained under /tmp/panack-production-writer-focused*.log. Candidate build and
+native-oracle artifact checks pass. The unchanged old seed fails the new harness
+at its expected v10 header assertion, confirming that silent v9 output is caught.
+Both v9-hosted and v10-hosted candidate compilers pass all five groups. Three
+successive production v10 self-builds are byte-identical, SHA-256
+d68b81c3697f8dbc2db2c453b0931473830039720ee264942aab83df0946aec5.
+The old reader accepts the candidate v9 compiler and rejects v10. The normal seed
+refresh reaches its v9 fixed point, SHA-256
+3af2c235ea7c976ad92eac34d7b3762e8520fe1fb73f0703f9229e5dc55199aa,
+and reproduces the standard-library artifact. The previous seed is retained under
+/tmp/panack-production-transition.5FlPlx. The first canonical make check stopped after 560 seconds: refreshing the seed
+activated previously indexed checker paths, but the watchdog still observed only
+the old wrapper names. A deliberate body-check stall therefore returned success
+instead of timing out. Shared observer/supervisor phase recognition now maps
+indexed guards/effects/bodies to their original deadlines and observes typed body
+checking. Added budget and real-stall cases retain the existing time limits. The
+first repair build needed its own string.h include; a subsequent assertion was
+corrected to require module paths only for module-scoped phases, not whole-program
+effect checking. Failed logs are retained. Corrected focused validation passes, including typed body stalls and recovery.
+An isolated control deleting indexed phase mapping fails its budget-depth check.
+Canonical make check then passes in 1158 seconds: unit 739s, bootstrap 106s,
+functional acceptance, release smoke 12s and quick start 2s. The historical budget
+warnings are not current acceptance thresholds. Product source hashes remain fixed
+across the proofs and successful run. The seed grows from 1,588,698 to 1,774,545
+bytes; the production v10 compiler is 1,888,102 bytes. The final matched default-v9
+measurement uses a compiler built from pre-change revision a84ae7dc, not the older
+retained seed, which predates earlier compiler changes.
+
+Self-review checks the shared standalone/package dispatch, cache-key separation,
+complete-body requirement, output guards and no implicit v9 fallback. Typed source
+maps and source disassembly remain explicit limitations. The switch is development
+opt-in; default v9 emission and stable installation remain unchanged. The driver
+adds environment selection and imports the typed emitter into the compiler;
+affected final-candidate performance comparisons remain required before acceptance.
+No runtime optimisation, numerical acceptance threshold or release allocation is
+introduced. No website publication is needed for this internal checkpoint.
+
+The matched default-v9 comparison compiles src/packages/main.panack on one fixed
+native runtime and source tree, uncached. The before compiler is built from
+pre-change a84ae7dc (SHA-256 fb15ca7393763d41ddb1ac099784db38c963105b94aadbc5d74d299e3104aaed);
+the after compiler is the refreshed 3af2c235 seed. One warmup per mode precedes
+four measured pairs with alternating order. Every output, including warmups,
+matches SHA-256 53f91008db49c1699d8176fc6eaf6ec49a4c8b99ebff7fe82998d5ecee4908dd.
+The script pins source and binary hashes before each command. Raw reports remain
+under /tmp/panack-production-writer-overhead; the before source snapshot and build
+remain under /tmp/panack-production-writer-baseline.
+
+| Pair | Before wall seconds | After wall seconds | Before peak RSS bytes | After peak RSS bytes |
+| --- | --- | --- | --- | --- |
+| 1 | 4.22 | 4.18 | 199344128 | 202031104 |
+| 2 | 4.09 | 4.33 | 199180288 | 192610304 |
+| 3 | 4.21 | 4.13 | 199245824 | 202080256 |
+| 4 | 4.20 | 4.21 | 199131136 | 202457088 |
+
+Median wall time is 4.205s before and 4.195s after (−0.24%), with overlapping
+ranges and mixed pair directions. Median user CPU is 4.145s and 4.130s. Median
+peak RSS is 189.984 and 192.695 MiB (+1.43%); the lower second after sample is
+retained. RSS is process high-water memory, not live retained allocation. The
+pre-change source-built compiler is 1,603,909 bytes; adding the writer produces
+1,774,545 bytes. These descriptive four-pair results support retaining this
+integration without another optimisation search for this workload. They do not
+resolve the separate pre-concurrency runtime or typed-execution comparisons,
+establish statistical confidence or authorise default-v10 promotion.
+
+The language specification and user README were reviewed: syntax, type contracts
+and released default behaviour are unchanged. Development instructions, component
+architecture, bootstrap, coverage and programme status now describe the opt-in
+route and its remaining tooling limitations.
+
 ## GI#789 isolated writer transition proof, 12 December 2026
 
 An isolated source copy of a4e28e54 adds a development-only environment switch

@@ -1,0 +1,107 @@
+#!/bin/sh
+. tests/unit/harness/common.sh
+unset PANACKELTY_BOOTSTRAP_ROOT PANACKELTY_EXPERIMENTAL_TYPED
+prefix=$work/toolchain
+project=$work/project
+cache=$work/cache
+mkdir -p "$prefix/bin" "$prefix/libexec/panackelty" "$prefix/share/panackelty" "$project" "$cache"
+chmod 700 "$cache"
+cp bin/panack "$prefix/bin/"
+cp panack-vm "$prefix/libexec/panackelty/"
+cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}" "$prefix/share/panackelty/compiler-v9.bc"
+cp build/tools/panack-packages.bc "$prefix/share/panackelty/panack-packages-v1.bc"
+cp VERSION "$prefix/share/panackelty/"
+cp -R src/stdlib "$prefix/share/panackelty/stdlib"
+panack=$prefix/bin/panack
+export PANACKELTY_COMPILE_CACHE_DIR=$cache PANACKELTY_COMPILE_CACHE_TRACE=1
+cat > "$project/main.panack" <<'SOURCE'
+import "value.panack" as value
+import stdlib/host as host
+main(): Void { print(value.answer()); print(host.arguments().len()) }
+SOURCE
+printf 'pub pure answer(): Nat { 41 }\n' > "$project/value.panack"
+version_is() {
+    actual=$(od -An -tu1 -j9 -N2 "$1" | awk 'NF {print $1, $2}')
+    [ "$actual" = "0 $2" ] || fail "unexpected artifact version: $actual"
+}
+case_name=typed-writer-cache-format-isolation
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
+version_is "$work/v9.bc" 9
+export PANACKELTY_EXPERIMENTAL_TYPED=1
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v10.bc"
+version_is "$work/v10.bc" 10
+contains "$work/stderr" 'compile cache: miss'
+contains "$work/stderr" 'compile cache: stored'
+absent "$work/stderr" 'module code hit'
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/warm.bc"
+contains "$work/stderr" 'compile cache: source inputs hit'
+equal_files "$work/v10.bc" "$work/warm.bc"
+capture 0 30 "$panack" check "$project/main.panack"
+printf 'ok\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 "$panack" run "$project/main.panack" first second
+printf '41\n2\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/default.bc"
+version_is "$work/default.bc" 9
+equal_files "$work/v9.bc" "$work/default.bc"
+contains "$work/stderr" 'compile cache: miss'
+pass
+
+case_name=typed-writer-edited-and-invalid-inputs
+printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
+capture 0 30 "$panack" compile --incremental "$project/main.panack" -o "$work/edited.bc"
+version_is "$work/edited.bc" 10
+contains "$work/stderr" 'compile cache: miss'
+capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$project/main.panack" -o "$work/fresh.bc"
+equal_files "$work/edited.bc" "$work/fresh.bc"
+printf 'pub pure answer(): Nat { "wrong" }\n' > "$project/value.panack"
+capture failure 30 "$panack" compile "$project/main.panack" -o "$work/invalid.bc"
+[ ! -e "$work/invalid.bc" ] || fail 'invalid source published output'
+absent "$work/stderr" 'compile cache: stored'
+printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
+pass
+
+case_name=typed-writer-map-and-disassembly-boundary
+capture failure 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/map.json"
+contains "$work/stderr" 'typed source maps are not yet supported'
+[ ! -e "$work/mapped.bc" ] && [ ! -e "$work/map.json" ] || fail 'unsupported map published output'
+capture failure 30 "$panack" disasm "$project/main.panack"
+contains "$work/stderr" 'typed source disassembly is not yet supported'
+pass
+
+case_name=typed-writer-resolved-package-cache
+mkdir -p "$work/application/src" "$work/library/src"
+sed 's/import "value.panack" as value/import library\/api as value/' "$project/main.panack" > "$work/application/src/main.panack"
+cp "$project/value.panack" "$work/library/src/api.panack"
+version=$(cat VERSION)
+cat > "$work/application/panack.json" <<MANIFEST
+{"schema":1,"package":"typed.application","version":"1.0.0","language":"modules-v1","toolchain":"$version","source":"src","entry":"main.panack","exports":{},"dependencies":{"library":{"path":"../library"}}}
+MANIFEST
+cat > "$work/library/panack.json" <<MANIFEST
+{"schema":1,"package":"typed.library","version":"1.0.0","language":"modules-v1","toolchain":"$version","source":"src","exports":{"api":"api.panack"},"dependencies":{}}
+MANIFEST
+capture 0 30 "$panack" deps lock --project "$work/application/panack.json"
+capture 0 30 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/package.bc"
+version_is "$work/package.bc" 10
+capture 0 30 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/package-warm.bc"
+contains "$work/stderr" 'compile cache: hit'
+equal_files "$work/package.bc" "$work/package-warm.bc"
+capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile --project "$work/application/panack.json" -o "$work/package-fresh.bc"
+equal_files "$work/package.bc" "$work/package-fresh.bc"
+capture 0 30 "$panack" run --project "$work/application/panack.json" argument
+printf '42\n1\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+pass
+
+case_name=typed-writer-source-free-artifacts
+rm -rf "$project" "$work/application" "$work/library"
+mkdir "$work/execution"
+cd "$work/execution"
+capture 0 30 "$panack" run "$work/package.bc" one two three
+printf '42\n3\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 "$panack" run "$work/v9.bc"
+printf '41\n0\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+pass

@@ -441,7 +441,11 @@ asynchronous cancellation need separate backend contracts. Overall performance
 disposition and final writer/seed/integration acceptance remain open. The
 [isolated writer transition proof](tests/VALIDATION_PROFILE.md#gi789-isolated-writer-transition-proof-12-december-2026)
 now passes a three-artifact v10 fixed point and source-free application checks;
-production writer/cache/manifest/source-map integration remains pending. Public owner construction and
+production standalone/manifest writer and whole-artifact cache integration now pass
+focused launcher checks with v9- and v10-hosted compilers. Both fixed points and
+v9 seed refresh pass; canonical make check passes in 1158 seconds, including
+repaired indexed/typed watchdog observation. Typed source maps
+and source disassembly remain explicitly unsupported. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 

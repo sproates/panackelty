@@ -1,3 +1,6 @@
+import project/src/compiler/artifact_format::{typed_artifacts_enabled}
+import project/src/bytecode/typed_codec::{compile_checked_typed_modules}
+import project/src/compiler/loader::{loaded_package_binding_graph}
 import project/src/bytecode/codec::{EncodedFunction, serialize_encoded_functions}
 import project/src/compiler/module_cache::{ModuleCache, module_cache, cached_module_bodies, save_module_bodies, cached_module_code, save_module_code, cached_source_summaries, save_source_summaries}
 import project/src/compiler/compilation_cache::{CompilationCache, compilation_cache, cached_compilation, save_compilation, cache_trace, cached_standalone_inputs}
@@ -179,7 +182,8 @@ pure without_final_newline(text: Str): Str {
 
 run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str], cache_enabled: Bool): Nat {
   if command == "disasm" {
-    run_source_disassembly(path)
+    if typed_artifacts_enabled() { report_driver_error("typed source disassembly is not yet supported") }
+    else { run_source_disassembly(path) }
   } else {
     entry = path_support.resolve(path)
     stdlib = match std_environment.get("PANACKELTY_STDLIB_PATH") {
@@ -191,7 +195,7 @@ run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str
     match early {
       Some(artifact) => driver_use_artifact(command, entry, path, output, program_arguments, artifact),
       None() => {
-        source: LoadedProjectSources = if cache_enabled && std_environment.get("PANACKELTY_COMPILE_SUMMARY_CACHE") != Some("0") &&
+        source: LoadedProjectSources = if cache_enabled && !typed_artifacts_enabled() && std_environment.get("PANACKELTY_COMPILE_SUMMARY_CACHE") != Some("0") &&
             std_environment.get("PANACKELTY_COMPILE_CODE_CACHE") != Some("0") {
           load_project_sources_summarised(path, cached_source_summaries(entry, driver_project_root(entry), stdlib))
         } else { load_project_sources(path) }
@@ -199,6 +203,20 @@ run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str
       }
     }
   }
+}
+
+// Typed emission consumes complete checked modules. It must never reuse v9
+// lowered bodies or encoded functions from the finer-grained caches.
+driver_compile_typed_source(source: LoadedProjectSources): Result[Bytes, Str] {
+  mut diagnostics: [Diagnostic] = []
+  for diagnostic in source.loaded.diagnostics {
+    if !namespace_gate_diagnostic(diagnostic) { diagnostics = diagnostics.append(diagnostic) }
+  }
+  if diagnostics.len() > 0 { return Error(diagnostic_messages(diagnostics, source.loaded.sources)) }
+  context = source.context
+  graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
+    context.package_confined, context.package_root_identity, context.dependencies)
+  compile_checked_typed_modules(graph, source.loaded.modules, context.entry)
 }
 
 // Source discovery and confinement have already run. Only successful semantic
@@ -218,7 +236,15 @@ driver_run_cached_source(
   }
   compiled: Result[Bytes, Str] = match cached {
     Some(artifact) => Ok(artifact),
-    None() => {
+    None() => if typed_artifacts_enabled() {
+      match driver_compile_typed_source(source) {
+        Error(message) => Error(message),
+        Ok(artifact) => {
+          match cache { None() => {}, Some(selected) => { save_compilation(selected, source, artifact) } }
+          Ok(artifact)
+        }
+      }
+    } else {
       modules: Option[ModuleCache] = match cache {
         None() => None(), Some(selected) => module_cache(source, selected)
       }
@@ -761,7 +787,9 @@ pub pure source_map_arguments(values: [Str], locating: Bool): SourceMapArguments
 run_source_map_command(values: [Str], locating: Bool): Nat {
   args: SourceMapArguments = source_map_arguments(values, locating)
 
-  if !args.valid {
+  if typed_artifacts_enabled() {
+    report_driver_error("typed source maps are not yet supported; unset PANACKELTY_EXPERIMENTAL_TYPED for v9 source maps")
+  } else if !args.valid {
     report_driver_error("source-map usage: compile SOURCE.panack -o ARTIFACT.bc --source-map MAP | locate ARTIFACT.bc --source SOURCE.panack --source-map MAP (--function NAME --instruction PC | --source-file MODULE --source-at LINE COLUMN)")
   } else {
     entry: Str = path_support.resolve(args.source)

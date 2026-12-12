@@ -24,8 +24,20 @@ Its owner must poll and drain outcomes
 independently of worker completion. The
 [opt-in typed execution checkpoint](../roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint)
 extends this original byte-transport foundation with composite queue payloads.
-Application sink acknowledgement remains separate work. No component exposes a
+The [application completion fixture](../roadmap/records/worker-application-completion-acceptance.md)
+checks sink acknowledgement separately from handler completion, including a selected
+synchronous file backend. No component exposes a
 source task API or a completed crawler.
+
+The development compiler accepts PANACKELTY_EXPERIMENTAL_TYPED=1 for opt-in v10
+standalone and resolved application check/compile/run commands. The default remains
+v9. Whole-artifact and standalone input caches include the selected format in their
+keys; typed compilation does not reuse v9 body, encoded-function or source-summary
+caches. Package resolution and confinement remain owned by the existing launcher
+and loader. Library-only checks retain their existing semantic-check route.
+Source-map compilation, locate and source disassembly explicitly reject the typed
+mode until typed mapping/disassembly support is implemented. They never silently
+emit a v9 replacement. This is development support, not default-v10 promotion.
 
 Task owners maintain an exact count of READY roots, published only after successful
 admission and adjusted by the common status-transition helper. Descendants do not

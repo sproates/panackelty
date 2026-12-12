@@ -2,6 +2,16 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+The development compiler accepts PANACKELTY_EXPERIMENTAL_TYPED=1 for opt-in v10
+standalone and resolved application check/compile/run commands. The default remains
+v9. Whole-artifact and standalone input caches include the selected format in their
+keys; typed compilation does not reuse v9 body, encoded-function or source-summary
+caches. Package resolution and confinement remain owned by the existing launcher
+and loader. Library-only checks retain their existing semantic-check route.
+Source-map compilation, locate and source disassembly explicitly reject the typed
+mode until typed mapping/disassembly support is implemented. They never silently
+emit a v9 replacement. This is development support, not default-v10 promotion.
+
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload
 type for fallback checking. Direct calls validate callable types before using

@@ -1,5 +1,6 @@
 #ifndef PANACK_COMPILER_WATCHDOG_BUDGET_H
 #define PANACK_COMPILER_WATCHDOG_BUDGET_H
+#include "phases.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -24,7 +25,7 @@ static const char *const watchdog_phases[] = {
     "startup or between stages", "load_project", "prepare_loaded_project",
     "compile_program", "serialize_bytecode", "check_module_effects",
     "lex_file", "parse_module_complete", "check_module_signatures",
-    "check_module_guards", "check_module_bodies_explained"
+    "check_module_guards", "check_module_bodies_explained", "check_typed_module_bodies"
 };
 
 static bool watchdog_fail(WatchdogBudget *budget, const char *message)
@@ -61,11 +62,7 @@ static bool watchdog_check(WatchdogBudget *budget, double now)
 
 static const char *watchdog_plain(const char *name)
 {
-    if (!strncmp(name, "$module", 7)) {
-        const char *separator = strchr(name, '_');
-        if (separator) return separator + 1;
-    }
-    return name;
+    return compiler_phase_name(name);
 }
 
 static bool watchdog_event(WatchdogBudget *budget, bool entering, const char *name,

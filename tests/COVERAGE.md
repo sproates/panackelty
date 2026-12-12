@@ -1,5 +1,15 @@
 # Specification coverage
 
+The production typed-writer harness covers v9/v10 cache switching, cold/warm and
+edited builds, invalid input without publication, resolved local dependencies,
+exact source/saved output and explicit unsupported-map/disassembly errors through
+the panack launcher. These five focused groups pass with both v9- and v10-hosted candidate compilers.
+Whole-artifact reuse is supported; typed module-code caching and source maps are
+not claimed. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+for both fixed points, the refreshed v9 seed and full-suite validation (1158s).
+Indexed and typed compiler watchdog phases retain deadlines, with real-stall,
+recovery and phase-mapping mutation coverage.
+
 The [selected synchronous worker file backend](../docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
 adds ten source-free real-file scenarios to the eighteen controlled application
 cases. Normal and supported ASan/UBSan checks pass. Physical file contents,

@@ -18,7 +18,7 @@ This record does not allocate concurrency or the HTML/crawler programme to a rel
 
 ### Provisional programme estimate
 
-The 12 December status assessment estimates 82% engineering progress for the
+The 12 December status assessment estimates 85% engineering progress for the
 current native-owned cooperative concurrency scope, using the unchanged
 11 December weights. This is not accepted release completion or a time forecast.
 Keep them stable in later reports unless evidence changes the scope or estimate.
@@ -31,15 +31,18 @@ implementation are outside this denominator.
 | Typed v10 execution and composite transport | 30% | 90% | 27 points |
 | Application completion and real backend | 10% | 100% | 10 points |
 | Performance analysis and acceptance | 20% | 65% | 13 points |
-| Writer/seed transition and integration | 10% | 20% | 2 points |
-| Total | 100% | | 82 points |
+| Writer/seed transition and integration | 10% | 50% | 5 points |
+| Total | 100% | | 85 points |
 
 Foundation implementation earns most of the credit; final programme acceptance
 still depends on the gates below. The validated stored-parameter correction closes the
 recorded phantom/recursive eligibility gap. The validated file backend completes
 the selected application contract, moving that area from 60% to 100% and adding
 four weighted points. Performance disposition and final writer/integration gates
-remain open. Stronger backend guarantees remain separate, unselected scope.
+remain open. The validated production writer/cache/manifest routes, refreshed v9
+seed and production v10 fixed point move writer/seed integration from 20% to 50%,
+adding three weighted points. Typed maps/disassembly and final integration are
+still unfinished. Stronger backend guarantees remain separate, unselected scope.
 
 ### What the performance evidence establishes
 
@@ -56,6 +59,12 @@ speed-up.
 | What does the representative typed order pipeline cost? | The [fixed 20-cell series](../tests/VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026) retains four warmups and four measured rounds per mode. Native wall medians are 10.779ms serial, 18.637ms W1, 18.125ms W2 and 21.775ms W4, with exact results and ownership accounting. | Worker medians are 1.73×, 1.68× and 2.02× serial for this short batch. Overlapping ranges, background host load and included fixture-owner bookkeeping limit attribution. The separate [instrumented latency observation](../tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026) is complete. Copy attribution and overall performance acceptance remain open. |
 | Were the scheduler changes worth retaining? | Collection/settlement guards improve their fixed worker comparisons. The final READY-root change lowers one/two-handler medians by 3.35%/5.37%; every worker instruction pair is lower. | Serial and four-handler wall results remain mixed; four-handler RSS is higher in five of six pairs. Retention is not broader performance acceptance. |
 | Is another scheduler optimisation justified now? | The [final six profiles](../tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026) and all 96 batch checks pass. Independent review supports stopping. | Merged profile addresses prevent isolating a material removable preparation cost. No extra state counter or automatic optimisation trial is selected. |
+
+The [production-writer comparison](../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+measures this integration's incremental default-v9 cost on package-tool compilation:
+four paired wall medians are 4.205s before and 4.195s after, with overlapping ranges;
+median peak RSS rises 1.43%. This supports retaining the integration for that
+workload, without settling the separate runtime or v10 performance decisions.
 
 The broad comparison has three repetitions per scenario and reports descriptive
 ranges, not statistical confidence. Warm-cache 40/40/50ms observations are too
@@ -80,7 +89,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
-| Writer/seed and integration | An isolated uncached candidate now reaches a byte-identical v10 self-build fixed point; saved application and old-reader checks pass. Production integration remains pending. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
+| Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. | Implement typed source maps/disassembly, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
 ### Recommended continuation
 
@@ -113,9 +122,15 @@ The selected local-file sink now passes ten focused real-file schedules for
 process-observed write/close/readback and synchronous quiescence; canonical
 make check passes in 1173 seconds. This does not claim crash durability or asynchronous host
 cancellation. The [isolated transition proof](../tests/VALIDATION_PROFILE.md#gi789-isolated-writer-transition-proof-12-december-2026) now establishes an old-seed/new-writer chain with three identical
-v10 compiler artifacts, old-reader rejection and saved worker execution. Next
-integrate the production writer routes and their cache/manifest/source-map checks,
-then repeat affected comparisons and consolidate performance disposition before
+v10 compiler artifacts, old-reader rejection and saved worker execution. The production driver now has a development opt-in for standalone and manifest
+applications with format-separated whole-artifact caching. Five focused launcher
+groups and artifact preflight pass; v9 seed refresh, production v10 fixed point
+and canonical make check pass (1158 seconds). The seed refresh also exposed stale
+watchdog phase names; indexed and typed checking now retain bounded observation
+with deliberate-stall and mutation coverage. Typed
+source maps and source disassembly explicitly reject requests and remain pending.
+Next address those tooling routes and repeat
+affected comparisons before
 integration or default-v10 promotion.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.

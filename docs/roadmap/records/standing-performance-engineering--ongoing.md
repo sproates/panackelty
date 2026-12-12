@@ -23,8 +23,10 @@ roles and pre-promotion review triggers. The owner's 12 December clarification
 keeps performance open to revisiting. The [final-candidate reassessment](concurrency-final-performance-reassessment.md)
 now passes 63 compiler/runtime cells, 20 worker cells and four profiles. Longer
 builds retain 2.01–2.83% ordinary wall overhead and 9.14–12.27% RSS overhead;
-v10 adds 25.17–26.12% wall. The next bounded diagnostic counts repeated member
-contract resolution during typed construction. Ordinary memory and worker-copy
+v10 adds 25.17–26.12% wall. The [completed member-contract census and trial](member-contract-resolution-trial.md)
+reject scalar-member borrowing despite fewer instructions: wall/CPU results do
+not improve and ordinary RSS rises. The next bounded target is 8.05 million
+simple-array root-cache misses, with lifetime/budget proof before changing construction. Ordinary memory and worker-copy
 attribution remain open; neither owner acceptance nor default-v10 promotion is
 recorded. No product optimisation was made in this assessment.
 

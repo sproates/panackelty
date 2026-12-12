@@ -6,6 +6,16 @@
 
 # Validation profiling baseline
 
+## GI#789 member-contract census and rejected borrowing trial, 12 December 2026
+
+The [record](../docs/roadmap/records/member-contract-resolution-trial.md) retains
+two deterministic typed work censuses with ordinary-v9 controls, normal/sanitizer
+native module checks and a fixed 16-cell paired trial. Scalar-member borrowing
+reduces instructions but does not improve wall/CPU medians and increases ordinary
+RSS; it is rejected. The unchanged product remains 1b548ce1. A refined census
+identifies 8.05 million simple-array root-cache misses for a bounded follow-up.
+No retained product change or new canonical full-suite pass is claimed.
+
 ## GI#789 final-candidate performance reassessment, 12 December 2026
 
 The [assessment record](../docs/roadmap/records/concurrency-final-performance-reassessment.md)

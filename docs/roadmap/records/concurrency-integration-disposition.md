@@ -22,8 +22,11 @@ ordinary-runtime median wall overhead is 2.01–2.83% and RSS overhead 9.14–12
 v10 adds 25.17–26.12% wall over current v9. Worker/serial median ratios are
 1.69/1.71/1.87 for W1/W2/W4. Earlier figures below remain historical evidence.
 
-The recommendation is a bounded member-contract resolution/construction census
-before choosing an optimisation or recommending integration. No implementation
+The [member-contract census](member-contract-resolution-trial.md) is complete.
+Its scalar-borrowing trial is rejected: fewer instructions did not translate to
+a wall/CPU improvement, and ordinary RSS rose. The next bounded target is the
+8.05 million simple-array root-cache misses, with lifetime/budget proof before
+a construction-avoidance trial or integration recommendation. No implementation
 trial is selected without a measured avoidable-work mechanism and bounded memory
 lifetime. Ordinary memory and worker-copy attribution remain separate open items.
 Performance is unaccepted; the PR remains a draft with CI skipped. The original

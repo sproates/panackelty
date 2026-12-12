@@ -8,6 +8,13 @@ material typed-execution cost; retaining opt-in v10 is not acceptance of that co
 No product implementation, default writer, seed, release allocation or stable
 installation changed in this assessment.
 
+## Follow-up disposition
+
+The [member-contract census and borrowing trial](member-contract-resolution-trial.md)
+now follow this assessment. The scalar-member trial is rejected; the product
+remains unchanged. The next bounded target is counted simple-array construction.
+The original recommendation below records why the census was started.
+
 ## Findings
 
 For the same final v9 compiler and source, the current VM adds 2.01% uncached,

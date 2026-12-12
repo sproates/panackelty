@@ -65,6 +65,12 @@ reduced typed compiler instructions by about 4.15 billion, but default
 v9 compilation slowed in all eight final pairs. The trial was removed.
 The restored VM matches 746d5e58 byte for byte. Performance remains open.
 
+The [schema layout comparison](roadmap/records/schema-code-layout.md)
+found that moving code alone slowed v9 in five of six rounds but sped
+it up in three of four rounds with fixed paths. Neither shortcut alone
+showed a consistent timing benefit. All 86 compiler outputs matched.
+The VM remains unchanged and performance acceptance stays open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

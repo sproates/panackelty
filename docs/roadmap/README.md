@@ -9,6 +9,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [Final concurrency performance reassessment](records/concurrency-final-performance-reassessment.md)
 - [Member contract resolution census and borrowing trial](records/member-contract-resolution-trial.md)
 - [Empty-array member contract specialisation](records/empty-array-member-specialisation.md)
+- [Schema code layout and compiler performance](records/schema-code-layout.md)
 - [Type identity and live leaf lookup](records/type-identity-and-live-leaves.md)
 - [Native result names and function entry](records/native-results-and-function-entry.md)
 - [Where typed compiler execution adds instructions](records/typed-instruction-attribution.md)

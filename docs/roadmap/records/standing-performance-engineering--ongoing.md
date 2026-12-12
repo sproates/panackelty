@@ -64,6 +64,12 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [schema layout comparison](schema-code-layout.md)
+found that moving code alone slowed v9 in five of six rounds but sped
+it up in three of four rounds with fixed paths. Neither shortcut alone
+showed a consistent timing benefit. All 86 compiler outputs matched.
+The VM remains unchanged and performance acceptance stays open.
+
 The [identity and live type lookup trial](type-identity-and-live-leaves.md)
 reduced typed compiler instructions by about 4.15 billion, but default
 v9 compilation slowed in all eight final pairs. The trial was removed.

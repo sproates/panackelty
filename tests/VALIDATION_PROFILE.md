@@ -6,6 +6,14 @@
 
 # Validation profiling baseline
 
+## GI#789 schema layout comparison, 13 December 2026
+
+The [schema layout comparison](../docs/roadmap/records/schema-code-layout.md)
+found that moving code alone slowed v9 in five of six rounds but sped
+it up in three of four rounds with fixed paths. Neither shortcut alone
+showed a consistent timing benefit. All 86 compiler outputs matched.
+The VM remains unchanged and performance acceptance stays open.
+
 ## GI#789 identity and live type lookup, 13 December 2026
 
 The trial passed native sanitizers and full make check in 1,116 seconds

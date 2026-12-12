@@ -18,9 +18,9 @@ This record does not allocate concurrency or the HTML/crawler programme to a rel
 
 ### Provisional programme estimate
 
-The 11 December status assessment estimates 78% engineering progress for the
-current native-owned cooperative concurrency scope. These coarse weights are a
-new provisional baseline, not accepted release completion or a time forecast.
+The 12 December status assessment estimates 82% engineering progress for the
+current native-owned cooperative concurrency scope, using the unchanged
+11 December weights. This is not accepted release completion or a time forecast.
 Keep them stable in later reports unless evidence changes the scope or estimate.
 Public source-level worker construction, multicore execution and the HTML/crawler
 implementation are outside this denominator.
@@ -29,16 +29,17 @@ implementation are outside this denominator.
 | --- | --- | --- | --- |
 | Scheduler, queues, cancellation and ownership | 30% | 100% | 30 points |
 | Typed v10 execution and composite transport | 30% | 90% | 27 points |
-| Application completion and real backend | 10% | 60% | 6 points |
+| Application completion and real backend | 10% | 100% | 10 points |
 | Performance analysis and acceptance | 20% | 65% | 13 points |
 | Writer/seed transition and integration | 10% | 20% | 2 points |
-| Total | 100% | | 78 points |
+| Total | 100% | | 82 points |
 
 Foundation implementation earns most of the credit; final programme acceptance
 still depends on the gates below. The validated stored-parameter correction closes the
-recorded phantom/recursive eligibility gap. The coarse
-78% baseline is retained pending the next programme assessment; real-backend,
-performance disposition and final writer/integration gates remain open.
+recorded phantom/recursive eligibility gap. The validated file backend completes
+the selected application contract, moving that area from 60% to 100% and adding
+four weighted points. Performance disposition and final writer/integration gates
+remain open. Stronger backend guarantees remain separate, unselected scope.
 
 ### What the performance evidence establishes
 
@@ -75,9 +76,9 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | --- | --- | --- |
 | Existing runtime correctness | The new supported State-poll regression checks same-time readiness, completion and cancellation. Normal/sanitizer suites, mutation sensitivity and canonical make check (1153.8s) pass; see its [validation record](../tests/VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026). | Real task networking is unavailable through the current owner API, not an omitted supported integration test. Any future network grant requires its own contract and acceptance. Future changes retain applicable focused and canonical validation. |
 | Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Keep subsequent composed acceptance within this existing boundary unless a separate scope decision changes it. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
-| Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | The stored-parameter analysis now resolves the resource-phantom discrepancy and bounded recursive-generic cases. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds. Backend and programme acceptance remain open. |
-| Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) composes typed Response/Output/Ack transport with sink acknowledgement, finalisation, independent control progress, a shared deadline and explicit fake-host quiescence. Eighteen schedules check success, pressure and failure. Independent review, normal/sanitizer checks, mutation sensitivity and canonical make check (1170.5s) pass. | Establish real sink durability/publication and host cancellation/quiescence against a selected backend. Controlled gates do not prove those production guarantees. |
-| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; real-backend acceptance remains open. |
+| Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | The stored-parameter analysis now resolves the resource-phantom discrepancy and bounded recursive-generic cases. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds. The selected backend is recorded below; programme acceptance remains open. |
+| Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
+| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
 | Writer/seed and integration | v10 execution is opt-in; the development branch is not a released feature. | Complete the planned old-seed/new-writer/v10 fixed-point transition in development, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
 
@@ -108,8 +109,11 @@ separate ordinary-runtime or opt-in v10 compiler regressions. The instrumented
 per-record latency task is complete, with worker p95 medians of 0.231–0.247 ms.
 The resource-phantom correction now passes focused normal/sanitizer checks and
 adds bounded recursive-generic coverage; canonical make check passes in 1228 seconds.
-A local-file sink is the next proposed backend
-contract, with process-observed write/close/readback rather than crash durability.
+The selected local-file sink now passes ten focused real-file schedules for
+process-observed write/close/readback and synchronous quiescence; canonical
+make check passes in 1173 seconds. This does not claim crash durability or asynchronous host
+cancellation. Next prepare the final writer/seed checks and consolidate the
+remaining performance disposition before integration or default-v10 promotion.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
 

@@ -2,8 +2,10 @@
 
 Development checkpoint, 11 December 2026, supporting
 [GI#789](https://github.com/sproates/panackelty/issues/789). This bounded fixture
-checks application completion using the existing native-owned service. It does
-not establish production-backend or performance acceptance.
+checks application completion using the existing native-owned service. The
+12 December extension adds the selected synchronous file-backend acceptance
+below; broader durability, asynchronous host cancellation and performance
+acceptance are not established.
 
 The fixture is implemented on the coordinated development branch. Registered
 normal and supported ASan/UBSan VM checks pass, as does canonical make check
@@ -11,7 +13,9 @@ normal and supported ASan/UBSan VM checks pass, as does canonical make check
 fixed snapshot limits before exercising the protocol cases. See the
 [validation record](../../../tests/VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026).
 
-It extends the existing native-owner/source-handler tests without a public worker constructor, source networking authority, multicore execution or new language syntax. Queue commitment, sink acknowledgement and controlled finalisation have separate oracles. Real sink durability and host quiescence remain open acceptance gates.
+It extends the existing native-owner/source-handler tests without a public worker constructor, source networking authority, multicore execution or new language syntax. Queue commitment, sink acknowledgement and controlled finalisation have separate oracles. The selected file adapter now checks process-observed commitment and synchronous
+quiescence. Crash durability and asynchronous host cancellation need separate
+backend contracts; they are not implied by this bounded acceptance.
 
 ## Concrete typed case
 
@@ -275,3 +279,41 @@ is not exposed and must not be asserted through an invented accessor.
 - Snapshot preflight checks every frozen record against the declared ceilings and
   releases its charge back to zero. Failure subcases retain exact transport
   dispositions and distinguish controlled sink results from application success.
+
+## Selected synchronous file-backend contract, 12 December 2026
+
+The next acceptance batch uses an isolated native-owner file sink with the same
+saved-v10 handler and two-item protocol. The adapter creates a fresh private
+fixture directory, exclusively creates each fixed item path, checks write and
+close, then reopens it and checks exact bytes and EOF before reporting commitment.
+A separate exclusively created completion file records successful finalisation
+only after both positive acknowledgements have been observed. Existing files
+are never truncated. Adapter cleanup removes only paths it successfully created;
+conflict sentinels belong to the fixture and must survive adapter cleanup.
+
+This is process-observed completion, not fsync durability, atomic batch publication
+or crash recovery. Calls are synchronous: the adapter admits no further work after
+cancellation or expiry, but reconciles an already completed write without replay.
+Its quiescence barrier requires all calls returned and every opened stream closed;
+there are no callbacks or background workers. This establishes that selected
+backend's quiescence, not asynchronous host cancellation in general.
+
+The batch covers successful finalisation, Ack delivery pressure without duplicate
+writes, item-path and completion-path conflicts, cancellation before write,
+after write and after Ack delivery, completion observed after a shared deadline,
+lost confirmation and corrupt readback. Deadline advancement, lost confirmation
+and corruption are deterministic test injections, labelled separately from real
+filesystem conflict behaviour. Actual unexpected stream-close failures fail the
+fixture rather than claiming quiescence. Disk effects and stream counts are
+checked independently of the owner ledger and remain inspectable after service
+teardown, before fixture cleanup. This bounded contract has been self-reviewed
+against the existing lease, acknowledgement and teardown ordering before coding.
+
+The ten file scenarios are implemented in worker_application_file.h and run with
+the existing eighteen controlled scenarios through the registered source-free
+runner. Normal and supported ASan/UBSan checks pass. Isolated mutations that
+replace exclusive creation with truncation, or ignore a readback mismatch, are
+rejected by independent write-count and disposition assertions. Item conflict
+also travels through a negative Ack into the saved handler's Error result,
+retaining the existing snapshot-lifetime check. Canonical make check passes in 1173 seconds.
+No runtime, compiler, bytecode or public source API changes are required.

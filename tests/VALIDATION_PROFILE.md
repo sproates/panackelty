@@ -6,6 +6,40 @@
 
 # Validation profiling baseline
 
+## GI#789 synchronous file-backend acceptance, 12 December 2026
+
+The registered application fixture now runs eighteen controlled schedules and
+ten real-file schedules against the same saved-v10 source handler, with source
+removed and fallback roots absent. No runtime or compiler implementation changes.
+The native owner performs exclusive file creation, checked write/close and exact
+readback before acknowledging each item. A separate completion file is written
+only after both positive Acks are observed. Actual files are inspected after
+service/group teardown; adapter cleanup preserves fixture-owned conflict files.
+
+Cases cover success, Ack-pressure delivery retry without replay, destination and
+completion conflicts, cancellation before write, after write and after Ack
+delivery, late completion, lost confirmation and corrupt readback. The last
+three are labelled deterministic clock/observation/corruption injections.
+Quiescence requires all calls returned and all adapter streams closed. The
+independent post-teardown oracle does not reopen adapter-owned streams.
+This is synchronous process-observed completion, not fsync durability, atomic
+batch publication, crash recovery or asynchronous host cancellation.
+
+Focused normal and supported ASan/UBSan checks pass. Two isolated variants fail
+as expected: truncating creation violates the physical write-count assertion,
+and bypassed readback violates the sink-disposition assertion. The first
+mutation-result checker expected a later assertion; the preserved earlier
+physical-write failure was verified instead. No product/test change was needed
+for that checker correction. Logs are retained under /tmp/panack-file-backend-*
+and /tmp/panack-file-controls. Canonical make check passes in 1173 seconds.
+
+
+The canonical run completes unit, bootstrap, functional, release-smoke and
+quick-start phases. Runtime/compiler sources, default writer, bytecode format
+and seed are unchanged. Test/build source hashes remain fixed across focused,
+sanitizer and canonical validation. Final documentation checks pass. There is
+no website impact: this is unreleased internal acceptance, not a public API change.
+
 ## GI#789 stored-parameter eligibility correction, 12 December 2026
 
 The runtime now derives nominal snapshot eligibility from parameters that reach

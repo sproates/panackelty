@@ -1067,6 +1067,25 @@ static void application_deadline_gates(ApplicationProgram *app)
     }
 }
 
+static void application_negative_ack(ApplicationOwner *owner, ApplicationProgram *app)
+{
+    application_control_complete(owner);
+    application_tick(owner, 3);
+    Value *ack = application_ack_value(app, 7, 1, "a\n", false);
+    VMSnapshotBudget *budget = vm_snapshot_budget_create(4096, 64, 512);
+    Value *copy = NULL;
+    assert(budget && vm_snapshot_create(budget, app->payloads[ACK_QUEUE], ack,
+                        &copy) == SNAPSHOT_OK);
+    owner->retained_result_charge = vm_snapshot_budget_used(budget);
+    assert(owner->retained_result_charge > 0);
+    release(copy);
+    assert(!vm_snapshot_budget_used(budget));
+    vm_snapshot_budget_release(budget);
+    assert(application_ack_offer(owner, ack));
+    release(ack);
+    application_handler_error(owner, "sink rejected");
+}
+
 static void application_failure(ApplicationProgram *app, unsigned mode)
 {
     ApplicationOwner owner;
@@ -1109,21 +1128,7 @@ static void application_failure(ApplicationProgram *app, unsigned mode)
                     assert(!application_ack_offer(&owner, owner.acks[0]));
                     assert(owner.sink_writes[0] == 1 && owner.items[0].sink == SINK_UNKNOWN);
                 } else {
-                    application_control_complete(&owner);
-                    application_tick(&owner, 3);
-                    Value *ack = application_ack_value(app, 7, 1, "a\n", false);
-                    VMSnapshotBudget *budget = vm_snapshot_budget_create(4096, 64, 512);
-                    Value *copy = NULL;
-                    assert(budget && vm_snapshot_create(budget, app->payloads[ACK_QUEUE], ack,
-                                                        &copy) == SNAPSHOT_OK);
-                    owner.retained_result_charge = vm_snapshot_budget_used(budget);
-                    assert(owner.retained_result_charge > 0);
-                    release(copy);
-                    assert(!vm_snapshot_budget_used(budget));
-                    vm_snapshot_budget_release(budget);
-                    assert(application_ack_offer(&owner, ack));
-                    release(ack);
-                    application_handler_error(&owner, "sink rejected");
+                    application_negative_ack(&owner, app);
                     assert(!owner.sink_writes[0]);
                 }
             }
@@ -1162,6 +1167,8 @@ static void application_failure(ApplicationProgram *app, unsigned mode)
     }
 }
 
+#include "worker_application_file.h"
+
 void worker_application_contracts(const char *path)
 {
     ApplicationProgram app = {0};
@@ -1179,6 +1186,7 @@ void worker_application_contracts(const char *path)
     for (unsigned mode = 0; mode < 6; mode++) {
         application_failure(&app, mode);
     }
+    application_file_contracts(&app);
     vm_schema_call_release(app.contract);
     free_program(&app.program);
     puts("typed worker application completion: ok");

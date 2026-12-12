@@ -12,7 +12,8 @@ The [11 December application-completion fixture](worker-application-completion-a
 adds composed saved-v10 Response/Output/Ack coverage under fixed data and control
 capacities. It distinguishes sink commitment, acknowledgement observation,
 finalisation and explicit fake-host quiescence, including an escaped negative-Ack
-error snapshot. Real backend guarantees and representative performance remain
+error snapshot. The selected synchronous file-backend extension is recorded in the application
+completion contract. Broader backend guarantees and performance acceptance remain
 open; the [current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
 owns the programme's remaining gates.
 

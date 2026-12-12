@@ -17,8 +17,11 @@ The [application-completion fixture](worker-application-completion-acceptance.md
 now composes saved-v10 typed Response/Output/Ack transport with controlled sink
 commitment, finalisation and shutdown. Eighteen schedules check pressure,
 cancellation, identity, shared deadlines and ownership. This adds bounded
-correctness evidence; real backend guarantees, representative composite
-performance and default-v10 promotion remain open.
+correctness evidence. The selected synchronous file-backend extension now adds
+ten real-file schedules with normal/sanitizer checks and mutation sensitivity;
+canonical make check passes in 1173 seconds. Broader durability and asynchronous host
+cancellation remain separate backend contracts. Performance disposition and
+default-v10 promotion remain open.
 
 The opt-in v10 writer now compiles both the existing byte worker adapter and the
 experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the

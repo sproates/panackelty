@@ -47,7 +47,7 @@ try {
     PANACKELTY_STDLIB_PATH: path.join(directory, 'absent-stdlib')};
   run(vm, ['check', artifact], execution, savedEnv);
   assert.equal(run(modules, ['worker-application', artifact], execution, savedEnv),
-    'typed worker application completion: ok\n');
+    'typed worker file backend: 10 cases passed\ntyped worker application completion: ok\n');
   assert.deepEqual(fs.readFileSync(artifact), wire, 'saved artifact changed during execution');
   console.log('typed worker application completion: saved v10 source-free contracts passed');
 } finally {

@@ -216,12 +216,12 @@ observation task; sink latency and isolated copying cost remain unmeasured.
 The engineering recommendation is to retain the cooperative implementation
 without another optimisation search, while ordinary-runtime and opt-in v10
 compiler performance acceptance stay separate. The type-eligibility correction below the original probe closes that discrepancy;
-real-backend acceptance is next.
+the selected real-file backend below adds the next acceptance evidence.
 
 ## Separate real-backend step
 
-A small local-file sink is the next candidate backend, separate from throughput
-measurement. Reuse the two-item application fixture, write unique files with
+The [selected local-file sink](worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
+now implements ten real-file schedules, separate from throughput measurement. Reuse the two-item application fixture, write unique files with
 exclusive creation, check write/close and exact readback, then acknowledge.
 Test destination and finalisation conflicts without truncating sentinels,
 cancellation before write and after commit but before Ack observation, and a
@@ -233,5 +233,10 @@ atomic publication or crash recovery. Synchronous calls may overrun the work
 deadline; stop new effects afterward and reconcile completed work. Quiescence
 means all calls returned, descriptors closed and no callback/thread remains.
 It does not establish asynchronous host cancellation. Deterministic injected
-failures must remain labelled as such. Select and review this adapter contract
-before implementation; do not mix disk I/O into the first composite comparison.
+failures must remain labelled as such. The adapter contract was selected and self-reviewed before implementation.
+Normal and supported sanitizer runs pass, including source-free queue/handler
+execution, physical file inspection after teardown and preservation of conflict
+sentinels. Two isolated mutations confirm exclusive creation and readback checks
+are effective. Canonical make check passes in 1173 seconds. This completes the selected
+synchronous backend evidence; no asynchronous backend or
+stronger durability contract is silently added to the current delivery scope.

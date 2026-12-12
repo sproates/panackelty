@@ -1,5 +1,14 @@
 # Specification coverage
 
+The [selected synchronous worker file backend](../docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
+adds ten source-free real-file scenarios to the eighteen controlled application
+cases. Normal and supported ASan/UBSan checks pass. Physical file contents,
+exclusive creation, negative Ack, finalisation, cancellation boundaries and
+stream closure are checked independently of the owner ledger. Truncation and
+readback-bypass mutations are rejected. Canonical make check passes in 1173 seconds.
+This establishes the selected synchronous contract, not fsync durability, atomic
+batch publication, crash recovery or asynchronous host cancellation.
+
 The [fixed typed workload comparison](VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
 retains twenty successful fresh-process cells with exact oracle outputs and
 worker accounting. All four measurement branches also pass untimed normal and

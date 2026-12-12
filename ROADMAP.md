@@ -432,8 +432,13 @@ The engineering recommendation is to retain the cooperative implementation witho
 now passes all twenty cells, with worker p95 medians of 0.231–0.247 ms. Copy-cost
 attribution remains unresolved; this does not accept the separate ordinary-runtime
 or opt-in v10 compiler regressions.
-Real sink/backend acceptance and
-representative composite performance remain open. Public owner construction and
+The [selected synchronous file backend](docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
+adds ten real-file schedules alongside eighteen controlled cases. Normal and
+sanitizer checks pass, including conflict preservation, cancellation boundaries,
+readback, finalisation and independently checked stream closure. Two isolated
+mutations are rejected; canonical make check passes in 1173 seconds. Broader durability and
+asynchronous cancellation need separate backend contracts. Overall performance
+disposition and final writer/seed/integration acceptance remain open. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 

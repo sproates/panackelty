@@ -36,6 +36,11 @@ wall median was 13.39% above v9 in this series. V9 wall medians changed
 +0.40% initially and -0.22% in a separate recheck. Most v9 pairs slowed.
 Ordinary performance and acceptance remain open.
 
+The [new profile](roadmap/records/type-checking-after-enum-reuse.md) found that populated scalar sets
+and maps with scalar keys and nominal values account for 46.64% of structural
+value visits. This is a count, not a time share. The two experimental
+handle shortcuts remain outside the product.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

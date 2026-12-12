@@ -6,6 +6,14 @@
 
 # Validation profiling baseline
 
+## GI#789 structural checking, 12 December 2026
+
+The [follow-up profile](../docs/roadmap/records/type-checking-after-enum-reuse.md) covers four native
+sampling windows, six counting runs and 18 timed compiler runs. All 28
+outputs matched. Both isolated handle shortcuts passed native modules.
+Neither showed sufficient benefit for inclusion. The validated product
+executable remains unchanged.
+
 ## GI#789 nominal enum handles, 12 December 2026
 
 The [comparison](../docs/roadmap/records/nominal-enum-handles.md) covers six counting

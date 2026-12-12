@@ -13,6 +13,22 @@ and development integration with those costs is not the presumed outcome.
 A fresh comparison of the final candidate comes before a merge recommendation.
 Further optimisation remains a possible outcome of that assessment.
 
+## Final-candidate reassessment, 12 December 2026
+
+The [completed assessment](concurrency-final-performance-reassessment.md) retains
+63 passing compiler/runtime cells, 20 passing worker cells, normal/sanitizer
+worker correctness and four valid diagnostic profiles. Across longer builds,
+ordinary-runtime median wall overhead is 2.01–2.83% and RSS overhead 9.14–12.27%;
+v10 adds 25.17–26.12% wall over current v9. Worker/serial median ratios are
+1.69/1.71/1.87 for W1/W2/W4. Earlier figures below remain historical evidence.
+
+The recommendation is a bounded member-contract resolution/construction census
+before choosing an optimisation or recommending integration. No implementation
+trial is selected without a measured avoidable-work mechanism and bounded memory
+lifetime. Ordinary memory and worker-copy attribution remain separate open items.
+Performance is unaccepted; the PR remains a draft with CI skipped. The original
+five-step protocol below is retained; its measurement stages are now complete.
+
 ## Proposed outcome
 
 Integrate the validated feature branch into `next` as a development checkpoint,
@@ -57,7 +73,8 @@ to the runtime.
 1. Pin the final compiler, current VM and retained pre-concurrency VM by exact
    hashes. Verify source and artifact equality for each matched comparison and
    confirm that the retained harness still runs the intended scenarios.
-2. Repeat ordinary-v9 and opt-in-v10 compilation on the same host and inputs:
+2. Execute matching v9- and v10-encoded compilers on the same host and inputs,
+   emitting identical v9 artifacts to isolate execution encoding:
    uncached, empty-cache, warm-cache and edited builds. Include the retained saved
    execution workloads. Keep startup, compilation and execution results separate.
 3. Repeat serial/W1/W2/W4 on fixed total composite work, with the same ownership
@@ -96,8 +113,9 @@ line in the accumulated branch.
 
 1. Prepare a draft PR into `next` with this proposal and the retained evidence.
    Preserve the existing no-CI development policy while the decision is pending.
-2. Complete the bounded reassessment, present a recommendation, and obtain the
-   owner's decision on development integration and integration checks.
+2. Follow the completed reassessment with the bounded typed-construction
+   investigation, present its recommendation, and obtain the owner's decision
+   on development integration and integration checks.
 3. Run the existing `next`-target hosted checks for the exact integration head.
    Their bounded Linux smoke and shared gates are not the full release matrix.
    Address failures and revalidate changed behaviour before proceeding.

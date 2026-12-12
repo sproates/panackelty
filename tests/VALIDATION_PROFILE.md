@@ -6,6 +6,18 @@
 
 # Validation profiling baseline
 
+## GI#789 final-candidate performance reassessment, 12 December 2026
+
+The [assessment record](../docs/roadmap/records/concurrency-final-performance-reassessment.md)
+retains 63 passing compiler/runtime cells, 20 passing worker cells, normal and
+sanitizer worker correctness, four valid interior profiles, exact input/output
+pins, complete ranges and preserved preparation failures. Product revision
+1b548ce1 is unchanged. This informational checkpoint confirms unresolved costs
+and selects a bounded construction-resolution diagnostic; it does not accept
+performance, promote v10, trigger CI or recommend merging. Earlier assessments
+below retain their original inputs and must not be compared as like-for-like
+before/after optimisation results.
+
 ## GI#789 typed source-map replay, 12 December 2026
 
 Opt-in v10 map compilation and locate now share the existing bounded local replay

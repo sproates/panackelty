@@ -20,9 +20,13 @@ establishment tranche below has its own stable denominator.
 The [12 December development integration proposal](concurrency-integration-disposition.md)
 keeps the ordinary-runtime and typed costs below open, with explicit responsible
 roles and pre-promotion review triggers. The owner's 12 December clarification
-keeps performance open to revisiting. A bounded final-candidate reassessment now
-precedes any recommendation to carry the costs on `next`; neither owner
-acceptance nor default-v10 promotion is recorded.
+keeps performance open to revisiting. The [final-candidate reassessment](concurrency-final-performance-reassessment.md)
+now passes 63 compiler/runtime cells, 20 worker cells and four profiles. Longer
+builds retain 2.01–2.83% ordinary wall overhead and 9.14–12.27% RSS overhead;
+v10 adds 25.17–26.12% wall. The next bounded diagnostic counts repeated member
+contract resolution during typed construction. Ordinary memory and worker-copy
+attribution remain open; neither owner acceptance nor default-v10 promotion is
+recorded. No product optimisation was made in this assessment.
 
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).

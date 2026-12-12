@@ -1,13 +1,17 @@
 # Next release status
 
-## Current concurrency decision record, 11 December 2026
+## Current concurrency decision record, 12 December 2026
 
 This is the current summary for GI#789's supporting concurrency work on
 feature/typed-worker-transport. It retains the scheduler optimisations from
 1faecf6a and adds the 12 December stored-parameter eligibility correction.
 The earlier optimisation search paused. On 12 December the owner clarified that
-performance is not settled and remains open to revisiting. A bounded reassessment
-of the final candidate is next before recommending integration. The retained runtime passed local correctness validation, but performance
+performance is not settled and remains open to revisiting. The [final-candidate reassessment](roadmap/records/concurrency-final-performance-reassessment.md)
+now passes all 63 compiler/runtime cells, 20 worker cells and four diagnostic
+profiles. It confirms unresolved typed-execution and ordinary-memory costs.
+The next bounded investigation is repeated member-contract resolution during
+typed construction; integration is not yet recommended. The retained runtime
+passed local correctness validation, but performance
 acceptance, integration of the current branch and default-v10 promotion remain
 open. The owner's earlier rejection of the measured overhead has not been
 superseded by an acceptance decision.
@@ -62,10 +66,10 @@ speed-up.
 | Question | Retained evidence | Remaining limitation |
 | --- | --- | --- |
 | Did remediation improve the initially slow typed compiler? | Schema-resolution sharing, compact value headers, call/handle reuse, verified dispatch and compiler indexing are retained; the checkpoints below link their checks and comparisons. | Earlier complete-system timings include compiler improvements. They do not establish that the new runtime itself has no overhead. |
-| What does the new runtime cost ordinary programs? | The [63-cell assessment](../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026) runs the same indexed v9 compiler on historical and current runtimes. Uncached medians are 13.29s and 13.83s; peak RSS is 462.891 and 527.156 MiB. | The 4.06% time and 13.88% RSS increases remain unresolved. Empty-cache and edited builds also rise in all three matched rounds. Later scheduler changes were not a fresh broad compiler measurement. |
-| What does typed v10 add? | In that assessment, uncached compilation takes 17.04s and 506.797 MiB, versus current-v9 13.83s and 527.156 MiB. | This is 23.21% more time, with lower peak RSS in this case. Empty-cache and edited builds add roughly 27% and 23%; typed tree and array execution also remain slower. Default promotion is held. |
+| What does the new runtime cost ordinary programs? | The [final 63-cell assessment](roadmap/records/concurrency-final-performance-reassessment.md) runs the same final v9 compiler/source on historical and current runtimes. Uncached medians are 14.41s and 14.70s; peak RSS is 519.844 and 583.609 MiB. | Across longer builds, ordinary median wall overhead is 2.01–2.83% and RSS overhead 9.14–12.27%. Empty-cache wall ranges overlap. Memory and performance acceptance remain unresolved. |
+| What does typed v10 add? | The final assessment executes the compiler in v10 versus v9 while emitting identical v9 outputs. Uncached medians are 18.40s and 557.844 MiB versus current-v9 14.70s and 583.609 MiB. | Longer builds add 25.17–26.12% wall and 22.12–22.69% instructions, with lower compiler peak RSS. Typed saved tree/array execution adds about 25% wall. Default promotion is held; repeated contract resolution is the next bounded diagnostic. |
 | What does the cooperative byte pipeline cost? | The latest [48-cell READY-root series](../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026) records candidate native medians of 0.503s serial, 0.920s with one handler, 1.217s with two and 1.366s with four, for the same total work. | Queues and scheduling provide isolation and lifecycle behaviour absent from direct serial execution. This fixture shows their cost, not CPU scaling; all handlers share one native owner thread. Per-record latency remains unmeasured; the separate typed-order comparison below supplies composite-workload timings. |
-| What does the representative typed order pipeline cost? | The [fixed 20-cell series](../tests/VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026) retains four warmups and four measured rounds per mode. Native wall medians are 10.779ms serial, 18.637ms W1, 18.125ms W2 and 21.775ms W4, with exact results and ownership accounting. | Worker medians are 1.73×, 1.68× and 2.02× serial for this short batch. Overlapping ranges, background host load and included fixture-owner bookkeeping limit attribution. The separate [instrumented latency observation](../tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026) is complete. Copy attribution and overall performance acceptance remain open. |
+| What does the representative typed order pipeline cost? | The [final fixed 20-cell series](roadmap/records/concurrency-final-performance-reassessment.md#worker-results-and-correctness) retains four warmups and four measured rounds per mode. Native wall medians are 10.825ms serial, 18.250ms W1, 18.511ms W2 and 20.193ms W4, with exact results and ownership accounting. | Worker medians are 1.69×, 1.71× and 1.87× serial for this short batch. Background load and included fixture-owner bookkeeping limit attribution. The separate [instrumented latency observation](../tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026) remains retained. Copy attribution and overall acceptance remain open. |
 | Were the scheduler changes worth retaining? | Collection/settlement guards improve their fixed worker comparisons. The final READY-root change lowers one/two-handler medians by 3.35%/5.37%; every worker instruction pair is lower. | Serial and four-handler wall results remain mixed; four-handler RSS is higher in five of six pairs. Retention is not broader performance acceptance. |
 | Is another scheduler optimisation justified now? | The [final six profiles](../tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026) and all 96 batch checks pass. Independent review supports stopping. | Merged profile addresses prevent isolating a material removable preparation cost. No extra state counter or automatic optimisation trial is selected. |
 
@@ -75,8 +79,14 @@ four paired wall medians are 4.205s before and 4.195s after, with overlapping ra
 median peak RSS rises 1.43%. This supports retaining the integration for that
 workload, without settling the separate runtime or v10 performance decisions.
 
+The [final assessment record](roadmap/records/concurrency-final-performance-reassessment.md)
+retains full ranges, CPU/instructions, preparation failures, hashes and next actions.
+These are matched comparisons within the new series, not evidence of improvement
+over different earlier inputs. The estimate remains 87%; measurements do not
+constitute performance acceptance.
+
 The broad comparison has three repetitions per scenario and reports descriptive
-ranges, not statistical confidence. Warm-cache 40/40/50ms observations are too
+ranges, not statistical confidence. Final warm-cache 40/40/40ms observations are too
 close to timer resolution for a precise percentage claim. RSS is process high-water
 memory, not retained live allocation. The separate typed-order series has four
 measured repetitions per mode and does not alter those earlier comparisons.
@@ -97,7 +107,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | The stored-parameter analysis now resolves the resource-phantom discrepancy and bounded recursive-generic cases. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds. The selected backend is recorded below; programme acceptance remains open. |
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
-| Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Reassess the final candidate before a merge recommendation; further optimisation remains open, with no invented passing threshold. |
+| Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. The final-candidate reassessment is complete. Investigate counted member-contract resolution/construction work before a merge recommendation; further optimisation remains open, with no invented passing threshold. |
 | Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. Native typed disassembly passes focused normal/sanitizer checks and canonical make check (1207s). Typed source-map replay now passes both compiler fixed points, v9/v10 launcher checks and canonical make check (1157s); focused unmapped timing ranges overlap. | Perform applicable hosted integration validation and present retained performance evidence for owner disposition. Default promotion still requires explicit performance acceptance. |
 
 ### Recommended continuation
@@ -123,8 +133,11 @@ CPU and process-RSS series now completes all twenty cells with exact results.
 Its 1.68–2.02× worker/serial median wall ratios include cooperative ownership and
 coordination on one thread. The earlier recommendation to retain this
 implementation without another optimisation search was not owner acceptance.
-The owner is prepared to revisit performance; reassessment must cover the
-worker costs and the separate ordinary-runtime and v10 compiler regressions. The instrumented
+The owner is prepared to revisit performance. The final-candidate reassessment
+covers worker costs and the separate ordinary-runtime and v10 compiler costs;
+all remain unaccepted. The next bounded diagnostic targets member-contract
+resolution and handle reuse during typed construction, without repeating the
+previously rejected scalar-check trial. The instrumented
 per-record latency task is complete, with worker p95 medians of 0.231–0.247 ms.
 The resource-phantom correction now passes focused normal/sanitizer checks and
 adds bounded recursive-generic coverage; canonical make check passes in 1228 seconds.

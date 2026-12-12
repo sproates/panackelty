@@ -15,7 +15,10 @@ Both use the existing seed and native VM implementation. The fixture's outer
 
 The native supervisor gives each module's lexing, parsing, signature checking,
 guard checking and body checking a separate 90-second allowance. Function
-observations never renew a module deadline. Loading/preparation, effect
+observations never renew a module deadline. Anonymous interpolation lexing is
+charged to its enclosing module parser without a fresh allowance. Its entry and
+return events must balance; missing module identity outside that context still
+fails. Loading/preparation, effect
 checking, code generation and serialisation also have bounded work units.
 Parent clocks pause for explicitly bounded children and resume their remaining
 allowance afterwards. Startup and time outside reported stages remain bounded.
@@ -60,7 +63,11 @@ when required. It also cleans up the group when interrupted.
 `make compiler-watchdog-check` runs deterministic budget tests and actual
 subprocess tests: healthy cumulative work, function heartbeats that cannot
 renew a module budget, silent children ignoring TERM, missing/partial progress,
-launch failure, five real compiler phase/function stalls, and healthy recovery.
+launch failure, real compiler phase/function stalls, and healthy recovery.
+Indexed guard, effect and body checking retain the same semantic deadlines as
+the original entry points. A shared phase-name adapter keeps observer injection
+and supervisor accounting consistent. Typed body checking has its own module
+phase; deliberate stalls cover both ordinary and opt-in typed compilation.
 Injected stalls use a two-second allowance; they do not slow the suite by
 waiting for the normal deadline. These contracts run in `unit-runtime-native`.
 Full compiler-source success remains covered by the existing fixture.

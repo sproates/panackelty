@@ -102,9 +102,9 @@ function emit(type) {
     }
     decoder = 'tag = read_count(reader)\n  ' + decoders.join(' ') +
       ` else { CacheRead(failed(tag.reader), ${fallback(type)}) }`;
-    // Body nodes are frequent; validate the tag once, then select its payload
-    // with a balanced tree instead of testing every preceding variant.
-    if (type === 'BodyNode') {
+    // Body nodes are frequent and intrinsic tags form a large enum. Validate
+    // once, then use bounded-depth dispatch instead of a linear conditional chain.
+    if (type === 'BodyNode' || type === 'OwnedIntrinsic') {
       const leaves = decoders.map(branch => branch.slice(branch.indexOf('{') + 1, branch.lastIndexOf('}')).trim());
       function dispatch(start, end) {
         if (end - start === 1) return leaves[start];

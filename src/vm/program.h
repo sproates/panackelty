@@ -23,7 +23,17 @@ typedef struct {
     uint32_t target;
     char *name, *name2;
     size_t count;
-    char **items;
+    /* CALL target caches a verified native-result schema for builtins. Typed
+     * user CALL/AWAIT_CALL/TYPED_CALL/TYPED_AWAIT_CALL cache a function index.
+     * Neither cache is serialized; user indices require resolved_calls. */
+    /* TYPED_NATIVE_AWAIT uses target for its result schema expression. */
+    /* TYPED_CONVERT uses target/count for source/target schema expressions. */
+    /* TYPED_VARIANT: target schema, arity variant, count payloads.
+     * TYPED_MATCH: count schema, arity variant, target mismatch branch. */
+    union {
+        char **items;
+        uint32_t *type_arguments; /* Typed calls/closures/TCP operands; count bounded by 64. */
+    };
     Constant constant;
     /* Derived by verification, never serialized. The opcode selects the member. */
     union {
@@ -51,6 +61,11 @@ typedef struct Function {
 typedef struct {
     size_t count;
     Function *functions;
+    /* Independently retained metadata; current v9 decoding leaves this NULL.
+     * The v10 decoder transfers one owner reference to the Program. */
+    struct VMSchemaOwner *schema_owner;
+    uint16_t typed_version;
+    bool verified_typed;
     /* Verification proves immutable function names are in canonical order. */
     bool verified_function_order;
     bool resolved_calls; /* Published only after successful verification. */
@@ -85,6 +100,19 @@ typedef enum {
     OP_CALL_VALUE = 21,
     OP_AWAIT_CALL = 22,
     OP_AWAIT_VALUE = 23,
+    OP_TYPED_RECORD = 24,
+    OP_TYPED_CALL = 25,
+    OP_TYPED_CONVERT = 26,
+    OP_TYPED_VARIANT = 27,
+    OP_TYPED_MATCH = 28,
+    OP_TYPED_AWAIT_CALL = 29,
+    OP_TYPED_NATIVE_AWAIT = 30,
+    OP_TYPED_FUNCTION = 31,
+    OP_TYPED_CLOSURE = 32,
+    OP_TYPED_STATE_CREATE = 33,
+    OP_TYPED_TCP_AWAIT = 34,
+    OP_TYPED_HTTP_CALL = 35,
+    OP_TYPED_HOST_CALL = 36,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Bounded version-8 decoding. No runtime values or host operations are created here. */
+/* Bounded v9 and opt-in v10 decoding. No runtime values or host operations are created here. */
 
 #define MAX_FUNCTIONS 4096u
 #define MAX_INSTRUCTIONS 4000000u
@@ -18,6 +18,7 @@ typedef struct {
     const uint8_t *data;
     size_t len, at;
     const char *error;
+    bool typed_names;
 } Reader;
 
 static void fail(Reader *r, const char *message)
@@ -68,6 +69,265 @@ static bool u32(Reader *r, uint32_t *out)
     return true;
 }
 
+static char *schema_text(Reader *r, char *arena, size_t capacity, size_t *used,
+                         VMSchemaStatus *status)
+{
+    uint16_t length;
+    const uint8_t *bytes;
+    if (!u16(r, &length)) return NULL;
+    if (length > VM_SCHEMA_MAX_NAME || (size_t)length + 1 > VM_SCHEMA_MAX_TEXT - *used) {
+        *status = SCHEMA_LIMIT;
+        fail(r, "schema text exceeds limit");
+        return NULL;
+    }
+    if (!take(r, length, &bytes)) return NULL;
+    /* A shortened input buffer is malformed, not exhaustion of the configured
+     * text quota. Check wire availability before the transient arena bound. */
+    if ((size_t)length + 1 > capacity - *used) {
+        fail(r, "invalid schema text storage");
+        return NULL;
+    }
+    if (memchr(bytes, 0, length) || !utf8(bytes, length)) {
+        fail(r, "invalid schema text");
+        return NULL;
+    }
+    char *name = arena + *used;
+    memcpy(name, bytes, length);
+    name[length] = 0;
+    *used += (size_t)length + 1;
+    return name;
+}
+
+/* Predicate literals have their own bounded scratch arena. Declaration names
+ * retain their independent aggregate text quota. The schema section still has
+ * its existing byte ceiling, including this optional extension. */
+static char *guard_literal(Reader *r, char *arena, size_t capacity, size_t *used,
+                           VMSchemaStatus *status)
+{
+    uint16_t length; const uint8_t *bytes;
+    if (!u16(r, &length)) return NULL;
+    if (length > VM_SCHEMA_MAX_GUARD_DIGITS + 1) {
+        *status = SCHEMA_LIMIT; fail(r, "guard literal exceeds limit"); return NULL;
+    }
+    if (!take(r, length, &bytes)) return NULL;
+    if ((size_t)length + 1 > capacity - *used || memchr(bytes, 0, length)) {
+        fail(r, "invalid guard literal"); return NULL;
+    }
+    char *literal = arena + *used;
+    memcpy(literal, bytes, length); literal[length] = 0; *used += (size_t)length + 1;
+    return literal;
+}
+
+static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
+    const VMSchemaFunctions *functions, const VMSchemaVariants *variants,
+    VMSchemaBudget *budget, VMSchemaOwner **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (length > MAX_SCHEMA_SECTION) return SCHEMA_LIMIT;
+    if (!data || !budget) return SCHEMA_INVALID;
+    Reader r = {data, length, 0, NULL, false};
+    uint32_t records, types, arguments, fields, binders;
+    if (!u32(&r, &records) || !u32(&r, &types) || !u32(&r, &arguments) ||
+        !u32(&r, &fields) || !u32(&r, &binders)) return SCHEMA_INVALID;
+    if (records > VM_SCHEMA_MAX_DECLARATIONS || types > VM_SCHEMA_MAX_TYPES ||
+        arguments > VM_SCHEMA_MAX_ARGUMENTS || fields > VM_SCHEMA_MAX_FIELDS ||
+        binders > VM_SCHEMA_MAX_BINDERS) return SCHEMA_LIMIT;
+    /* Counts are capped before multiplication/allocation. Even empty names need
+     * their length prefix; reject impossible counts before allocating scratch. */
+    size_t minimum = (size_t)records * 21 + (size_t)types * 17 +
+                     (size_t)arguments * 4 + (size_t)fields * 6 + (size_t)binders * 4;
+    if (minimum > r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaGuard *guard = NULL; VMSchemaGuardNode *node = NULL;
+    char *literal_arena = NULL; size_t literal_capacity = 0, literal_used = 0;
+    uint32_t guard_count = 0, node_count = 0;
+    VMSchemaRecord *record = records ? calloc(records, sizeof(*record)) : NULL;
+    VMSchemaType *type = types ? calloc(types, sizeof(*type)) : NULL;
+    uint32_t *argument = arguments ? calloc(arguments, sizeof(*argument)) : NULL;
+    VMSchemaField *field = fields ? calloc(fields, sizeof(*field)) : NULL;
+    uint32_t *binder = binders ? calloc(binders, sizeof(*binder)) : NULL;
+    /* Wire text has a two-byte length prefix, whereas copied text needs only a
+     * one-byte terminator. The section length therefore bounds arena storage. */
+    size_t capacity = length < VM_SCHEMA_MAX_TEXT ? length : VM_SCHEMA_MAX_TEXT;
+    char *arena = records || fields ? malloc(capacity) : NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    if ((records && !record) || (types && !type) || (arguments && !argument) ||
+        (fields && !field) || (binders && !binder) || ((records || fields) && !arena)) {
+        status = SCHEMA_NO_MEMORY;
+        goto cleanup;
+    }
+    size_t used = 0;
+    for (size_t i = 0; i < records && !r.error; i++) {
+        uint8_t package;
+        if (!u8(&r, &package)) break;
+        if (package > SCHEMA_TOOLCHAIN) { fail(&r, "unknown schema package"); break; }
+        record[i].package = (VMSchemaPackage)package;
+        record[i].package_name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error) break;
+        record[i].package_version = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error) break;
+        record[i].module = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error) break;
+        record[i].name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error || !u32(&r, &record[i].binder) || !u32(&r, &record[i].field_start) ||
+            !u32(&r, &record[i].field_count)) break;
+    }
+    for (size_t i = 0; i < types && !r.error; i++) {
+        uint8_t kind;
+        if (!u8(&r, &kind)) break;
+        if (kind > SCHEMA_HOST) { fail(&r, "unknown schema type"); break; }
+        type[i].kind = (VMSchemaTypeKind)kind;
+        if (!u32(&r, &type[i].target) || !u32(&r, &type[i].binder) ||
+            !u32(&r, &type[i].argument_start) || !u32(&r, &type[i].argument_count)) break;
+    }
+    for (size_t i = 0; i < arguments && !r.error; i++) u32(&r, &argument[i]);
+    for (size_t i = 0; i < fields && !r.error; i++) {
+        field[i].name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error || !u32(&r, &field[i].type)) break;
+    }
+    for (size_t i = 0; i < binders && !r.error; i++) u32(&r, &binder[i]);
+    if (!r.error && r.at != r.len) {
+        const uint8_t *magic = NULL;
+        if (!take(&r, 4, &magic) || memcmp(magic, "GRD1", 4) ||
+            !u32(&r, &guard_count) || !u32(&r, &node_count)) goto cleanup;
+        if (guard_count > VM_SCHEMA_MAX_DECLARATIONS || node_count > VM_SCHEMA_MAX_GUARD_NODES) {
+            status = SCHEMA_LIMIT; goto cleanup;
+        }
+        if ((size_t)guard_count * 16 + (size_t)node_count * 11 > r.len - r.at) goto cleanup;
+        guard = guard_count ? calloc(guard_count, sizeof(*guard)) : NULL;
+        node = node_count ? calloc(node_count, sizeof(*node)) : NULL;
+        literal_capacity = (size_t)node_count * (VM_SCHEMA_MAX_GUARD_DIGITS + 2);
+        if (literal_capacity > r.len - r.at) literal_capacity = r.len - r.at;
+        literal_arena = node_count ? malloc(literal_capacity) : NULL;
+        if ((node_count && !literal_arena) || (guard_count && !guard) || (node_count && !node)) { status = SCHEMA_NO_MEMORY; goto cleanup; }
+        for (size_t i = 0; i < guard_count && !r.error; i++) {
+            u32(&r, &guard[i].declaration); u32(&r, &guard[i].base);
+            u32(&r, &guard[i].node_start); u32(&r, &guard[i].node_count);
+        }
+        for (size_t i = 0; i < node_count && !r.error; i++) {
+            uint8_t op;
+            if (!u8(&r, &op) || !u32(&r, &node[i].left) || !u32(&r, &node[i].right)) break;
+            node[i].op = (VMSchemaGuardOp)op;
+            node[i].literal = guard_literal(&r, literal_arena, literal_capacity, &literal_used, &status);
+        }
+    }
+    if (r.error || r.at != r.len) goto cleanup;
+    VMSchemaInput input = {record, records, type, types, argument, arguments,
+                            field, fields, binder, binders};
+    VMSchemaGuards guards = {guard, guard_count, node, node_count};
+    *out = vm_schema_owner_create_guarded(budget, &input, functions, variants, &guards, &status);
+cleanup:
+    free(guard); free(node); free(literal_arena);
+    free(record);
+    free(type);
+    free(argument);
+    free(field);
+    free(binder);
+    free(arena);
+    return status;
+}
+
+VMSchemaStatus decode_schema(const uint8_t *data, size_t length, VMSchemaBudget *budget,
+                             VMSchemaOwner **out)
+{
+    return decode_schema_tables(data, length, NULL, NULL, budget, out);
+}
+
+static VMSchemaStatus decode_schema_function_tables(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, const VMSchemaVariants *variants,
+    VMSchemaBudget *budget, VMSchemaOwner **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (length > MAX_SCHEMA_SECTION || function_length > MAX_SCHEMA_FUNCTION_SECTION)
+        return SCHEMA_LIMIT;
+    if (!data || !functions || !budget) return SCHEMA_INVALID;
+    Reader r = {functions, function_length, 0, NULL, false};
+    uint32_t count, parameters;
+    if (!u32(&r, &count) || !u32(&r, &parameters)) return SCHEMA_INVALID;
+    if (count > VM_SCHEMA_MAX_FUNCTIONS || parameters > VM_SCHEMA_MAX_PARAMETERS)
+        return SCHEMA_LIMIT;
+    /* Count bounds make both products safe on supported 32/64-bit hosts. The
+     * section has fixed-width entries, so check the exact size before allocation. */
+    size_t size = (size_t)count * 21 + (size_t)parameters * 4;
+    if (size != r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaFunction *contracts = count ? calloc(count, sizeof(*contracts)) : NULL;
+    uint32_t *types = parameters ? calloc(parameters, sizeof(*types)) : NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    if ((count && !contracts) || (parameters && !types)) {
+        status = SCHEMA_NO_MEMORY;
+        goto cleanup;
+    }
+    for (size_t i = 0; i < count && !r.error; i++) {
+        VMSchemaFunction *f = &contracts[i];
+        uint8_t effect;
+        if (!u32(&r, &f->function) || !u32(&r, &f->binder) ||
+            !u32(&r, &f->parameter_start) || !u32(&r, &f->parameter_count) ||
+            !u32(&r, &f->result) || !u8(&r, &effect)) break;
+        if (effect > SCHEMA_ASYNC) { fail(&r, "unknown schema function effect"); break; }
+        f->effect = (VMSchemaEffect)effect;
+    }
+    for (size_t i = 0; i < parameters && !r.error; i++) u32(&r, &types[i]);
+    if (r.error) goto cleanup;
+    VMSchemaFunctions input = {contracts, count, types, parameters};
+    status = decode_schema_tables(data, length, &input, variants, budget, out);
+cleanup:
+    free(contracts);
+    free(types);
+    return status;
+}
+
+VMSchemaStatus decode_schema_with_functions(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, VMSchemaBudget *budget,
+    VMSchemaOwner **out)
+{
+    return decode_schema_function_tables(data, length, functions, function_length, NULL, budget, out);
+}
+
+VMSchemaStatus decode_schema_full(const uint8_t *data, size_t length,
+    const uint8_t *functions, size_t function_length, const uint8_t *variants,
+    size_t variant_length, VMSchemaBudget *budget, VMSchemaOwner **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (length > MAX_SCHEMA_SECTION || function_length > MAX_SCHEMA_FUNCTION_SECTION ||
+        variant_length > MAX_SCHEMA_VARIANT_SECTION) return SCHEMA_LIMIT;
+    if (!data || !functions || !variants || !budget) return SCHEMA_INVALID;
+    Reader r = {variants, variant_length, 0, NULL, false};
+    uint32_t enums, choices, payloads;
+    if (!u32(&r, &enums) || !u32(&r, &choices) || !u32(&r, &payloads)) return SCHEMA_INVALID;
+    if (enums > VM_SCHEMA_MAX_DECLARATIONS || choices > VM_SCHEMA_MAX_VARIANTS ||
+        payloads > VM_SCHEMA_MAX_PAYLOADS) return SCHEMA_LIMIT;
+    size_t minimum = (size_t)enums * 12 + (size_t)choices * 10 + (size_t)payloads * 4;
+    if (minimum > r.len - r.at) return SCHEMA_INVALID;
+    VMSchemaEnum *groups = enums ? calloc(enums, sizeof(*groups)) : NULL;
+    VMSchemaVariant *choice = choices ? calloc(choices, sizeof(*choice)) : NULL;
+    uint32_t *types = payloads ? calloc(payloads, sizeof(*types)) : NULL;
+    size_t capacity = variant_length < VM_SCHEMA_MAX_TEXT ? variant_length : VM_SCHEMA_MAX_TEXT;
+    char *arena = choices ? malloc(capacity) : NULL;
+    VMSchemaStatus status = SCHEMA_INVALID;
+    if ((enums && !groups) || (choices && (!choice || !arena)) || (payloads && !types)) {
+        status = SCHEMA_NO_MEMORY;
+        goto cleanup;
+    }
+    for (size_t i = 0; i < enums && !r.error; i++) {
+        if (!u32(&r, &groups[i].declaration) || !u32(&r, &groups[i].variant_start) ||
+            !u32(&r, &groups[i].variant_count)) break;
+    }
+    size_t used = 0;
+    for (size_t i = 0; i < choices && !r.error; i++) {
+        choice[i].name = schema_text(&r, arena, capacity, &used, &status);
+        if (r.error || !u32(&r, &choice[i].payload_start) || !u32(&r, &choice[i].payload_count)) break;
+    }
+    for (size_t i = 0; i < payloads && !r.error; i++) u32(&r, &types[i]);
+    if (r.error || r.at != r.len) goto cleanup;
+    VMSchemaVariants input = {groups, enums, choice, choices, types, payloads};
+    status = decode_schema_function_tables(data, length, functions, function_length, &input, budget, out);
+cleanup:
+    free(groups); free(choice); free(types); free(arena);
+    return status;
+}
+
 static char *text(Reader *r, bool name)
 {
     uint32_t n32 = 0;
@@ -94,6 +354,10 @@ static char *text(Reader *r, bool name)
     }
     const uint8_t *p;
     if (!take(r, n, &p)) {
+        return NULL;
+    }
+    if (r->typed_names && name && (!n || memchr(p, 0, n))) {
+        fail(r, "invalid executable name");
         return NULL;
     }
     if (!utf8(p, n)) {
@@ -257,7 +521,12 @@ static char **strings(Reader *r, uint16_t count, bool names)
         return NULL;
     }
     for (uint16_t i = 0; i < count && !r->error; i++) {
+        size_t start = r->at;
         items[i] = text(r, names);
+        /* Typed INTERPOLATE parts use C strings, unlike length-bearing constants. */
+        if (r->typed_names && !names && items[i] && strlen(items[i]) != r->at - start - 4) {
+            fail(r, "NUL in typed interpolation part");
+        }
     }
     if (r->error) {
         for (uint16_t i = 0; i < count; i++) {
@@ -269,7 +538,7 @@ static char **strings(Reader *r, uint16_t count, bool names)
     return items;
 }
 
-static bool instruction(Reader *r, Instruction *in)
+static bool instruction(Reader *r, Instruction *in, bool typed)
 {
     uint16_t count;
     uint32_t ignored;
@@ -278,6 +547,76 @@ static bool instruction(Reader *r, Instruction *in)
         return false;
     }
     switch (in->op) {
+    case OP_TYPED_MATCH:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &ignored) || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
+        in->count = ignored;
+        return true;
+    case OP_TYPED_VARIANT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &in->target) || !u8(r, &in->arity) || !u16(r, &count)) return false;
+        if (count > VM_SCHEMA_MAX_ARITY) { fail(r, "typed constructor arity exceeds limit"); return false; }
+        in->count = count;
+        return true;
+    case OP_TYPED_CONVERT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &in->target) || !u32(r, &ignored)) return false;
+        in->count = ignored;
+        return true;
+    case OP_TYPED_STATE_CREATE:
+        in->arity = 1;
+        /* Creation has one ordinary value operand and an explicit State type. */
+        /* fall through */
+    case OP_TYPED_FUNCTION:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        return in->name && u32(r, &in->target);
+    case OP_TYPED_HOST_CALL:
+    case OP_TYPED_HTTP_CALL:
+    case OP_TYPED_TCP_AWAIT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        if (!in->name || !u8(r, &in->arity)) return false;
+        if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
+        in->count = in->arity;
+        if (in->count) {
+            in->type_arguments = calloc(in->count, sizeof(uint32_t));
+            if (!in->type_arguments) { fail(r, "native VM out of memory"); return false; }
+        }
+        for (size_t i = 0; i < in->count; i++)
+            if (!u32(r, &in->type_arguments[i])) return false;
+        return u32(r, &in->target);
+    case OP_TYPED_NATIVE_AWAIT:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        if (!in->name || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
+        if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
+        return true;
+    case OP_TYPED_CLOSURE:
+    case OP_TYPED_AWAIT_CALL:
+    case OP_TYPED_CALL: {
+        uint8_t generics;
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        in->name = text(r, true);
+        if (!in->name || !u8(r, &in->arity) || !u8(r, &generics)) return false;
+        if (generics > VM_SCHEMA_MAX_ARITY || in->arity > VM_SCHEMA_MAX_ARITY) {
+            fail(r, "typed call arity exceeds limit"); return false;
+        }
+        in->count = generics;
+        if (generics) {
+            in->type_arguments = calloc(generics, sizeof(uint32_t));
+            if (!in->type_arguments) { fail(r, "native VM out of memory"); return false; }
+        }
+        for (size_t i = 0; i < generics; i++)
+            if (!u32(r, &in->type_arguments[i])) return false;
+        return in->op != OP_TYPED_CLOSURE || u32(r, &in->target);
+    }
+    case OP_TYPED_RECORD:
+        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
+        if (!u32(r, &in->target) || !u16(r, &count)) return false;
+        if (count > VM_SCHEMA_MAX_ARITY) { fail(r, "typed constructor arity exceeds limit"); return false; }
+        in->count = count;
+        return true;
     case OP_CONST:
         return read_constant(r, &in->constant);
     case OP_LOAD:
@@ -294,7 +633,9 @@ static bool instruction(Reader *r, Instruction *in)
         return true;
     case OP_AWAIT_VALUE:
     case OP_CALL_VALUE:
-        return u8(r, &in->arity);
+        if (!u8(r, &in->arity)) return false;
+        if (typed && in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
+        return true;
     case OP_UNARY:
         if (!u8(r, &in->code) || in->code > 1) {
             fail(r, "unknown unary operator");
@@ -360,7 +701,7 @@ static bool instruction(Reader *r, Instruction *in)
 bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
 {
     memset(p, 0, sizeof(*p));
-    Reader r = {data, length, 0, NULL};
+    Reader r = {data, length, 0, NULL, false};
     const uint8_t *magic;
     uint16_t version, count;
     if (length > MAX_ARTIFACT) {
@@ -375,10 +716,11 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         *error = r.error;
         return false;
     }
-    if (version != 9) {
+    if (version != 9 && version != 10) {
         *error = "unsupported bytecode version";
         return false;
     }
+    r.typed_names = version == 10;
     if (!u16(&r, &count)) {
         *error = r.error;
         return false;
@@ -394,6 +736,28 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         return false;
     }
     size_t total = 0;
+    if (version == 10) {
+        const uint8_t *sections[3] = {0};
+        uint32_t lengths[3] = {0};
+        const size_t limits[] = {MAX_SCHEMA_SECTION, MAX_SCHEMA_FUNCTION_SECTION, MAX_SCHEMA_VARIANT_SECTION};
+        for (size_t i = 0; i < 3 && !r.error; i++) {
+            if (!u32(&r, &lengths[i])) break;
+            if (lengths[i] > limits[i]) { fail(&r, "typed section exceeds limit"); break; }
+            take(&r, lengths[i], &sections[i]);
+        }
+        VMSchemaBudget *budget = NULL;
+        if (!r.error) {
+            budget = vm_schema_budget_create(MAX_TYPED_RETAINED);
+            if (!budget) fail(&r, "out of memory");
+        }
+        if (!r.error) {
+            VMSchemaStatus status = decode_schema_full(sections[0], lengths[0], sections[1], lengths[1],
+                sections[2], lengths[2], budget, &p->schema_owner);
+            if (status != SCHEMA_OK) fail(&r, status == SCHEMA_NO_MEMORY ? "out of memory" : "invalid typed schemas");
+        }
+        vm_schema_budget_release(budget);
+        p->typed_version = 10;
+    }
     for (size_t i = 0; i < count && !r.error; i++) {
         Function *f = &p->functions[i];
         uint8_t flags, params;
@@ -431,7 +795,7 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
             break;
         }
         for (size_t j = 0; j < ins && !r.error; j++) {
-            instruction(&r, &f->ins[j]);
+            instruction(&r, &f->ins[j], version == 10);
         }
     }
     if (!r.error && r.at != r.len) {

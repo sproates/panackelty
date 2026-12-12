@@ -1,4 +1,5 @@
 #include "program.h"
+#include "schema.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -21,16 +22,19 @@ void free_program(Program *p)
             Instruction *in = &f->ins[j];
             free(in->name);
             free(in->name2);
-            for (size_t k = 0; k < in->count; k++) {
-                free(in->items ? in->items[k] : NULL);
+            if (in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL || in->op == OP_TYPED_CLOSURE || in->op == OP_TYPED_TCP_AWAIT || in->op == OP_TYPED_HTTP_CALL || in->op == OP_TYPED_HOST_CALL) {
+                free(in->type_arguments);
+            } else {
+                for (size_t k = 0; in->items && k < in->count; k++) free(in->items[k]);
+                free(in->items);
             }
-            free(in->items);
             pn_big_free(&in->constant.number);
             free(in->constant.text);
         }
         free(f->ins);
     }
     free(p->functions);
+    vm_schema_owner_release(p->schema_owner);
     memset(p, 0, sizeof(*p));
 }
 

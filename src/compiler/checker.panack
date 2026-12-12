@@ -456,7 +456,8 @@ pure require_type(program: Program, name: Str, parameters: [Str], allow_void: Bo
         shape.base == "Path" ||
         shape.base == "Duration" ||
         shape.base == "Instant" || shape.base == "HttpResponseState" || shape.base == "Sha256Context" || shape.base == "GzipDecoder" || shape.base == "HttpStream" || shape.base == "WorkerEndpoint" || shape.base == "DirectoryStage")
-      if shape.base == "Array" || shape.base == "Set" || shape.base == "State" {
+      if shape.base == "Array" || shape.base == "Set" || shape.base == "State" ||
+          (shape.base == "WorkerEndpoint" && shape.arguments.len() > 0) {
         known = true
         expected = 1
       } else {

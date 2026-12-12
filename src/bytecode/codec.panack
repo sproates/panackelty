@@ -1,6 +1,5 @@
 import stdlib/bytes as byte_buffer
 import project/src/compiler/emitter::{
-  Instruction,
   Instruction.ConstInstruction, Instruction.LoadInstruction, Instruction.StoreInstruction,
   Instruction.PopInstruction, Instruction.UnaryInstruction, Instruction.BinaryInstruction,
   Instruction.MakeRangeInstruction, Instruction.MakeArrayInstruction, Instruction.IndexGetInstruction,
@@ -14,7 +13,7 @@ import project/src/compiler/emitter::{
   ConstantValue.DecimalPartsConstant, ConstantValue.StringConstant, ConstantValue.BoolConstant,
   ConstantValue.VoidConstant, compile_program
 }
-pub import project/src/compiler/emitter::{BytecodeProgram, FunctionCode}
+pub import project/src/compiler/emitter::{BytecodeProgram, FunctionCode, Instruction}
 import project/src/compiler/purity::{check_program_frontend}
 import project/src/compiler/parser::{Diagnostic, lex, parse_program_complete}
 
@@ -22,7 +21,7 @@ pub pure encode_u8(value: Nat): Bytes {
   byte_buffer.empty().push(value)
 }
 
-pure encode_u16(value: Nat): Bytes {
+pub pure encode_u16(value: Nat): Bytes {
   mut output: Bytes = byte_buffer.empty()
   output = output.push((value.divide(256)) % 256)
   output.push(value % 256)
@@ -50,7 +49,7 @@ pure encode_i16_negative(magnitude: Nat): Bytes {
   }
 }
 
-pure encode_name(value: Str): Bytes {
+pub pure encode_name(value: Str): Bytes {
   encoded: Bytes = value.encode_utf8()
   encode_u16(encoded.length()).join(encoded)
 }
@@ -206,7 +205,7 @@ pure encode_texts(values: [Str]): Bytes {
   output
 }
 
-pure encode_instruction(instruction: Instruction): Bytes {
+pub pure encode_instruction(instruction: Instruction): Bytes {
   match instruction {
     ConstInstruction(value) => encode_u8(0).join(encode_constant(value)),
     LoadInstruction(name) => encode_u8(1).join(encode_name(name)),

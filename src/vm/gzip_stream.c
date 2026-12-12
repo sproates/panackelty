@@ -1,13 +1,14 @@
 #include "gzip_stream.h"
 #include "host_types.h"
+#include "typed_native.h"
 #include <stdlib.h>
 #include <string.h>
 #ifndef __EMSCRIPTEN__
 #include <zlib.h>
 #define GZIP_HANDLES 64
 #define GZIP_CHUNK 65536
-struct Decoder { z_stream stream; size_t remaining; bool live, boundary, finished, failed, typed; };
-struct VMGzipStreams { struct Decoder slots[GZIP_HANDLES]; size_t count, refs; };
+struct Decoder { z_stream stream; size_t remaining; bool live, boundary, finished, failed, typed; VMSchemaHandle *contract; };
+struct VMGzipStreams { struct Decoder slots[GZIP_HANDLES]; size_t count, refs; bool pending; VMSchemaOwner *schema_owner; };
 #endif
 static Value *gzip_error(const char *name, const char *code)
 {
@@ -21,7 +22,10 @@ static Value *gzip_error(const char *name, const char *code)
 void gzip_owner_release(VMGzipStreams *owner)
 {
 #ifndef __EMSCRIPTEN__
-    if (owner && !--owner->refs) free(owner);
+    if (owner && !--owner->refs) {
+        for(size_t i=0;i<owner->count;i++)vm_schema_handle_release(owner->slots[i].contract);
+        vm_schema_owner_release(owner->schema_owner);free(owner);
+    }
 #else
     (void)owner;
 #endif
@@ -39,19 +43,27 @@ void gzip_stream_destroy(VM *vm)
     (void)vm;
 #endif
 }
-static Value *gzip_operation(VM *vm, const char *name, Value **a, bool typed, unsigned op)
+static Value *gzip_operation(VM *vm, const char *name, Value **a, bool typed, unsigned op, VMSchemaHandle *result_type)
 {
 #ifdef __EMSCRIPTEN__
-    (void)vm; (void)a; (void)typed; (void)op;
+    (void)vm; (void)a; (void)typed; (void)op; (void)result_type;
     return gzip_error(name, "unsupported");
 #else
+    VMSchemaOwner *schema=vm->program&&vm->program->verified_typed?vm->program->schema_owner:NULL;
+    if((schema&&!typed)||(vm->gzip_streams&&vm->gzip_streams->schema_owner!=schema))return gzip_error(name,"invalid_handle");
+    if(op==0&&schema&&(!result_type||vm_schema_handle_owner(result_type)!=schema||
+        !typed_host_resource_result_type(result_type,SCHEMA_GZIP_DECODER)))return gzip_error(name,"invalid_handle");
     size_t number;
     if (op == 0) {
         if (!value_index(a[0], &number)) return gzip_error(name, "invalid_argument");
         if (number > 256u * 1024u * 1024u) return gzip_error(name, "output_limit");
         if (!vm->gzip_streams) {
             vm->gzip_streams = calloc(1, sizeof(*vm->gzip_streams));
-            if (vm->gzip_streams) vm->gzip_streams->refs = 1;
+            if(vm->gzip_streams) {
+                vm->gzip_streams->refs=1;
+                if(schema&&!vm_schema_owner_retain(schema)){free(vm->gzip_streams);vm->gzip_streams=NULL;}
+                else vm->gzip_streams->schema_owner=schema;
+            }
         }
         if (!vm->gzip_streams || vm->gzip_streams->count == GZIP_HANDLES) return gzip_error(name, "resource_limit");
         size_t slot = vm->gzip_streams->count;
@@ -59,13 +71,23 @@ static Value *gzip_operation(VM *vm, const char *name, Value **a, bool typed, un
         if (inflateInit2(&decoder->stream, 15 + 16) != Z_OK) return gzip_error(name, "decoder_unavailable");
         decoder->remaining = number; decoder->live = true;
         decoder->typed = typed;
-        Value *handle = typed ? value_new(V_GZIP_DECODER) : value_size(slot + 1);
+        Value *handle=NULL;
+        VMSchemaHandle *contract=schema?vm_schema_handle_argument(result_type,0):NULL;
+        VMSchemaStatus admission=contract?vm_schema_host_create(contract,&handle):SCHEMA_OK;
+        if(!contract)handle=typed?value_new(V_GZIP_DECODER):value_size(slot+1);
+        if(admission!=SCHEMA_OK){inflateEnd(&decoder->stream);memset(decoder,0,sizeof(*decoder));vm->error=admission==SCHEMA_NO_MEMORY?"native VM out of memory":"VM trap: invalid typed gzip allocation";return NULL;}
         if (handle && typed) {
             handle->as.gzip.owner = vm->gzip_streams;
             handle->as.gzip.slot = slot;
             vm->gzip_streams->refs++;
         }
-        Value *result = host_variant("Ok", handle);
+        Value *result=NULL;
+        if(contract) {
+            if(!vm_schema_handle_retain(contract)){release(handle);inflateEnd(&decoder->stream);memset(decoder,0,sizeof(*decoder));vm->error="VM trap: typed gzip ownership limit";return NULL;}
+            decoder->contract=contract;vm->gzip_streams->pending=true;
+            admission=vm_schema_variant_create(result_type,0,&handle,1,&result);release(handle);vm->gzip_streams->pending=false;
+            if(admission!=SCHEMA_OK){vm_schema_handle_release(contract);decoder->contract=NULL;vm->error=admission==SCHEMA_NO_MEMORY?"native VM out of memory":"VM trap: invalid typed gzip result";}
+        } else result=host_variant("Ok",handle);
         if (!result) {
             inflateEnd(&decoder->stream);
             memset(decoder, 0, sizeof(*decoder));
@@ -78,6 +100,7 @@ static Value *gzip_operation(VM *vm, const char *name, Value **a, bool typed, un
         if (a[0]->kind != V_GZIP_DECODER || a[0]->as.gzip.owner != vm->gzip_streams)
             return gzip_error(name, "invalid_handle");
         number = a[0]->as.gzip.slot + 1;
+        if(schema?(!a[0]->schema_type||gzip_value_contract(a[0])!=a[0]->schema_type):a[0]->schema_type!=NULL)return gzip_error(name,"invalid_handle");
     } else if (!value_index(a[0], &number)) return gzip_error(name, "invalid_argument");
     if (!number || !vm->gzip_streams || number > vm->gzip_streams->count || !vm->gzip_streams->slots[number - 1].live || vm->gzip_streams->slots[number - 1].typed != typed)
         return gzip_error(name, "invalid_handle");
@@ -136,15 +159,41 @@ Value *gzip_stream_call(VM *vm, const char *name, Value **args)
     else if (!strcmp(name, "gzip_step")) op = 1;
     else if (!strcmp(name, "gzip_close")) op = 2;
     else return gzip_error(name, "invalid_argument");
-    return gzip_operation(vm, name, args, false, op);
+    return gzip_operation(vm, name, args, false, op, NULL);
 }
 
-Value *gzip_resource_call(VM *vm, const char *name, Value **args)
+Value *gzip_resource_checked(VM *vm, const char *name, Value **args, VMSchemaHandle *result)
 {
     unsigned op;
     if (!strcmp(name, "gzip_decoder_create") || !strcmp(name, "gzip_decoder_create_async")) op = 0;
     else if (!strcmp(name, "gzip_decoder_decode") || !strcmp(name, "gzip_decoder_decode_async")) op = 1;
     else if (!strcmp(name, "gzip_decoder_close") || !strcmp(name, "gzip_decoder_close_async")) op = 2;
     else return gzip_error(name, "invalid_argument");
-    return gzip_operation(vm, name, args, true, op);
+    return gzip_operation(vm, name, args, true, op, result);
+}
+
+Value *gzip_resource_call(VM *vm,const char *name,Value **args)
+{ return gzip_resource_checked(vm,name,args,NULL); }
+VMSchemaHandle *gzip_value_contract(const Value *value)
+{
+#ifndef __EMSCRIPTEN__
+    if(!value||value->kind!=V_GZIP_DECODER||!value->as.gzip.owner)return NULL;
+    VMGzipStreams *owner=value->as.gzip.owner;size_t slot=value->as.gzip.slot;
+    return slot<owner->count||(owner->pending&&slot==owner->count)?owner->slots[slot].contract:NULL;
+#else
+    (void)value;return NULL;
+#endif
+}
+void gzip_invalidate(VM *vm,const Value *value)
+{
+#ifndef __EMSCRIPTEN__
+    if(!vm||!value||value->kind!=V_GZIP_DECODER||value->as.gzip.owner!=vm->gzip_streams||!vm->gzip_streams)return;
+    size_t slot=value->as.gzip.slot;if(slot>=vm->gzip_streams->count)return;
+    VMSchemaOwner *schema=vm->program&&vm->program->verified_typed?vm->program->schema_owner:NULL;
+    if(vm->gzip_streams->schema_owner!=schema||value->schema_type!=gzip_value_contract(value))return;
+    struct Decoder *decoder=&vm->gzip_streams->slots[slot];
+    if(decoder->live)inflateEnd(&decoder->stream);decoder->live=false;
+#else
+    (void)vm;(void)value;
+#endif
 }

@@ -58,6 +58,8 @@ typedef struct {
     ArrayStorage *storage;
     CollectionIndex *index;
     size_t lookup_count;
+    /* Every logical array item has the first item's checked nominal stamp/kind. */
+    bool uniform_nominal;
 } Sequence;
 
 typedef struct {
@@ -71,6 +73,7 @@ typedef struct {
     size_t count;
     char **names;
     Value **values;
+    struct VMSchemaCall *schema_call; /* Typed closures only: retained closed body environment. */
 } NamedValues;
 
 typedef struct {
@@ -85,8 +88,11 @@ struct Value {
         Value *release_next; /* Worklist link only after the last reference dies. */
     };
     ValueKind kind;
+    /* Keep the flags beside the tag to share its alignment padding. */
     bool worker_endpoint_contained;
     bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
+    struct VMSchemaHandle *schema_type; /* Owned only by checked typed construction. */
+    struct VMSnapshotReservation *snapshot; /* Retained allocation charge, independent of queues. */
 
     union {
         PnBigInt integer;

@@ -1,5 +1,611 @@
 # Specification coverage
 
+Empty-array member checks are compared with explicit public resolution and
+runtime validation across core, nominal and nested element contracts, missing
+and live handles, tight budgets, null/mismatching/populated values and work-limit
+boundaries. Allocation-fault tests require eligible checks to allocate nothing
+and preserve ownership/budget state. Mutations disabling that path or changing
+its work charge are rejected. Full canonical validation passes in 1217 seconds;
+see the [specialisation record](../docs/roadmap/records/empty-array-member-specialisation.md).
+
+The typed-origin fixture checks mapped/unmapped artifact equality, complete ordered
+PC coverage against native disassembly and nearest source spans across imported
+modules, generic widening, closures, matches, loops, early exits, callbacks and
+awaited calls. Generated epilogues are labelled; saved execution survives source
+removal. The subsequent public typed map tests add exact replay, forward/reverse
+lookup, imports, Unicode, generic bodies, closures, ambiguous selectors, stale
+sources/artifacts/maps and inspection failure without publication. Parser tests
+reject incomplete, duplicate and non-dense listings and invalid UTF-8; native
+stdin inspection checks listing equality and invalid/oversized input rejection.
+Both updated compiler fixed points, origin/parser probes and all six launcher
+groups pass under v9 and v10. Canonical make check passes in 1157 seconds; see the
+[replay validation record](VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026).
+The earlier origin-capture checkpoint includes a parent-overwrites-child negative control,
+compiler fixed points and canonical make check (1199 seconds) pass. See the [validation record](VALIDATION_PROFILE.md#gi789-typed-source-origin-capture-12-december-2026).
+
+The production typed-writer harness covers v9/v10 cache switching, cold/warm and
+edited builds, invalid input without publication, resolved local dependencies,
+exact source/saved output and typed source-map replay through the panack launcher. The added sixth group checks typed source/saved disassembly equality,
+source-free inspection, composite/generic schema operands, no execution, invalid
+input and v9 rejection, and temporary-file cleanup. The native renderer unit
+checks all 37 opcodes, each constant kind, control/NUL escaping and output failure.
+All six launcher groups pass with both v9- and v10-hosted compilers. The renderer
+also passes ASan/UBSan; a deliberate constant-truncation mutation fails its test.
+Canonical make check passes in 1207 seconds for this disassembly change.
+Whole-artifact reuse and opt-in typed source maps are supported; typed module-code
+caching is not claimed. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+for both fixed points, the refreshed v9 seed and full-suite validation (1158s).
+Indexed and typed compiler watchdog phases retain deadlines, with real-stall,
+recovery and phase-mapping mutation coverage. Anonymous interpolation lexing now
+remains within its enclosing parser's allowance, with no deadline renewal and
+checks for unmatched events and missing identities outside parsing.
+
+The [selected synchronous worker file backend](../docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
+adds ten source-free real-file scenarios to the eighteen controlled application
+cases. Normal and supported ASan/UBSan checks pass. Physical file contents,
+exclusive creation, negative Ack, finalisation, cancellation boundaries and
+stream closure are checked independently of the owner ledger. Truncation and
+readback-bypass mutations are rejected. Canonical make check passes in 1173 seconds.
+This establishes the selected synchronous contract, not fsync durability, atomic
+batch publication, crash recovery or asynchronous host cancellation.
+
+The [fixed typed workload comparison](VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
+retains twenty successful fresh-process cells with exact oracle outputs and
+worker accounting. All four measurement branches also pass untimed normal and
+supported ASan/UBSan checks. This validates the reported fixed-batch evidence,
+not performance acceptance, per-record latency, copy-cost attribution or multicore
+execution. Original zero-cell guard failures and the serial-alias fixture mistake
+are retained.
+
+The isolated [cooperative order preflight](VALIDATION_PROFILE.md#gi789-typed-cooperative-order-preflight-11-december-2026)
+now passes W1/W2/W4 exact outputs, 1024 unique operation outcomes and 512 unique
+lease releases per mode, plus held-output-lease cancellation. Normal and supported
+ASan/UBSan runs agree. Successful results remain valid after service/group
+teardown; retained charge is checked before destruction. Cancellation directly
+checks zero queue charges before destruction. The original four-wait-record
+failure is retained; the reviewed eight-record assessment capacity passes.
+These are untimed assessment results, not canonical registration or performance
+acceptance.
+
+The isolated [typed order preflight](VALIDATION_PROFILE.md#gi789-typed-order-capacity-preflight-11-december-2026)
+checks exact/one-short snapshot work bounds, all 256 pure and serial results
+against an independent oracle, two invalid-discount paths and 256 retained
+snapshot charges returning to zero. Normal and supported ASan/UBSan runs pass.
+This is retained assessment evidence, not a newly registered canonical test;
+the later cooperative checkpoint above covers W1/W2/W4 and cancellation.
+The fixed comparison above now supplies wall/CPU/RSS evidence;
+the separate [instrumented latency observation](VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026)
+is complete. The original capacity rejection and source-proof failure are
+preserved alongside their reviewed dispositions.
+
+The [composite acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
+adds shared scalars in plain/refined fields in both orders, valid and invalid
+guards, exact shared-copy charge and unchanged quota on rejection. Existing five
+source-admission modes now use a small prefix with a 1 MiB hidden backing suffix;
+they distinguish live sender-frame and independent peer ownership from adapter
+retention. Real State and derived-array holders retain a copied child in both
+release orders, keeping its reservation until the final holder is released.
+Focused normal and supported ASan/UBSan checks pass, as does canonical make
+check in 1149.5 seconds. A saved-v10 probe identified over-rejection of resource-bearing phantom arguments.
+The correction now tests 49 nominal instantiations, the highest parameter bit,
+regular/expanding recursion and parameter swapping, plus saved-v10 phantom queue
+round trips. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds.
+The unchanged baseline fails the new regression as expected. See the
+[validation record](VALIDATION_PROFILE.md#gi789-stored-parameter-eligibility-correction-12-december-2026).
+
+The [application-completion fixture](../docs/roadmap/records/worker-application-completion-acceptance.md)
+adds eighteen saved-v10 schedules composing typed Response, Output and Ack
+records with the native owner. It checks exact ASCII normalisation, full data
+and completion-ring pressure, same-generation delivery retry, per-operation
+transport dispositions, lease release, rejected/duplicate acknowledgements,
+known and unknown sink outcomes, cancellation, finalisation failure and shared
+deadline expiry. Explicit fake-host barriers prevent cleanup from treating a
+late completion as proof of quiescence. A negative Ack deliberately retains its
+snapshot through Error(ack.message); its charge is checked separately and the
+error remains valid after service destruction. Registered normal and supported
+ASan/UBSan VM checks pass, as does canonical make check in 1170.5 seconds. The
+[validation record](VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
+also retains the source mutation that fails the premature-progress assertion. This is bounded
+correctness coverage, not UTF-8, real durability, backend quiescence, throughput
+or multicore acceptance.
+
+The task-owner polling regression uses a supported State reservation wait to
+exercise the same-time, zero-budget READY transition. It checks repeated polls,
+return to WAITING while the reservation is held, exact completion after release,
+and cancellation from WAITING and READY. Cancellation must preserve the separate
+owner's reservation; terminal counts and reference ownership are checked after
+cleanup. This closes the polling/count assertion gap, not real-network task
+integration. VMTasks has no supported network capability grant; adding one
+requires a separate design decision. Normal and supported sanitizer native suites
+pass, and an isolated mutation fails the intended new assertion. Canonical make
+check passes in 1153.8 seconds; results are recorded in the
+[validation profile](VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026).
+
+READY-root counting has regressions for failed initial admission and capacity
+rejection, root/descendant separation, repeated wait/wake cycles, two independent
+roots receiving success/error completions together, deadlines after delivery,
+normal completion and cancellation from READY, WAITING and terminal states.
+Final normal and supported ASan/UBSan native suites pass. All 48 fixed pipeline
+observations preserve exact output and lifecycle accounting. At that trial the
+polling transition was source-reviewed without a dedicated count regression;
+the supported State-poll case above now supplies that coverage. No real-network
+task fixture is claimed. Canonical full validation for that trial passes, including unit, bootstrap,
+functional, release-smoke and quick-start checks. The
+[trial record](VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+retains mixed serial/four-worker timings and the small RSS increases.
+
+The settlement guard has regressions for repeated clean zero-budget pumps, late
+success, completion at a deadline and a lower-index failing child cancelling a
+higher-index sibling already visited by the reverse traversal. Parent settlement,
+repeated cancellation and stale completion rejection remain checked. The package
+inventory includes the internal typed-worker module; removing that expected entry
+reproduces the earlier archive-list failure. The typed worker native registry
+expectations now explicitly include both operations, exact generated ABI rows,
+metadata and internal adapter owners. All 764 native-contract compiler assertions
+pass, including the existing rejected-owner and hidden-source checks.
+
+The terminal-outcome collection guard has native regressions for JOINING versus
+settled terminal states, successful/error zero-budget delivery, normal/trap/exit
+outcomes, deadline and explicit cancellation, repeated cancellation, later
+admission and exactly-once group outcomes across stop. Existing sibling-failure
+and event-pressure checks remain enabled. Full normal and supported ASan/UBSan
+native suites pass. The combined 72-cell comparison preserves exact outputs and
+complete transfer accounting in every observation. The first full check failed
+on stale package and registry expectations, now corrected. Final combined
+make check passes, including unit, bootstrap, functional, release-smoke and
+quick-start coverage. The
+[performance record](VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+keeps the adverse serial control, small RSS differences and broader acceptance
+limits explicit.
+
+The [worker execution attribution controls](VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+pass 25 separate fixed runs through direct, resumable, queue-free group and two
+pipeline observation modes, all with the same saved artifact and exact outputs.
+Lifecycle/ownership and cancellation preflights pass. These evidence-only controls
+identify task/group execution as the next performance target; they do not change
+runtime behaviour or default coverage, establish additive cost shares, or satisfy
+the outstanding performance acceptance gate.
+
+The [cooperative byte pipeline assessment](VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+checks a fixed 256-record source workload through serial and one/two/four-handler
+native-owned execution. All 16 measured runs preserve exact outputs; worker runs
+check 1,024 transfers, 512 lease releases, expected task completion and zero queue
+usage. Untimed literal-transform, invalid-UTF-8 and held-lease cancellation/drain
+controls pass after independent review. These standalone evidence fixtures add
+no default test target and establish no v10/composite performance, per-record
+latency, public owner API or multicore scaling acceptance. The measured execution
+cost remains unresolved; runtime and existing tests are unchanged.
+
+Signature lookup regressions cover both indexed body lookup and the public
+record-emission path: positions, empty/missing lookups, duplicate identities,
+module/package identity and independently constructed equal strings. Eight new
+checks cover ordered traversal, collision order, rebuilt same-length sets and
+derived contexts, including use after their creator returns. Six further checks
+cover alias identity and generic substitution. The module-bindings suite passes
+4,071 assertions; its 38 lookup-related assertions include 12 unchanged emission
+checks. The exact isolated saved-v10 fixture passes 32 of those assertions; six
+alias/substitution checks run only in the broader suite. Compiler contracts and
+intrinsic contracts pass 467 and 14 assertions. Candidate self-compilation and
+typed-writer parity preserve exact compiler bytes. The
+[performance record](VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+retains measurement limits and pending full-programme acceptance.
+
+Terminal equality regressions cover exact scalar and byte comparisons, empty
+named/sequence values, resource identity, mixed and shared children, and ordered
+array/set/map comparisons. Depth-boundary fault tests at 31/32/33/64/65 frames
+check exact growth attempts, early and deepest mismatches, rollback and identity
+shortcuts. Existing 30,000-deep values and worker-endpoint tests remain.
+
+Call-environment regressions cover 64 generic arguments and 64 parameters,
+including first/last aliases, invalid final arguments, public resolver validation
+and output clearing, closed-budget error precedence, partial parameter/result
+allocation failure, rollback and retry. Existing exact-budget and depth rollback
+cases remain in the same schema suite.
+
+Schema work and resolution regressions check identical-handle and root-scalar work charges,
+including exact-limit and overflow behaviour. Shallow resolution cases cover
+duplicate expression IDs, distinct expressions sharing handles, eight/nine-argument
+boundaries, foreign/closed owners, depth and exact quotas, and allocation failures
+before later binder errors. Existing guarded/nested resolution cases remain.
+
+Verifier-derived direct-call indices are covered for CALL, AWAIT_CALL, TYPED_CALL
+and TYPED_AWAIT_CALL at first/last function-table entries. Native schema tests
+reject out-of-range or mismatched indices and foreign, null or one-past cached
+function pointers before signature access, preserving schema-budget cleanup.
+They also check unpublished-cache fallback, argument mismatch, re-verification,
+failed-verification flags and builtin result-schema/user-index transitions.
+
+Typed frame lookup is covered by native schema tests for first/last table members,
+foreign functions with matching, unknown or null names, unsorted unverified tables
+and null-name membership fallback. Direct generic and async entry retain their
+contracts and restore the schema budget. Existing typed closure and callable
+suites cover indirect entry; admission rejection coverage remains unchanged.
+
+Live nongeneric call-contract sharing is covered by native schema tests for sparse
+function IDs, distinct owners/functions, unchanged generic calls, validation before
+reuse, closed-budget rejection, overlapping references and owner-first teardown.
+Every quota shortfall through complete construction is checked, including reuse
+at a fully charged budget. Allocation preflight sweeps parameter/result failures,
+retries on the same owner, verifies allocation-free live hits and restores the
+owner-only charge after final release. Existing aggregate-work limits and their
+assertions remain unchanged.
+
+Constructor operand ownership is covered by the native fault suite for typed and
+legacy records and variants at arities 0, 1, 8, 9 and 16. Successful cases check
+member order, field names, schema stamps and retained references. Nonzero arities
+also exercise runtime stack underflow. Every reached allocation failure must
+restore the allocator baseline and schema budget, across both the fixed local
+buffer and heap fallback. The focused `test_faults constructors` selection runs
+the same 36 cases included in the default suite.
+
+Typed outbound HTTP coverage uses `typed_http_transport_contracts.cjs` to check
+all ten native signatures independently of compiler emission. Cases distinguish
+legacy Nat tokens from opaque streams, Nat timeouts from Duration, blocking
+operations from async operations, and canonical Result payloads and identities.
+Legacy call bypasses, wrong host tags/arity/binders and invalid operand schemas
+reject without opening a connection.
+
+`typed_http_transport.cjs` compiles the real public client and stream adapters,
+removes their source and executes saved programs against an independent local
+peer. Cases cover complete exchanges, sync/async streams, legacy body folding
+with a generic callback, EOF, close aliases, invalid port/timeout and response
+limits. Effect and type negatives retain the blocking/async, pure/impure and
+resource-capture boundaries.
+
+Native stream contracts distinguish foreign Programs from foreign invocation
+tables using live handles, reject raw/legacy crossings, preserve escaped metadata
+after teardown and exclude streams from captures and snapshots. Quota failure
+during open leaves the next slot number unchanged. Backend read leases and an
+actual opcode35 execution are cancelled while pending. Allocation sweeps cover
+checked handle/result construction, slot publication and suspended execution
+cleanup, including checked read-error completion. Pending leases also finish
+safely after their invocation ends.
+
+Typed routed HTTP coverage uses independent `typed_http_contracts.cjs` vectors
+for all 24 host operations, canonical Option/Result wrappers, invariant host
+arguments, caller binders, callback relationships, effects and operand bounds.
+These format checks open no sockets. `typed_http.cjs` loads the real HTTP package
+through resolved manifest identities, then removes source before saved execution.
+Loopback fixtures cover ordinary captured handlers, generic contextual State,
+headers, body reads, fallback, callback errors, setup failures and server aliases
+after close/destroy. An Expect:100-continue request with a truncated body checks
+the native Bytes result and public Unit adapter without invoking the route.
+Source negatives reject recursively widened host arguments and resource capture;
+an unrelated numeric field may still widen beside an unchanged host contract.
+Imported blocking operations remain forbidden in async callers, and HTTP
+mutation remains forbidden in pure callers after cross-module effect checking.
+
+Native HTTP contracts check raw, foreign and legacy ownership rejection,
+expired request aliases, route registration, hidden-host snapshot exclusion,
+quota rollback and metadata lifetime after Program release. Source cancellation
+requires observed listener, pending client and shutdown states. Native allocation
+sweeps cover host creation, accepted requests and checked worker frames; detached
+diagnostic logging must finish before allocation baselines are compared.
+
+Typed TCP bridge coverage uses independent `typed_tcp_contracts.cjs` metadata
+vectors for all five operations, caller-bound generic context and readiness
+contracts. Negative cases cover callback effects, invariant context agreement,
+canonical Result and TCP record identities, field shapes, binder scope, native
+aliases, legacy await bypasses, operand bounds and truncation. These format checks
+open no sockets. `typed_tcp.cjs` covers public Duration/TcpError adapters, generic
+contexts and saved execution after source removal. Loopback cases exercise bounded
+and streaming workers, chunk reads, exchange, continuous service readiness and
+summary results. Callback-error cases preserve exact worker/readiness error strings
+through native wrappers and public error conversion.
+
+Native contracts check fresh completion reconstruction, wrong/foreign/raw callback
+rejection, registration failure, cancellation, repeated completion and escaped
+result ownership. Source execution uses single-instruction scheduling and cancels
+at caller yields and live listener waits. Allocation-failure sweeps include retained
+contracts and completion construction.
+
+Typed compiler-capacity checks in `typed_core_enums.cjs` accept 2,048 binders,
+reject 2,049 with counted diagnostics, and separate dependency discovery from
+the remaining body-emission depth limit. Native schema and allocation tests cover
+the final generic binder, decoder boundaries, exact metadata quotas and rollback.
+Shared-workspace tests alternate large and small owners with snapshot, arithmetic,
+equality and failed-resolution operations between calls. The final declaration
+index exercises the derived guard bitmap.
+
+Resolver fast-path coverage retains owner/binder/closed-budget rejection and
+substituted depth limits. A shared-budget regression resolves forward guard
+dependencies, then forces arithmetic scratch to overwrite an unresolved parameter
+slot before a compound resolution fails. It requires NULL output, exact budget
+restoration and a successful retry, covering cleanup of only the completed
+resolution prefix. Native fault cases retain partial-parent allocation rollback
+and failed leaf allocation checks. No schema budget or validation bound is relaxed.
+
+HTTP operation classification checks all 34 fixed operation IDs and rejects
+NULL, empty/short strings, unrelated builtins, case/prefix/suffix near matches,
+backend aliases and unknown HTTP helpers. These run within the native HTTP
+contracts; an early namespace check must not change exact-name admission.
+
+Direct typed-call cleanup coverage resolves an owned Array[Nat] handle before
+a later generic expression fails, then requires exact budget restoration and a
+successful retry. Both synchronous and awaited direct calls also exercise a
+count above the bound, a missing generic vector and zero generic arguments.
+The regression is part of the existing native closure contracts. Nullable
+metadata cleanup retains the ownership, snapshot and fault coverage above;
+there is no program-version shortcut for releasing actual resources.
+
+The compact Value header is covered by rerunning native module contracts, all
+6,828 native allocation-failure cases and snapshot normal/fault tests, normally
+and under ASan/UBSan. Source-free large-array and retained nominal-tree v9/v10
+cases also pass in both configurations; public CLI collections and stdlib
+outputs match their fixtures. This reuses substantive ownership, quota and
+rollback coverage without adding a test that merely asserts field order.
+
+`typed_boolean_chains.cjs` checks 80-operand AND/OR chains through source-free
+v9/v10 execution, exact side-effect order, skipped operands and early returns,
+including loop exits with pending outer operands. Mixed and right-nested depth
+limits remain negative cases. Short-chain artifacts were compared byte-for-byte
+with the preceding writer during this change.
+
+`typed_compiler_digest.cjs` checks the real compilation-cache and package checksum
+callers against independently calculated SHA-256 values for empty, split and
+multi-chunk input. Saved v9/v10 programs exercise consumed aliases, explicit close,
+unchanged diagnostic text and sticky errors after source removal.
+`typed_cache_intrinsics.cjs` exercises the generated decoder for all 37 intrinsic
+tags, fixed wire values, invalid tags, truncated words and preserved reader state
+through source-free v9/v10 execution. The compiler cache integration harness also
+checks reuse, corruption fallback and input changes with the rebuilt candidate.
+
+`typed_retention.cjs` retains 262,143 distinct variants in a shallow tree, traverses
+them and repeats the operation through source-free v9/v10 execution, including
+ASan/UBSan runs. Native schema tests cover owner-local nominal and all 13 core-type sharing, exact-budget
+cache hits, independent generic handles, invalid and foreign warm-cache requests,
+closed budgets, escaped values and iterative child release. Fault preflights check
+partial-parent rollback, allocation-free reuse and fresh allocation after the final
+release; full normal and sanitizer sweeps check every reached allocation failure.
+Core cases include duplicate expression IDs, one-byte-short rejection, hits after
+budget closure, owner lifetime and all-target release/recreation. The aggregate
+nominal-member and phantom-identity work-limit fixtures use distinct composite
+arguments so shared core identity cannot remove their intended traversal; their
+original limits, acceptance/rejection and rollback assertions remain.
+The smaller compiler retention reproducer passes. Collection validation retains
+its independent 65,536-visit bound.
+
+`typed_large_arrays.cjs` covers source-free v9/v10 execution with 70,000 distinct
+records, repeated checked calls, shared append prefixes, concatenation, large
+aliased arrays and enum variants. Native tests check constructor-proven uniform
+nominal summaries without accepting late mismatches, foreign owners, raw records
+or mixed kinds. Generic arrays and guards retain their traversal controls. A large
+aliased snapshot regression requires copied values to pass runtime revalidation;
+copying must preserve the summary as well as the data and nominal stamps.
+
+Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
+independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
+lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free
+v9/v10 parent and child combinations, argument and environment forwarding,
+discarded child results, child errors and process exit. Resumable rejection stays
+explicit, including when an embedder supplies a host adapter.
+Native allocation-failure sweeps cover child decoding, verification, execution,
+schema ownership and cleanup of unclosed SHA-256 and gzip resources. Both nested
+entry points are exercised, including recovery of the parent VM after a trap.
+
+Typed compiler-helper coverage combines `typed_compiler_helpers.cjs`, independent
+metadata vectors in `typed_compiler_helpers_contracts.cjs` and native execution
+fixtures. It covers five pure lexical-path helpers and eight ordinary file, path,
+output and exit services, saved source-free v9/v10 behaviour, file and encoding
+errors, generic output and effect restrictions. Native checks cover host-adapter
+admission, exact result contracts, suspended print acknowledgement and cancellation,
+and terminal exit without a returned value. Nominal rendering retains each
+profile's existing display convention; parity does not mean identical type names.
+Allocation-failure sweeps cover pending output, terminal exit and synchronous
+read/write calls, checking file contents and cleanup at each allocation site.
+
+Typed Void coverage combines `typed_void.cjs`, independent bytecode vectors in
+`typed_void_contracts.cjs` and native schema/execution fixtures. It checks exact
+Void versus Unit identity, empty and statement-only returns, direct and indirect
+calls, inferred generic returns including async completion, and stack cleanup
+through branches and loops. Empty and dormant inferred types remain valid; actual
+Void data is rejected at argument and storage boundaries. Allocation-failure tests cover admission and
+completion without changing the existing one-slot return convention.
+An exact statement instruction-count check and the existing HTTP work limit
+cover unnecessary completion instructions on ordinary statement paths.
+
+Typed invocation-service coverage combines `typed_invocation_services.cjs`,
+independent bytecode vectors in `typed_invocation_services_contracts.cjs` and
+native invocation fixtures. It checks eleven time, environment, argument and
+async-output operations, canonical ClockError/Option/Result identities, saved
+v9/v10 behaviour, missing versus empty environment values, invocation grants,
+delayed timer publication and cancellation. Allocation and metadata-budget
+failures exercise the retained completion contract.
+
+Typed filesystem staging coverage combines `typed_filesystem_staging.cjs`
+source parity and independent `typed_filesystem_staging_contracts.cjs` metadata
+vectors with native lifecycle and allocation-failure tests. All fourteen operations
+retain canonical error results, DirectoryStage identity and effect restrictions.
+Tests use owned temporary directories for publish/discard, alias expiry and
+cancellation. Native cases check worker/VM ownership boundaries, unaccepted
+creation cleanup and retained filesystem effects after acknowledgement failure.
+
+Typed CPU-resource coverage combines `typed_cpu_resources.cjs` source parity,
+independent `typed_cpu_resources_contracts.cjs` metadata vectors and native
+ownership/failure tests. Contracts cover all fourteen resource operations,
+opaque family separation, canonical GzipChunk fields and effect restrictions.
+Source cases compare ordinary/async v9 and v10 execution, public error conversion
+and one-shot SHA-256. Native tests cover stale and foreign aliases, failed
+publication, lost acknowledgements and allocation cleanup.
+
+Typed console/process coverage combines `typed_console_process.cjs` source
+execution, independent `typed_console_process_contracts.cjs` metadata vectors
+and the native `console-process-contracts` harness. The wire suite checks all
+eight signatures and every operand, exact Option/HostError/legacy ProcessOutput
+identities and field shapes, effects and invalid result contracts. Source cases
+use controlled local input and a fixture child process, compare v9 with typed
+execution, and exercise public error and termination conversion. Native cases
+cover input acceptance, checked result ownership, capability separation,
+cancellation and backend quiescence. Allocation-failure sweeps exercise result
+reconstruction and pending-operation cleanup.
+
+Typed filesystem coverage combines `typed_filesystem.cjs` saved-source execution,
+independent `typed_filesystem_contracts.cjs` metadata vectors and the native
+`filesystem-contracts` harness. The wire suite checks all 30 stateless native
+signatures, ordinary/async effects, exact canonical record and enum identities,
+field names and types, malformed operands and v9 rejection. Source fixtures compare ordinary-v9 and typed execution in isolated temporary
+directories and retain public filesystem error conversion.
+Native checks cover fresh result reconstruction, retained completion contracts,
+capability restrictions, cancellation and temporary-result ownership. Allocation
+failure coverage includes checked completion construction.
+
+`typed_destructuring.cjs` compares existing record parameter destructuring with
+ordinary-v9 execution and ordinary/explained identity checking. Cases include
+renamed and empty patterns, generic fields captured by closures, collection
+callbacks, imports, single argument evaluation and async State calls. Invalid
+fields, non-record patterns and duplicate bindings retain existing rejection.
+
+Typed decimal guards add `typed_decimal_guards.cjs` ordinary-v9 parity checks for
+exact arithmetic, scale and signed zero, canonical validation errors, generic
+callbacks and State. Existing mixed-number, division/remainder validation and
+source proof restrictions remain explicit negative cases. Independent
+`typed_decimal_guard_contracts.cjs` vectors use a fixed-point BigInt oracle,
+comparison boundaries, malformed and unused metadata, maximum literal size and
+lazy work-limit cases. The native `decimal-guard-contracts` harness checks bounded
+arithmetic, allocation-free admission, retained metadata and State/snapshot
+ownership; allocation-failure sweeps exercise the same decimal metadata path.
+
+Typed arithmetic guard coverage adds independent
+`typed_arithmetic_guard_contracts.cjs` vectors for exact addition, subtraction,
+multiplication, fractional division, positive-divisor Euclidean remainder and all
+six comparisons. Cases distinguish Nat underflow from signed subtraction,
+including a Nat representation admitted by an Int contract. Boolean short-circuit
+cases skip both invalid subtraction and work-exhausting repeated squaring.
+Metadata cases reject wrong operand kinds, non-Boolean roots, invalid literals,
+reserved operands, forward/self references and unreachable nodes, including when
+the guard is unused. State admission rechecks the arithmetic predicate.
+`typed_arithmetic_guards.cjs` exercises canonical validation diagnostics, imported
+guards, callbacks, synchronous/asynchronous State and composite worker payloads.
+Source and wire cases preserve ordinary Nat/Int equality, rational promotion and
+signed zero, while keeping legacy comparison-node semantics. A source regression
+records an existing mathematical-proof limitation: ordered bounds can prove an
+Int value equal numerically to a Nat literal even though ordinary equality is
+false. Typed runtime admission rejects that unsatisfied guard; this batch does
+not change the source solver.
+
+The native `arithmetic-guard-contracts` harness checks exact arithmetic against
+the existing bigint operations, scratch/work limits, lazy evaluation and retained
+metadata after budget closure. It distinguishes false predicates, invalid
+arithmetic and resource limits. Allocation-failure sweeps cover metadata creation,
+State/snapshot integration and allocation-free predicate checks.
+
+Typed domain guards are covered by `typed_domain_guards.cjs`, independent
+`typed_domain_guard_contracts.cjs` vectors and the native `domain-guard-contracts`
+harness. Source fixtures combine Unicode string requirements, Array/Map/Set
+cardinality, guarded collection operations, Nat/Int/Dec/Rat record relationships,
+record replacement, nested State and worker transport. Ordinary/explained checking
+retains its existing results; the typed path adds explicit guarded receiver and
+constructor conversions. Unproved requirements and hidden mutable widening reject.
+
+Independent wire checks cover scalar versus byte counts, White_Space and C0/C1
+boundaries, map replacement/set deduplication, concrete generic field types,
+guarded nominal members, exact decimal/rational ordering and underlying composite
+widening. Hidden base chains and enclosing collections accept depth 32 and reject
+33. Native cases cover structural-only exclusions, foreign or unstamped records,
+hidden State in empty collections and unused variants, failed conversions and
+State commits, retained base handles after budget closure, and shared scratch
+reuse between rational comparisons and schema operations. Fixed-storage rational
+products are checked against ordinary exact multiplication, including carry,
+capacity and work-limit cases. Allocation-failure sweeps cover the combined
+base-graph, conversion, snapshot and State paths.
+
+Typed numeric guard coverage combines `typed_guards.cjs` source fixtures with
+independent `typed_guard_contracts.cjs` saved-artifact vectors and the native
+`guard-contracts` harness. The bounded Nat/Int profile covers literal comparisons,
+Boolean combinations, transparent scalar conversion, structured validation,
+generic/container use and State. Independent vectors cover every comparison
+boundary, signed values, maximum literal/node sizes, multiple guard-table offsets,
+literal storage beyond the name budget and malformed metadata. Native checks
+cover shared work limits, exact owner quotas, failed State commits, snapshot
+rejection and metadata retained beyond the Program. Allocation-failure sweeps
+exercise owner construction, callbacks, State and snapshots. Standalone Rat
+guard bases remain unsupported by the source language; default v9 semantics
+are unchanged.
+
+Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
+asynchronous library APIs, generic captured aliases, immutable read widening and
+updates. Rejection fixtures cover direct, nominal, collection, branch and recursive
+payload widening; a recursive fixed-cell positive preserves unrelated numeric
+conversion. Independent `typed_state_contracts.cjs` vectors check descriptor
+shape, creation, effects, callback contracts, payload mismatches and v9 rejection.
+Typed State remains a development checkpoint; raw-v9 compatibility is unchanged.
+
+Typed Array.map/reduce coverage lives in `typed_collection_callbacks.cjs`.
+The source-free fixtures exercise checked callback invocation and conversion,
+empty inputs, evaluation order and nested operations. The native
+`collection-callbacks` mode checks budget-one execution and escaped result lifetime;
+`typed-collection-artifact` combines allocation-failure checks with cancellation
+at every instruction boundary and exact live-allocation baselines. Both modes run
+on selected compiler-produced fixtures through `typed-execution-check`.
+
+The opt-in v10 captured-closure checkpoint adds `typed_closures.cjs` source-free
+execution fixtures for nested and returned captures, enclosing generic and phantom
+arguments, imported dependencies, callable captures, effect weakening, distinct
+lexical owners, loop snapshots and worker suspension. Independent
+`typed_closure_contracts.cjs` vectors exercise opcode 32 metadata, generic scope,
+capture types, effects, truncation and v9 rejection. The native `closure-contracts`
+mode and default allocation-failure suite cover retained environments, native
+entry, conversion, limits, accounting and escaped lifetimes. This is development
+coverage; default emission remains v9 and final programme acceptance is pending.
+
+The in-progress native schema module is exercised by `test_modules schemas` and
+`test_faults schemas`, also included in the corresponding default native runs.
+Coverage includes copied metadata ownership, regular declaration recursion, generic
+binder scopes, foreign environments, phantom argument distinctions, closed-handle
+substitution, depth/work limits, exact/exhausted budgets and retained handles after
+Program/host teardown. Allocation injection covers budget, owner and partial handle
+resolution. Schema-section decoding has independent literal byte vectors, every
+truncated prefix, invalid tags/UTF-8/NUL/references, trailing bytes, count/name/text
+limits, exact quota, retained owners, closed budgets and allocation-failure sweeps.
+Review regressions distinguish long-name truncation from text-limit exhaustion,
+reject embedded NUL after a nonempty prefix, preserve distinct manifest name/version
+fields after input teardown and assert zero allocation attempts for impossible
+table counts within the configured limits. Independent mutations of all four
+behaviours are detected by these regressions.
+Function-contract checks cover copied ownership, parameter/result references,
+nested binder scopes, separate declaration/function binders, canonical function
+ordering, limits, exact quota and allocation rollback. Structural verifier tests
+check function existence, ordinary arity, pure/async effects and rejection of typed
+execution with derived verification flags cleared. These are metadata tests, not
+typed call or return execution coverage.
+Function-contract review regressions use sparse executable indexes with an
+incompatible intervening function, isolate index and binder bounds from ordering
+and scope failures, and require structural mismatch diagnostics and cleared derived
+state through the main verifier itself.
+Combined schema/function decoding uses independent byte vectors with a sparse,
+generic async signature, copied inputs, closed-handle resolution and structural
+signature matching. Tests reject every truncated prefix of either section, trailing
+bytes, invalid effects, references and scopes, and exhausted/closed budgets. Fault
+injection covers both added contract allocations and malformed schema rollback;
+fixed-width count/length preflight is checked before any allocation attempt.
+Combined-reader review tests decode multiple independent contracts with pure and
+impure effects, an executable index above 255 and a nonzero parameter slice.
+They check copied fields and executable signatures, sweep allocation failures for
+malformed contract effects, and distinguish exact count limits from one beyond
+without allocating scratch storage.
+Hidden call-environment tests cover sparse lookup, generic and nongeneric contracts,
+maximum/unused generic arguments, foreign and missing arguments, copied handle
+references, parameter/result substitution, retained calls and escaped handles after
+Program/host teardown. Quota and depth failures roll back partial parameter resolution;
+allocation injection covers call construction and every resolved handle allocation.
+Review regressions distinguish generic slots using `(U, T) -> U`, isolate the call's
+own budget charge from handle allocations, and reject an exhausted initial budget
+before any allocation attempt. Mutations of copying, getters and accounting are caught.
+Frame-entry tests reject schema-bearing programs through synchronous, resumable,
+pending, async and named/closure callable entry APIs even when the caller bypasses
+verification. A v9 control executes successfully before and after rejection.
+Collection-schema tests cover Array/Map/Set/Range byte vectors, nested generic
+substitution, key/value order, distinction from nominal records, foreign/mixed
+binders, exact depth bounds and allocation rollback. Retained collection handles
+survive owner/host teardown; these checks do not validate actual collection values.
+These checks do not establish full artifact decoding, typed execution, guard handling
+or composite queue coverage; those remain part of the open batch.
+Review regressions independently reject foreign parameters nested in nominal
+applications, applications mixing binders and duplicate field names. The duplicate
+case first accepts the otherwise identical valid declaration. Mutation checks
+confirm that removing the corresponding validation is detected. The browser-runtime
+bundle target verifies inclusion of the new module and its header dependencies.
+
 The opt-in [worker payload experiment](experiments/worker_payload/README.md) checks
 a snapshot ownership model against real Value release and connects compiler-exported
 record/Str descriptors to saved handlers under a trusted-owner pin. It includes a
@@ -2899,3 +3505,361 @@ access. Native contracts cover exponent extremes, large values, verifier arity a
 untrusted operands. Fault injection checks allocation cleanup for decimal carry,
 padding and rational division. Both new stdlib modules are included in measured
 source scope; the assertion batch adds the same complete-program transcript.
+
+Native variant schema contracts (`unit/vm/schema_variants.c`) cover distinct
+Option/Result payload positions, recursive Tree payloads, empty enums, copied names,
+foreign binder rejection, exact text/arity/quota limits and retained payload handles.
+Literal three-section fixtures cover decoding and every truncated section prefix;
+allocation-failure sweeps include malformed variant, function and base sections,
+with no published owner or surviving budget charge on rejection.
+
+Native record-field schema tests cover permuted declaration/binder positions, a
+nonzero field slice, distinct generic fields, recursive collection fields, empty
+records, closed budgets, retained member lifetimes and partial quota rollback.
+Allocation-failure sweeps also exercise member resolution. These tests validate
+expected member contracts, not actual stored values.
+
+Retained call-result checks in `unit/vm/schema.c` cover independent result ownership,
+exact-budget reuse, equal-structure/different-expression misses, closed budgets,
+generic collection rejection and guard predicates. `unit/vm/native_faults.c`
+checks allocation-free warm reuse with injection armed, and allocation failure
+and retry on a different expression. Existing construction rollback checks remain.
+Full normal native-unit and native-fault suites pass, with 7,142 injected allocation
+failures checked; focused ASan/UBSan schema selections also pass. Additional isolated
+saturation/output-alias checks and their reproduction sources are recorded in the
+[performance report](VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026);
+they do not add a public test API. This development checkpoint does not replace
+the pending full programme validation.
+
+Closed-root sharing tests cover exact expression identity, owner separation,
+generic-dependent isolation, closed roots used as generic children, forward guard
+bases, preserved guard rejection, bitmap word boundaries and owner quota charges.
+Fault injection checks cold construction rollback, allocation-free live hits,
+uncached graph children, last-reference invalidation and retry. Existing
+comparison-work fixtures use distinct equivalent roots to retain their original
+limit assertions; the repeated-root identity assertion now checks sharing.
+Full normal and ASan/UBSan native suites pass, with 7,052 allocation failures in
+each default fault sweep. Isolated tests cover saturated replacement release
+orders and all three zero-reference paths. The
+[sharing record](VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+retains those fixtures and distinguishes diagnostic counts from performance
+acceptance. Canonical full-programme validation remains pending.
+
+The isolated scalar trial adds structural-check coverage across the core/value-kind
+matrix, all core contracts against Void, closed-budget read-only checks, null
+output and additional work-limit/overflow boundaries. The trial was rejected
+on performance evidence; these assertions pass on the restored runtime in
+normal and ASan/UBSan focused schema suites. See the
+[trial and restoration record](VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026).
+
+The bounded representative assessment refreshes five existing normal worker
+correctness selections against the retained runtime and a current typed writer.
+Scheduling, typed/ordinary endpoint dispatch, source restrictions, snapshots,
+queue ownership and cancellation/drain assertions pass. These are existing
+coverage checks, not new tests or worker performance measurements; representative
+throughput, latency and scaling remain unmeasured. See the
+[assessment record](VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026).
+
+Native scalar schema checks exercise all twelve core contracts against every VM
+value kind, rejecting nominal and collection handles even when numeric target IDs
+coincide. Real Nat/Int values preserve representation-sensitive inequality and
+reference counts through acceptance. Retained handles remain readable after budget
+closure without changing the schema charge. Composite/value-entry checks remain
+outside this predicate's coverage.
+
+Structural collection schema checks cover nested Array/Map/Set contents, independent
+map key/value mismatches, nested scalar mismatch, unsupported empty nominal element
+schemas, exact work exhaustion and retained schemas after budget closure. Repeated
+aliases count as visits. These read-only checks do not certify nominal identity or
+snapshot backing-storage accounting.
+
+Nominal member-input checks cover distinct generic instantiations, ordered scalar
+and array members, wrong counts/categories/variants, unsupported stored nominal
+values, closed budgets and a work limit shared across members. Allocation failure
+sweeps check temporary field-contract cleanup. Success does not certify existing
+record identity or guarded construction.
+
+`make typed-execution-check` compiles the opt-in Panackelty writer, emits a v10
+artifact, deletes its source and executes nested checked records through direct
+calls/returns/field extraction. The native probe rejects an untyped lookalike and
+a separately loaded universe, verifies retained child identity after Program
+teardown, and rejects every truncated artifact prefix. Independent contract-byte
+mutations exercise wrong argument/return contracts; an allocation sweep covers
+loading, verification, construction, calls and escaped-value cleanup. This is the
+source writer's restricted record profile, not full typed transport acceptance.
+
+The same target runs independent v10 generic-call vectors. A factory constructs
+a phantom-generic record through a forwarding function, then a two-parameter
+generic identity function accepts the nested nominal type. Tests cover exact hidden
+arity, caller/declaration binder scope, wrong phantom results and stored members,
+missing native-entry environments, ordinary-call exclusion, v9 rejection and
+one-instruction resumable execution. Every truncated prefix and every allocation
+failure is exercised through the native probes. This establishes native generic
+execution independently of compiler emission.
+
+`tests/typed_source_generics.cjs` compiles generic source through checked module
+signatures/bodies and verifies identical artifacts for inferred and explicit type
+arguments. The same saved-execution, retained-identity, truncation and allocation
+probes run after deleting the source. Additional cases cover generic locals,
+explicit returns, nested stored types, two independent type parameters, contextual
+record construction, Nat/Int representation compatibility, nominal widening and
+narrowing rejection, effect errors, generic main rejection and the 64/65-parameter and
+32/33-type-level boundaries. These checks do not establish the default-writer or
+bootstrap transition, broader conversion support or composite queue acceptance.
+
+Native schema checks also exercise the aggregate construction-work limit across
+nominal members. Each comparison fits alone, thirty repeated fields/payloads fit
+together, and the thirty-first exhausts the shared allowance. Rejection preserves
+charges and references and publishes no record; record and variant input checks
+use the same allowance as structural members.
+
+`tests/typed_conversions.cjs` compiles and executes widening at local, argument,
+record-field, tail-return and explicit-return boundaries, including generic frame
+substitution. Native assertions distinguish original/target phantom and nested
+identities while preserving scalar aliases, rendering and equality. Record keys
+retain their uncached lookup path; numeric keys retain indexed lookup and Nat/Int
+representation distinctions. Allocation-failure sweeps cover each saved fixture.
+Independent opcode26 mutations check v9 exclusion, bad indexes, foreign binders,
+static narrowing, unreachable incompatible conversions and wrong actual source
+identity. Direct native cases check exact quota/closed budgets, aggregate work
+exhaustion after partial DAG conversion and 32/33-level stored-value depth, with
+unchanged source references and charges after rejection. This does not establish
+typed collection transport, mutable conversion or the full snapshot budget.
+
+`tests/typed_collections.cjs` compiles array literals, generic passage, element and
+whole-array widening, nested/empty arrays and indexing, then executes saved artifacts
+after source deletion. Native assertions check original/converted child identities,
+numeric representation, equality and extracted children surviving Program teardown.
+Allocation sweeps cover those saved programs. Schema tests cover Array/Map/Set
+conversion, nominal key lookup, empty values, untyped lookalike rejection, reverse
+conversion, shared-work exhaustion and closed-budget cleanup. Map/set source
+operations are covered separately below; variant conversion and snapshot admission
+remain outside this profile.
+
+`tests/typed_map_set.cjs` covers source map/set construction and owned methods with
+checked record keys and values. Saved execution verifies widening, persistent
+replacement, duplicate set insertion, membership, extraction and Program-independent
+child lifetime. Allocation injection covers construction and each operation. Wire
+mutations reject an unapproved pure native call and wrong arity; permitted calls
+with wrong collection kinds or wrong nominal results fail at runtime. Invalid source
+key/value types and other native operations reject before emission. These operations
+preserve structural values and cannot manufacture a nominal stamp or invoke a callback.
+Native-name collision regressions require an explicit writer rejection for local
+`map_get` and `map_has` declarations. Missing-key saved lookup retains its native trap.
+
+`tests/typed_variants.cjs` covers declared generic enums, empty and multi-payload
+constructors, immutable widening and exact-identity matching. Native assertions
+check source/target identity, numeric sharing, payload extraction and retained
+lifetime. Nested matches in arrays, arguments, subjects and arms return asserted
+values after source deletion; allocation sweeps cover each fixture. Independent
+wire mutations reject bad enum/variant indexes, arity, jump targets and v9 opcodes.
+Native variant tests cover header quota, closed budgets and recursive Tree payloads
+through arrays, including conversion-depth failure with unchanged charges/references.
+Declared enum early-return arms now have a positive saved-execution regression;
+ordinary v9 semantics and the default compiler are unchanged.
+
+`tests/typed_core_enums.cjs` pins the writer's intrinsic Option/Result declarations
+to the actual core library and exercises all four constructors, generic conversion,
+nested matching, mixed/all-returning arms, and `<-` propagation with implicit or
+explicit error returns. Native assertions check core metadata, unchanged numeric
+representation, alias and payload lifetime, and isolation between loaded universes.
+Each saved fixture is run with allocation-failure injection. Wrong payload/return
+types, reserved core-name declarations and unsupported core methods reject. The
+254/255 user-declaration boundary checks that both core declarations count towards
+the existing 256-declaration limit.
+An Error payload widening from Box[Nat] to Box[Int] checks the nested target identity;
+an all-returning match in a call argument retains its explicit subset rejection.
+
+Typed conditional execution now covers both branch outcomes, nested conditionals
+and matches, mixed and all-returning branches, no-else and empty statements,
+generic results and nominal widening. Saved artifacts run after source removal;
+native result checks and allocation-failure sweeps exercise early return with an
+already allocated argument on the stack. Wrong condition, branch and return types
+remain rejected. The existing checker also rejects a match subject whose type is
+only no-completion. These cases run in `tests/typed_core_enums.cjs`.
+
+Typed operator coverage (`tests/typed_operators.cjs`) exercises exact arithmetic,
+unary operators, comparisons, equality, inferred Range passage, all Boolean
+short-circuit outcomes, skipped and evaluated assignments/returns, compound
+assignment and generic local rebinding. Invalid types, immutable assignment and
+shadowing remain rejected. The core-enum fixture also checks nominal assignment
+widening with native schema assertions. Saved execution and allocation-failure
+sweeps cover these cases; retained operator semantics are not redefined. Saved
+mutations test invalid operator codes, jumps and runtime operand types. Native
+mutations after decoding independently test verifier bounds in untaken branches.
+
+Typed ordinary loop coverage (`tests/typed_loops.cjs`) exercises zero/multiple
+iterations, reversed ranges, arrays, Bytes through native entry, generic items,
+iterable evaluation once, repeated conditions, nested exits and returning bodies.
+Combined outer-call and unfinished inner-operand cases expose missing cleanup for
+break/continue; matches, arrays, calls and binary operands exercise offset and
+stack propagation. Nominal array extraction preserves child identity. Independent
+saved mutations reject invalid iterator targets and wrong iterator locals. Source
+checks reject exits outside loops, immutable iteration variables and invalid
+conditions/iterables.
+
+Typed pattern-loop coverage (`tests/typed_pattern_loops.cjs`) exercises repeated
+subjects, mismatch handlers once, handler bypass on break/return, Option/Result
+and multi-variant/multi-payload declared enums. Subject and handler exits preserve
+the enclosing loop scope; pending outer and inner operands make stack cleanup
+observable. Generic and nominal payload tests retain exact schema and value
+identity. Void-result ordinary matches and conditional pattern statements also
+run as saved artifacts. Invalid handler exits, error binders and immutable payload
+assignment are rejected. Native probes and allocation-failure sweeps accompany
+the saved source-independent execution cases.
+
+Typed interpolation coverage (`tests/typed_interpolation.cjs`) checks Nat, Int,
+Dec, Rat, Bool and Str rendering, with Unit through native entry. Saved artifacts
+exercise Unicode, repeated/adjacent placeholders, calls, matches, ordered mutation,
+returns and loop exits with pending operands. Native probes assert results and
+allocation-failure sweeps exercise assembly cleanup. Source and wire tests reject
+NUL literal parts, while string operands preserve NUL values. Independent wire
+mutations cover overlong text, invalid UTF-8, truncation and empty tables; native
+mutations after decoding check zero/overflow counts and missing tables.
+
+### Typed core method execution
+
+`typed_core_methods.cjs` executes saved artifacts after source removal for the
+callback-free owned core registry: Unicode text, UTF-8 bytes, array updates,
+collection lengths and numeric projections. Native entry supplies Instant/Duration
+values. Generic append/concat checks retain nominal aliases via the collection
+probe; ordered operands and terminal children are covered. Invalid bounds,
+encoding, parsing, projections and division retain runtime traps. Independent
+wire edits check disallowed native calls, wrong arity and wrong operand kinds.
+Compiler/native allowlists are pinned against the canonical registry. Successful
+main paths run through allocation-failure sweeps. No worker transport acceptance
+is implied by these opt-in saved-execution tests.
+
+### Typed source core methods
+
+`typed_core_source.cjs` compiles the actual core library with generic array and
+Option/Result methods, Unicode string predicates, byte length and Duration
+projections. It removes both source files before execution. Native probes check
+nominal aliases and time arguments; allocation sweeps cover successful programs.
+Tests distinguish user/core function names, transitive and recursive core calls,
+unused callback pruning and reached-operation rejection. Core imports and invalid
+bodies reject. The original enum-only writer remains covered by the existing
+typed suite. This is explicit core input, not general module-loader acceptance.
+
+### Typed scalar native helpers
+
+Core-source cases cover byte slice boundaries, invalid ranges, ordered operands
+and terminal exits. Native entry probes exercise Path inspection (including
+non-UTF-8 display) and Duration arithmetic plus both ratio outcomes. Independent
+wire edits check wrong operand kinds and continued exclusion of nominal-returning
+helpers. Registry assertions pin all six helpers to pure scalar contracts.
+Byte-slice main paths participate in allocation sweeps; Path/Duration native-entry
+paths run in the native probe and sanitizer checks. No filesystem I/O is added.
+
+### Typed native nominal results
+
+`typed_native_results.cjs` verifies saved execution of the first four approved adapters,
+with native-entry inputs covering both Result outcomes and Option alternatives.
+The native probe asserts exact stamped error constructors, escaped result lifetime,
+rejection of stamped/unexpected/wrong-payload raw values, and cached-index checks.
+Independent, structurally valid metadata mutations cover foreign package identity,
+swapped generic payload slots and incorrect concrete success/error types, alongside
+name mutations. The writer is checked for discarded native results and reserved
+name collisions. `typed-native-artifact` allocation sweeps include input creation,
+verification, every success/error adapter branch and cleanup. V9 remains covered by
+the existing native/bytecode regression suites.
+
+`tests/typed_modules.cjs` covers loader-resolved typed module inputs: namespace
+and selective imports, re-exports, generic records/methods, distinct same-named
+nominals, native-spelling imported functions, imported core methods and supported
+stdlib calls. Missing/cyclic/private imports and invalid unused bodies reject.
+A test-only package-input adapter exercises two versions of the same package
+and same module/type name; an independent wire reader checks exact manifest
+metadata and cross-version calls reject. Unused unsupported functions are pruned;
+reached ones reject. Repeated compilation is deterministic. Sources are removed
+before native saved execution, checked Answer inspection and allocation sweeps.
+
+`tests/typed_constructors.cjs` covers Unit literals, generic fields and Result
+payloads, early Unit returns and loop exits, persistent empty Bytes, lexical current
+paths, text/native Path construction, exact empty/NUL errors and non-UTF-8 native
+round trips. Imported Duration factories exercise exact and fractional nanoseconds.
+Wrong constructor argument types/arity reject. Every positive artifact runs after
+source removal with checked Answer inspection and allocation-failure sweeps.
+The native result probe checks both constructor adapters against all PathError
+variants and rejects already-stamped results. Numeric assertions preserve the
+existing representation-sensitive Nat/Int equality contract.
+
+### Native composite snapshot prerequisite
+
+`make snapshot-check` covers all 12 scalar kinds, logical arrays/maps/sets, checked
+records/variants, physical sharing, exact known charges and one-byte-short rejection.
+Escaped fields retain the full charge after root release; owned Bool/Unit copies
+release normally. Hidden array suffixes are omitted. Snapshot lookup caches stay
+absent while ordinary containers still cache. Cycles, unsupported resources, odd
+map layouts, node/work limits and inconsistent schemas reject. A three-node graph
+with 16000 repeated elements succeeds; 17000 exhausts the shared schema-work limit
+during copying and restores payload/schema charges and source reference counts.
+Fault injection checks 56 allocation sites across record, variant, map, Rat, Range
+and Unit snapshots. `typed_snapshots.cjs` adds saved-program values and retained
+members surviving Program teardown and release of external accounting-owner
+ownership. The reservation keeps that owner and its workspace alive. Range endpoints and
+rendering are preserved; its existing identity-sensitive equality is unchanged.
+Native typed queue tests cover capacity and retained-payload bounds independently,
+foreign schema owners, unchanged ticket identity after rejection, waiting receivers,
+pending cancellation, close/drain, abort dispositions and already-received leases.
+Fault injection exercises 25 queue creation/admission allocation sites in addition
+to the 56 snapshot sites. Saved-program queue probes retain received members past
+lease release, source/Program teardown and queue destruction. Native module,
+ASan/UBSan and 2659 native allocation-failure cases pass. Bytecode validation passed
+in 82 seconds (the historical 15-second advisory remains). Source adapter admission,
+endpoint authority and sink acknowledgement remain outside this checkpoint.
+
+### Native typed worker-service integration
+
+Native service contracts cover mixed byte/typed configuration, task-bound grants,
+wrong-mode and duplicate submission rejection, source endpoint refusal, a stopped
+producer reconciled before another group receives, committed effects after token
+expiry, exact committed/cancelled send outcomes, abort/discard draining and aliases
+surviving service destruction. Schema/quota rejections compete with successful
+wakes under a one-event ring, with exactly-once outcomes and no rejected payload
+charge. Native readiness errors trap the waiting task; source Result semantics are
+not enabled by this owner-facing API. The
+allocation sweep covers 39 service setup/snapshot admission sites, including partial
+construction cleanup and unchanged source references; the native fault total is
+2698. These are native owner/lease contracts, not typed source completion coverage.
+
+### Typed received-lease handler admission
+
+Saved artifacts pass records, nested collections and scalar fields through a mixed
+native service into verified single-parameter handlers, including generic helper
+calls. The service and source value are destroyed before handler execution; a
+returned field remains valid after group and Program teardown. Rejections cover
+wrong parameter types, wrong arity, generic entries without type arguments, unverified programs,
+foreign function pointers/artifact universes,
+discarded/released leases and empty arrays with mismatched declared element types.
+Deadline cancellation releases frame-held quota. Three saved-artifact allocation
+sweeps each cover nine non-generic and five generic admission sites and reject each
+admission failure without leaking references or consuming the first worker slot,
+then retry and execute successfully. This is native owner dispatch; source async
+completion is not enabled. Generic handlers additionally run with explicit closed
+type arguments, rejecting missing, extra, wrong and foreign environments. Both
+entry modes retain their checked frame environment independently of the caller
+and run through allocation-failure/retry sweeps. An independent phantom type
+argument loses its caller-owned handle before execution, and a generic deadline
+case releases its caller-owned environment before cancellation.
+
+Native modules, snapshot contracts, 2698 existing native allocation-failure cases,
+the saved-handler sweeps and ASan/UBSan pass. Bytecode validation passed in 76
+seconds with the historical 15-second advisory. Final bootstrap/full integration
+and representative workload acceptance remain batch-end work.
+
+### Native typed endpoint descriptors
+
+Literal wire tests cover endpoint tag/target/arity, truncated sections and invalid
+argument references. Native contracts cover exact and foreign schema identity,
+unstamped endpoint rejection, closed budgets, retained metadata after owner release,
+snapshot refusal and byte-source rejection before request registration. Service
+contracts reject wrong payload types, byte queues, non-endpoint types and expired
+invocations. Allocation sweeps cover metadata resolution and stamped value creation.
+Executable typed profiles, compiler emission and async Result completions remain
+separate acceptance work.
+
+A full v10 Program verifies before an unused endpoint descriptor is added, then
+rejects with verified_typed cleared. Native and sanitizer contracts pass, including
+2703 allocation failures; bytecode validation passed in 75 seconds with its
+historical 15-second advisory. Final bootstrap/full integration remains pending.

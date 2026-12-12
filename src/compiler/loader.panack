@@ -1,4 +1,6 @@
-import project/src/compiler/module_effects::{check_state_payload_facts}
+import project/src/compiler/body_types::{body_signatures}
+import project/src/compiler/module_bodies::{check_module_guards_indexed, check_module_bodies_explained_indexed}
+import project/src/compiler/module_effects::{check_module_effects_indexed, check_function_effect_facts_indexed, check_state_payload_facts_indexed}
 pub import project/src/compiler/module_summaries::{SourceSummary}
 import project/src/compiler/module_summaries::{ModuleSummary, declaration_projection}
 import project/src/compiler/module_bindings::{ModuleBodyAvailability.CompleteModuleBodies, ModuleBodyAvailability.SummaryModuleBodies, loaded_module_declaration_index}
@@ -18,9 +20,9 @@ pub import project/src/compiler/module_bodies::{
   Diagnostic, LoadedModule, ModuleBindingGraph, ModuleSignature, BoundFunctionBody
 }
 import project/src/compiler/module_bodies::{
-  body_anonymous_functions, CheckedModuleBodies, check_module_guards, body_subtraction_evidence_entries, BodyCheckStatus.BodyIdentityChecked, check_module_bodies, check_module_bodies_explained
+  body_anonymous_functions, CheckedModuleBodies, body_subtraction_evidence_entries, BodyCheckStatus.BodyIdentityChecked
 }
-import project/src/compiler/module_effects::{CheckedModuleEffects, check_module_effects, FunctionEffectFacts, collect_function_effect_facts, check_function_effect_facts}
+import project/src/compiler/module_effects::{CheckedModuleEffects, FunctionEffectFacts, collect_function_effect_facts}
 pub import project/src/compiler/module_bindings::{ModuleIdentity}
 import project/src/compiler/module_bindings::{ModuleBindings, ModuleDeclarationKind.ModuleFunction, collect_module_bindings, module_binding_diagnostics, source_module_identity, source_package_module_identity, module_relative_path, module_programs}
 import project/src/compiler/module_signatures::{CheckedModuleSignatures, check_module_signatures}
@@ -1155,11 +1157,13 @@ pure check_project_sources_with_reuse(
       signatures = signatures.concat(checked.declarations)
       diagnostics = diagnostics.concat(checked.diagnostics)
     }
+    // This complete signature snapshot is shared by every checking phase below.
+    indexed_signatures = body_signatures(signatures)
     if diagnostics.len() == 0 {
       for module in loaded.modules {
-        guards: CheckedModuleBodies = check_module_guards(graph, loaded.modules, signatures, module)
+        guards: CheckedModuleBodies = check_module_guards_indexed(graph, loaded.modules, indexed_signatures, module)
         diagnostics = diagnostics.concat(guards.diagnostics)
-        guard_effects: CheckedModuleEffects = check_module_effects(graph, loaded.modules, signatures, guards.functions, false)
+        guard_effects: CheckedModuleEffects = check_module_effects_indexed(graph, loaded.modules, indexed_signatures, guards.functions, false)
         diagnostics = diagnostics.concat(guard_effects.diagnostics)
       }
     }
@@ -1178,7 +1182,7 @@ pure check_project_sources_with_reuse(
         CheckedModuleBodies(functions, [])
       } else {
         rechecked = rechecked.append(module.bindings.identity)
-        check_module_bodies_explained(graph, loaded.modules, signatures, module, retain)
+        check_module_bodies_explained_indexed(graph, loaded.modules, indexed_signatures, module, retain)
       }
       if code_mode {
         if use_previous {
@@ -1195,13 +1199,13 @@ pure check_project_sources_with_reuse(
         identity_ready = identity_ready && body.status == BodyIdentityChecked() && body.deferred.len() == 0
       }
     }
-    state_diagnostics = check_state_payload_facts(graph, loaded.modules, signatures,
+    state_diagnostics = check_state_payload_facts_indexed(graph, loaded.modules, indexed_signatures,
       if code_mode { effect_facts } else { collect_function_effect_facts(bodies) })
     diagnostics = diagnostics.concat(state_diagnostics)
     identity_ready = identity_ready && state_diagnostics.len() == 0
     checked_effects: CheckedModuleEffects = if code_mode {
-      check_function_effect_facts(graph, loaded.modules, signatures, effect_facts)
-    } else { check_module_effects(graph, loaded.modules, signatures, bodies, retain) }
+      check_function_effect_facts_indexed(graph, loaded.modules, indexed_signatures, effect_facts)
+    } else { check_module_effects_indexed(graph, loaded.modules, indexed_signatures, bodies, retain) }
     if signatures_valid {
       diagnostics = diagnostics.concat(checked_effects.diagnostics)
       effects = effects.concat(checked_effects.evidence)

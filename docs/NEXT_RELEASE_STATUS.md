@@ -1,11 +1,1122 @@
 # Next release status
 
+## Current concurrency decision record, 12 December 2026
+
+This is the current summary for GI#789's supporting concurrency work on
+feature/typed-worker-transport. It retains the scheduler optimisations from
+1faecf6a and adds the 12 December stored-parameter eligibility correction.
+The earlier optimisation search paused. On 12 December the owner clarified that
+performance is not settled and remains open to revisiting. The [final-candidate reassessment](roadmap/records/concurrency-final-performance-reassessment.md)
+now passes all 63 compiler/runtime cells, 20 worker cells and four diagnostic
+profiles. It confirms unresolved typed-execution and ordinary-memory costs.
+The [member-contract census and trial](roadmap/records/member-contract-resolution-trial.md)
+now identify 8.05 million simple-array root-cache misses per typed compiler build.
+A scalar-member borrowing trial passed native checks but did not improve wall/CPU
+time and raised ordinary RSS; it is rejected. The subsequent
+[empty-array specialisation](roadmap/records/empty-array-member-specialisation.md)
+avoids temporary handles for 7.31 million eligible requests. Four paired compiler
+builds improve typed wall time 2.96%, CPU 2.92% and instructions 2.61%, with exact
+output parity. Full canonical validation passes in 1217 seconds. Ordinary RSS and saved-array timing
+remain mixed; typed compilation still takes about 21% longer than ordinary v9.
+Integration is not yet recommended. The retained runtime
+passed local correctness validation, but performance
+acceptance, integration of the current branch and default-v10 promotion remain
+open. The owner's earlier rejection of the measured overhead has not been
+superseded by an acceptance decision.
+
+The checkpoint narratives below are historical evidence. Their instructions to
+start another optimisation, and descriptions of then-missing implementation, do
+not override this summary or the
+[current execution checkpoint](roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint).
+This record does not allocate concurrency or the HTML/crawler programme to a release.
+
+### Provisional programme estimate
+
+The 12 December status assessment estimates 87% engineering progress for the
+current native-owned cooperative concurrency scope, using the unchanged
+11 December weights. This is not accepted release completion or a time forecast.
+Keep them stable in later reports unless evidence changes the scope or estimate.
+Public source-level worker construction, multicore execution and the HTML/crawler
+implementation are outside this denominator.
+
+| Area | Weight | Estimated completion | Contribution |
+| --- | --- | --- | --- |
+| Scheduler, queues, cancellation and ownership | 30% | 100% | 30 points |
+| Typed v10 execution and composite transport | 30% | 90% | 27 points |
+| Application completion and real backend | 10% | 100% | 10 points |
+| Performance analysis and acceptance | 20% | 65% | 13 points |
+| Writer/seed transition and integration | 10% | 70% | 7 points |
+| Total | 100% | | 87 points |
+
+Typed source-map replay, both compiler fixed points and full local validation
+move writer/integration from 50% to 70%, adding two points without changing the
+weights. Hosted integration and owner performance disposition remain open. The
+[development integration proposal](roadmap/records/concurrency-integration-disposition.md)
+sets out the exact costs, responsible role, review triggers and approval sequence;
+it is not an accepted performance exception.
+
+Foundation implementation earns most of the credit; final programme acceptance
+still depends on the gates below. The validated stored-parameter correction closes the
+recorded phantom/recursive eligibility gap. The validated file backend completes
+the selected application contract, moving that area from 60% to 100% and adding
+four weighted points. Performance disposition and final writer/integration gates
+remain open. The validated production writer/cache/manifest routes, refreshed v9
+seed and production v10 fixed point move writer/seed integration from 20% to 50%,
+adding three weighted points at that earlier checkpoint. Typed maps are now
+validated; final integration remains unfinished. Stronger backend guarantees remain separate, unselected scope.
+
+### What the performance evidence establishes
+
+Keep these comparisons separate. They use different pinned candidates and answer
+different questions; their improvements cannot be combined into one programme
+speed-up.
+
+| Question | Retained evidence | Remaining limitation |
+| --- | --- | --- |
+| Did remediation improve the initially slow typed compiler? | Schema-resolution sharing, compact value headers, call/handle reuse, verified dispatch and compiler indexing are retained; the checkpoints below link their checks and comparisons. | Earlier complete-system timings include compiler improvements. They do not establish that the new runtime itself has no overhead. |
+| What does the new runtime cost ordinary programs? | The [final 63-cell assessment](roadmap/records/concurrency-final-performance-reassessment.md) runs the same final v9 compiler/source on historical and current runtimes. Uncached medians are 14.41s and 14.70s; peak RSS is 519.844 and 583.609 MiB. | Across longer builds, ordinary median wall overhead is 2.01–2.83% and RSS overhead 9.14–12.27%. Empty-cache wall ranges overlap. Memory and performance acceptance remain unresolved. |
+| What does typed v10 add? | The final assessment executes the compiler in v10 versus v9 while emitting identical v9 outputs. Uncached medians are 18.40s and 557.844 MiB versus current-v9 14.70s and 583.609 MiB. | Longer builds add 25.17–26.12% wall and 22.12–22.69% instructions, with lower compiler peak RSS. Typed saved tree/array execution adds about 25% wall. Default promotion is held; counted simple-array contract construction is the next bounded target. |
+| What does the cooperative byte pipeline cost? | The latest [48-cell READY-root series](../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026) records candidate native medians of 0.503s serial, 0.920s with one handler, 1.217s with two and 1.366s with four, for the same total work. | Queues and scheduling provide isolation and lifecycle behaviour absent from direct serial execution. This fixture shows their cost, not CPU scaling; all handlers share one native owner thread. Per-record latency remains unmeasured; the separate typed-order comparison below supplies composite-workload timings. |
+| What does the representative typed order pipeline cost? | The [final fixed 20-cell series](roadmap/records/concurrency-final-performance-reassessment.md#worker-results-and-correctness) retains four warmups and four measured rounds per mode. Native wall medians are 10.825ms serial, 18.250ms W1, 18.511ms W2 and 20.193ms W4, with exact results and ownership accounting. | Worker medians are 1.69×, 1.71× and 1.87× serial for this short batch. Background load and included fixture-owner bookkeeping limit attribution. The separate [instrumented latency observation](../tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026) remains retained. Copy attribution and overall acceptance remain open. |
+| Were the scheduler changes worth retaining? | Collection/settlement guards improve their fixed worker comparisons. The final READY-root change lowers one/two-handler medians by 3.35%/5.37%; every worker instruction pair is lower. | Serial and four-handler wall results remain mixed; four-handler RSS is higher in five of six pairs. Retention is not broader performance acceptance. |
+| Is another scheduler optimisation justified now? | The [final six profiles](../tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026) and all 96 batch checks pass. Independent review supports stopping. | Merged profile addresses prevent isolating a material removable preparation cost. No extra state counter or automatic optimisation trial is selected. |
+
+The [production-writer comparison](../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+measures this integration's incremental default-v9 cost on package-tool compilation:
+four paired wall medians are 4.205s before and 4.195s after, with overlapping ranges;
+median peak RSS rises 1.43%. This supports retaining the integration for that
+workload, without settling the separate runtime or v10 performance decisions.
+
+The [final assessment record](roadmap/records/concurrency-final-performance-reassessment.md)
+retains full ranges, CPU/instructions, preparation failures, hashes and next actions.
+These are matched comparisons within the new series, not evidence of improvement
+over different earlier inputs. The estimate remains 87%; measurements do not
+constitute performance acceptance.
+
+The broad comparison has three repetitions per scenario and reports descriptive
+ranges, not statistical confidence. Final warm-cache 40/40/40ms observations are too
+close to timer resolution for a precise percentage claim. RSS is process high-water
+memory, not retained live allocation. The separate typed-order series has four
+measured repetitions per mode and does not alter those earlier comparisons.
+No numerical acceptance threshold has been invented.
+
+### Implemented foundation and open gates
+
+Typed composite transport is implemented in the development checkpoint. Saved
+v10 fixtures exercise records, variants, collections, generic calls and awaits,
+nominal identity, snapshot ownership and typed endpoint checks. Source adapters
+provide send/receive; the native host still creates and owns the service.
+Do not turn older byte-only checkpoint limitations into new implementation tasks.
+
+| Gate | Current state | Required next outcome |
+| --- | --- | --- |
+| Existing runtime correctness | The new supported State-poll regression checks same-time readiness, completion and cancellation. Normal/sanitizer suites, mutation sensitivity and canonical make check (1153.8s) pass; see its [validation record](../tests/VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026). | Real task networking is unavailable through the current owner API, not an omitted supported integration test. Any future network grant requires its own contract and acceptance. Future changes retain applicable focused and canonical validation. |
+| Delivery boundary | The current service is native-owned and cooperative. Public source task/channel construction is explicitly unselected in the [composite contract](roadmap/records/composite-worker-payload-contract.md). | Keep subsequent composed acceptance within this existing boundary unless a separate scope decision changes it. A public constructor or multicore runtime needs an explicit scope/design decision; neither is silently added to this checklist. |
+| Typed eligibility and lifetime | The [coverage reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md) maps existing cases and adds shared plain/refined aliases, large-backed source prefixes and State/array-held snapshots. Focused normal/sanitizer checks, independent review and canonical make check (1149.5s) pass. | The stored-parameter analysis now resolves the resource-phantom discrepancy and bounded recursive-generic cases. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds. The selected backend is recorded below; programme acceptance remains open. |
+| Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
+| Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
+| Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. The final-candidate reassessment is complete. The scalar-member trial is rejected; investigate counted simple-array construction before a merge recommendation; further optimisation remains open, with no invented passing threshold. |
+| Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. Native typed disassembly passes focused normal/sanitizer checks and canonical make check (1207s). Typed source-map replay now passes both compiler fixed points, v9/v10 launcher checks and canonical make check (1157s); focused unmapped timing ranges overlap. | Perform applicable hosted integration validation and present retained performance evidence for owner disposition. Default promotion still requires explicit performance acceptance. |
+
+### Recommended continuation
+
+Retain the reviewed improvements and keep default v9. The polling/count gap is
+covered through supported State waits; the earlier real-network label was too
+broad because task-owner sessions cannot grant networking. The
+[bounded application-completion fixture](roadmap/records/worker-application-completion-acceptance.md)
+now implements typed response/output/acknowledgement records, reserved control
+capacity, unknown outcomes and explicit shutdown barriers. Saved-v10 helper and
+snapshot preflights pass under the fixed limits. The [validation record](../tests/VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
+records passing focused normal/sanitizer, mutation and canonical checks. The
+[acceptance reconciliation](roadmap/records/worker-composite-acceptance-reconciliation.md)
+now records passing untimed saved-v10 capacity and pure/serial result checks for
+256 nested-data inputs. The original 4096-work rejection is preserved; the
+reviewed assessment cap is 16384, with no runtime-default change. All retained
+result snapshots fit within 8 MiB and release to zero in that direct budget
+preflight. Fixed cooperative W1/W2/W4 runs now pass exact output, operation/lease
+accounting and held-lease cancellation under normal and supported sanitizer
+checks. Their original four-wait-record resource rejection is preserved; a
+reviewed assessment-only increase to eight passes. The first frozen throughput,
+CPU and process-RSS series now completes all twenty cells with exact results.
+Its 1.68–2.02× worker/serial median wall ratios include cooperative ownership and
+coordination on one thread. The earlier recommendation to retain this
+implementation without another optimisation search was not owner acceptance.
+The owner is prepared to revisit performance. The final-candidate reassessment
+covers worker costs and the separate ordinary-runtime and v10 compiler costs;
+all remain unaccepted. The member-contract census is complete and its isolated
+scalar-borrowing trial is rejected. The next bounded target is repeated simple-array
+contract construction; neither rejected scalar trial is revived. The instrumented
+per-record latency task is complete, with worker p95 medians of 0.231–0.247 ms.
+The resource-phantom correction now passes focused normal/sanitizer checks and
+adds bounded recursive-generic coverage; canonical make check passes in 1228 seconds.
+The selected local-file sink now passes ten focused real-file schedules for
+process-observed write/close/readback and synchronous quiescence; canonical
+make check passes in 1173 seconds. This does not claim crash durability or asynchronous host
+cancellation. The [isolated transition proof](../tests/VALIDATION_PROFILE.md#gi789-isolated-writer-transition-proof-12-december-2026) now establishes an old-seed/new-writer chain with three identical
+v10 compiler artifacts, old-reader rejection and saved worker execution. The production driver now has a development opt-in for standalone and manifest
+applications with format-separated whole-artifact caching. Five focused launcher
+groups and artifact preflight pass; v9 seed refresh, production v10 fixed point
+and canonical make check pass (1158 seconds). The seed refresh also exposed stale
+watchdog phase names; indexed and typed checking now retain bounded observation
+with deliberate-stall and mutation coverage. Native
+v10 disassembly now covers verified source and saved artifacts without execution.
+All 37 opcodes, constants and schema references have focused coverage; sanitizer
+checks and canonical make check pass (1207 seconds). The conservative overall
+estimate advances to 87% with validated typed mapping; final integration remains open.
+The internal writer now captures bounded nearest-source origins with identical
+v10 bytes and explicit epilogue attribution. The subsequent typed sidecar, exact
+replay and public locate implementation now uses a distinct v10 profile and bounded
+native inspection. Both compiler fixed points and v9/v10-hosted launcher checks
+pass; canonical make check passes in 1157 seconds. The compiler watchdog now
+charges anonymous interpolation lexing to its enclosing parser without renewing
+the deadline. Focused before/after unmapped timings overlap; broader performance
+disposition remains open. The earlier origin-capture checkpoint passed canonical
+make check in 1199 seconds.
+Next reassess the final candidate under the retained matched-workload protocol,
+then recommend whether to optimise further or proceed to hosted integration.
+Default-v10 promotion remains held.
+A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
+for this existing service boundary.
+
+Hosted integration and owner performance disposition remain required before
+promotion. The delivery maintainer owns these engineering and
+evidence actions; only the owner can accept the trade-offs or change release scope.
+Passing a test or agreeing to continue is not acceptance of the remaining costs.
+The wider HTML toolkit/crawler remains open; this record does not claim parser,
+selector or crawler delivery. No website content changes are needed for this
+unreleased internal transport change.
+
+## Performance remediation history
+
+GI#789 performance acceptance now has an explicit
+[analysis and optimisation checklist](roadmap/records/typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance),
+agreed on 10 December 2026. The
+[initial audit and measurements](../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)
+are recorded: full compiler-source compilation has higher current-v9 time/RSS
+than the pre-GI#789 VM, and v10 takes roughly twice current-v9 time. A diagnostic
+profile identifies repeated schema resolution as the first optimisation target;
+v9 memory growth needs separate attribution. Fixes, incremental-cache and broader
+runtime measurements, composed concurrency and final remeasurement remain pending.
+The owner has rejected these costs. The
+[remediation delivery plan](roadmap/records/typed-artifact-execution-contract.md#performance-remediation-delivery-plan)
+is the next priority; default-v10 promotion is held pending explicit performance
+acceptance. The historical VM includes preceding ergonomics work, and identical
+compiler/source inputs were used; the v9 RSS increase still needs causal attribution.
+
+The [first remediation checkpoint](../tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+reduces repeated schema-resolution work. Paired v10 full-compiler median time
+falls from 45.21s to 28.33s with identical output; focused normal/sanitizer checks
+pass and independent review findings are addressed. A historical-VM padding
+control raises median RSS from 461.70 to 576.91 MiB, supporting value layout and
+allocation size as a major contributor. At that checkpoint the memory fix was not implemented;
+the balanced-order v9 follow-up shows a 5.8% median slowdown requiring further
+binary-layout investigation. This checkpoint is provisional. The remaining costs
+and final acceptance stay open.
+
+The [compact-header checkpoint](../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026)
+reduces Value from 88 to 80 bytes on the measurement host, lowering full-compiler
+median RSS by 62.22 MiB (10.7%) for v9 and 59.03 MiB (10.2%) for v10. Timing
+ranges overlap; no speedup or parity is claimed. Separately linked v9 controls
+show a 1.2% median difference rather than the earlier 5.8%, without proving its
+cause. Remaining ordinary/typed execution costs and final acceptance stay open.
+Matching v9/v10 profiles and broader workload comparisons are next; default-v10
+promotion remains held.
+
+The [cleanup and HTTP classification checkpoint](../tests/VALIDATION_PROFILE.md#gi789-empty-cleanup-calls-10-december-2026)
+removes empty metadata cleanup calls, releases only resolved generic arguments
+and rejects unrelated HTTP operation names before table lookup. Reviewed failure/
+retry and exact-ID tests pass. Separate paired series show modest reductions:
+cleanup v9/v10 wall medians improve 2.1%/1.5%; the HTTP follow-up v10 median
+improves from 26.46 to 25.52s (3.6%). The latter also changes v9 timing despite
+v9 skipping that runtime classifier, so code-placement/measurement uncertainty
+remains explicit. All 27 compiler outputs are identical. Final v10 still takes
+24.9% longer than v9 in the follow-up. Contract construction/allocation is the
+next measured target; broader comparisons and final acceptance remain open.
+
+The [live core-handle checkpoint](../tests/VALIDATION_PROFILE.md#gi789-live-core-handle-sharing-10-december-2026)
+shares existing immutable core handles within each owner, with a charged
+104-byte owner index on this host and no retained handle cache. Native, complete
+typed-execution and focused sanitizer checks pass after independent review.
+Paired v10 median time falls 25.58 to 24.61s (3.8%) and retired instructions
+fall 3.9%; all 15 compiler outputs match. Ordinary-v9 median is 1.6% slower,
+and RSS medians rise slightly within overlapping ranges. Those concerns remain
+open. Final v10 is still 17.6% slower than v9 in this series.
+
+The [cached-build and saved-workload follow-up](../tests/VALIDATION_PROFILE.md#gi789-cached-builds-and-saved-workloads-10-december-2026)
+records 120 observations across three rotated series, including 750 hello
+launches in 15 timed batches. All expected outputs and cache reference bytes
+match. Against the preceding VM, typed retained-tree, cold-cache and edited-build
+medians fall 8.1%, 5.4% and 8.5%; typed arrays show no improvement. Current typed
+execution still takes 33.7% longer than v9 on repeated trees, 21.3% on arrays,
+and 18.6%/18.0% on cold/edited builds. Warm builds take 0.04–0.07s, too close to
+timer resolution for fine percentage comparisons. Ordinary-v9 time/RSS concerns
+remain open. Performance acceptance, final full validation and default-v10
+promotion remain held.
+
+The [constructor scratch checkpoint](../tests/VALIDATION_PROFILE.md#gi789-constructor-operand-scratch-10-december-2026)
+removes temporary heap operands for constructors of up to eight members and
+shares their dispatch block. Reviewed boundary/ownership tests and 7,192 allocation
+failures pass normally and under sanitizers. Final paired tree medians improve
+1.1%/1.7% for v9/v10 and arrays improve 7.9%/3.3%. All 80 observations across the
+initial, follow-up and final series retain correct outputs. Final compiler wall
+medians are +0.1%/-1.2%, with instruction counts +0.5%/+0.1%; the earlier mixed
+compiler results remain visible, so compiler speed is inconclusive. Ordinary-v9
+concerns, performance acceptance and promotion remain held.
+
+The [live call-contract checkpoint](../tests/VALIDATION_PROFILE.md#gi789-live-call-contract-sharing-10-december-2026)
+shares immutable nongeneric environments only while callers retain them, with
+charged owner-local weak slots. Reviewed quota, lifetime and failure/retry tests
+pass; existing work limits and value checks remain intact. All 36 measured outputs
+match. Typed tree median time improves 12.0%, with instructions down 12.1%; compiler
+v10 time improves 1.2%, with instructions down 1.8%; arrays are unchanged. Ordinary
+v9 medians worsen 1.4–2.4% with overlapping ranges, so that concern
+remains open. A [separate balanced v9 follow-up](../tests/VALIDATION_PROFILE.md#gi789-controlled-v9-follow-up-10-december-2026)
+checks all 48 measured outputs and six warm-ups: tree median improves 2.28%,
+but arrays/compiler worsen 1.43%/1.10%. Pair directions are mixed and ranges
+overlap; instruction medians change by less than 0.1%. This does not establish
+no regression. A fresh typed compiler profile confirms residual call setup and
+value/allocation work. The [lookup experiment and partial layout control](../tests/VALIDATION_PROFILE.md#gi789-typed-function-lookup-10-december-2026)
+retain all 64 correct measured outputs. Name-based typed lookup is rejected:
+compiler median time worsens 6.12%, with no demonstrated tree/array benefit.
+The runtime returns to its preceding baseline; useful entry regression tests stay.
+Partial-layout v9 array/compiler medians improve 1.43%/1.05%, so the preceding
+slowdown does not repeat there, but causal attribution and final v9 acceptance
+remain open. This led to the direct-call index work below.
+
+The [verified direct-call index checkpoint](../tests/VALIDATION_PROFILE.md#gi789-verified-direct-call-indices-10-december-2026)
+reuses the existing instruction field after verification, with bounds and exact
+pointer checks before callee access. External entry and owner/value checks remain.
+Reviewed cache/re-verification regressions and full native, sanitizer, fault and
+typed execution checks pass. In 48 paired observations, typed compiler median
+time improves 3.76% with instructions down 0.78%; typed trees improve 1.19%,
+and typed arrays are unchanged. V9 compiler median time worsens 6.16% in that
+matrix; a separate six-pair follow-up plus two warm-ups gives effectively
+unchanged time (-0.26%), so the slowdown does not repeat there. Both series
+remain visible and ordinary-v9 acceptance is still open. Retain the candidate
+on the development branch and audit residual typed value-validation/metadata
+work next. Performance acceptance, final full checks and promotion remain held.
+
+The subsequent [schema fast-path experiment](../tests/VALIDATION_PROFILE.md#gi789-schema-fast-paths-10-december-2026)
+was rejected. Three shortcuts reduced typed compiler instructions by 1.33%,
+but a warmed 60-launch comparison (12 warm-ups, 48 measured observations)
+showed ordinary-v9 compiler median wall time up 3.97%, slower in all four pairs.
+Typed compiler wall time improved only 0.42%, with mixed paired results.
+The runtime is restored to the preceding direct-call index checkpoint; exact
+work-limit, resolution and allocation-order regression tests are retained.
+The evidence does not establish a cause for the slowdown. Repeated generic
+environment validation during call construction remains a candidate for audit,
+not an implemented optimisation. Acceptance and promotion remain held.
+
+The [call-environment validation experiment](../tests/VALIDATION_PROFILE.md#gi789-call-environment-validation-10-december-2026)
+also failed to improve performance and was rejected. Its fixed warmed series
+shows typed compiler median time up 0.90%, slower in all four pairs, with
+instructions up 0.09%. The previous runtime is restored; maximum-arity, public
+validation and allocation-rollback tests are retained. Normal/sanitizer and
+complete typed-execution checks passed for the candidate. The next bounded
+experiment is terminal equality: assembly confirms traversal-stack setup before
+simple comparisons, but its cost and any benefit from separation are unmeasured.
+Exact comparison and allocation behaviour must remain unchanged. Performance
+acceptance and promotion remain held.
+
+The [terminal equality investigation](../tests/VALIDATION_PROFILE.md#gi789-terminal-equality-10-december-2026)
+tested two distinct implementations; both were rejected. The first slowed
+compiler medians 7.81% (v9) and 5.90% (v10). The second variant inlined its
+classifier but still worsened medians 5.74% and 4.54%, despite lower instruction
+counts. Separate focused tests showed terminal gains but
+continued deep-equality losses. The runtime is restored; endpoint, mixed-value
+and exact traversal-growth regression tests are retained. Next, characterise
+root kinds, terminal decisions, nested visits and depth/allocation frequencies
+in the retained compiler workloads before another refactor. Diagnostic counts
+will require byte parity and are not performance evidence. Acceptance remains open.
+
+The [compiler equality census](../tests/VALIDATION_PROFILE.md#gi789-compiler-equality-census-10-december-2026)
+now supplies that diagnostic evidence. Four runs per probe preserve exact compiler
+bytes and base counts: 170,571,073 calls, 132,466,511 structural roots, at most nine
+live traversal frames and no traversal-growth allocations. The record-name
+refinement accounts for all eligible roots; declaration and module identity
+labels contribute 99.79%. Repeats agree within each format; v9 and v10 use
+different raw label spellings but have the same counts. Counts are main-thread
+events, not timings or source-call attribution. The next bounded experiment is
+a name-mismatch prefilter in the two signature-array lookups, retaining full
+identity checks and last-match behaviour. No product change or speed-up is claimed
+here; performance acceptance and promotion remain held.
+
+The [signature lookup experiments](../tests/VALIDATION_PROFILE.md#gi789-signature-lookup-experiments-11-december-2026)
+reject both rewrites. Name-prefilter compiler medians worsen 7.14% (v9) and
+7.31% (v10); reverse indexing fails its separate v9 screen. Original compiler
+source is restored, with 24 lookup regressions retained and all 4,057 focused
+assertions passing. A subsequent entry/return observer identifies 61,101 body
+lookups over 1,655-entry arrays, totalling 101,122,155 full-scan comparison
+opportunities; emission lookup contributes 360,790. Both baseline formats agree
+and preserve exact output bytes. Counts are not timings or proof of shared array
+identity. Next, assess an immutable name-bucket index bound to the exact signature
+set and shared through body contexts, preserving full identity and last-match
+selection while measuring construction and retained memory. No optimisation is
+retained from this checkpoint; acceptance and promotion remain held.
+
+The [shared body-signature index](../tests/VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+is retained as a development improvement. One immutable index per complete checking
+pass is shared through guards, bodies, effects and derived contexts; lookup keeps
+full identity and last-match behaviour. All eight measured compiler pairs improve:
+v9 medians fall 19.050 to 12.970s (31.92%), and v10 22.455 to 16.765s (25.34%).
+All outputs are byte-identical. The v10/v9 median gap nevertheless grows from
+3.405 to 3.795s (29.26% over indexed v9), and v10 peak RSS median rises 8.84 MiB
+(1.71%, with overlapping ranges). These concerns remain open. Focused suites pass
+4,071, 467 and 14 assertions; the saved v10 fixture passes 32. Candidate v9
+self-compilation and the rebuilt typed writer preserve exact compiler bytes.
+Next, attribute typed work in index construction and repeated lookup before
+another rewrite. Final seed/full validation, broader performance acceptance and
+default-v10 promotion remain held.
+
+The subsequent [schema attribution census](../tests/VALIDATION_PROFILE.md#gi789-typed-schema-attribution-11-december-2026)
+finds one index construction and 61,101 lookups, with no collection traversal
+inside the lookup hook intervals. Two repeats per format agree exactly and all
+four compiler outputs match the frozen baseline. The typed workload makes
+126,017,375 schema-resolution calls and 31,106,671 successful handle allocations;
+more than 99% of each occurs outside the selected construction/lookup intervals.
+These are overlapping event counts, not elapsed-cost attribution. Four native
+profiles retain exact outputs but fail their endpoint-coverage gate, so their
+resolver/allocation call chains are exploratory evidence only. A second repeated
+census identifies 3,324,410 allocations (10.69% of the total) within requests
+that could reuse an already-retained call result. This selects a bounded reuse
+trial; it does not predict speed-up. Performance acceptance remains open.
+
+The [retained call-result trial](../tests/VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026)
+reuses an existing result handle without new persistent storage, preserving
+ordinary resolution on misses and failed retains. Full normal native-unit and
+native-fault suites pass, including 7,142 injected allocation failures; focused
+sanitizer schema checks also pass. All 20 compiler outputs match exactly. In the
+four paired rounds, v10 median wall time falls 16.635 to 16.520s (0.69%) and retired
+instructions fall 1.00%; wall time improves in three pairs and rises in one.
+V9 wall changes split evenly in direction, with medians 12.750 and 12.725s.
+This is a small development improvement, not a general performance guarantee or
+proof of no v9 regression. V10 median peak RSS falls 0.82% in this series, which
+does not resolve the earlier memory concern. The typed median remains 29.82% above
+v9. Next, quantify repeated resolution during record-member validation and call
+construction before choosing another optimisation. Final seed/full validation,
+wider performance acceptance and default-v10 promotion remain open.
+
+The subsequent [resolver-origin census](../tests/VALIDATION_PROFILE.md#gi789-resolver-origin-attribution-11-december-2026)
+finds 27,782,261 remaining handle allocations in the fixed typed compiler workload.
+Record-field resolution accounts for 12,955,799; call-construction parameters and
+results account for 7,435,062. Closed collection-root requests account for
+16,838,227 allocations across all origins (60.61%), including their descendant
+handles. Two diagnostic repeats agree exactly and preserve the frozen compiler
+output. These counts motivate a bounded trial of weak sharing for closed compound
+roots; they are neither live-hit counts nor predicted runtime savings. The trial
+must preserve generic binding and weak-slot cleanup, keep per-handle storage
+unchanged, and demonstrate useful reuse and whole-workload performance before
+retention. Performance acceptance remains open.
+
+The [closed-root sharing trial](../tests/VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+now demonstrates 13,917,409 live hits and 51.04% fewer schema-handle allocations
+on the fixed typed compiler workload. Full normal and sanitizer native suites
+pass. The first ordinary-link timing series improved v10 but slowed v9 and was
+not retained as-is. A separate sharing-plus-schema-last comparison improves
+v10 median wall time from 17.415 to 16.590s (4.74%), with all four pairs faster.
+V9 medians are 13.420 and 13.280s, with mixed pair directions; its median peak
+RSS rises 5.97 MiB (1.14%), which remains an unresolved memory observation.
+This supports provisional development retention, not programme acceptance.
+Typed execution remains 24.92% above v9 in this series. Next, attribute the
+remaining typed execution cost and assess the memory observation; final
+seed/full validation, broader performance acceptance and default-v10 promotion
+remain open. No website or release-publication change is involved.
+
+The [post-sharing investigation](../tests/VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026)
+retains four valid interior profiles and two identical work censuses. Scalar
+roots account for 25,956,611 structural checks; only 5,749 eligible child visits
+find a live weak slot. This favoured an isolated scalar trial over broader child
+sharing. That trial is rejected: typed median wall time rises 4.32%, with three
+of four pairs slower and effectively unchanged retired instructions. The
+retained runtime is restored exactly; additional scalar regression tests remain.
+Four separate v9 memory diagnostics observe no main-thread schema owners and
+only small, mixed live-allocator differences at execution return and cleanup.
+They neither explain nor erase the earlier RSS observation. No further runtime
+trial is selected here. Representative workload, memory, worker and final
+programme acceptance remain open; no default-v10 promotion is authorised.
+
+The owner-directed [bounded representative assessment](../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+now completes all 63 cells with exact outputs and expected cache traces. Both
+ordinary runtime arms use the same current indexed v9 compiler; this isolates
+runtime changes rather than comparing different compiler implementations.
+Uncached medians are 13.29s historical, 13.83s current v9 and 17.04s current v10.
+Across uncached, empty-cache and edited builds, current ordinary wall overhead is
+3.5–4.1% and peak-RSS overhead 9.5–13.9%; v10 adds 23–27% wall time over current
+v9 while using 3.9–6.0% less peak RSS. Tree/array typed costs remain visible too.
+Unchanged cached builds measure 40/40/50ms, too coarse for a precise ratio claim.
+Five existing worker correctness selections pass, but the current native task
+owner is single-threaded/cooperative and source adapters expose send/receive,
+not owner creation. Representative worker throughput, latency and scaling remain
+unmeasured. Three repetitions per scenario provide descriptive evidence, not
+statistical confidence or general acceptance. No runtime change or further
+optimisation trial was made; performance acceptance and default promotion remain
+explicit owner decisions.
+
+The [cooperative byte pipeline assessment](../tests/VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+now passes all 16 fixed runs and lifecycle/output checks. For the same 256-record
+normalisation workload, median native time is 0.533s serial and 1.105/1.584/1.801s
+with one/two/four cooperative handlers. The 2.07x/2.97x/3.38x ratios are a material
+cost of this current pipeline, not a historical regression or multicore scaling
+result. Peak RSS rises by 0.102–0.180 MiB in this fixture. Runtime code is unchanged.
+The delivery maintainer owns the unresolved cost; the next bounded diagnostic
+will distinguish resumption, task bookkeeping and host observation before any
+fix is selected. Transport attribution, composite performance, per-record latency
+and explicit acceptance remain open. Broad compiler micro-optimisation stays
+stopped and default-v10 promotion remains held.
+
+The [bounded execution-path attribution](../tests/VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+now passes all 25 separate fixed cells. Median native times are 0.538s direct,
+0.640s resumable, 1.089s for a queue-free worker group, 1.103s full pipeline and
+1.096s with read-only observation disabled. The no-queue group already exhibits
+substantial extra work; observation removal has mixed pair directions. The next
+target is repeated task/group bookkeeping around each instruction, beginning with
+an invariant audit that preserves cancellation, failure and authority boundaries.
+No runtime fix, additive cost allocation or transport attribution is claimed.
+The earlier 16-cell series stays intact and is not pooled with these controls.
+
+The [READY-root trial](../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+replaces only the worker group's preliminary registered-root scan with an exact
+count. Normal and supported sanitizer native checks pass, as do all 48 fixed
+observations. One/two-handler wall medians improve 3.35%/5.37%; two handlers improve
+in all six pairs with separated ranges, and every worker instruction pair is
+lower. Four-handler wall time and serial remain mixed; serial's median rises
+0.44%, while four-handler RSS rises in five of six pairs. Independent review
+supports retention. Canonical make check passes in 1227.4 seconds, including
+unit, bootstrap, functional, release-smoke and quick-start checks. The
+scheduler cursor, preparation and failure boundaries remain unchanged; broader
+performance acceptance stays open.
+
+The [post-guard attribution check](../tests/VALIDATION_PROFILE.md#gi789-post-guard-worker-attribution-11-december-2026)
+passes all 60 fixed observations. Against the original runtime, the retained
+guards reduce queue-free group and W1 pipeline medians by 11.19%/11.24%, with all
+six matched pairs faster in each mode. This confirms the existing change, rather
+than adding another optimisation. Current group/resume time remains 1.492 times;
+pipeline/group is 1.015 times with mixed rounds and cannot be attributed to copies.
+Direct execution is 1.43% slower by median, with mixed pairs; ordinary-runtime
+parity and broader performance acceptance remain open. A source audit records
+3,793,920 payload bytes copied across the fixed byte pipeline, not their duration.
+An exact READY count remains an unmeasured candidate; no runtime change or further
+timing trial is selected by this evidence-only checkpoint.
+
+The [combined scheduling guards](../tests/VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+now skip unchanged outcome collection and settlement scans while preserving all
+pump preparation and instruction-level failure checks. All 72 fixed observations
+pass. One/two/four-handler wall medians improve 9.87%/13.84%/17.47% against the
+original runtime, with every matched worker pair faster. The serial control is
+1.43% slower, with four of six pairs slower; that remains unresolved. Worker
+instruction medians fall 11.58–26.52%, while small RSS differences have no assigned
+cause. Independent review and normal/supported sanitizer native suites pass.
+A stale expected package inventory caused the first full-check failure and has
+been corrected. The four stale typed-worker registry test expectations are also corrected and
+reviewed, with 764 focused compiler tests passing. Final canonical make check
+passes in 1,184.3s, including unit, bootstrap, functional, release-smoke and
+quick-start checks. Both guards are retained on the development branch; broader
+concurrency performance acceptance remains open.
+
+The opt-in v10 writer now compiles both the existing byte worker adapter and the
+experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
+queue's exact payload type through generic `send` and `receive` wrappers. The
+native owner still creates the queue and its endpoints; there is no source
+constructor. Nullary `WorkerEndpoint` retains its legacy Bytes meaning and v9
+behaviour. Generic and non-generic async functions
+and direct awaited calls retain checked parameter and result contracts. A caller may handle
+an adapter Result and return another type. Direct native worker awaits now carry
+their own checked Result schema in opcode 30, independently of the enclosing
+function's return type. That schema resolves in the current generic environment
+and remains retained across suspension. Typed named function references now also
+support checked indirect calls and awaits. Captured anonymous functions retain
+their values and checked generic environments through the same call boundary.
+Generic named function references still require a non-generic source wrapper.
+Routed HTTP callback support is described below. The composite native
+operations and new typed opcodes reject in v9 bytecode.
+
+Saved-artifact tests compile the real internal worker adapter, remove the source,
+and exercise success, closed queues and denied send permission with a one-event
+completion ring. Local records, variants and collections preserve exact endpoint
+identity, including when unrelated generic fields widen. Endpoint payload types
+remain invariant; raw and foreign endpoints reject, and endpoint-bearing snapshots
+remain forbidden. Generic awaits carry bounded type arguments through nested calls
+and real worker suspension; cancellation releases their hidden environments before
+and after wake publication. Independent wire tests reject invalid type arity,
+binder scope and async effects, including unreachable calls. Allocation sweeps and
+destruction at every instruction yield cover generic async entry. Malformed endpoint
+descriptors still reject. Composite source fixtures carry records containing arrays
+and Option values through generic wrappers. Source checks reject endpoint widening,
+including nested record widening, mismatched sends, independently chosen receive
+types, incorrect endpoint arity and calls outside the designated native owner.
+Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
+functions, including generic receives. Native tests cover invalid completions,
+registration failure, cancellation, callback reentry and retained-schema cleanup.
+
+Typed TCP awaits now carry explicit argument and result schemas for exchange,
+bounded servers, streaming workers, continuous services and worker chunk reads.
+Admission checks exact callback effects and payloads, invariant worker/context
+agreement, and canonical limits, readiness and summary records. Pending operations
+retain their resolved contracts; native completion stamps only the known freshly
+constructed wrappers. Public Duration/TcpError adapters use the same path.
+
+Routed HTTP state, connection and writer operations now use invariant retained
+host contracts and checked native signatures. Registration and listening preserve
+handler/context relationships; request handles retain execution ownership and
+expire with the request. Native completions preserve canonical result identity,
+and route handlers return through checked frames. Public package fixtures use
+the resolved-project/package loader and saved execution after source removal. Effect
+checking spans imported wrappers as in the ordinary loader.
+
+Outbound HTTP exchange and stream operations also carry explicit argument and
+result contracts. Legacy numeric stream handles preserve their existing API;
+public HttpStream values retain a nullary host contract alongside invocation
+ownership. Ordinary and async operations keep their existing effects and timeout
+types. Fresh native Result wrappers preserve the canonical identity and Str error
+payload; public adapters retain their existing domain errors. Pending exchange
+and read operations retain their result contracts through completion and
+cancellation. Stream-open failures release any newly registered resource before
+returning. Public client and stream fixtures use local peers and saved execution
+after source removal. Decimal guards now retain exact addition, subtraction,
+multiplication, negation and comparisons with lazy Boolean evaluation.
+
+Typed filesystem calls now carry explicit argument and result contracts for the
+15 stateless ordinary/async operation pairs. Canonical HostError, FileMetadata,
+FileKind and confined-read records are reconstructed from fresh native results;
+public wrappers retain their FilesystemError conversion. Pending calls retain
+result contracts through suspension and cancellation. Checked source emission
+also accepts existing record parameter destructuring, including generic fields,
+renamed bindings and closure captures. Neither change adds source syntax.
+
+Console input/output and ordinary/isolated process execution now use the same
+checked host bridge in ordinary and async forms. Console reads retain unaccepted
+input until checked result publication; process results retain the canonical
+legacy native record before public conversion to termination and error types.
+Existing capability, cancellation and blocking-operation restrictions remain.
+
+Modern SHA-256 contexts and gzip decoders now retain opaque type and invocation
+identity through ordinary and async calls. Failed result publication closes a new
+resource or invalidates a dispatched mutation whose acknowledgement was lost.
+Closed aliases retain their type identity without regaining access to the resource.
+The bounded one-shot SHA-256 hash uses the existing pure native path. Legacy
+numeric digest/gzip handles remain unsupported by the typed writer.
+
+Modern filesystem staging now carries DirectoryStage identity through all seven
+ordinary and async operations. Filesystem workers keep raw results; the VM thread
+constructs checked values and accepts a new stage only after stack publication.
+Cancellation or failed publication cleans up an unaccepted stage. Publishing
+retains its existing filesystem effects even if its acknowledgement is lost.
+Type metadata is released on the VM thread before deferred filesystem cleanup;
+escaped handles retain identity without reviving a consumed stage. Legacy numeric
+staging handles remain outside the typed bridge.
+
+Eleven invocation, time and environment operations now carry checked contracts:
+ordinary and async sleep and clock reads, environment presence/value lookup,
+command arguments and async host output. ClockError retains its canonical time
+module identity; missing and empty environment values remain distinct. Delayed
+sleep completion passes through checked publication, including cancellation and
+metadata exhaustion, and existing invocation grants remain in force.
+
+Checked Void completion now preserves the existing distinct runtime sentinel
+and one-slot return convention. Empty and statement-only bodies return Void;
+direct, indirect and inferred generic calls retain that result contract. Native
+generic async completion is also checked. Actual Void data is rejected at member
+and element boundaries, while callbacks, empty containers and empty variants
+with inferred Void type arguments remain valid. Existing source restrictions
+on explicit async Void declarations, explicit Void type arguments and bare
+return remain unchanged.
+
+The thirteen remaining native compiler helpers now have checked emission:
+five pure lexical-path operations and eight ordinary file, path, output and
+process-exit operations. File writes and printing complete with Void; process
+exit preserves the existing terminal outcome without manufacturing a return value.
+Nested bytecode invocation now carries checked Bytes and argument-array contracts.
+Each child is decoded and verified independently as v9 or v10, owns its resources
+and runtime until drained, and releases its result before its program is freed.
+Ordinary invocation returns Void; child process exit remains terminal for the
+whole CLI process. Resumable execution still rejects nested invocation.
+Production compiler transition, final bootstrap, composed concurrency and
+performance acceptance remain pending. The default writer remains v9.
+The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
+uses a bounded iterative worklist, and flat left-associated Boolean chains retain
+the existing lazy branch layout without recursive lowering of each link. Schema
+resolution now handles validated leaves without graph scratch and cleans up only
+the successfully resolved prefix for compounds. Guard bases use the retained
+index; visit-state clearing and structural schema limits remain unchanged. Live non-generic nominal handles now share a charged owner-local
+weak index. The decoded-artifact retained schema/value allowance is
+256 MiB, allocated on demand, while all value charges, caller-selected budgets and
+worker snapshot limits remain in force.
+The compiler-cache and package checksum callers now use checked SHA-256 contexts,
+preserving chunking, lifecycle and diagnostic text. The generated intrinsic-cache
+decoder also uses balanced dispatch for its 37 tags, removing another body-depth
+obstacle without changing cache bytes. The opt-in writer emits the full production
+compiler as a 1,683,621-byte v10 artifact accepted by the VM verifier. It passes an initial
+check/compile/run smoke test and four selected functional cases. Compiling its own
+source now succeeds under the normal runtime and produces a verified 1,601,911-byte
+v9 artifact byte-identical to the ordinary candidate. Constructor-proven uniform
+nominal array summaries avoid repeated element scans while preserving the
+65,536-visit validation limit and snapshot quotas. A diagnostic run measured
+160,001,070 bytes of retained charges and zero at teardown. The complete bootstrap
+transition and broader acceptance remain pending; the default writer still emits v9.
+
+Named non-generic function references carry a retained callable schema and artifact
+identity. Calls check the target, effect, arguments and result through the typed
+frame boundary; ordinary text and unstamped or foreign closures cannot grant call
+authority. Callable values may be stored and passed through records, arrays and
+generic helpers. Pure-to-ordinary conversion preserves identical parameter and
+result slots. Callable-bearing schemas remain ineligible for queue snapshots, and
+callables remain forbidden as collection keys. V9 callable behaviour is unchanged.
+
+Captured anonymous functions use opcode 32. Their generated bodies receive captures
+before explicit parameters, with at most 64 parameters in total. Creation checks
+captured values against the generated body contracts and retains its resolved
+generic environment. Nested and returned closures retain that environment after
+the creating frame ends. Pure-to-ordinary conversion preserves captures and type
+arguments without changing the original alias. Existing capture restrictions apply;
+captured State cells retain their shared identity and fixed payload contract.
+
+Typed Array.map and Array.reduce now lower to iterator loops and checked indirect
+calls, matching the ordinary compiler architecture. Receiver, initial accumulator
+for reduce, and callback expressions are evaluated once in source order, including
+on empty arrays. Checked callback evidence drives element and accumulator
+conversions; reduce retains its checked seed type. Generic and captured pure
+callbacks use the existing frame and ownership rules. This adds no opcode or
+native callback entry point; v9 remains the default output. Empty receivers need
+a resolved element type; bare empty-literal receiver inference remains unsupported
+in this checked-body profile.
+
+Typed State uses schema tag 6 with one invariant payload type. Opcode 33 creates
+a checked cell for the canonical synchronous or asynchronous State API. Its payload
+schema must admit immutable snapshot data; empty containers cannot hide cell,
+callable or endpoint payload types. Reads
+and updates retain the existing reservation and callback-frame behaviour; updates
+require an exact pure callback contract and validate the replacement before commit.
+Failure or cancellation before commit preserves the prior payload and releases
+reservations. Cancellation after commit leaves the replacement published.
+The cell retains its schema owner independently of Program lifetime, and backend
+operations enforce its payload contract even when reached through native code.
+State-bearing schemas remain excluded from snapshots, including empty containers
+and unused variants. Immutable read results may widen; cells and aliases may not.
+The typed writer rejects hidden State widening through nominal fields and joins
+without changing ordinary v9 compatibility. TCP callback support is described above;
+Routed HTTP support is described above.
+
+The typed profile now admits bounded Nat/Int literal-comparison guards, string
+requirements, Array/Map/Set cardinality and direct record-field relationships.
+Schema tag 7 and the GRD1 extension retain predicates and resolved base contracts
+independently of Program lifetime. Guarded values keep their ordinary representation
+and records retain their base nominal identity. Boundaries check the base before
+the predicate, including State and snapshots. Conversions preserve underlying
+State, endpoint and callable invariance. Record relationships support exact Nat,
+Int, Dec and Rat comparisons without per-check allocation. Source conversions
+still require proof; validate retains structured errors and written-conjunct order.
+Guarded receivers, record construction and operations use explicit typed conversion
+boundaries. Nat/Int arithmetic predicates now retain exact integer and rational intermediate
+values, positive-literal division and remainder, and lazy Boolean evaluation.
+Evaluation uses bounded scratch storage and shared work accounting without
+allocating during admission. Decimal guards use exact coefficient/exponent
+arithmetic in the same bounded workspace, preserving the original stored
+representation, including scale and the negative-zero flag. Decimal constants
+retain a 256-digit bound. Mixed decimal/integer operations, decimal division/remainder validation and standalone Rat guard bases
+remain unsupported by the existing source contract; source proof and constructor
+limitations are unchanged. Existing generic-constructor inference and conversions such as
+Array[Small] to Array[Nat] remain limited by source identity checking. Default
+emission and ordinary identity checking stay on their v9 path.
+
+Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
+one payload argument). A trusted owner can bind it only to a live invocation and
+a typed queue with the exact payload schema. The stamped endpoint retains budgeted
+metadata independently of the service; that metadata proves type identity, not
+live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
+in snapshots. Legacy untyped execution rejects stamped endpoints before
+registration. Native v10 execution now accepts typed worker send/receive awaits
+with checked canonical Result completions. Admission copies or rejects the input
+before suspension, and pending operations retain no original send input. The await
+uses its explicit Result[Unit,Str] or Result[T,Str] contract. Legacy v10 opcode 22
+retains its enclosing-function result rule; new worker awaits emit opcode 30.
+The generic endpoint spelling is an internal v10 implementation contract; no public
+generic channel or default artifact transition is introduced by this checkpoint.
+
+Native owners can now dispatch a live typed received lease into an unstarted
+worker group. Admission requires a single-parameter synchronous handler from that
+group’s verified v10 Program and exact equality with the declared queue schema.
+Generic handler entry takes explicit closed type arguments in the same artifact
+universe. The checked frame retains its own environment; arguments are neither
+inferred from data nor supplied as ordinary source values. Missing, extra, mismatched
+and foreign type arguments reject without consuming a worker slot. This
+rejects mismatched empty collections as well as foreign nominal types. The existing
+execution path checks actual arguments and returns; handlers can call generic
+helpers. Successful admission retains the payload without copying it again. Lease
+release and expected completion remain explicit owner actions, and neither implies
+sink acknowledgement. Broader typed compiler coverage remains pending; generic
+named function references retain the source requirement for a non-generic wrapper.
+The native completion boundary and both byte and composite internal source
+contracts are implemented on the development branch.
+
+The native worker service now accepts mixed byte and fixed-schema queues. Typed
+transfers use the same bounded wait records, cross-group cancellation barrier and
+task-bound invocation grants. Native Void completions report readiness; the owner
+reads values through received/discarded leases. Legacy byte read completions and untyped endpoint
+minting refuse typed queues before transfer. A drained service can be
+destroyed while escaped typed values retain their accounting owner. Typed language
+completions and internal source endpoints use the checked v10 path described above.
+
+Native fixed-schema queues now use copied snapshots through the existing FIFO,
+cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
+consume neither ticket sequence nor payload quota. Slot reclamation and payload
+charges are independent: an escaped received field can keep quota occupied after
+all message slots are free, and remains valid after queue destruction. Byte queues
+retain their existing behaviour alongside the opt-in typed adapter.
+
+The native snapshot boundary now copies data graphs under a closed schema and a
+retained-allocation budget. Planning rejects unsupported values and cycles, checks
+logical layouts and exact nominal identities, and reserves the complete payload
+charge before copying. Shared nodes are copied once; every copied node retains
+the reservation, so an escaped field keeps the whole message charge alive. Array
+backing suffixes and collection caches are not copied, and snapshot maps/sets
+cannot allocate lookup caches during reads. Bool and Unit receive owned copies.
+
+Root/member validation and copy construction share one schema-work allowance.
+Physical graph traversal reserves copy lookup work in advance. Fixed workspace
+is reported separately from payload charges and remains with its accounting owner
+until the final snapshot reference is released. Schema metadata retains its own
+existing budget; nominal header quotas and snapshot quotas overlap conservatively.
+The snapshot primitive does not reserve queue slots itself. Native fixed-schema
+queues now check a free message slot before copying and publish without further
+allocation. Native endpoint binding and typed async completion are implemented.
+Broader typed eligibility, sink acknowledgement and final acceptance remain
+outstanding.
+
+Review and recheck found no remaining implementation issues after shared-work
+accounting and copy-phase limit regressions were added. Focused snapshot and typed
+saved-program tests, native module regressions, ASan/UBSan, 56 snapshot and 25 queue allocation
+failures and 2659 existing native fault cases pass. Bytecode validation passed in
+82 seconds with its historical 15-second advisory; policy and browser source-bundle
+checks pass. Full bootstrap/integration and representative performance acceptance
+remain batch-end work. This internal development API has no published website impact.
+
+Typed saved programs can now construct Unit, empty Bytes and Paths through the
+existing pure standard-library operations. Path text/native constructors rebuild
+canonical Result[Path,PathError] values and admit only EmptyPath or PathContainsNul
+errors. Native non-UTF-8 paths remain valid Path values and retain their bytes.
+The current-path constructor returns the lexical path `.` without accessing the
+filesystem. Duration factories now have saved-program coverage through module
+imports, using their already-supported numeric helpers.
+
+Independent review found no correctness issues. Focused typed execution, native
+module regressions, allocation sweeps, ASan/UBSan checks, repository policy and
+browser source-bundle checks pass. Bytecode validation took 58 seconds, with its
+historical 15-second advisory. Constructor calls reuse native value allocation;
+the two additional result adapters use existing budgeted variant construction
+and add at most two bounded schema searches per program verification. V9 behaviour
+is unchanged. Final bootstrap/full integration and transport performance acceptance
+remain batch-end work; no website publication is required for this opt-in change.
+
+The opt-in typed writer now accepts loader-resolved module graphs through
+`compile_checked_typed_modules`. It checks signatures, bodies and effects across
+all supplied modules, then emits every entry function and its reachable direct
+dependencies. Namespace imports, selective imports, re-exports and imported
+generic methods retain declaration identity. Saved nominal metadata preserves
+standalone, toolchain and manifest package/version identities. Source-only entry
+points remain available; this does not change default v9 compilation.
+
+Review and recheck found no remaining findings after adding package-version and
+unused-dependency cases and correcting stale status text. Focused typed execution,
+allocation sweeps, sanitizer module probes, bytecode validation, repository policy
+and browser source-bundle checks pass. Bytecode validation took 55 seconds, with
+its historical 15-second advisory. This adds compile-time module checking and
+bounded dependency selection; saved execution uses existing instructions and
+schema contracts. Full bootstrap/integration and transport performance acceptance
+remain batch-end work. There is no published website impact.
+
+Six native result adapters now enable core Path text conversion, joining and
+filename extraction and construction, and Duration division in typed saved execution. Verification
+requires complete canonical Result/Option/error schemas; execution reconstructs
+only fresh results from these selected helpers. Tests cover exact error variants,
+foreign or structurally changed schemas, wrong scalar payloads, cached-index
+validation, escaped result lifetime and allocation rollback across all branches.
+No new opcode or general untyped-value adoption is introduced. Other native
+helpers, callbacks and composite transport remain outside this checkpoint.
+
+Independent review requested stronger identity and exact-error assertions; these
+are implemented and rechecked with no remaining findings. Focused typed execution,
+all-branch allocation sweeps, sanitizer/native regressions, repository policy and
+browser source-bundle checks pass. Bytecode validation took 57 seconds with its
+historical 15-second advisory. Verification performs at most six bounded schema
+searches; typed native results add canonical shape checks and budgeted variant
+construction. V9 bypasses this adapter. Full bootstrap/integration and transport
+performance acceptance remain deferred to the coordinated batch. This opt-in
+development change has no published website impact.
+
+Six scalar native helpers now connect core byte slicing, Duration
+add/subtract/scale/ratio and Path inspection to typed execution. Retained checked
+argument contracts drive conversion and preserve operand order and early exits.
+Native Option/Result helpers beyond the six adapters remain excluded. These Path operations inspect values only;
+they do not access the filesystem.
+
+Review suggested stronger direct-helper control-flow regressions; they now cover
+early return, ordered arguments and nested loop cleanup with distinguishable
+stack operands. Recheck found no remaining findings. Focused typed execution,
+bytecode checks, allocation sweeps, sanitizer probes, native module regressions
+and repository policy pass. The bytecode check took 57 seconds with its historical
+15-second advisory. These helpers reuse existing native implementations; only
+opt-in admission and checked source lowering change. Full bootstrap/integration
+and transport performance acceptance remain batch-end work.
+
+The opt-in writer now accepts explicit toolchain core source through
+`compile_typed_source_with_core`. It checks core signatures, bodies and effects,
+then follows direct declaration identities from project functions to retain only
+reachable core functions. Core executable names use a separate prefix; recursive
+and transitive calls retain their identities. Canonical `first()`, Option/Result
+`value_or()`, string predicates, byte length and supported Duration projections
+now execute from saved artifacts after both source inputs are removed. Core
+nominal declarations retain toolchain identity, including PathError/DurationError
+and ControlCharacterPosition. The original enum-only entry remains available for
+standalone callers without a core-source input. Callbacks,
+unsupported native helpers and broader transport acceptance remain pending.
+
+Independent review and recheck found no remaining issues. Suggested boundary and
+dependency-root regressions are now permanent tests. Focused typed execution,
+bytecode validation, allocation sweeps, sanitizer execution and repository policy
+checks pass. The bytecode check took 53 seconds with its historical 15-second
+advisory. The explicit-core path adds compile-time checking and bounded dependency
+selection; execution reuses existing direct calls and schema contracts. Unused
+core bodies add no executable instructions. Default v9 compilation and the native
+runtime are unchanged. Final bootstrap/full validation and transport performance
+acceptance remain deferred to the settled coordinated batch. There is no website
+change: this is an unmerged opt-in development API.
+
+Callback-free compiler-owned core methods now execute through saved typed
+artifacts: array updates/length, text operations, byte operations, numeric
+projections/division and Duration/Instant operations join the map/set methods.
+Canonical registry signatures drive operand conversions, including generic
+receiver arguments and the checked concatenation join. A fixed 40-operation
+native allowlist preserves checked nominal boundaries and excludes callbacks. The default compiler still emits v9;
+remaining core methods and broader transport acceptance remain pending.
+
+Independent review found a concatenation join issue; it is fixed, with no
+remaining findings on re-review. Focused typed execution, bytecode checks,
+allocation-failure sweeps and sanitizer runs for core methods, collection aliases
+and native modules pass. The bytecode check took 55 seconds and emitted its
+existing 15-second advisory. Full bootstrap/seed and integration validation
+remain deferred until the coordinated batch settles. Existing native operation
+costs are unchanged; the opt-in verifier scans a fixed allowlist and the writer
+uses bounded signature lookup and the shared conversion engine. Composite
+transport performance acceptance remains outstanding.
+
+GI#789 now connects generic source compilation to saved v10 record execution on
+`feature/typed-worker-transport`. The opt-in writer uses checked module signatures
+and bodies, preserving declaration identity, inferred/explicit type arguments and
+lexical local identities. Generic forwarding, contextual record construction,
+nested stored types, direct calls and returns execute after source removal.
+Inferred and explicit generic calls produce identical artifacts.
+
+Compatible immutable record conversions now run through that same saved-artifact
+path. Local annotations, call arguments, record fields and returns emit source/target
+schema expressions. New target records preserve nested member identity while source
+aliases and Nat representation remain unchanged. Verification rejects statically
+incompatible relations, and runtime checks actual source values and substituted
+relations. Tests cover phantom/stored fields, both lookup paths, rollback, quota,
+closed budgets, shared work and stored-value depth. Independent review findings were
+addressed and rechecked with no remaining findings.
+
+The native VM carries hidden schema environments separately from source values.
+Arguments require exact loaded-universe nominal identity; untyped lookalikes and
+independently loaded same-spelled types reject. Typed children retain their schema
+ownership after Program destruction. Independent wire vectors and compiled-source
+artifacts exercise synchronous/resumable execution and allocation-failure cleanup.
+
+Source-writer and native review are complete. The native review found that nominal
+member comparisons reset the work allowance for each field; the corrected path
+shares the allowance across all fields/payloads, with boundary and cleanup tests.
+The correction was independently rechecked with no remaining findings.
+This remains an unmerged development checkpoint, with focused
+validation rather than the final seed/full-validation cycle.
+
+Array/Map/Set runtime contracts and compatible conversions now preserve checked
+record children, source aliases and numeric representation. Source array literals,
+generic passage and indexing are supported. Collection storage is still ordinary
+payload storage, not snapshot accounting; traversal and conversion share bounded
+work and depth. The separate structural-only predicate keeps its earlier contract.
+Independent read-only review found no actionable issues. Focused saved-artifact tests,
+allocation sweeps, the native regression suite and collection sanitizer checks pass.
+The default v9 path gains no collection traversal; opt-in conversion copies logical
+contents within its work bound. Final transport performance measurements and the
+seed/full-validation cycle remain batch-end acceptance. There is no website impact
+because this development profile is not published or enabled by default.
+
+Map/set source construction, insertion/replacement and lookup now use the canonical
+compiler-owned method registry and seven approved pure native operations. Keys and
+values convert to the receiver contract before use. The native calls retain child
+identity without stamping values or invoking callbacks; all typed boundaries keep
+their actual-value checks. Saved-source tests cover persistent aliases, duplicate
+insertion, replacement, membership and extracted-value lifetime. Independent artifact
+mutations check the native allowlist, arity, collection-kind and nominal-result gates.
+Review found a collision between local function names and native CALL names. The
+opt-in writer now explicitly rejects declarations using those seven native names;
+regressions and independent recheck confirm the fix, with no remaining findings.
+Focused artifact/native/sanitizer checks pass. Ordinary v9 execution is unchanged;
+these operations reuse existing persistent storage and lookup costs. Final transport
+performance and bootstrap acceptance remain pending, with no release or website change.
+
+Declared generic enums now have checked construction, exact-identity matching and
+recursive immutable payload conversion. Source matches work inside arguments,
+arrays, match subjects and other arms, preserving branch destinations and payload
+identity after Program teardown. Saved vectors reject invalid enum/variant indexes,
+payload arities, branch targets and v9 use of the new opcodes. Native tests cover
+empty variants, quota/closed-budget rejection, recursive conversion and depth rollback.
+Independent review found no actionable issues. Focused bytecode, native regression
+and sanitizer checks pass; malformed-input and allocation sweeps include the new
+instructions. The default v9 path and installed toolchain are unchanged. Typed
+variant construction/conversion retain the existing bounded-work and schema-header
+accounting model; final transport performance, bootstrap and full validation remain
+batch-end acceptance. No release or website change is included.
+
+Canonical Option/Result now have checked constructors, widening and matching under
+their toolchain core identity. The minimal declaration shapes are pinned against the
+actual core library; their metadata counts towards the existing budgets. Returning
+match arms use the enclosing result contract, including mixed and all-returning
+matches. Conditional branches now preserve value joins and early returns, and
+terminal children propagate through supported operand positions. Statement-only
+and no-else branches discard unused values without requiring a result.
+Saved fixtures exercise `<-` propagation and explicit `or` returns through
+the same path. Native checks cover canonical metadata, aliases, separate loaded
+universes and retained payload lifetime. Default v9 output is unchanged; opt-in
+artifacts include the two bounded core declarations. Full transport performance and
+bootstrap acceptance remain pending, with no release or website change.
+Permanent cases cover Error-payload widening, nested branches and matches, both
+conditional outcomes, generic results, no-else statements and returns with earlier
+arguments still on the stack. Branch lowering adds bounded linear instruction
+output and uses the existing VM conditional opcode; final performance acceptance
+remains part of the coordinated batch. Independent review and focused typed,
+bytecode and native checks pass, including allocation-failure sweeps and sanitizers.
+
+Unary and binary operators now reuse the native arithmetic, comparison, equality
+and range operations. Boolean AND/OR short-circuit, including operands that can
+return or reassign locals. Checked local assignment retains the declared type
+contract and converts before rebinding, including generic and nominal values.
+The writer retains assignment evidence; that adds opt-in checking metadata.
+Instruction work remains bounded, and default v9 output is unchanged. Final
+performance, bootstrap and full acceptance remain pending. Independent review,
+focused typed/native checks and sanitizer allocation sweeps pass. Malformed
+operator tests cover decoder and verifier bounds, including untaken branches.
+
+Ordinary while/for loops now use existing native jumps and iterators. Break and
+continue resolve to the nearest body scope and discard only unfinished operands
+above the loop-entry stack depth. Tests combine nested loops with pending outer
+and inner calls, making cleanup errors observable. Native checks cover Bytes
+iteration and nominal array element identity; saved mutation cases reject invalid
+iterator targets and locals. Pending break metadata stays within the instruction
+budget; loops without pending breaks avoid a byte-copy pass. Default v9 behaviour
+and the published website remain unchanged. Independent review, focused typed
+and native checks, allocation sweeps and sanitizers pass. Final batch acceptance
+is pending.
+
+Pattern-binding while loops now share checked match lowering. The successful arm
+repeats the subject; mismatch handlers run once in the enclosing scope. Break and
+return from the body skip those handlers. Statement-only matches now support Void
+arms. Saved tests cover Option/Result and declared enums, handler scope, nested
+pending operands, discarded arm values and exact nominal payload identity. This
+uses the existing native opcodes and loop patch bounds. Default v9 behaviour and
+the website are unchanged. The writer adds an internal mode-dispatch call per
+body node; final batch performance and bootstrap acceptance remain pending.
+Independent review and focused typed checks pass, including native probes,
+allocation-failure sweeps and sanitizer runs.
+
+Scalar interpolation now uses the existing native renderer. Parser-expanded
+expressions preserve evaluation order, returns and scoped loop exits. Source tests
+cover numeric/text/Boolean values, Unicode, embedded matches and calls; native
+entry covers Unit. Literal parts have count, UTF-8 byte and encoded-size limits.
+Typed decoding rejects NUL literal parts rather than truncating C-string tables;
+length-bearing string values preserve their bytes. Independent mutations cover
+invalid tables, text limits, UTF-8 and truncation. The new text validation is
+linear in the part bytes and applies only to opt-in typed output/decoding. Default
+v9 behaviour and website content remain unchanged. Final performance, bootstrap
+and full acceptance remain pending. Independent review, focused typed/native
+checks, allocation sweeps and sanitizers pass.
+
+## Earlier runtime checkpoints (historical)
+
+The following records preserve the scope and validation at earlier checkpoints.
+Their then-open implementation gates are superseded by the current development
+checkpoint at the top of this document. They are not the remaining-work list.
+
+The restricted profile excludes async/indirect/unapproved native calls, unsupported core
+methods, guarded types, mutable
+conversions and worker binding. Ordinary compiler output
+and the Panackelty bytecode decoder remain v9. The full data whitelist,
+broader conversion support, snapshot/accounting integration, sink acknowledgement and final
+bootstrap/full acceptance remain outstanding. No default writer, stable installation,
+release or website publication has changed.
+
+Earlier implementation checkpoints below record the foundation leading to this
+profile; statements about unconnected execution describe those earlier checkpoints.
+
+GI#789 production implementation is in progress on `feature/typed-worker-transport`.
+The native schema ownership/closed-handle foundation now has focused tests for
+binder validation, phantom identity, retained budgets, limits and allocation rollback.
+An internal bounded schema-section reader now copies validated byte tables into
+those owners, with truncation, malformed-input, quota and allocation-failure coverage.
+It remains unmerged; the artifact envelope, compiler emission, typed execution and
+queue admission are not connected. The coordinated batch still requires its final seed/full-validation
+cycle; this checkpoint does not complete production typed transport.
+Review corrections include browser bundle integration, isolated binder/duplicate
+validation regressions and a reusable heap workspace replacing large stack arrays.
+The section-reader checkpoint passed the native module suite, focused schema
+ASan/UBSan and allocation-failure checks, documentation checks and browser bundling.
+It adds no allocations on the v9 execution path; transient section-decoding allocations
+are bounded separately from retained metadata. There is no released source feature
+or website update at this checkpoint.
+Section-reader review corrections distinguish truncated names from configured text
+exhaustion. Regressions cover long-name truncation, NUL after a nonempty prefix,
+distinct manifest identity fields and rejection before any scratch allocation when
+table entries cannot fit in the input. Mutation checks confirm that each regression
+detects its corresponding defect.
+Function contracts now share the schema owner's allocation and quota, with scoped
+parameter/result types, distinct generic binders and canonical function indexes.
+A structural verifier matches ordinary arity and effect against executable functions.
+This is not typed-entry verification: programs carrying schema metadata remain
+explicitly non-executable until the runtime obligations are implemented. Contract
+emission and call-frame integration remain outstanding. A separate bounded
+function-contract section reader now validates both sections atomically into one
+owner; its byte vectors and allocation-failure checks include malformed cross-section
+references and cleanup after contract allocation. The executable artifact envelope
+and compiler writer are not yet connected.
+Combined-reader review regressions cover multiple contracts, pure/impure effects,
+an executable index above 255, nonzero parameter slices, malformed-contract cleanup
+and exact count limits before allocation. These are coverage improvements only.
+Hidden call environments now retain exact generic arguments and resolve ordinary
+parameter/result contracts atomically under the schema budget. They support sparse
+function indexes and survive Program/host teardown. They describe expected types;
+actual value validation and execution-frame integration remain unimplemented.
+The common frame-entry path now also rejects schema-bearing programs, covering
+native execution APIs that can bypass the verifier. Synchronous, resumable, pending,
+async and closure entry tests confirm rejection and recovery to ordinary v9 execution.
+Schema metadata now includes Array, Map, Set and Range. Generic collection arguments
+retain their identity, key/value order, scope and depth limits through decoding and
+call substitution. Nominal enum declarations now retain named variants and generic
+payload contracts, including Option/Result and empty enums. The combined reader
+validates all three metadata sections before publishing their owner. Stored-value/key
+validation and transport admission remain pending. Record-field contracts now resolve
+through the enclosing closed record's generic arguments, with recursive member
+resolution, retained lifetimes and allocation/quota rollback coverage. This does
+not yet validate stored field values. An internal scalar contract predicate now
+checks existing VM value kinds against the twelve core schema types, allowing Nat
+under Int without changing representation. Composite checks and call/return
+integration remain pending. A bounded structural validator now checks core and
+Array/Map/Set contents without allocation or representation changes. It rejects
+unsupported nominal schemas before inspecting contents, including empty containers.
+It grants no typed identity or execution permission. Record-field and variant-payload
+input checks now resolve member contracts, enforce exact arity and share one work
+limit across all members. Temporary schemas are released on success and failure.
+Nominal stored members, guarded construction and runtime identity remain pending.
+Review regressions now exercise sparse executable indexes, independently invalid
+function indexes and binders, and structural mismatch diagnostics through the main
+verifier with derived state cleared. These strengthen coverage without changing
+runtime behaviour.
+
 The [typed artifact execution contract](roadmap/records/typed-artifact-execution-contract.md)
 now specifies the proposed compiler/verifier/runtime boundary and coordinated
 implementation gates. Internal schema handles replace the experiment's forgeable
 labels; actual values remain checked at construction, call, return and conversion.
-This is a design proposal. Version/encoding, production behaviour and the proposed
-v9/new-format reader transition remain unimplemented.
+This is a design proposal with native ownership and section-decoding foundations.
+The complete versioned encoding, production behaviour and proposed v9/new-format
+reader transition remain unimplemented.
 Review requirements now explicitly exclude mutable State payload widening at typed
 boundaries, preserve representation-sensitive numeric/key behaviour, cover every
 typed invocation route and require an old-seed/new-writer bootstrap fixed point.

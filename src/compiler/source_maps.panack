@@ -9,12 +9,37 @@ pub import project/src/compiler/module_bindings::{DeclarationIdentity, ModuleIde
 import project/src/compiler/module_resolution::{ModuleBindingGraph}
 pub import project/src/compiler/types::{SourcePos, SourceSpan}
 import project/src/bytecode/codec::{encode_u32, encode_text}
-pub import project/src/compiler/emitter::{SourceMappedProgram}
+pub import project/src/compiler/emitter::{SourceMappedProgram, FunctionSources}
 import project/src/compiler/emitter::{render_instruction}
 import project/src/compiler/parser::{TopLevel.ImportDeclaration,TopLevel.TypeDeclaration,TopLevel.EnumDeclaration,TopLevel.RecordDeclaration,TopLevel.FunctionDeclaration}
 
 // Serialize and replay bounded, local source maps. Foreign paths and lengths are
 // never instructions to open files or allocate unchecked buffers.
+
+pub record SourceMapView {
+  sources: [FunctionSources], instructions: Map[Str,[Str]],
+  names: Map[DeclarationIdentity,Str], profile: Str
+}
+pub pure legacy_source_map_view(mapped: SourceMappedProgram, describe: Bool): SourceMapView {
+  mut instructions: Map[Str,[Str]] = map()
+  if describe {
+    for function in mapped.bytecode.functions {
+      mut rows: [Str] = []
+      for instruction in function.instructions { rows = rows.append(render_instruction(instruction)) }
+      instructions = instructions.put(function.name, rows)
+    }
+  }
+  SourceMapView(mapped.sources, instructions, map(), "local-replay-v9")
+}
+pure source_map_symbol(mapped: SourceMapView, graph: ModuleBindingGraph, entry: ModuleIdentity, identity: DeclarationIdentity): Str {
+  if mapped.profile == "local-replay-v9" { module_emission_symbol(graph, entry, identity) }
+  else if mapped.names.has(identity) { mapped.names.get(identity) } else { "" }
+}
+pure source_map_span_valid(project: LoadedProject, span: SourceSpan): Bool {
+  if span.start.file != span.end.file || !project.sources.has(span.start.file) { return false }
+  span.start.offset <= span.end.offset && span.end.offset <= project.sources.get(span.start.file).len() &&
+    span.start.line > 0 && span.start.column > 0 && span.end.line >= span.start.line && span.end.column > 0
+}
 
 pub record SourceSnapshot {
   name: Str,
@@ -194,9 +219,21 @@ pub pure serialize_source_map(
   root: Str,
   stdlib_root: Str
 ): Bytes {
+  serialize_source_map_view(project, legacy_source_map_view(mapped, false), artifact, entry, root, stdlib_root)
+}
+
+pub pure serialize_source_map_view(
+  project: LoadedProject,
+  mapped: SourceMapView,
+  artifact: Bytes,
+  entry: Str,
+  root: Str,
+  stdlib_root: Str
+): Bytes {
   snapshots: [SourceSnapshot] = source_snapshots(project, root, stdlib_root)
-  mut valid: Bool = artifact.length() <= 16777216 && snapshots.len() <= 256
-  mut chunks: [Bytes] = ["PANACKMAP1\nlocal-replay-v9\n".encode_utf8(),
+  mut valid: Bool = artifact.length() <= 16777216 && snapshots.len() <= 256 &&
+    (mapped.profile == "local-replay-v9" || mapped.profile == "local-replay-v10")
+  mut chunks: [Bytes] = [("PANACKMAP1\n" + mapped.profile + "\n").encode_utf8(),
     encode_text(source_identifier(
     entry,
     root,
@@ -239,7 +276,8 @@ pub pure serialize_source_map(
         if valid &&
           size <= 16777216 &&
           indices.has(span.start.file) &&
-          span.start.file == span.end.file {
+          span.start.file == span.end.file &&
+          (mapped.profile == "local-replay-v9" || source_map_span_valid(project, span)) {
           mut chunk: Bytes = encode_u32(location.index).join(
             encode_u32(indices.get(span.start.file))
           )
@@ -250,6 +288,12 @@ pub pure serialize_source_map(
             } else {
               0
             })
+          if mapped.profile == "local-replay-v10" {
+            reason = encode_text(location.reason)
+            size += reason.length()
+            valid = size <= 16777216
+            chunk = chunk.join(reason)
+          }
           chunks = chunks.append(chunk)
         } else {
           valid = false
@@ -313,6 +357,18 @@ pub pure source_map_location(
   root: Str,
   stdlib_root: Str
 ): Str {
+  source_map_location_view(project, legacy_source_map_view(mapped, false), emitted_name, display_name, pc, root, stdlib_root)
+}
+
+pub pure source_map_location_view(
+  project: LoadedProject,
+  mapped: SourceMapView,
+  emitted_name: Str,
+  display_name: Str,
+  pc: Nat,
+  root: Str,
+  stdlib_root: Str
+): Str {
   mut output: Str = "source-map: unavailable"
 
   for function in mapped.sources {
@@ -354,6 +410,11 @@ pure source_map_contains(span: SourceSpan, line: Nat, column: Nat): Bool {
 // become filesystem paths. For nested constructs choose the innermost mapping.
 pub pure source_map_reverse(project: LoadedProject, mapped: SourceMappedProgram, module_name: Str,
   line: Nat, column: Nat, root: Str, library: Str, entry: ModuleIdentity): Str {
+  source_map_reverse_view(project, legacy_source_map_view(mapped, true), module_name, line, column, root, library, entry)
+}
+
+pub pure source_map_reverse_view(project: LoadedProject, mapped: SourceMapView, module_name: Str,
+  line: Nat, column: Nat, root: Str, library: Str, entry: ModuleIdentity): Str {
   mut selected: Option[SourceSpan] = None()
   for function in mapped.sources {
     for item in function.entries {
@@ -381,9 +442,8 @@ pub pure source_map_reverse(project: LoadedProject, mapped: SourceMappedProgram,
                 EnumDeclaration(name,parameters,variants) => "Enum " + source_map_escape(name) + " defines variants. Constructor instructions are emitted at their uses.",
                 RecordDeclaration(name,parameters,fields) => "Record " + source_map_escape(name) + " defines fields. Its construction and field reads have instructions at their uses.",
                 FunctionDeclaration(name,parameters,returns,pure_flag,async_flag,body,type_parameters) => {
-                  symbol = module_emission_symbol(loaded_binding_graph(project.modules,root,library),entry,DeclarationIdentity(module.bindings.identity,name))
-                  mut emitted = false
-                  for f in mapped.bytecode.functions { if f.name == symbol { emitted = true } }
+                  symbol = source_map_symbol(mapped,loaded_binding_graph(project.modules,root,library),entry,DeclarationIdentity(module.bindings.identity,name))
+                  emitted = mapped.instructions.has(symbol)
                   if !emitted && symbol.starts_with("$core_") { "Unused compiler-owned core function: no body was emitted." }
                   else if emitted && type_parameters.len() > 0 { "This generic declaration has one shared compiled body. Its declaration header has no standalone instruction." }
                   else { "No instruction is mapped to this part of the function declaration." }
@@ -403,7 +463,7 @@ pub pure source_map_reverse(project: LoadedProject, mapped: SourceMappedProgram,
         for declaration in module.parsed.program.declarations {
           match declaration {
             FunctionDeclaration(name,parameters,returns,pure_flag,async_flag,body,type_parameters) => {
-              symbol = module_emission_symbol(graph,entry,DeclarationIdentity(module.bindings.identity,name))
+              symbol = source_map_symbol(mapped,graph,entry,DeclarationIdentity(module.bindings.identity,name))
               names = names.put(symbol,source_identifier(module.source_path,root,library) + ":" + name)
               if type_parameters.len() > 0 { shared = shared.add(symbol) }
             },
@@ -420,7 +480,7 @@ pub pure source_map_reverse(project: LoadedProject, mapped: SourceMappedProgram,
           if item.span == span {
             pc = item.index
             output = output + "\n" + source_map_escape(if names.has(function.name) { names.get(function.name) } else { function.name }) + (if shared.has(function.name) { " (shared generic body)" } else { "" }) + " instruction ${pc}: " +
-              source_map_escape(render_instruction(mapped.bytecode.functions[i].instructions[pc])) +
+              source_map_escape(mapped.instructions.get(function.name)[pc]) +
               (if item.reason == "" { "" } else { " (" + item.reason + ")" })
           }
         }

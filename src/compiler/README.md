@@ -2,6 +2,29 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+The development compiler accepts PANACKELTY_EXPERIMENTAL_TYPED=1 for opt-in v10
+standalone and resolved application check/compile/run commands. The default remains
+v9. Whole-artifact and standalone input caches include the selected format in their
+keys; typed compilation does not reuse v9 body, encoded-function or source-summary
+caches. Package resolution and confinement remain owned by the existing launcher
+and loader. Library-only checks retain their existing semantic-check route.
+The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
+v10 verifier and diagnostic renderer, without executing the inspected program.
+Opt-in source-map compilation and locate use a distinct local-replay-v10
+profile, retaining exact artifact/source/map replay and declaration identities.
+The compiler obtains verified instruction descriptions through bounded native
+inspection over stdin; the inspected program is never executed. Direct
+compiler-bytecode disassembly remains v9-only. This is development support,
+not default-v10 promotion.
+
+The typed writer now has an internal mapped-artifact entry point. It retains
+bounded instruction-origin ranges while lowering, then produces ordered
+FunctionSources and emitted-name identities without changing artifact bytes.
+Child origins take precedence over enclosing constructs; generated function
+completion is labelled separately. A shared SourceMapView supports v9 and v10
+serialization and lookup, preserving v9 sidecar bytes. typed_source_maps.panack
+checks native listing coverage against the captured dense instruction sequences.
+
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload
 type for fallback checking. Direct calls validate callable types before using
@@ -138,7 +161,14 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   Nominal/resource traversal lives in `body_types.panack`; general inference
   remains in `module_bodies.panack`.
 - Body checking has four supporting owners. `body_types.panack` handles signature
-  lookup, compatibility, joins and resource-type traversal. `body_evidence.panack`
+  lookup, compatibility, joins and resource-type traversal. Its `body_signatures`
+  builder pairs an exact ordered signature set with immutable name buckets.
+  The loader and typed preparation each build one index after collecting their
+  complete signature set, then share it through guards, bodies, effects and
+  derived contexts. Lookup compares full declaration identity within a bucket
+  and preserves last-match selection. Standalone array-taking checking APIs
+  build their own index for that call; indexes are not retained in body caches.
+  `body_evidence.panack`
   contains read-only evidence visitors, including traversal into anonymous bodies.
   `body_domains.panack` owns guard conversion and flow-fact reasoning over checked
   values. `body_calls.panack` checks already-bound core calls and constructs their

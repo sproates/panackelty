@@ -44,6 +44,9 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
  */
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
                         uint64_t deadline, const char **error);
+/* Native synchronous typed entry with a closed generic environment. */
+VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,
+    VMSchemaHandle *const *, size_t, uint64_t, const char **);
 /* Admit a named/closure async callable from this verified program. Explicit arity
  * excludes captures. Successful admission retains captures/arguments in the frame;
  * the caller may release the callable immediately. No capture/State rules change. */
@@ -59,6 +62,10 @@ VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *callabl
  */
 bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget);
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
+/* READY roots only; descendants do not contribute to this count. */
+size_t vm_tasks_ready_roots(const VMTasks *tasks);
+/* Monotonic: each admitted slot becomes terminal at most once, bounded by capacity. */
+size_t vm_tasks_terminal_count(const VMTasks *tasks);
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId task);
 /* Borrowed task result/error, valid until session destruction. Results exist
  * only for TASK_COMPLETED. Errors are static strings. Exit status is meaningful
@@ -86,6 +93,10 @@ bool vm_tasks_worker_request(const VMTasks *, VMTaskId, VMOperationId *, Value *
 bool vm_tasks_complete_worker(VMTasks *, VMOperationId, VMWorkerOperation, Value *);
 /* One native source adapter per task session. Nonzero owners cannot replace
  * another live owner. Clear only the matching owner's grant on teardown. */
+/* Called synchronously during registration with borrowed input, before suspension.
+ * The owner must decide admission without retaining the original input. */
+typedef bool (*VMWorkerAdmission)(void *, VMOperationId, VMWorkerOperation, Value *, Value *);
+bool vm_tasks_worker_admission(VMTasks *, uint64_t, VMWorkerAdmission, void *);
 bool vm_tasks_worker_owner(VMTasks *, uint64_t, bool);
 VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation);
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error);

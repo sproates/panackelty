@@ -34,6 +34,9 @@ VMWorkerWaits *vm_worker_waits_create(VMWorkerGroup *group, size_t capacity);
  * Duplicate/stale/queued/read operations are refused without queue mutation. */
 bool vm_worker_waits_send(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue,
                           const uint8_t *data, size_t length);
+/* Native typed sends use Void readiness; the owner inspects terminal outcomes.
+ * No typed language completion or source endpoint is implied. */
+bool vm_worker_waits_send_value(VMWorkerWaits *, VMOperationId, VMWorkerQueue *, const Value *);
 bool vm_worker_waits_receive(VMWorkerWaits *waits, VMOperationId operation, VMWorkerQueue *queue);
 /* Typed read completion: Ok(copied bytes), or Error for terminal queue states.
  * Prepared once even under event-ring pressure. The queue lease remains charged
@@ -43,6 +46,7 @@ bool vm_worker_waits_receive_read(VMWorkerWaits *waits, VMOperationId operation,
                                   VMWorkerQueue *queue);
 bool vm_worker_waits_source(VMWorkerWaits *, VMOperationId, VMWorkerQueue *, bool, const uint8_t *,
                             size_t);
+bool vm_worker_waits_source_value(VMWorkerWaits *, VMOperationId, VMWorkerQueue *, bool, const Value *);
 /* Call after relevant queue transitions, and at the mandatory service barrier
  * above after group pumping/stopping. Do not call in a busy loop.
  * Bounded reconciliation and rotating delivery scans, no VM dispatch. A full

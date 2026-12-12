@@ -7,6 +7,7 @@
 #include "host.h"
 #include "host_capabilities.h"
 #include "host_types.h"
+#include "typed_native.h"
 #include "http_transport.h"
 #include "http_runtime.h"
 #include "filesystem_stage.h"
@@ -25,6 +26,7 @@
 #include "state.h"
 #include "verify.h"
 #include "vm.h"
+#include "schema.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -45,9 +47,11 @@ typedef struct {
 } Local;
 
 enum { INLINE_CALL_ARGUMENTS = 8 };
+enum { INLINE_CONSTRUCTOR_VALUES = 8 };
 
 typedef struct {
     Function *function;
+    VMSchemaCall *schema_call;
 #ifdef PANACK_VM_TEST_OBSERVER
     VM_TEST_FRAME_FIELDS
 #endif
@@ -74,6 +78,10 @@ struct VMExecution {
     VMServiceWait print_wait, read_wait;
     bool waiting_read, fake_fail, network_enabled, server_read_enabled;
     VMWorkerOperation worker_operation;
+    VMSchemaHandle *worker_result;
+    VMSchemaHandle *tcp_result;
+    int host_result_operation;
+    int http_result_operation;
     VMWorkerWait worker_wait;
     void *worker_context;
     VMTcpExchange *tcp;
@@ -200,6 +208,7 @@ static void frame_free(Frame *frame)
     free(frame->stack);
     free(frame->locals);
     free(frame->local_slots);
+    if (frame->schema_call) vm_schema_call_release(frame->schema_call);
 }
 
 static Value *constant_value(const Constant *c)
@@ -263,8 +272,14 @@ static void constants_clear(VMExecution *execution)
 /* Borrow arguments; each successfully installed local owns a retained reference.
  * Register partial frames before initialization so every failure is destroyable.
  */
-static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
+static bool frame_push_raw(VMExecution *execution, Function *function, Value **arguments, VMSchemaCall *call)
 {
+    /* All invocation routes converge here. Native embedding may bypass verify;
+     * metadata alone must not authorize a frame before typed value checks exist. */
+    if (execution->vm->program && execution->vm->program->schema_owner && !call) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
     if (!function || (function->param_count && !arguments)) {
         execution->vm->error = "VM trap: invalid function invocation";
         return false;
@@ -285,6 +300,10 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
     }
     Frame *frame = &execution->frames[execution->frame_count++];
     *frame = (Frame){.function = function};
+    if (call) {
+        if (!vm_schema_call_retain(call)) { execution->vm->error = "VM trap: typed call reference limit"; return false; }
+        frame->schema_call = call;
+    }
 #ifdef PANACK_VM_TEST_OBSERVER
     VM_TEST_FRAME_ENTER(frame, function, arguments);
 #endif
@@ -316,10 +335,81 @@ static bool frame_push(VMExecution *execution, Function *function, Value **argum
     return true;
 }
 
+static bool frame_push_closed(VMExecution *execution, Function *function, Value **arguments,
+                               VMSchemaCall *call)
+{
+    Program *program = execution->vm->program;
+    const VMSchemaFunction *contract = vm_schema_call_function(call);
+    if (!program || !program->verified_typed || !contract || contract->function >= program->count ||
+        &program->functions[contract->function] != function ||
+        vm_schema_function(program->schema_owner, contract->function) != contract) {
+        execution->vm->error = "VM trap: invalid typed closure environment";
+        return false;
+    }
+    for (size_t i = 0; i < function->param_count; i++) {
+        bool matches = false;
+        if (!arguments || !arguments[i] || arguments[i]->kind==V_VOID || vm_schema_runtime_check(vm_schema_call_parameter(call, i), arguments[i],
+                                                  &matches) != SCHEMA_OK || !matches) {
+            execution->vm->error = "VM trap: typed argument mismatch";
+            return false;
+        }
+    }
+    return frame_push_raw(execution, function, arguments, call);
+}
+
+static bool frame_push_typed_indexed(VMExecution *execution, Function *function, Value **arguments,
+                                    VMSchemaHandle *const *types, size_t type_count, size_t index)
+{
+    Program *program = execution->vm->program;
+    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
+    if (!program->functions || index >= program->count || &program->functions[index] != function) {
+        execution->vm->error = "VM trap: invalid typed call environment";
+        return false;
+    }
+    if (function->param_count && !arguments) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
+    VMSchemaCall *call = NULL;
+    VMSchemaStatus status = vm_schema_call_create(program->schema_owner, (uint32_t)index,
+                                                 types, type_count, &call);
+    if (status != SCHEMA_OK) {
+        execution->vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
+        return false;
+    }
+    bool result = frame_push_closed(execution, function, arguments, call);
+    vm_schema_call_release(call);
+    return result;
+}
+
+static bool frame_push_typed(VMExecution *execution, Function *function, Value **arguments,
+                             VMSchemaHandle *const *types, size_t type_count)
+{
+    Program *program = execution->vm->program;
+    if (!type_count && (!program || (!program->schema_owner && !program->typed_version && !program->verified_typed)))
+        return frame_push_raw(execution, function, arguments, NULL);
+    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed ||
+        !function || (function->param_count && !arguments)) {
+        execution->vm->error = "VM trap: typed artifact execution is not implemented";
+        return false;
+    }
+    size_t index = 0;
+    while (index < program->count && &program->functions[index] != function) index++;
+    return frame_push_typed_indexed(execution, function, arguments, types, type_count, index);
+}
+
+static bool frame_push(VMExecution *execution, Function *function, Value **arguments)
+{
+    return frame_push_typed(execution, function, arguments, NULL, 0);
+}
+
 /* A generated closure body receives captures before its explicit parameters.
  * frame_push retains each value; this temporary vector only borrows them. */
 static bool frame_push_captured(VMExecution *execution, Function *function, Value **arguments,
-                                Value **captures, size_t capture_count)
+                                Value **captures, size_t capture_count, VMSchemaCall *call)
 {
     Value *inline_values[INLINE_CALL_ARGUMENTS];
     if (function->param_count > SIZE_MAX / sizeof(Value *)) {
@@ -335,7 +425,8 @@ static bool frame_push_captured(VMExecution *execution, Function *function, Valu
     for (size_t i = 0; i < function->param_count; i++) {
         values[i] = i < capture_count ? captures[i] : arguments[i - capture_count];
     }
-    bool result = frame_push(execution, function, values);
+    bool result = call ? frame_push_closed(execution, function, values, call)
+                       : frame_push(execution, function, values);
     if (values != inline_values) free(values);
     return result;
 }
@@ -351,8 +442,16 @@ static void coverage_complete_pending(VMExecution *execution)
     }
 }
 
+static bool tcp_complete_push(VMExecution *execution, Value *result);
+
 static void frames_clear(VMExecution *execution)
 {
+    vm_schema_handle_release(execution->tcp_result);
+    execution->tcp_result = NULL;
+    execution->http_result_operation = 0;
+    execution->host_result_operation = 0;
+    vm_schema_handle_release(execution->worker_result);
+    execution->worker_result = NULL;
     state_abort(&execution->state_reservation);
     release(execution->state_waiting);
     release(execution->state_transform);
@@ -415,6 +514,31 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
     if (!vm || !vm->program || !callable.function) return false;
     if (program_function(vm->program, callable.function->name) != callable.function ||
         builtin(callable.function->name)) return false;
+    if (vm->program->typed_version == 10) {
+        Value *value = callable.closure;
+        if (!vm->program->verified_typed || !value || value->kind != V_CLOSURE ||
+            !value->schema_type || !value->as.named.name ||
+            strcmp(value->as.named.name, callable.function->name) ||
+            vm_schema_handle_owner(value->schema_type) != vm->program->schema_owner ||
+            value->as.named.count > callable.function->param_count ||
+            arity != callable.function->param_count - value->as.named.count) return false;
+        VMSchemaCall *call = value->as.named.schema_call;
+        if (call) {
+            if (vm_schema_call_function(call) != vm_schema_function(vm->program->schema_owner,
+                    (uint32_t)(callable.function - vm->program->functions)) ||
+                !vm_schema_closure_contract(value->schema_type, call, value->as.named.count)) return false;
+            size_t work = 0;
+            for (size_t i = 0; i < value->as.named.count; i++) {
+                bool matches = false;
+                if (!value->as.named.values[i] || value->as.named.values[i]->kind==V_VOID || vm_schema_runtime_check_work(vm_schema_call_parameter(call, i), value->as.named.values[i],
+                                                 &matches, &work) != SCHEMA_OK || !matches) return false;
+            }
+            return true;
+        }
+        if (value->as.named.count) return false;
+        return vm_schema_callable_contract(value->schema_type,
+            (uint32_t)(callable.function - vm->program->functions));
+    }
     size_t count = 0;
     if (callable.closure) {
         if (callable.closure->kind != V_CLOSURE ||
@@ -428,7 +552,9 @@ VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity)
 {
     VMCallable result = {0};
     if (!vm || !vm->program || !value || (value->kind != V_STR && value->kind != V_CLOSURE)) return result;
+    if (vm->program->typed_version == 10 && value->kind != V_CLOSURE) return result;
     if (value->kind == V_CLOSURE) {
+        if (!value->as.named.name) return result;
         result = (VMCallable){program_function(vm->program, value->as.named.name), value};
         return vm_callable_valid(vm, result, arity) ? result : (VMCallable){0};
     }
@@ -493,7 +619,13 @@ static Value *service_call(VMExecution *execution, Value **arguments)
     if (!tcp_server_done(execution->server)) {
         char *names[] = {"address", "port"};
         Value *fields[] = {arguments[0], arguments[1]};
-        Value *context = named_value(V_RECORD, "TcpServiceReady", names, fields, 2);
+        Value *context = NULL;
+        if (vm->program->verified_typed) {
+            VMSchemaStatus status = ready.closure ? vm_schema_record_create(
+                vm_schema_handle_argument(ready.closure->schema_type, 0), fields, 2, &context) : SCHEMA_INVALID;
+            if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed readiness context";
+        } else context = named_value(V_RECORD, "TcpServiceReady", names, fields, 2);
         bool configured = context && tcp_server_set_ready_handler(execution->server, ready, context,
                                                                   !execution->embedded ||
                                                                       execution->console_enabled);
@@ -506,7 +638,7 @@ static Value *service_call(VMExecution *execution, Value **arguments)
         if (!configured) {
             tcp_server_destroy(execution->server);
             execution->server = NULL;
-            vm->error = "VM trap: service readiness setup failed";
+            if (!vm->error) vm->error = context ? "VM trap: service readiness setup failed" : "native VM out of memory";
             return NULL;
         }
     }
@@ -596,6 +728,12 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
         vm->error = "VM trap: State read/update requires a State cell";
         return NULL;
     }
+    bool typed = vm->program && vm->program->verified_typed;
+    if (typed && (!cell->schema_type || vm_schema_handle_kind(cell->schema_type) != SCHEMA_STATE ||
+        vm_schema_handle_owner(cell->schema_type) != vm->program->schema_owner)) {
+        vm->error = "VM trap: invalid typed State cell";
+        return NULL;
+    }
     StateStatus status;
     if (!transform) {
         Value *result = state_read(cell, &status);
@@ -606,12 +744,25 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
             vm->error = "VM trap: State update requires a pure one-argument callback";
             return NULL;
         }
+        if (typed) {
+            VMSchemaHandle *type = transform->schema_type;
+            VMSchemaHandle *payload = vm_schema_handle_argument(cell->schema_type, 0);
+            bool input = false, output = false;
+            if (!type || vm_schema_handle_kind(type) != SCHEMA_CALLABLE ||
+                vm_schema_handle_target(type) != SCHEMA_PURE || vm_schema_handle_arity(type) != 2 ||
+                vm_schema_handle_equal(payload, vm_schema_handle_argument(type, 0), &input) != SCHEMA_OK || !input ||
+                vm_schema_handle_equal(payload, vm_schema_handle_argument(type, 1), &output) != SCHEMA_OK || !output) {
+                vm->error = "VM trap: State update requires its exact pure payload contract";
+                return NULL;
+            }
+        }
         status = state_reserve(cell, &execution->state_reservation);
         if (status == STATE_OK) {
             Value *snapshot = state_reserved_read(&execution->state_reservation);
+            if (!snapshot) { state_error(vm, STATE_INVALID); return NULL; }
             execution->state_return_depth = execution->frame_count;
             if (callback.closure) frame_push_captured(execution, callback.function, &snapshot,
-                callback.closure->as.named.values, callback.closure->as.named.count);
+                callback.closure->as.named.values, callback.closure->as.named.count, callback.closure->as.named.schema_call);
             else frame_push(execution, callback.function, &snapshot);
             release(snapshot);
             return NULL;
@@ -626,10 +777,43 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
 }
 
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
-                                bool *called_function)
+                                bool *called_function, VMSchemaHandle *await_result)
 {
+    if(execution->vm->program->verified_typed)for(size_t i=0;i<entry->arity;i++)
+        if(!arguments||!arguments[i]||arguments[i]->kind==V_VOID){execution->vm->error="VM trap: Void is not a native argument";return NULL;}
+    int http_operation=execution->vm->program->verified_typed ? typed_http_native(entry->name) : -1;
+    if(http_operation>=25 && http_operation<=33) {
+        if(execution->embedded&&!execution->network_enabled) {
+            execution->vm->error="VM trap: HTTP transport is unavailable in this execution";return NULL;
+        }
+        if(http_operation==25||http_operation==28||http_operation==31)
+            return http_stream_open_checked(execution->vm,arguments,http_operation!=25,await_result);
+        if(http_operation<=30)return entry->call(execution->vm,entry->name,arguments);
+    }
+    if (execution->vm->program->verified_typed && !strcmp(entry->name,"http_state_create")) {
+        Value *value=NULL;
+        VMSchemaStatus status=vm_schema_host_create(await_result,&value);
+        if (status==SCHEMA_OK) {
+            value->as.http_state=http_state_create(arguments[0],arguments[1],arguments[2]);
+            if (!value->as.http_state) status=SCHEMA_NO_MEMORY;
+            else if (!http_value_bind(value)) status=SCHEMA_LIMIT;
+        }
+        if (status!=SCHEMA_OK) {
+            release(value);
+            execution->vm->error=status==SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed HTTP creation";
+            return NULL;
+        }
+        return value;
+    }
     *called_function = false;
     if (entry->dispatch == BUILTIN_STATE_CREATE) {
+        if (execution->vm->program && execution->vm->program->verified_typed) {
+            Value *result = NULL;
+            VMSchemaStatus status = vm_schema_state_create(await_result, arguments[0], &result);
+            if (status != SCHEMA_OK) execution->vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed State creation";
+            return result;
+        }
         StateStatus status;
         Value *result = state_create(arguments[0], &status);
         if (!result) state_error(execution->vm, status);
@@ -673,7 +857,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_HTTP_CLOSE || entry->dispatch == BUILTIN_HTTP_DESTROY) {
         VM *vm = execution->vm;
-        if (arguments[0]->kind != V_HTTP_STATE || !arguments[0]->as.http_state ||
+        if (arguments[0]->kind != V_HTTP_STATE || !arguments[0]->as.http_state || !typed_http_owner(vm,arguments[0]) ||
             !http_runtime_request_close(vm->http_runtime, arguments[0], entry->dispatch == BUILTIN_HTTP_DESTROY)) {
             vm->error = "VM trap: invalid HTTP shutdown handle";
             return NULL;
@@ -690,7 +874,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (target) {
             *called_function = true;
             if (handler.closure) frame_push_captured(execution, target, call_arguments,
-                handler.closure->as.named.values, handler.closure->as.named.count);
+                handler.closure->as.named.values, handler.closure->as.named.count, handler.closure->as.named.schema_call);
             else frame_push(execution, target, call_arguments);
         }
         return NULL;
@@ -724,8 +908,8 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_CPU_RESOURCE_ASYNC) {
         Value *result = !strncmp(entry->name, "sha256_", 7)
-            ? digest_resource_call(vm, entry->name, arguments)
-            : gzip_resource_call(vm, entry->name, arguments);
+            ? digest_resource_checked(vm, entry->name, arguments, await_result)
+            : gzip_resource_checked(vm, entry->name, arguments, await_result);
         execution->yield_requested = true;
         return result;
     }
@@ -883,16 +1067,33 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (entry->dispatch == BUILTIN_WORKER_SEND || entry->dispatch == BUILTIN_WORKER_RECEIVE) {
         bool send = entry->dispatch == BUILTIN_WORKER_SEND;
         VMWorkerOperation operation = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
-        if (arguments[0]->kind != V_WORKER_ENDPOINT || (send && arguments[1]->kind != V_BYTES)) {
+        bool typed = vm->program && vm->program->verified_typed;
+        if (!typed && (!strcmp(entry->name, "worker_send_value_async") ||
+                       !strcmp(entry->name, "worker_receive_value_async"))) {
+            vm->error = "VM trap: composite worker operations require typed bytecode";
+            return NULL;
+        }
+        /* The instruction handle is borrowed here; a registered wait retains it.
+         * Legacy typed AWAIT_CALL continues to use its enclosing result. */
+        VMSchemaHandle *result_type = await_result;
+        if (!result_type && typed && execution->frame_count)
+            result_type = vm_schema_call_result(execution->frames[execution->frame_count - 1].schema_call);
+        if (arguments[0]->kind != V_WORKER_ENDPOINT ||
+            (typed ? !typed_worker_result_contract(result_type, arguments[0]->schema_type, send)
+                   : arguments[0]->schema_type || (send && arguments[1]->kind != V_BYTES))) {
             vm->error = "VM trap: invalid worker operation arguments";
         } else if (!execution->worker_wait) {
             vm->error = "VM trap: worker service is unavailable";
+        } else if (typed && !vm_schema_handle_retain(result_type)) {
+            vm->error = "VM trap: typed worker result reference limit";
         } else if (execution->worker_wait(execution->worker_context, operation, arguments[0],
                                           send ? arguments[1] : NULL, &vm->error)) {
+            execution->worker_result = typed ? result_type : NULL;
             execution->worker_operation = operation;
             execution->status = VM_WAITING;
-        } else if (!vm->error) {
-            vm->error = "VM trap: worker registration failed";
+        } else {
+            if (typed) vm_schema_handle_release(result_type);
+            if (!vm->error) vm->error = "VM trap: worker registration failed";
         }
         return NULL;
     }
@@ -920,6 +1121,9 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         return NULL;
     }
     if (!execution->embedded || entry->pure || builtin_is_local_state(entry)) {
+        int cpu=await_result?typed_host_native(entry->name):-1;
+        if(await_result&&cpu>=38&&cpu<52)return cpu<46?digest_resource_checked(vm,entry->name,arguments,await_result):gzip_resource_checked(vm,entry->name,arguments,await_result);
+        if(await_result&&cpu>=52&&cpu<66)return filesystem_stage_resource_checked(vm,entry->name,arguments);
         return entry->call(vm, entry->name, arguments);
     }
     if (entry->dispatch == BUILTIN_RUN_BYTECODE || entry->dispatch == BUILTIN_RUN_BYTECODE_ARGS) {
@@ -950,8 +1154,9 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
     if (execution->status == VM_WAITING && execution->http_waiting &&
         !execution->http_waiting->as.http_state->resource) {
         Value *result = http_unit_result();
-        if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
-            execution->vm->error = "native VM out of memory";
+        bool pushed = tcp_complete_push(execution, result);
+        release(result);
+        if (!pushed) {
             execution->status = VM_TRAPPED;
             vm_coverage_terminal(execution->vm->coverage, 2);
             frames_clear(execution);
@@ -1099,6 +1304,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             }
             for (size_t i = instruction->count; i-- > 0;) {
                 items[i] = stack_pop(frame, vm);
+                if(vm->program->verified_typed&&items[i]&&items[i]->kind==V_VOID)vm->error="VM trap: Void is not an array element";
             }
             if (vm->error) {
                 for (size_t i = 0; i < instruction->count; i++) {
@@ -1256,20 +1462,65 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 goto oom;
             }
             break;
+        case OP_TYPED_CONVERT: {
+            if (!frame->schema_call || !vm->program->verified_typed || instruction->count > UINT32_MAX) {
+                vm->error = "VM trap: invalid typed conversion"; break;
+            }
+            a = stack_pop(frame, vm);
+            if (!a) break;
+            VMSchemaHandle *source = NULL, *target = NULL;
+            VMSchemaStatus status = vm_schema_call_resolve(frame->schema_call, instruction->target, &source);
+            if (status == SCHEMA_OK) status = vm_schema_call_resolve(frame->schema_call, (uint32_t)instruction->count, &target);
+            if (status == SCHEMA_OK) status = vm_schema_convert(source, target, a, &v);
+            vm_schema_handle_release(source); vm_schema_handle_release(target); release(a);
+            if (status != SCHEMA_OK) {
+                vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed conversion";
+                break;
+            }
+            if (!v || !stack_push(frame, v)) goto oom;
+            break;
+        }
+        case OP_TYPED_VARIANT:
+        case OP_TYPED_RECORD:
+        case OP_MAKE_VARIANT:
         case OP_MAKE_RECORD: {
-            Value **values = calloc(instruction->count, sizeof(Value *));
+            Value *inline_values[INLINE_CONSTRUCTOR_VALUES];
+            Value **values = instruction->count <= INLINE_CONSTRUCTOR_VALUES ? inline_values :
+                calloc(instruction->count, sizeof(Value *));
             if (instruction->count && !values) {
                 goto oom;
             }
             for (size_t i = instruction->count; i-- > 0;) {
                 values[i] = stack_pop(frame, vm);
             }
-            v = named_value(V_RECORD, instruction->name, instruction->items, values,
-                            instruction->count);
+            if (instruction->op == OP_TYPED_RECORD || instruction->op == OP_TYPED_VARIANT) {
+                VMSchemaHandle *type = NULL;
+                VMSchemaStatus status = frame->schema_call ? vm_schema_call_resolve(frame->schema_call,
+                    instruction->target, &type) : SCHEMA_INVALID;
+                if (status == SCHEMA_OK && !vm->error)
+                    status = instruction->op == OP_TYPED_VARIANT ?
+                        vm_schema_variant_create(type, instruction->arity, values, instruction->count, &v) :
+                        vm_schema_record_create(type, values, instruction->count, &v);
+                vm_schema_handle_release(type);
+                if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
+                    "native VM out of memory" : (instruction->op == OP_TYPED_VARIANT ?
+                    "VM trap: invalid typed variant construction" : "VM trap: invalid typed record construction");
+            } else if (instruction->op == OP_MAKE_VARIANT) {
+                v = named_value(V_VARIANT, instruction->name2, NULL, values, instruction->count);
+            } else {
+                v = named_value(V_RECORD, instruction->name, instruction->items, values, instruction->count);
+            }
             for (size_t i = 0; i < instruction->count; i++) {
                 release(values[i]);
             }
-            free(values);
+            if (values != inline_values) {
+                free(values);
+            }
+            /* Legacy variants retain their construction/push failure precedence after underflow. */
+            if (vm->error && instruction->op != OP_MAKE_VARIANT) {
+                release(v);
+                break;
+            }
             if (!v || !stack_push(frame, v)) {
                 goto oom;
             }
@@ -1280,7 +1531,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if (!a) {
                 break;
             }
-            if (a->kind != V_RECORD) {
+            if (a->kind != V_RECORD || (frame->schema_call && !a->schema_type)) {
                 vm->error = "VM trap: field access requires a record";
             } else {
                 for (size_t i = 0; i < a->as.named.count; i++) {
@@ -1298,30 +1549,28 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 goto oom;
             }
             break;
-        case OP_MAKE_VARIANT: {
-            Value **values = calloc(instruction->count, sizeof(Value *));
-            if (instruction->count && !values) {
-                goto oom;
-            }
-            for (size_t i = instruction->count; i-- > 0;) {
-                values[i] = stack_pop(frame, vm);
-            }
-            v = named_value(V_VARIANT, instruction->name2, NULL, values, instruction->count);
-            for (size_t i = 0; i < instruction->count; i++) {
-                release(values[i]);
-            }
-            free(values);
-            if (!v || !stack_push(frame, v)) {
-                goto oom;
-            }
-            break;
-        }
+        case OP_TYPED_MATCH:
         case OP_MATCH_VARIANT:
             a = stack_pop(frame, vm);
             if (!a) {
                 break;
             }
-            if (a->kind != V_VARIANT) {
+            if (instruction->op == OP_TYPED_MATCH) {
+                VMSchemaHandle *type = NULL;
+                bool matches = false;
+                VMSchemaStatus status = frame->schema_call && instruction->count <= UINT32_MAX ?
+                    vm_schema_call_resolve(frame->schema_call, (uint32_t)instruction->count, &type) : SCHEMA_INVALID;
+                if (status == SCHEMA_OK) status = vm_schema_variant_match(type, instruction->arity, a, &matches);
+                vm_schema_handle_release(type);
+                if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
+                    "native VM out of memory" : "VM trap: invalid typed variant match";
+                else if (!matches) { coverage_branched = true; frame->pc = instruction->target; }
+                else {
+                    for (size_t i = 0; i < a->as.named.count; i++) {
+                        if (!stack_push(frame, retain(a->as.named.values[i]))) { release(a); goto oom; }
+                    }
+                }
+            } else if (a->kind != V_VARIANT) {
                 vm->error = "VM trap: match subject is not an enum";
             } else if (strcmp(a->as.named.name, instruction->name)) {
                 coverage_branched = true;
@@ -1339,8 +1588,69 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         case OP_MATCH_FAIL:
             vm->error = "VM trap: enum match was not exhaustive";
             break;
+        case OP_TYPED_CLOSURE: {
+            if (!frame->schema_call || !vm->program->verified_typed ||
+                instruction->arity > VM_SCHEMA_MAX_ARITY || instruction->count > VM_SCHEMA_MAX_ARITY ||
+                (instruction->count && !instruction->type_arguments)) {
+                vm->error = "VM trap: invalid typed closure environment";
+                break;
+            }
+            Value *captures[VM_SCHEMA_MAX_ARITY] = {0};
+            VMSchemaHandle *generics[VM_SCHEMA_MAX_ARITY] = {0}, *type = NULL;
+            VMSchemaCall *call = NULL;
+            for (size_t i = instruction->arity; i-- > 0;) captures[i] = stack_pop(frame, vm);
+            Function *target = instruction->name && !builtin(instruction->name)
+                ? program_function(vm->program, instruction->name) : NULL;
+            VMSchemaStatus status = !vm->error && target ? SCHEMA_OK : SCHEMA_INVALID;
+            for (size_t i = 0; status == SCHEMA_OK && i < instruction->count; i++)
+                status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &generics[i]);
+            if (status == SCHEMA_OK)
+                status = vm_schema_call_create(vm->program->schema_owner, (uint32_t)(target - vm->program->functions),
+                                               generics, instruction->count, &call);
+            if (status == SCHEMA_OK) status = vm_schema_call_resolve(frame->schema_call, instruction->target, &type);
+            if (status == SCHEMA_OK)
+                status = vm_schema_closure_create(type, call, target->name, captures, instruction->arity, &v);
+            vm_schema_handle_release(type); vm_schema_call_release(call);
+            for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) {
+                vm_schema_handle_release(generics[i]); release(captures[i]);
+            }
+            if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed closure";
+            else if (!stack_push(frame, v)) goto oom;
+            break;
+        }
+        case OP_TYPED_FUNCTION: {
+            Function *target = instruction->name && !builtin(instruction->name)
+                ? program_function(vm->program, instruction->name) : NULL;
+            VMSchemaHandle *type = NULL;
+            VMSchemaStatus status = frame->schema_call && vm->program->verified_typed && target &&
+                vm_schema_callable_expression(vm->program->schema_owner, instruction->target,
+                    (uint32_t)(target - vm->program->functions))
+                ? vm_schema_call_resolve(frame->schema_call, instruction->target, &type) : SCHEMA_INVALID;
+            if (status == SCHEMA_OK)
+                status = vm_schema_callable_create(type, (uint32_t)(target - vm->program->functions), target->name, &v);
+            vm_schema_handle_release(type);
+            if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
+                ? "native VM out of memory" : "VM trap: invalid typed function reference";
+            else if (!stack_push(frame, v)) goto oom;
+            break;
+        }
+        case OP_TYPED_STATE_CREATE:
+        case OP_TYPED_HOST_CALL:
+        case OP_TYPED_HTTP_CALL:
+        case OP_TYPED_TCP_AWAIT:
+        case OP_TYPED_NATIVE_AWAIT:
         case OP_AWAIT_CALL:
+        case OP_TYPED_AWAIT_CALL:
+        case OP_TYPED_CALL:
         case OP_CALL: {
+            if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE) &&
+                (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
+                 vm->program->typed_version != 10)) {
+                vm->error = "VM trap: invalid typed call environment";
+                break;
+            }
             bool called_function = false;
             /* Every used slot is filled below before invocation or cleanup.
              * Callees retain values needed after this temporary array is released. */
@@ -1361,20 +1671,131 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 break;
             }
             const Builtin *built = vm->program->resolved_calls
-                ? instruction->resolved_builtin : builtin(instruction->name);
+                ? instruction->resolved_builtin : builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
             Function *called = vm->program->resolved_calls
                 ? instruction->resolved_function
                 : (built ? NULL : program_function(vm->program, instruction->name));
-            if ((!built && !called) ||
+            bool indexed_call = !built && vm->program->resolved_calls && vm->program->verified_typed &&
+                (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL ||
+                 instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL);
+            Value *temporary_result = NULL;
+            VMConsoleRead *synchronous_input = NULL;
+            Value *cpu_resource = NULL;
+            /* Check the cached member before reading its signature or effects. */
+            if (indexed_call && (!vm->program->functions || instruction->target >= vm->program->count ||
+                &vm->program->functions[instruction->target] != called)) {
+                vm->error = "VM trap: invalid typed call environment";
+            } else if ((instruction->op == OP_TYPED_HOST_CALL && (!built || typed_host_native(instruction->name) < 0)) ||
+                (instruction->op == OP_TYPED_HTTP_CALL && (!built || typed_http_native(instruction->name) < 0)) ||
+                (instruction->op == OP_TYPED_TCP_AWAIT && (!built || typed_tcp_native(instruction->name) < 0)) ||
+                (instruction->op == OP_TYPED_STATE_CREATE && (!built || !typed_state_creator(instruction->name))) ||
+                (instruction->op == OP_TYPED_NATIVE_AWAIT && (!built || !typed_worker_native(instruction->name))) ||
+                ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) && built) || (!built && !called) ||
                 instruction->arity != (built ? built->arity : called->param_count) ||
                 !verify_call_edge(function, called, built && built->pure,
                                   builtin_is_async(built), builtin_is_local_state(built),
-                                  instruction->op == OP_AWAIT_CALL)) {
+                                  (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                                   instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
+                                   ((instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_HOST_CALL) && builtin_is_async(built))))) {
                 vm->error = "VM trap: invalid async call effect or signature";
             } else if (built) {
-                v = execution_builtin(execution, built, args, &called_function);
+                VMSchemaHandle *await_result = NULL;
+                VMSchemaStatus result_status = instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE
+                    ? vm_schema_call_resolve(frame->schema_call, instruction->target, &await_result) : SCHEMA_OK;
+                if (result_status == SCHEMA_OK && (instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_HOST_CALL)) {
+                    VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY] = {0};
+                    if (instruction->count != instruction->arity || (instruction->count && !instruction->type_arguments) || execution->tcp_result)
+                        result_status = SCHEMA_INVALID;
+                    for (size_t i = 0; result_status == SCHEMA_OK && i < instruction->arity; i++)
+                        result_status = vm_schema_call_resolve(frame->schema_call, instruction->type_arguments[i], &types[i]);
+                    if (result_status == SCHEMA_OK && !(instruction->op == OP_TYPED_HOST_CALL
+                        ? typed_host_contract(typed_host_native(instruction->name), types, instruction->arity, await_result)
+                        : instruction->op == OP_TYPED_HTTP_CALL
+                        ? typed_http_contract(typed_http_native(instruction->name), types, instruction->arity, await_result)
+                        : typed_tcp_contract(typed_tcp_native(instruction->name), types, instruction->arity, await_result))) result_status = SCHEMA_INVALID;
+                    size_t work = 0;
+                    for (size_t i = 0; result_status == SCHEMA_OK && i < instruction->arity; i++) {
+                        bool matches = false;
+                        result_status = vm_schema_runtime_check_work(types[i], args[i], &matches, &work);
+                        if (result_status == SCHEMA_OK && !matches) result_status = SCHEMA_INVALID;
+                    }
+                    if (result_status == SCHEMA_OK) {
+                        if (!vm_schema_handle_retain(await_result)) result_status = SCHEMA_LIMIT;
+                        else {
+                            execution->tcp_result = await_result;
+                            execution->host_result_operation = instruction->op == OP_TYPED_HOST_CALL ? typed_host_native(instruction->name) + 1 : 0;
+                            execution->http_result_operation = instruction->op == OP_TYPED_HTTP_CALL ? typed_http_native(instruction->name) + 1 : 0;
+                        }
+                    }
+                    for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
+                }
+                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && (typed_host_native(instruction->name) < 30 || (typed_host_native(instruction->name)>=52&&typed_host_native(instruction->name)<66)) && execution->embedded && !execution->filesystem_enabled) {
+                    vm->error = "VM trap: filesystem service is unavailable in this execution";
+                } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
+                           typed_host_native(instruction->name) == 30 && !execution->embedded) {
+                    /* Legacy input accepts before returning. Typed input retains
+                     * the read until checked reconstruction and stack publication. */
+                    synchronous_input = console_read_start(vm, args[0]);
+                    if (synchronous_input) { console_read_wait(synchronous_input); v = console_read_result(synchronous_input); }
+                    if (!v && !vm->error) vm->error = "native VM out of memory";
+                } else if (result_status == SCHEMA_OK)
+                    v = execution_builtin(execution, built, args, &called_function, await_result);
+                else vm->error = result_status == SCHEMA_NO_MEMORY
+                    ? "native VM out of memory" : "VM trap: invalid typed native await result";
+                if(v&&instruction->op==OP_TYPED_HOST_CALL&&v->kind==V_VARIANT&&v->as.named.count==1&&!strcmp(v->as.named.name,"Ok")) {
+                    int cpu=typed_host_native(instruction->name);
+                    if(cpu==38||cpu==39||cpu==46||cpu==47||cpu==52)cpu_resource=retain(v->as.named.values[0]);
+                    else if(cpu==40||cpu==41||cpu==48||cpu==49)cpu_resource=retain(args[0]);
+                }
+                if (v && instruction->op == OP_TYPED_HOST_CALL &&
+                    (typed_host_native(instruction->name) == 26 || typed_host_native(instruction->name) == 28)) temporary_result = retain(v);
+                if ((instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_HOST_CALL) && execution->status != VM_WAITING) {
+                    if (v && !vm->error) {
+                        Value *checked = NULL;
+                        VMSchemaStatus status = execution->host_result_operation
+                            ? (execution->host_result_operation==53?filesystem_stage_result(vm,execution->tcp_result,v,&checked):typed_host_result(execution->tcp_result, v, &checked)) : execution->http_result_operation
+                            ? typed_http_result(execution->http_result_operation - 1, execution->tcp_result, v, &checked)
+                            : typed_tcp_result(execution->tcp_result, v, &checked);
+                        release(v); v = checked;
+                        if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
+                            ? "native VM out of memory" : "VM trap: invalid typed native result";
+                    }
+                    vm_schema_handle_release(execution->tcp_result);
+                    execution->tcp_result = NULL;
+                    execution->http_result_operation = 0;
+                    execution->host_result_operation = 0;
+                }
+                if (await_result) vm_schema_handle_release(await_result);
+                int native_result = vm->program->verified_typed ? typed_native_result_id(instruction->name) : -1;
+                if (v && !vm->error && native_result >= 0) {
+                    Value *typed = NULL;
+                    VMSchemaStatus status = typed_native_result(vm->program->schema_owner, native_result,
+                                                               instruction->target, v, &typed);
+                    release(v); v = typed;
+                    if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
+                        "native VM out of memory" : "VM trap: invalid typed native result";
+                }
+            } else if (instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL) {
+                VMSchemaHandle *types[VM_SCHEMA_MAX_ARITY];
+                /* Resolution publishes only on success; cleanup owns this prefix. */
+                size_t resolved = 0;
+                VMSchemaStatus status = frame->schema_call && instruction->count <= VM_SCHEMA_MAX_ARITY &&
+                    (!instruction->count || instruction->type_arguments) ? SCHEMA_OK : SCHEMA_INVALID;
+                while (status == SCHEMA_OK && resolved < instruction->count) {
+                    status = vm_schema_call_resolve(frame->schema_call,
+                        instruction->type_arguments[resolved], &types[resolved]);
+                    if (status == SCHEMA_OK) resolved++;
+                }
+                if (status == SCHEMA_OK) {
+                    if (indexed_call)
+                        frame_push_typed_indexed(execution, called, args, types, instruction->count, instruction->target);
+                    else frame_push_typed(execution, called, args, types, instruction->count);
+                }
+                else vm->error = status == SCHEMA_NO_MEMORY ? "native VM out of memory" : "VM trap: invalid typed call environment";
+                for (size_t i = 0; i < resolved; i++) vm_schema_handle_release(types[i]);
             } else {
-                frame_push(execution, called, args);
+                if (indexed_call) frame_push_typed_indexed(execution, called, args, NULL, 0, instruction->target);
+                else frame_push(execution, called, args);
             }
             for (size_t i = 0; i < instruction->arity; i++) {
                 release(args[i]);
@@ -1382,8 +1803,20 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if (args != inline_args) free(args);
             if (built && !called_function && execution->status == VM_YIELDED &&
                 ((!v && !vm->error) || (v && !stack_push(frame, v)))) {
+                host_temporary_discard(instruction->name, temporary_result);
+                release(temporary_result);
+                console_read_destroy(synchronous_input);
+                digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);filesystem_stage_discard_created(vm,cpu_resource);release(cpu_resource);
                 goto oom;
             }
+            if(vm->error){digest_invalidate(vm,cpu_resource);gzip_invalidate(vm,cpu_resource);filesystem_stage_discard_created(vm,cpu_resource);}
+            if (cpu_resource) release(cpu_resource);
+            if (synchronous_input) {
+                if (!vm->error) console_read_accept(synchronous_input);
+                console_read_destroy(synchronous_input);
+            }
+            if (vm->error) host_temporary_discard(instruction->name, temporary_result);
+            if (temporary_result) release(temporary_result);
             break;
         }
         case OP_JUMP_FALSE:
@@ -1406,6 +1839,14 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             v = stack_pop(frame, vm);
             if (!v) {
                 break;
+            }
+            if (frame->schema_call) {
+                bool matches = false;
+                if (vm_schema_runtime_check(vm_schema_call_result(frame->schema_call), v, &matches) != SCHEMA_OK || !matches) {
+                    release(v);
+                    vm->error = "VM trap: typed return mismatch";
+                    break;
+                }
             }
             if (function->is_async && !strcmp(function->name, "main") && v->kind != V_UNIT) {
                 release(v);
@@ -1456,7 +1897,22 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 release(callable);
                 break;
             }
-            if (callable && callable->kind == V_CLOSURE) {
+            if (vm->program->typed_version == 10) {
+                VMCallable resolved = vm_resolve_callable(vm, callable, instruction->arity);
+                if (!resolved.function) vm->error = "VM trap: invalid typed callable";
+                else {
+                    uint32_t effect = vm_schema_handle_target(callable->schema_type);
+                    Function declared = {.pure = effect == SCHEMA_PURE, .is_async = effect == SCHEMA_ASYNC};
+                    if (!verify_call_edge(function, &declared, false, false, false,
+                                          instruction->op == OP_AWAIT_VALUE))
+                        vm->error = "VM trap: invalid typed callable effect";
+                    else {
+                        called_function = true;
+                        frame_push_captured(execution, resolved.function, args, callable->as.named.values,
+                                            callable->as.named.count, callable->as.named.schema_call);
+                    }
+                }
+            } else if (callable && callable->kind == V_CLOSURE) {
                 Function *called = program_function(vm->program, callable->as.named.name);
                 size_t captures = callable->as.named.count;
                 if (!called || builtin(callable->as.named.name)) {
@@ -1471,7 +1927,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         : "VM trap: invalid async callable effect";
                 } else {
                     called_function = true;
-                    frame_push_captured(execution, called, args, callable->as.named.values, captures);
+                    frame_push_captured(execution, called, args, callable->as.named.values, captures, NULL);
                 }
             } else if (!callable || callable->kind != V_STR) {
                 vm->error = "VM trap: indirect call requires a callable";
@@ -1502,7 +1958,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                         : "VM trap: invalid async callable effect";
                 } else {
                     if (built) {
-                        v = execution_builtin(execution, built, args, &called_function);
+                        v = execution_builtin(execution, built, args, &called_function, NULL);
                     } else {
                         called_function = true;
                         frame_push(execution, called, args);
@@ -1557,7 +2013,8 @@ oom:
 }
 
 static VMExecution *execution_create_captured(VM *vm, Function *function, Value *closure, Value **arguments,
-                                VMHostCall host_call, void *host_context, const char **error)
+                                VMHostCall host_call, void *host_context, const char **error,
+                                VMSchemaHandle *const *types, size_t type_count)
 {
     *error = NULL;
     if (vm->execution) {
@@ -1576,8 +2033,8 @@ static VMExecution *execution_create_captured(VM *vm, Function *function, Value 
     vm->execution = execution;
     vm_coverage_start(vm->coverage, vm->program);
     if (!(closure ? frame_push_captured(execution, function, arguments, closure->as.named.values,
-                                       closure->as.named.count)
-                  : frame_push(execution, function, arguments))) {
+                                       closure->as.named.count, closure->as.named.schema_call)
+                  : frame_push_typed(execution, function, arguments, types, type_count))) {
         *error = vm->error;
         vm_coverage_terminal(vm->coverage, 2);
         vm_execution_destroy(execution);
@@ -1596,6 +2053,18 @@ VMExecution *vm_execution_create_pending(VM *vm, Function *function, Value **arg
     return execution;
 }
 
+VMExecution *vm_execution_create_typed_pending(VM *vm, Function *function, Value **arguments,
+    VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
+{
+    *error = "invalid typed worker entry";
+    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+        !function || function->is_async || (type_count && !types)) return NULL;
+    VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
+        NULL, context, error, types, type_count);
+    if (execution) execution->print_wait = wait;
+    return execution;
+}
+
 bool vm_execution_complete_print(VMExecution *execution, const char *error)
 {
     if (execution->running || execution->status != VM_WAITING || execution->waiting_read ||
@@ -1608,7 +2077,10 @@ bool vm_execution_complete_print(VMExecution *execution, const char *error)
     vm->error = error;
     if (!error) {
         Value *acknowledgement = value_void();
-        if (!acknowledgement ||
+        if (execution->tcp_result) {
+            tcp_complete_push(execution, acknowledgement);
+            release(acknowledgement);
+        } else if (!acknowledgement ||
             !stack_push(&execution->frames[execution->frame_count - 1], acknowledgement)) {
             vm->error = "native VM out of memory";
         }
@@ -1779,7 +2251,7 @@ Value *execute(VM *vm, Function *function, Value **arguments)
 VMExecution *vm_execution_create(VM *vm, Function *function, Value **arguments,
                                 VMHostCall host_call, void *context, const char **error)
 {
-    return execution_create_captured(vm, function, NULL, arguments, host_call, context, error);
+    return execution_create_captured(vm, function, NULL, arguments, host_call, context, error, NULL, 0);
 }
 
 VMExecution *vm_execution_create_callable_async(VM *vm, VMCallable callable, Value **arguments,
@@ -1790,7 +2262,7 @@ VMExecution *vm_execution_create_callable_async(VM *vm, VMCallable callable, Val
         return NULL;
     }
     VMExecution *execution = execution_create_captured(vm, callable.function, callable.closure,
-                                                       arguments, NULL, context, error);
+                                                       arguments, NULL, context, error, NULL, 0);
     if (execution) execution->read_wait = wait;
     return execution;
 }
@@ -1838,6 +2310,35 @@ Value *vm_fake_read_result(bool fail)
     return result;
 }
 
+/* All TCP completion routes share the retained call-site result contract.
+ * Only adapter-owned fresh wrappers are reconstructed; caller values never
+ * acquire nominal authority by matching a display name. */
+static bool tcp_complete_push(VMExecution *execution, Value *result)
+{
+    Value *checked = NULL;
+    VMSchemaStatus status = SCHEMA_OK;
+    if (execution->tcp_result) status = execution->host_result_operation
+        ? (execution->host_result_operation==54?filesystem_stage_result(execution->vm,execution->tcp_result,result,&checked):typed_host_result(execution->tcp_result, result, &checked)) : execution->http_result_operation
+        ? typed_http_result(execution->http_result_operation - 1, execution->tcp_result, result, &checked)
+        : typed_tcp_result(execution->tcp_result, result, &checked);
+    else checked = retain(result);
+    vm_schema_handle_release(execution->tcp_result);
+    execution->tcp_result = NULL;
+    execution->http_result_operation = 0;
+    execution->host_result_operation = 0;
+    if (status != SCHEMA_OK || !checked) {
+        execution->vm->error = status == SCHEMA_NO_MEMORY || !result ? "native VM out of memory"
+            : "VM trap: invalid typed native completion";
+        release(checked);
+        return false;
+    }
+    if (!stack_push(&execution->frames[execution->frame_count - 1], checked)) {
+        execution->vm->error = "native VM out of memory";
+        return false;
+    }
+    return true;
+}
+
 bool vm_execution_complete_read(VMExecution *execution, Value *result)
 {
     if (execution->running || execution->status != VM_WAITING || !execution->waiting_read ||
@@ -1847,8 +2348,8 @@ bool vm_execution_complete_read(VMExecution *execution, Value *result)
     execution->waiting_read = false;
     if (!vm_fake_read_result_valid(result)) {
         execution->vm->error = result ? "VM trap: invalid async completion type" : "native VM out of memory";
-    } else if (!stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
-        execution->vm->error = "native VM out of memory";
+    } else {
+        tcp_complete_push(execution, result);
     }
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
     if (!execution->vm->error) coverage_complete_pending(execution);
@@ -1878,9 +2379,13 @@ bool vm_execution_complete_worker(VMExecution *execution, VMWorkerOperation oper
         return false;
     }
     execution->worker_operation = VM_WORKER_NONE;
-    bool valid = result && result->kind == V_VARIANT && result->as.named.count == 1 &&
-                 result->as.named.values[0];
-    if (valid) {
+    Value *checked = NULL;
+    bool typed = execution->worker_result != NULL;
+    VMSchemaStatus checked_status = typed && result
+        ? typed_worker_result(execution->worker_result, result, &checked) : SCHEMA_INVALID;
+    bool valid = typed ? checked_status == SCHEMA_OK :
+        result && result->kind == V_VARIANT && result->as.named.count == 1 && result->as.named.values[0];
+    if (valid && !typed) {
         Value *payload = result->as.named.values[0];
         valid = (!strcmp(result->as.named.name, "Error") && payload->kind == V_STR) ||
                 (!strcmp(result->as.named.name, "Ok") &&
@@ -1888,10 +2393,13 @@ bool vm_execution_complete_worker(VMExecution *execution, VMWorkerOperation oper
     }
     if (!valid) {
         execution->vm->error =
-            result ? "VM trap: invalid worker completion type" : "native VM out of memory";
-    } else if (!stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
+            !result || (typed && checked_status == SCHEMA_NO_MEMORY) ? "native VM out of memory" : "VM trap: invalid worker completion type";
+    } else if (!stack_push(&execution->frames[execution->frame_count - 1], retain(typed ? checked : result))) {
         execution->vm->error = "native VM out of memory";
     }
+    release(checked);
+    vm_schema_handle_release(execution->worker_result);
+    execution->worker_result = NULL;
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
     if (execution->vm->error) {
         vm_coverage_terminal(execution->vm->coverage, 2);
@@ -1954,9 +2462,8 @@ bool vm_execution_poll_console_input(VMExecution *execution)
     if (execution->running || execution->status != VM_WAITING || !execution->console_read) return false;
     if (!console_read_poll(execution->console_read)) return true;
     Value *result = console_read_result(execution->console_read);
-    if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
-        execution->vm->error = "native VM out of memory";
-    } else console_read_accept(execution->console_read);
+    if (tcp_complete_push(execution, result)) console_read_accept(execution->console_read);
+    release(result);
     console_read_destroy(execution->console_read);
     execution->console_read = NULL;
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
@@ -1985,9 +2492,7 @@ bool vm_execution_poll_console(VMExecution *execution)
         return true;
     }
     Value *result = console_write_result(execution->console_write);
-    if (!result || !stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
-        execution->vm->error = "native VM out of memory";
-    }
+    tcp_complete_push(execution, result);
     console_write_destroy(execution->console_write);
     execution->console_write = NULL;
     execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
@@ -2021,10 +2526,7 @@ bool vm_execution_poll_filesystem(VMExecution *execution)
      * entry points cannot inject a filesystem result into this wait. */
     Value *result = root_read_result(execution->root_read);
     execution->vm->error = root_read_error(execution->root_read);
-    if (!execution->vm->error &&
-        (!result || !stack_push(&execution->frames[execution->frame_count - 1], retain(result)))) {
-        execution->vm->error = "native VM out of memory";
-    }
+    if (!execution->vm->error) tcp_complete_push(execution, result);
     if (!execution->vm->error) root_read_accept(execution->root_read);
     root_read_destroy(execution->root_read);
     execution->root_read = NULL;
@@ -2072,9 +2574,7 @@ bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
         if (!process_async_poll(execution->process)) return true;
         Value *result = process_async_result(execution->process);
         execution->vm->error = process_async_error(execution->process);
-        if (!execution->vm->error &&
-            (!result || !stack_push(&execution->frames[execution->frame_count - 1], retain(result))))
-            execution->vm->error = "native VM out of memory";
+        if (!execution->vm->error) tcp_complete_push(execution, result);
         process_async_destroy(execution->process);
         execution->process = NULL;
         execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
@@ -2089,7 +2589,8 @@ bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
         Value *result = NULL;
         if (!host_sleep_poll(execution->sleep_deadline, &result)) return true;
         execution->sleeping = false;
-        if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
+        if(execution->tcp_result){tcp_complete_push(execution,result);release(result);}
+        else if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result)) {
             execution->vm->error = "native VM out of memory";
         }
         execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
@@ -2148,10 +2649,7 @@ bool vm_execution_pump_server(VMExecution *execution, size_t budget, unsigned ma
         execution->vm->error = tcp_server_error(execution->server);
         if (!execution->vm->error) {
             Value *result = tcp_server_result(execution->server);
-            if (!result ||
-                !stack_push(&execution->frames[execution->frame_count - 1], retain(result))) {
-                execution->vm->error = "native VM out of memory";
-            }
+            tcp_complete_push(execution, result);
         }
         tcp_server_destroy(execution->server);
         execution->server = NULL;

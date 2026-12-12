@@ -6,6 +6,7 @@
 #include "builtins.h"
 #include "console_write.h"
 #include "tcp_server.h"
+#include "typed_native.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -337,7 +338,7 @@ static bool deadlines(VMTcpServer *server, uint64_t *now)
 static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, const Value *context,
                                           const Value *address, size_t port,
                                           VMTcpServerLimits limits, bool outbound, bool streaming,
-                                          bool continuous)
+                                          bool continuous, bool routed)
 {
     VMTcpServer *server = calloc(1, sizeof(*server));
     if (!server) {
@@ -350,7 +351,11 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
     server->limits = limits;
     server->continuous = continuous;
     if (!vm_callable_valid(vm, handler, 1) || !handler.function->is_async || handler.function->pure ||
-        (streaming && !context)) {
+        (streaming && !context) ||
+        (vm->program->verified_typed && (!handler.closure ||
+            !(routed ? typed_http_owner(vm, context) &&
+                typed_http_listener(context->schema_type, handler.closure->schema_type, context->as.http_state->contextual)
+                : typed_tcp_callback(handler.closure->schema_type, false, !streaming))))) {
         trap(server, "VM trap: invalid TCP server handler");
         return server;
     }
@@ -365,6 +370,13 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
         limits.drain_ms > SERVER_TIMEOUT) {
         fail(server, "invalid TCP server arguments");
         return server;
+    }
+    if (vm->program->verified_typed && streaming && !routed) {
+        bool matches = false;
+        if (vm_schema_runtime_check(vm_schema_handle_argument(handler.closure->schema_type, 0), context, &matches) != SCHEMA_OK || !matches) {
+            trap(server, "VM trap: invalid typed TCP context");
+            return server;
+        }
     }
     server->template_vm = *vm;
     server->template_vm.filesystem_stages = NULL;
@@ -422,7 +434,7 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
 VMTcpServer *tcp_server_start(const VM *vm, VMCallable handler, const Value *address, size_t port,
                               VMTcpServerLimits limits, bool outbound)
 {
-    return tcp_server_start_mode(vm, handler, NULL, address, port, limits, outbound, false, false);
+    return tcp_server_start_mode(vm, handler, NULL, address, port, limits, outbound, false, false, false);
 }
 
 VMTcpServer *tcp_server_start_stream(const VM *vm, VMCallable handler, const Value *context,
@@ -430,7 +442,7 @@ VMTcpServer *tcp_server_start_stream(const VM *vm, VMCallable handler, const Val
                                      VMTcpServerLimits limits, bool outbound)
 {
     return tcp_server_start_mode(vm, handler, context, address, port, limits, outbound, true,
-                                 false);
+                                 false, false);
 }
 
 VMTcpServer *tcp_server_start_service(const VM *vm, VMCallable handler, const Value *context,
@@ -445,7 +457,7 @@ VMTcpServer *tcp_server_start_service(const VM *vm, VMCallable handler, const Va
                                     0,
                                     limits.drain_ms};
     return tcp_server_start_mode(vm, handler, context, address, port, normalized, outbound, true,
-                                 true);
+                                 true, false);
 }
 
 VMTcpServer *tcp_server_start_http(const VM *vm, VMCallable worker, Value *handle, bool outbound)
@@ -456,7 +468,7 @@ VMTcpServer *tcp_server_start_http(const VM *vm, VMCallable worker, Value *handl
     if (state->phase != HTTP_CREATED || state->setup_error || !value_index(state->port, &port)) return NULL;
     VMTcpServerLimits limits = {16, 16, SERVER_BYTES, SERVER_BYTES, 10000, 10000, 1000};
     VMTcpServer *server = tcp_server_start_mode(vm, worker, handle, state->address, port,
-                                               limits, outbound, true, true);
+                                               limits, outbound, true, true, true);
     if (server && !server->done) {
         server->routed = true;
         state->phase = HTTP_LISTENING;
@@ -791,19 +803,30 @@ static void start_handler(VMTcpServer *server, ServerClient *client)
                          : value_data(V_BYTES, client->request, client->received);
     if (server->routed && request) {
         release(request);
-        request = value_new(V_HTTP_CONNECTION);
+        bool typed = server->template_vm.program->verified_typed;
+        request = NULL;
+        if (typed) {
+            VMSchemaHandle *connection_type=vm_schema_handle_argument(server->handler.closure->schema_type,0);
+            vm_schema_host_create(connection_type,&request);
+        } else request = value_new(V_HTTP_CONNECTION);
         if (request) {
             request->as.http_connection = calloc(1, sizeof(VMHttpConnection));
             if (request->as.http_connection) {
                 request->as.http_connection->server = server->context->as.http_state;
                 request->as.http_connection->client = client;
-                request->as.http_connection->writer = value_new(V_HTTP_WRITER);
+                if (typed) {
+                    VMSchemaHandle *writer_type=NULL;
+                    if (vm_schema_http_response_type(server->template_vm.program->schema_owner,&writer_type)==SCHEMA_OK)
+                        vm_schema_host_create(writer_type,&request->as.http_connection->writer);
+                    vm_schema_handle_release(writer_type);
+                } else request->as.http_connection->writer = value_new(V_HTTP_WRITER);
                 if (request->as.http_connection->writer) {
                     request->as.http_connection->writer->as.http_writer = http_writer_create();
                 }
             }
             if (!request->as.http_connection || !request->as.http_connection->writer ||
-                !request->as.http_connection->writer->as.http_writer) {
+                !request->as.http_connection->writer->as.http_writer ||
+                (typed && (!http_value_bind(request) || !http_value_bind(request->as.http_connection->writer)))) {
                 release(request);
                 request = NULL;
             }
@@ -823,7 +846,10 @@ static void start_handler(VMTcpServer *server, ServerClient *client)
     const char *error;
     client->execution = vm_execution_create_callable_async(&client->vm, server->handler, &request, 1, server_read_wait,
                                                   client, &error);
-    if (client->http_connection) client->http_connection->as.http_connection->execution = client->execution;
+    if (client->http_connection) {
+        client->http_connection->as.http_connection->execution = client->execution;
+        client->http_connection->as.http_connection->writer->as.http_writer->execution = client->execution;
+    }
     release(request);
     free(client->request);
     client->request = NULL;
@@ -862,7 +888,12 @@ static void handler_result(VMTcpServer *server, ServerClient *client)
         if (server->continuous) {
             finish_client(server, client, "TCP handler returned an error");
         } else {
-            server->outcomes[client->outcome] = retain(result);
+            /* The report owns a fresh native wrapper, not the callback's
+             * Result[Bytes,Str] stamp: its slot is Result[Unit,Str]. */
+            Value *outcome = server->template_vm.program->verified_typed
+                ? result_value(false, retain(payload)) : retain(result);
+            if (!outcome) { trap(server, "native VM out of memory"); return; }
+            server->outcomes[client->outcome] = outcome;
             client_clear(client);
             server->active--;
         }
@@ -886,6 +917,12 @@ bool tcp_server_set_ready_handler(VMTcpServer *server, VMCallable handler, const
     }
     if (!vm_callable_valid(&server->template_vm, handler, 1) ||
         !handler.function->is_async || handler.function->pure) return false;
+    if (server->template_vm.program->verified_typed) {
+        bool matches = false;
+        if (!handler.closure || !typed_tcp_callback(handler.closure->schema_type, true, false) ||
+            vm_schema_runtime_check(vm_schema_handle_argument(handler.closure->schema_type, 0), context, &matches) != SCHEMA_OK || !matches)
+            return false;
+    }
     server->ready_handler = handler;
     retain(server->ready_handler.closure);
     server->ready_context = retain((Value *)context);
@@ -926,7 +963,11 @@ static void advance_ready(VMTcpServer *server, size_t budget)
         }
         Value *payload = result->as.named.values[0];
         if (!strcmp(result->as.named.name, "Error") && payload->kind == V_STR) {
-            server->result = retain(result);
+            /* Readiness returns Result[Unit,Str], while this operation returns
+             * Result[TcpServiceSummary,Str]. Rewrap the checked string. */
+            server->result = server->template_vm.program->verified_typed
+                ? result_value(false, retain(payload)) : retain(result);
+            if (!server->result) { trap(server, "native VM out of memory"); return; }
             server->done = true;
             close_all(server);
         } else if (!strcmp(result->as.named.name, "Ok") && payload->kind == V_UNIT) {

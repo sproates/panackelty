@@ -1,0 +1,26 @@
+#ifndef PANACKELTY_SNAPSHOT_H
+#define PANACKELTY_SNAPSHOT_H
+#include "schema.h"
+
+/* Internal single-owner data snapshot boundary. Queue/source authority is
+ * handled outside this primitive. Inputs are borrowed for this synchronous call only. Native
+ * callers supply valid scalar representations and readable pointer storage.
+ * Graph/container layouts are checked; arbitrary C memory is not validated. */
+typedef struct VMSnapshotBudget VMSnapshotBudget;
+typedef struct VMSnapshotReservation VMSnapshotReservation;
+typedef enum { SNAPSHOT_OK, SNAPSHOT_INVALID, SNAPSHOT_LIMIT, SNAPSHOT_CLOSED,
+               SNAPSHOT_NO_MEMORY } VMSnapshotStatus;
+/* Limits apply independently to retained payload allocations, distinct physical
+ * nodes and traversal work (edges and memo lookups). Workspace is allocated once
+ * and reported separately; max_nodes is bounded to 4096. */
+VMSnapshotBudget *vm_snapshot_budget_create(size_t bytes, size_t max_nodes, size_t max_work);
+void vm_snapshot_budget_close(VMSnapshotBudget *budget);
+void vm_snapshot_budget_release(VMSnapshotBudget *budget);
+size_t vm_snapshot_budget_used(const VMSnapshotBudget *budget);
+size_t vm_snapshot_budget_workspace(const VMSnapshotBudget *budget);
+VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *type,
+                                    const Value *source, Value **out);
+/* Called only by Value destruction. Each copied node retains its reservation,
+ * including independently owned copies of normally immortal Bool/Unit values. */
+void vm_snapshot_value_release(VMSnapshotReservation *reservation);
+#endif

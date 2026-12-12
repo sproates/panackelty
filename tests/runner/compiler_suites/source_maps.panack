@@ -9,6 +9,8 @@ import stdlib/bytes as byte_buffer
 import stdlib/environment as std_environment
 import stdlib/host as std_host
 import stdlib/testing::{TestResult}
+import project/src/compiler/source_maps::{SourceMapView, serialize_source_map_view, SourcePos, SourceSpan, FunctionSources}
+import project/src/compiler/emitter::{InstructionSource}
 pub run_suite(): Void {
   mut results: [TestResult] = []
   for text in ["", "-1", "1.5", " 1", "1x", "4294967296", "99999999999", "١"] {
@@ -42,6 +44,16 @@ pub run_suite(): Void {
     mapped: SourceMappedProgram = compile_program_with_sources(project.program)
     artifact: Bytes = serialize_bytecode(mapped.bytecode)
     sidecar: Bytes = serialize_source_map(project, mapped, artifact, entry, root, stdlib)
+    for span in [
+      SourceSpan(SourcePos(entry, 0, 1, 1), SourcePos(entry, project.sources.get(entry).len() + 1, 1, 2)),
+      SourceSpan(SourcePos(entry, 1, 1, 2), SourcePos(entry, 0, 1, 1)),
+      SourceSpan(SourcePos(entry, 0, 0, 1), SourcePos(entry, 1, 1, 2)),
+      SourceSpan(SourcePos(entry, 0, 1, 1), SourcePos("missing", 1, 1, 2))
+    ] {
+      invalid = SourceMapView([FunctionSources("main", [InstructionSource(0, span, true, "typed lowering")])], map(), map(), "local-replay-v10")
+      results = results.append(std_testing.expect("typed map rejects invalid origin/" + file,
+        serialize_source_map_view(project, invalid, artifact, entry, root, stdlib).length() == 0, "invalid span was serialised"))
+    }
     results = results.append(std_testing.expect(
       "map bounded loader diagnostics/" + file,
       project.diagnostics.len() == 0 || project.identity_ready,

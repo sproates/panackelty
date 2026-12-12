@@ -6,6 +6,7 @@
 #include "coverage.h"
 #include "coverage_session.h"
 #include "value.h"
+#include "schema.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -37,7 +38,9 @@ typedef struct VM {
 } VM;
 
 /* Borrowed callable descriptor. A host retaining it must retain closure too;
- * the verified program continues to own function. Named calls have no closure. */
+ * the verified program continues to own function. Legacy named calls have no
+ * closure. Typed values require a same-owner callable stamp; captured values
+ * also retain the instantiated body contract and generic environment. */
 typedef struct { Function *function; Value *closure; } VMCallable;
 bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity);
 VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity);
@@ -78,6 +81,10 @@ typedef enum { VM_WORKER_NONE, VM_WORKER_SEND, VM_WORKER_RECEIVE } VMWorkerOpera
 typedef bool (*VMWorkerWait)(void *, VMWorkerOperation, Value *, Value *, const char **);
 bool vm_execution_enable_worker(VMExecution *, VMWorkerWait, void *);
 bool vm_execution_complete_worker(VMExecution *, VMWorkerOperation, Value *);
+/* Closed generic environment for native synchronous typed worker entry. Borrowed
+ * handles are retained by the checked frame; async/source completion is separate. */
+VMExecution *vm_execution_create_typed_pending(VM *, Function *, Value **,
+    VMSchemaHandle *const *, size_t, VMServiceWait, void *, const char **);
 VMExecution *vm_execution_create_pending(VM *vm, Function *fn, Value **arguments, VMServiceWait wait,
                                          void *context, const char **error);
 /* Deliver a Void acknowledgement or static failure on the owning thread, outside

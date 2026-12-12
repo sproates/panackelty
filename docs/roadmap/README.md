@@ -5,6 +5,11 @@ For the current release and selected next work, see the [roadmap](../../ROADMAP.
 Dated plans describe the decision at that time; they do not override published release status.
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
+- [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Final concurrency performance reassessment](records/concurrency-final-performance-reassessment.md)
+- [Member contract resolution census and borrowing trial](records/member-contract-resolution-trial.md)
+- [Empty-array member contract specialisation](records/empty-array-member-specialisation.md)
+- [Composite worker acceptance reconciliation](records/worker-composite-acceptance-reconciliation.md)
 - [Composite worker payload contract](records/composite-worker-payload-contract.md)
 - [Worker schema verification boundary](records/worker-schema-verification-boundary.md)
 - [Typed artifact execution contract](records/typed-artifact-execution-contract.md)

@@ -3,6 +3,8 @@
 #include "digest.h"
 #include "gzip_stream.h"
 #include "value.h"
+#include "schema.h"
+#include "snapshot.h"
 
 #include "numeric.h"
 #include "http_state.h"
@@ -64,6 +66,12 @@ void release(Value *v)
         Value *dead = release_pending;
         release_pending = dead->release_next;
         release_contents(dead);
+        if (dead->schema_type) {
+            vm_schema_value_release(dead->schema_type);
+        }
+        if (dead->snapshot) {
+            vm_snapshot_value_release(dead->snapshot);
+        }
         free(dead);
     }
     release_draining = false;
@@ -145,6 +153,9 @@ static void release_contents(Value *v)
     case V_RECORD:
     case V_VARIANT:
     case V_CLOSURE:
+        if (v->kind == V_CLOSURE && v->as.named.schema_call) {
+            vm_schema_call_release(v->as.named.schema_call);
+        }
         for (size_t i = 0; i < v->as.named.count; i++) {
             free(v->as.named.names ? v->as.named.names[i] : NULL);
             release(v->as.named.values ? v->as.named.values[i] : NULL);
@@ -273,6 +284,17 @@ Value *value_string_concat(const Value *left, const Value *right)
     return v;
 }
 
+static bool checked_nominal(const Value *value)
+{
+    return value && (value->kind == V_RECORD || value->kind == V_VARIANT) && value->schema_type;
+}
+
+static bool same_nominal(const Value *left, const Value *right)
+{
+    return checked_nominal(left) && checked_nominal(right) &&
+        left->kind == right->kind && left->schema_type == right->schema_type;
+}
+
 Value *value_array_concat(const Value *left, const Value *right)
 {
     size_t n = left->as.sequence.count, m = right->as.sequence.count;
@@ -292,6 +314,10 @@ Value *value_array_concat(const Value *left, const Value *right)
     v->worker_endpoint_contained =
         left->worker_endpoint_contained || right->worker_endpoint_contained;
     v->as.sequence.count = n + m;
+    v->as.sequence.uniform_nominal = !n ? right->as.sequence.uniform_nominal :
+        !m ? left->as.sequence.uniform_nominal :
+        left->as.sequence.uniform_nominal && right->as.sequence.uniform_nominal &&
+        same_nominal(left->as.sequence.items[0], right->as.sequence.items[0]);
     for (size_t i = 0; i < n; i++) {
         v->as.sequence.items[i] = retain(left->as.sequence.items[i]);
     }
@@ -313,7 +339,9 @@ Value *value_sequence(ValueKind kind, Value **items, size_t count)
         return NULL;
     }
     v->as.sequence.count = count;
+    v->as.sequence.uniform_nominal = kind == V_ARRAY && count && checked_nominal(items[0]);
     for (size_t i = 0; i < count; i++) {
+        v->as.sequence.uniform_nominal = v->as.sequence.uniform_nominal && same_nominal(items[0], items[i]);
         v->as.sequence.items[i] = retain(items[i]);
         v->key_forbidden = v->key_forbidden || !items[i] || items[i]->key_forbidden;
         v->worker_endpoint_contained =
@@ -418,6 +446,8 @@ Value *value_array_append(Value *array, Value *item)
     result->worker_endpoint_contained =
         array->worker_endpoint_contained || item->worker_endpoint_contained;
     result->as.sequence.count = count + 1;
+    result->as.sequence.uniform_nominal = !count ? checked_nominal(item) :
+        array->as.sequence.uniform_nominal && same_nominal(array->as.sequence.items[0], item);
     result->as.sequence.items = storage->items;
     result->as.sequence.storage = storage;
     return result;
@@ -503,7 +533,7 @@ size_t value_collection_find(Value *collection, const Value *key)
     Sequence *sequence = &collection->as.sequence;
     size_t stride = collection->kind == V_MAP ? 2 : 1;
     /* Trial thresholds: avoid allocating for small or briefly queried values. */
-    if (!sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
+    if (!collection->snapshot && !sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
         if (++sequence->lookup_count >= 8) {
             sequence->index = collection_index_build(collection, stride);
             if (!sequence->index) sequence->lookup_count = SIZE_MAX;

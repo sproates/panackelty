@@ -508,81 +508,155 @@ pure encode_OwnedIntrinsic(pool: CachePool, value: OwnedIntrinsic): Bytes {
 
 pure decode_OwnedIntrinsic(reader: CacheReader): CacheRead[OwnedIntrinsic] {
   tag = read_count(reader)
-  if tag.reader.valid && tag.value == 0 {
-    CacheRead(tag.reader, ArrayMap())
-  } else if tag.reader.valid && tag.value == 1 {
-    CacheRead(tag.reader, ArrayReduce())
-  } else if tag.reader.valid && tag.value == 2 {
-    CacheRead(tag.reader, PureCallableCall())
-  } else if tag.reader.valid && tag.value == 3 {
-    CacheRead(tag.reader, OrdinaryCallableCall())
-  } else if tag.reader.valid && tag.value == 4 {
-    CacheRead(tag.reader, AsyncCallableCall())
-  } else if tag.reader.valid && tag.value == 5 {
-    CacheRead(tag.reader, MapPut())
-  } else if tag.reader.valid && tag.value == 6 {
-    CacheRead(tag.reader, MapGet())
-  } else if tag.reader.valid && tag.value == 7 {
-    CacheRead(tag.reader, MapHas())
-  } else if tag.reader.valid && tag.value == 8 {
-    CacheRead(tag.reader, SetAdd())
-  } else if tag.reader.valid && tag.value == 9 {
-    CacheRead(tag.reader, SetHas())
-  } else if tag.reader.valid && tag.value == 10 {
-    CacheRead(tag.reader, ArrayAppend())
-  } else if tag.reader.valid && tag.value == 11 {
-    CacheRead(tag.reader, ArrayConcat())
-  } else if tag.reader.valid && tag.value == 12 {
-    CacheRead(tag.reader, MapLength())
-  } else if tag.reader.valid && tag.value == 13 {
-    CacheRead(tag.reader, SetLength())
-  } else if tag.reader.valid && tag.value == 14 {
-    CacheRead(tag.reader, ArrayLength())
-  } else if tag.reader.valid && tag.value == 15 {
-    CacheRead(tag.reader, StringLength())
-  } else if tag.reader.valid && tag.value == 16 {
-    CacheRead(tag.reader, StringSlice())
-  } else if tag.reader.valid && tag.value == 17 {
-    CacheRead(tag.reader, StringReverse())
-  } else if tag.reader.valid && tag.value == 18 {
-    CacheRead(tag.reader, StringStartsWith())
-  } else if tag.reader.valid && tag.value == 19 {
-    CacheRead(tag.reader, StringStartsWithAt())
-  } else if tag.reader.valid && tag.value == 20 {
-    CacheRead(tag.reader, StringIsDigit())
-  } else if tag.reader.valid && tag.value == 21 {
-    CacheRead(tag.reader, StringIsLetter())
-  } else if tag.reader.valid && tag.value == 22 {
-    CacheRead(tag.reader, StringIsWhitespace())
-  } else if tag.reader.valid && tag.value == 23 {
-    CacheRead(tag.reader, StringParseNat())
-  } else if tag.reader.valid && tag.value == 24 {
-    CacheRead(tag.reader, StringEncodeUtf8())
-  } else if tag.reader.valid && tag.value == 25 {
-    CacheRead(tag.reader, BytesPush())
-  } else if tag.reader.valid && tag.value == 26 {
-    CacheRead(tag.reader, BytesAt())
-  } else if tag.reader.valid && tag.value == 27 {
-    CacheRead(tag.reader, BytesLength())
-  } else if tag.reader.valid && tag.value == 28 {
-    CacheRead(tag.reader, BytesJoin())
-  } else if tag.reader.valid && tag.value == 29 {
-    CacheRead(tag.reader, BytesDecodeUtf8())
-  } else if tag.reader.valid && tag.value == 30 {
-    CacheRead(tag.reader, NaturalDivide())
-  } else if tag.reader.valid && tag.value == 31 {
-    CacheRead(tag.reader, RationalNat())
-  } else if tag.reader.valid && tag.value == 32 {
-    CacheRead(tag.reader, RationalDec())
-  } else if tag.reader.valid && tag.value == 33 {
-    CacheRead(tag.reader, DurationTicks())
-  } else if tag.reader.valid && tag.value == 34 {
-    CacheRead(tag.reader, InstantAdd())
-  } else if tag.reader.valid && tag.value == 35 {
-    CacheRead(tag.reader, InstantDifference())
-  } else if tag.reader.valid && tag.value == 36 {
-    CacheRead(tag.reader, InstantBefore())
-  } else { CacheRead(failed(tag.reader), ArrayMap()) }
+  if !tag.reader.valid || tag.value >= 37 {
+    CacheRead(failed(tag.reader), ArrayMap())
+  } else {
+    if tag.value < 18 {
+      if tag.value < 9 {
+      if tag.value < 4 {
+      if tag.value < 2 {
+      if tag.value < 1 {
+      CacheRead(tag.reader, ArrayMap())
+    } else {
+      CacheRead(tag.reader, ArrayReduce())
+    }
+    } else {
+      if tag.value < 3 {
+      CacheRead(tag.reader, PureCallableCall())
+    } else {
+      CacheRead(tag.reader, OrdinaryCallableCall())
+    }
+    }
+    } else {
+      if tag.value < 6 {
+      if tag.value < 5 {
+      CacheRead(tag.reader, AsyncCallableCall())
+    } else {
+      CacheRead(tag.reader, MapPut())
+    }
+    } else {
+      if tag.value < 7 {
+      CacheRead(tag.reader, MapGet())
+    } else {
+      if tag.value < 8 {
+      CacheRead(tag.reader, MapHas())
+    } else {
+      CacheRead(tag.reader, SetAdd())
+    }
+    }
+    }
+    }
+    } else {
+      if tag.value < 13 {
+      if tag.value < 11 {
+      if tag.value < 10 {
+      CacheRead(tag.reader, SetHas())
+    } else {
+      CacheRead(tag.reader, ArrayAppend())
+    }
+    } else {
+      if tag.value < 12 {
+      CacheRead(tag.reader, ArrayConcat())
+    } else {
+      CacheRead(tag.reader, MapLength())
+    }
+    }
+    } else {
+      if tag.value < 15 {
+      if tag.value < 14 {
+      CacheRead(tag.reader, SetLength())
+    } else {
+      CacheRead(tag.reader, ArrayLength())
+    }
+    } else {
+      if tag.value < 16 {
+      CacheRead(tag.reader, StringLength())
+    } else {
+      if tag.value < 17 {
+      CacheRead(tag.reader, StringSlice())
+    } else {
+      CacheRead(tag.reader, StringReverse())
+    }
+    }
+    }
+    }
+    }
+    } else {
+      if tag.value < 27 {
+      if tag.value < 22 {
+      if tag.value < 20 {
+      if tag.value < 19 {
+      CacheRead(tag.reader, StringStartsWith())
+    } else {
+      CacheRead(tag.reader, StringStartsWithAt())
+    }
+    } else {
+      if tag.value < 21 {
+      CacheRead(tag.reader, StringIsDigit())
+    } else {
+      CacheRead(tag.reader, StringIsLetter())
+    }
+    }
+    } else {
+      if tag.value < 24 {
+      if tag.value < 23 {
+      CacheRead(tag.reader, StringIsWhitespace())
+    } else {
+      CacheRead(tag.reader, StringParseNat())
+    }
+    } else {
+      if tag.value < 25 {
+      CacheRead(tag.reader, StringEncodeUtf8())
+    } else {
+      if tag.value < 26 {
+      CacheRead(tag.reader, BytesPush())
+    } else {
+      CacheRead(tag.reader, BytesAt())
+    }
+    }
+    }
+    }
+    } else {
+      if tag.value < 32 {
+      if tag.value < 29 {
+      if tag.value < 28 {
+      CacheRead(tag.reader, BytesLength())
+    } else {
+      CacheRead(tag.reader, BytesJoin())
+    }
+    } else {
+      if tag.value < 30 {
+      CacheRead(tag.reader, BytesDecodeUtf8())
+    } else {
+      if tag.value < 31 {
+      CacheRead(tag.reader, NaturalDivide())
+    } else {
+      CacheRead(tag.reader, RationalNat())
+    }
+    }
+    }
+    } else {
+      if tag.value < 34 {
+      if tag.value < 33 {
+      CacheRead(tag.reader, RationalDec())
+    } else {
+      CacheRead(tag.reader, DurationTicks())
+    }
+    } else {
+      if tag.value < 35 {
+      CacheRead(tag.reader, InstantAdd())
+    } else {
+      if tag.value < 36 {
+      CacheRead(tag.reader, InstantDifference())
+    } else {
+      CacheRead(tag.reader, InstantBefore())
+    }
+    }
+    }
+    }
+    }
+    }
+  }
 }
 
 pure encode_Optional_OwnedIntrinsic(pool: CachePool, value: Option[OwnedIntrinsic]): Bytes {

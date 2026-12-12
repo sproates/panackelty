@@ -12,6 +12,7 @@
 
 Value *host_process_run_cancelable(VM *vm, Value **arguments, bool isolated,
                                    const atomic_bool *cancelled, const char *coverage_ticket);
+void host_temporary_discard(const char *operation, const Value *result);
 Value *host_capability_call(VM *vm, const char *name, Value **a);
 
 /* A pending timer owns only a monotonic deadline. Poll never blocks. */

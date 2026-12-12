@@ -1,3 +1,5 @@
+pub import project/src/compiler/body_model::{BodySignatures}
+import project/src/compiler/body_types::{body_signatures}
 import project/src/compiler/intrinsic_contracts::{body_result, body_failure, body_nat_text}
 pub import project/src/compiler/body_model::{BodyLocalIdentity, BodyLocal, BodyTarget, BodyNode, GuardConversionEvidence, BoundBody, BodyContext, BodyResult, BodyCheckStatus, ReturnTypeEvidence, CallArgumentEvidence, BindingTypeEvidence, AssignmentTypeEvidence, TypeJoinEvidence, CollectionCallbackEvidence, OperatorTypeEvidence, BodyTypeCheckEvidence, BoundFunctionBody, BodySolution, BodyTarget.BodyDeclaration, BodyTarget.BodyCore, BodyNode.BodyLiteral, BodyNode.BodyInterpolation, BodyNode.BodyLocalUse, BodyNode.BodyFunction, BodyNode.BodyAnonymousFunction, BodyNode.BodyCall, BodyNode.BodyArray, BodyNode.BodyUnary, BodyNode.BodyBinary, BodyNode.BodyField, BodyNode.BodyIndex, BodyNode.BodyIf, BodyNode.BodyBlock, BodyNode.BodyMatch, BodyNode.BodyBinding, BodyNode.BodyAssignment, BodyNode.BodyWhile, BodyNode.BodyFor, BodyNode.BodyEmpty, BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid}
 import project/src/compiler/parser::{expression_type_argument_spans, MatchPattern}
@@ -123,9 +125,12 @@ pure domain_method_receiver(context: BodyContext, method: Str, checked: BodyResu
             Error(message) => match domain_base_type(context,type) {
               Some(base) => {
                 b = checked.body
-                result = BodyResult(BoundBody(b.node, b.span, b.children, Some(base), b.constraints,
+                result = if context.typed_guard_retention {
+                  BodyResult(BoundBody(BodyBlock(true,Some(b.span),[]),b.span,[b],Some(base),[],[],[],[],[],[]),
+                    checked.diagnostics,checked.deferred)
+                } else { BodyResult(BoundBody(b.node, b.span, b.children, Some(base), b.constraints,
                   b.guard_conversions, b.type_joins, b.callback_contracts, b.operator_checks, b.type_checks),
-                  checked.diagnostics, checked.deferred)
+                  checked.diagnostics, checked.deferred) }
               }, None() => {}
             }
           }
@@ -318,7 +323,9 @@ pure body_call(
     BodyDeclaration(binding) => if binding.kind == ModuleGuardedType() {
       type = SignatureType(SignatureNominal(binding.identity), [])
       match body_guard_spec(context, type) {
-        Some(spec) => if domain_base(spec.base) || record_guard(spec.base) { guarded = Some(type) },
+        Some(spec) => if domain_base(spec.base) || record_guard(spec.base) || (context.typed_guard_retention && (spec.base == "Nat" || spec.base == "Int")) {
+          guarded = Some(type)
+        },
         None() => {}
       }
     },
@@ -1511,6 +1518,35 @@ pure bind_record_value(context: BodyContext, expression: Expr, span: SourceSpan,
   }
 }
 
+// A guard proof belongs to the context where the value was checked. Retain
+// that established refinement before a branch or array join loses its facts.
+// Keep the raw child so typed emission can independently check the conversion.
+pure retain_typed_guard(context: BodyContext, checked: BodyResult,
+  expected: Option[SignatureType]): BodyResult {
+  if !context.typed_guard_retention { return checked }
+  match expected {
+    None() => checked,
+    Some(target) => {
+      if checked.body.type == Some(target) { return checked }
+      match body_guard_spec(context, target) {
+        None() => checked,
+        Some(spec) => {
+          if spec.base != "Nat" && spec.base != "Int" && !domain_base(spec.base) && !record_guard(spec.base) { return checked }
+          match body_guard_conversion(context, checked.body, target) {
+            None() => checked,
+            Some(decision) => {
+              if decision.proven != Some(true) { return checked }
+              refined = body_refine(context, checked, target)
+              BodyResult(BoundBody(BodyBlock(true, Some(checked.body.span), []), checked.body.span,
+                [refined.body], Some(target), [], [], [], [], [], []), refined.diagnostics, refined.deferred)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 pure bind_body_expression_expected(
   context: BodyContext, expression: Expr, origin: SourceSpan,
   locals: Map[Str, BodyLocal], path: [Nat], expected: Option[SignatureType]
@@ -1609,8 +1645,8 @@ pure bind_body_expression_expected(
     },
   }
   match result {
-    Some(checked) => checked,
-    None() => bind_body_expression(context, expression, origin, locals, path)
+    Some(checked) => retain_typed_guard(context, checked, expected),
+    None() => retain_typed_guard(context, bind_body_expression(context, expression, origin, locals, path), expected)
   }
 }
 
@@ -1623,7 +1659,7 @@ pure bind_anonymous_body(
   for component in path { name = name + "$" + body_nat_text(component) }
   owner = DeclarationIdentity(outer.owner.module, name)
   mut context = BodyContext(outer.graph, outer.modules, outer.signatures, owner,
-    outer.parameters, map(), outer.retain_guard_conversions, None(), 0)
+    outer.parameters, map(), outer.retain_guard_conversions, None(), 0, outer.typed_guard_retention)
   mut locals: Map[Str, BodyLocal] = outer_locals
   mut bound_parameters: [BodyLocal] = []
   mut slots: [SignatureSlot] = []
@@ -1695,7 +1731,7 @@ pure bind_anonymous_body(
       }
     }
     context = BodyContext(context.graph, context.modules, context.signatures, context.owner,
-      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0)
+      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0, context.typed_guard_retention)
     checked = bind_body_expression_expected(context, expression, span, locals, [1], declared_result)
     match declared_result {
       None() => {},
@@ -2551,7 +2587,7 @@ pure bind_body_block_expected(
         loop_context = BodyContext(facts_context.graph, facts_context.modules,
           facts_context.signatures, facts_context.owner, facts_context.parameters,
           facts_context.facts, facts_context.retain_guard_conversions,
-          facts_context.return_type, facts_context.loop_depth + 1)
+          facts_context.return_type, facts_context.loop_depth + 1, facts_context.typed_guard_retention)
         checked_body: BodyResult = bind_body_expression(
           loop_context,
           BlockExpr(body),
@@ -2601,7 +2637,7 @@ pure bind_body_block_expected(
         loop_context = BodyContext(current_context.graph, current_context.modules,
           current_context.signatures, current_context.owner, current_context.parameters,
           current_context.facts, current_context.retain_guard_conversions,
-          current_context.return_type, current_context.loop_depth + 1)
+          current_context.return_type, current_context.loop_depth + 1, current_context.typed_guard_retention)
         nested: BodyResult = bind_body_block(
           loop_context,
           body,
@@ -2685,7 +2721,7 @@ pub pure check_module_bodies(
   signatures: [ModuleSignature],
   module: LoadedModule
 ): CheckedModuleBodies {
-  check_module_bodies_mode(graph, modules, signatures, module, false)
+  check_module_bodies_mode(graph, modules, body_signatures(signatures), module, false, false)
 }
 
 // Guard predicates are declaration contracts. Their synthetic bodies are used
@@ -2705,6 +2741,13 @@ pure record_operand_errors(context: BodyContext, term: BoundBody): [Diagnostic] 
 }
 
 pub pure check_module_guards(graph: ModuleBindingGraph, modules: [LoadedModule], signatures: [ModuleSignature], module: LoadedModule): CheckedModuleBodies {
+  check_module_guards_indexed(graph, modules, body_signatures(signatures), module)
+}
+
+pub pure check_module_guards_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  module: LoadedModule
+): CheckedModuleBodies {
   mut functions: [BoundFunctionBody] = []
   mut diagnostics: [Diagnostic] = []
   for declaration in module.parsed.program.declarations {
@@ -2714,7 +2757,7 @@ pub pure check_module_guards(graph: ModuleBindingGraph, modules: [LoadedModule],
         match body_signature(signatures, owner) {
           None() => {},
           Some(signature) => {
-            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0)
+            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0, false)
             local: BodyLocal = BodyLocal(BodyLocalIdentity(owner, [0], guard_name), Some(signature.slots[0].type), false)
             checked: BodyResult = bind_body_expression(context, guard, signature.binding.span, map().put(guard_name, local), [1])
             required: BodyResult = body_require_value(context, checked.body, SignatureType(SignatureCore("Bool"), []), "type guard")
@@ -2746,18 +2789,40 @@ pub pure check_module_bodies_explained(
   module: LoadedModule,
   retain_guard_conversions: Bool
 ): CheckedModuleBodies {
-  check_module_bodies_mode(graph, modules, signatures, module, retain_guard_conversions)
+  check_module_bodies_explained_indexed(
+    graph, modules, body_signatures(signatures), module, retain_guard_conversions
+  )
+}
+
+pub pure check_module_bodies_explained_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  module: LoadedModule, retain_guard_conversions: Bool
+): CheckedModuleBodies {
+  check_module_bodies_mode(graph, modules, signatures, module, retain_guard_conversions, false)
+}
+
+pub pure check_typed_module_bodies(graph: ModuleBindingGraph, modules: [LoadedModule],
+  signatures: [ModuleSignature], module: LoadedModule): CheckedModuleBodies {
+  check_typed_module_bodies_indexed(graph, modules, body_signatures(signatures), module)
+}
+
+pub pure check_typed_module_bodies_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  module: LoadedModule
+): CheckedModuleBodies {
+  check_module_bodies_mode(graph, modules, signatures, module, true, true)
 }
 
 pure check_module_bodies_mode(
   graph: ModuleBindingGraph,
   modules: [LoadedModule],
-  signatures: [ModuleSignature],
+  signatures: BodySignatures,
   module: LoadedModule,
-  retain_guard_conversions: Bool
+  retain_guard_conversions: Bool,
+  typed_guard_retention: Bool
 ): CheckedModuleBodies {
   mut functions: [BoundFunctionBody] = []
-  mut initial_facts = domain_initial_flow(signatures)
+  mut initial_facts = domain_initial_flow(signatures.ordered)
   if retain_guard_conversions && initial_facts.has("$domain") {
     initial_facts = initial_facts.put("$domain-explain",initial_facts.get("$domain"))
   }
@@ -2777,7 +2842,7 @@ pure check_module_bodies_mode(
               diagnostic_start: Nat = diagnostics.len()
               context: BodyContext = BodyContext(
                 graph, modules, signatures, owner, type_parameters, initial_facts, retain_guard_conversions,
-                Some(signature.slots[parameters.len()].type), 0
+                Some(signature.slots[parameters.len()].type), 0, typed_guard_retention
               )
               mut locals: Map[Str, BodyLocal] = map()
               mut bound_parameters: [BodyLocal] = []
@@ -2936,7 +3001,25 @@ pure check_body_operation(
   operator: Str,
   unary: Bool
 ): BodyResult {
-  node: BoundBody = checked.body
+  mut node: BoundBody = checked.body
+  if context.typed_guard_retention && !unary &&
+      (operator == "==" || operator == "!=" || operator == "<" || operator == "<=" || operator == ">" || operator == ">=") {
+    mut operands: [BoundBody] = []
+    for child in node.children {
+      mut operand = child
+      match child.type {
+        None() => {}, Some(type) => {
+          base = domain_join_base(context,type)
+          if base != type {
+            operand = BoundBody(BodyBlock(true,Some(child.span),[]),child.span,[child],Some(base),[],[],[],[],[],[])
+          }
+        }
+      }
+      operands = operands.append(operand)
+    }
+    node = BoundBody(node.node,node.span,operands,node.type,node.constraints,node.guard_conversions,
+      node.type_joins,node.callback_contracts,node.operator_checks,node.type_checks)
+  }
   mut diagnostics: [Diagnostic] = checked.diagnostics
   mut deferred: [SourceSpan] = body_child_obligations(checked)
   mut output: Option[SignatureType] = None()
@@ -3272,7 +3355,8 @@ pure body_iteration_item(context: BodyContext, checked: BodyResult): BodyResult 
     None() => {
       deferred = deferred.append(checked.body.span)
     },
-    Some(type) => {
+    Some(actual) => {
+      type = if context.typed_guard_retention { domain_join_base(context,actual) } else { actual }
       if body_guarded(context, type) {
         deferred = deferred.append(checked.body.span)
       } else {
@@ -4877,7 +4961,7 @@ pure bind_body_match(
     mut checked: BodyResult = bind_body_expression_expected(
       if looping && index == 1 {
         BodyContext(context.graph, context.modules, context.signatures, context.owner, context.parameters,
-          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1)
+          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1, context.typed_guard_retention)
       } else { context },
       arm.body,
       span,

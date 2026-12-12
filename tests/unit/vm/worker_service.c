@@ -565,8 +565,173 @@ static void invocation_expiry_preserves_committed_receive_and_rejects_deadlines(
     release(input);
 }
 
+
+static void native_snapshot_service(void)
+{
+    VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 1, 1},
+        {SCHEMA_ENDPOINT, 0, VM_SCHEMA_CLOSED, 0, 1}};
+    uint32_t arguments[] = {0, 1};
+    VMSchemaInput schema = {.types = types, .type_count = 4, .arguments = arguments, .argument_count = 2};
+    VMSchemaStatus status;
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    VMSchemaOwner *owner = vm_schema_owner_create(budget, &schema, &status);
+    VMSchemaHandle *type = NULL;
+    assert(owner && vm_schema_resolve(owner, 1, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+    VMSchemaHandle *endpoint_type = NULL, *wrong_endpoint = NULL;
+    assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &endpoint_type) == SCHEMA_OK);
+    assert(vm_schema_resolve(owner, 3, VM_SCHEMA_CLOSED, NULL, 0, &wrong_endpoint) == SCHEMA_OK);
+    VM vm = {.program = &program};
+    const char *error;
+    Value *input = read_input(), *text = value_data(V_STR, (const uint8_t *)"retained", 8);
+    Value *array = value_sequence(V_ARRAY, &text, 1);
+    assert(array);
+    for (size_t stop = 0; stop < 2; stop++) {
+        VMWorkerGroup *groups[] = {vm_worker_group_create(&vm, 2, 1, &error),
+                                   vm_worker_group_create(&vm, 1, 1, &error)};
+        VMTaskId first = add(groups[0], false, input, UINT64_MAX);
+        VMTaskId second = add(groups[0], false, input, UINT64_MAX);
+        VMTaskId reader = add(groups[1], false, input, UINT64_MAX);
+        for (size_t i = 0; i < 2; i++) {
+            assert(vm_worker_group_start(groups[i]) && vm_worker_group_pump(groups[i], 0, 100));
+        }
+        VMWorkerQueueLimits limits[] = {{2, 1, 1, 4096}, {1, 1, 1, 4}};
+        VMWorkerQueueSchema schemas[] = {{type, 16, 128}, {0}};
+        VMWorkerService *service = vm_worker_service_create_configured(groups, 2, 2, limits, schemas, 2);
+        assert(service);
+        VMOperationId a = pending(groups[0], first), b = pending(groups[0], second);
+        VMOperationId r = pending(groups[1], reader);
+        uint8_t grants[] = {VM_SERVICE_SEND, 0};
+        VMServiceInvocation invocation;
+        assert(vm_worker_service_begin(service, 0, a, grants, 2, &invocation));
+        assert(!vm_worker_service_endpoint(service, invocation, 0));
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 0, wrong_endpoint));
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 1, endpoint_type));
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 0, type));
+        Value *typed_endpoint = vm_worker_service_endpoint_typed(service, invocation, 0, endpoint_type);
+        assert(typed_endpoint && typed_endpoint->schema_type == endpoint_type);
+        bool matches = false;
+        assert(vm_schema_runtime_check(endpoint_type, typed_endpoint, &matches) == SCHEMA_OK && matches);
+        assert(!vm_worker_service_send_value(service, 0, 0, a, array));
+        assert(!vm_worker_service_invoke_send_value(service, invocation, b, 0, array));
+        assert(!vm_worker_service_invoke_receive_value(service, invocation, a, 0));
+        assert(!vm_worker_service_invoke_send_value(service, invocation, a, 1, array));
+        assert(!vm_worker_service_invoke_send(service, invocation, a, 0, (const uint8_t *)"x", 1));
+        assert(vm_worker_service_invoke_send_value(service, invocation, a, 0, array));
+        assert(!vm_worker_service_invoke_send_value(service, invocation, a, 0, array));
+        assert(vm_worker_service_send_value(service, 0, 0, b, array));
+        assert(array->refs == 1 && text->refs == 2);
+        size_t charge = vm_worker_service_usage(service, 0).bytes;
+        assert(charge && vm_worker_service_usage(service, 0).messages == 2);
+        if (stop) vm_worker_group_stop(groups[0]);
+        else assert(vm_worker_service_end(service, invocation));
+        /* Stop must cancel the second, pending send before matching the reader.
+         * Ending the first invocation must preserve its already committed send. */
+        assert(vm_worker_service_receive_value(service, 1, 0, r));
+        assert(vm_worker_service_abort(service, 0));
+        for (size_t turn = 0; turn < 4; turn++) {
+            vm_worker_service_poll(service);
+            for (size_t i = 0; i < 2; i++) assert(vm_worker_group_pump(groups[i], 0, 100));
+        }
+        VMServiceOutcome outcome;
+        Value *escaped = NULL;
+        size_t sends = 0, receives = 0;
+        while (vm_worker_service_next(service, &outcome)) {
+            if (outcome.receive) {
+                Value *copy = NULL;
+                assert(outcome.status == QUEUE_RECEIVED);
+                assert(vm_worker_service_value(service, 0, outcome.message, &copy));
+                assert(copy != array && value_equal(copy, array) == VALUE_EQUAL);
+                escaped = retain(copy->as.sequence.items[0]);
+                assert(vm_worker_service_release(service, 0, outcome.message));
+                receives++;
+            } else {
+                if (outcome.operation.task.slot == a.task.slot) {
+                    assert(outcome.status == QUEUE_COMMITTED);
+                } else {
+                    assert(outcome.operation.task.slot == b.task.slot);
+                    assert(outcome.status == (stop ? QUEUE_CANCELLED : QUEUE_COMMITTED));
+                }
+                sends++;
+            }
+        }
+        VMQueueTicket discarded;
+        size_t discarded_count = 0;
+        while (vm_worker_service_discarded(service, 0, &discarded)) {
+            assert(vm_worker_service_release(service, 0, discarded));
+            discarded_count++;
+        }
+        assert(discarded_count == (stop ? 0 : 1));
+        assert(sends == 2 && receives == 1 && escaped);
+        assert(!vm_worker_service_endpoint_typed(service, invocation, 0, endpoint_type));
+        release(typed_endpoint);
+        assert(!vm_worker_service_usage(service, 0).messages);
+        assert(vm_worker_service_usage(service, 0).bytes > 0);
+        assert(vm_worker_service_destroy(service));
+        assert(escaped->as.bytes.length == 8 && !memcmp(escaped->as.bytes.data, "retained", 8));
+        release(escaped);
+        for (size_t i = 0; i < 2; i++) vm_worker_group_destroy(groups[i]);
+    }
+    /* A successful wake occupies the one-event ring before rejection is ready.
+     * Both outcomes must survive backpressure, including the rejecting task trap. */
+    for (size_t quota = 0; quota < 2; quota++) {
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        VMTaskId first = add(group, false, input, UINT64_MAX);
+        VMTaskId rejected = add(group, false, input, UINT64_MAX);
+        assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+        VMWorkerQueueLimits limit = {2, 2, 1, 4096};
+        VMWorkerQueueSchema config = {type, 16, 128};
+        VMWorkerService *service = vm_worker_service_create_configured(&group, 1, 2, &limit, &config, 1);
+        assert(service);
+        uint8_t large[4096] = {0};
+        Value *large_text = value_data(V_STR, large, sizeof(large));
+        Value *large_array = value_sequence(V_ARRAY, &large_text, 1);
+        Value *bad = quota ? large_array : text;
+        size_t refs = bad->refs;
+        assert(vm_worker_service_send_value(service, 0, 0, pending(group, first), array));
+        size_t charge = vm_worker_service_usage(service, 0).bytes;
+        assert(vm_worker_service_send_value(service, 0, 0, pending(group, rejected), bad));
+        assert(bad->refs == refs && vm_worker_service_usage(service, 0).bytes == charge);
+        assert(vm_worker_service_usage(service, 0).messages == 1);
+        for (size_t turn = 0; turn < 4; turn++) {
+            vm_worker_service_poll(service);
+            assert(vm_worker_group_pump(group, 0, 100));
+        }
+        VMServiceOutcome outcome;
+        size_t committed = 0, failures = 0;
+        while (vm_worker_service_next(service, &outcome)) {
+            assert(outcome.wake_enqueued && !outcome.receive);
+            if (outcome.operation.task.slot == first.slot) {
+                assert(outcome.status == QUEUE_COMMITTED); committed++;
+            } else {
+                assert(outcome.operation.task.slot == rejected.slot);
+                assert(outcome.status == (quota ? QUEUE_LIMIT : QUEUE_INVALID));
+                assert(!outcome.message.id); failures++;
+            }
+        }
+        assert(committed == 1 && failures == 1);
+        assert(vm_worker_group_status(group, first) == TASK_COMPLETED);
+        assert(vm_worker_group_status(group, rejected) == TASK_TRAPPED);
+        assert(vm_worker_service_abort(service, 0));
+        VMQueueTicket discarded;
+        assert(vm_worker_service_discarded(service, 0, &discarded));
+        assert(vm_worker_service_release(service, 0, discarded));
+        assert(!vm_worker_service_discarded(service, 0, &discarded));
+        assert(!vm_worker_service_usage(service, 0).bytes);
+        assert(vm_worker_service_destroy(service));
+        vm_worker_group_destroy(group);
+        release(large_array); release(large_text);
+    }
+    release(array); release(text); release(input);
+    vm_schema_handle_release(endpoint_type); vm_schema_handle_release(wrong_endpoint);
+    vm_schema_handle_release(type); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+}
+
 void worker_service_contracts(void)
 {
+    native_snapshot_service();
     invocation_expiry_preserves_committed_receive_and_rejects_deadlines();
     invocation_permissions_are_task_bound_and_can_only_shrink();
     ending_invocations_cancels_only_uncommitted_transfers();

@@ -1,5 +1,6 @@
 #include "platform.h"
 #include "http_transport.h"
+#include "typed_native.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -405,6 +406,8 @@ struct VMHttpStreams {
     bool busy[HTTP_STREAM_HANDLES], typed[HTTP_STREAM_HANDLES];
     size_t count, refs;
     bool closing;
+    VMSchemaOwner *schema_owner;
+    VMSchemaHandle *contract;
 };
 struct VMHttpStreamRead { VMHttpStreams *owner; size_t slot; };
 
@@ -424,28 +427,66 @@ static void close_slot(VMHttpStreams *owner, size_t slot)
 
 void http_stream_owner_release(VMHttpStreams *owner)
 {
-    if (owner && !--owner->refs) free(owner);
+    if (owner && !--owner->refs) {
+        vm_schema_handle_release(owner->contract);
+        vm_schema_owner_release(owner->schema_owner);
+        free(owner);
+    }
 }
 
-static Value *open_stream(VM *vm, Value **arguments, bool typed)
+static Value *stream_checked_result(VM *vm,VMSchemaHandle *type,Value *raw)
 {
+    if(!type)return raw;
+    Value *result=NULL;
+    VMSchemaStatus status=raw?typed_worker_result(type,raw,&result):SCHEMA_NO_MEMORY;
+    release(raw);
+    if(status!=SCHEMA_OK)vm->error=status==SCHEMA_NO_MEMORY?"native VM out of memory":"VM trap: invalid typed HTTP stream result";
+    return result;
+}
+
+static bool stream_owner_matches(const VM *vm,const VMHttpStreams *owner)
+{
+    bool checked=vm->program&&vm->program->verified_typed;
+    return checked?owner->schema_owner==vm->program->schema_owner:owner->schema_owner==NULL;
+}
+
+static Value *open_stream(VM *vm, Value **arguments, bool typed, VMSchemaHandle *result_type)
+{
+    bool checked=vm->program&&vm->program->verified_typed;
+    if((result_type&&!checked) || (checked && (!typed_http_stream_result_type(result_type,typed)||vm_schema_handle_owner(result_type)!=vm->program->schema_owner))) {
+        vm->error="VM trap: typed HTTP stream creation requires a result contract";return NULL;
+    }
     if (!vm->http_streams) {
         vm->http_streams = calloc(1, sizeof(*vm->http_streams));
         if (!vm->http_streams) return NULL;
         vm->http_streams->refs = 1;
+        if(checked) {
+            if(!vm_schema_owner_retain(vm->program->schema_owner)) {
+                free(vm->http_streams);vm->http_streams=NULL;return NULL;
+            }
+            vm->http_streams->schema_owner=vm->program->schema_owner;
+        }
     }
     VMHttpStreams *owner = vm->http_streams;
+    if(!stream_owner_matches(vm,owner))return stream_checked_result(vm,result_type,stream_error("invalid HTTP stream owner"));
     if (owner->closing || owner->count == HTTP_STREAM_HANDLES)
-        return stream_error("HTTP stream resource limit exceeded");
+        return stream_checked_result(vm,result_type,stream_error("HTTP stream resource limit exceeded"));
+    if(checked&&typed&&!owner->contract) {
+        VMSchemaHandle *contract=vm_schema_handle_argument(result_type,0);
+        if(!vm_schema_handle_retain(contract))return NULL;
+        owner->contract=contract;
+    }
     VMHttpTransport *stream = transport_start(arguments, true, typed);
     if (!stream) return NULL;
     if (stream->done) {
         Value *result = retain(stream->result);
         http_transport_destroy(stream);
-        return result;
+        return stream_checked_result(vm,result_type,result);
     }
     size_t slot = owner->count;
-    Value *handle = typed ? value_new(V_HTTP_STREAM) : value_size(slot + 1);
+    Value *handle = NULL;
+    if(checked&&typed) vm_schema_host_create(owner->contract,&handle);
+    else handle=typed ? value_new(V_HTTP_STREAM) : value_size(slot + 1);
     if (handle && typed) {
         handle->as.http_stream.owner = owner;
         handle->as.http_stream.slot = slot;
@@ -453,6 +494,7 @@ static Value *open_stream(VM *vm, Value **arguments, bool typed)
     }
     Value *result = handle ? named_value(V_VARIANT, "Ok", NULL, &handle, 1) : NULL;
     release(handle);
+    result=stream_checked_result(vm,result_type,result);
     if (!result) { http_transport_destroy(stream); return NULL; }
     owner->slots[slot] = stream;
     owner->typed[slot] = typed;
@@ -463,9 +505,11 @@ static Value *open_stream(VM *vm, Value **arguments, bool typed)
 static bool stream_slot(VM *vm, Value *handle, bool typed, size_t *slot)
 {
     VMHttpStreams *owner = vm->http_streams;
-    if (!owner || owner->closing) return false;
+    if (!owner || owner->closing || !stream_owner_matches(vm,owner)) return false;
     if (typed) {
         if (handle->kind != V_HTTP_STREAM || handle->as.http_stream.owner != owner) return false;
+        if(owner->schema_owner && handle->schema_type!=owner->contract)return false;
+        if(!owner->schema_owner && handle->schema_type)return false;
         *slot = handle->as.http_stream.slot;
     } else {
         size_t number;
@@ -517,7 +561,16 @@ static VMHttpStreamRead *start_read(VM *vm, Value *handle, bool typed, Value **e
 
 Value *http_stream_open_typed(VM *vm, Value **arguments)
 {
-    return open_stream(vm, arguments, true);
+    return open_stream(vm, arguments, true, NULL);
+}
+
+Value *http_stream_open_checked(VM *vm,Value **arguments,bool modern,VMSchemaHandle *result)
+{ return open_stream(vm,arguments,modern,result); }
+
+VMSchemaHandle *http_stream_contract(const Value *value)
+{
+    return value && value->kind==V_HTTP_STREAM && value->as.http_stream.owner
+        ? value->as.http_stream.owner->contract : NULL;
 }
 
 Value *http_stream_close_typed(VM *vm, Value *handle)
@@ -577,7 +630,7 @@ Value *http_stream_typed_call(VM *vm, const char *name, Value **arguments)
 /* Compatibility pull API. Typed and numeric slots cannot be interchanged. */
 Value *http_stream_call(VM *vm, const char *name, Value **arguments)
 {
-    if (!strcmp(name, "http_stream_open")) return open_stream(vm, arguments, false);
+    if (!strcmp(name, "http_stream_open")) return open_stream(vm, arguments, false, NULL);
     if (!strcmp(name, "http_stream_close")) return close_stream(vm, arguments[0], false);
     if (strcmp(name, "http_stream_read")) return stream_error("invalid HTTP stream operation");
     Value *error = NULL;

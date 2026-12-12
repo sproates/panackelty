@@ -1,6 +1,7 @@
 #include "http_runtime.h"
 #include "http_state.h"
 #include "tcp_server.h"
+#include "typed_native.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,11 @@ static Value *outcome(const char *error)
 Value *http_runtime_listen(VM *vm, Value *handle, VMCallable worker, bool contextual,
                            bool outbound, bool filesystem, bool console, bool process)
 {
+    if (!typed_http_owner(vm,handle) || (vm->program->verified_typed &&
+        (!worker.closure || !vm_callable_valid(vm,worker,1) ||
+         !typed_http_listener(handle->schema_type,worker.closure->schema_type,contextual)))) {
+        vm->error="VM trap: invalid typed HTTP listener contract"; return NULL;
+    }
     if (!vm->http_runtime) return outcome("HTTP resource runtime is unavailable");
     if (handle->kind != V_HTTP_STATE || !handle->as.http_state) {
         vm->error = "VM trap: invalid HTTP listener handle";

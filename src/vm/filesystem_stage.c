@@ -2,6 +2,7 @@
 #include "filesystem_stage.h"
 #include "builtins_internal.h"
 #include "host_types.h"
+#include "typed_native.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +26,37 @@ struct Stage { int parent, directory; char *parent_path; char name[64]; bool liv
 struct VMFilesystemStages { struct Stage slots[STAGE_LIMIT]; atomic_size_t count, references; VMStageOwner *owner; struct VMFilesystemStages *cleanup_next; };
 #endif
 
-struct VMStageOwner { atomic_size_t references; };
+struct VMStageOwner {
+    atomic_size_t references;
+    /* Owner-thread only. After detach these pointers are identities only;
+     * escaped stamped headers retain their own handles. Workers never inspect
+     * these fields and final token destruction performs no schema operations. */
+    VMSchemaOwner *schema;
+    VMSchemaHandle *contracts[64];
+    bool detached;
+};
+
+VMSchemaHandle *filesystem_stage_value_contract(const Value *value)
+{
+    if(!value||value->kind!=V_DIRECTORY_STAGE||!value->schema_type)return NULL;
+    VMStageOwner *owner=value->as.directory_stage.owner;size_t slot=value->as.directory_stage.slot;
+    return owner&&slot&&slot<=64&&owner->contracts[slot-1]==value->schema_type?value->schema_type:NULL;
+}
+
+static VMSchemaOwner *stage_schema(VM *vm)
+{
+    return vm->program&&vm->program->verified_typed?vm->program->schema_owner:NULL;
+}
+
+#ifndef __EMSCRIPTEN__
+static void stage_detach(VMStageOwner *owner)
+{
+    if(!owner||owner->detached)return;
+    owner->detached=true;
+    for(size_t i=0;i<64;i++)vm_schema_handle_release(owner->contracts[i]);
+    vm_schema_owner_release(owner->schema);
+}
+#endif
 
 void filesystem_stage_owner_release(VMStageOwner *owner)
 {
@@ -220,6 +251,8 @@ static bool stage_table_ensure(VM *vm)
         VMStageOwner *owner = calloc(1, sizeof(*owner));
         if (!owner) return false;
         atomic_init(&owner->references, 1);
+        owner->schema=stage_schema(vm);
+        if(owner->schema&&!vm_schema_owner_retain(owner->schema)){free(owner);return false;}
         vm->filesystem_stages->owner = owner;
     }
     return true;
@@ -244,7 +277,7 @@ void filesystem_stage_destroy(VM *vm)
 #ifndef __EMSCRIPTEN__
     struct VMFilesystemStages *table = vm->filesystem_stages;
     vm->filesystem_stages = NULL;
-    if (table) stage_table_release(table);
+    if (table) {stage_detach(table->owner);stage_table_release(table);}
 #else
     (void)vm;
 #endif
@@ -255,6 +288,7 @@ void filesystem_stage_destroy_deferred(VM *vm)
     struct VMFilesystemStages *table = vm->filesystem_stages;
     vm->filesystem_stages = NULL;
     if (!table) return;
+    stage_detach(table->owner);
     /* Transfer the invocation reference without allocating or doing host I/O. */
     pthread_mutex_lock(&cleanup_mutex);
     atomic_fetch_add(&pending_cleanup, 1);
@@ -524,27 +558,42 @@ static Value *stage_call(VM *vm, const char *name, Value **a, bool leased, size_
 
 Value *filesystem_stage_call(VM *vm, const char *name, Value **arguments)
 {
+#ifndef __EMSCRIPTEN__
+    if(!strncmp(name,"fs_stage_",9)&&(stage_schema(vm)||
+        (vm->filesystem_stages&&vm->filesystem_stages->owner&&vm->filesystem_stages->owner->schema)))
+        return stage_error(name,"invalid_handle",0);
+#endif
     return stage_call(vm, name, arguments, false, 0);
 }
 
 /* Native resource adapter. Owner tokens outlive destroyed VMs while a value
  * still references them; an old value cannot match a newly allocated table. */
-Value *filesystem_stage_resource_call(VM *vm, const char *name, Value **arguments)
+Value *filesystem_stage_resource_checked(VM *vm, const char *name, Value **arguments)
 {
 #ifdef __EMSCRIPTEN__
     (void)vm; (void)arguments;
     return stage_error(name, "unsupported", 0);
 #else
+    if(vm->filesystem_stages&&vm->filesystem_stages->owner&&
+       (vm->filesystem_stages->owner->detached||vm->filesystem_stages->owner->schema!=stage_schema(vm)))
+        return stage_error(name,"invalid_handle",0);
     if (!strcmp(name, "stage_create")) {
-        Value *result = filesystem_stage_call(vm, "fs_stage_begin", arguments);
-        if (!result || strcmp(result->as.named.name, "Ok")) return result;
+        size_t before=vm->filesystem_stages?vm->filesystem_stages->count:0;
+        Value *result = stage_call(vm, "fs_stage_begin", arguments,false,0);
+        if (!result || strcmp(result->as.named.name, "Ok")) {
+            if(vm->filesystem_stages&&vm->filesystem_stages->count>before) {
+                struct Stage *stage=&vm->filesystem_stages->slots[before];
+                int error=stage_release(stage);if(error)stage_cleanup_warning(stage,error);
+            }
+            return result;
+        }
         Value *number = result->as.named.values[0];
         size_t slot;
         if (!pn_big_fits_size(&number->as.integer, &slot)) { release(result); return NULL; }
         Value *resource = value_new(V_DIRECTORY_STAGE);
         if (!resource) {
             Value *cleanup_args[] = {number};
-            release(filesystem_stage_call(vm, "fs_stage_close", cleanup_args));
+            release(stage_call(vm, "fs_stage_close", cleanup_args,false,0));
             release(result);
             return NULL;
         }
@@ -566,16 +615,69 @@ Value *filesystem_stage_resource_call(VM *vm, const char *name, Value **argument
     if (!operation) { vm->error = "VM trap: unknown staging resource operation"; return NULL; }
     Value *resource = arguments[0];
     if (resource->kind != V_DIRECTORY_STAGE || !vm->filesystem_stages ||
-        resource->as.directory_stage.owner != vm->filesystem_stages->owner) {
+        resource->as.directory_stage.owner != vm->filesystem_stages->owner ||
+        (stage_schema(vm)?!filesystem_stage_value_contract(resource):resource->schema_type!=NULL)) {
         return stage_error(name, "invalid_handle", 0);
     }
     Value *number = value_size(resource->as.directory_stage.slot);
     if (!number) return NULL;
     Value *adapted[4] = {number};
     for (size_t i = 1; i < arity; i++) adapted[i] = arguments[i];
-    Value *result = filesystem_stage_call(vm, operation, adapted);
+    Value *result = stage_call(vm, operation, adapted,false,0);
     release(number);
     return result;
+#endif
+}
+
+Value *filesystem_stage_resource_call(VM *vm,const char *name,Value **arguments)
+{
+    if(stage_schema(vm)&&!strcmp(name,"stage_create"))return stage_error(name,"invalid_handle",0);
+    return filesystem_stage_resource_checked(vm,name,arguments);
+}
+
+VMSchemaStatus filesystem_stage_result(VM *vm,VMSchemaHandle *type,const Value *raw,Value **out)
+{
+    if(!out)return SCHEMA_INVALID;
+    *out=NULL;
+    if(!typed_host_resource_result_type(type,SCHEMA_DIRECTORY_STAGE))return SCHEMA_INVALID;
+    if(!raw||raw->schema_type||raw->kind!=V_VARIANT||raw->as.named.count!=1)return SCHEMA_INVALID;
+    if(strcmp(raw->as.named.name,"Ok"))return typed_host_result(type,raw,out);
+#ifdef __EMSCRIPTEN__
+    (void)vm;return SCHEMA_INVALID;
+#else
+    Value *source=raw->as.named.values[0];
+    struct VMFilesystemStages *table=vm->filesystem_stages;
+    if(!source||source->schema_type||source->kind!=V_DIRECTORY_STAGE||!table||!table->owner||
+       source->as.directory_stage.owner!=table->owner||table->owner->detached||
+       table->owner->schema!=stage_schema(vm)||vm_schema_handle_owner(type)!=stage_schema(vm))return SCHEMA_INVALID;
+    size_t slot=source->as.directory_stage.slot;
+    if(!slot||slot>table->count||!table->slots[slot-1].live||table->slots[slot-1].consumed||table->owner->contracts[slot-1])return SCHEMA_INVALID;
+    VMSchemaHandle *contract=vm_schema_handle_argument(type,0);Value *handle=NULL;
+    VMSchemaStatus status=vm_schema_host_create(contract,&handle);
+    if(status!=SCHEMA_OK)return status;
+    handle->as.directory_stage=source->as.directory_stage;
+    atomic_fetch_add(&table->owner->references,1);
+    if(!vm_schema_handle_retain(contract)){release(handle);return SCHEMA_LIMIT;}
+    table->owner->contracts[slot-1]=contract;
+    status=vm_schema_variant_create(type,0,&handle,1,out);
+    release(handle);
+    if(status!=SCHEMA_OK){table->owner->contracts[slot-1]=NULL;vm_schema_handle_release(contract);}
+    return status;
+#endif
+}
+
+void filesystem_stage_discard_created(VM *vm,Value *value)
+{
+#ifndef __EMSCRIPTEN__
+    if(!value||value->kind!=V_DIRECTORY_STAGE||!vm->filesystem_stages||!vm->filesystem_stages->owner||
+       value->as.directory_stage.owner!=vm->filesystem_stages->owner||
+       vm->filesystem_stages->owner->schema!=stage_schema(vm))return;
+    size_t slot=value->as.directory_stage.slot;
+    if(!slot||slot>vm->filesystem_stages->count)return;
+    struct Stage *stage=&vm->filesystem_stages->slots[slot-1];
+    int error=stage_release(stage);if(error)stage_cleanup_warning(stage,error);
+#else
+    (void)vm;(void)value;
 #endif
 }
 
@@ -596,7 +698,9 @@ VMStageLease *filesystem_stage_acquire(VM *vm, Value *resource, Value **failure)
     return NULL;
 #else
     struct VMFilesystemStages *table = vm->filesystem_stages;
-    if (!table || resource->kind != V_DIRECTORY_STAGE ||
+    if (!table || !table->owner || resource->kind != V_DIRECTORY_STAGE ||
+        table->owner->detached||table->owner->schema!=stage_schema(vm)||
+        (stage_schema(vm)?!filesystem_stage_value_contract(resource):resource->schema_type!=NULL)||
         resource->as.directory_stage.owner != table->owner ||
         !resource->as.directory_stage.slot || resource->as.directory_stage.slot > table->count) {
         *failure = stage_error("stage_acquire", "invalid_handle", 0);
@@ -665,6 +769,10 @@ VMStageLease *filesystem_stage_reserve(VM *vm, Value **failure)
     *failure = stage_error("stage_create", "unsupported", 0);
     return NULL;
 #else
+    if(vm->filesystem_stages&&vm->filesystem_stages->owner&&
+       (vm->filesystem_stages->owner->detached||vm->filesystem_stages->owner->schema!=stage_schema(vm))) {
+        *failure=stage_error("stage_create","invalid_handle",0);return NULL;
+    }
     if (!stage_table_ensure(vm)) {
         *failure = stage_error("stage_create", "resource_limit", 0);
         return NULL;

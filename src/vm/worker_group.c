@@ -10,8 +10,9 @@ typedef struct {
 
 struct VMWorkerGroup {
     VMTasks *tasks;
+    Program *program;
     Worker *workers;
-    size_t count, capacity;
+    size_t count, capacity, collected_terminal_count;
     bool started, stopping, failed;
 };
 
@@ -52,6 +53,7 @@ VMWorkerGroup *vm_worker_group_create(const VM *vm, size_t workers, size_t event
         vm_worker_group_destroy(group);
         return NULL;
     }
+    group->program = vm->program;
     return group;
 }
 
@@ -88,6 +90,44 @@ VMTaskId vm_worker_group_add_callable(VMWorkerGroup *group, Value *callable, Val
     return task;
 }
 
+VMTaskId vm_worker_group_add_received(VMWorkerGroup *group, VMWorkerQueue *queue,
+                                     VMQueueTicket message, Function *function,
+                                     uint64_t deadline, const char **error)
+{
+    return vm_worker_group_add_received_typed(group, queue, message, function, NULL, 0, deadline, error);
+}
+
+VMTaskId vm_worker_group_add_received_typed(VMWorkerGroup *group, VMWorkerQueue *queue,
+    VMQueueTicket message, Function *function, VMSchemaHandle *const *types, size_t type_count,
+    uint64_t deadline, const char **error)
+{
+    *error = "typed worker admission rejected";
+    if (!group || group->started || group->stopping || group->count == group->capacity ||
+        !function || function->param_count != 1 || function->is_async || (type_count && !types)) return (VMTaskId){0};
+    Program *program = group->program;
+    if (!program || !program->verified_typed || program->typed_version != 10 || !program->schema_owner)
+        return (VMTaskId){0};
+    size_t index = 0;
+    while (index < program->count && &program->functions[index] != function) index++;
+    if (index == program->count || index > UINT32_MAX) return (VMTaskId){0};
+    Value *value = NULL;
+    VMSchemaHandle *type = NULL;
+    if (!vm_worker_queue_received_value(queue, message, &value, &type)) return (VMTaskId){0};
+    VMSchemaCall *call = NULL;
+    VMSchemaStatus status = vm_schema_call_create(program->schema_owner, (uint32_t)index, types, type_count, &call);
+    bool equal = false;
+    if (status == SCHEMA_OK) status = vm_schema_handle_equal(type, vm_schema_call_parameter(call, 0), &equal);
+    vm_schema_call_release(call);
+    if (status != SCHEMA_OK || !equal) {
+        if (status == SCHEMA_NO_MEMORY) *error = "native VM out of memory";
+        return (VMTaskId){0};
+    }
+    VMTaskId task = vm_tasks_spawn_typed(group->tasks, (VMTaskId){0}, function, &value,
+                                         types, type_count, deadline, error);
+    if (task.slot) group->workers[group->count++].task = task;
+    return task;
+}
+
 bool vm_worker_group_start(VMWorkerGroup *group)
 {
     if (!group || !group->count || group->started || group->stopping) {
@@ -111,6 +151,10 @@ bool vm_worker_group_expect_completion(VMWorkerGroup *group, VMTaskId task)
  * simultaneous failures and successful completions rather than relabelling them. */
 static void collect(VMWorkerGroup *group)
 {
+    size_t terminal_count = vm_tasks_terminal_count(group->tasks);
+    if (terminal_count == group->collected_terminal_count) {
+        return;
+    }
     for (size_t i = 0; i < group->count; i++) {
         Worker *worker = &group->workers[i];
         VMTaskStatus status = vm_tasks_status(group->tasks, worker->task);
@@ -130,6 +174,7 @@ static void collect(VMWorkerGroup *group)
             group->failed = true;
         }
     }
+    group->collected_terminal_count = terminal_count;
 }
 
 void vm_worker_group_stop(VMWorkerGroup *group)
@@ -162,14 +207,8 @@ bool vm_worker_group_pump(VMWorkerGroup *group, uint64_t now, size_t budget)
         vm_worker_group_stop(group);
     }
     while (budget && !group->stopping) {
-        bool runnable = false;
-        for (size_t i = 0; i < group->count; i++) {
-            if (vm_tasks_status(group->tasks, group->workers[i].task) == TASK_READY) {
-                runnable = true;
-                break;
-            }
-        }
-        if (!runnable) {
+        /* This private session contains exactly the registered worker roots. */
+        if (!vm_tasks_ready_roots(group->tasks)) {
             break;
         }
         /* Observe each instruction boundary so an independent root cannot run
@@ -298,4 +337,10 @@ bool vm_worker_group_complete_worker(VMWorkerGroup *group, VMOperationId operati
                                      VMWorkerOperation kind, Value *result)
 {
     return group && vm_tasks_complete_worker(group->tasks, operation, kind, result);
+}
+
+bool vm_worker_group_source_admission(VMWorkerGroup *group, uint64_t owner,
+                                      VMWorkerAdmission admission, void *context)
+{
+    return group && vm_tasks_worker_admission(group->tasks, owner, admission, context);
 }

@@ -1,5 +1,6 @@
 #include "builtins_internal.h"
 #include "http_state.h"
+#include "typed_native.h"
 #include <stdlib.h>
 
 /* These operations are emitted only by the designated toolchain wrapper.
@@ -7,6 +8,7 @@
 Value *builtins_http_state_call(VM *vm, const char *name, Value **a)
 {
     if (!strcmp(name, "http_state_create")) {
+        REQUIRE(!vm->program || !vm->program->verified_typed, "VM trap: typed HTTP creation requires a result contract");
         REQUIRE(a[0]->kind == V_STR && a[1]->kind == V_NAT,
                 "VM trap: invalid HTTP state constructor operands");
         Value *value = value_new(V_HTTP_STATE);
@@ -17,6 +19,7 @@ Value *builtins_http_state_call(VM *vm, const char *name, Value **a)
     }
     REQUIRE(a[0]->kind == V_HTTP_STATE && a[0]->as.http_state,
             "VM trap: invalid HTTP server handle");
+    REQUIRE(typed_http_owner(vm,a[0]), "VM trap: invalid typed HTTP server owner");
     VMHttpState *state = a[0]->as.http_state;
     if (!strcmp(name, "http_state_context")) return retain(state->context);
     if (!strcmp(name, "http_state_setup_error")) {
@@ -41,6 +44,14 @@ Value *builtins_http_state_call(VM *vm, const char *name, Value **a)
     if (!strcmp(name, "http_state_register")) {
         REQUIRE(a[1]->kind == V_STR && a[2]->kind == V_STR && (a[3]->kind == V_STR || a[3]->kind == V_CLOSURE),
                 "VM trap: invalid HTTP registration operands");
+        if (state->contract) {
+            VMSchemaHandle *handler=vm_schema_handle_argument(state->contract,1);
+            bool matches=false;
+            REQUIRE(vm_schema_handle_kind(handler)==SCHEMA_CALLABLE &&
+                vm_schema_runtime_check(handler,a[3],&matches)==SCHEMA_OK && matches &&
+                vm_resolve_callable(vm,a[3],vm_schema_handle_arity(handler)-1).function,
+                "VM trap: invalid typed HTTP route handler");
+        }
         if (!http_state_register(state, a[1], a[2], a[3])) return NULL;
         return value_unit();
     }
@@ -52,8 +63,9 @@ Value *builtins_http_writer_call(VM *vm, const char *name, Value **a)
 {
     REQUIRE(a[0]->kind == V_HTTP_WRITER && a[0]->as.http_writer,
             "VM trap: invalid HTTP response writer");
+    REQUIRE(typed_http_owner(vm,a[0]), "VM trap: invalid typed HTTP response owner");
     VMHttpWriter *writer = a[0]->as.http_writer;
-    if (writer->ended) {
+    if (writer->ended || (writer->contract && (!writer->execution || writer->execution != vm->execution))) {
         vm->fault_kind = VM_FAULT_REQUEST;
         vm->error = "VM trap: HTTP response writer has expired";
         return NULL;
@@ -109,6 +121,7 @@ VMHttpConnection *http_live_connection(VM *vm, Value *value)
 {
     REQUIRE(value->kind == V_HTTP_CONNECTION && value->as.http_connection,
             "VM trap: invalid HTTP connection handle");
+    REQUIRE(typed_http_owner(vm,value), "VM trap: invalid typed HTTP connection owner");
     VMHttpConnection *connection = value->as.http_connection;
     if (connection->ended || !connection->server || connection->execution != vm->execution) {
         vm->fault_kind = VM_FAULT_REQUEST;
@@ -192,6 +205,13 @@ Function *http_connection_handler(VM *vm, Value **a, Value **call_args, VMCallab
     REQUIRE(a[1]->kind == V_VARIANT, "VM trap: invalid HTTP route selection");
     VMHttpState *state = connection->server;
     Value *handler = NULL;
+    if (connection->contract) {
+        bool request=false,writer=false;
+        REQUIRE(typed_http_selection(a[1]) && vm_schema_handle_owner(a[1]->schema_type)==vm->program->schema_owner &&
+            vm_schema_runtime_check(vm_schema_handle_argument(connection->contract,0),a[2],&request)==SCHEMA_OK && request &&
+            vm_schema_runtime_check(vm_schema_handle_argument(connection->contract,1),a[3],&writer)==SCHEMA_OK && writer,
+            "VM trap: invalid typed HTTP invocation arguments");
+    }
     if (!strcmp(a[1]->as.named.name, "None") && !a[1]->as.named.count) {
         handler = state->fallback;
     } else if (!strcmp(a[1]->as.named.name, "Some") && a[1]->as.named.count == 1) {
@@ -202,6 +222,11 @@ Function *http_connection_handler(VM *vm, Value **a, Value **call_args, VMCallab
         handler = state->routes[index].handler;
     }
     *callable = vm_resolve_callable(vm, handler, state->contextual ? 3u : 2u);
+    if (state->contract) {
+        bool matches=false;
+        REQUIRE(vm_schema_runtime_check(vm_schema_handle_argument(state->contract,1),handler,&matches)==SCHEMA_OK && matches,
+                "VM trap: invalid typed retained HTTP handler");
+    }
     Function *target = callable->function;
     REQUIRE(target && target->is_async && !target->pure,
             "VM trap: invalid HTTP handler effect or arity");

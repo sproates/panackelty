@@ -1,0 +1,217 @@
+#!/bin/sh
+. tests/unit/harness/common.sh
+unset PANACKELTY_BOOTSTRAP_ROOT PANACKELTY_EXPERIMENTAL_TYPED
+prefix=$work/toolchain
+project=$work/project
+cache=$work/cache
+mkdir -p "$prefix/bin" "$prefix/libexec/panackelty" "$prefix/share/panackelty" "$project" "$cache"
+chmod 700 "$cache"
+cp bin/panack "$prefix/bin/"
+cp panack-vm "$prefix/libexec/panackelty/"
+cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}" "$prefix/share/panackelty/compiler-v9.bc"
+cp build/tools/panack-packages.bc "$prefix/share/panackelty/panack-packages-v1.bc"
+cp VERSION "$prefix/share/panackelty/"
+cp -R src/stdlib "$prefix/share/panackelty/stdlib"
+panack=$prefix/bin/panack
+export PANACKELTY_COMPILE_CACHE_DIR=$cache PANACKELTY_COMPILE_CACHE_TRACE=1
+cat > "$project/main.panack" <<'SOURCE'
+import "value.panack" as value
+import stdlib/host as host
+main(): Void { print(value.answer()); print(host.arguments().len()) }
+SOURCE
+printf 'pub pure answer(): Nat { 41 }\n' > "$project/value.panack"
+version_is() {
+    actual=$(od -An -tu1 -j9 -N2 "$1" | awk 'NF {print $1, $2}')
+    [ "$actual" = "0 $2" ] || fail "unexpected artifact version: $actual"
+}
+case_name=typed-writer-cache-format-isolation
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
+version_is "$work/v9.bc" 9
+export PANACKELTY_EXPERIMENTAL_TYPED=1
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v10.bc"
+version_is "$work/v10.bc" 10
+contains "$work/stderr" 'compile cache: miss'
+contains "$work/stderr" 'compile cache: stored'
+absent "$work/stderr" 'module code hit'
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/warm.bc"
+contains "$work/stderr" 'compile cache: source inputs hit'
+equal_files "$work/v10.bc" "$work/warm.bc"
+capture 0 30 "$panack" check "$project/main.panack"
+printf 'ok\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 "$panack" run "$project/main.panack" first second
+printf '41\n2\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/default.bc"
+version_is "$work/default.bc" 9
+equal_files "$work/v9.bc" "$work/default.bc"
+contains "$work/stderr" 'compile cache: miss'
+pass
+
+case_name=typed-writer-edited-and-invalid-inputs
+printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
+capture 0 30 "$panack" compile --incremental "$project/main.panack" -o "$work/edited.bc"
+version_is "$work/edited.bc" 10
+contains "$work/stderr" 'compile cache: miss'
+capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$project/main.panack" -o "$work/fresh.bc"
+equal_files "$work/edited.bc" "$work/fresh.bc"
+printf 'pub pure answer(): Nat { "wrong" }\n' > "$project/value.panack"
+capture failure 30 "$panack" compile "$project/main.panack" -o "$work/invalid.bc"
+[ ! -e "$work/invalid.bc" ] || fail 'invalid source published output'
+absent "$work/stderr" 'compile cache: stored'
+printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
+pass
+
+case_name=typed-writer-source-map-replay
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/map.bin"
+equal_files "$work/fresh.bc" "$work/mapped.bc"
+printf 'PANACKMAP1\nlocal-replay-v10\n' > "$work/expected-header"
+head -n 2 "$work/map.bin" > "$work/actual-header"
+equal_files "$work/expected-header" "$work/actual-header"
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stdout" 'source-map: lowered'
+contains "$work/stdout" 'function: main'
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function project/value.panack:answer --instruction 0
+contains "$work/stdout" 'expression: 42'
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --source-file project/value.panack --source-at 1 26
+contains "$work/stdout" 'Source: 42'
+contains "$work/stdout" 'CONST|Nat:42'
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function absent --instruction 0
+printf 'source-map: unavailable\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture failure 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/other-map.bin"
+[ ! -e "$work/other-map.bin" ] || fail 'existing artifact caused sidecar publication'
+capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the compiled artifact'
+printf 'pub pure answer(): Nat { 43 }\n' > "$project/value.panack"
+capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the compiled artifact'
+printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
+cp "$work/map.bin" "$work/stale-map.bin"
+printf 'changed' >> "$work/stale-map.bin"
+capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/stale-map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the source map'
+capture failure 30 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
+contains "$work/stderr" 'native verification of typed source-map artifact failed'
+[ ! -e "$work/rejected.bc" ] && [ ! -e "$work/rejected-map.bin" ] || fail 'inspection failure published output'
+capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
+contains "$work/stderr" 'require the native VM path'
+[ ! -e "$work/missing-vm.bc" ] && [ ! -e "$work/missing-vm.map" ] || fail 'missing inspector published output'
+cp "$work/mapped.bc" "$work/changed.bc"
+printf 'changed' >> "$work/changed.bc"
+capture failure 30 "$panack" locate "$work/changed.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the compiled artifact'
+mkdir "$work/map-project"
+cp "$project/value.panack" "$work/map-project/value.panack"
+cat > "$work/map-project/main.panack" <<'SOURCE'
+import "value.panack" as value
+pure answer(): Nat { 99 }
+pure identity[T](item:T):T { item }
+main(): Void {
+  label = "été 🚀"
+  callback = (n:Nat):Nat => n + 1
+  print(identity(callback(value.answer())))
+  print("MAP MUST NOT EXECUTE")
+}
+SOURCE
+capture 0 30 "$panack" compile "$work/map-project/main.panack" -o "$work/complex.bc" --source-map "$work/complex.map"
+absent "$work/stdout" 'MAP MUST NOT EXECUTE'
+capture failure 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --function answer --instruction 0
+contains "$work/stderr" 'ambiguous function selector'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --function main --instruction 0
+contains "$work/stdout" 'start: 5:11'
+contains "$work/stdout" 'end: 5:18'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --source-file project/main.panack --source-at 3 30
+contains "$work/stdout" '(shared generic body)'
+contains "$work/stdout" 'LOAD|'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --source-file project/main.panack --source-at 6 31
+contains "$work/stdout" 'BINARY|operator=+'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --source-file project/main.panack --source-at 1 1
+contains "$work/stdout" 'This import selects a module at compile time'
+pass
+
+case_name=typed-writer-resolved-package-cache
+mkdir -p "$work/application/src" "$work/library/src"
+sed 's/import "value.panack" as value/import library\/api as value/' "$project/main.panack" > "$work/application/src/main.panack"
+cp "$project/value.panack" "$work/library/src/api.panack"
+version=$(cat VERSION)
+cat > "$work/application/panack.json" <<MANIFEST
+{"schema":1,"package":"typed.application","version":"1.0.0","language":"modules-v1","toolchain":"$version","source":"src","entry":"main.panack","exports":{},"dependencies":{"library":{"path":"../library"}}}
+MANIFEST
+cat > "$work/library/panack.json" <<MANIFEST
+{"schema":1,"package":"typed.library","version":"1.0.0","language":"modules-v1","toolchain":"$version","source":"src","exports":{"api":"api.panack"},"dependencies":{}}
+MANIFEST
+capture 0 30 "$panack" deps lock --project "$work/application/panack.json"
+capture 0 30 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/package.bc"
+version_is "$work/package.bc" 10
+capture 0 30 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/package-warm.bc"
+contains "$work/stderr" 'compile cache: hit'
+equal_files "$work/package.bc" "$work/package-warm.bc"
+capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile --project "$work/application/panack.json" -o "$work/package-fresh.bc"
+equal_files "$work/package.bc" "$work/package-fresh.bc"
+capture 0 30 "$panack" run --project "$work/application/panack.json" argument
+printf '42\n1\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+pass
+
+case_name=typed-writer-disassembly-without-execution
+capture failure 30 "$panack" disasm "$work/v9.bc"
+[ ! -s "$work/stdout" ] || fail 'v9 artifact produced a typed listing'
+contains "$work/stderr" 'requires typed v10 bytecode'
+
+capture 0 30 "$panack" disasm "$project/main.panack"
+contains "$work/stdout" 'BYTECODE|10'
+contains "$work/stdout" 'FUNCTION|"main"|impure|[]'
+contains "$work/stdout" 'CALL|"print"|arity=1'
+absent "$work/stdout" 'wrote '
+awk '$0 == "42" { exit 1 }' "$work/stdout" || fail 'disassembly executed main'
+cp "$work/stdout" "$work/source-listing"
+capture 0 30 "$panack" disasm "$work/edited.bc"
+equal_files "$work/source-listing" "$work/stdout"
+capture failure 30 "$panack" disasm "$project/main.panack" extra
+printf 'not bytecode' > "$work/invalid-listing.bc"
+capture failure 30 "$panack" disasm "$work/invalid-listing.bc"
+[ ! -s "$work/stdout" ] || fail 'invalid artifact produced a listing'
+contains "$work/stderr" 'not a Panackelty bytecode file'
+printf 'PANACKBC\000\000\011\000\000' > "$work/no-main.bc"
+capture failure 30 "$panack" disasm "$work/no-main.bc"
+[ ! -s "$work/stdout" ] || fail 'unverified artifact produced a listing'
+contains "$work/stderr" 'main'
+cat > "$work/composite.panack" <<'SOURCE'
+record Item { value: Nat }
+pure identity[T](value: T): T { value }
+main(): Void { item = identity(Item(7)); print(item.value) }
+SOURCE
+capture 0 30 "$panack" compile "$work/composite.panack" -o "$work/composite.bc"
+capture 0 30 "$panack" disasm "$work/composite.panack"
+contains "$work/stdout" 'TYPED_RECORD|type=t'
+contains "$work/stdout" 'TYPED_CALL|"identity"|arity=1|types=[t'
+contains "$work/stdout" 'FIELD|'
+contains "$work/stdout" 'CONTRACT|'
+awk '$0 == "7" { exit 1 }' "$work/stdout" || fail 'composite listing executed main'
+cp "$work/stdout" "$work/composite-listing"
+rm "$work/composite.panack"
+capture 0 30 "$panack" disasm "$work/composite.bc"
+equal_files "$work/composite-listing" "$work/stdout"
+mkdir "$work/listing-temp"
+capture 0 30 env TMPDIR="$work/listing-temp" "$panack" disasm "$project/main.panack"
+[ -z "$(ls -A "$work/listing-temp")" ] || fail 'source listing left temporary files'
+printf 'not a program' > "$work/bad.panack"
+capture failure 30 env TMPDIR="$work/listing-temp" "$panack" disasm "$work/bad.panack"
+[ ! -s "$work/stdout" ] || fail 'invalid source produced a listing'
+[ -z "$(ls -A "$work/listing-temp")" ] || fail 'failed listing left temporary files'
+pass
+
+case_name=typed-writer-source-free-artifacts
+rm -rf "$project" "$work/application" "$work/library"
+mkdir "$work/execution"
+cd "$work/execution"
+capture 0 30 "$panack" run "$work/package.bc" one two three
+printf '42\n3\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 "$panack" disasm "$work/edited.bc"
+equal_files "$work/source-listing" "$work/stdout"
+capture 0 30 "$panack" run "$work/v9.bc"
+printf '41\n0\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+pass

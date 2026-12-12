@@ -1,0 +1,1973 @@
+import project/src/compiler/body_types::{body_signatures}
+pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule, DeclarationIdentity}
+pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
+import stdlib/bytes as buffers
+import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
+  TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
+  TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
+import project/src/compiler/module_effects::{check_module_effects_indexed}
+import project/src/compiler/module_bindings::{
+  ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
+  ModulePackageIdentity.ToolchainModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
+  ModuleDeclarationBinding, ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction,
+  ModuleDeclarationKind.ModuleEnum, ModuleDeclarationKind.ModuleVariant, ModuleDeclarationKind.ModuleGuardedType,
+  collect_module_bindings, module_binding_diagnostics, loaded_module_declaration_index}
+import project/src/compiler/module_resolution::{module_graph_diagnostics}
+import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering, OwnedIntrinsic.ArrayConcat}
+import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature,
+  SignatureTypeIdentity.SignatureCore, SignatureTypeIdentity.SignatureNominal,
+  SignatureTypeIdentity.SignatureParameter, SignatureTypeIdentity.SignatureCallable,
+  SignatureTypeIdentity.SignatureHole, SignatureEffect.SignaturePure, SignatureEffect.SignatureAsync, SignatureEffect.SignatureOrdinary,
+  check_module_signatures, substitute_signature_type}
+import project/src/compiler/module_bodies::{check_typed_module_bodies_indexed, check_module_guards_indexed, body_anonymous_functions}
+import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
+  BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
+pub import project/src/compiler/emitter::{FunctionSources}
+import project/src/compiler/emitter::{InstructionSource, emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
+import project/src/bytecode/codec::{encode_u16, encode_u32, encode_name, encode_instruction}
+import project/src/bytecode/typed_constants::{typed_constant_valid}
+import project/src/compiler/domain_guards::{domain_base, domain_rules, record_rules, DomainRequirement}
+
+// Standalone checked-body writer. Ordinary compiler output remains v9.
+record TypedOriginRange { start: Nat, end: Nat, span: SourceSpan }
+pub record TypedMappedArtifact { bytes: Bytes, sources: [FunctionSources], names: Map[DeclarationIdentity,Str] }
+record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat, depths: Map[SignatureType,Nat], origins: Option[[TypedOriginRange]] }
+record TypeDepth { depths: Map[SignatureType,Nat], height: Nat, work: Nat }
+record TypeEntry { table: TypeTable, index: Nat }
+record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
+record Choice { owner: DeclarationIdentity, name: Str, index: Nat, start: Nat, count: Nat }
+record LoopScope { head: Nat, stack: Nat }
+record Context { declarations: [ModuleSignature], records: Nat, choices: [Choice], intrinsics: [ModuleSignature], names: Map[DeclarationIdentity,Str], loop: Option[LoopScope] }
+record GuardCode { bytes: Bytes, count: Nat, root: Nat }
+
+pure guard_literal(expression: Expr): Result[Str, Str] {
+  value = unlocated_expression(expression)
+  mut negative = false
+  mut literal = value
+  match value {
+    Expr.UnaryExpr(operator, child) => {
+      if operator != "-" { return Error("unsupported typed guard constant") }
+      negative = true; literal = unlocated_expression(child)
+    },
+    Expr.NatExpr(n) => {},
+    Expr.LocatedExpr(s,v,t) => {}, Expr.DecimalExpr(n) => {}, Expr.StringExpr(s) => {}, Expr.BoolExpr(b) => {},
+    Expr.NameExpr(n) => {}, Expr.FunctionExpr(n) => {}, Expr.AnonymousExpr(e,p,r,b) => {}, Expr.ArrayExpr(v) => {},
+    Expr.BinaryExpr(o,l,r) => {}, Expr.CallExpr(n,a,t) => {}, Expr.DotCallExpr(v,n,a,t) => {},
+    Expr.OwnedCallExpr(v,n,a,t) => {}, Expr.FieldExpr(v,n) => {}, Expr.IndexExpr(v,i) => {},
+    Expr.IfExpr(c,y,n,h) => {}, Expr.BlockExpr(b) => {}, Expr.MatchExpr(v,a) => {}
+  }
+  match literal {
+    Expr.NatExpr(number) => {
+      text = "${number}"
+      if text.len() > 256 { return Error("typed guard constant limit") }
+      Ok(if negative && number != 0 { "-" + text } else { text })
+    },
+    Expr.LocatedExpr(s,v,t) => Error("unsupported typed guard constant"), Expr.DecimalExpr(n) => Error("unsupported typed guard constant"),
+    Expr.StringExpr(s) => Error("unsupported typed guard constant"), Expr.BoolExpr(b) => Error("unsupported typed guard constant"),
+    Expr.NameExpr(n) => Error("unsupported typed guard constant"), Expr.FunctionExpr(n) => Error("unsupported typed guard constant"),
+    Expr.AnonymousExpr(e,p,r,b) => Error("unsupported typed guard constant"), Expr.ArrayExpr(v) => Error("unsupported typed guard constant"),
+    Expr.UnaryExpr(o,v) => Error("unsupported typed guard constant"), Expr.BinaryExpr(o,l,r) => Error("unsupported typed guard constant"),
+    Expr.CallExpr(n,a,t) => Error("unsupported typed guard constant"), Expr.DotCallExpr(v,n,a,t) => Error("unsupported typed guard constant"),
+    Expr.OwnedCallExpr(v,n,a,t) => Error("unsupported typed guard constant"), Expr.FieldExpr(v,n) => Error("unsupported typed guard constant"),
+    Expr.IndexExpr(v,i) => Error("unsupported typed guard constant"), Expr.IfExpr(c,y,n,h) => Error("unsupported typed guard constant"),
+    Expr.BlockExpr(b) => Error("unsupported typed guard constant"), Expr.MatchExpr(v,a) => Error("unsupported typed guard constant")
+  }
+}
+pure guard_node(tag: Nat, left: Nat, right: Nat, literal: Str): Bytes {
+  buffers.empty().push(tag).join(encode_u32(left)).join(encode_u32(right)).join(encode_name(literal))
+}
+pure encode_guard(expression: Expr, binding: Str, offset: Nat, depth: Nat): Result[GuardCode, Str] {
+  if depth >= 64 { return Error("typed guard depth limit") }
+  match unlocated_expression(expression) {
+    Expr.BinaryExpr(operator, left, right) => {
+      comparison = if operator == "<" { 0 } else if operator == "<=" { 1 } else if operator == ">" { 2 }
+        else if operator == ">=" { 3 } else if operator == "==" { 4 } else if operator == "!=" { 5 } else { 99 }
+      // Ordered comparisons keep the compact candidate/literal form. Equality
+      // must retain dynamic Nat/Int/Rat kinds, including a written negative zero.
+      if comparison < 4 && (unlocated_expression(left) == Expr.NameExpr(binding) || unlocated_expression(right) == Expr.NameExpr(binding)) {
+        reversed = unlocated_expression(left) != Expr.NameExpr(binding)
+        constant = if reversed { left } else { right }
+        match guard_literal(constant) {
+          Ok(text) => {
+            tag = if !reversed { comparison } else if comparison == 0 { 2 } else if comparison == 1 { 3 }
+              else if comparison == 2 { 0 } else if comparison == 3 { 1 } else { comparison }
+            return Ok(GuardCode(guard_node(tag,0,0,text),1,offset))
+          }, Error(problem) => {}
+        }
+      }
+      first <- encode_guard(left,binding,offset,depth + 1)
+      if operator == "/" || operator == "%" {
+        positive = match unlocated_expression(right) {
+          Expr.NatExpr(n) => n > 0,
+          Expr.LocatedExpr(s,v,t) => false, Expr.DecimalExpr(n) => false, Expr.StringExpr(s) => false,
+          Expr.BoolExpr(b) => false, Expr.NameExpr(n) => false, Expr.FunctionExpr(n) => false,
+          Expr.AnonymousExpr(e,p,r,b) => false, Expr.ArrayExpr(v) => false, Expr.UnaryExpr(o,v) => false,
+          Expr.BinaryExpr(o,l,r) => false, Expr.CallExpr(n,a,t) => false, Expr.DotCallExpr(v,n,a,t) => false,
+          Expr.OwnedCallExpr(v,n,a,t) => false, Expr.FieldExpr(v,n) => false, Expr.IndexExpr(v,i) => false,
+          Expr.IfExpr(c,y,n,h) => false, Expr.BlockExpr(b) => false, Expr.MatchExpr(v,a) => false
+        }
+        if !positive { return Error("typed arithmetic guard requires a positive literal divisor") }
+        literal <- guard_literal(right)
+        if first.count >= 64 { return Error("typed guard node limit") }
+        return Ok(GuardCode(first.bytes.join(guard_node(if operator == "/" { 21 } else { 22 },first.root,0,literal)),
+          first.count + 1,offset + first.count))
+      }
+      tag = if comparison != 99 { 23 + comparison } else if operator == "&&" { 6 } else if operator == "||" { 7 }
+        else if operator == "+" { 18 } else if operator == "-" { 19 } else if operator == "*" { 20 } else { 99 }
+      if tag == 99 { return Error("unsupported typed numeric guard") }
+      second <- encode_guard(right,binding,offset + first.count,depth + 1)
+      count = first.count + second.count + 1
+      if count > 64 { return Error("typed guard node limit") }
+      Ok(GuardCode(first.bytes.join(second.bytes).join(guard_node(tag,first.root,second.root,"")),
+        count,offset + first.count + second.count))
+    },
+    Expr.UnaryExpr(operator, child) => {
+      if operator != "!" && operator != "-" { return Error("unsupported typed numeric guard") }
+      inner <- encode_guard(child,binding,offset,depth + 1)
+      if inner.count >= 64 { return Error("typed guard node limit") }
+      Ok(GuardCode(inner.bytes.join(guard_node(if operator == "!" { 8 } else { 17 },inner.root,0,"")),
+        inner.count + 1,offset + inner.count))
+    },
+    Expr.NameExpr(name) => if name == binding { Ok(GuardCode(guard_node(15,0,0,""),1,offset)) }
+      else { Error("unsupported typed numeric guard reference") },
+    Expr.NatExpr(n) => { text <- guard_literal(expression); Ok(GuardCode(guard_node(16,0,0,text),1,offset)) },
+    Expr.BoolExpr(value) => Ok(GuardCode(guard_node(29,if value { 1 } else { 0 },0,""),1,offset)),
+    Expr.DecimalExpr(n) => {
+      mut start: Nat = 0
+      while start + 1 < n.len() && n[start] == "0" && n[start + 1] != "." { start += 1 }
+      literal = n.slice(start,n.len())
+      if literal.len() > 257 { return Error("typed guard decimal constant limit") }
+      Ok(GuardCode(guard_node(30,0,0,literal),1,offset))
+    },
+    Expr.LocatedExpr(s,v,t) => Error("unsupported typed numeric guard"), Expr.StringExpr(s) => Error("unsupported typed numeric guard"),
+    Expr.FunctionExpr(n) => Error("unsupported typed numeric guard"), Expr.AnonymousExpr(e,p,r,b) => Error("unsupported typed numeric guard"),
+    Expr.ArrayExpr(v) => Error("unsupported typed numeric guard"), Expr.CallExpr(n,a,t) => Error("unsupported typed numeric guard"),
+    Expr.DotCallExpr(v,n,a,t) => Error("unsupported typed numeric guard"), Expr.OwnedCallExpr(v,n,a,t) => Error("unsupported typed numeric guard"),
+    Expr.FieldExpr(v,n) => Error("unsupported typed numeric guard"), Expr.IndexExpr(v,i) => Error("unsupported typed numeric guard"),
+    Expr.IfExpr(c,y,n,h) => Error("unsupported typed numeric guard"), Expr.BlockExpr(b) => Error("unsupported typed numeric guard"),
+    Expr.MatchExpr(v,a) => Error("unsupported typed numeric guard")
+  }
+}
+
+pure append_guard_rule(code: GuardCode, leaf: Bytes): Result[GuardCode, Str] {
+  count = code.count + (if code.count == 0 { 1 } else { 2 })
+  if count > 64 { return Error("typed guard node limit") }
+  if code.count == 0 { Ok(GuardCode(leaf, 1, 0)) }
+  else { Ok(GuardCode(code.bytes.join(leaf).join(guard_node(6,code.root,code.count,"")),count,code.count + 1)) }
+}
+
+pure encode_value_guard(context: Context, base: SignatureType, base_text: Str,
+  expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
+  if base == SignatureType(SignatureCore("Nat"), []) || base == SignatureType(SignatureCore("Int"), []) ||
+      base == SignatureType(SignatureCore("Dec"), []) {
+    return encode_guard(expression,binding,0,0)
+  }
+  mut output = GuardCode(buffers.empty(),0,0)
+  if domain_base(base_text) {
+    if base != SignatureType(SignatureCore("Str"), []) && base.identity != SignatureCore("Array") &&
+        base.identity != SignatureCore("Map") && base.identity != SignatureCore("Set") { return Error("unsupported typed guard base") }
+    for rule in domain_rules(expression,binding,base_text,site) {
+      mut literal: Str = ""
+      tag = match rule.requirement {
+        DomainRequirement.Minimum(n) => { literal = "${n}"; 9 },
+        DomainRequirement.Maximum(n) => { literal = "${n}"; 10 },
+        DomainRequirement.NonBlank() => 11,
+        DomainRequirement.ControlFree() => 12
+      }
+      if literal.len() > 256 { return Error("typed guard constant limit") }
+      next <- append_guard_rule(output,guard_node(tag,0,0,literal))
+      output = next
+    }
+  } else {
+    owner <- match base.identity {
+      SignatureNominal(identity) => Ok(identity),
+      SignatureCore(n) => Error("unsupported typed guard base"), SignatureParameter(o,i) => Error("unsupported typed guard base"),
+      SignatureCallable(e) => Error("unsupported typed guard base"), SignatureHole(o,p,i) => Error("unsupported typed guard base")
+    }
+    index <- declaration_index(context,owner)
+    record = context.declarations[index]
+    if record.binding.kind != ModuleRecord() || base.arguments.len() != record.parameters.len() { return Error("unsupported typed guard base") }
+    for rule in record_rules(expression,binding,site) {
+      mut left: Option[Nat] = None()
+      mut right: Option[Nat] = None()
+      for field in 0..record.slots.len() {
+        if record.slots[field].name == rule.order.left { left = Some(field) }
+        if record.slots[field].name == rule.order.right { right = Some(field) }
+      }
+      a <- match left { Some(i) => Ok(i), None() => Error("typed guard field identity") }
+      b <- match right { Some(i) => Ok(i), None() => Error("typed guard field identity") }
+      first <- substitute_signature_type(record.slots[a].type,owner,base.arguments)
+      second <- substitute_signature_type(record.slots[b].type,owner,base.arguments)
+      first_base = guarded_base(context,first).value_or(first)
+      second_base = guarded_base(context,second).value_or(second)
+      if first_base != second_base || (first_base != SignatureType(SignatureCore("Nat"),[]) &&
+          first_base != SignatureType(SignatureCore("Int"),[]) && first_base != SignatureType(SignatureCore("Dec"),[]) &&
+          first_base != SignatureType(SignatureCore("Rat"),[])) { return Error("typed guard fields require matching numeric types") }
+      next <- append_guard_rule(output,guard_node(if rule.order.op == "<" { 13 } else { 14 },a,b,""))
+      output = next
+    }
+  }
+  if output.count == 0 { Error("unsupported typed value guard") } else { Ok(output) }
+}
+
+pure choice_for(context: Context, identity: DeclarationIdentity): Result[Choice, Str] {
+  for choice in context.choices {
+    if choice.owner.module == identity.module && choice.name == identity.name { return Ok(choice) }
+  }
+  Error("unsupported typed variant identity")
+}
+// These two intrinsic enum declarations are pinned against stdlib/core.panack
+// by the typed core acceptance test. No source methods or imports are supplied.
+pure core_enum_source(): Str {
+  "enum Option[T] { None, Some(T) }\nenum Result[T,E] { Ok(T), Error(E) }"
+}
+pure core_choice_name(name: Str): Bool {
+  name == "None" || name == "Some" || name == "Ok" || name == "Error"
+}
+pure choice_type(choice: Choice): SignatureTypeIdentity {
+  if choice.owner.module == builtin_owner_module() && (choice.owner.name == "Option" || choice.owner.name == "Result") { SignatureCore(choice.owner.name) }
+  else { SignatureNominal(choice.owner) }
+}
+
+pure typed_index_text(index: Nat): Str { "${index}" }
+pure typed_function_name(binding: ModuleDeclarationBinding, names: Map[DeclarationIdentity,Str]): Str {
+  names.get(binding.identity)
+}
+
+pure core_names(): [Str] {
+  ["Nat", "Int", "Dec", "Rat", "Bool", "Str", "Bytes", "Path", "Unit", "Duration", "Instant", "Range", "Void"]
+}
+pure typed_native_result_name(name: Str): Bool {
+  name == "path_to_text" || name == "path_append" || name == "path_filename" || name == "duration_from_seconds" ||
+    name == "path_from_text" || name == "path_from_native"
+}
+pure typed_native_names(): [Str] {
+  ["map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+    "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
+    "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
+    "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
+    "quotient", "nat", "dec", "duration_ticks",
+    "instant_add", "instant_difference", "instant_before",
+    "sha256_hash", "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix",
+    "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+    "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
+}
+pure typed_worker_name(name: Str): Bool {
+  name == "worker_send_async" || name == "worker_receive_async" ||
+    name == "worker_send_value_async" || name == "worker_receive_value_async"
+}
+pure typed_tcp_name(name: Str): Bool {
+  name == "tcp_exchange" || name == "tcp_serve" || name == "tcp_serve_stream" ||
+    name == "tcp_server_read_chunk" || name == "tcp_service"
+}
+pure typed_host_stems(): [Str] {
+  ["fs_read_chunk", "fs_atomic_write", "fs_read_link", "fs_root_identity", "fs_read_beneath",
+    "fs_directories_overlap", "fs_metadata", "fs_read", "fs_write", "fs_list", "fs_remove_file",
+    "fs_remove_directory", "fs_create_directory", "fs_temp_directory", "fs_temp_file",
+    "console_input", "console_output", "process_run", "process_run_isolated",
+    "sha256_create", "sha256_update", "sha256_finish", "sha256_close",
+    "gzip_decoder_create", "gzip_decoder_decode", "gzip_decoder_close",
+    "stage_create", "stage_path", "stage_directory", "stage_write", "stage_symlink", "stage_publish", "stage_discard"]
+}
+pure typed_invocation_async(name: Str): Bool {
+  name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
+    name == "host_arguments_async" || name == "host_stdout_async" || name == "host_stderr_async"
+}
+pure typed_invocation_name(name: Str): Bool {
+  typed_invocation_async(name) || name == "host_sleep" || name == "instant_now" ||
+    name == "environment_get" || name == "environment_has" || name == "command_args"
+}
+pure typed_host_async(name: Str): Bool {
+  if typed_invocation_async(name) { return true }
+  for stem in typed_host_stems() { if name == stem + "_async" { return true } }
+  false
+}
+pure typed_compiler_host(name: Str): Bool {
+  name == "path_resolve" || name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
+    name == "file_exists" || name == "print" || name == "eprint" || name == "process_exit" ||
+    name == "run_bytecode" || name == "run_bytecode_args"
+}
+pure typed_host_name(name: Str): Bool {
+  if typed_compiler_host(name) { return true }
+  if typed_invocation_name(name) { return true }
+  for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
+  false
+}
+pure typed_http_async(name: Str): Bool {
+  name == "http_listen_ordinary" || name == "http_listen_contextual" ||
+    name == "http_close" || name == "http_destroy" || name == "http_connection_invoke" ||
+    name == "http_connection_continue" || name == "http_transport_exchange" ||
+    name == "http_stream_open_async" || name == "http_stream_read_async" || name == "http_stream_close_async"
+}
+pure typed_http_name(name: Str): Bool {
+  typed_http_async(name) || name == "http_stream_open" || name == "http_stream_read" || name == "http_stream_close" ||
+    name == "http_stream_open_typed" || name == "http_stream_read_typed" || name == "http_stream_close_typed" || name == "http_state_create" || name == "http_state_context" ||
+    name == "http_state_setup_error" || name == "http_state_fail_setup" || name == "http_state_register" ||
+    name == "http_writer_get_status" || name == "http_writer_get_headers" || name == "http_writer_reject" ||
+    name == "http_writer_status" || name == "http_writer_headers" || name == "http_writer_commit" ||
+    name == "http_connection_writer" || name == "http_connection_routes" || name == "http_connection_fallback" ||
+    name == "http_connection_admit" || name == "http_body" || name == "http_body_size" || name == "http_body_append"
+}
+pure typed_host_type(name: Str): Bool {
+  name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "HttpStream" ||
+    name == "Sha256Context" || name == "GzipDecoder" || name == "DirectoryStage"
+}
+pure typed_state_async(name: Str): Bool {
+  name == "state_create_async" || name == "state_read_async" || name == "state_update_async"
+}
+pure typed_state_name(name: Str): Bool {
+  name == "state_create" || name == "state_read" || name == "state_update" || typed_state_async(name)
+}
+pure typed_native_name(name: Str): Bool {
+  if typed_worker_name(name) { return true }
+  if typed_state_name(name) { return true }
+  if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) { return true }
+  if typed_native_result_name(name) { return true }
+  for allowed in typed_native_names() { if name == allowed { return true } }
+  false
+}
+pure typed_scalar_helper(name: Str): Bool {
+  name == "path_join" || name == "path_suffix" || name == "path_parent" ||
+    name == "path_is_absolute" || name == "path_with_suffix" ||
+    name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+    name == "path_native_bytes" || name == "path_display" ||
+    name == "path_absolute" || name == "path_directory" ||
+    name == "bytes" || name == "$unit" || name == "path_current"
+}
+pure collection_native_name(name: Str): Bool {
+  name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
+    name == "map_has" || name == "set_add" || name == "set_has"
+}
+pure declaration_index(context: Context, identity: DeclarationIdentity): Result[Nat, Str] {
+  for index in 0..context.declarations.len() {
+    if context.declarations[index].binding.identity == identity { return Ok(index) }
+  }
+  Error("unsupported typed declaration identity")
+}
+// Guard bases are retained handle edges too. Declaration fields remain lazy:
+// following them here would incorrectly reject ordinary recursive records.
+pure typed_type_depth(context: Context, type: SignatureType, depths: Map[SignatureType,Nat],
+  active: [SignatureType], work: Nat): Result[TypeDepth,Str] {
+  if work >= 65536 { return Error("typed type depth work limit") }
+  next_work = work + 1
+  if depths.has(type) { return Ok(TypeDepth(depths,depths.get(type),next_work)) }
+  if active.len() >= 32 { return Error("typed type depth limit") }
+  for ancestor in active { if ancestor == type { return Error("typed type depth limit") } }
+  mut children = type.arguments
+  match guarded_base(context,type) {
+    Some(base) => { children = children.append(base) }, None() => {}
+  }
+  if type.identity == SignatureCore("WorkerEndpoint") && type.arguments.len() == 0 {
+    children = children.append(SignatureType(SignatureCore("Bytes"),[]))
+  }
+  mut result = TypeDepth(depths,1,next_work)
+  for child in children {
+    checked <- typed_type_depth(context,child,result.depths,active.append(type),result.work)
+    if checked.height >= 32 { return Error("typed type depth limit") }
+    height = if result.height > checked.height { result.height } else { checked.height + 1 }
+    result = TypeDepth(checked.depths,height,checked.work)
+  }
+  if result.depths.len() >= 4096 { return Error("typed type table limit") }
+  Ok(TypeDepth(result.depths.put(type,result.height),result.height,result.work))
+}
+pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth: Nat): Result[TypeEntry, Str] {
+  if depth >= 32 { return Error("typed type depth limit") }
+  mut current = table
+  if depth == 0 {
+    checked <- typed_type_depth(context,type,table.depths,[],0)
+    current = TypeTable(table.types,table.bytes,table.arguments,table.argument_count,checked.depths,table.origins)
+  }
+  mut kind: Nat = 0
+  mut target: Nat = 0
+  mut binder: Nat = 4294967295
+  match type.identity {
+    SignatureCore(name) => {
+      mut found: Bool = false
+      for index in 0..core_names().len() {
+        if core_names()[index] == name { target = index; found = true }
+      }
+      if name == "Option" || name == "Result" {
+        selected <- declaration_index(context, DeclarationIdentity(builtin_owner_module(), name))
+        if type.arguments.len() != context.declarations[selected].parameters.len() { return Error("typed core enum arity") }
+        kind = 1; target = selected
+      } else if name == "WorkerEndpoint" {
+        if type.arguments.len() > 1 { return Error("typed endpoint arity") }
+        kind = 4
+      } else if name == "State" {
+        if type.arguments.len() != 1 { return Error("typed State arity") }
+        kind = 6
+      } else if typed_host_type(name) {
+        kind = 8
+        target = if name == "HttpServerState" { 0 } else if name == "HttpConnectionState" { 1 } else if name == "HttpResponseState" { 2 } else if name == "HttpStream" { 3 } else if name == "Sha256Context" { 4 } else if name == "GzipDecoder" { 5 } else { 6 }
+        if type.arguments.len() != (if target >= 2 { 0 } else { 2 }) { return Error("typed host arity") }
+      } else if name == "Array" || name == "Map" || name == "Set" {
+        kind = 3
+        target = if name == "Array" { 0 } else if name == "Map" { 1 } else { 2 }
+        if type.arguments.len() != (if name == "Map" { 2 } else { 1 }) { return Error("typed collection arity") }
+      } else if !found || type.arguments.len() != 0 { return Error("unsupported typed core type") }
+    },
+    SignatureNominal(identity) => {
+      selected <- declaration_index(context, identity)
+      if selected >= context.records || type.arguments.len() != context.declarations[selected].parameters.len() {
+        return Error("unsupported typed nominal type")
+      }
+      kind = if context.declarations[selected].binding.kind == ModuleGuardedType() { 7 } else { 1 }
+      target = selected
+    },
+    SignatureParameter(owner, index) => {
+      selected <- declaration_index(context, owner)
+      if index >= context.declarations[selected].parameters.len() || type.arguments.len() != 0 {
+        return Error("unsupported typed parameter")
+      }
+      kind = 2; target = index; binder = selected
+    },
+    SignatureCallable(effect) => {
+      if type.arguments.len() == 0 || type.arguments.len() > 65 { return Error("typed callable arity") }
+      kind = 5
+      target = if effect == SignaturePure() { 1 } else if effect == SignatureAsync() { 2 } else { 0 }
+    },
+    SignatureHole(owner, path, index) => { return Error("unresolved typed type") }
+  }
+  mut arguments = buffers.empty()
+  children = if kind == 4 && type.arguments.len() == 0 {
+    [SignatureType(SignatureCore("Bytes"), [])]
+  } else { type.arguments }
+  for argument in children {
+    child <- intern_type(context, current, argument, depth + 1)
+    current = child.table; arguments = arguments.join(encode_u32(child.index))
+  }
+  for index in 0..current.types.len() {
+    if current.types[index] == type { return Ok(TypeEntry(current, index)) }
+  }
+  if current.types.len() >= 4096 || current.argument_count + children.len() > 16384 {
+    return Error("typed type table limit")
+  }
+  encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
+    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 8 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
+  Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
+    current.arguments.join(arguments), current.argument_count + children.len(), current.depths, current.origins), current.types.len()))
+}
+pure local_name(local: BodyLocalIdentity, owner: DeclarationIdentity): Result[Str, Str] {
+  if local.name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }
+  mut name = "$local"
+  if local.owner != owner { name += "$capture$" + local.owner.name }
+  for index in local.path { name += ".${index}" }
+  if name.encode_utf8().length() > 1024 { return Error("typed local identity limit") }
+  Ok(name)
+}
+pure body_type(body: BoundBody): Result[SignatureType, Str] {
+  match body.type { Some(type) => Ok(type), None() => Error("missing typed body type") }
+}
+pure guarded_base(context: Context, type: SignatureType): Option[SignatureType] {
+  for declaration in context.declarations {
+    if declaration.binding.kind == ModuleGuardedType() && type.identity == SignatureNominal(declaration.binding.identity) &&
+        type.arguments.len() == 0 && declaration.slots.len() == 1 { return Some(declaration.slots[0].type) }
+  }
+  None()
+}
+pure compatible(context: Context, actual: SignatureType, expected: SignatureType, depth: Nat): Bool {
+  if depth >= 32 { return false }
+  if actual == expected || (actual == SignatureType(SignatureCore("Nat"), []) &&
+    expected == SignatureType(SignatureCore("Int"), [])) { return true }
+  source_base = guarded_base(context, actual)
+  target_base = guarded_base(context, expected)
+  if source_base != None() || target_base != None() {
+    return compatible(context, source_base.value_or(actual), target_base.value_or(expected), depth + 1)
+  }
+  match actual.identity {
+    SignatureNominal(identity) => {
+      if expected.identity != actual.identity || actual.arguments.len() != expected.arguments.len() { return false }
+      for index in 0..actual.arguments.len() {
+        if !compatible(context, actual.arguments[index], expected.arguments[index], depth + 1) { return false }
+      }
+      true
+    },
+    SignatureCore(name) => {
+      if (name != "Array" && name != "Map" && name != "Set" && name != "Option" && name != "Result") || expected.identity != actual.identity ||
+        actual.arguments.len() != expected.arguments.len() { return false }
+      for index in 0..actual.arguments.len() {
+        if !compatible(context, actual.arguments[index], expected.arguments[index], depth + 1) { return false }
+      }
+      true
+    },
+    SignatureParameter(owner, index) => false,
+    SignatureCallable(effect) => effect == SignaturePure() && expected.identity == SignatureCallable(SignatureOrdinary()) &&
+      actual.arguments == expected.arguments,
+    SignatureHole(owner, path, index) => false
+  }
+}
+// Typed cells alias mutable storage, so changing a payload type is unsafe even
+// when the cell is hidden in a nominal field. Keep this gate local to v10.
+record StateConversionVisit { identity: DeclarationIdentity, changed: [Bool] }
+pure state_conversion(context: Context, actual: SignatureType, expected: SignatureType,
+  visited: [StateConversionVisit], depth: Nat): Bool {
+  if actual == expected { return true }
+  if depth >= 64 { return false }
+  source_base = guarded_base(context, actual)
+  target_base = guarded_base(context, expected)
+  if source_base != None() || target_base != None() {
+    return state_conversion(context, source_base.value_or(actual), target_base.value_or(expected), visited, depth + 1)
+  }
+  if actual.identity == SignatureCore("State") || expected.identity == SignatureCore("State") { return false }
+  if actual.identity == SignatureCore("WorkerEndpoint") || expected.identity == SignatureCore("WorkerEndpoint") { return false }
+  match actual.identity {
+    SignatureCallable(effect) => {
+      return actual.arguments == expected.arguments && (actual.identity == expected.identity ||
+        (effect == SignaturePure() && expected.identity == SignatureCallable(SignatureOrdinary())))
+    },
+    SignatureCore(n) => { if typed_host_type(n) { return false } }, SignatureNominal(i) => {}, SignatureParameter(o,i) => {}, SignatureHole(o,p,i) => {}
+  }
+  if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return true }
+  for index in 0..actual.arguments.len() {
+    if !state_conversion(context, actual.arguments[index], expected.arguments[index], visited, depth + 1) { return false }
+  }
+  match actual.identity {
+    SignatureNominal(identity) => {
+      mut changed: [Bool] = []
+      for index in 0..actual.arguments.len() { changed = changed.append(actual.arguments[index] != expected.arguments[index]) }
+      current = StateConversionVisit(identity, changed)
+      for previous in visited { if previous == current { return true } }
+      selected = match declaration_index(context, identity) { Ok(index) => index, Error(problem) => { return false } }
+      for slot in context.declarations[selected].slots {
+        from = match substitute_signature_type(slot.type, identity, actual.arguments) { Ok(type) => type, Error(problem) => { return false } }
+        to = match substitute_signature_type(slot.type, identity, expected.arguments) { Ok(type) => type, Error(problem) => { return false } }
+        if !state_conversion(context, from, to, visited.append(current), depth + 1) { return false }
+      }
+    },
+    SignatureCore(name) => {}, SignatureParameter(owner, index) => {},
+    SignatureCallable(effect) => {}, SignatureHole(owner, path, index) => {}
+  }
+  true
+}
+pure convert(context: Context, part: Lowered, actual: SignatureType, expected: SignatureType): Result[Lowered, Str] {
+  if !state_conversion(context, actual, expected, [], 0) { return Error("typed State payload types are invariant") }
+  if !compatible(context, actual, expected, 0) { return Error("unsupported typed conversion") }
+  if actual == expected || (actual == SignatureType(SignatureCore("Nat"), []) &&
+      expected == SignatureType(SignatureCore("Int"), [])) { return Ok(part) }
+  source <- intern_type(context, part.table, actual, 0)
+  target <- intern_type(context, source.table, expected, 0)
+  append_code(part, instruction(target.table, buffers.empty().push(26)
+    .join(encode_u32(source.index)).join(encode_u32(target.index)), true, false))
+}
+pure append_code(left: Lowered, right: Lowered): Result[Lowered, Str] {
+  if left.count + right.count > 1000000 || left.bytes.length() + right.bytes.length() > 16777216 {
+    return Error("typed instruction limit")
+  }
+  mut breaks = left.breaks
+  for offset in right.breaks { breaks = breaks.append(left.bytes.length() + offset) }
+  Ok(Lowered(right.table, left.bytes.join(right.bytes), left.count + right.count, right.pushes, right.terminal, breaks))
+}
+pure instruction(table: TypeTable, bytes: Bytes, pushes: Bool, terminal: Bool): Lowered {
+  Lowered(table, bytes, 1, pushes, terminal, [])
+}
+pure instruction_sequence(table: TypeTable, items: [Instruction], pushes: Bool): Lowered {
+  mut bytes = buffers.empty()
+  for item in items { bytes = bytes.join(encode_instruction(item)) }
+  Lowered(table, bytes, items.len(), pushes, false, [])
+}
+pure close_loop(part: Lowered, target: Nat): Lowered {
+  if part.breaks.len() == 0 { return part }
+  mut output = buffers.empty()
+  mut start: Nat = 0
+  for offset in part.breaks {
+    output = output.join(buffers.slice(part.bytes, start, offset)).join(encode_u32(target))
+    start = offset + 4
+  }
+  Lowered(part.table, output.join(buffers.slice(part.bytes, start, part.bytes.length())),
+    part.count, part.pushes, part.terminal, [])
+}
+pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
+  lower_mode(context, function, table, body, depth, position, stack, false, false)
+}
+// Only RETURN needs a physical completion for no-value control flow. Statements
+// keep their existing stack shape; calls already supply their own Void sentinel.
+pure return_completion(part: Lowered, actual: SignatureType): Result[Lowered, Str] {
+  if !part.terminal && !part.pushes && actual == SignatureType(SignatureCore("Void"), []) {
+    return append_code(part, instruction(part.table, buffers.empty().push(0).push(5), true, false))
+  }
+  Ok(part)
+}
+// Keep callback execution inside ordinary VM frames. Operands are evaluated
+// once in source order, including the callback when the receiver is empty.
+pure lower_collection_callback(context: Context, function: BoundFunctionBody, table: TypeTable,
+  body: BoundBody, depth: Nat, position: Nat, stack: Nat, mapping: Bool): Result[Lowered, Str] {
+  callback_index = if mapping { 1 } else { 2 }
+  count = callback_index + 1
+  if body.children.len() != count || body.callback_contracts.len() != 1 {
+    return Error("missing typed collection callback contract")
+  }
+  evidence = body.callback_contracts[0]
+  callback <- body_type(body.children[callback_index])
+  receiver <- body_type(body.children[0])
+  result <- body_type(body)
+  if evidence.accepted != Some(true) || evidence.callback != Some(callback) ||
+      evidence.operation != (if mapping { "array_map" } else { "array_reduce" }) ||
+      callback.identity != SignatureCallable(SignaturePure()) || callback.arguments.len() != count ||
+      receiver.identity != SignatureCore("Array") || receiver.arguments.len() != 1 {
+    return Error("unchecked typed collection callback")
+  }
+  accumulator_type <- if mapping { Ok(result) } else { body_type(body.children[1]) }
+  if (mapping && result != SignatureType(SignatureCore("Array"), [callback.arguments[callback_index]])) ||
+      (!mapping && accumulator_type != result) { return Error("typed collection result mismatch") }
+  entry <- intern_type(context, table, result, 0)
+  mut output = Lowered(entry.table, buffers.empty(), 0, false, false, [])
+  collection = "$collection.${position}"
+  accumulator = "$accumulator.${position}"
+  callback_name = "$callback.${position}"
+  iterator = "$callback_iterator.${position}"
+  item = "$callback_item.${position}"
+  for index in 0..count {
+    part <- lower(context, function, output.table, body.children[index], depth + 1, position + output.count, stack)
+    if part.terminal { return append_code(output, part) }
+    if !part.pushes { return Error("unsupported typed collection operand") }
+    // Empty arrays do not invoke the callback, so validate every operand's
+    // checked contract before iteration rather than relying on call entry.
+    operand_type <- body_type(body.children[index])
+    operand <- intern_type(context, part.table, operand_type, 0)
+    checked <- append_code(part, instruction(operand.table, buffers.empty().push(26)
+      .join(encode_u32(operand.index)).join(encode_u32(operand.index)), true, false))
+    stored <- append_code(checked, instruction_sequence(checked.table,
+      [Instruction.StoreInstruction(if index == 0 { collection } else if index == callback_index { callback_name } else { accumulator })], false))
+    joined <- append_code(output, stored)
+    output = joined
+  }
+  if mapping {
+    initialized <- append_code(output, instruction_sequence(output.table,
+      [Instruction.MakeArrayInstruction(0), Instruction.StoreInstruction(accumulator)], false))
+    output = initialized
+  }
+  initialized <- append_code(output, instruction_sequence(output.table,
+    [Instruction.LoadInstruction(collection), Instruction.IterInitInstruction(iterator)], false))
+  head = position + initialized.count
+  mut body_code = instruction_sequence(initialized.table,
+    if mapping { [Instruction.LoadInstruction(accumulator), Instruction.LoadInstruction(callback_name)] }
+    else { [Instruction.LoadInstruction(callback_name), Instruction.LoadInstruction(accumulator)] }, true)
+  if !mapping {
+    converted <- convert(context, body_code, accumulator_type, callback.arguments[0])
+    body_code = converted
+  }
+  loaded <- append_code(body_code, instruction_sequence(body_code.table, [Instruction.LoadInstruction(item)], true))
+  converted <- convert(context, loaded, receiver.arguments[0], callback.arguments[if mapping { 0 } else { 1 }])
+  called <- append_code(converted, instruction_sequence(converted.table,
+    [Instruction.CallValueInstruction(if mapping { 1 } else { 2 })], true))
+  completed <- if mapping {
+    append_code(called, instruction_sequence(called.table, [Instruction.CallInstruction("append", 2)], true))
+  } else { convert(context, called, callback.arguments[2], accumulator_type) }
+  repeated <- append_code(completed, instruction_sequence(completed.table,
+    [Instruction.StoreInstruction(accumulator), Instruction.JumpInstruction(head)], false))
+  end = head + 1 + repeated.count
+  advanced <- append_code(initialized, instruction_sequence(initialized.table,
+    [Instruction.IterNextInstruction(iterator, item, end)], false))
+  joined <- append_code(advanced, repeated)
+  append_code(joined, instruction_sequence(joined.table, [Instruction.LoadInstruction(accumulator)], true))
+}
+// Preserve the lazy instruction layout while planning flat left-associated chains
+// iteratively. Mixed operators and right-nested expressions still use normal depth.
+pure lower_boolean_right(context: Context, function: BoundFunctionBody, left: Lowered,
+  right_body: BoundBody, conjunction: Bool, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
+  right_at = position + left.count + (if conjunction { 1 } else { 3 })
+  right <- lower(context, function, left.table, right_body, depth + 1, right_at, stack)
+  if !right.pushes && !right.terminal { return Error("unsupported typed Boolean operand") }
+  fallback = instruction(right.table, encode_instruction(ConstInstruction(BoolConstant(!conjunction))), true, false)
+  if conjunction {
+    fallback_at = right_at + right.count + (if right.terminal { 0 } else { 1 })
+    tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(fallback_at)), false, false))
+    evaluated <- append_code(tested, right)
+    skipped <- if right.terminal { Ok(evaluated) } else {
+      append_code(evaluated, instruction(right.table, buffers.empty().push(19).join(encode_u32(fallback_at + 1)), false, false))
+    }
+    return append_code(skipped, fallback)
+  }
+  tested <- append_code(left, instruction(left.table, buffers.empty().push(18).join(encode_u32(right_at)), false, false))
+  selected <- append_code(tested, fallback)
+  skipped <- append_code(selected, instruction(right.table, buffers.empty().push(19).join(encode_u32(right_at + right.count)), false, false))
+  joined <- append_code(skipped, right)
+  return Ok(Lowered(joined.table, joined.bytes, joined.count, true, false, joined.breaks))
+}
+
+pure lower_boolean_chain(context: Context, function: BoundFunctionBody, table: TypeTable,
+  body: BoundBody, operator: Str, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
+  mut head = body
+  mut rights: [BoundBody] = []
+  mut scanning = true
+  while scanning {
+    if head.node == BodyNode.BodyBinary(operator) {
+      if head.children.len() != 2 { return Error("typed binary shape") }
+      if rights.len() >= 4000000 { return Error("typed Boolean chain work limit") }
+      rights = rights.append(head.children[1])
+      head = head.children[0]
+    } else { scanning = false }
+  }
+  initial <- lower(context, function, table, head, depth + 1, position, stack)
+  mut current = initial
+  mut remaining = rights.len()
+  while remaining > 0 {
+    if current.terminal { return Ok(current) }
+    if !current.pushes { return Error("unsupported typed binary operand") }
+    remaining = remaining - 1
+    next <- lower_boolean_right(context, function, current, rights[remaining], operator == "&&", depth, position, stack)
+    current = next
+  }
+  Ok(current)
+}
+
+// The loop mode applies only to the immediate checked match under $pattern_loop.
+// Recursive expressions resume ordinary lowering; only the first arm owns a loop.
+// Await mode likewise applies only to the immediate checked call, not its operands.
+// Origins travel with the already sequential type-table state. Child ranges are
+// recorded before parents, so materialisation keeps the nearest source construct.
+// Unmapped emission retains None and does not visit instruction positions.
+pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody,
+  depth: Nat, position: Nat, stack: Nat, looping_match: Bool, awaiting: Bool): Result[Lowered, Str] {
+  if table.origins == None() {
+    return lower_body(context, function, table, body, depth, position, stack, looping_match, awaiting)
+  }
+  part <- lower_body(context, function, table, body, depth, position, stack, looping_match, awaiting)
+  match part.table.origins {
+    None() => Ok(part),
+    Some(origins) => {
+      if part.count == 0 { return Ok(part) }
+      if origins.len() >= 1000000 { return Error("typed source origin limit") }
+      current = part.table
+      updated = TypeTable(current.types, current.bytes, current.arguments, current.argument_count,
+        current.depths, Some(origins.append(TypedOriginRange(position, position + part.count, body.span))))
+      Ok(Lowered(updated, part.bytes, part.count, part.pushes, part.terminal, part.breaks))
+    }
+  }
+}
+pure typed_function_sources(name: Str, part: Lowered, body_count: Nat, span: SourceSpan): Result[FunctionSources, Str] {
+  mut locations: Map[Nat,InstructionSource] = map()
+  mut work: Nat = 0
+  match part.table.origins {
+    None() => {},
+    Some(origins) => { for origin in origins {
+      if origin.start > origin.end || origin.end > part.count { return Error("typed source origin outside function") }
+      for pc in origin.start..origin.end {
+        work += 1
+        if work > 4000000 { return Error("typed source origin work limit") }
+        if !locations.has(pc) {
+          locations = locations.put(pc, InstructionSource(pc, origin.span, true, "typed lowering"))
+        }
+      }
+    } }
+  }
+  mut entries: [InstructionSource] = []
+  for pc in 0..part.count {
+    if locations.has(pc) { entries = entries.append(locations.get(pc)) }
+    else if pc >= body_count {
+      entries = entries.append(InstructionSource(pc, span, true, "typed function epilogue"))
+    } else { return Error("missing typed source origin") }
+  }
+  Ok(FunctionSources(name, entries))
+}
+pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody,
+  depth: Nat, position: Nat, stack: Nat, looping_match: Bool, awaiting: Bool): Result[Lowered, Str] {
+  if depth >= 64 { return Error("typed body depth limit") }
+  empty = Lowered(table, buffers.empty(), 0, false, false, [])
+  match body.node {
+    BodyNode.BodyLiteral(value) => {
+      emitted = emit_expression(value, indexed_program([]), 0, 0, false)
+      if emitted.instructions.len() != 1 { return Error("unsupported typed literal") }
+      // A literal cannot lower to a call or manufacture nominal identity.
+      match emitted.instructions[0] {
+        ConstInstruction(constant) => {
+          if !typed_constant_valid(constant) { return Error("unsupported typed constant or limit") }
+          Ok(instruction(table, encode_instruction(emitted.instructions[0]), true, false))
+        },
+        Instruction.LoadInstruction(name) => Error("unsupported typed literal instruction"),
+        Instruction.StoreInstruction(name) => Error("unsupported typed literal instruction"),
+        Instruction.PopInstruction() => Error("unsupported typed literal instruction"),
+        Instruction.UnaryInstruction(operator) => Error("unsupported typed literal instruction"),
+        Instruction.BinaryInstruction(operator) => Error("unsupported typed literal instruction"),
+        Instruction.MakeRangeInstruction() => Error("unsupported typed literal instruction"),
+        Instruction.MakeArrayInstruction(count) => Error("unsupported typed literal instruction"),
+        Instruction.IndexGetInstruction() => Error("unsupported typed literal instruction"),
+        Instruction.InterpolateInstruction(parts) => Error("unsupported typed literal instruction"),
+        Instruction.IterInitInstruction(name) => Error("unsupported typed literal instruction"),
+        Instruction.IterNextInstruction(iterator, name, end) => Error("unsupported typed literal instruction"),
+        Instruction.MakeRecordInstruction(name, fields) => Error("unsupported typed literal instruction"),
+        Instruction.FieldGetInstruction(name) => Error("unsupported typed literal instruction"),
+        Instruction.MakeVariantInstruction(name, variant, count) => Error("unsupported typed literal instruction"),
+        Instruction.MatchVariantInstruction(name, target) => Error("unsupported typed literal instruction"),
+        Instruction.MatchFailInstruction() => Error("unsupported typed literal instruction"),
+        Instruction.CallInstruction(name, arity) => Error("unsupported typed literal instruction"),
+        Instruction.CallValueInstruction(arity) => Error("unsupported typed literal instruction"),
+        Instruction.AwaitCallInstruction(name, arity) => Error("unsupported typed literal instruction"),
+        Instruction.AwaitValueInstruction(arity) => Error("unsupported typed literal instruction"),
+        Instruction.JumpFalseInstruction(target) => Error("unsupported typed literal instruction"),
+        Instruction.JumpInstruction(target) => Error("unsupported typed literal instruction"),
+        Instruction.PendingEndJumpInstruction() => Error("unsupported typed literal instruction"),
+        Instruction.ReturnInstruction() => Error("unsupported typed literal instruction")
+      }
+    },
+    BodyNode.BodyLocalUse(local, facts) => {
+      name <- local_name(local, function.signature.binding.identity)
+      Ok(instruction(table, buffers.empty().push(1).join(encode_name(name)), true, false))
+    },
+    BodyNode.BodyBlock(tail, span, origins) => {
+      mut output = empty
+      mut index: Nat = 0
+      for child in body.children {
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack)
+        joined <- append_code(output, part)
+        output = joined
+        if part.terminal { return Ok(output) }
+        if part.pushes && (index + 1 < body.children.len() || !tail) {
+          popped <- append_code(output, instruction(output.table, buffers.empty().push(3), false, false))
+          output = popped
+        }
+        index += 1
+      }
+      count = body.children.len()
+      if tail && output.pushes && count > 0 {
+        actual <- body_type(body.children[count - 1])
+        expected <- body_type(body)
+        return convert(context, output, actual, expected)
+      }
+      Ok(output)
+    },
+    BodyNode.BodyBinding(local, annotated, mutable, inferred, evidence) => {
+      if body.children.len() != 1 { return Error("unsupported typed binding") }
+      expected <- match annotated { Some(type) => Ok(type), None() => Error("missing typed local contract") }
+      actual <- body_type(body.children[0])
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed initializer") }
+      converted <- convert(context, part, actual, expected)
+      name <- local_name(local, function.signature.binding.identity)
+      append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
+    },
+    BodyNode.BodyField(name) => {
+      if body.children.len() != 1 || name.encode_utf8().length() > 1024 { return Error("unsupported typed field") }
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed field target") }
+      actual <- body_type(body.children[0])
+      receiver <- convert(context,part,actual,guarded_base(context,actual).value_or(actual))
+      append_code(receiver, instruction(receiver.table, buffers.empty().push(13).join(encode_name(name)), true, false))
+    },
+    BodyNode.BodyCall(target, types, evidence) => {
+      indirect = match target {
+        BodyCore(name) => name == "$intrinsic_call",
+        BodyDeclaration(binding) => match binding.intrinsic {
+          Some(id) => owned_intrinsic_lowering(id) == "$intrinsic_call",
+          None() => false
+        }
+      }
+      if indirect {
+        if body.children.len() == 0 || body.children.len() > 65 || evidence.len() + 1 != body.children.len() || types.len() != 0 {
+          return Error("missing typed indirect call contracts")
+        }
+        callable <- body_type(body.children[0])
+        effect <- match callable.identity {
+          SignatureCallable(value) => Ok(value),
+          SignatureCore(n) => Error("typed indirect target is not callable"),
+          SignatureNominal(i) => Error("typed indirect target is not callable"),
+          SignatureParameter(o,i) => Error("typed indirect target is not callable"),
+          SignatureHole(o,p,i) => Error("typed indirect target is not callable")
+        }
+        if callable.arguments.len() != body.children.len() || awaiting != (effect == SignatureAsync()) {
+          return Error("typed indirect call effect or arity mismatch")
+        }
+        receiver <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+        mut output = receiver
+        if output.terminal { return Ok(output) }
+        if !output.pushes { return Error("unsupported typed indirect target") }
+        for index in 0..evidence.len() {
+          contract = evidence[index]
+          if contract.accepted != Some(true) || contract.expected != callable.arguments[index] {
+            return Error("unchecked typed indirect argument")
+          }
+          child = body.children[index + 1]
+          part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index + 1)
+          if part.terminal { return append_code(output, part) }
+          if !part.pushes { return Error("unsupported typed indirect argument") }
+          actual <- body_type(child)
+          converted <- convert(context, part, actual, contract.expected)
+          joined <- append_code(output, converted)
+          output = joined
+        }
+        return append_code(output, instruction(output.table, buffers.empty().push(if awaiting { 23 } else { 21 })
+          .push(evidence.len()), true, false))
+      }
+      intrinsic = match target {
+        BodyCore(name) => None(),
+        BodyDeclaration(binding) => match binding.intrinsic {
+          Some(id) => Some(binding),
+          None() => None()
+        }
+      }
+      match intrinsic {
+        Some(binding) => {
+          name = match binding.intrinsic { Some(id) => owned_intrinsic_lowering(id), None() => "" }
+          if name == "$intrinsic_map" || name == "$intrinsic_reduce" {
+            return lower_collection_callback(context, function, table, body, depth, position, stack, name == "$intrinsic_map")
+          }
+          if !typed_native_name(name) { return Error("unsupported typed owned operation") }
+          mut selected: Option[ModuleSignature] = None()
+          for signature in context.intrinsics {
+            if signature.binding.identity == binding.identity { selected = Some(signature) }
+          }
+          signature = match selected {
+            Some(value) => value,
+            None() => { return Error("missing typed owned signature") }
+          }
+          if body.children.len() == 0 || body.children.len() > 64 ||
+            signature.slots.len() != body.children.len() + 1 {
+            return Error("typed owned argument count")
+          }
+          // Concat joins both element types; other approved generic operations
+          // bind their parameters from the receiver. Canonical signature slots
+          // then drive conversion of every operand, including the receiver.
+          receiver <- body_type(body.children[0])
+          contract <- if binding.intrinsic == Some(ArrayConcat()) { body_type(body) } else { Ok(receiver) }
+          arguments = contract.arguments
+          if arguments.len() != signature.parameters.len() { return Error("typed owned parameter count") }
+          mut output = empty
+          for index in 0..body.children.len() {
+            expected <- substitute_signature_type(signature.slots[index].type, binding.identity, arguments)
+            child = body.children[index]
+            part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+            if part.terminal { return append_code(output, part) }
+            if !part.pushes { return Error("unsupported typed owned argument") }
+            actual <- body_type(child)
+            converted <- convert(context, part, actual, expected)
+            joined <- append_code(output, converted)
+            output = joined
+          }
+          return append_code(output, instruction(output.table, buffers.empty().push(17)
+            .join(encode_name(name)).push(body.children.len()), true, false))
+        },
+        None() => {}
+      }
+      match target {
+        BodyCore(name) => {
+          if name == "print" || name == "eprint" {
+            if awaiting || body.children.len() != 1 || types.len() != 0 { return Error("typed print call shape") }
+            child = body.children[0]
+            actual <- body_type(child)
+            mut checked = false
+            for check in body.type_checks {
+              if check.context == name + " argument" && check.span == child.span &&
+                  check.actual == Some(actual) && check.accepted == Some(true) { checked = true }
+            }
+            if !checked || actual == SignatureType(SignatureCore("Void"), []) { return Error("missing typed print value contract") }
+            part <- lower(context, function, table, child, depth + 1, position, stack)
+            if part.terminal { return Ok(part) }
+            if !part.pushes { return Error("unsupported typed print operand") }
+            argument <- intern_type(context, part.table, actual, 0)
+            result <- intern_type(context, argument.table, SignatureType(SignatureCore("Void"), []), 0)
+            return append_code(part, instruction(result.table, buffers.empty().push(36).join(encode_name(name))
+              .push(1).join(encode_u32(argument.index)).join(encode_u32(result.index)), true, false))
+          }
+          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+            if typed_host_name(name) && awaiting != typed_host_async(name) { return Error("typed filesystem native effect mismatch") }
+            if typed_http_name(name) && awaiting != typed_http_async(name) { return Error("typed HTTP native effect mismatch") }
+            if typed_tcp_name(name) && !awaiting { return Error("typed TCP native requires await") }
+            if typed_worker_name(name) && !awaiting { return Error("typed worker native requires await") }
+            if typed_state_name(name) && awaiting != typed_state_async(name) { return Error("typed State native effect mismatch") }
+            if evidence.len() != body.children.len() || body.children.len() > 64 {
+              return Error("missing typed native argument contracts")
+            }
+            mut output = empty
+            mut argument_schemas = buffers.empty()
+            for index in 0..body.children.len() {
+              contract = evidence[index]
+              if contract.accepted != Some(true) { return Error("unchecked typed native argument") }
+              child = body.children[index]
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+              if part.terminal { return append_code(output, part) }
+              if !part.pushes { return Error("unsupported typed native argument") }
+              actual <- body_type(child)
+              converted <- convert(context, part, actual, contract.expected)
+              joined <- append_code(output, converted)
+              output = joined
+              if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+                argument <- intern_type(context,output.table,contract.expected,0)
+                argument_schemas = argument_schemas.join(encode_u32(argument.index))
+                output = Lowered(argument.table,output.bytes,output.count,output.pushes,output.terminal,output.breaks)
+              }
+            }
+            checked_result <- body_type(body)
+            exiting = name == "process_exit"
+            result_type = if exiting { SignatureType(SignatureCore("Void"), []) } else { checked_result }
+            result <- intern_type(context, output.table, result_type, 0)
+            output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
+            if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+              return append_code(output,instruction(output.table,buffers.empty().push(if typed_host_name(name) { 36 } else if typed_http_name(name) { 35 } else { 34 })
+                .join(encode_name(name)).push(body.children.len()).join(argument_schemas).join(encode_u32(result.index)),!exiting,exiting))
+            }
+            if name == "state_create" || name == "state_create_async" {
+              return append_code(output, instruction(output.table, buffers.empty().push(33)
+                .join(encode_name(name)).join(encode_u32(result.index)), true, false))
+            }
+            if typed_state_name(name) {
+              return append_code(output, instruction(output.table, buffers.empty().push(if awaiting { 22 } else { 17 })
+                .join(encode_name(name)).push(body.children.len()), true, false))
+            }
+            mut opcode = buffers.empty().push(if awaiting { 30 } else { 17 })
+              .join(encode_name(name)).push(body.children.len())
+            if awaiting { opcode = opcode.join(encode_u32(result.index)) }
+            return append_code(output, instruction(output.table, opcode, true, false))
+          }
+          if core_choice_name(name) {
+            choice <- choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
+            result <- body_type(body)
+            if result.identity != choice_type(choice) || body.children.len() != choice.count { return Error("typed core constructor mismatch") }
+            mut output = empty
+            for child in body.children {
+              actual <- body_type(child)
+              expected = result.arguments[if name == "Error" { 1 } else { 0 }]
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack)
+              if part.terminal { return append_code(output, part) }
+              if !part.pushes { return Error("unsupported typed core payload") }
+              converted <- convert(context, part, actual, expected)
+              joined <- append_code(output, converted)
+              output = joined
+            }
+            entry <- intern_type(context, output.table, result, 0)
+            return append_code(output, instruction(entry.table, buffers.empty().push(27).join(encode_u32(entry.index))
+              .push(choice.index).join(encode_u16(choice.count)), true, false))
+          }
+          empty_collection = name == "map" || name == "set"
+          is_map = name == "map_put" || name == "map_get" || name == "map_has"
+          if !collection_native_name(name) {
+            return Error("unsupported typed native call: " + name)
+          }
+          arity = if empty_collection { 0 } else if name == "map_put" { 3 } else { 2 }
+          if body.children.len() != arity { return Error("typed collection call arity") }
+          mut output = empty
+          if !empty_collection {
+            receiver <- body_type(body.children[0])
+            if receiver.identity != SignatureCore(if is_map { "Map" } else { "Set" }) ||
+              receiver.arguments.len() != (if is_map { 2 } else { 1 }) { return Error("typed collection receiver") }
+            for index in 0..body.children.len() {
+              child = body.children[index]
+              actual <- body_type(child)
+              expected = if index == 0 { receiver } else { receiver.arguments[index - 1] }
+              part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+              if part.terminal { return append_code(output, part) }
+              if !part.pushes { return Error("unsupported typed collection argument") }
+              converted <- convert(context, part, actual, expected)
+              joined <- append_code(output, converted)
+              output = joined
+            }
+          }
+          append_code(output, instruction(output.table, buffers.empty().push(17)
+            .join(encode_name(name)).push(arity), true, false))
+        },
+        BodyDeclaration(binding) => {
+          if binding.kind == ModuleGuardedType() {
+            if body.children.len() != 1 || types.len() != 0 { return Error("typed guard constructor arity") }
+            child = body.children[0]
+            part <- lower(context, function, table, child, depth + 1, position, stack)
+            if part.terminal { return Ok(part) }
+            if !part.pushes { return Error("unsupported typed guard argument") }
+            actual <- body_type(child)
+            expected <- body_type(body)
+            return convert(context, part, actual, expected)
+          }
+          variant = match binding.kind {
+            ModuleVariant(parent) => true,
+            ModuleRecord() => false, ModuleFunction() => false, ModuleEnum() => false, ModuleGuardedType() => false
+          }
+          choice <- if variant { choice_for(context, binding.identity) } else {
+            Ok(Choice(binding.identity, "", 0, 0, 0))
+          }
+          selected <- declaration_index(context, choice.owner)
+          signature = context.declarations[selected]
+          constructor = binding.kind == ModuleRecord() || variant
+          if !constructor && binding.kind != ModuleFunction() { return Error("unsupported typed call") }
+          if types.len() != signature.parameters.len() ||
+            (if variant { choice.count != body.children.len() } else {
+              signature.slots.len() != body.children.len() + (if constructor { 0 } else { 1 })
+            }) {
+            return Error("typed call signature mismatch")
+          }
+          mut output = empty
+          mut index: Nat = 0
+          for child in body.children {
+            expected <- substitute_signature_type(signature.slots[choice.start + index].type, choice.owner, types)
+            actual <- body_type(child)
+            part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+            if part.terminal { return append_code(output, part) }
+            if !part.pushes { return Error("unsupported typed argument") }
+            converted <- convert(context, part, actual, expected)
+            joined <- append_code(output, converted)
+            output = joined
+            index += 1
+          }
+          if constructor {
+            result <- body_type(body)
+            constructed = SignatureType(choice_type(choice), types)
+            entry <- intern_type(context, output.table, constructed, 0)
+            mut opcode = buffers.empty().push(if variant { 27 } else { 24 }).join(encode_u32(entry.index))
+            if variant { opcode = opcode.push(choice.index) }
+            built <- append_code(output, instruction(entry.table, opcode
+              .join(encode_u16(body.children.len())), true, false))
+            convert(context, built, constructed, result)
+          } else {
+            mut current = output.table
+            mut arguments = buffers.empty()
+            for type in types {
+              entry <- intern_type(context, current, type, 0)
+              current = entry.table; arguments = arguments.join(encode_u32(entry.index))
+            }
+            opcode = if awaiting { if types.len() == 0 { 22 } else { 29 } }
+              else if types.len() == 0 { 17 } else { 25 }
+            mut encoded = buffers.empty().push(opcode).join(encode_name(typed_function_name(binding, context.names))).push(body.children.len())
+            if types.len() > 0 { encoded = encoded.push(types.len()).join(arguments) }
+            terminal = body.type == Some(SignatureType(SignatureCore("$NoCompletion"), []))
+            append_code(output, instruction(current, encoded, !terminal, terminal))
+          }
+        }
+      }
+    },
+    BodyNode.BodyUnary(operator) => {
+      if operator == "$pattern_loop" {
+        if body.children.len() != 1 { return Error("typed pattern loop shape") }
+        return lower_mode(context, function, table, body.children[0], depth + 1, position, stack, true, false)
+      }
+      if operator == "$break" || operator == "$continue" {
+        scope <- match context.loop { Some(value) => Ok(value), None() => Error("typed loop exit outside loop") }
+        if stack < scope.stack { return Error("typed loop stack mismatch") }
+        mut output = empty
+        for discarded in scope.stack..stack {
+          next <- append_code(output, instruction(output.table, buffers.empty().push(3), false, false))
+          output = next
+        }
+        jumped <- append_code(output, instruction(output.table, buffers.empty().push(19)
+          .join(encode_u32(if operator == "$continue" { scope.head } else { 0 })), false, true))
+        return Ok(Lowered(jumped.table, jumped.bytes, jumped.count, false, true,
+          if operator == "$break" { [output.bytes.length() + 1] } else { [] }))
+      }
+      if operator == "await" {
+        if body.children.len() != 1 { return Error("unsupported typed await operand") }
+        call = body.children[0]
+        name <- match call.node {
+          BodyNode.BodyCall(target, types, evidence) => {
+            match target {
+              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || typed_http_async(native) || typed_host_async(native) || native == "$intrinsic_call" { Ok(native) }
+                else { Error("unsupported typed async native") },
+              BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
+                Ok(typed_function_name(binding, context.names))
+              } else { match binding.intrinsic {
+                Some(id) => if owned_intrinsic_lowering(id) == "$intrinsic_call" { Ok("$intrinsic_call") }
+                  else { Error("unsupported typed await target") },
+                None() => Error("unsupported typed await target")
+              } }
+            }
+          },
+          BodyNode.BodyLiteral(v) => Error("typed await requires a direct call"),
+          BodyNode.BodyInterpolation(p) => Error("typed await requires a direct call"),
+          BodyNode.BodyLocalUse(i,d) => Error("typed await requires a direct call"),
+          BodyNode.BodyFunction(b) => Error("typed await requires a direct call"),
+          BodyNode.BodyAnonymousFunction(a) => Error("typed await requires a direct call"),
+          BodyNode.BodyArray() => Error("typed await requires a direct call"),
+          BodyNode.BodyUnary(o) => Error("typed await requires a direct call"),
+          BodyNode.BodyBinary(o) => Error("typed await requires a direct call"),
+          BodyNode.BodyField(f) => Error("typed await requires a direct call"),
+          BodyNode.BodyIndex() => Error("typed await requires a direct call"),
+          BodyNode.BodyIf(v) => Error("typed await requires a direct call"),
+          BodyNode.BodyMatch(t,l,s) => Error("typed await requires a direct call"),
+          BodyNode.BodyBinding(i,t,m,n,e) => Error("typed await requires a direct call"),
+          BodyNode.BodyAssignment(i,e) => Error("typed await requires a direct call"),
+          BodyNode.BodyWhile() => Error("typed await requires a direct call"),
+          BodyNode.BodyFor(i) => Error("typed await requires a direct call"),
+          BodyNode.BodyEmpty() => Error("typed await requires a direct call"),
+          BodyNode.BodyBlock(v,s,o) => Error("typed await requires a direct call")
+        }
+        return lower_mode(context, function, table, call, depth + 1, position, stack, false, true)
+      }
+      if body.children.len() != 1 || (operator != "$return" && operator != "-" && operator != "!") {
+        return Error("unsupported typed unary instruction")
+      }
+      if operator != "$return" {
+        operand <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+        if operand.terminal { return Ok(operand) }
+        if !operand.pushes { return Error("unsupported typed unary operand") }
+        return append_code(operand, instruction(operand.table, encode_instruction(Instruction.UnaryInstruction(operator)), true, false))
+      }
+      actual <- body_type(body.children[0])
+      expected = function.signature.slots[function.parameters.len()].type;
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if part.terminal { return Ok(part) }
+      completion <- return_completion(part, actual)
+      if !completion.pushes { return Error("unsupported typed return") }
+      converted <- convert(context, completion, actual, expected)
+      append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
+    },
+    BodyNode.BodyInterpolation(parts) => {
+      if parts.len() == 0 || parts.len() > 65535 || parts.len() != body.children.len() + 1 {
+        return Error("typed interpolation shape or limit")
+      }
+      mut encoded_size: Nat = 3
+      for part in parts {
+        bytes = part.encode_utf8()
+        if bytes.length() > 1048576 { return Error("typed interpolation text limit") }
+        // INTERPOLATE's literal parts use the existing native C-string table.
+        for byte in bytes { if byte == 0 { return Error("unsupported typed interpolation NUL part") } }
+        encoded_size += 4 + bytes.length()
+        if encoded_size > 16777216 { return Error("typed interpolation instruction limit") }
+      }
+      mut output = empty
+      mut operands: Nat = 0
+      for child in body.children {
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed interpolation operand") }
+        joined <- append_code(output, part)
+        output = joined
+        operands += 1
+      }
+      append_code(output, instruction(output.table, encode_instruction(Instruction.InterpolateInstruction(parts)), true, false))
+    },
+    BodyNode.BodyFunction(value) => {
+      if value.kind != ModuleFunction() || value.intrinsic != None() { return Error("unsupported typed function target") }
+      selected <- declaration_index(context, value.identity)
+      if context.declarations[selected].parameters.len() != 0 { return Error("unsupported typed generic function reference") }
+      type <- body_type(body)
+      entry <- intern_type(context, table, type, 0)
+      Ok(instruction(entry.table, buffers.empty().push(31).join(encode_name(typed_function_name(value, context.names)))
+        .join(encode_u32(entry.index)), true, false))
+    },
+    BodyNode.BodyAnonymousFunction(value) => {
+      captures = body.children.len()
+      signature = value.signature
+      if captures > value.parameters.len() || value.parameters.len() > 64 || signature.parameters.len() > 64 ||
+          signature.parameters.len() != function.signature.parameters.len() || value.status != BodyIdentityChecked() {
+        return Error("unsupported typed closure contract")
+      }
+      mut output = empty
+      mut arguments: [SignatureType] = []
+      mut generic_bytes = buffers.empty()
+      for index in 0..signature.parameters.len() {
+        type = SignatureType(SignatureParameter(function.signature.binding.identity, index), [])
+        arguments = arguments.append(type)
+        entry <- intern_type(context, output.table, type, 0)
+        output = Lowered(entry.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
+        generic_bytes = generic_bytes.join(encode_u32(entry.index))
+      }
+      for index in 0..captures {
+        child = body.children[index]
+        expected <- substitute_signature_type(signature.slots[index].type, signature.binding.identity, arguments)
+        actual <- body_type(child)
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + index)
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed closure capture") }
+        converted <- convert(context, part, actual, expected)
+        joined <- append_code(output, converted)
+        output = joined
+      }
+      type <- body_type(body)
+      entry <- intern_type(context, output.table, type, 0)
+      append_code(output, instruction(entry.table, buffers.empty().push(32)
+        .join(encode_name(typed_function_name(signature.binding, context.names)))
+        .push(captures).push(arguments.len()).join(generic_bytes).join(encode_u32(entry.index)), true, false))
+    },
+    BodyNode.BodyArray() => {
+      if body.children.len() > 65535 { return Error("typed array literal limit") }
+      result <- body_type(body)
+      if result.identity != SignatureCore("Array") || result.arguments.len() != 1 { return Error("unsupported typed array") }
+      mut output = empty
+      mut operands: Nat = 0
+      for child in body.children {
+        actual <- body_type(child)
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed array item") }
+        converted <- convert(context, part, actual, result.arguments[0])
+        joined <- append_code(output, converted)
+        output = joined
+        operands += 1
+      }
+      append_code(output, instruction(output.table, encode_instruction(Instruction.MakeArrayInstruction(body.children.len())), true, false))
+    },
+    BodyNode.BodyBinary(operator) => {
+      if body.children.len() != 2 { return Error("typed binary shape") }
+      if operator != "+" && operator != "-" && operator != "*" && operator != "/" && operator != "%" &&
+        operator != "==" && operator != "!=" && operator != "<" && operator != "<=" && operator != ">" &&
+        operator != ">=" && operator != "&&" && operator != "||" && operator != ".." {
+        return Error("unsupported typed binary instruction")
+      }
+      if operator == "&&" || operator == "||" {
+        return lower_boolean_chain(context, function, table, body, operator, depth, position, stack)
+      }
+      left <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if left.terminal { return Ok(left) }
+      if !left.pushes { return Error("unsupported typed binary operand") }
+      right <- lower(context, function, left.table, body.children[1], depth + 1, position + left.count, stack + 1)
+      joined <- append_code(left, right)
+      if right.terminal { return Ok(joined) }
+      if !right.pushes { return Error("unsupported typed binary operand") }
+      opcode = if operator == ".." { Instruction.MakeRangeInstruction() } else { Instruction.BinaryInstruction(operator) }
+      append_code(joined, instruction(joined.table, encode_instruction(opcode), true, false))
+    },
+    BodyNode.BodyIndex() => {
+      if body.children.len() != 2 { return Error("unsupported typed index") }
+      mut output = empty
+      mut operands: Nat = 0
+      for child in body.children {
+        part <- lower(context, function, output.table, child, depth + 1, position + output.count, stack + operands)
+        if part.terminal { return append_code(output, part) }
+        if !part.pushes { return Error("unsupported typed index operand") }
+        actual <- body_type(child)
+        operand <- if operands == 0 { convert(context,part,actual,guarded_base(context,actual).value_or(actual)) } else { Ok(part) }
+        joined <- append_code(output, operand)
+        output = joined
+        operands += 1
+      }
+      append_code(output, instruction(output.table, buffers.empty().push(8), true, false))
+    },
+    BodyNode.BodyIf(other) => {
+      if body.children.len() != 3 { return Error("typed branch shape") }
+      condition <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if condition.terminal { return Ok(condition) }
+      if !condition.pushes { return Error("unsupported typed condition") }
+      result <- body_type(body)
+      value = other && result.identity != SignatureCore("Void")
+      yes <- lower(context, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
+      mut left = yes
+      if !yes.terminal {
+        if value {
+          if !yes.pushes { return Error("unsupported typed branch value") }
+          actual <- body_type(body.children[1])
+          converted <- convert(context, yes, actual, result)
+          left = converted
+        } else if yes.pushes {
+          popped <- append_code(yes, instruction(yes.table, buffers.empty().push(3), false, false))
+          left = popped
+        }
+      }
+      alternate = position + condition.count + 1 + left.count + (if other && !left.terminal { 1 } else { 0 })
+      no <- if other { lower(context, function, left.table, body.children[2], depth + 1, alternate, stack) }
+        else { Ok(Lowered(left.table, buffers.empty(), 0, false, false, [])) }
+      mut right = no
+      if !no.terminal {
+        if value {
+          if !no.pushes { return Error("unsupported typed branch value") }
+          actual <- body_type(body.children[2])
+          converted <- convert(context, no, actual, result)
+          right = converted
+        } else if no.pushes {
+          popped <- append_code(no, instruction(no.table, buffers.empty().push(3), false, false))
+          right = popped
+        }
+      }
+      tested <- append_code(condition, instruction(condition.table, buffers.empty().push(18).join(encode_u32(alternate)), false, false))
+      first <- append_code(tested, left)
+      skipped <- if other && !left.terminal {
+        append_code(first, instruction(first.table, buffers.empty().push(19).join(encode_u32(alternate + right.count)), false, false))
+      } else { Ok(first) }
+      joined <- append_code(skipped, right)
+      terminal = other && left.terminal && right.terminal
+      Ok(Lowered(joined.table, joined.bytes, joined.count, value && !terminal, terminal, joined.breaks))
+    },
+    BodyNode.BodyMatch(targets, locals, spans) => {
+      if body.children.len() != targets.len() + 1 || locals.len() != targets.len() { return Error("typed match shape") }
+      subject <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if subject.terminal { return Ok(subject) }
+      if !subject.pushes { return Error("unsupported typed match subject") }
+      type <- body_type(body.children[0])
+      result <- body_type(body)
+      value = !looping_match && result.identity != SignatureCore("Void")
+      entry <- intern_type(context, subject.table, type, 0)
+      temporary = "$match.${position}"
+      prefix <- append_code(subject, instruction(entry.table, buffers.empty().push(2).join(encode_name(temporary)), false, false))
+      mut current = prefix.table
+      mut count = prefix.count
+      mut arms: [Lowered] = []
+      mut variants: [Nat] = []
+      for index in 0..targets.len() {
+        choice <- match targets[index] {
+          BodyDeclaration(binding) => choice_for(context, binding.identity),
+          BodyCore(name) => if core_choice_name(name) {
+            choice_for(context, DeclarationIdentity(builtin_owner_module(), name))
+          } else { Error("unsupported typed core variant") }
+        }
+        if type.identity != choice_type(choice) || locals[index].len() != choice.count {
+          return Error("typed match variant mismatch")
+        }
+        mut stores = Lowered(current, buffers.empty(), 0, false, false, [])
+        mut remaining = locals[index].len()
+        while remaining > 0 {
+          remaining = remaining - 1
+          name <- local_name(locals[index][remaining], function.signature.binding.identity)
+          next <- append_code(stores, instruction(current, buffers.empty().push(2).join(encode_name(name)), false, false))
+          stores = next
+        }
+        child = body.children[index + 1]
+        nested = if looping_match && index == 0 {
+          Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(position, stack)))
+        } else { context }
+        part <- lower(nested, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
+        if value && !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
+        converted <- if part.terminal { Ok(part) } else if value {
+          actual <- body_type(child)
+          convert(context, part, actual, result)
+        } else if part.pushes {
+          append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
+        } else { Ok(part) }
+        arm <- append_code(stores, converted)
+        arms = arms.append(arm); variants = variants.append(choice.index)
+        current = arm.table; count += 2 + arm.count + (if arm.terminal { 0 } else { 1 })
+      }
+      // The successful pattern-loop arm repeats; other fall-through arms exit.
+      // Returning arms terminate directly without an unreachable end jump.
+      mut output = prefix.bytes
+      mut breaks = prefix.breaks
+      mut at = position + prefix.count
+      end = position + count + 1
+      mut terminal: Bool = true
+      for index in 0..arms.len() {
+        arm = if looping_match && index == 0 { close_loop(arms[index], end) } else { arms[index] }
+        next = at + 2 + arm.count + (if arm.terminal { 0 } else { 1 })
+        output = output.push(1).join(encode_name(temporary)).push(28).join(encode_u32(entry.index))
+          .push(variants[index]).join(encode_u32(next))
+        for offset in arm.breaks { breaks = breaks.append(output.length() + offset) }
+        output = output.join(arm.bytes)
+        if !arm.terminal {
+          output = output.push(19).join(encode_u32(if looping_match && index == 0 { position } else { end }))
+          terminal = false
+        }
+        at = next
+      }
+      if count + 1 > 1000000 || output.length() + 1 > 16777216 { return Error("typed match instruction limit") }
+      Ok(Lowered(current, output.push(16), count + 1, value && !terminal, !looping_match && terminal, breaks))
+    },
+    BodyNode.BodyAssignment(local, evidence) => {
+      if body.children.len() != 1 { return Error("typed assignment shape") }
+      contract <- match evidence { Some(value) => Ok(value), None() => Error("missing typed assignment evidence") }
+      if contract.accepted != Some(true) { return Error("unchecked typed assignment") }
+      expected <- match contract.expected { Some(type) => Ok(type), None() => Error("missing typed assignment contract") }
+      part <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if part.terminal { return Ok(part) }
+      if !part.pushes { return Error("unsupported typed assignment value") }
+      actual <- body_type(body.children[0])
+      converted <- convert(context, part, actual, expected)
+      name <- local_name(local, function.signature.binding.identity)
+      append_code(converted, instruction(converted.table, buffers.empty().push(2).join(encode_name(name)), false, false))
+    },
+    BodyNode.BodyWhile() => {
+      if body.children.len() != 2 { return Error("typed while shape") }
+      condition <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if condition.terminal { return Ok(condition) }
+      if !condition.pushes { return Error("unsupported typed while condition") }
+      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(position, stack)))
+      part <- lower(nested, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
+      mut body_code = part
+      if part.pushes {
+        popped <- append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
+        body_code = popped
+      }
+      if !body_code.terminal {
+        repeated <- append_code(body_code, instruction(body_code.table, buffers.empty().push(19).join(encode_u32(position)), false, false))
+        body_code = repeated
+      }
+      end = position + condition.count + 1 + body_code.count
+      tested <- append_code(condition, instruction(condition.table, buffers.empty().push(18).join(encode_u32(end)), false, false))
+      joined <- append_code(tested, close_loop(body_code, end))
+      Ok(Lowered(joined.table, joined.bytes, joined.count, false, false, joined.breaks))
+    },
+    BodyNode.BodyFor(local) => {
+      if body.children.len() != 2 { return Error("typed for shape") }
+      iterable <- lower(context, function, table, body.children[0], depth + 1, position, stack)
+      if iterable.terminal { return Ok(iterable) }
+      if !iterable.pushes { return Error("unsupported typed iterable") }
+      actual <- body_type(body.children[0])
+      receiver <- convert(context,iterable,actual,guarded_base(context,actual).value_or(actual))
+      iterator = "$iterator.${position}"
+      name <- local_name(local, function.signature.binding.identity)
+      initialized <- append_code(receiver, instruction(receiver.table,
+        encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
+      head = position + initialized.count
+      nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(head, stack)))
+      part <- lower(nested, function, initialized.table, body.children[1], depth + 1, head + 1, stack)
+      mut body_code = part
+      if part.pushes {
+        popped <- append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
+        body_code = popped
+      }
+      if !body_code.terminal {
+        repeated <- append_code(body_code, instruction(body_code.table, buffers.empty().push(19).join(encode_u32(head)), false, false))
+        body_code = repeated
+      }
+      end = head + 1 + body_code.count
+      advanced <- append_code(initialized, instruction(initialized.table,
+        encode_instruction(Instruction.IterNextInstruction(iterator, name, end)), false, false))
+      joined <- append_code(advanced, close_loop(body_code, end))
+      Ok(Lowered(joined.table, joined.bytes, joined.count, false, false, joined.breaks))
+    },
+    BodyNode.BodyEmpty() => if body.type == Some(SignatureType(SignatureCore("Void"), [])) { Ok(empty) }
+      else { Error("unsupported typed empty expression") }
+  }
+}
+
+// A declared result may replace the block's NoCompletion type. Retain the
+// checked terminal-call evidence when deciding whether the function needs a
+// structural (unreachable) RETURN for the bytecode verifier.
+pure has_terminal_call(body: BoundBody, depth: Nat): Bool {
+  if depth >= 64 { return false }
+  match body.node {
+    BodyNode.BodyCall(target, types, evidence) => {
+      if body.type == Some(SignatureType(SignatureCore("$NoCompletion"), [])) { return true }
+      match target { BodyCore(name) => { if name == "process_exit" { return true } }, BodyDeclaration(binding) => {} }
+    },
+    BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
+    BodyNode.BodyFunction(b) => {}, BodyNode.BodyAnonymousFunction(a) => {}, BodyNode.BodyArray() => {},
+    BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {}, BodyNode.BodyIndex() => {},
+    BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {}, BodyNode.BodyBinding(i,t,m,n,e) => {},
+    BodyNode.BodyAssignment(i,e) => {}, BodyNode.BodyWhile() => {}, BodyNode.BodyFor(i) => {},
+    BodyNode.BodyBlock(v,s,o) => {}, BodyNode.BodyEmpty() => {}
+  }
+  for child in body.children { if has_terminal_call(child, depth + 1) { return true } }
+  false
+}
+
+// Follow checked declaration identities, never textual method names. Restrict
+// traversal before emission so unused callback/host methods remain outside this
+// profile. All project functions remain roots, preserving standalone behaviour.
+record FunctionDependencies { calls: Set[DeclarationIdentity], work: Nat }
+
+// Dependency planning follows checked children without recursive traversal.
+// Discovery has its own aggregate 4,000,000-node budget; checked nodes and
+// emitted instructions are different units with independent limits.
+pure typed_called_functions(root: BoundBody, prior_work: Nat): Result[FunctionDependencies, Str] {
+  mut pending = [root]
+  mut cursor: Nat = 0
+  mut work = prior_work
+  mut scheduled = prior_work + 1
+  mut calls: Set[DeclarationIdentity] = set()
+  while cursor < pending.len() {
+    if work >= 4000000 { return Error("typed dependency work limit") }
+    body = pending[cursor]
+    cursor += 1
+    work += 1
+    match body.node {
+      BodyNode.BodyCall(target, types, evidence) => match target {
+        BodyCore(name) => {},
+        BodyDeclaration(binding) => {
+          if binding.kind == ModuleFunction() && binding.intrinsic == None() { calls = calls.add(binding.identity) }
+        }
+      },
+      BodyNode.BodyLiteral(v) => {}, BodyNode.BodyInterpolation(p) => {}, BodyNode.BodyLocalUse(i,d) => {},
+      BodyNode.BodyFunction(b) => {
+        if b.kind == ModuleFunction() && b.intrinsic == None() { calls = calls.add(b.identity) }
+      },
+      BodyNode.BodyAnonymousFunction(a) => { calls = calls.add(a.signature.binding.identity) }, BodyNode.BodyArray() => {},
+      BodyNode.BodyUnary(o) => {}, BodyNode.BodyBinary(o) => {}, BodyNode.BodyField(f) => {},
+      BodyNode.BodyIndex() => {}, BodyNode.BodyIf(v) => {}, BodyNode.BodyMatch(t,l,s) => {},
+      BodyNode.BodyBinding(i,t,m,n,e) => {}, BodyNode.BodyAssignment(i,e) => {},
+      BodyNode.BodyWhile() => {}, BodyNode.BodyFor(i) => {}, BodyNode.BodyEmpty() => {},
+      BodyNode.BodyBlock(v,s,o) => {}
+    }
+    if scheduled + body.children.len() > 4000000 {
+      return Error("typed dependency work limit")
+    }
+    scheduled += body.children.len()
+    for child in body.children { pending = pending.append(child) }
+  }
+  Ok(FunctionDependencies(calls, work))
+}
+
+pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
+  compile_checked_typed_source_with_core(source, core_enum_source())
+}
+
+// The caller supplies the toolchain core source explicitly; this pure writer
+// does not read files or resolve general imports.
+pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): Result[Bytes, Str] {
+  tokens <- lex(source) or errors { return Error("typed lexing failed") }
+  parsed <- parse_module_complete(tokens) or problem { return Error("typed parsing failed") }
+  if parsed.implementations.len() != 0 { return Error("unsupported typed implementation") }
+  for syntax in parsed.syntax {
+    if syntax.is_public || syntax.method != None() { return Error("unsupported typed module syntax") }
+  }
+  program = parsed.program
+  for declaration in program.declarations {
+    match declaration {
+      RecordDeclaration(name, parameters, fields) => {
+        if parameters.len() > 64 || fields.len() > 64 { return Error("typed record limit") }
+      },
+      FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {
+        // Native CALL names take precedence in the VM. Until executable names are
+        // separated, reject collisions rather than emit a different operation.
+        if typed_native_name(name) { return Error("typed function name collides with native operation: " + name) }
+        if inputs.len() > 64 || generics.len() > 64 { return Error("unsupported typed function") }
+        for input in inputs {
+          if input.name.encode_utf8().length() > 1024 { return Error("typed parameter name limit") }
+        }
+      },
+      EnumDeclaration(name, parameters, variants) => {
+        if parameters.len() > 64 || variants.len() > 64 { return Error("typed enum limit") }
+        for variant in variants { if variant.payload.len() > 64 { return Error("typed variant payload limit") } }
+      },
+      TypeDeclaration(name, base, guard_name, guard) => {},
+      ImportDeclaration(path) => { return Error("typed imports are not supported yet") }
+    }
+  }
+  identity = ModuleIdentity(StandaloneModulePackage(), "main")
+  bindings = collect_module_bindings(identity, parsed)
+  if module_binding_diagnostics(bindings).len() != 0 { return Error("typed binding checking failed") }
+  module = LoadedModule("main", parsed, program, bindings, loaded_module_declaration_index(parsed), CompleteModuleBodies(), false)
+  // Register the compiler-owned method declarations using the canonical registry.
+  // Core source is explicit; general module loading remains outside this writer.
+  core_tokens <- lex(core_source) or errors { return Error("typed core registry lexing failed") }
+  core_parsed <- parse_module_complete(core_tokens) or problem { return Error("typed core registry parsing failed") }
+  for declaration in core_parsed.program.declarations {
+    match declaration {
+      ImportDeclaration(path) => { return Error("typed core imports are not supported") },
+      RecordDeclaration(n,p,f) => {
+        if p.len() > 64 || f.len() > 64 { return Error("typed core record limit") }
+      },
+      EnumDeclaration(n,p,v) => {
+        if p.len() > 64 || v.len() > 64 { return Error("typed core enum limit") }
+        for variant in v { if variant.payload.len() > 64 { return Error("typed core variant limit") } }
+      },
+      FunctionDeclaration(n,i,r,p,a,b,g) => {}, TypeDeclaration(n,b,g,e) => {}
+    }
+  }
+  core_bindings = collect_module_bindings(builtin_owner_module(), core_parsed)
+  if module_binding_diagnostics(core_bindings).len() != 0 { return Error("typed core binding checking failed") }
+  core_module = LoadedModule("core.panack", core_parsed, core_parsed.program, core_bindings,
+    loaded_module_declaration_index(core_parsed), CompleteModuleBodies(), false)
+  modules = [module, core_module]
+  graph = ModuleBindingGraph([bindings, core_bindings], [])
+  compile_checked_typed_modules(graph, modules, identity)
+}
+
+// The existing loader supplies source modules and resolved import edges. This
+// writer checks all modules, then emits entry roots and their direct dependencies.
+pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[Bytes, Str] {
+  artifact <- compile_typed_modules_mode(graph, modules, entry_module, false)
+  Ok(artifact.bytes)
+}
+pub pure compile_checked_typed_modules_with_sources(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[TypedMappedArtifact, Str] {
+  compile_typed_modules_mode(graph, modules, entry_module, true)
+}
+pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity, mapping: Bool): Result[TypedMappedArtifact, Str] {
+  if modules.len() == 0 || modules.len() > 256 || graph.modules.len() != modules.len() {
+    return Error("typed module count")
+  }
+  if module_graph_diagnostics(graph).len() != 0 { return Error("typed module graph checking failed") }
+  mut seen: Set[ModuleIdentity] = set()
+  mut all_signatures: [ModuleSignature] = []
+  mut intrinsics: [ModuleSignature] = []
+  mut names: Map[DeclarationIdentity,Str] = map()
+  for module_index in 0..modules.len() {
+    source_module = modules[module_index]
+    owner = source_module.bindings.identity
+    if seen.has(owner) || graph.modules[module_index] != source_module.bindings ||
+       source_module.body_availability != CompleteModuleBodies() { return Error("typed module identity or body mismatch") }
+    seen = seen.add(owner)
+    for declaration in source_module.parsed.program.declarations {
+      match declaration {
+        RecordDeclaration(n,p,f) => { if p.len() > 64 || f.len() > 64 { return Error("typed record limit") } },
+        EnumDeclaration(n,p,v) => {
+          if p.len() > 64 || v.len() > 64 { return Error("typed enum limit") }
+          for variant in v { if variant.payload.len() > 64 { return Error("typed variant limit") } }
+        },
+        FunctionDeclaration(n,i,r,p,a,b,g) => {
+          if owner == entry_module && typed_native_name(n) { return Error("typed function name collides with native operation: " + n) }
+        },
+        TypeDeclaration(n,b,g,e) => {},
+        ImportDeclaration(path) => {}
+      }
+    }
+    signatures = check_module_signatures(graph, modules, source_module)
+    if signatures.diagnostics.len() != 0 { return Error("typed signature checking failed: " + signatures.diagnostics[0].message) }
+    all_signatures = all_signatures.concat(signatures.declarations)
+    if owner == builtin_owner_module() { intrinsics = signatures.declarations }
+    for signature in signatures.declarations {
+      if signature.binding.kind == ModuleFunction() {
+        name = signature.binding.identity.name
+        emitted_name = if owner == builtin_owner_module() { "$core_" + name }
+          else if owner == entry_module { name } else { "$module" + typed_index_text(module_index) + "_" + name }
+        names = names.put(signature.binding.identity, emitted_name)
+      }
+    }
+  }
+  if !seen.has(entry_module) { return Error("typed entry module missing") }
+  mut records: [ModuleSignature] = []
+  for signature in all_signatures {
+    if signature.binding.kind == ModuleRecord() || signature.binding.kind == ModuleEnum() ||
+        signature.binding.kind == ModuleGuardedType() { records = records.append(signature) }
+  }
+  // Reuse the complete signature snapshot through guards, bodies and effects.
+  indexed_signatures = body_signatures(all_signatures)
+  for source_module in modules {
+    guards = check_module_guards_indexed(graph,modules,indexed_signatures,source_module)
+    if guards.diagnostics.len() != 0 { return Error("typed guard checking failed: " + guards.diagnostics[0].message) }
+    if check_module_effects_indexed(graph,modules,indexed_signatures,guards.functions,false).diagnostics.len() != 0 {
+      return Error("typed guard effect checking failed")
+    }
+  }
+  mut effect_functions: [BoundFunctionBody] = []
+  mut checked_functions: [BoundFunctionBody] = []
+  mut selected: [BoundFunctionBody] = []
+  for source_module in modules {
+    checked = check_typed_module_bodies_indexed(graph, modules, indexed_signatures, source_module)
+    if checked.diagnostics.len() != 0 {
+      return Error((if source_module.bindings.identity == builtin_owner_module() { "typed core body checking failed: " } else { "typed body checking failed: " }) + checked.diagnostics[0].message)
+    }
+    effect_functions = effect_functions.concat(checked.functions)
+    checked_functions = checked_functions.concat(checked.functions)
+    for function in checked.functions {
+      for anonymous in body_anonymous_functions(function.body) {
+        checked_functions = checked_functions.append(anonymous)
+        names = names.put(anonymous.signature.binding.identity,
+          typed_function_name(function.signature.binding, names) + "$closure$" + anonymous.signature.binding.identity.name)
+      }
+    }
+    if source_module.bindings.identity == entry_module { selected = checked.functions }
+  }
+  effects = check_module_effects_indexed(graph, modules, indexed_signatures, effect_functions, false)
+  if effects.diagnostics.len() != 0 { return Error("typed effect checking failed: " + effects.diagnostics[0].message) }
+  mut reached: Set[DeclarationIdentity] = set()
+  for function in selected { reached = reached.add(function.signature.binding.identity) }
+  mut cursor: Nat = 0
+  mut dependency_work: Nat = 0
+  while cursor < selected.len() {
+    if selected.len() > 4096 { return Error("typed reached function limit: " + typed_index_text(selected.len()) + "/4096") }
+    dependencies <- typed_called_functions(selected[cursor].body, dependency_work) or problem {
+      return Error(problem + " in " + typed_function_name(selected[cursor].signature.binding, names) +
+        " (reached=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) + ")")
+    }
+    dependency_work = dependencies.work
+    for function in checked_functions {
+      called_identity = function.signature.binding.identity
+      if dependencies.calls.has(called_identity) && !reached.has(called_identity) {
+        selected = selected.append(function); reached = reached.add(called_identity)
+      }
+    }
+    cursor += 1
+  }
+  counts = " (functions=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) +
+    ", binders=" + typed_index_text(records.len() + selected.len()) + ")"
+  if records.len() > 256 { return Error("typed nominal declaration limit: " + typed_index_text(records.len()) + "/256" + counts) }
+  if records.len() + selected.len() > 2048 {
+    return Error("typed binder limit: " + typed_index_text(records.len() + selected.len()) + "/2048" + counts)
+  }
+  mut functions: [BoundFunctionBody] = []
+  for function in selected {
+    mut ordered: [BoundFunctionBody] = []
+    mut inserted: Bool = false
+    for existing in functions {
+      if !inserted && typed_function_name(function.signature.binding, names) < typed_function_name(existing.signature.binding, names) {
+        ordered = ordered.append(function); inserted = true
+      }
+      ordered = ordered.append(existing)
+    }
+    if !inserted { ordered = ordered.append(function) }
+    functions = ordered
+  }
+  mut declarations = records
+  for function in functions { declarations = declarations.append(function.signature) }
+  mut choices: [Choice] = []
+  for source_module in modules { for declaration in source_module.parsed.program.declarations {
+    match declaration {
+      EnumDeclaration(name, parameters, variants) => {
+        mut start: Nat = 0
+        mut index: Nat = 0
+        for variant in variants {
+          choices = choices.append(Choice(DeclarationIdentity(source_module.bindings.identity, name), variant.name, index, start, variant.payload.len()))
+          start += variant.payload.len(); index += 1
+        }
+      },
+      RecordDeclaration(name, parameters, fields) => {},
+      FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {},
+      TypeDeclaration(name, base, guard_name, guard) => {}, ImportDeclaration(path) => {}
+    }
+  } }
+  context = Context(declarations, records.len(), choices, intrinsics, names, None())
+  mut table = TypeTable([], buffers.empty(), buffers.empty(), 0, map(), if mapping { Some([]) } else { None() })
+  for name in core_names() {
+    entry <- intern_type(context, table, SignatureType(SignatureCore(name), []), 0)
+    table = entry.table
+  }
+  for record in records {
+    if record.parameters.len() == 0 {
+      entry <- intern_type(context, table, SignatureType(SignatureNominal(record.binding.identity), []), 0)
+      table = entry.table
+    }
+  }
+  mut record_bytes = buffers.empty()
+  mut field_bytes = buffers.empty()
+  mut fields: Nat = 0
+  mut text_bytes: Nat = 0
+  mut binders = buffers.empty()
+  mut enum_bytes = buffers.empty()
+  mut variant_bytes = buffers.empty()
+  mut payload_bytes = buffers.empty()
+  mut enum_count: Nat = 0
+  mut variant_count: Nat = 0
+  mut payload_count: Nat = 0
+  mut guard_bytes = buffers.empty()
+  mut guard_nodes = buffers.empty()
+  mut guard_count: Nat = 0
+  mut guard_node_count: Nat = 0
+  for declaration in declarations { binders = binders.join(encode_u32(declaration.parameters.len())) }
+  for index in 0..records.len() {
+    record = records[index]
+    name = record.binding.identity.name
+    if name.encode_utf8().length() > 1024 { return Error("typed record name limit") }
+    mut package_kind: Nat = 0
+    mut package_name: Str = ""
+    mut package_version: Str = ""
+    match record.binding.identity.module.package {
+      StandaloneModulePackage() => {},
+      ToolchainModulePackage() => { package_kind = 2 },
+      ManifestModulePackage(n,v) => { package_kind = 1; package_name = n; package_version = v }
+    }
+    module_path = record.binding.identity.module.path
+    for text in [package_name, package_version, module_path] {
+      if text.encode_utf8().length() > 1024 { return Error("typed module identity text limit") }
+    }
+    text_bytes += name.encode_utf8().length() + module_path.encode_utf8().length() +
+      package_name.encode_utf8().length() + package_version.encode_utf8().length() + 4
+    record_bytes = record_bytes.push(package_kind).join(encode_name(package_name)).join(encode_name(package_version))
+      .join(encode_name(module_path)).join(encode_name(name)).join(encode_u32(index))
+      .join(encode_u32(if record.binding.kind != ModuleRecord() { 0 } else { fields }))
+      .join(encode_u32(if record.binding.kind != ModuleRecord() { 0 } else { record.slots.len() }))
+    if record.binding.kind == ModuleGuardedType() {
+      if record.parameters.len() != 0 || record.slots.len() != 1 { return Error("unsupported typed guard base") }
+      mut predicate: Option[GuardCode] = None()
+      for source_module in modules {
+        if source_module.bindings.identity == record.binding.identity.module {
+          for declaration in source_module.parsed.program.declarations {
+            match declaration {
+              TypeDeclaration(n,b,g,e) => if n == name {
+                encoded <- encode_value_guard(context,record.slots[0].type,b,e,g,record.binding.span)
+                predicate = Some(encoded)
+              },
+              RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},
+              FunctionDeclaration(n,i,r,p,a,b,g) => {}, ImportDeclaration(p) => {}
+            }
+          }
+        }
+      }
+      encoded <- match predicate { Some(value) => Ok(value), None() => Error("missing typed guard declaration") }
+      if guard_node_count + encoded.count > 4096 { return Error("typed guard node table limit") }
+      base <- intern_type(context, table, record.slots[0].type, 0)
+      table = base.table
+      guard_bytes = guard_bytes.join(encode_u32(index)).join(encode_u32(base.index))
+        .join(encode_u32(guard_node_count)).join(encode_u32(encoded.count))
+      guard_nodes = guard_nodes.join(encoded.bytes)
+      guard_count += 1; guard_node_count += encoded.count
+    } else if record.binding.kind == ModuleEnum() {
+      mut local_count: Nat = 0
+      first_variant = variant_count
+      for choice in choices {
+        if choice.owner == record.binding.identity {
+          text_bytes += choice.name.encode_utf8().length() + 1
+          if choice.name.encode_utf8().length() > 1024 || text_bytes > 65536 || variant_count >= 4096 ||
+            payload_count + choice.count > 16384 { return Error("typed variant metadata limit") }
+          variant_bytes = variant_bytes.join(encode_name(choice.name)).join(encode_u32(payload_count)).join(encode_u32(choice.count))
+          for payload in 0..choice.count {
+            entry <- intern_type(context, table, record.slots[choice.start + payload].type, 0)
+            table = entry.table; payload_bytes = payload_bytes.join(encode_u32(entry.index))
+          }
+          payload_count += choice.count; local_count += 1; variant_count += 1
+        }
+      }
+      enum_bytes = enum_bytes.join(encode_u32(index)).join(encode_u32(first_variant)).join(encode_u32(local_count))
+      enum_count += 1
+    } else { for field in record.slots {
+      if field.name.encode_utf8().length() > 1024 { return Error("typed field name limit") }
+      text_bytes += field.name.encode_utf8().length() + 1
+      if text_bytes > 65536 || fields >= 4096 { return Error("typed field metadata limit") }
+      entry <- intern_type(context, table, field.type, 0)
+      table = entry.table
+      field_bytes = field_bytes.join(encode_name(field.name)).join(encode_u32(entry.index))
+      fields += 1
+    } }
+    if text_bytes > 65536 { return Error("typed metadata text limit") }
+  }
+  mut contracts = buffers.empty()
+  mut parameters = buffers.empty()
+  mut parameter_count: Nat = 0
+  mut instructions: Nat = 0
+  mut code = buffers.empty()
+  mut has_main: Bool = false
+  mut source_functions: [FunctionSources] = []
+  for index in 0..functions.len() {
+    function = functions[index]
+    signature = function.signature
+    name = typed_function_name(signature.binding, names)
+    if function.parameters.len() > 64 || signature.parameters.len() > 64 ||
+       function.status != BodyIdentityChecked() ||
+       signature.slots.len() != function.parameters.len() + 1 { return Error("unsupported typed checked function: " + name) }
+    if name.encode_utf8().length() > 1024 { return Error("typed function name limit") }
+    if name == "main" {
+      if function.parameters.len() != 0 || signature.parameters.len() != 0 { return Error("typed main must have no parameters") }
+      has_main = true
+    }
+    result_type = signature.slots[function.parameters.len()].type;
+    result <- intern_type(context, table, result_type, 0)
+    table = result.table
+    contracts = contracts.join(encode_u32(index)).join(encode_u32(records.len() + index))
+      .join(encode_u32(parameter_count)).join(encode_u32(function.parameters.len()))
+      .join(encode_u32(result.index)).push(if signature.effect == Some(SignatureAsync()) { 2 } else if signature.effect == Some(SignaturePure()) { 1 } else { 0 })
+    for parameter in 0..function.parameters.len() {
+      if parameter_count >= 16384 { return Error("typed parameter table limit") }
+      entry <- intern_type(context, table, signature.slots[parameter].type, 0)
+      table = entry.table; parameters = parameters.join(encode_u32(entry.index)); parameter_count += 1
+    }
+    body <- lower(context, function, table, function.body, 0, 0, 0) or problem {
+      return Error(if problem == "typed body depth limit" || problem.starts_with("unsupported typed native call: ") { problem + " in " + name + counts } else { problem })
+    }
+    if body.breaks.len() != 0 { return Error("unresolved typed loop exits") }
+    mut lowered = body
+    if !body.terminal {
+      actual <- body_type(function.body)
+      completion <- return_completion(body, actual)
+      if !completion.pushes { return Error("unsupported typed return") }
+      converted <- convert(context, completion, actual, result_type)
+      returned <- append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
+      lowered = returned
+    }
+    // The wire verifier requires a RETURN even for functions proven to exit.
+    // This v9-compatible structural epilogue is unreachable: exit publishes no value.
+    if body.terminal && has_terminal_call(function.body, 0) {
+      completion <- append_code(lowered, instruction(lowered.table, buffers.empty().push(0).push(5), true, false))
+      returned <- append_code(completion, instruction(completion.table, buffers.empty().push(20), false, true))
+      lowered = returned
+    }
+    if mapping {
+      sources <- typed_function_sources(name, lowered, body.count, function.body.span)
+      source_functions = source_functions.append(sources)
+    }
+    current = lowered.table
+    table = if mapping { TypeTable(current.types, current.bytes, current.arguments, current.argument_count,
+      current.depths, Some([])) } else { current }
+
+    instructions += lowered.count
+    if instructions > 4000000 { return Error("typed instruction limit") }
+    code = code.join(encode_name(name)).push(if signature.effect == Some(SignatureAsync()) { 2 } else if signature.effect == Some(SignaturePure()) { 1 } else { 0 })
+      .push(function.parameters.len())
+    for parameter in function.parameters {
+      local <- local_name(parameter.identity, function.signature.binding.identity)
+      code = code.join(encode_name(local))
+    }
+    code = code.join(encode_u32(lowered.count)).join(lowered.bytes)
+    if code.length() > 16777216 { return Error("typed artifact limit") }
+  }
+  if !has_main { return Error("typed main missing") }
+  mut schemas = encode_u32(records.len()).join(encode_u32(table.types.len())).join(encode_u32(table.argument_count))
+    .join(encode_u32(fields)).join(encode_u32(declarations.len())).join(record_bytes).join(table.bytes)
+    .join(table.arguments).join(field_bytes).join(binders)
+  if guard_count > 0 {
+    schemas = schemas.join("GRD1".encode_utf8()).join(encode_u32(guard_count)).join(encode_u32(guard_node_count))
+      .join(guard_bytes).join(guard_nodes)
+  }
+  function_schemas = encode_u32(functions.len()).join(encode_u32(parameter_count)).join(contracts).join(parameters)
+  variants = encode_u32(enum_count).join(encode_u32(variant_count)).join(encode_u32(payload_count))
+    .join(enum_bytes).join(variant_bytes).join(payload_bytes)
+  if schemas.length() > 262144 || function_schemas.length() > 163840 || variants.length() > 196608 { return Error("typed section limit") }
+  output = "PANACKBC".encode_utf8().push(0).join(encode_u16(10)).join(encode_u16(functions.len()))
+    .join(encode_u32(schemas.length())).join(schemas)
+    .join(encode_u32(function_schemas.length())).join(function_schemas)
+    .join(encode_u32(variants.length())).join(variants).join(code)
+  if output.length() > 16777216 { return Error("typed artifact limit") }
+  Ok(TypedMappedArtifact(output, source_functions, names))
+}

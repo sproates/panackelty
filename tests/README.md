@@ -341,6 +341,15 @@ use the production build graph rather than maintaining separate source lists.
 `make native-sanitize` additionally runs native module, loader, and execution
 coverage against an isolated instrumented build.
 
+`make worker-application-check` compiles the bounded application-completion
+fixture to saved v10 bytecode, removes its staged source and runs the native
+owner against that artifact. This case is also registered in
+`typed-execution-check` and the sanitizer VM shard. Running the native module
+binary without its `worker-application` artifact argument does not execute this
+case. The fixture uses controlled sink and host gates; it does not establish real
+storage durability or backend quiescence. Its scope and fixed capacities are
+recorded in the [application-completion design](../docs/roadmap/records/worker-application-completion-acceptance.md).
+
 Set `VALIDATION_TIMINGS_FILE` to append tab-separated phase, duration, budget,
 and exit-status records. CI publishes those records in the workflow summary and
 retains them as a per-run artifact so timing regressions remain visible.

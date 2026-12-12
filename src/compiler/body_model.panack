@@ -72,16 +72,24 @@ pub record BoundBody {
   type_checks: [BodyTypeCheckEvidence]
 }
 
+// Immutable lookup data paired with the exact ordered signature snapshot.
+// Construct through body_signatures and share across derived body contexts.
+pub record BodySignatures {
+  ordered: [ModuleSignature],
+  by_name: Map[Str, [ModuleSignature]]
+}
+
 pub record BodyContext {
   graph: ModuleBindingGraph,
   modules: [LoadedModule],
-  signatures: [ModuleSignature],
+  signatures: BodySignatures,
   owner: DeclarationIdentity,
   parameters: [Str],
   facts: Map[Str, Bounds],
   retain_guard_conversions: Bool,
   return_type: Option[SignatureType],
-  loop_depth: Nat
+  loop_depth: Nat,
+  typed_guard_retention: Bool
 }
 
 pub record BodyResult {

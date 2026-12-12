@@ -2,6 +2,8 @@
 
 #include "builtins.h"
 #include "program.h"
+#include "schema.h"
+#include "typed_native.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +40,8 @@ static bool infer_local_effects(Program *program)
         Function *function = &program->functions[i];
         if (function->pure || function->is_async) continue;
         for (size_t j = 0; j < function->ins_count; j++) {
-            if (function->ins[j].op == OP_CALL) {
+            if (function->ins[j].op == OP_CALL || function->ins[j].op == OP_TYPED_CALL ||
+                function->ins[j].op == OP_TYPED_STATE_CREATE || function->ins[j].op == OP_TYPED_HTTP_CALL || function->ins[j].op == OP_TYPED_HOST_CALL) {
                 if (calls == SIZE_MAX / sizeof(EffectEdge)) return false;
                 calls++;
             }
@@ -63,9 +66,11 @@ static bool infer_local_effects(Program *program)
         for (size_t j = 0; j < function->ins_count; j++) {
             Instruction *instruction = &function->ins[j];
             if (instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE ||
-                instruction->op == OP_AWAIT_CALL) {
+                instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
                 node->blocked = true;
-            } else if (instruction->op == OP_CALL) {
+            } else if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
+                       instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL) {
                 const Builtin *entry = builtin(instruction->name);
                 if (entry) {
                     bool local = builtin_is_local_state(entry);
@@ -174,6 +179,275 @@ static bool prepare_locals(Function *function)
     return true;
 }
 
+bool verify_schema_functions(const Program *p, const char **error)
+{
+    if (!p->schema_owner) return true;
+    if (p->count > VM_SCHEMA_MAX_FUNCTIONS || (p->count && !p->functions)) {
+        *error = "invalid schema function table";
+        return false;
+    }
+    for (size_t i = 0;; i++) {
+        const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
+        if (!contract) return true;
+        if (contract->function >= p->count) {
+            *error = "schema function index out of range";
+            return false;
+        }
+        const Function *function = &p->functions[contract->function];
+        if (function->param_count != contract->parameter_count ||
+            function->pure != (contract->effect == SCHEMA_PURE) ||
+            function->is_async != (contract->effect == SCHEMA_ASYNC)) {
+            *error = "schema function signature mismatch";
+            return false;
+        }
+    }
+}
+
+static bool typed_expression_in_scope(const VMSchemaOwner *owner, uint32_t expression,
+                                      uint32_t binder, size_t depth, size_t *work)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || (*work)++ >= VM_SCHEMA_MAX_COMPARE_WORK) return false;
+    const VMSchemaType *type = vm_schema_type(owner, expression);
+    if (!type) return false;
+    if (type->kind == SCHEMA_PARAMETER) return type->binder == binder;
+    for (size_t i = 0; i < type->argument_count; i++) {
+        uint32_t child;
+        if (!vm_schema_argument(owner, type->argument_start + i, &child) ||
+            !typed_expression_in_scope(owner, child, binder, depth + 1, work)) return false;
+    }
+    return true;
+}
+
+static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t source, uint32_t target,
+                                       size_t depth, size_t *work, bool invariant)
+{
+    if (depth >= VM_SCHEMA_MAX_DEPTH || (*work)++ >= VM_SCHEMA_MAX_COMPARE_WORK) return false;
+    const VMSchemaType *from = vm_schema_type(owner, source), *to = vm_schema_type(owner, target);
+    if (!from || !to) return false;
+    /* A parameter-dependent relation is checked after frame substitution. */
+    if (from->kind == SCHEMA_PARAMETER || to->kind == SCHEMA_PARAMETER) return true;
+    if (from->kind == SCHEMA_GUARD || to->kind == SCHEMA_GUARD) {
+        if (invariant) return from->kind == to->kind && from->target == to->target;
+        const VMSchemaGuard *a = from->kind == SCHEMA_GUARD ? vm_schema_guard(owner, from->target) : NULL;
+        const VMSchemaGuard *b = to->kind == SCHEMA_GUARD ? vm_schema_guard(owner, to->target) : NULL;
+        return typed_conversion_possible(owner, a ? a->base : source, b ? b->base : target,
+                                         depth + 1, work, false);
+    }
+    if (from->kind != to->kind) return false;
+    if (from->kind == SCHEMA_CORE)
+        return from->target == to->target || (!invariant && from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
+    if ((from->kind != SCHEMA_NOMINAL && from->kind != SCHEMA_COLLECTION &&
+         from->kind != SCHEMA_ENDPOINT && from->kind != SCHEMA_CALLABLE && from->kind != SCHEMA_STATE && from->kind != SCHEMA_HOST) ||
+        (from->target != to->target && !(from->kind == SCHEMA_CALLABLE && !invariant &&
+            from->target == SCHEMA_PURE && to->target == SCHEMA_IMPURE)) ||
+        from->argument_count != to->argument_count)
+        return false;
+    for (size_t i = 0; i < from->argument_count; i++) {
+        uint32_t a, b;
+        if (!vm_schema_argument(owner, from->argument_start + i, &a) ||
+            !vm_schema_argument(owner, to->argument_start + i, &b) ||
+            !typed_conversion_possible(owner, a, b, depth + 1, work,
+                invariant || from->kind == SCHEMA_ENDPOINT || from->kind == SCHEMA_CALLABLE || from->kind == SCHEMA_STATE || from->kind == SCHEMA_HOST)) return false;
+    }
+    return true;
+}
+
+/* Approved pure operations produce scalar/structural values or retain existing
+ * children. They cannot create nominal identity or invoke callbacks. Typed
+ * construction, entry and return still enforce actual nominal contracts. */
+static bool typed_native_builtin(const char *name)
+{
+    static const char *const allowed[] = {
+        "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+        "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
+        "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
+        "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
+        "quotient", "nat", "dec", "duration_ticks", "sha256_hash",
+        "instant_add", "instant_difference", "instant_before",
+        "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+        "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current",
+        "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix"
+    };
+    for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); i++) {
+        if (!strcmp(name, allowed[i])) return true;
+    }
+    return false;
+}
+
+static bool verify_typed_profile(const Program *p, const char **error)
+{
+    if (p->typed_version != 10 || !p->schema_owner) goto invalid;
+    uint32_t native_results[TYPED_NATIVE_RESULT_COUNT];
+    for (size_t i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) native_results[i] = UINT32_MAX;
+    /* Use a private ordered view; publish verified flags only after all checks. */
+    for (size_t i = 0; i < p->count; i++)
+        if (!p->functions[i].name ||
+            (i && strcmp(p->functions[i - 1].name, p->functions[i].name) >= 0)) goto invalid;
+    Program ordered = *p;
+    ordered.verified_function_order = true;
+    for (size_t i = 0;; i++) {
+        const VMSchemaRecord *record = vm_schema_record(p->schema_owner, i);
+        if (!record) break;
+        uint32_t arity;
+        if (!vm_schema_binder(p->schema_owner, record->binder, &arity)) goto invalid;
+    }
+    for (size_t i = 0;; i++) {
+        const VMSchemaType *type = vm_schema_type(p->schema_owner, i);
+        if (!type) break;
+        if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION ||
+            type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE ||
+            type->kind == SCHEMA_GUARD || type->kind == SCHEMA_HOST) continue;
+        if (type->kind != SCHEMA_NOMINAL) goto invalid;
+    }
+    for (size_t i = 0; i < p->count; i++) {
+        const VMSchemaFunction *contract = vm_schema_function(p->schema_owner, i);
+        uint32_t arity;
+        if (!contract || contract->function != i ||
+            !vm_schema_binder(p->schema_owner, contract->binder, &arity) ||
+            (!strcmp(p->functions[i].name, "main") && arity)) goto invalid;
+        for (size_t j = 0; j < p->functions[i].ins_count; j++) {
+            Instruction *in = &p->functions[i].ins[j];
+            switch (in->op) {
+            case OP_TYPED_VARIANT:
+            case OP_TYPED_MATCH: {
+                if (in->op == OP_TYPED_MATCH && in->count > UINT32_MAX) goto invalid;
+                uint32_t expression = in->op == OP_TYPED_MATCH ? (uint32_t)in->count : in->target;
+                const VMSchemaType *type = vm_schema_type(p->schema_owner, expression);
+                size_t work = 0;
+                if (!type || type->kind != SCHEMA_NOMINAL ||
+                    !typed_expression_in_scope(p->schema_owner, expression, contract->binder, 0, &work)) goto invalid;
+                const VMSchemaEnum *group = vm_schema_enum(p->schema_owner, type->target);
+                if (!group || in->arity >= group->variant_count) goto invalid;
+                const VMSchemaVariant *choice = vm_schema_variant(p->schema_owner, group->variant_start + in->arity);
+                if (in->op == OP_TYPED_VARIANT && in->count != choice->payload_count) goto invalid;
+                break;
+            }
+            case OP_TYPED_CONVERT: {
+                size_t work = 0;
+                if (in->count > UINT32_MAX ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    !typed_expression_in_scope(p->schema_owner, (uint32_t)in->count, contract->binder, 0, &work) ||
+                    !typed_conversion_possible(p->schema_owner, in->target, (uint32_t)in->count, 0, &work, false)) goto invalid;
+                break;
+            }
+            case OP_CONST: if (in->constant.tag > 5) goto invalid; break;
+            case OP_LOAD: case OP_STORE: case OP_POP: case OP_FIELD_GET: case OP_RETURN: break;
+            case OP_MAKE_ARRAY: case OP_INDEX_GET: case OP_MAKE_RANGE: break;
+            case OP_ITER_INIT: case OP_ITER_NEXT: break;
+            case OP_INTERPOLATE: if (!in->count || in->count > UINT16_MAX || !in->items) goto invalid; break;
+            case OP_UNARY: if (in->code > 1) goto invalid; break;
+            case OP_BINARY: if (in->code > 12) goto invalid; break;
+            case OP_MATCH_FAIL: case OP_JUMP: case OP_JUMP_FALSE: break;
+            case OP_TYPED_STATE_CREATE: {
+                const VMSchemaType *type = vm_schema_type(p->schema_owner, in->target);
+                size_t work = 0;
+                if (!typed_state_creator(in->name) || !type || type->kind != SCHEMA_STATE ||
+                    in->arity != 1 || in->count || in->type_arguments ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work)) goto invalid;
+                break;
+            }
+            case OP_TYPED_CLOSURE: {
+                Function *target = in->name && !builtin(in->name) ? program_function(&ordered, in->name) : NULL;
+                size_t work = 0;
+                if (!target || in->arity > VM_SCHEMA_MAX_ARITY || in->count > VM_SCHEMA_MAX_ARITY ||
+                    (in->count && !in->type_arguments) ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    !vm_schema_closure_expression(p->schema_owner, in->target,
+                        (uint32_t)(target - p->functions), in->arity, in->type_arguments, in->count)) goto invalid;
+                for (size_t k = 0; k < in->count; k++)
+                    if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k],
+                                                   contract->binder, 0, &work)) goto invalid;
+                break;
+            }
+            case OP_TYPED_FUNCTION: {
+                Function *target = in->name && !builtin(in->name) ? program_function(&ordered, in->name) : NULL;
+                if (!target || in->count || in->type_arguments ||
+                    !vm_schema_callable_expression(p->schema_owner, in->target,
+                                                    (uint32_t)(target - p->functions))) goto invalid;
+                break;
+            }
+            case OP_CALL_VALUE:
+            case OP_AWAIT_VALUE:
+                if (in->arity > VM_SCHEMA_MAX_ARITY) goto invalid;
+                break;
+            case OP_TYPED_HOST_CALL:
+            case OP_TYPED_HTTP_CALL:
+            case OP_TYPED_TCP_AWAIT: {
+                size_t work = 0;
+                if (in->count != in->arity || in->arity > VM_SCHEMA_MAX_ARITY ||
+                    (in->count && !in->type_arguments) ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work)) goto invalid;
+                for (size_t k = 0; k < in->count; k++)
+                    if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k], contract->binder, 0, &work)) goto invalid;
+                if (!(in->op == OP_TYPED_HOST_CALL
+                    ? typed_host_schema(p->schema_owner, typed_host_native(in->name), in->type_arguments, in->count, in->target)
+                    : in->op == OP_TYPED_HTTP_CALL
+                    ? typed_http_schema(p->schema_owner, typed_http_native(in->name), in->type_arguments, in->count, in->target)
+                    : typed_tcp_schema(p->schema_owner, typed_tcp_native(in->name), in->type_arguments, in->count, in->target))) goto invalid;
+                break;
+            }
+            case OP_TYPED_NATIVE_AWAIT: {
+                const Builtin *native = in->name ? builtin(in->name) : NULL;
+                size_t work = 0;
+                if (!native || !typed_worker_native(in->name) || in->count || in->type_arguments ||
+                    in->arity > VM_SCHEMA_MAX_ARITY ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    !typed_worker_result_schema(p->schema_owner, in->target,
+                                               native->dispatch == BUILTIN_WORKER_SEND)) goto invalid;
+                break;
+            }
+            case OP_AWAIT_CALL:
+            case OP_TYPED_AWAIT_CALL:
+            case OP_TYPED_CALL:
+            case OP_CALL: {
+                if (!in->name) goto invalid;
+                if (builtin(in->name)) {
+                    int native_result = typed_native_result_id(in->name);
+                    if (in->op == OP_AWAIT_CALL && typed_worker_native(in->name)) break;
+                    if ((in->op == OP_CALL || in->op == OP_AWAIT_CALL) && typed_state_access(in->name)) break;
+                    if (in->op != OP_CALL) goto invalid;
+                    if (native_result >= 0) {
+                        if (native_results[native_result] == UINT32_MAX &&
+                            !typed_native_find_result(p->schema_owner, native_result, &native_results[native_result])) goto invalid;
+                        in->target = native_results[native_result];
+                    } else if (!typed_native_builtin(in->name)) goto invalid;
+                    break; /* Common verification still checks arity and effect. */
+                }
+                Function *target = program_function(&ordered, in->name);
+                const VMSchemaFunction *callee = target ? vm_schema_function(p->schema_owner,
+                    (size_t)(target - p->functions)) : NULL;
+                uint32_t generics;
+                if (!callee || !vm_schema_binder(p->schema_owner, callee->binder, &generics) ||
+                    generics != ((in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL) ? in->count : 0) ||
+                    ((in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL) && in->count && !in->type_arguments)) goto invalid;
+                size_t work = 0;
+                if (in->op == OP_TYPED_CALL || in->op == OP_TYPED_AWAIT_CALL)
+                    for (size_t k = 0; k < in->count; k++)
+                        if (!typed_expression_in_scope(p->schema_owner, in->type_arguments[k],
+                                                       contract->binder, 0, &work)) goto invalid;
+                break;
+            }
+            case OP_TYPED_RECORD: {
+                const VMSchemaType *type = vm_schema_type(p->schema_owner, in->target);
+                size_t work = 0;
+                if (!type || type->kind != SCHEMA_NOMINAL ||
+                    !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
+                    vm_schema_enum(p->schema_owner, type->target)) goto invalid;
+                const VMSchemaRecord *record = vm_schema_record(p->schema_owner, type->target);
+                if (!record || in->count != record->field_count) goto invalid;
+                break;
+            }
+            default: goto invalid;
+            }
+        }
+    }
+    if (vm_schema_function(p->schema_owner, p->count)) goto invalid;
+    return true;
+invalid:
+    *error = "unsupported typed execution profile";
+    return false;
+}
+
 bool verify(Program *p, const char **error)
 {
     p->verified_function_order = false;
@@ -181,6 +455,19 @@ bool verify(Program *p, const char **error)
     p->resolved_locals = false;
     p->resolved_constants = false;
     p->constant_count = 0;
+    p->verified_typed = false;
+    if (p->schema_owner) {
+        if (p->functions && p->count <= VM_SCHEMA_MAX_FUNCTIONS) {
+            for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
+        }
+        if (!verify_schema_functions(p, error)) return false;
+        if (p->typed_version != 10) {
+            *error = "typed artifact execution is not implemented";
+            return false;
+        }
+        if (!verify_typed_profile(p, error)) return false;
+    }
+    if (p->typed_version && !p->schema_owner) { *error = "typed schemas missing"; return false; }
     for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
     Function *main = program_function(p, "main");
     if (!main) {
@@ -234,19 +521,31 @@ bool verify(Program *p, const char **error)
                 *error = "invalid INTERPOLATE operand";
                 return false;
             }
-            if ((instruction->op == OP_ITER_NEXT || instruction->op == OP_MATCH_VARIANT ||
+            if ((instruction->op == OP_ITER_NEXT || instruction->op == OP_MATCH_VARIANT || instruction->op == OP_TYPED_MATCH ||
                  instruction->op == OP_JUMP_FALSE || instruction->op == OP_JUMP) &&
                 instruction->target >= function->ins_count) {
                 *error = "invalid jump target";
                 return false;
             }
-            if (instruction->op > OP_AWAIT_VALUE ||
+            if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
+                 (instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
+                  instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
+                  instruction->op == OP_TYPED_RECORD ||
+                  instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL || instruction->op == OP_TYPED_CONVERT ||
+                  instruction->op == OP_TYPED_VARIANT || instruction->op == OP_TYPED_MATCH))) ||
                 (instruction->op == OP_AWAIT_VALUE && !function->is_async)) {
                 *error = "invalid async instruction";
                 return false;
             }
-            if (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL) {
-                const Builtin *b = builtin(instruction->name);
+            if (instruction->op == OP_CALL || instruction->op == OP_TYPED_CALL ||
+                instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
+                const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
+                if (b && p->typed_version != 10 &&
+                    (!strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
+                    *error = "composite worker operations require typed bytecode";
+                    return false;
+                }
                 Function *called = b ? NULL : program_function(&ordered, instruction->name);
                 if (!b && !called) {
                     *error = "call to unknown function";
@@ -254,6 +553,11 @@ bool verify(Program *p, const char **error)
                 }
                 instruction->resolved_builtin = b;
                 instruction->resolved_function = b ? NULL : called;
+                if (!b && p->typed_version == 10 &&
+                    (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL ||
+                     instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL)) {
+                    instruction->target = (uint32_t)(called - p->functions);
+                }
                 size_t arity = b ? b->arity : called->param_count;
                 if (instruction->arity != arity) {
                     *error = "call arity mismatch";
@@ -261,7 +565,9 @@ bool verify(Program *p, const char **error)
                 }
                 if (!verify_call_edge(function, b ? NULL : called, b && b->pure,
                                       builtin_is_async(b), builtin_is_local_state(b),
-                                      instruction->op == OP_AWAIT_CALL)) {
+                                      (instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
+                                       instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
+                                       ((instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL) && builtin_is_async(b))))) {
                     *error = function->pure ? "pure function calls impure function" : "invalid async call effect";
                     return false;
                 }
@@ -295,5 +601,6 @@ bool verify(Program *p, const char **error)
     p->verified_function_order = true;
     p->resolved_calls = true;
     p->resolved_locals = true;
+    p->verified_typed = p->typed_version == 10;
     return true;
 }

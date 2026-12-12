@@ -1,0 +1,6 @@
+import stdlib/environment as environment
+
+// Development opt-in only. Default compilation and the bootstrap seed stay v9.
+pub typed_artifacts_enabled(): Bool {
+  environment.get("PANACKELTY_EXPERIMENTAL_TYPED") == Some("1")
+}

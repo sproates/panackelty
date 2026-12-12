@@ -1,0 +1,32 @@
+pub import project/src/compiler/emitter::{ConstantValue}
+import project/src/compiler/emitter::{ConstantValue.VoidConstant, ConstantValue.NatConstant, ConstantValue.IntConstant, ConstantValue.DecimalConstant, ConstantValue.DecimalPartsConstant, ConstantValue.StringConstant, ConstantValue.BoolConstant}
+
+// Limits shared by checked-body emission and the native v10 reader.
+pub pure typed_constant_valid(value: ConstantValue): Bool {
+  match value {
+    NatConstant(number) => { text = "${number}"; text.len() <= 4096 },
+    IntConstant(negative, magnitude) => { text = "${magnitude}"; text.len() <= 4096 && !(negative && magnitude == 0) },
+    StringConstant(text) => text.encode_utf8().length() <= 1048576,
+    BoolConstant(flag) => true,
+    VoidConstant() => false,
+    DecimalPartsConstant(negative, digits, exponent_negative, exponent_magnitude) => {
+      if digits.len() == 0 || digits.len() > 4096 || exponent_magnitude > 4096 { return false }
+      for digit in digits { if digit > 9 { return false } }
+      digits.len() == 1 || digits[0] != 0
+    },
+    DecimalConstant(text) => {
+      mut significant: Nat = 0
+      mut fractional: Nat = 0
+      mut after_point: Bool = false
+      mut seen: Bool = false
+      for index in 0..text.len() {
+        character = text[index]
+        if character == "." { after_point = true } else if character != "-" {
+          if after_point { fractional += 1 }
+          if seen || character != "0" { seen = true; significant += 1 }
+        }
+      }
+      significant <= 4096 && fractional <= 4096
+    }
+  }
+}

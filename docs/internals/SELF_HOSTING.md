@@ -12,6 +12,33 @@ redesign, closures and State support are released; see
 For the current bootstrap procedure, use [bootstrap/README.md](../../bootstrap/README.md).
 For ongoing work, use the [live next-release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
 
+The 10 December 2026 development checkpoint emits the full compiler as a verified
+v10 artifact. That saved compiler passes selected source, compile and bytecode
+functional cases and now compiles its full source under the normal runtime.
+The verified 1,601,911-byte output is byte-identical to the ordinary v9 candidate,
+with SHA-256 `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+Shared nominal handles, proven array summaries and a 256 MiB retained
+allowance remove the initial retention and token-array obstacles. This is execution
+equivalence evidence, not the completed multi-stage bootstrap transition or a seed
+replacement.
+The default writer still emits v9; the [typed execution record](../roadmap/records/typed-artifact-execution-contract.md)
+tracks the remaining transition and acceptance work.
+
+The 12 December integration adds the opt-in writer to the normal compiler driver,
+including standalone and manifest applications and format-separated whole-artifact
+caching. The launcher now supports verified native v10 disassembly of source and
+saved artifacts; opt-in typed source maps and locate now use exact local replay. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+tracks the production-source fixed point and seed validation separately from the
+earlier isolated proof. The seed format and default writer remain v9.
+
+The typed source-map replay checkpoint refreshes the v9 seed to
+a5e96feaa24fbc1707dcbb797eda93e30a431f1e583822e1dc197dc2c9f3fb16.
+Three successive v10 compiler builds also agree at
+a72df122ddf9052c9bc6c7617854e5632bed7453d143e5c2553d5116b411ad93.
+Optional origin capture preserves emitted bytes. The subsequent typed sidecar
+and locate integration retains exact replay with a distinct v10 profile. The default writer remains v9; the stable installation
+has not changed.
+
 The milestones below preserve evidence from earlier stages. Their seed hashes,
 timings and statements such as “integration pending” describe those checkpoints,
 not the current seed or outstanding release work.

@@ -1,0 +1,103 @@
+import project/src/project_model/resolved_project::{parse_resolved_project}
+import project/src/project_model/package_project::{ManifestDependencyProject}
+import project/src/compiler/module_bodies::{check_module_bodies, check_module_bodies_explained, check_module_guards}
+import project/src/compiler/module_signatures::{ModuleSignature, check_module_signatures}
+import project/src/compiler/body_model::{BodyCheckStatus.BodyIdentityChecked, BodyCheckStatus.BodyDeferred}
+import project/tests/runner/typed_module_inputs::{compile_package_fixture}
+import project/src/compiler/loader::{LoadedProjectSources, load_project_sources, load_project_package_sources, loaded_package_binding_graph}
+import project/src/compiler/project_frontend::{namespace_gate_diagnostic}
+import stdlib/host as host
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import project/src/bytecode/typed_codec::{compile_typed_source, compile_typed_source_with_core, compile_checked_typed_modules}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    output += alphabet.slice(byte.divide(16), byte.divide(16) + 1) + alphabet.slice(byte % 16, byte % 16 + 1)
+  }
+  output
+}
+manifest_sources(name:Str):Result[LoadedProjectSources,Str] {
+  path <- paths.from_text(name) or problem { return Error("invalid descriptor path") }
+  bytes <- files.read(path,1048576) or problem { return Error(problem.render()) }
+  project <- parse_resolved_project(bytes) or problem { return Error(problem.message) }
+  mut dependencies:[ManifestDependencyProject]=[]
+  for owner in project.packages {
+    for edge in owner.dependencies {
+      for target in project.packages {
+        if edge.target==target.id {
+          dependencies=dependencies.append(ManifestDependencyProject(owner.identity,edge.alias,target.package_root,
+            target.source_root,target.exports,target.name,target.version,target.identity))
+        }
+      }
+    }
+  }
+  for root in project.packages {
+    if root.id==project.root {
+      entry = match root.entry { Some(value) => value, None() => { return Error("manifest fixture requires entry") } }
+      return Ok(load_project_package_sources(entry,root.source_root,root.package_root,root.identity,root.name,root.version,dependencies))
+    }
+  }
+  Error("manifest fixture root missing")
+}
+main(): Void {
+  args = host.arguments()
+  if args.len() != 1 && args.len() != 2 { return host.exit(2) }
+  if args.len() == 2 && (args[0] == "--project" || args[0] == "--package-project" || args[0] == "--ordinary-check" || args[0] == "--manifest-project") {
+    source = if args[0] == "--manifest-project" {
+      loaded <- manifest_sources(args[1]) or problem { print(problem); return host.exit(3) }
+      loaded
+    } else { load_project_sources(args[1]) }
+    for diagnostic in source.loaded.diagnostics {
+      if !namespace_gate_diagnostic(diagnostic) { print(diagnostic.message); return host.exit(3) }
+    }
+    context = source.context
+    graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
+      context.package_confined, context.package_root_identity, context.dependencies)
+    if args[0] == "--ordinary-check" {
+      mut signatures: [ModuleSignature] = []
+      for module in source.loaded.modules {
+        checked = check_module_signatures(graph, source.loaded.modules, module)
+        for diagnostic in checked.diagnostics { print(diagnostic.message); return host.exit(3) }
+        signatures = signatures.concat(checked.declarations)
+      }
+      for module in source.loaded.modules {
+        if module.bindings.identity == context.entry {
+          guards = check_module_guards(graph,source.loaded.modules,signatures,module)
+          for diagnostic in guards.diagnostics { print("guard diagnostic: " + diagnostic.message) }
+          for explained in [false, true] {
+            checked = if explained { check_module_bodies_explained(graph, source.loaded.modules, signatures, module, true) }
+              else { check_module_bodies(graph, source.loaded.modules, signatures, module) }
+            print(if explained { "explained:" } else { "ordinary:" })
+            for diagnostic in checked.diagnostics { print("diagnostic: " + diagnostic.message) }
+            for function in checked.functions {
+              print(function.signature.binding.identity.name + ": " +
+                if function.status == BodyIdentityChecked() { "checked" }
+                else if function.status == BodyDeferred() { "deferred" } else { "invalid" })
+            }
+          }
+        }
+      }
+      return host.exit(0)
+    }
+    compiled = if args[0] == "--package-project" { compile_package_fixture(graph, source.loaded.modules, context.entry) }
+      else { compile_checked_typed_modules(graph, source.loaded.modules, context.entry) }
+    bytes <- compiled or problem { print(problem); return host.exit(4) }
+    print(hex(bytes)); return host.exit(0)
+  }
+  path <- paths.from_text(args[0]) or problem { print("invalid input path"); return host.exit(3) }
+  data <- files.read(path, 1048576) or problem { print(problem.render()); return host.exit(3) }
+  source <- utf8.decode(data) or problem { print(problem.render()); return host.exit(3) }
+  compiled = if args.len() == 2 {
+    core_path <- paths.from_text(args[1]) or problem { print("invalid core path"); return host.exit(3) }
+    core_data <- files.read(core_path, 1048576) or problem { print(problem.render()); return host.exit(3) }
+    core_source <- utf8.decode(core_data) or problem { print(problem.render()); return host.exit(3) }
+    compile_typed_source_with_core(source, core_source)
+  } else { compile_typed_source(source) }
+  bytes <- compiled or problem { print(problem); return host.exit(4) }
+  print(hex(bytes))
+}

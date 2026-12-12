@@ -1,0 +1,135 @@
+# Concurrency integration and performance disposition
+
+Proposed development integration, 12 December 2026, for the concurrency foundation
+supporting [GI#789](https://github.com/sproates/panackelty/issues/789).
+**Owner decision pending.** This record does not accept the previously rejected
+performance costs or allocate the work to a release.
+
+## Owner clarification, 12 December 2026
+
+Performance is not settled. The owner is prepared to revisit it. The earlier
+recommendation to stop investigating is not acceptance of the remaining costs,
+and development integration with those costs is not the presumed outcome.
+A fresh comparison of the final candidate comes before a merge recommendation.
+Further optimisation remains a possible outcome of that assessment.
+
+## Final-candidate reassessment, 12 December 2026
+
+The [completed assessment](concurrency-final-performance-reassessment.md) retains
+63 passing compiler/runtime cells, 20 passing worker cells, normal/sanitizer
+worker correctness and four valid diagnostic profiles. Across longer builds,
+ordinary-runtime median wall overhead is 2.01–2.83% and RSS overhead 9.14–12.27%;
+v10 adds 25.17–26.12% wall over current v9. Worker/serial median ratios are
+1.69/1.71/1.87 for W1/W2/W4. Earlier figures below remain historical evidence.
+
+The [member-contract census](member-contract-resolution-trial.md) is complete.
+Its scalar-borrowing trial is rejected: fewer instructions did not translate to
+a wall/CPU improvement, and ordinary RSS rose. The
+[empty-array specialisation](empty-array-member-specialisation.md) now avoids
+temporary handles for eligible empty members while preserving budget/work limits.
+Four paired compiler builds improve typed wall/CPU by 2.96%/2.92%, with identical
+outputs. Full canonical validation passes in 1217 seconds. Ordinary RSS is higher in the initial pairs
+and saved typed-array timing is mixed; neither observation is accepted or erased
+by the compiler benefit. The candidate retains about 21% typed wall overhead. Ordinary memory and worker-copy attribution remain separate open items.
+Performance is unaccepted; the PR remains a draft with CI skipped. The original
+five-step protocol below is retained; its measurement stages are now complete.
+
+## Proposed outcome
+
+Integrate the validated feature branch into `next` as a development checkpoint,
+retaining default v9 compilation and the v9 bootstrap seed. Typed v10 execution,
+composite transport, disassembly and source maps remain explicitly selected with
+`PANACKELTY_EXPERIMENTAL_TYPED=1`. The native-owned cooperative service remains the
+selected concurrency boundary. Public worker construction, multicore execution,
+HTML parsing and crawling are not delivered by this PR.
+
+The common VM changes also affect ordinary v9 programs. Keeping the typed writer
+opt-in does **not** isolate the measured ordinary-runtime overhead. One possible
+disposition is to carry that unresolved cost on `next` for continued development,
+but that is not currently agreed or recommended ahead of reassessment. Release
+promotion and performance acceptance remain open.
+
+## Evidence and proposed disposition
+
+The [current decision record](../../NEXT_RELEASE_STATUS.md#what-the-performance-evidence-establishes)
+links the pinned workloads, repetitions, comparisons and their limitations. These
+figures describe separate experiments; they cannot be combined into a speedup.
+
+| Concern | Retained evidence | Proposed disposition and review trigger |
+| --- | --- | --- |
+| Ordinary-runtime cost | The same indexed v9 compiler takes 13.29s on the historical runtime and 13.83s on the assessed runtime: +4.06%. Peak RSS rises from 462.891 to 527.156 MiB: +13.88%. | Reassess the final candidate before recommending development integration. Keep this concern open under GI#789 and RM#123. The delivery maintainer must present a matched representative comparison and an explicit accept/remediate recommendation before promoting this runtime to `main` or a release. |
+| Typed v10 cost | Assessed compiler-source compilation takes 17.04s versus current-v9 13.83s: +23.21%, with lower RSS in that workload. Typed tree and array workloads also retain time costs. | Keep v10 opt-in and the seed/default writer on v9. The delivery maintainer must bring the retained and any materially changed workload evidence to the owner before default-v10 promotion. Further optimisation remains open if the reassessment identifies a worthwhile target. |
+| Cooperative worker cost | Fixed serial/W1/W2/W4 composite-workload medians are 10.779/18.637/18.125/21.775 ms, with exact results and ownership accounting. Worker/serial ratios are 1.68–2.02×. | Reassess the cost alongside its isolation, backpressure and lifecycle semantics; do not treat the earlier retention recommendation as owner acceptance. It is one-thread coordination, not multicore scaling. The delivery maintainer must revisit the comparison if the owner model or representative workload changes; admission/copy attribution remains unresolved. |
+| Recent writer and mapping changes | Focused unmapped before/after ranges overlap; all compared artifacts match. Latest full local validation and both compiler fixed points pass. | Use these results for this incremental integration, without treating them as a new broad runtime assessment or acceptance of the costs above. |
+
+These are proposals for the owner's decision, not approved exceptions. The
+implementation maintainer owns evidence and follow-up; the owner decides whether
+the trade-offs are acceptable. Keep the concerns visible in the standing
+performance scorecard until resolved or explicitly accepted with their review
+triggers. A green correctness pipeline alone cannot make that decision.
+
+## Bounded reassessment before the merge recommendation
+
+The delivery maintainer will reuse the [representative assessment protocol](../../../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+and fixed worker fixtures, preserving their correctness assertions and measurement
+limits. Do not compare unlike compiler revisions and attribute their differences
+to the runtime.
+
+1. Pin the final compiler, current VM and retained pre-concurrency VM by exact
+   hashes. Verify source and artifact equality for each matched comparison and
+   confirm that the retained harness still runs the intended scenarios.
+2. Execute matching v9- and v10-encoded compilers on the same host and inputs,
+   emitting identical v9 artifacts to isolate execution encoding:
+   uncached, empty-cache, warm-cache and edited builds. Include the retained saved
+   execution workloads. Keep startup, compilation and execution results separate.
+3. Repeat serial/W1/W2/W4 on fixed total composite work, with the same ownership
+   and exact-output checks. Keep single-thread coordination distinct from CPU
+   scaling. Reuse the original warm-up and rotated repetition protocols; do not
+   benchmark alongside validation or profiling.
+4. Report wall/CPU time, peak RSS and ranges, with paired revisions, commands and
+   environment. Investigate inconsistent or timer-resolution-limited samples
+   before drawing a conclusion. Retain the original results alongside the new
+   measurements rather than replacing the baseline.
+5. For a material repeatable cost, identify the largest attributable component
+   before proposing a bounded optimisation. Present the owner with evidence and
+   an accept, optimise or defer recommendation. No new acceptance threshold is
+   assumed, and no cost is accepted merely because implementation tests pass.
+
+This is a bounded reassessment, not a commitment to an endless optimisation loop.
+An implementation trial follows a concrete finding, with unchanged correctness
+checks, comparable before/after evidence and applicable validation.
+
+## Integration evidence and sequence
+
+The baseline before empty-array specialisation is
+`1b548ce1d9016a4a3399dde70c39b5559a2a2333`.
+Its base is `4f46d0f7` on `next`, with no intervening base commits at preparation.
+The final product tree passed `make check` in 1157 seconds: unit 743s, bootstrap
+108s, functional 298s, release smoke 12s and quick start 1s. Both compiler fixed
+points and v9/v10-hosted launcher checks pass. The [validation record](../../../tests/VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026)
+retains the exact hashes, earlier failed run, watchdog correction and focused
+performance results. The subsequent empty-array implementation passes a fresh
+canonical full run in 1217 seconds: unit 788s, bootstrap 108s, functional 299s,
+release smoke 11s and quick start 2s. The current implementation and measured
+trade-offs are retained in the [specialisation record](empty-array-member-specialisation.md).
+
+Integration self-review checks ancestry, default-v9 selection, the explicit v10
+switch, source-free artifact execution, the recorded acceptance boundaries and
+unchanged release/workflow configuration. The implementation has incremental
+component reviews and validation; this is not a new independent review of every
+line in the accumulated branch.
+
+1. Prepare a draft PR into `next` with this proposal and the retained evidence.
+   Preserve the existing no-CI development policy while the decision is pending.
+2. Follow the completed reassessment with the bounded typed-construction
+   investigation, present its recommendation, and obtain the owner's decision
+   on development integration and integration checks.
+3. Run the existing `next`-target hosted checks for the exact integration head.
+   Their bounded Linux smoke and shared gates are not the full release matrix.
+   Address failures and revalidate changed behaviour before proceeding.
+4. If the owner accepts the development disposition and required checks pass,
+   merge through the PR, verify the resulting branch and record the decision.
+   Leave GI#789 open: the wider HTML/crawler programme and final performance
+   acceptance are not completed by this integration.
+
+No stable-tool installation, release publication or website change is included.

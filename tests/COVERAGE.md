@@ -1,5 +1,13 @@
 # Specification coverage
 
+The typed-origin fixture checks mapped/unmapped artifact equality, complete ordered
+PC coverage against native disassembly and nearest source spans across imported
+modules, generic widening, closures, matches, loops, early exits, callbacks and
+awaited calls. Generated epilogues are labelled; saved execution survives source
+removal. This covers the internal writer API, not public typed sidecar/locate
+support. Both v9/v10-hosted probes, a parent-overwrites-child negative control,
+compiler fixed points and canonical make check (1199 seconds) pass. See the [validation record](VALIDATION_PROFILE.md#gi789-typed-source-origin-capture-12-december-2026).
+
 The production typed-writer harness covers v9/v10 cache switching, cold/warm and
 edited builds, invalid input without publication, resolved local dependencies,
 exact source/saved output and explicit unsupported-map errors through the panack

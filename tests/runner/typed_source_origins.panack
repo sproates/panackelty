@@ -1,0 +1,39 @@
+import project/src/compiler/loader::{load_project_sources, loaded_package_binding_graph}
+import project/src/compiler/project_frontend::{namespace_gate_diagnostic}
+import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules, compile_checked_typed_modules_with_sources}
+import stdlib/host as host
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    output += alphabet.slice(byte.divide(16), byte.divide(16) + 1) + alphabet.slice(byte % 16, byte % 16 + 1)
+  }
+  output
+}
+main(): Void {
+  args = host.arguments()
+  if args.len() != 1 { return host.exit(2) }
+  source = load_project_sources(args[0])
+  for diagnostic in source.loaded.diagnostics {
+    if !namespace_gate_diagnostic(diagnostic) { print(diagnostic.message); return host.exit(3) }
+  }
+  context = source.context
+  graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
+    context.package_confined, context.package_root_identity, context.dependencies)
+  plain <- compile_checked_typed_modules(graph, source.loaded.modules, context.entry) or problem {
+    print(problem); return host.exit(4)
+  }
+  mapped <- compile_checked_typed_modules_with_sources(graph, source.loaded.modules, context.entry) or problem {
+    print(problem); return host.exit(5)
+  }
+  if plain != mapped.bytes { print("mapping changed artifact bytes"); return host.exit(6) }
+  print(hex(mapped.bytes))
+  for function in mapped.sources {
+    print("FUNCTION|" + function.name + "|${function.entries.len()}")
+    for entry in function.entries {
+      print("ORIGIN|${entry.index}|" + entry.span.start.file + "|${entry.span.start.offset}|${entry.span.end.offset}|" + entry.reason)
+    }
+  }
+}

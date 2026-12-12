@@ -25,15 +25,39 @@ Source-map compilation and locate still reject typed mode explicitly; direct
 compiler-bytecode disassembly remains v9-only. No route silently emits a v9
 replacement. This is development support, not default-v10 promotion.
 
-The next source-map step must retain actual typed instruction origins during
-lowering. Append operations shift child PCs; match concatenation and loop jump
-patching preserve those origins. Generated conversions and epilogues need explicit
-lowered/generated attribution. A format-neutral map view must replace assumptions
-about v9 instruction objects and symbols, with a distinct typed replay profile.
-Mapped and unmapped v10 emission must remain byte-identical. Local replay retains
+The typed writer now exposes compile_checked_typed_modules_with_sources as an
+internal capture route, returning the same artifact bytes with FunctionSources
+and emitted declaration names. Optional origin ranges travel with the sequential
+writer state, using actual absolute PCs supplied during lowering. Child ranges
+are recorded before parents, so the first origin for a PC wins. This preserves
+nearest attribution through match assembly, loop jump patching, callbacks,
+closures, generic widening and awaited calls. Generated function completion has
+an explicit epilogue reason. Other entries conservatively identify typed lowering,
+including conversions and control instructions attributed to their enclosing
+construct. This does not claim a direct one-to-one source operation.
+
+Each function permits at most one million origin ranges and four million visited
+PCs during materialisation, alongside existing instruction/artifact limits.
+Unmapped emission retains no ranges and does not materialise instruction origins.
+The default writer remains v9. Typed map serialization and locate still reject
+requests: the next step is a format-neutral map view, distinct typed replay profile
+and selector mapping through the emitted declaration identities. Replay must retain
 exact artifact/source identity and bounded path handling. Reusing v9 instruction
-positions for v10 is not a valid mapping strategy. Required focused cases include
-branches, loops, matches, generic conversion, closures and generated epilogues.
+positions for v10 is not a valid mapping strategy.
+
+The remaining public integration must preserve these boundaries:
+
+- Adapt v9 SourceMappedProgram and typed origins to a format-neutral map view;
+  do not manufacture v9 instructions to stand in for typed instructions.
+- Keep existing v9 sidecar bytes and command output stable. Give typed replay a
+  distinct profile and compare regenerated artifact/source/map bytes exactly.
+- Resolve selectors through loaded declaration identities and the typed emitted
+  name map. Validate every retained span against its loaded source snapshot.
+- Connect typed artifact validation and reverse instruction descriptions to the
+  native verifier/inspection route without executing the inspected program.
+- Test forward/reverse lookup, ambiguous names, unreachable functions, imported
+  modules, Unicode positions, generated instructions, source edits, format
+  mismatch, stale sidecars and output publication failures before exposing it.
 
 The [application-completion fixture](worker-application-completion-acceptance.md)
 now composes saved-v10 typed Response/Output/Ack transport with controlled sink

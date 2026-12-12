@@ -14,6 +14,13 @@ Source-map compilation and locate still reject typed mode explicitly; direct
 compiler-bytecode disassembly remains v9-only. No route silently emits a v9
 replacement. This is development support, not default-v10 promotion.
 
+The typed writer now has an internal mapped-artifact entry point. It retains
+bounded instruction-origin ranges while lowering, then produces ordered
+FunctionSources and emitted-name identities without changing artifact bytes.
+Child origins take precedence over enclosing constructs; generated function
+completion is labelled separately. This is the capture foundation only: typed
+sidecar serialization, replay and public locate routing remain pending.
+
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload
 type for fallback checking. Direct calls validate callable types before using

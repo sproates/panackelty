@@ -6,6 +6,58 @@
 
 # Validation profiling baseline
 
+## GI#789 typed source-origin capture, 12 December 2026
+
+The internal mapped writer returns byte-identical v10 artifacts plus ordered
+function origins and declaration-to-emitted-name identities. Optional PC ranges
+travel with the existing sequential writer state. Child-first materialisation
+retains the nearest recorded construct, and generated completion instructions
+receive an explicit epilogue reason. Other instructions conservatively identify
+lowering, including conversions and synthetic control flow. Per-function range
+and visited-PC limits bound this additional work. Unmapped compilation does not
+retain or materialise origins; it returns directly through the ordinary lowering
+path and reuses the existing final type table.
+
+The combined fixture compares mapped and unmapped bytes, checks every ordered PC
+against native disassembly, verifies exact source fragments and opcode attribution,\nchecks Unicode character offsets and runs saved code
+after removing project sources. It includes imports, generic widening, captured
+closures, match and pattern loops, for/while, break/continue, collection callbacks,
+and awaited source/console calls. This is internal API coverage; typed sidecar
+serialization, identity replay and public locate routing remain unfinished.
+
+Initial fixture errors were rejected for async Void completion, blocking print
+and an unbound non-Unit await result; the corrected fixture uses Unit and binds
+the async console Result. Candidate build errors caught a missing match-arm block,
+public type re-exports and an unproved symbolic Nat subtraction. The final work
+bound counts visited positions directly. A first benchmark using the package tool
+as a typed target hit the existing unsupported fs_stage_begin route; that failed
+sample is not performance evidence. The final focused fixture passes with v9- and\nv10-hosted probes, including Unicode offsets and opcode attribution. An isolated
+parent-overwrites-child mutation fails the nearest-origin assertion. The initial
+full run was stopped before unit validation to strengthen opcode attribution;
+its result is not counted as a pass.
+
+With mapping disabled, one warm-up per mode and four alternating before/after
+pairs retain identical artifacts in both profiles. Ordinary package-tool compile
+wall medians are 4.19s before and 4.20s after, with overlapping 4.15–4.25s and
+4.17–4.24s ranges. Median RSS is 193.125 and 193.352 MiB. A supported 120-function
+typed fixture has 0.220s and 0.215s medians, with overlapping 0.21–0.23s ranges;
+median RSS is 48.813 and 48.516 MiB. That short sample is near timer resolution,
+not evidence of a speedup or broad performance acceptance. The before compiler
+is the retained exact starting seed, SHA-256
+3af2c235ea7c976ad92eac34d7b3762e8520fe1fb73f0703f9229e5dc55199aa.
+
+Native artifact oracles pass. Seed refresh reaches three identical v9 stages,
+SHA-256 750a7b405d1def41b776d0eadb0ebcc82ba82adaaac0776d41f38a3bf9d8e017,
+and unchanged standard-library artifacts. Three successive v10 self-builds also
+match, SHA-256 e141bf2e137884f20e299c0bcdc8a6d49309a074518bc361ae40bf1d96eb5e8d.
+Final canonical make check passes in 1199 seconds (19 minutes 59 seconds): unit
+774s, bootstrap 106s, release smoke 11s and quick start 2s. Functional and relocated
+installation checks pass within that run. Documentation and link checks pass.
+The historical timing-budget warning is not a current acceptance threshold. Logs
+and fixed-point artifacts are retained under /tmp/panack-typed-origins-*.
+No website or release change is involved.
+
+
 ## GI#789 native typed disassembly, 12 December 2026
 
 The development launcher routes opt-in source and saved-v10 `disasm` through the

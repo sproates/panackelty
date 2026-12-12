@@ -31,6 +31,14 @@ saved artifacts; typed source maps and locate remain explicit unsupported routes
 tracks the production-source fixed point and seed validation separately from the
 earlier isolated proof. The seed format and default writer remain v9.
 
+The typed-origin capture checkpoint refreshes the v9 seed to
+750a7b405d1def41b776d0eadb0ebcc82ba82adaaac0776d41f38a3bf9d8e017.
+Three successive v10 compiler builds also agree at
+e141bf2e137884f20e299c0bcdc8a6d49309a074518bc361ae40bf1d96eb5e8d.
+Optional origin capture preserves emitted bytes; typed sidecar and locate
+integration remain pending. The default writer remains v9; the stable installation
+has not changed.
+
 The milestones below preserve evidence from earlier stages. Their seed hashes,
 timings and statements such as “integration pending” describe those checkpoints,
 not the current seed or outstanding release work.

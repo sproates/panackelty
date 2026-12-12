@@ -133,6 +133,13 @@ v10 disassembly now covers verified source and saved artifacts without execution
 All 37 opcodes, constants and schema references have focused coverage; sanitizer
 checks and canonical make check pass (1207 seconds). The conservative overall
 estimate stays at 85% while typed mapping and final integration remain open.
+The internal writer now captures bounded nearest-source origins with identical
+v10 bytes and explicit epilogue attribution. Typed sidecar serialization, replay
+and public locate routing are still pending; origin capture alone does not close
+that gate. The capture fixture passes under v9- and v10-hosted probes, both
+compiler fixed points pass, and canonical make check passes in 1199 seconds.
+Focused unmapped compilation timings overlap; broader performance disposition
+remains open.
 Next complete typed mapping and repeat
 affected comparisons before
 integration or default-v10 promotion.

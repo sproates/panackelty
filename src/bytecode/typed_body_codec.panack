@@ -1,12 +1,12 @@
 import project/src/compiler/body_types::{body_signatures}
-pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule}
+pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule, DeclarationIdentity}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
 import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
   TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects_indexed}
-import project/src/compiler/module_bindings::{DeclarationIdentity,
+import project/src/compiler/module_bindings::{
   ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
   ModulePackageIdentity.ToolchainModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
   ModuleDeclarationBinding, ModuleDeclarationKind.ModuleRecord, ModuleDeclarationKind.ModuleFunction,
@@ -22,13 +22,16 @@ import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIden
 import project/src/compiler/module_bodies::{check_typed_module_bodies_indexed, check_module_guards_indexed, body_anonymous_functions}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
   BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
-import project/src/compiler/emitter::{emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
+pub import project/src/compiler/emitter::{FunctionSources}
+import project/src/compiler/emitter::{InstructionSource, emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
 import project/src/bytecode/codec::{encode_u16, encode_u32, encode_name, encode_instruction}
 import project/src/bytecode/typed_constants::{typed_constant_valid}
 import project/src/compiler/domain_guards::{domain_base, domain_rules, record_rules, DomainRequirement}
 
 // Standalone checked-body writer. Ordinary compiler output remains v9.
-record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat, depths: Map[SignatureType,Nat] }
+record TypedOriginRange { start: Nat, end: Nat, span: SourceSpan }
+pub record TypedMappedArtifact { bytes: Bytes, sources: [FunctionSources], names: Map[DeclarationIdentity,Str] }
+record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat, depths: Map[SignatureType,Nat], origins: Option[[TypedOriginRange]] }
 record TypeDepth { depths: Map[SignatureType,Nat], height: Nat, work: Nat }
 record TypeEntry { table: TypeTable, index: Nat }
 record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
@@ -372,7 +375,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
   mut current = table
   if depth == 0 {
     checked <- typed_type_depth(context,type,table.depths,[],0)
-    current = TypeTable(table.types,table.bytes,table.arguments,table.argument_count,checked.depths)
+    current = TypeTable(table.types,table.bytes,table.arguments,table.argument_count,checked.depths,table.origins)
   }
   mut kind: Nat = 0
   mut target: Nat = 0
@@ -442,7 +445,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
   encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
     .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 8 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
-    current.arguments.join(arguments), current.argument_count + children.len(), current.depths), current.types.len()))
+    current.arguments.join(arguments), current.argument_count + children.len(), current.depths, current.origins), current.types.len()))
 }
 pure local_name(local: BodyLocalIdentity, owner: DeclarationIdentity): Result[Str, Str] {
   if local.name.encode_utf8().length() > 1024 { return Error("typed instruction name limit") }
@@ -711,7 +714,53 @@ pure lower_boolean_chain(context: Context, function: BoundFunctionBody, table: T
 // The loop mode applies only to the immediate checked match under $pattern_loop.
 // Recursive expressions resume ordinary lowering; only the first arm owns a loop.
 // Await mode likewise applies only to the immediate checked call, not its operands.
+// Origins travel with the already sequential type-table state. Child ranges are
+// recorded before parents, so materialisation keeps the nearest source construct.
+// Unmapped emission retains None and does not visit instruction positions.
 pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody,
+  depth: Nat, position: Nat, stack: Nat, looping_match: Bool, awaiting: Bool): Result[Lowered, Str] {
+  if table.origins == None() {
+    return lower_body(context, function, table, body, depth, position, stack, looping_match, awaiting)
+  }
+  part <- lower_body(context, function, table, body, depth, position, stack, looping_match, awaiting)
+  match part.table.origins {
+    None() => Ok(part),
+    Some(origins) => {
+      if part.count == 0 { return Ok(part) }
+      if origins.len() >= 1000000 { return Error("typed source origin limit") }
+      current = part.table
+      updated = TypeTable(current.types, current.bytes, current.arguments, current.argument_count,
+        current.depths, Some(origins.append(TypedOriginRange(position, position + part.count, body.span))))
+      Ok(Lowered(updated, part.bytes, part.count, part.pushes, part.terminal, part.breaks))
+    }
+  }
+}
+pure typed_function_sources(name: Str, part: Lowered, body_count: Nat, span: SourceSpan): Result[FunctionSources, Str] {
+  mut locations: Map[Nat,InstructionSource] = map()
+  mut work: Nat = 0
+  match part.table.origins {
+    None() => {},
+    Some(origins) => { for origin in origins {
+      if origin.start > origin.end || origin.end > part.count { return Error("typed source origin outside function") }
+      for pc in origin.start..origin.end {
+        work += 1
+        if work > 4000000 { return Error("typed source origin work limit") }
+        if !locations.has(pc) {
+          locations = locations.put(pc, InstructionSource(pc, origin.span, true, "typed lowering"))
+        }
+      }
+    } }
+  }
+  mut entries: [InstructionSource] = []
+  for pc in 0..part.count {
+    if locations.has(pc) { entries = entries.append(locations.get(pc)) }
+    else if pc >= body_count {
+      entries = entries.append(InstructionSource(pc, span, true, "typed function epilogue"))
+    } else { return Error("missing typed source origin") }
+  }
+  Ok(FunctionSources(name, entries))
+}
+pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody,
   depth: Nat, position: Nat, stack: Nat, looping_match: Bool, awaiting: Bool): Result[Lowered, Str] {
   if depth >= 64 { return Error("typed body depth limit") }
   empty = Lowered(table, buffers.empty(), 0, false, false, [])
@@ -1590,6 +1639,13 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
 // The existing loader supplies source modules and resolved import edges. This
 // writer checks all modules, then emits entry roots and their direct dependencies.
 pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[Bytes, Str] {
+  artifact <- compile_typed_modules_mode(graph, modules, entry_module, false)
+  Ok(artifact.bytes)
+}
+pub pure compile_checked_typed_modules_with_sources(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[TypedMappedArtifact, Str] {
+  compile_typed_modules_mode(graph, modules, entry_module, true)
+}
+pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity, mapping: Bool): Result[TypedMappedArtifact, Str] {
   if modules.len() == 0 || modules.len() > 256 || graph.modules.len() != modules.len() {
     return Error("typed module count")
   }
@@ -1724,7 +1780,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     }
   } }
   context = Context(declarations, records.len(), choices, intrinsics, names, None())
-  mut table = TypeTable([], buffers.empty(), buffers.empty(), 0, map())
+  mut table = TypeTable([], buffers.empty(), buffers.empty(), 0, map(), if mapping { Some([]) } else { None() })
   for name in core_names() {
     entry <- intern_type(context, table, SignatureType(SignatureCore(name), []), 0)
     table = entry.table
@@ -1833,6 +1889,7 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
   mut instructions: Nat = 0
   mut code = buffers.empty()
   mut has_main: Bool = false
+  mut source_functions: [FunctionSources] = []
   for index in 0..functions.len() {
     function = functions[index]
     signature = function.signature
@@ -1876,7 +1933,14 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
       returned <- append_code(completion, instruction(completion.table, buffers.empty().push(20), false, true))
       lowered = returned
     }
-    table = lowered.table
+    if mapping {
+      sources <- typed_function_sources(name, lowered, body.count, function.body.span)
+      source_functions = source_functions.append(sources)
+    }
+    current = lowered.table
+    table = if mapping { TypeTable(current.types, current.bytes, current.arguments, current.argument_count,
+      current.depths, Some([])) } else { current }
+
     instructions += lowered.count
     if instructions > 4000000 { return Error("typed instruction limit") }
     code = code.join(encode_name(name)).push(if signature.effect == Some(SignatureAsync()) { 2 } else if signature.effect == Some(SignaturePure()) { 1 } else { 0 })
@@ -1905,5 +1969,5 @@ pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [Load
     .join(encode_u32(function_schemas.length())).join(function_schemas)
     .join(encode_u32(variants.length())).join(variants).join(code)
   if output.length() > 16777216 { return Error("typed artifact limit") }
-  Ok(output)
+  Ok(TypedMappedArtifact(output, source_functions, names))
 }

@@ -447,7 +447,11 @@ v9 seed refresh pass; canonical make check passes in 1158 seconds, including
 repaired indexed/typed watchdog observation. Native typed disassembly now exposes
 verified instructions and schema contracts without executing the program; source
 and saved-artifact routes share the renderer. Focused normal/sanitizer checks and
-canonical make check pass (1207 seconds). Typed source maps and locate remain
+canonical make check pass (1207 seconds). The internal typed writer now captures
+nearest source origins without changing artifact bytes. Focused v9/v10-hosted
+checks, both compiler fixed points and canonical make check (1199 seconds) pass;
+typed sidecar serialization
+and replay integration are still pending. Typed source maps and locate remain
 explicitly unsupported. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.

@@ -25,10 +25,13 @@ now passes 63 compiler/runtime cells, 20 worker cells and four profiles. Longer
 builds retain 2.01–2.83% ordinary wall overhead and 9.14–12.27% RSS overhead;
 v10 adds 25.17–26.12% wall. The [completed member-contract census and trial](member-contract-resolution-trial.md)
 reject scalar-member borrowing despite fewer instructions: wall/CPU results do
-not improve and ordinary RSS rises. The next bounded target is 8.05 million
-simple-array root-cache misses, with lifetime/budget proof before changing construction. Ordinary memory and worker-copy
-attribution remain open; neither owner acceptance nor default-v10 promotion is
-recorded. No product optimisation was made in this assessment.
+not improve and ordinary RSS rises. A subsequent
+[empty-array specialisation](empty-array-member-specialisation.md) avoids temporary
+handles for eligible empty members. Four paired builds improve typed compiler
+wall/CPU by 2.96%/2.92%, with exact outputs; full canonical validation passes in 1217 seconds. Ordinary
+RSS and saved-array controls remain mixed. Ordinary memory, remaining typed cost
+and worker-copy attribution remain open; neither owner acceptance nor default-v10
+promotion is recorded.
 
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).

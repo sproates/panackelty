@@ -9,6 +9,10 @@ and ordinary-v9 RSS is higher in every pair. The product runtime remains exactly
 1b548ce1. No source, compiler seed, default encoding or public behaviour changed.
 Performance remains unaccepted.
 
+The subsequent [empty-array specialisation](empty-array-member-specialisation.md)
+uses the refined census to avoid temporary handles in a narrower case. It does
+not revive the rejected scalar-borrowing implementation or replace this evidence.
+
 ## Counted work
 
 An isolated instrumented schema object and renamed-main wrapper ran the final

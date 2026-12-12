@@ -3519,7 +3519,75 @@ static void root_slot_charge(void)
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void empty_array_contract_case(uint32_t member,unsigned cache,size_t limit,bool measure,size_t *base_out,size_t *delta_out)
+{
+ uint32_t binders[]={0,0,0},args[]={0,1,2,3},payloads[]={member};
+ VMSchemaRecord records[]={{SCHEMA_STANDALONE,"","","empty","Leaf",0,0,0},
+ {SCHEMA_STANDALONE,"","","empty","Container",1,0,1},
+ {SCHEMA_STANDALONE,"","","empty","Choice",2,0,0}};
+ VMSchemaType types[]={{SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+ {SCHEMA_CORE,SCHEMA_VOID,VM_SCHEMA_CLOSED,0,0},{SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,0},
+ {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1},
+ {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,1,1},
+ {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,2,1},
+ {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,3,1},
+ {SCHEMA_NOMINAL,1,VM_SCHEMA_CLOSED,0,0},{SCHEMA_NOMINAL,2,VM_SCHEMA_CLOSED,0,0}};
+ VMSchemaField fields[]={{"items",member}};
+ VMSchemaEnum group={2,0,1};VMSchemaVariant variant={"Items",0,1};
+ VMSchemaVariants variants={&group,1,&variant,1,payloads,1};
+ VMSchemaInput input={records,3,types,9,args,4,fields,1,binders,3};
+ VMSchemaBudget *budget=vm_schema_budget_create(limit);assert(budget);
+ VMSchemaStatus status;VMSchemaOwner *owner=vm_schema_owner_create_full(budget,&input,NULL,&variants,&status);assert(owner);
+ VMSchemaHandle *parent=NULL,*choice=NULL,*held=NULL;
+ assert(vm_schema_resolve(owner,7,VM_SCHEMA_CLOSED,NULL,0,&parent)==SCHEMA_OK);
+ assert(vm_schema_resolve(owner,8,VM_SCHEMA_CLOSED,NULL,0,&choice)==SCHEMA_OK);
+ if(cache)assert(vm_schema_resolve(owner,cache==2?member:args[member-3],VM_SCHEMA_CLOSED,NULL,0,&held)==SCHEMA_OK);
+ size_t base=vm_schema_budget_used(budget);
+ if(measure){VMSchemaHandle *root=NULL;assert(vm_schema_resolve(owner,member,VM_SCHEMA_CLOSED,NULL,0,&root)==SCHEMA_OK);*base_out=base;*delta_out=vm_schema_budget_used(budget)-base;vm_schema_handle_release(root);}
+ else {
+  Value *empty=value_sequence(V_ARRAY,NULL,0),*nat=value_size(1);assert(empty&&nat);
+  Value *full=value_sequence(V_ARRAY,&nat,1);assert(full);
+  const size_t seeds[]={0,VM_SCHEMA_MAX_VALUE_WORK-5,VM_SCHEMA_MAX_VALUE_WORK-3,VM_SCHEMA_MAX_VALUE_WORK-2,VM_SCHEMA_MAX_VALUE_WORK-1,VM_SCHEMA_MAX_VALUE_WORK,VM_SCHEMA_MAX_VALUE_WORK+1,SIZE_MAX-1,SIZE_MAX};
+  for(unsigned kind=0;kind<2;kind++)for(unsigned value=0;value<4;value++)for(size_t i=0;i<sizeof(seeds)/sizeof(*seeds);i++){
+   Value *item=value==0?empty:value==1?full:value==2?value_bool(false):NULL;
+   Value probe={.kind=kind?V_VARIANT:V_RECORD,.as.named={.count=1,.values=&item}};
+   /* The public resolve/check path remains the oracle for the specialised
+    * constructor path, including all work-counter and budget failures. */
+   VMSchemaHandle *resolved=NULL;
+   VMSchemaStatus expected=kind?vm_schema_variant_payload(choice,0,0,&resolved):
+                                vm_schema_record_field(parent,0,&resolved);
+   bool expected_match=false;size_t expected_work=seeds[i];
+   if(expected==SCHEMA_OK)
+    expected=vm_schema_runtime_check_work(resolved,item,&expected_match,&expected_work);
+   vm_schema_handle_release(resolved);assert(vm_schema_budget_used(budget)==base);
+   size_t work=seeds[i];bool matches=true;
+   status=vm_schema_nominal_members_check_work(kind?choice:parent,&probe,0,&matches,&work);
+   assert(status==expected&&matches==expected_match&&work==expected_work);
+   assert(vm_schema_budget_used(budget)==base);
+
+  }
+  vm_schema_budget_close(budget);Value *items[]={empty};bool matches=true;
+  assert(vm_schema_record_fields_check(parent,items,1,&matches)==SCHEMA_CLOSED&&!matches);
+  assert(vm_schema_variant_payloads_check(choice,0,items,1,&matches)==SCHEMA_CLOSED&&!matches);
+  release(full);release(empty);release(nat);
+ }
+ vm_schema_handle_release(held);vm_schema_handle_release(parent);vm_schema_handle_release(choice);vm_schema_owner_release(owner);assert(!vm_schema_budget_used(budget));vm_schema_budget_release(budget);
+}
+static void empty_array_member_contracts(void)
+{
+    for(uint32_t member=3;member<=6;member++) {
+        for(unsigned cache=0;cache<3;cache++) {
+            size_t base=0,delta=0;
+            empty_array_contract_case(member,cache,SIZE_MAX,true,&base,&delta);
+            empty_array_contract_case(member,cache,SIZE_MAX,false,NULL,NULL);
+            empty_array_contract_case(member,cache,base+delta,false,NULL,NULL);
+            if(delta) empty_array_contract_case(member,cache,base+delta-1,false,NULL,NULL);
+        }
+    }
+}
+
 void schema_contracts(void) {
+  empty_array_member_contracts();
   closed_root_sharing();
   root_slot_charge();
   retained_call_results();

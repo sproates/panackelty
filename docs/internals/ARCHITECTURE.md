@@ -939,6 +939,14 @@ completion values against their resolved contracts. Synchronous, resumable and
 captured/async typed entries require verified program authority and checked
 admission; metadata preparation alone does not permit execution.
 
+For non-generic record and variant construction, an empty Array with a validated
+closed core or zero-argument nominal element can be checked without materialising
+temporary schema handles. The specialisation applies only to a missing root
+handle and preserves the ordinary resolver's budget and reference-count
+feasibility checks, owner closure and the three schema/value work visits. Other
+shapes, existing roots and unproved bounds use ordinary resolution. It adds no
+cache or per-Value storage; populated arrays retain full element validation.
+
 Schema type expressions also include Array/Map/Set applications and the primitive
 Range identity. Collection arguments use the same ordered DAG references, generic
 scopes, depth limits and charged closed handles as nominal applications. Map key

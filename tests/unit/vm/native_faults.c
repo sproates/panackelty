@@ -381,6 +381,49 @@ static void schema_scalar_preflight(void)
     assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void schema_empty_array_preflight(void)
+{
+    for (unsigned cache = 0; cache < 3; cache++) {
+        fault_reset(0);
+        uint32_t binder = 0, argument = 0;
+        VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "empty", "Container", 0, 0, 1};
+        VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+                               {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
+                               {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0}};
+        VMSchemaField field = {"items", 1};
+        VMSchemaInput input = {&record, 1, types, 3, &argument, 1, &field, 1, &binder, 1};
+        VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+        assert(budget);
+        VMSchemaStatus status;
+        VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+        assert(owner);
+        VMSchemaHandle *parent = NULL, *held = NULL;
+        assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &parent) == SCHEMA_OK);
+        if (cache)
+            assert(vm_schema_resolve(owner, cache == 1 ? 0 : 1, VM_SCHEMA_CLOSED,
+                                     NULL, 0, &held) == SCHEMA_OK);
+        Value *empty = value_sequence(V_ARRAY, NULL, 0);
+        assert(empty);
+        size_t used = vm_schema_budget_used(budget), live = fault_live();
+        fault_reset(1);
+        bool matches = false;
+        assert(vm_schema_record_fields_check(parent, &empty, 1, &matches) == SCHEMA_OK && matches);
+        assert(!fault_attempts() && !fault_triggered());
+        assert(vm_schema_budget_used(budget) == used && fault_live() == live && empty->refs == 1);
+        vm_schema_budget_close(budget);
+        assert(vm_schema_record_fields_check(parent, &empty, 1, &matches) == SCHEMA_CLOSED && !matches);
+        assert(!fault_attempts() && !fault_triggered());
+        fault_reset(0);
+        release(empty);
+        vm_schema_handle_release(held);
+        vm_schema_handle_release(parent);
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+        assert(!fault_live());
+    }
+}
+
 static void schema_binder_capacity_allocations(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -3598,6 +3641,7 @@ int main(int argc, char **argv)
         schema_root_sharing_preflight();
         schema_shallow_preflight();
         schema_scalar_preflight();
+        schema_empty_array_preflight();
         schema_leaf_sharing_preflight(SCHEMA_NOMINAL);
         schema_leaf_sharing_preflight(SCHEMA_CORE);
         for (variant_bad_section = 0; variant_bad_section < 4; variant_bad_section++)

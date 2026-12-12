@@ -24,11 +24,13 @@ v10 adds 25.17–26.12% wall over current v9. Worker/serial median ratios are
 
 The [member-contract census](member-contract-resolution-trial.md) is complete.
 Its scalar-borrowing trial is rejected: fewer instructions did not translate to
-a wall/CPU improvement, and ordinary RSS rose. The next bounded target is the
-8.05 million simple-array root-cache misses, with lifetime/budget proof before
-a construction-avoidance trial or integration recommendation. No implementation
-trial is selected without a measured avoidable-work mechanism and bounded memory
-lifetime. Ordinary memory and worker-copy attribution remain separate open items.
+a wall/CPU improvement, and ordinary RSS rose. The
+[empty-array specialisation](empty-array-member-specialisation.md) now avoids
+temporary handles for eligible empty members while preserving budget/work limits.
+Four paired compiler builds improve typed wall/CPU by 2.96%/2.92%, with identical
+outputs. Full canonical validation passes in 1217 seconds. Ordinary RSS is higher in the initial pairs
+and saved typed-array timing is mixed; neither observation is accepted or erased
+by the compiler benefit. The candidate retains about 21% typed wall overhead. Ordinary memory and worker-copy attribution remain separate open items.
 Performance is unaccepted; the PR remains a draft with CI skipped. The original
 five-step protocol below is retained; its measurement stages are now complete.
 
@@ -99,14 +101,17 @@ checks, comparable before/after evidence and applicable validation.
 
 ## Integration evidence and sequence
 
-The product candidate is `1b548ce1d9016a4a3399dde70c39b5559a2a2333`.
+The baseline before empty-array specialisation is
+`1b548ce1d9016a4a3399dde70c39b5559a2a2333`.
 Its base is `4f46d0f7` on `next`, with no intervening base commits at preparation.
 The final product tree passed `make check` in 1157 seconds: unit 743s, bootstrap
 108s, functional 298s, release smoke 12s and quick start 1s. Both compiler fixed
 points and v9/v10-hosted launcher checks pass. The [validation record](../../../tests/VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026)
 retains the exact hashes, earlier failed run, watchdog correction and focused
-performance results. This integration preparation changes informational records
-only and reuses that product validation.
+performance results. The subsequent empty-array implementation passes a fresh
+canonical full run in 1217 seconds: unit 788s, bootstrap 108s, functional 299s,
+release smoke 11s and quick start 2s. The current implementation and measured
+trade-offs are retained in the [specialisation record](empty-array-member-specialisation.md).
 
 Integration self-review checks ancestry, default-v9 selection, the explicit v10
 switch, source-free artifact execution, the recorded acceptance boundaries and

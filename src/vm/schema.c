@@ -1428,6 +1428,47 @@ VMSchemaStatus vm_schema_structural_check(const VMSchemaHandle *type,
 VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Value *value,
                                          bool *matches, size_t *work);
 
+/* This path needs no temporary handle: the value is empty and the validated
+ * element expression is a closed leaf. Keep the ordinary resolution path when
+ * its budget/refcount preconditions cannot be proved without acquiring it. */
+static bool empty_array_member_check(VMSchemaHandle *type, bool is_variant,
+                                     size_t variant, size_t field, size_t *work,
+                                     VMSchemaStatus *status)
+{
+    VMSchemaOwner *owner = type->owner;
+    const VMSchemaRecord *record = &owner->tables.records[type->target];
+    if (record->binder != VM_SCHEMA_CLOSED &&
+        (record->binder >= owner->tables.binder_count || owner->tables.binders[record->binder]))
+        return false;
+    uint32_t expression;
+    if (is_variant) {
+        const VMSchemaEnum *group = vm_schema_enum(owner, type->target);
+        const VMSchemaVariant *choice = &owner->variants.variants[group->variant_start + variant];
+        expression = owner->variants.payloads[choice->payload_start + field];
+    } else expression = owner->tables.fields[record->field_start + field].type;
+    const VMSchemaType *root = &owner->tables.types[expression];
+    if (root->kind != SCHEMA_COLLECTION || root->target != SCHEMA_ARRAY ||
+        root->argument_count != 1 || owner->root_handles[expression]) return false;
+    const VMSchemaType *element = &owner->tables.types[owner->tables.arguments[root->argument_start]];
+    if ((element->kind != SCHEMA_CORE && element->kind != SCHEMA_NOMINAL) ||
+        element->argument_count) return false;
+    VMSchemaHandle *live = element->kind == SCHEMA_CORE ? owner->core_handles[element->target] :
+                                                       owner->nominal_handles[element->target];
+    size_t allocations = live ? 1 : 2;
+    size_t charge = allocations * sizeof(VMSchemaHandle) + sizeof(VMSchemaHandle *);
+    if (owner->refs > SIZE_MAX - allocations ||
+        charge > owner->budget->limit - owner->budget->used ||
+        (live && live->refs > SIZE_MAX - 2)) return false;
+    /* runtime_check_work checks the initial limit without incrementing; the
+     * structural path then visits the root schema, leaf schema and empty value. */
+    *status = SCHEMA_LIMIT;
+    if (*work >= VM_SCHEMA_MAX_VALUE_WORK) return true;
+    for (size_t i = 0; i < 3; i++)
+        if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return true;
+    *status = SCHEMA_OK;
+    return true;
+}
+
 static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_t variant,
                                     Value *const *values, size_t count, bool *matches, size_t *work)
 {
@@ -1448,6 +1489,13 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
     if (owner->budget->closed) return SCHEMA_CLOSED;
     bool all_accepted = true;
     for (size_t i = 0; i < count; i++) {
+        VMSchemaStatus empty_status;
+        if (!type->count && values[i] && values[i]->kind == V_ARRAY &&
+            !values[i]->as.sequence.count &&
+            empty_array_member_check(type, is_variant, variant, i, work, &empty_status)) {
+            if (empty_status != SCHEMA_OK) return empty_status;
+            continue;
+        }
         VMSchemaHandle *member = NULL;
         VMSchemaStatus status = is_variant ? vm_schema_variant_payload(type, variant, i, &member) :
                                             vm_schema_record_field(type, i, &member);

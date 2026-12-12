@@ -12,8 +12,12 @@ profiles. It confirms unresolved typed-execution and ordinary-memory costs.
 The [member-contract census and trial](roadmap/records/member-contract-resolution-trial.md)
 now identify 8.05 million simple-array root-cache misses per typed compiler build.
 A scalar-member borrowing trial passed native checks but did not improve wall/CPU
-time and raised ordinary RSS; it is rejected. The next bounded experiment targets
-simple-array contract construction, subject to lifetime and budget proof.
+time and raised ordinary RSS; it is rejected. The subsequent
+[empty-array specialisation](roadmap/records/empty-array-member-specialisation.md)
+avoids temporary handles for 7.31 million eligible requests. Four paired compiler
+builds improve typed wall time 2.96%, CPU 2.92% and instructions 2.61%, with exact
+output parity. Full canonical validation passes in 1217 seconds. Ordinary RSS and saved-array timing
+remain mixed; typed compilation still takes about 21% longer than ordinary v9.
 Integration is not yet recommended. The retained runtime
 passed local correctness validation, but performance
 acceptance, integration of the current branch and default-v10 promotion remain

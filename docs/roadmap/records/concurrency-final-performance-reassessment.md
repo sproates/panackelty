@@ -12,7 +12,10 @@ installation changed in this assessment.
 
 The [member-contract census and borrowing trial](member-contract-resolution-trial.md)
 now follow this assessment. The scalar-member trial is rejected; the product
-remains unchanged. The next bounded target is counted simple-array construction.
+remained unchanged in that trial. The subsequent
+[empty-array specialisation](empty-array-member-specialisation.md) is a bounded
+product candidate with a repeated typed-compiler improvement and still-open
+memory/control observations. Its separate record retains all follow-up evidence.
 The original recommendation below records why the census was started.
 
 ## Findings

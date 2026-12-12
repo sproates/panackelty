@@ -6,6 +6,23 @@
 
 # Validation profiling baseline
 
+## GI#789 empty-array member specialisation, 12 December 2026
+
+The [record](../docs/roadmap/records/empty-array-member-specialisation.md) retains
+the refined census, 6,912 baseline/trial parity cases, normal/sanitizer native
+checks, permanent schema and allocation-fault regressions, two detected mutations,
+16 compiler timing cells, nine executable-identity controls and 24 saved-workload
+cells. Typed compiler wall/CPU improve 2.96%/2.92%; ordinary RSS and saved-array
+observations remain open. Full canonical validation passes in 1217 seconds
+(unit 788s, bootstrap 108s, functional 299s, release smoke 11s, quick start 2s).
+The VM SHA remains 150f0ae06ad958624d05329f32f7e7978b3fc59ea7104c58cf6396b23b175454,
+and the v9 seed remains unchanged. The complete local log is
+/tmp/panack-empty-array-full.log, SHA-256
+e652588d932225494b3f8856d1776e584d25fdefc0a8df5b10f5bd398fdfd665.
+The historical timing-budget warning is retained; it is not a failed correctness
+check or a newly accepted validation-time threshold. No hosted CI,
+merge, default-v10 promotion or performance acceptance is claimed.
+
 ## GI#789 member-contract census and rejected borrowing trial, 12 December 2026
 
 The [record](../docs/roadmap/records/member-contract-resolution-trial.md) retains

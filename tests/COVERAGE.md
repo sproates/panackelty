@@ -1,5 +1,13 @@
 # Specification coverage
 
+Empty-array member checks are compared with explicit public resolution and
+runtime validation across core, nominal and nested element contracts, missing
+and live handles, tight budgets, null/mismatching/populated values and work-limit
+boundaries. Allocation-fault tests require eligible checks to allocate nothing
+and preserve ownership/budget state. Mutations disabling that path or changing
+its work charge are rejected. Full canonical validation passes in 1217 seconds;
+see the [specialisation record](../docs/roadmap/records/empty-array-member-specialisation.md).
+
 The typed-origin fixture checks mapped/unmapped artifact equality, complete ordered
 PC coverage against native disassembly and nearest source spans across imported
 modules, generic widening, closures, matches, loops, early exits, callbacks and
@@ -8,7 +16,11 @@ removal. The subsequent public typed map tests add exact replay, forward/reverse
 lookup, imports, Unicode, generic bodies, closures, ambiguous selectors, stale
 sources/artifacts/maps and inspection failure without publication. Parser tests
 reject incomplete, duplicate and non-dense listings and invalid UTF-8; native
-stdin inspection checks listing equality and invalid/oversized input rejection.\nBoth updated compiler fixed points, origin/parser probes and all six launcher\ngroups pass under v9 and v10. Canonical make check passes in 1157 seconds; see the\n[replay validation record](VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026).\nThe earlier origin-capture checkpoint includes a parent-overwrites-child negative control,
+stdin inspection checks listing equality and invalid/oversized input rejection.
+Both updated compiler fixed points, origin/parser probes and all six launcher
+groups pass under v9 and v10. Canonical make check passes in 1157 seconds; see the
+[replay validation record](VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026).
+The earlier origin-capture checkpoint includes a parent-overwrites-child negative control,
 compiler fixed points and canonical make check (1199 seconds) pass. See the [validation record](VALIDATION_PROFILE.md#gi789-typed-source-origin-capture-12-december-2026).
 
 The production typed-writer harness covers v9/v10 cache switching, cold/warm and

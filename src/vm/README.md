@@ -32,7 +32,10 @@ remain on v9; the native VM also executes the opt-in v10 profile. See the [devel
 for its provisional encoding, limits and ownership rules.
 
 `panack-vm disasm ARTIFACT.bc` decodes and verifies a complete v10 artifact before
-printing anything. It does not create an execution environment or invoke main.
+printing anything. `panack-vm disasm -` accepts the same bytes from stdin,
+rejecting input beyond 16 MiB. Typed source-map replay uses this route with a
+30-second process deadline and a 16 MiB output limit. It does not create an
+execution environment or invoke main.
 The development launcher exposes this for saved bytecode and temporary source
 compilation under `PANACKELTY_EXPERIMENTAL_TYPED=1`; default v9 listings retain
 the compiler's existing route. The native listing is diagnostic, not lossless

@@ -450,9 +450,12 @@ and saved-artifact routes share the renderer. Focused normal/sanitizer checks an
 canonical make check pass (1207 seconds). The internal typed writer now captures
 nearest source origins without changing artifact bytes. Focused v9/v10-hosted
 checks, both compiler fixed points and canonical make check (1199 seconds) pass;
-typed sidecar serialization
-and replay integration are still pending. Typed source maps and locate remain
-explicitly unsupported. Public owner construction and
+the subsequent typed sidecar and locate integration now uses exact replay and
+native inspection with a distinct v10 profile. Both fixed points and the v9/v10
+launcher checks pass; canonical make check passes in 1157 seconds. The full run
+also exposed and now covers anonymous interpolation lexing in the compiler test
+watchdog, without renewing the parser deadline. Focused unmapped timings overlap.
+Hosted integration and broader performance disposition remain pending. Public owner construction and
 multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
 No broad compiler rerun or default-v10 promotion follows from this assessment.
 

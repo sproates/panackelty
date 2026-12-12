@@ -10,16 +10,20 @@ caches. Package resolution and confinement remain owned by the existing launcher
 and loader. Library-only checks retain their existing semantic-check route.
 The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
 v10 verifier and diagnostic renderer, without executing the inspected program.
-Source-map compilation and locate still reject typed mode explicitly; direct
-compiler-bytecode disassembly remains v9-only. No route silently emits a v9
-replacement. This is development support, not default-v10 promotion.
+Opt-in source-map compilation and locate use a distinct local-replay-v10
+profile, retaining exact artifact/source/map replay and declaration identities.
+The compiler obtains verified instruction descriptions through bounded native
+inspection over stdin; the inspected program is never executed. Direct
+compiler-bytecode disassembly remains v9-only. This is development support,
+not default-v10 promotion.
 
 The typed writer now has an internal mapped-artifact entry point. It retains
 bounded instruction-origin ranges while lowering, then produces ordered
 FunctionSources and emitted-name identities without changing artifact bytes.
 Child origins take precedence over enclosing constructs; generated function
-completion is labelled separately. This is the capture foundation only: typed
-sidecar serialization, replay and public locate routing remain pending.
+completion is labelled separately. A shared SourceMapView supports v9 and v10
+serialization and lookup, preserving v9 sidecar bytes. typed_source_maps.panack
+checks native listing coverage against the captured dense instruction sequences.
 
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload

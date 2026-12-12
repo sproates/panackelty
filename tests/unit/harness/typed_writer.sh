@@ -62,11 +62,72 @@ absent "$work/stderr" 'compile cache: stored'
 printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
 pass
 
-case_name=typed-writer-map-boundary
-capture failure 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/map.json"
-contains "$work/stderr" 'typed source maps are not yet supported'
-[ ! -e "$work/mapped.bc" ] && [ ! -e "$work/map.json" ] || fail 'unsupported map published output'
-
+case_name=typed-writer-source-map-replay
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/map.bin"
+equal_files "$work/fresh.bc" "$work/mapped.bc"
+printf 'PANACKMAP1\nlocal-replay-v10\n' > "$work/expected-header"
+head -n 2 "$work/map.bin" > "$work/actual-header"
+equal_files "$work/expected-header" "$work/actual-header"
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stdout" 'source-map: lowered'
+contains "$work/stdout" 'function: main'
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function project/value.panack:answer --instruction 0
+contains "$work/stdout" 'expression: 42'
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --source-file project/value.panack --source-at 1 26
+contains "$work/stdout" 'Source: 42'
+contains "$work/stdout" 'CONST|Nat:42'
+capture 0 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function absent --instruction 0
+printf 'source-map: unavailable\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture failure 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/other-map.bin"
+[ ! -e "$work/other-map.bin" ] || fail 'existing artifact caused sidecar publication'
+capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the compiled artifact'
+printf 'pub pure answer(): Nat { 43 }\n' > "$project/value.panack"
+capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the compiled artifact'
+printf 'pub pure answer(): Nat { 42 }\n' > "$project/value.panack"
+cp "$work/map.bin" "$work/stale-map.bin"
+printf 'changed' >> "$work/stale-map.bin"
+capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/stale-map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the source map'
+capture failure 30 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
+contains "$work/stderr" 'native verification of typed source-map artifact failed'
+[ ! -e "$work/rejected.bc" ] && [ ! -e "$work/rejected-map.bin" ] || fail 'inspection failure published output'
+capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
+contains "$work/stderr" 'require the native VM path'
+[ ! -e "$work/missing-vm.bc" ] && [ ! -e "$work/missing-vm.map" ] || fail 'missing inspector published output'
+cp "$work/mapped.bc" "$work/changed.bc"
+printf 'changed' >> "$work/changed.bc"
+capture failure 30 "$panack" locate "$work/changed.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'cannot validate the compiled artifact'
+mkdir "$work/map-project"
+cp "$project/value.panack" "$work/map-project/value.panack"
+cat > "$work/map-project/main.panack" <<'SOURCE'
+import "value.panack" as value
+pure answer(): Nat { 99 }
+pure identity[T](item:T):T { item }
+main(): Void {
+  label = "été 🚀"
+  callback = (n:Nat):Nat => n + 1
+  print(identity(callback(value.answer())))
+  print("MAP MUST NOT EXECUTE")
+}
+SOURCE
+capture 0 30 "$panack" compile "$work/map-project/main.panack" -o "$work/complex.bc" --source-map "$work/complex.map"
+absent "$work/stdout" 'MAP MUST NOT EXECUTE'
+capture failure 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --function answer --instruction 0
+contains "$work/stderr" 'ambiguous function selector'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --function main --instruction 0
+contains "$work/stdout" 'start: 5:11'
+contains "$work/stdout" 'end: 5:18'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --source-file project/main.panack --source-at 3 30
+contains "$work/stdout" '(shared generic body)'
+contains "$work/stdout" 'LOAD|'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --source-file project/main.panack --source-at 6 31
+contains "$work/stdout" 'BINARY|operator=+'
+capture 0 30 "$panack" locate "$work/complex.bc" --source "$work/map-project/main.panack" --source-map "$work/complex.map" --source-file project/main.panack --source-at 1 1
+contains "$work/stdout" 'This import selects a module at compile time'
 pass
 
 case_name=typed-writer-resolved-package-cache

@@ -21,9 +21,12 @@ caches. Package resolution and confinement remain owned by the existing launcher
 and loader. Library-only checks retain their existing semantic-check route.
 The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
 v10 verifier and diagnostic renderer, without executing the inspected program.
-Source-map compilation and locate still reject typed mode explicitly; direct
-compiler-bytecode disassembly remains v9-only. No route silently emits a v9
-replacement. This is development support, not default-v10 promotion.
+Opt-in source-map compilation and locate use a distinct local-replay-v10
+profile, retaining exact artifact/source/map replay and declaration identities.
+The compiler obtains verified instruction descriptions through bounded native
+inspection over stdin; the inspected program is never executed. Direct
+compiler-bytecode disassembly remains v9-only. This is development support,
+not default-v10 promotion.
 
 The typed writer now exposes compile_checked_typed_modules_with_sources as an
 internal capture route, returning the same artifact bytes with FunctionSources
@@ -39,13 +42,15 @@ construct. This does not claim a direct one-to-one source operation.
 Each function permits at most one million origin ranges and four million visited
 PCs during materialisation, alongside existing instruction/artifact limits.
 Unmapped emission retains no ranges and does not materialise instruction origins.
-The default writer remains v9. Typed map serialization and locate still reject
-requests: the next step is a format-neutral map view, distinct typed replay profile
-and selector mapping through the emitted declaration identities. Replay must retain
-exact artifact/source identity and bounded path handling. Reusing v9 instruction
-positions for v10 is not a valid mapping strategy.
+The default writer remains v9. The public map integration now uses a shared
+SourceMapView and distinct local-replay-v10 profile. It compares regenerated
+artifact/source/map bytes exactly, resolves typed emitted names through declaration
+identities and checks spans against loaded snapshots. Native inspection over stdin
+verifies freshly emitted bytes and supplies instruction descriptions, with a
+30-second deadline and 16 MiB input/output bounds. Listing coverage must match
+every captured function and dense PC sequence. No foreign sidecar paths are opened.
 
-The remaining public integration must preserve these boundaries:
+The implemented public integration preserves these boundaries:
 
 - Adapt v9 SourceMappedProgram and typed origins to a format-neutral map view;
   do not manufacture v9 instructions to stand in for typed instructions.

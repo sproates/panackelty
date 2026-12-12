@@ -2,6 +2,42 @@ import project/src/compiler/loader::{load_project_sources, loaded_package_bindin
 import project/src/compiler/project_frontend::{namespace_gate_diagnostic}
 import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules, compile_checked_typed_modules_with_sources}
 import stdlib/host as host
+import project/src/compiler/typed_source_maps::{typed_inspection_view, inspect_typed_source_map, TypedMappedArtifact}
+import project/src/compiler/emitter::{FunctionSources, InstructionSource}
+import project/src/compiler/types::{SourcePos, SourceSpan}
+
+pure inspection_contracts(): Bool {
+  span = SourceSpan(SourcePos("fixture", 0, 1, 1), SourcePos("fixture", 1, 1, 2))
+  origin = InstructionSource(0, span, true, "typed lowering")
+  artifact = TypedMappedArtifact("".encode_utf8(), [FunctionSources("main", [origin])], map())
+  valid = "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n0|RETURN\n"
+  match typed_inspection_view(artifact, valid.encode_utf8().push(255)) {
+    Ok(view) => { return false }, Error(problem) => {}
+  }
+  match typed_inspection_view(artifact, valid.encode_utf8()) {
+    Error(problem) => { return false },
+    Ok(view) => { if view.profile != "local-replay-v10" || view.instructions.get("main") != ["RETURN"] { return false } }
+  }
+  for text in ["", "BYTECODE|9\nFUNCTION|\"main\"|pure|[]\n0|RETURN\n",
+    "BYTECODE|10\n", "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n",
+    "BYTECODE|10\nFUNCTION|\"other\"|pure|[]\n0|RETURN\n",
+    "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n1|RETURN\n",
+    "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n00|RETURN\n",
+    "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n0|\n",
+    "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n0|RETURN",
+    valid + "1|RETURN\n", valid + "FUNCTION|\"main\"|pure|[]\n0|RETURN\n",
+    "BYTECODE|10\nUNKNOWN|metadata\nFUNCTION|\"main\"|pure|[]\n0|RETURN\n"] {
+    match typed_inspection_view(artifact, text.encode_utf8()) {
+      Ok(view) => { return false }, Error(problem) => {}
+    }
+  }
+  duplicate = TypedMappedArtifact(artifact.bytes, [artifact.sources[0], artifact.sources[0]], map())
+  non_dense = TypedMappedArtifact(artifact.bytes, [FunctionSources("main", [InstructionSource(1, span, true, "typed lowering")])], map())
+  for invalid in [duplicate, non_dense] {
+    match typed_inspection_view(invalid, valid.encode_utf8()) { Ok(view) => { return false }, Error(problem) => {} }
+  }
+  true
+}
 
 pure hex(data: Bytes): Str {
   alphabet = "0123456789abcdef"
@@ -15,6 +51,7 @@ pure hex(data: Bytes): Str {
 main(): Void {
   args = host.arguments()
   if args.len() != 1 { return host.exit(2) }
+  if !inspection_contracts() { print("typed inspection parser contract failed"); return host.exit(7) }
   source = load_project_sources(args[0])
   for diagnostic in source.loaded.diagnostics {
     if !namespace_gate_diagnostic(diagnostic) { print(diagnostic.message); return host.exit(3) }
@@ -29,6 +66,8 @@ main(): Void {
     print(problem); return host.exit(5)
   }
   if plain != mapped.bytes { print("mapping changed artifact bytes"); return host.exit(6) }
+  inspected <- inspect_typed_source_map(mapped) or problem { print(problem); return host.exit(8) }
+  if inspected.sources != mapped.sources { print("inspection changed origins"); return host.exit(9) }
   print(hex(mapped.bytes))
   for function in mapped.sources {
     print("FUNCTION|" + function.name + "|${function.entries.len()}")

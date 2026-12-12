@@ -4,25 +4,29 @@ The typed-origin fixture checks mapped/unmapped artifact equality, complete orde
 PC coverage against native disassembly and nearest source spans across imported
 modules, generic widening, closures, matches, loops, early exits, callbacks and
 awaited calls. Generated epilogues are labelled; saved execution survives source
-removal. This covers the internal writer API, not public typed sidecar/locate
-support. Both v9/v10-hosted probes, a parent-overwrites-child negative control,
+removal. The subsequent public typed map tests add exact replay, forward/reverse
+lookup, imports, Unicode, generic bodies, closures, ambiguous selectors, stale
+sources/artifacts/maps and inspection failure without publication. Parser tests
+reject incomplete, duplicate and non-dense listings and invalid UTF-8; native
+stdin inspection checks listing equality and invalid/oversized input rejection.\nBoth updated compiler fixed points, origin/parser probes and all six launcher\ngroups pass under v9 and v10. Canonical make check passes in 1157 seconds; see the\n[replay validation record](VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026).\nThe earlier origin-capture checkpoint includes a parent-overwrites-child negative control,
 compiler fixed points and canonical make check (1199 seconds) pass. See the [validation record](VALIDATION_PROFILE.md#gi789-typed-source-origin-capture-12-december-2026).
 
 The production typed-writer harness covers v9/v10 cache switching, cold/warm and
 edited builds, invalid input without publication, resolved local dependencies,
-exact source/saved output and explicit unsupported-map errors through the panack
-launcher. The added sixth group checks typed source/saved disassembly equality,
+exact source/saved output and typed source-map replay through the panack launcher. The added sixth group checks typed source/saved disassembly equality,
 source-free inspection, composite/generic schema operands, no execution, invalid
 input and v9 rejection, and temporary-file cleanup. The native renderer unit
 checks all 37 opcodes, each constant kind, control/NUL escaping and output failure.
 All six launcher groups pass with both v9- and v10-hosted compilers. The renderer
 also passes ASan/UBSan; a deliberate constant-truncation mutation fails its test.
 Canonical make check passes in 1207 seconds for this disassembly change.
-Whole-artifact reuse is supported; typed module-code caching and source maps are
-not claimed. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+Whole-artifact reuse and opt-in typed source maps are supported; typed module-code
+caching is not claimed. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
 for both fixed points, the refreshed v9 seed and full-suite validation (1158s).
 Indexed and typed compiler watchdog phases retain deadlines, with real-stall,
-recovery and phase-mapping mutation coverage.
+recovery and phase-mapping mutation coverage. Anonymous interpolation lexing now
+remains within its enclosing parser's allowance, with no deadline renewal and
+checks for unmatched events and missing identities outside parsing.
 
 The [selected synchronous worker file backend](../docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
 adds ten source-free real-file scenarios to the eighteen controlled application

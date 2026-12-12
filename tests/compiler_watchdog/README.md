@@ -15,7 +15,10 @@ Both use the existing seed and native VM implementation. The fixture's outer
 
 The native supervisor gives each module's lexing, parsing, signature checking,
 guard checking and body checking a separate 90-second allowance. Function
-observations never renew a module deadline. Loading/preparation, effect
+observations never renew a module deadline. Anonymous interpolation lexing is
+charged to its enclosing module parser without a fresh allowance. Its entry and
+return events must balance; missing module identity outside that context still
+fails. Loading/preparation, effect
 checking, code generation and serialisation also have bounded work units.
 Parent clocks pause for explicitly bounded children and resume their remaining
 allowance afterwards. Startup and time outside reported stages remain bounded.

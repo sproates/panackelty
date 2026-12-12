@@ -6,6 +6,74 @@
 
 # Validation profiling baseline
 
+## GI#789 typed source-map replay, 12 December 2026
+
+Opt-in v10 map compilation and locate now share the existing bounded local replay
+contract through SourceMapView. The distinct local-replay-v10 profile includes
+lowering reasons; v9 sidecar bytes remain unchanged. Typed selectors use emitted
+declaration identities, and reverse lookup displays verified native instructions.
+The compiler sends freshly emitted bytes to native `disasm -`, with a 30-second
+deadline and 16 MiB input/output bounds, without executing the inspected program.
+The default writer, seed format and stable installation remain v9.
+
+Focused tests cover exact mapped/unmapped artifacts, forward/reverse queries,
+imports, ambiguous names, Unicode code-point positions, generic bodies, closures,
+compile-time declarations, stale sources/artifacts/maps, cross-format rejection,
+and inspection failure without publication. The parser checks complete dense PC
+coverage and rejects missing, repeated and unknown functions, invalid UTF-8,
+wrong profiles and truncated output. Unit checks reject invalid source bounds.
+Native stdin/file listings agree; empty, invalid and oversized input yields no
+listing. The existing source-map unit and CLI suites pass 72 and 57 checks.
+A direct comparison with the pre-change compiler preserves v9 artifact and
+sidecar bytes exactly for the multi-module instruction-source fixture.
+
+Self-review covered the publication order, exact replay before attribution,
+source snapshot bounds, native process lifecycle and format-specific selector
+mapping. The v10 self-build caught an unsupported host_decode_utf8 dependency
+introduced by using the public UTF-8 wrapper. The implementation now reuses the
+compiler's existing UTF-8 validator and byte decoding path. Test coordinates
+were corrected to select generic and closure expressions rather than their
+braces or child variables. No new native capability was added.
+
+The first full run stopped after 884 seconds: compiler_skeleton/source was rejected
+by the test watchdog when interpolation parsing invoked an anonymous lexer.
+Its compile and saved-bytecode checks passed. The watchdog now charges anonymous
+lexer work to its enclosing module parser without renewing its deadline; missing
+module identity elsewhere and unbalanced entry/return events still reject.
+Budget checks cover healthy completion, stalled and repeated fragments, and
+unbalanced events; a real interpolation fixture exercises the observer path.
+The failed run is retained and is not counted as successful validation.
+
+Native artifact oracles pass. The refreshed v9 seed reaches three identical stages,
+SHA-256 a5e96feaa24fbc1707dcbb797eda93e30a431f1e583822e1dc197dc2c9f3fb16.
+Three v10 compiler self-builds agree at
+a72df122ddf9052c9bc6c7617854e5632bed7453d143e5c2553d5116b411ad93.
+The origin/parser probe and all six launcher groups pass with both v9- and
+v10-hosted compilers. The corrected watchdog passes budget, real stall/recovery
+and nested interpolation tests; the compiler-skeleton source fixture now matches
+its expected transcript exactly. Final canonical make check passes in 1157 seconds
+(19 minutes 17 seconds): unit 743s, bootstrap 108s, functional 298s, release smoke
+12s and quick start 1s. Relocated installation checks pass. The historical timing
+budget warnings are not current acceptance thresholds. Documentation and local
+link checks pass. No website or release publication is involved.
+
+With mapping disabled, one warm-up and four alternating before/after pairs retain
+identical artifacts. V9 package-tool compilation has wall medians of 4.19s before
+and 4.25s after, with overlapping 4.14–4.20s and 4.14–4.37s ranges; median RSS is
+191.461 and 191.633 MiB. The supported 120-function v10 fixture has 0.210s and
+0.215s medians, both within 0.21–0.22s; median RSS is 48.250 and 48.938 MiB.
+These small, overlapping samples do not establish a speedup or broader performance
+acceptance. The retained pre-change compiler is SHA-256
+750a7b405d1def41b776d0eadb0ebcc82ba82adaaac0776d41f38a3bf9d8e017.
+
+The same typed fixture with mapping enabled takes a 0.44s median (0.42–0.44s),
+with 57.664 MiB median RSS after one warm-up and four measured runs. All five mapped
+artifacts equal ordinary typed output. This is optional compilation/inspection
+work; runtime execution and the default compilation path do not collect maps.
+Measurements ran without the full test suite competing for CPU. Broader retained
+ordinary-runtime and v10 compiler costs still require owner disposition.
+Logs and comparison artifacts are retained under /tmp/panack-typed-maps-*.
+
 ## GI#789 typed source-origin capture, 12 December 2026
 
 The internal mapped writer returns byte-identical v10 artifacts plus ordered

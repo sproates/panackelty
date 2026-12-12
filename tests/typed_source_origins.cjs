@@ -35,12 +35,23 @@ async main():Unit {
 `;
   const files = {'main.panack': source, 'helper.panack':'pub pure number():Nat { 11 }\n'};
   for (const [name,text] of Object.entries(files)) fs.writeFileSync(path.join(root,name), text);
-  const env = {...process.env, PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'), PANACKELTY_BOOTSTRAP_ROOT:root};
+  const env = {...process.env, PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'), PANACKELTY_BOOTSTRAP_ROOT:root,
+    PANACKELTY_VM_PATH:path.resolve('panack-vm')};
   const rows = run(['run',probe,path.join(root,'main.panack')],env).trimEnd().split('\n');
   const hex = rows.shift(); assert.match(hex,/^(?:[0-9a-f]{2})+$/);
   const artifact = path.join(root,'program.bc'); fs.writeFileSync(artifact,Buffer.from(hex,'hex'));
   assert.equal(run(['run',artifact],env),'26\n');
   const listing = run(['disasm',artifact],env).trimEnd().split('\n');
+  const stdinListing = spawnSync('./panack-vm',['disasm','-'],{input:fs.readFileSync(artifact),encoding:'utf8',timeout:30000});
+  assert.ifError(stdinListing.error);
+  assert.equal(stdinListing.status,0,stdinListing.stderr);
+  assert.deepEqual(stdinListing.stdout.trimEnd().split('\n'),listing);
+  for (const input of [Buffer.alloc(0),Buffer.from('invalid artifact'),Buffer.alloc(16*1024*1024+1)]) {
+    const rejected = spawnSync('./panack-vm',['disasm','-'],{input,encoding:'utf8',timeout:30000});
+    assert.ifError(rejected.error);
+    assert.notEqual(rejected.status,0);
+    assert.equal(rejected.stdout,'');
+  }
   const instructions = new Map(); let name;
   for (const row of listing) {
     if (row.startsWith('FUNCTION|')) { name = JSON.parse(row.split('|')[1]); instructions.set(name,[]); }

@@ -3,8 +3,9 @@
 The development typed-body writer has an optional mapped-artifact API. It captures
 actual lowering PC ranges, keeps nearest child origins and marks generated
 function epilogues. Origins are materialised only on request and leave v10 bytes
-unchanged. The existing source-map sidecar and locate commands remain v9-only;
-the typed capture API is their implementation foundation, not public integration.
+unchanged. Opt-in source-map compilation and locate use these origins with a
+distinct local-replay-v10 sidecar profile and native instruction descriptions.
+The default writer and existing v9 map format remain unchanged.
 
 Panackelty bytecode is the contract between the compiler and VM. Version 8 begins
 with the `PANACKBC` magic header and a two-byte version, followed by a compact,

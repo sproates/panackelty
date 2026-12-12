@@ -27,16 +27,16 @@ tracks the remaining transition and acceptance work.
 The 12 December integration adds the opt-in writer to the normal compiler driver,
 including standalone and manifest applications and format-separated whole-artifact
 caching. The launcher now supports verified native v10 disassembly of source and
-saved artifacts; typed source maps and locate remain explicit unsupported routes. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+saved artifacts; opt-in typed source maps and locate now use exact local replay. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
 tracks the production-source fixed point and seed validation separately from the
 earlier isolated proof. The seed format and default writer remain v9.
 
-The typed-origin capture checkpoint refreshes the v9 seed to
-750a7b405d1def41b776d0eadb0ebcc82ba82adaaac0776d41f38a3bf9d8e017.
+The typed source-map replay checkpoint refreshes the v9 seed to
+a5e96feaa24fbc1707dcbb797eda93e30a431f1e583822e1dc197dc2c9f3fb16.
 Three successive v10 compiler builds also agree at
-e141bf2e137884f20e299c0bcdc8a6d49309a074518bc361ae40bf1d96eb5e8d.
-Optional origin capture preserves emitted bytes; typed sidecar and locate
-integration remain pending. The default writer remains v9; the stable installation
+a72df122ddf9052c9bc6c7617854e5632bed7453d143e5c2553d5116b411ad93.
+Optional origin capture preserves emitted bytes. The subsequent typed sidecar
+and locate integration retains exact replay with a distinct v10 profile. The default writer remains v9; the stable installation
 has not changed.
 
 The milestones below preserve evidence from earlier stages. Their seed hashes,

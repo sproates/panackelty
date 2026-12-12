@@ -37,9 +37,12 @@ caches. Package resolution and confinement remain owned by the existing launcher
 and loader. Library-only checks retain their existing semantic-check route.
 The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
 v10 verifier and diagnostic renderer, without executing the inspected program.
-Source-map compilation and locate still reject typed mode explicitly; direct
-compiler-bytecode disassembly remains v9-only. No route silently emits a v9
-replacement. This is development support, not default-v10 promotion.
+Opt-in source-map compilation and locate use a distinct local-replay-v10
+profile, retaining exact artifact/source/map replay and declaration identities.
+The compiler obtains verified instruction descriptions through bounded native
+inspection over stdin; the inspected program is never executed. Direct
+compiler-bytecode disassembly remains v9-only. This is development support,
+not default-v10 promotion.
 
 Task owners maintain an exact count of READY roots, published only after successful
 admission and adjusted by the common status-transition helper. Descendants do not

@@ -18,7 +18,7 @@ This record does not allocate concurrency or the HTML/crawler programme to a rel
 
 ### Provisional programme estimate
 
-The 12 December status assessment estimates 85% engineering progress for the
+The 12 December status assessment estimates 87% engineering progress for the
 current native-owned cooperative concurrency scope, using the unchanged
 11 December weights. This is not accepted release completion or a time forecast.
 Keep them stable in later reports unless evidence changes the scope or estimate.
@@ -31,8 +31,12 @@ implementation are outside this denominator.
 | Typed v10 execution and composite transport | 30% | 90% | 27 points |
 | Application completion and real backend | 10% | 100% | 10 points |
 | Performance analysis and acceptance | 20% | 65% | 13 points |
-| Writer/seed transition and integration | 10% | 50% | 5 points |
-| Total | 100% | | 85 points |
+| Writer/seed transition and integration | 10% | 70% | 7 points |
+| Total | 100% | | 87 points |
+
+Typed source-map replay, both compiler fixed points and full local validation
+move writer/integration from 50% to 70%, adding two points without changing the
+weights. Hosted integration and owner performance disposition remain open.
 
 Foundation implementation earns most of the credit; final programme acceptance
 still depends on the gates below. The validated stored-parameter correction closes the
@@ -41,8 +45,8 @@ the selected application contract, moving that area from 60% to 100% and adding
 four weighted points. Performance disposition and final writer/integration gates
 remain open. The validated production writer/cache/manifest routes, refreshed v9
 seed and production v10 fixed point move writer/seed integration from 20% to 50%,
-adding three weighted points. Typed maps and final integration are
-still unfinished. Stronger backend guarantees remain separate, unselected scope.
+adding three weighted points at that earlier checkpoint. Typed maps are now
+validated; final integration remains unfinished. Stronger backend guarantees remain separate, unselected scope.
 
 ### What the performance evidence establishes
 
@@ -89,7 +93,7 @@ Do not turn older byte-only checkpoint limitations into new implementation tasks
 | Application completion | The [bounded application fixture](roadmap/records/worker-application-completion-acceptance.md) retains eighteen controlled schedules and adds ten selected synchronous file-backend cases. Real exclusive creation, write/close/readback, acknowledgement, finalisation, conflicts and teardown pass normal/sanitizer checks; two isolated mutations are rejected. Canonical make check passes in 1173 seconds. | The selected contract establishes process-observed file completion and synchronous quiescence. Fsync durability, atomic batch publication, crash recovery and asynchronous host cancellation require separate backend contracts; no additional backend is selected for this delivery. |
 | Representative worker acceptance | A fixed cooperative byte pipeline is measured. The new saved-v10 composite fixture checks exact output, full data/control paths, cancellation, unknown outcomes and drained ownership, including a retained Error-message snapshot. | The two-item ASCII fixture is correctness evidence, not a representative throughput workload. Capacity, pure/serial and fixed W1/W2/W4 owner preflights pass, including held-lease cancellation. The first fixed throughput/CPU/RSS comparison is recorded. The separate per-record observer now passes normal/sanitizer correlation checks and all twenty fixed cells. Keep admission/copy attribution unresolved until a matched control supports it; the selected file-backend cases now pass focused normal/sanitizer checks, with canonical make check passing in 1173 seconds. |
 | Performance disposition | Ordinary-runtime memory/time, typed execution and worker costs remain open. | Present retained results and the agreed missing representative evidence for explicit owner disposition. Do not restart optimisation automatically or invent a passing threshold. |
-| Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. Native typed disassembly now passes focused normal/sanitizer checks and canonical make check (1207s). | Complete typed source maps, repeat affected comparisons on that final candidate, and perform applicable full and hosted integration validation. Default promotion still requires explicit performance acceptance. |
+| Writer/seed and integration | The isolated fixed point passes. The production driver now supports opt-in standalone/manifest emission and format-separated whole-artifact caching; focused launcher checks, both compiler fixed points and canonical make check (1158s) pass. Native typed disassembly passes focused normal/sanitizer checks and canonical make check (1207s). Typed source-map replay now passes both compiler fixed points, v9/v10 launcher checks and canonical make check (1157s); focused unmapped timing ranges overlap. | Perform applicable hosted integration validation and present retained performance evidence for owner disposition. Default promotion still requires explicit performance acceptance. |
 
 ### Recommended continuation
 
@@ -127,27 +131,27 @@ applications with format-separated whole-artifact caching. Five focused launcher
 groups and artifact preflight pass; v9 seed refresh, production v10 fixed point
 and canonical make check pass (1158 seconds). The seed refresh also exposed stale
 watchdog phase names; indexed and typed checking now retain bounded observation
-with deliberate-stall and mutation coverage. Typed
-source maps and locate explicitly reject requests and remain pending. Native
+with deliberate-stall and mutation coverage. Native
 v10 disassembly now covers verified source and saved artifacts without execution.
 All 37 opcodes, constants and schema references have focused coverage; sanitizer
 checks and canonical make check pass (1207 seconds). The conservative overall
-estimate stays at 85% while typed mapping and final integration remain open.
+estimate advances to 87% with validated typed mapping; final integration remains open.
 The internal writer now captures bounded nearest-source origins with identical
-v10 bytes and explicit epilogue attribution. Typed sidecar serialization, replay
-and public locate routing are still pending; origin capture alone does not close
-that gate. The capture fixture passes under v9- and v10-hosted probes, both
-compiler fixed points pass, and canonical make check passes in 1199 seconds.
-Focused unmapped compilation timings overlap; broader performance disposition
-remains open.
-Next complete typed mapping and repeat
-affected comparisons before
-integration or default-v10 promotion.
+v10 bytes and explicit epilogue attribution. The subsequent typed sidecar, exact
+replay and public locate implementation now uses a distinct v10 profile and bounded
+native inspection. Both compiler fixed points and v9/v10-hosted launcher checks
+pass; canonical make check passes in 1157 seconds. The compiler watchdog now
+charges anonymous interpolation lexing to its enclosing parser without renewing
+the deadline. Focused before/after unmapped timings overlap; broader performance
+disposition remains open. The earlier origin-capture checkpoint passed canonical
+make check in 1199 seconds.
+Next prepare hosted integration and the retained performance disposition before
+default-v10 promotion.
 A public owner API and multicore execution remain separate scope decisions, not implied prerequisites
 for this existing service boundary.
 
-Final writer/seed checks, affected performance comparisons and integration remain
-required before promotion. The delivery maintainer owns these engineering and
+Hosted integration and owner performance disposition remain required before
+promotion. The delivery maintainer owns these engineering and
 evidence actions; only the owner can accept the trade-offs or change release scope.
 Passing a test or agreeing to continue is not acceptance of the remaining costs.
 The wider HTML toolkit/crawler remains open; this record does not claim parser,

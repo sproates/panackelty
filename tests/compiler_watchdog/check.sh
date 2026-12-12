@@ -75,3 +75,12 @@ expect 0 "$watchdog" 90 "$work/recovery" "$observer" run bootstrap/compiler-v9.b
 cmp tests/functional/cases/hello_world/expected.stdout "$work/out"
 test ! -s "$work/err"
 echo 'PASS compiler watchdog real phase stalls and recovery'
+cat > "$work/interpolation.panack" <<'SOURCE'
+main(): Void { print("${[1,2].len()}") }
+SOURCE
+mkdir "$work/interpolation"
+expect 0 env PANACKELTY_BOOTSTRAP_ROOT="$work" "$watchdog" 90 "$work/interpolation" "$observer" run bootstrap/compiler-v9.bc run "$work/interpolation.panack"
+printf '2\n' > "$work/expected"
+cmp "$work/expected" "$work/out"
+test ! -s "$work/err"
+echo 'PASS compiler watchdog nested interpolation lexer'

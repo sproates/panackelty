@@ -10,6 +10,7 @@
 #define WATCHDOG_DEPTH 32
 typedef struct {
     unsigned phase;
+    unsigned inline_lex_depth;
     char module[WATCHDOG_TEXT];
     double used;
 } WatchdogUnit;
@@ -85,6 +86,21 @@ static bool watchdog_event(WatchdogBudget *budget, bool entering, const char *na
         if (!strcmp(name, watchdog_phases[i])) { phase = i; break; }
     }
     if (!phase) return true;
+    /* Interpolation lexes an anonymous fragment inside module parsing. Keep
+     * charging that work to the parser, without granting another allowance. */
+    WatchdogUnit *active = &budget->units[budget->depth - 1];
+    if (phase == 6 && !*module && active->phase == 7) {
+        if (entering) {
+            if (active->inline_lex_depth == WATCHDOG_DEPTH)
+                return watchdog_fail(budget, "Inline lexer nesting exceeds the observer limit.");
+            active->inline_lex_depth++;
+        } else {
+            if (!active->inline_lex_depth)
+                return watchdog_fail(budget, "Inline lexer return has no matching entry.");
+            active->inline_lex_depth--;
+        }
+        return true;
+    }
     if (phase >= 6 && !*module) return watchdog_fail(budget, "Module progress has no source path.");
     if (entering) {
         if (budget->depth == WATCHDOG_DEPTH || strlen(module) >= WATCHDOG_TEXT)
@@ -95,7 +111,7 @@ static bool watchdog_event(WatchdogBudget *budget, bool entering, const char *na
         budget->function[0] = 0;
     } else {
         WatchdogUnit *unit = &budget->units[budget->depth - 1];
-        if (budget->depth == 1 || unit->phase != phase || strcmp(unit->module, module))
+        if (budget->depth == 1 || unit->phase != phase || strcmp(unit->module, module) || unit->inline_lex_depth)
             return watchdog_fail(budget, "Progress return does not match its active module/stage.");
         snprintf(budget->completed_text, sizeof(budget->completed_text),
                  "%s %.3fs: %.3800s", name, unit->used, module);

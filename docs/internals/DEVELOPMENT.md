@@ -68,8 +68,10 @@ are bypassed. Unset the variable for ordinary v9 emission. With this switch,
 `bin/panack disasm SOURCE.panack` compiles and verifies a temporary v10 artifact
 and prints its diagnostic listing without executing it.
 `bin/panack disasm ARTIFACT.bc` inspects saved v10 without source files. The native equivalent is
-`panack-vm disasm ARTIFACT.bc`. Typed source maps and locate still fail explicitly;
-library-only checks retain their existing route. Neither this switch nor a successful build selects
+`panack-vm disasm ARTIFACT.bc`. Native `disasm -` reads at most 16 MiB from stdin.
+The same opt-in supports source-map compilation and locate, with exact v10 replay.
+The launcher supplies PANACKELTY_VM_PATH; direct compiler-bytecode map invocations
+must supply that absolute native VM path. Library-only checks retain their existing route. Neither this switch nor a successful build selects
 v10 as the release default.
 
 For reproducible local build/validation measurements, see the

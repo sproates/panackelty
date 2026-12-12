@@ -6,6 +6,12 @@
 
 # Validation profiling baseline
 
+## GI#789 typed call costs, 12 December 2026
+
+The [comparison](../docs/roadmap/records/typed-call-cost.md) covers four profiles,
+six counting runs and 26 timed builds with identical output. Both prototypes
+remain isolated. The untyped TCP assertion and successful rechecks are recorded.
+
 ## GI#789 packed named-value storage, 12 December 2026
 
 The [record](../docs/roadmap/records/packed-named-value-storage.md) retains four

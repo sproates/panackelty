@@ -9,6 +9,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [Final concurrency performance reassessment](records/concurrency-final-performance-reassessment.md)
 - [Member contract resolution census and borrowing trial](records/member-contract-resolution-trial.md)
 - [Empty-array member contract specialisation](records/empty-array-member-specialisation.md)
+- [Typed compiler call costs](records/typed-call-cost.md)
 - [Packed storage for named values](records/packed-named-value-storage.md)
 - [Composite worker acceptance reconciliation](records/worker-composite-acceptance-reconciliation.md)
 - [Composite worker payload contract](records/composite-worker-payload-contract.md)

@@ -20,6 +20,10 @@ run and both storage prototypes remain recorded. Performance acceptance and
 integration are open; the owner's earlier rejection has not been superseded.
 The PR remains draft, with hosted CI skipped and default v9 unchanged.
 
+The [typed call experiment](roadmap/records/typed-call-cost.md) isolated a
+repeatable 0.39–0.42s reduction in the v10 minus v9 gap with checked direct
+contract lookup. This remains a prototype. Ordinary peak memory needs review.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

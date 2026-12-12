@@ -39,6 +39,15 @@ The two-allocation prototype has lower compiler RSS than the selected faster
 one-allocation prototype; that trade-off and the failed historical-count test
 remain recorded. The owner has not accepted the remaining costs.
 
+The [checked lookup comparison](typed-call-cost.md#product-comparison)
+passed full validation in 1,099 seconds against a 120 second target.
+Direct function lookup reduced typed compiler wall time by 3.04% and CPU
+time by 2.90%. The initial v9 wall increase of 1.98% did not repeat in six
+further pairs (-0.74%). Typed compilation took 15.64% longer than v9 in
+the product comparison. Ordinary performance and acceptance remain open.
+The delivery maintainer should recheck v9 and saved arrays alongside the
+next candidate. Keep the change in development pending that review.
+
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
 The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)

@@ -6,6 +6,17 @@
 
 # Validation profiling baseline
 
+## GI#789 checked function lookup, 12 December 2026
+
+The [product record](../docs/roadmap/records/typed-call-cost.md#product-comparison)
+covers 16 single-binary controls, four counting runs, 12 enum trials,
+16 product compiler runs, 24 saved workloads and 12 v9 rechecks.
+Full make check passed in 1,099 seconds against the 120 second budget.
+Direct function lookup reduced typed compiler wall time by 3.04% and CPU
+time by 2.90%. The initial v9 wall increase of 1.98% did not repeat in six
+further pairs (-0.74%). Typed compilation took 15.64% longer than v9 in
+the product comparison. Ordinary performance and acceptance remain open.
+
 ## GI#789 typed call costs, 12 December 2026
 
 The [comparison](../docs/roadmap/records/typed-call-cost.md) covers four profiles,

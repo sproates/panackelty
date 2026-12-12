@@ -1,5 +1,10 @@
 # Specification coverage
 
+The schema call tests exercise dense tables, missing IDs and sparse tables.
+A valid ID that indexes a different contract must resolve to the correct
+slot and enforce that slot's generic arity. See the
+[lookup comparison](../docs/roadmap/records/typed-call-cost.md#product-comparison).
+
 Packed named-value tests cover independent name copies, differently sized and
 UTF-8 field names, repeated children, nested lifetime, empty records/variants,
 ordinary closure cleanup and impossible counts. Fault tests require exactly one

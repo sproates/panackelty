@@ -2232,14 +2232,20 @@ VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
     *out = NULL;
     if (!owner || (count && !arguments)) return SCHEMA_INVALID;
     if (owner->budget->closed) return SCHEMA_CLOSED;
-    size_t low = 0, high = owner->functions.function_count;
-    while (low < high) {
-        size_t middle = low + (high - low) / 2;
-        if (owner->functions.functions[middle].function < function) low = middle + 1;
-        else high = middle;
+    /* Dense tables put each contract at its function ID. Sparse tables can
+     * have a different contract at that position, even for a valid ID. */
+    size_t low = function;
+    if (low >= owner->functions.function_count || owner->functions.functions[low].function != function) {
+        low = 0;
+        size_t high = owner->functions.function_count;
+        while (low < high) {
+            size_t middle = low + (high - low) / 2;
+            if (owner->functions.functions[middle].function < function) low = middle + 1;
+            else high = middle;
+        }
+        if (low == owner->functions.function_count ||
+            owner->functions.functions[low].function != function) return SCHEMA_INVALID;
     }
-    if (low == owner->functions.function_count ||
-        owner->functions.functions[low].function != function) return SCHEMA_INVALID;
     const VMSchemaFunction *contract = &owner->functions.functions[low];
     if (count != owner->tables.binders[contract->binder]) return SCHEMA_INVALID;
     for (size_t i = 0; i < count; i++) {

@@ -12,7 +12,7 @@ profiles. It confirms unresolved typed-execution and ordinary-memory costs.
 The rejected scalar-borrowing trial is followed by retained
 [empty-array specialisation](roadmap/records/empty-array-member-specialisation.md)
 and [packed named-value storage](roadmap/records/packed-named-value-storage.md).
-The latest change packs record/variant headers, pointer arrays and owned names
+The previous change packs record/variant headers, pointer arrays and owned names
 into one allocation, preserving Value size and ownership. Ordinary-v9 compiler wall/CPU medians improve 8.22%/7.59%; typed-v10 improves 7.41%/7.35%. Peak RSS medians change -3.32% for v9 and -0.30% for v10. Typed compilation still takes 22.94% longer than current v9 in this series.
 Full canonical validation passes in 1050 seconds after replacing a historical
 allocation-count assumption with actual-site fault coverage. The earlier failed
@@ -20,9 +20,12 @@ run and both storage prototypes remain recorded. Performance acceptance and
 integration are open; the owner's earlier rejection has not been superseded.
 The PR remains draft, with hosted CI skipped and default v9 unchanged.
 
-The [typed call experiment](roadmap/records/typed-call-cost.md) isolated a
-repeatable 0.39–0.42s reduction in the v10 minus v9 gap with checked direct
-contract lookup. This remains a prototype. Ordinary peak memory needs review.
+The [typed call change](roadmap/records/typed-call-cost.md#product-comparison)
+passed full validation in 1,099 seconds and remains on the development branch.
+Direct function lookup reduced typed compiler wall time by 3.04% and CPU
+time by 2.90%. The initial v9 wall increase of 1.98% did not repeat in six
+further pairs (-0.74%). Typed compilation took 15.64% longer than v9 in
+the product comparison. Ordinary performance and acceptance remain open.
 Reusing empty call storage avoided 8,982,124 allocations per typed build.
 Neither timed pair showed faster typed execution, so we dropped that approach.
 

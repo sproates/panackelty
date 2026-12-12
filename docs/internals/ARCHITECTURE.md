@@ -929,7 +929,9 @@ by the v10 executable envelope. The opt-in writer emits these connected sections
 the v9 reader does not consume them.
 
 `VMSchemaCall` owns a hidden generic environment separately from ordinary values.
-Creation looks up the executable index in the ordered contract table, checks the
+Creation first checks whether the executable index names the contract at
+that position. An out-of-bounds index or a different ID at that position
+requires binary search of the ordered table. Creation then checks the
 exact generic arity and owner of every argument (including unused arguments), then
 resolves all parameter/result schemas atomically. Its allocation and resolved handles
 share the schema budget; failure rolls back partial resolution. Calls and extracted

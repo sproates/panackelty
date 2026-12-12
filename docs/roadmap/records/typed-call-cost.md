@@ -6,6 +6,10 @@ The two compiler encodings run on the same VM against the same frozen source
 and both emit the v9 seed. This isolates the cost of running the typed compiler
 from the cost of writing v10 output. It includes loading and verification.
 
+The [product comparison](#product-comparison) supersedes the preliminary
+decision below. Direct function lookup is retained on the development branch.
+The other experiments remain isolated.
+
 ## Function entry
 
 Four five-second interior profiles starting about two seconds after launch
@@ -154,6 +158,126 @@ Direct lookup remains the stronger candidate. The next comparison should
 isolate the effect of code layout on that result and repeat the ordinary
 memory measurement before changing the runtime.
 
+## Controlling for executable layout
+
+The earlier lookup prototypes linked different executables. To separate the
+algorithm from changes in code placement, one diagnostic executable selected
+the strategy at budget creation. Both modes used the same extra flag and
+passed the native module suite. The product has no flag. The four rounds
+cover both VM orders within each encoding order. All 16 builds emitted the
+same v9 seed. The following rows give seconds and peak MiB in round order.
+
+| Lookup | Compiler | Wall | CPU | Peak RSS |
+| --- | --- | --- | --- | --- |
+| Search | v9 | 13.66 / 13.18 / 13.82 / 13.62 | 13.17 / 13.15 / 13.74 / 13.58 | 574.20 / 574.48 / 556.92 / 573.45 |
+| Direct | v9 | 13.14 / 14.16 / 13.53 / 13.72 | 13.10 / 13.75 / 13.48 / 13.64 | 573.33 / 569.70 / 572.11 / 559.83 |
+| Search | v10 | 16.47 / 16.40 / 16.32 / 16.33 | 16.30 / 16.36 / 16.28 / 16.29 | 547.20 / 560.94 / 562.80 / 561.36 |
+| Direct | v10 | 15.69 / 15.96 / 15.85 / 16.09 | 15.65 / 15.83 / 15.81 / 16.06 | 560.98 / 557.09 / 561.95 / 561.97 |
+
+Typed wall savings were 0.78, 0.44, 0.47 and 0.24 seconds. CPU time fell
+in every typed pair too. The ordinary control moved in both directions,
+including a 0.98 second wall increase in round two. That exaggerates the
+reduction in the paired gap. V9 median peak RSS moved from 573.83 to
+570.91 MiB. The earlier increase did not repeat. Process peaks vary even
+with identical code, so this does not establish a memory saving.
+
+## Enum lookup during type checks
+
+Two instrumented typed runs agreed exactly. All 15,288,823 call requests
+matched the direct slot. The intervening v9 build recorded zero calls.
+The same runs counted 199,800,337 enum lookups in v10 and zero in v9.
+Of those typed lookups, 120,701,968 found an enum. The remaining 79,098,369
+concerned records with fields. Together these searches took 1,123,970,847
+binary search iterations, including 457,201,210 for records with fields.
+An extra diagnostic run saw 37 enum groups across 241 declarations, with
+gaps between group IDs. All four outputs matched the seed.
+
+Validation already requires an enum declaration to have no record fields.
+A separate prototype used that fact to return early on records with fields.
+It passed native modules and all 12 timed outputs matched the seed. Against
+direct function lookup alone, typed wall times changed from 15.97 / 16.10 /
+16.18 to 15.99 / 16.00 / 16.12 seconds. CPU times changed from 15.93 /
+16.06 / 16.13 to 15.91 / 15.96 / 16.05 seconds. Ordinary wall times moved
+from 13.38 / 13.70 / 13.68 to 13.99 / 13.51 / 13.67 seconds. With mixed
+wall results and only 0.06 seconds median paired typed saving, leave this
+shortcut out. The larger remaining opportunity is repeated positive enum
+lookup. Any index needs to account for sparse declarations, empty records,
+uninhabited enums and the owner's memory charge.
+
+## Product comparison
+
+The development VM checks the executable ID against the entry at that
+position before using it. Out-of-range IDs and mismatches use the original
+binary search. Strict ordering makes an exact match unique. The new test
+uses IDs 1 and 257. Looking up 1 must select slot 0, even while slot 1
+exists and takes a different number of generic arguments. Missing IDs,
+owner checks, weak sharing, resolution and failure handling remain covered.
+The change adds no owner storage, allocation, opcode or bytecode version.
+
+The schema unit selection passed. Full make check passed in 1,099 seconds
+against the 120 second target. Unit took 700 seconds, bootstrap 98,
+functional 272, release smoke 11 and quick start 1. Unit and bootstrap
+overlap. The standing validation time issue remains open.
+
+Four alternating pairs per encoding compare the original packed runtime
+with the rebuilt product. All 16 results matched the v9 seed. The change
+column compares medians before rounding. Each difference is new minus old
+within a round. Delta is the within-round v10 minus v9 gap. Times are in
+seconds, RSS in MiB and instructions in billions.
+
+| Measure | Before | Direct | Change | Differences |
+| --- | ---: | ---: | ---: | --- |
+| v9 wall | 13.66 | 13.93 | 1.98% | -0.26 / 0.31 / 0.30 / 0.57 |
+| v9 cpu | 13.61 | 13.89 | 2.02% | 0.12 / 0.30 / 0.29 / 0.56 |
+| v9 rss | 573.25 | 566.45 | -1.19% | -18.83 / -9.48 / -6.97 / 0.81 |
+| v9 instructions | 318.94 | 318.50 | -0.14% | -0.84 / 1.49 / 0.12 / -1.01 |
+| v10 wall | 16.62 | 16.12 | -3.04% | -0.69 / -0.43 / -0.59 / -0.49 |
+| v10 cpu | 16.55 | 16.07 | -2.90% | -0.64 / -0.43 / -0.56 / -0.48 |
+| v10 rss | 561.77 | 562.39 | 0.11% | -0.08 / 1.45 / 3.38 / -0.14 |
+| v10 instructions | 382.08 | 380.49 | -0.42% | -0.35 / -1.71 / -1.47 / -2.20 |
+| delta wall | 2.91 | 2.18 | -25.26% | -0.43 / -0.74 / -0.89 / -1.06 |
+| delta cpu | 2.93 | 2.19 | -25.38% | -0.76 / -0.73 / -0.85 / -1.04 |
+
+V10 took 15.64% longer than v9 using the new wall medians. The apparent
+25.26% reduction in the median paired gap includes slower v9 execution.
+The defensible typed improvement in this series is 3.04% on wall time
+and 2.90% on CPU time.
+
+Three alternating pairs per saved workload and encoding produced all 24
+expected transcripts. These short runs show small changes in both directions.
+Array CPU time rose by 0.01 seconds on v9 and 0.02 seconds on v10.
+
+| Saved workload | Before | Direct | Change |
+| --- | ---: | ---: | ---: |
+| v9/retention wall | 1.54 | 1.53 | -0.65% |
+| v9/retention cpu | 1.53 | 1.52 | -0.65% |
+| v9/retention rssMiB | 58.56 | 58.53 | -0.05% |
+| v9/arrays wall | 0.52 | 0.53 | 1.92% |
+| v9/arrays cpu | 0.51 | 0.52 | 1.96% |
+| v9/arrays rssMiB | 24.92 | 24.80 | -0.50% |
+| v10/retention wall | 1.85 | 1.86 | 0.54% |
+| v10/retention cpu | 1.85 | 1.84 | -0.54% |
+| v10/retention rssMiB | 58.67 | 58.59 | -0.13% |
+| v10/arrays wall | 0.69 | 0.71 | 2.90% |
+| v10/arrays cpu | 0.68 | 0.70 | 2.94% |
+| v10/arrays rssMiB | 23.94 | 23.88 | -0.26% |
+
+### Ordinary compiler recheck
+
+The first product series showed higher v9 CPU time in all four pairs.
+Six fresh v9-only pairs reversed the initial order and alternated thereafter.
+All 12 outputs matched. Wall differences were -0.02 / -0.18 / +0.20 /
+-0.39 / -0.05 / +0.01 seconds. Median wall time changed from 13.55 to
+13.45 seconds (-0.74%), CPU from 13.500 to 13.415 (-0.63%) and peak RSS
+from 573.27 to 573.91 MiB (+0.11%). One pair differed by 28.02 MiB.
+Instruction medians differed by 0.006%. Keep the series separate.
+The slowdown did not repeat. Ordinary performance remains uncertain.
+
+Retain direct lookup for development. Both the single-executable control
+and the rebuilt product show lower wall and CPU time in every typed pair.
+The delivery maintainer should revisit ordinary compiler and saved-array
+costs with the next candidate before acceptance. GI#789 remains open.
+
 ## Local evidence
 
 The [previous measurements](packed-named-value-storage.md) identify the
@@ -174,3 +298,14 @@ individual observations and trial sources.
 | typed-block-trial/schema.c | 8f3c969de5ee0f9e63ea5c48b121520fbfeff95f381c6a19c91fe20381722320 |
 | typed-block-trial/pairs/report.json | a51a7ed5d9e85be0f1f9b26d4a785ec9ebc0802cb06f39aadc11e3e4899ace22 |
 | panack-typed-block-counts/report.json | e2b7205eaae58a3bef720e1f391ce03fdd82cc91e76577696c29f63e77283ded |
+| typed-same/schema.c | 254ec2b4607181bf88453700724e9daeea255f8ecb67f397fe478ef936bb27bb |
+| typed-same/pairs/report.json | efa22d9e8c080bee9df9e5d48905834e6a194382f9cd316ba56141ad16b040e3 |
+| panack-typed-enum-counts/report.json | 2b6738f39bce1107edb0779233e3c502b79de292103204ae954aca476222edd6 |
+| panack-typed-distribution-counts/report.json | 66bb340e94b7f9e7ed03edc4f1afc85f51880d0ac34027acc275589f65a85fae |
+| typed-enum/schema.c | f0432273588df20d34d6c633e4c507d83b8aac8d7ffab105fc6122b3b288733c |
+| typed-enum/pairs/report.json | 61ae7cfb36f2e156db0fc1e1f21f6fb12bbf6e9bded9b2030ff263cc6338df6a |
+| panack-lookup-full.log | 8751cd8058783b03083727aacfd6652328a35b1a844318218817b9a3282fd6da |
+| panack-lookup-final/build.json | 3ba267403949777911be634b40f2c57792d5d082cf63de29369ce2e2d40ded08 |
+| panack-lookup-final/pairs/report.json | 1f3f58b6997e9d98a4a9968ff8f89fec64b249359c9d23aa18c34202c31633a6 |
+| panack-lookup-final/saved-pairs/report.json | 9f12ea0cf98859aca66fbcd595e454843e3419bd15a2b8c941a24a7d658593e9 |
+| panack-lookup-final/recheck/report.json | 43a33f2d416c0ce547d305357d20daf37aaa006689564a5336cd15a28cf15383 |

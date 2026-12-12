@@ -34,12 +34,21 @@ by the compiler benefit. The candidate retains about 21% typed wall overhead. Or
 Performance is unaccepted; the PR remains a draft with CI skipped. The original
 five-step protocol below is retained; its measurement stages are now complete.
 
-The latest [packed named-value storage result](packed-named-value-storage.md)
+The [packed named-value storage result](packed-named-value-storage.md)
 passes full canonical validation in 1050 seconds and fresh final-executable
 comparisons. Ordinary-v9 compiler wall/CPU medians improve 8.22%/7.59%; typed-v10 improves 7.41%/7.35%. Peak RSS medians change -3.32% for v9 and -0.30% for v10. Typed compilation still takes 22.94% longer than current v9 in this series.
 It is retained for development; neither the historical costs above nor these
 common-runtime gains establish performance acceptance. Hosted integration and
 default-v10 promotion remain open.
+
+The [checked lookup comparison](typed-call-cost.md#product-comparison)
+passed full validation in 1,099 seconds against a 120 second target.
+Direct function lookup reduced typed compiler wall time by 3.04% and CPU
+time by 2.90%. The initial v9 wall increase of 1.98% did not repeat in six
+further pairs (-0.74%). Typed compilation took 15.64% longer than v9 in
+the product comparison. Ordinary performance and acceptance remain open.
+The delivery maintainer should recheck v9 and saved arrays alongside the
+next candidate. Keep the change in development pending that review.
 
 ## Proposed outcome
 

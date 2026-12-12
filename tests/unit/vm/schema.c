@@ -1088,6 +1088,22 @@ static void call_environments(void) {
   VMSchemaHandle *text = NULL, *foreign_text = NULL;
   assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &text) == SCHEMA_OK);
   assert(vm_schema_resolve(foreign, 2, VM_SCHEMA_CLOSED, NULL, 0, &foreign_text) == SCHEMA_OK);
+
+  /* ID 1 is in bounds but belongs to slot 0. Slot 1 has a different arity. */
+  f.functions[0].function = 1;
+  VMSchemaOwner *shifted = vm_schema_owner_create_with_functions(budget, &f.input, &f.contracts, &status);
+  assert(shifted && status == SCHEMA_OK);
+  VMSchemaHandle *local = NULL;
+  assert(vm_schema_resolve(shifted, 2, VM_SCHEMA_CLOSED, NULL, 0, &local) == SCHEMA_OK);
+  VMSchemaCall *selected = NULL;
+  assert(vm_schema_call_create(shifted, 1, &local, 1, &selected) == SCHEMA_OK);
+  assert(vm_schema_call_function(selected) == vm_schema_function(shifted, 0));
+  call_rejected(shifted, budget, 1, NULL, 0, SCHEMA_INVALID);
+  vm_schema_call_release(selected);
+  vm_schema_handle_release(local);
+  vm_schema_owner_release(shifted);
+  f.functions[0].function = 7;
+
   VMSchemaHandle *arguments[] = {text};
   VMSchemaCall *call = NULL, *plain = NULL;
   assert(vm_schema_call_create(owner, 7, arguments, 1, &call) == SCHEMA_OK);

@@ -6,6 +6,18 @@
 
 # Validation profiling baseline
 
+## GI#789 flat collection checks, 12 December 2026
+
+The [experiment](../docs/roadmap/records/type-checking-after-enum-reuse.md#flat-traversal-experiment)
+covers 273,600 differential comparisons, 64 prototype compiler runs and
+16 targeted program runs. The rebuilt VM comparison adds 16 compiler runs
+and 48 saved-program runs. All outputs matched. Native sanitizers passed.
+Full make check passed in 1,100 seconds against the 120 second target.
+Median time fell 27.50% and 42.86% in programs repeatedly passing
+4,096-entry scalar sets and record maps respectively. Typed compiler
+wall time fell 0.32% and v9 fell 0.04%. The typed median was 13.80% above
+v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
+
 ## GI#789 structural checking, 12 December 2026
 
 The [follow-up profile](../docs/roadmap/records/type-checking-after-enum-reuse.md) covers four native

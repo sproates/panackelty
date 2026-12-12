@@ -41,6 +41,13 @@ and maps with scalar keys and nominal values account for 46.64% of structural
 value visits. This is a count, not a time share. The two experimental
 handle shortcuts remain outside the product.
 
+The [collection validation change](roadmap/records/type-checking-after-enum-reuse.md#rebuilt-product)
+passed full validation in 1,100 seconds. Median time fell 27.50% and 42.86% in programs repeatedly passing
+4,096-entry scalar sets and record maps respectively. Typed compiler
+wall time fell 0.32% and v9 fell 0.04%. The typed median was 13.80% above
+v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
+Performance acceptance remains open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

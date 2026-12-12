@@ -941,6 +941,13 @@ completion values against their resolved contracts. Synchronous, resumable and
 captured/async typed entries require verified program authority and checked
 admission; metadata preparation alone does not permit execution.
 
+After schema preflight, top-level sets of core scalars and maps from core
+scalars to nominal values can validate entries in order without creating
+child traversal frames. Maps require nominal checking mode and an even
+number of slots. Each visit still consumes work before checking the value.
+Map values still require the correct record or variant kind and full handle
+comparison. Nested collections retain the general traversal.
+
 A nominal handle borrows its enum group from the immutable schema owner
 it retains. A null group denotes a record, including an empty record.
 An enum with no variants still has a group. The pointer shares storage

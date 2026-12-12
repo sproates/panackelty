@@ -2236,7 +2236,40 @@ static void structural_value_contracts(void) {
   assert(vm_schema_structural_check(handles[7], empty, &matches) == SCHEMA_INVALID && !matches);
   Value *empty_map = value_sequence(V_MAP, NULL, 0); assert(empty_map);
   assert(vm_schema_structural_check(handles[8], empty_map, &matches) == SCHEMA_INVALID && !matches);
+  assert(vm_schema_runtime_check(handles[8], empty_map, &matches) == SCHEMA_OK && matches);
   release(empty_map);
+  /* The scalar set costs two schema visits, one root and one element.
+   * The map costs three schema visits, one root and three per entry
+   * (key, value, handle comparison). */
+  Value *item = NULL;
+  assert(vm_schema_record_create(handles[4], NULL, 0, &item) == SCHEMA_OK);
+  Value *pairs[] = {str, item, str, item};
+  Value checked = {.kind = V_MAP, .as.sequence = {.items = pairs, .count = 4}};
+  for (size_t remaining = 1; remaining <= 10; remaining++) {
+    size_t work = VM_SCHEMA_MAX_VALUE_WORK - remaining;
+    VMSchemaStatus result = vm_schema_runtime_check_work(handles[5], set, &matches, &work);
+    assert(result == (remaining < 4 ? SCHEMA_LIMIT : SCHEMA_OK) && matches == (remaining >= 4));
+    assert(work == (remaining < 4 ? VM_SCHEMA_MAX_VALUE_WORK + 1 : VM_SCHEMA_MAX_VALUE_WORK - remaining + 4));
+    work = VM_SCHEMA_MAX_VALUE_WORK - remaining;
+    result = vm_schema_runtime_check_work(handles[8], &checked, &matches, &work);
+    assert(result == (remaining < 10 ? SCHEMA_LIMIT : SCHEMA_OK) && matches == (remaining == 10));
+    assert(work == VM_SCHEMA_MAX_VALUE_WORK + (remaining != 6 && remaining < 9 ? 1u : 0u));
+  }
+  size_t work = VM_SCHEMA_MAX_VALUE_WORK - 8;
+  pairs[2] = nat;
+  assert(vm_schema_runtime_check_work(handles[8], &checked, &matches, &work) == SCHEMA_OK &&
+         !matches && work == VM_SCHEMA_MAX_VALUE_WORK);
+  pairs[2] = str;
+  pairs[3] = NULL;
+  work = VM_SCHEMA_MAX_VALUE_WORK - 9;
+  assert(vm_schema_runtime_check_work(handles[8], &checked, &matches, &work) == SCHEMA_OK &&
+         !matches && work == VM_SCHEMA_MAX_VALUE_WORK);
+  Value unstamped = {.kind = V_RECORD};
+  pairs[3] = &unstamped;
+  assert(vm_schema_runtime_check(handles[8], &checked, &matches) == SCHEMA_OK && !matches);
+  checked.as.sequence.count = 3;
+  assert(vm_schema_runtime_check(handles[8], &checked, &matches) == SCHEMA_OK && !matches);
+  release(item);
   Value *late_items[] = {nat, str};
   Value *late_array = value_sequence(V_ARRAY, late_items, 2); assert(late_array);
   Value *late_set = value_sequence(V_SET, late_items, 2); assert(late_set);

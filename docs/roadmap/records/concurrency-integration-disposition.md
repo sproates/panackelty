@@ -58,6 +58,14 @@ Ordinary performance and acceptance remain open.
 Retain the change for development. The delivery maintainer should recheck
 ordinary compiler and array costs under controlled load before integration.
 
+The [flat collection checks](type-checking-after-enum-reuse.md#rebuilt-product) passed full validation
+in 1,100 seconds against the 120 second target. Median time fell 27.50% and 42.86% in programs repeatedly passing
+4,096-entry scalar sets and record maps respectively. Typed compiler
+wall time fell 0.32% and v9 fell 0.04%. The typed median was 13.80% above
+v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
+Retain for development. The delivery maintainer should recheck ordinary
+workloads under controlled load before acceptance.
+
 ## Proposed outcome
 
 Integrate the validated feature branch into `next` as a development checkpoint,

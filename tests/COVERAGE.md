@@ -1,5 +1,9 @@
 # Specification coverage
 
+Structural checks cover the exact work counter at each step of scalar
+set and nominal map validation, including early mismatch, missing stamps,
+null entries, odd lengths and limits reached during handle comparison.
+
 Nominal handle tests distinguish an empty record from an uninhabited
 enum and exercise a sparse enum after dropping the caller's owner reference.
 They check snapshot eligibility and matching after budget closure and

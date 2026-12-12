@@ -1401,6 +1401,39 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                              expected->target == SCHEMA_MAP ? V_MAP : V_SET;
             if (actual->kind != kind) return SCHEMA_OK;
             if (kind == V_MAP && actual->as.sequence.count % 2) return SCHEMA_OK;
+            /* Flat roots need no child frames. Charge each visit immediately
+             * before checking it so a mismatch still precedes a later limit. */
+            if (depth == 1 && kind == V_SET && expected->arguments[0]->kind == SCHEMA_CORE) {
+                const VMSchemaHandle *element = expected->arguments[0];
+                for (size_t i = 0; i < actual->as.sequence.count; i++) {
+                    if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+                    const Value *item = actual->as.sequence.items[i];
+                    if (!item || item->kind == V_VOID || !vm_schema_scalar_accepts(element, item))
+                        return SCHEMA_OK;
+                }
+                *matches = true;
+                return SCHEMA_OK;
+            }
+            if (depth == 1 && nominal && kind == V_MAP &&
+                expected->arguments[0]->kind == SCHEMA_CORE &&
+                expected->arguments[1]->kind == SCHEMA_NOMINAL) {
+                const VMSchemaHandle *key = expected->arguments[0], *item = expected->arguments[1];
+                ValueKind item_kind = item->enum_group ? V_VARIANT : V_RECORD;
+                for (size_t i = 0; i < actual->as.sequence.count; i += 2) {
+                    if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+                    const Value *k = actual->as.sequence.items[i];
+                    if (!k || k->kind == V_VOID || !vm_schema_scalar_accepts(key, k)) return SCHEMA_OK;
+                    if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
+                    const Value *v = actual->as.sequence.items[i + 1];
+                    if (!v || v->kind != item_kind || !v->schema_type) return SCHEMA_OK;
+                    bool equal = false;
+                    VMSchemaStatus status = handle_equal_work(item, v->schema_type, &equal,
+                                                             work, VM_SCHEMA_MAX_VALUE_WORK);
+                    if (status != SCHEMA_OK || !equal) return status;
+                }
+                *matches = true;
+                return SCHEMA_OK;
+            }
         }
         if (frames[top].next == actual->as.sequence.count) { depth--; continue; }
         if (depth == VM_SCHEMA_MAX_DEPTH) return SCHEMA_LIMIT;

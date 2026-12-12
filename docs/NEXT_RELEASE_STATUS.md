@@ -60,6 +60,11 @@ The typed wall median was 12.03% above v9. Higher v9 compiler and typed
 array memory peaks in the first series did not repeat at the same scale.
 Memory and performance acceptance remain open.
 
+The [identity and live type lookup trial](roadmap/records/type-identity-and-live-leaves.md)
+reduced typed compiler instructions by about 4.15 billion, but default
+v9 compilation slowed in all eight final pairs. The trial was removed.
+The restored VM matches 746d5e58 byte for byte. Performance remains open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

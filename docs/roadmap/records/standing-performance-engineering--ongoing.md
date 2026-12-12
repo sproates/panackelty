@@ -64,6 +64,11 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [identity and live type lookup trial](type-identity-and-live-leaves.md)
+reduced typed compiler instructions by about 4.15 billion, but default
+v9 compilation slowed in all eight final pairs. The trial was removed.
+The restored VM matches 746d5e58 byte for byte. Performance remains open.
+
 The [native result and function-entry changes](native-results-and-function-entry.md)
 passed validation in 1,105 seconds against the 120 second target.
 Typed compiler wall and CPU medians fell 1.26% and 1.63%.

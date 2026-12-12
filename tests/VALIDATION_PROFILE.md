@@ -6,6 +6,15 @@
 
 # Validation profiling baseline
 
+## GI#789 identity and live type lookup, 13 December 2026
+
+The trial passed native sanitizers and full make check in 1,116 seconds
+against the 120 second target. All 119 measured and diagnostic outputs matched.
+The [identity and live type lookup trial](../docs/roadmap/records/type-identity-and-live-leaves.md)
+reduced typed compiler instructions by about 4.15 billion, but default
+v9 compilation slowed in all eight final pairs. The trial was removed.
+The restored VM matches 746d5e58 byte for byte. Performance remains open.
+
 ## GI#789 native result names and function entry, 12 December 2026
 
 The [comparison](../docs/roadmap/records/native-results-and-function-entry.md)

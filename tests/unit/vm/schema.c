@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "schema.h"
+#include "typed_native.h"
 #include "program.h"
 #include "decode.h"
 #include "verify.h"
@@ -3681,7 +3682,37 @@ static void empty_array_member_contracts(void)
     }
 }
 
+static void native_result_names(void)
+{
+    static const char *const names[] = {
+        "path_to_text", "path_append", "path_filename",
+        "duration_from_seconds", "path_from_text", "path_from_native"
+    };
+    _Static_assert(sizeof(names) / sizeof(names[0]) == TYPED_NATIVE_RESULT_COUNT,
+                   "cover every native result classifier");
+    assert(typed_native_result_id(NULL) == -1 && typed_native_result_id("") == -1);
+    for (int i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) {
+        const char *name = names[i];
+        assert(typed_native_result_id(name) == i);
+        char changed[64];
+        size_t length = strlen(name);
+        assert(length + 2 <= sizeof(changed));
+        memcpy(changed, name, length + 1);
+        for (size_t j = 0; j < length; j++) {
+            changed[j] = 'X';
+            assert(typed_native_result_id(changed) == -1);
+            changed[j] = '\0';
+            assert(typed_native_result_id(changed) == -1);
+            changed[j] = name[j];
+        }
+        changed[length] = '_';
+        changed[length + 1] = '\0';
+        assert(typed_native_result_id(changed) == -1);
+    }
+}
+
 void schema_contracts(void) {
+  native_result_names();
   empty_array_member_contracts();
   closed_root_sharing();
   root_slot_charge();

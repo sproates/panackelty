@@ -165,6 +165,10 @@ ordinary compiler time and memory again on the product build. The trial
 does not justify changing verification or caching unchecked results.
 The product remains unchanged. Performance acceptance stays open.
 
+The [follow-up](native-results-and-function-entry.md) validates and retains the filter and the
+function-entry change. Its product comparison supersedes the trial
+decision above.
+
 ## Local evidence
 
 The local reports below retain operation counts and raw interval totals.

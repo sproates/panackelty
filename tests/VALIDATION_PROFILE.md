@@ -6,6 +6,17 @@
 
 # Validation profiling baseline
 
+## GI#789 native result names and function entry, 12 December 2026
+
+The [comparison](../docs/roadmap/records/native-results-and-function-entry.md)
+covers 32 layout controls, 18 ordinary build comparisons, 16 final compiler
+runs, 24 saved workloads and 36 memory rechecks. All outputs matched.
+Native sanitizers passed. Full make check passed in 1,105 seconds against
+the 120 second target. Typed compiler wall and CPU medians fell 1.26% and 1.63%.
+The typed wall median was 12.03% above v9. Higher v9 compiler and typed
+array memory peaks in the first series did not repeat at the same scale.
+Memory and performance acceptance remain open.
+
 ## GI#789 compiler instruction attribution, 12 December 2026
 
 The [investigation](../docs/roadmap/records/typed-instruction-attribution.md)

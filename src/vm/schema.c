@@ -2263,6 +2263,9 @@ VMSchemaStatus vm_schema_call_resolve(VMSchemaCall *call, uint32_t expression,
                              call->types, call->generic_count, out);
 }
 
+static VMSchemaStatus resolve_validated(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,
+    VMSchemaHandle *const *arguments, size_t count, VMSchemaHandle **out);
+
 VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
     VMSchemaHandle *const *arguments, size_t count, VMSchemaCall **out)
 {
@@ -2314,13 +2317,17 @@ VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
         if (!vm_schema_handle_retain(arguments[i])) { status = SCHEMA_LIMIT; goto failed; }
         call->types[i] = arguments[i];
     }
+    /* The owner validates its signature indices and binders at creation.
+     * We checked the budget, generic arity and argument owners above. The
+     * call is still private, with zeroed slots and no result to reuse. */
     for (size_t i = 0; i < contract->parameter_count; i++) {
         uint32_t expression = owner->functions.parameters[contract->parameter_start + i];
-        status = vm_schema_call_resolve(call, expression, &call->types[count + i]);
+        status = resolve_validated(owner, expression, contract->binder, call->types, count,
+                                   &call->types[count + i]);
         if (status != SCHEMA_OK) goto failed;
     }
-    status = vm_schema_call_resolve(call, contract->result,
-                                    &call->types[count + contract->parameter_count]);
+    status = resolve_validated(owner, contract->result, contract->binder, call->types, count,
+                               &call->types[count + contract->parameter_count]);
     if (status != SCHEMA_OK) goto failed;
     /* Publish only complete environments. Shared compound handles still pass
      * every value check; identity comparisons can consume less bounded work. */
@@ -2473,6 +2480,12 @@ VMSchemaStatus vm_schema_resolve(VMSchemaOwner *owner, uint32_t expression, uint
             return SCHEMA_INVALID;
         }
     }
+    return resolve_validated(owner, expression, binder, arguments, count, out);
+}
+
+static VMSchemaStatus resolve_validated(VMSchemaOwner *owner, uint32_t expression, uint32_t binder,
+    VMSchemaHandle *const *arguments, size_t count, VMSchemaHandle **out)
+{
     const VMSchemaType *root = &owner->tables.types[expression];
     /* Validated leaves have no handle dependencies. Keep the common path out of
      * shared scratch, after the same call and owner checks as compound types. */

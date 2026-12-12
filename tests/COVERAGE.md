@@ -1,5 +1,11 @@
 # Specification coverage
 
+The native result classifier tests pin all six operation IDs and reject
+null, empty, truncated, single-byte substituted and extended names.
+Typed native execution also tests malformed result identities, ownership
+and allocation rollback. Schema call tests cover generic ownership and
+partial parameter and result construction.
+
 Structural checks cover the exact work counter at each step of scalar
 set and nominal map validation, including early mismatch, missing stamps,
 null entries, odd lengths and limits reached during handle comparison.

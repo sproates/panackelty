@@ -933,7 +933,10 @@ Creation first checks whether the executable index names the contract at
 that position. An out-of-bounds index or a different ID at that position
 requires binary search of the ordered table. Creation then checks the
 exact generic arity and owner of every argument (including unused arguments), then
-resolves all parameter/result schemas atomically. Its allocation and resolved handles
+resolves all parameter/result schemas atomically. The private construction
+path uses the validated signature indices and checked argument owners
+directly. Public resolution still validates caller-supplied expressions,
+binders and owners. Its allocation and resolved handles
 share the schema budget; failure rolls back partial resolution. Calls and extracted
 handles can independently outlive Program and host-budget teardown. Typed frames
 retain these environments and validate actual arguments, construction inputs and

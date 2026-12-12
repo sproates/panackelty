@@ -64,6 +64,15 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [native result and function-entry changes](native-results-and-function-entry.md)
+passed validation in 1,105 seconds against the 120 second target.
+Typed compiler wall and CPU medians fell 1.26% and 1.63%.
+The typed wall median was 12.03% above v9. Higher v9 compiler and typed
+array memory peaks in the first series did not repeat at the same scale.
+Memory and performance acceptance remain open.
+The delivery maintainer should repeat memory checks under controlled
+load before integration.
+
 GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
 [performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
 The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)

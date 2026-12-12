@@ -66,6 +66,15 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [native result and function-entry changes](native-results-and-function-entry.md)
+passed validation in 1,105 seconds against the 120 second target.
+Typed compiler wall and CPU medians fell 1.26% and 1.63%.
+The typed wall median was 12.03% above v9. Higher v9 compiler and typed
+array memory peaks in the first series did not repeat at the same scale.
+Memory and performance acceptance remain open.
+The delivery maintainer should repeat memory checks under controlled
+load before integration.
+
 ## Proposed outcome
 
 Integrate the validated feature branch into `next` as a development checkpoint,

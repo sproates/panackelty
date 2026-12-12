@@ -9,7 +9,9 @@ int typed_native_result_id(const char *name)
 {
     if (!name) return -1;
     static const char *const names[] = {"path_to_text", "path_append", "path_filename", "duration_from_seconds", "path_from_text", "path_from_native"};
-    for (int i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) if (!strcmp(name, names[i])) return i;
+    for (int i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) {
+        if (name[0] == names[i][0] && !strcmp(name, names[i])) return i;
+    }
     return -1;
 }
 

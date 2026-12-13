@@ -50,6 +50,11 @@ historical v9 at the median on uncached and cold builds. After an
 edit, v10 took 4.12% longer than historical v9 and 13.88% longer
 than current v9. The typed tree used 8.01% more peak RSS than
 historical v9.
+The [shared string table](shared-cache-texts.md)
+then reduced the typed edit gap from 13.12% to 7.82% in a separate
+trial. The wider v9 check found mixed timings and a paired median
+peak RSS increase of 11.22 MiB on the codec edit. Two diagnostic
+pairs showed only 3,952 extra bytes of sampled peak live heap.
 Performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)

@@ -200,6 +200,9 @@ checks involving 14,236 elements. Cold record work was unchanged.
 
 ## Decision
 
+The [implementation follow-up](shared-cache-texts.md) records the
+wider edit comparison and seed refresh after this trial.
+
 The compiler maintainer should take the shared table forward under
 GI#789 and GI#263. Check the v9 cost on a wider set of edits and
 exercise malformed tables, large tables near the validation work

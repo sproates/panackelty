@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Sharing the cache reader string table](records/shared-cache-texts.md)
 - [Refreshed v9 and v10 compiler comparison](records/refreshed-compiler-comparison.md)
 - [Balanced assembly of cached function records](records/balanced-cached-assembly.md)
 - [Cold typed compiler memory and bytecode assembly](records/cold-compiler-memory.md)

@@ -39,27 +39,52 @@ main(): Void {
   for index in 0..values.len() {
     encoded = encode_OwnedIntrinsic(pool, values[index])
     if encoded != encode_u32(index) { test_host.exit(1) }
-    reader = CacheReader(encoded, 0, true, 7, ["retained"], [], 11)
+    reader = CacheReader(encoded, 0, true, 7, CacheTexts(["retained"]), [], 11)
     decoded = decode_OwnedIntrinsic(reader)
-    expected = CacheReader(encoded, 4, true, 7, ["retained"], [], 11)
+    expected = CacheReader(encoded, 4, true, 7, CacheTexts(["retained"]), [], 11)
     if decoded.value != values[index] || decoded.reader != expected { test_host.exit(2) }
   }
   for tag in [${variants.length}, ${variants.length + 1}, 4294967295] {
     encoded = encode_u32(tag)
-    decoded = decode_OwnedIntrinsic(CacheReader(encoded, 0, true, 7, [], [], 11))
-    if decoded.value != ArrayMap() || decoded.reader != CacheReader(encoded, 4, false, 7, [], [], 11) {
+    decoded = decode_OwnedIntrinsic(CacheReader(encoded, 0, true, 7, CacheTexts([]), [], 11))
+    if decoded.value != ArrayMap() || decoded.reader != CacheReader(encoded, 4, false, 7, CacheTexts([]), [], 11) {
       test_host.exit(3)
     }
   }
   for length in 0..4 {
     data = byte_buffer.slice(encode_u32(0), 0, length)
-    reader = CacheReader(data, 0, true, 7, [], [], 11)
+    reader = CacheReader(data, 0, true, 7, CacheTexts([]), [], 11)
     decoded = decode_OwnedIntrinsic(reader)
     if decoded.value != ArrayMap() || decoded.reader != failed(reader) { test_host.exit(4) }
   }
-  invalid = CacheReader(encode_u32(36), 0, false, 7, [], [], 11)
+  invalid = CacheReader(encode_u32(36), 0, false, 7, CacheTexts([]), [], 11)
   decoded = decode_OwnedIntrinsic(invalid)
   if decoded.value != ArrayMap() || decoded.reader != invalid { test_host.exit(5) }
+  // Keep the last string distinct so a stale or off-by-one lookup fails.
+  mut entries: [Str] = []
+  for index in 0..65529 { entries = entries.append("first") }
+  texts = CacheTexts(entries.append("last"))
+  start = encode_u32(0).join(encode_u32(1)).join(encode_u32(2)).join(encode_u32(3))
+  finish = encode_u32(65529).join(encode_u32(4)).join(encode_u32(5)).join(encode_u32(6))
+  input = CacheReader(start.join(finish), 0, true, 7, texts, [], 11)
+  position = decode_SourcePos(input)
+  if !position.reader.valid || position.reader.offset != 16 ||
+      position.value != SourcePos("first", 1, 2, 3) { test_host.exit(6) }
+  span = decode_SourceSpan(input)
+  if !span.reader.valid || span.reader.offset != 32 ||
+      span.value != SourceSpan(position.value, SourcePos("last", 4, 5, 6)) { test_host.exit(7) }
+  last = decode_Str(position.reader)
+  if !last.reader.valid || last.value != "last" { test_host.exit(8) }
+  bad = encode_u32(65530).join(encode_u32(1)).join(encode_u32(2)).join(encode_u32(3))
+  if decode_SourcePos(CacheReader(bad, 0, true, 0, texts, [], 0)).reader.valid ||
+      decode_SourceSpan(CacheReader(start.join(bad), 0, true, 0, texts, [], 0)).reader.valid {
+    test_host.exit(9)
+  }
+  truncated = encode_u32(1).join(encode_u32(3)).join("ab".encode_utf8())
+  match decode_checked_bodies("PANACK-BODIES-3\\n".encode_utf8().join(truncated)) {
+    Some(bodies) => test_host.exit(10),
+    None() => {}
+  }
   print("intrinsic cache tags passed")
 }
 `);

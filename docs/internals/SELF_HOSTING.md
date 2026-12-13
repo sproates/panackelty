@@ -1,5 +1,9 @@
 # Self-hosting status and milestone history
 
+The [shared string table](../roadmap/records/shared-cache-texts.md)
+refreshes the v9 seed for the generated cache decoder. The cache
+and bytecode formats are unchanged.
+
 The [cached assembly update](../roadmap/records/balanced-cached-assembly.md)
 refreshes the v9 seed after moving balanced joins to the codec and
 changing the cached writer's sort. Stages 2–4 matched. The development

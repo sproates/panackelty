@@ -142,6 +142,14 @@ support routines using `scripts/generate_body_cache_codec.cjs`; generation is a
 development operation, not a runtime dependency. Schema changes require regenerating
 and testing round trips and malformed inputs.
 
+The body, code and summary decoders build a shared `CacheTexts`
+record after reading the string table. Each new reader carries
+that record as its offset changes. The typed VM checks the array
+when the record is built and can then use the record's type
+identity. String and source location lookups still check indices
+against the table length. The record only exists in memory.
+The persisted layout and cache keys follow the same rules as before.
+
 Code-cache hits require complete, unique function identities/names for the current
 module and checked fact status. Each encoded function is parsed with the bounded
 bytecode reader and re-encoded to check canonical bytes, name and core-call metadata.

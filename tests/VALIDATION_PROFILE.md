@@ -24,7 +24,12 @@ The [call entry trial](../docs/roadmap/records/compact-call-entry.md) also left 
 The [field name trial](../docs/roadmap/records/packed-schema-field-names.md)
 saved time on typed uncached builds but slowed eight of nine substantial
 v9 builds in the wider comparison. The allocator stays unchanged.
-Separate typed result checking from frame cleanup next.
+
+The [typed return study](../docs/roadmap/records/typed-return-cost.md)
+found call release more expensive than result checking. Reusing idle
+contracts reduced median typed rebuild time by 3.6% in a diagnostic VM.
+Next, prototype execution-scoped reuse that preserves schema limits.
+Performance acceptance remains open.
 
 The [compact base layout](../docs/roadmap/records/compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.

@@ -127,6 +127,8 @@ ordinary allocator fixed. Performance acceptance remains open.
 
 There is no website impact. This investigation changes no shipped behaviour.
 
+The [typed return measurements](typed-return-cost.md) cover the next step.
+
 ## Local evidence
 
 SHA-256 digests identify the local files under `/tmp/packed-name-trial`.

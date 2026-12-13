@@ -156,6 +156,9 @@ Performance acceptance remains open. This evidence changes no
 compiler, cache format, bootstrap seed or website files. Hosted
 validation remains for integration into next.
 
+The [compiled function trial](typed-code-reuse.md) followed this up
+by retaining fresh body checks and reusing instruction bytes.
+
 ## Local evidence
 
 SHA-256 digests identify the local artifacts, modified prototype

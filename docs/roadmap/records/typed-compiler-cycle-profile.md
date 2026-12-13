@@ -166,6 +166,14 @@ The stack samples included the walker under call creation just 36
 and 35 times. The potential whole-build gain may therefore be small.
 Performance and memory acceptance remain open.
 
+## Follow-up
+
+The [direct ordering trial](nominal-array-order-trial.md) improved elapsed time
+in four of twelve ordinary typed pairs. Both series had a paired
+median slowdown of 0.025 seconds. Keep the general walker. Reassess
+the retained VM across the wider workload set before choosing another
+optimisation. Performance acceptance remains open.
+
 ## Method and validation
 
 The process measurements used /usr/bin/time -l. Four diagnostic VMs

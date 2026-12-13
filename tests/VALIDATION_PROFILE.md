@@ -6,6 +6,16 @@
 
 # Validation profiling baseline
 
+## GI#789 nominal array ordering, 13 December 2026
+
+All 52 compiler outputs and 64 saved transcripts matched. The candidate
+passed all 178 native VM contracts.
+The [direct ordering trial](../docs/roadmap/records/nominal-array-order-trial.md) improved elapsed time
+in four of twelve ordinary typed pairs. Both series had a paired
+median slowdown of 0.025 seconds. Keep the general walker. Reassess
+the retained VM across the wider workload set before choosing another
+optimisation. Performance acceptance remains open.
+
 ## GI#789 typed compiler cycle profile, 13 December 2026
 
 All 36 completed builds emitted identical bytecode. The loop probe

@@ -9,6 +9,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [Final concurrency performance reassessment](records/concurrency-final-performance-reassessment.md)
 - [Member contract resolution census and borrowing trial](records/member-contract-resolution-trial.md)
 - [Empty-array member contract specialisation](records/empty-array-member-specialisation.md)
+- [Direct dependency ordering for arrays of nominal values](records/nominal-array-order-trial.md)
 - [Where typed compilation spends CPU cycles](records/typed-compiler-cycle-profile.md)
 - [Reusing storage for typed calls](records/typed-call-storage-trial.md)
 - [Compiler profile after typed variant matching](records/compiler-profile-after-variant-matching.md)

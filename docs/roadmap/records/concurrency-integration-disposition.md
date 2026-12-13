@@ -77,8 +77,13 @@ allocator.
 
 The [cycle profile](typed-compiler-cycle-profile.md) measured a 7.04% typed wall
 time gap. Arrays with a nominal leaf accounted for 2,273,615 of
-3,391,470 dependency walks. Test direct ordering for that case next.
-Performance acceptance remains open.
+3,391,470 dependency walks.
+
+The [direct ordering trial](nominal-array-order-trial.md) improved elapsed time
+in four of twelve ordinary typed pairs. Both series had a paired
+median slowdown of 0.025 seconds. Keep the general walker. Reassess
+the retained VM across the wider workload set before choosing another
+optimisation. Performance acceptance remains open.
 
 The [numeric variant index](variant-index-matching.md)
 replaces the name comparison after enum type validation. Typed compiler

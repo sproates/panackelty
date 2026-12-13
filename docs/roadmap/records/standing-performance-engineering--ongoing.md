@@ -30,7 +30,10 @@ Performance acceptance and integration remain open.
 The [schema handle trials](compact-schema-reads.md) reduced typed instruction
 counts without a reliable elapsed-time gain across both encodings.
 The [call entry trial](compact-call-entry.md) also left the VM unchanged.
-Measure name copying during checked record and variant construction next.
+The [field name trial](packed-schema-field-names.md)
+saved time on typed uncached builds but slowed eight of nine substantial
+v9 builds in the wider comparison. The allocator stays unchanged.
+Separate typed result checking from frame cleanup next.
 
 The [compact base layout](compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.

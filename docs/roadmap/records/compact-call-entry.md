@@ -142,6 +142,8 @@ preparation consumes. If material, compare copying precomputed name
 data while preserving each value's independent storage, owner budget
 and snapshot charges.
 
+The [field name comparison](packed-schema-field-names.md) records the outcome.
+
 ## Local evidence
 
 These SHA-256 digests identify files under `/tmp/call-entry`.

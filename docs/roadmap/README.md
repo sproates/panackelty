@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Copying checked record field names](records/packed-schema-field-names.md)
 - [Entering typed calls on the compact VM](records/compact-call-entry.md)
 - [Reading schema handles on compact values](records/compact-schema-reads.md)
 - [Compact base values](records/compact-base-values.md)

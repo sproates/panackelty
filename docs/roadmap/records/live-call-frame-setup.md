@@ -191,6 +191,9 @@ Performance acceptance remains open. The VM change has no effect
 on bytecode layout, the language or the website. Hosted checks
 remain for integration into next.
 
+The [argument profile](scalar-array-validation.md) identified repeated scalar
+arrays in the byte join and name sort.
+
 ## Checks
 
 Two calls in one advance save one allocation compared with a yield

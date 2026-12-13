@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Checking scalar arrays in v10](records/scalar-array-validation.md)
 - [Live calls and frame setup](records/live-call-frame-setup.md)
 - [Typed call arguments and contract reuse](records/typed-call-arguments-and-reuse.md)
 - [Avoiding native record construction on ordinary name lookups](records/native-value-lookup.md)

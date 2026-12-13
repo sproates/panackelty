@@ -1441,7 +1441,7 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
             if (kind == V_MAP && actual->as.sequence.count % 2) return SCHEMA_OK;
             /* Flat roots need no child frames. Charge each visit immediately
              * before checking it so a mismatch still precedes a later limit. */
-            if (depth == 1 && kind == V_SET && expected->arguments[0]->kind == SCHEMA_CORE) {
+            if (depth == 1 && (kind == V_SET || kind == V_ARRAY) && expected->arguments[0]->kind == SCHEMA_CORE) {
                 const VMSchemaHandle *element = expected->arguments[0];
                 for (size_t i = 0; i < actual->as.sequence.count; i++) {
                     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;

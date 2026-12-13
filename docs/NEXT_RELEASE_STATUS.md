@@ -51,7 +51,10 @@ typed builds but gave mixed edit timings and slowed the typed tree.
 [Reusing frame storage](roadmap/records/live-call-frame-setup.md) saved 55 ms
 at the paired median over eight repeated v10 edits. All four typed
 tree pairs improved. Cold compilation showed no clear time saving.
-Measure long argument checks on live v10 calls next.
+[Scalar array checks](roadmap/records/scalar-array-validation.md) cut a repeated
+array workload from 150 to 100 ms. All four v10 edits improved,
+while twelve cold pairs split evenly. Measure the cumulative
+effect of recent VM changes on v10 next.
 Performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)

@@ -425,6 +425,10 @@ original limits, acceptance/rejection and rollback assertions remain.
 The smaller compiler retention reproducer passes. Collection validation retains
 its independent 65,536-visit bound.
 
+The [scalar array checks](../docs/roadmap/records/scalar-array-validation.md) in
+`structural_value_contracts` exercise a mismatch on the last allowed
+element and work exhaustion immediately before and after that position.
+
 `typed_large_arrays.cjs` covers source-free v9/v10 execution with 70,000 distinct
 records, repeated checked calls, shared append prefixes, concatenation, large
 aliased arrays and enum variants. Native tests check constructor-proven uniform

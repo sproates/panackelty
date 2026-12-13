@@ -2239,6 +2239,20 @@ static void structural_value_contracts(void) {
   assert(vm_schema_structural_check(handles[8], empty_map, &matches) == SCHEMA_INVALID && !matches);
   assert(vm_schema_runtime_check(handles[8], empty_map, &matches) == SCHEMA_OK && matches);
   release(empty_map);
+  /* Two schema visits, the array and two elements fit exactly. A bad
+   * second element must win over any limit on a later element. */
+  Value *leaves[] = {nat, nat, nat};
+  Value flat = {.kind = V_ARRAY, .as.sequence = {.items = leaves, .count = 3}};
+  size_t array_work = VM_SCHEMA_MAX_VALUE_WORK - 5;
+  assert(vm_schema_runtime_check_work(handles[2], &flat, &matches, &array_work) == SCHEMA_LIMIT &&
+         !matches && array_work == VM_SCHEMA_MAX_VALUE_WORK + 1);
+  leaves[1] = str;
+  array_work = VM_SCHEMA_MAX_VALUE_WORK - 5;
+  assert(vm_schema_runtime_check_work(handles[2], &flat, &matches, &array_work) == SCHEMA_OK &&
+         !matches && array_work == VM_SCHEMA_MAX_VALUE_WORK);
+  array_work = VM_SCHEMA_MAX_VALUE_WORK - 4;
+  assert(vm_schema_runtime_check_work(handles[2], &flat, &matches, &array_work) == SCHEMA_LIMIT &&
+         !matches && array_work == VM_SCHEMA_MAX_VALUE_WORK + 1);
   /* The scalar set costs two schema visits, one root and one element.
    * The map costs three schema visits, one root and three per entry
    * (key, value, handle comparison). */

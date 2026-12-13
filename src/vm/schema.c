@@ -1682,12 +1682,42 @@ VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t varian
     if (!type || type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
     const VMSchemaEnum *group = type->enum_group;
     if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
-    bool accepted = false;
-    VMSchemaStatus status = vm_schema_runtime_check(type, value, &accepted);
-    if (status != SCHEMA_OK || !accepted) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
+    if (!value || value->kind != V_VARIANT) return SCHEMA_INVALID;
+    if (value->schema_type != type) {
+        bool accepted = false;
+        VMSchemaStatus status = vm_schema_runtime_check(type, value, &accepted);
+        if (status != SCHEMA_OK || !accepted) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
+    }
     const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
     *matches = !strcmp(value->as.named.name, choice->name);
     return SCHEMA_OK;
+}
+
+VMSchemaStatus vm_schema_call_variant_match(VMSchemaCall *call, uint32_t expression,
+                                            size_t variant, const Value *value, bool *matches)
+{
+    if (!matches) return SCHEMA_INVALID;
+    *matches = false;
+    if (!call) return SCHEMA_INVALID;
+    VMSchemaOwner *owner = call->owner;
+    if (expression >= owner->tables.type_count) return SCHEMA_INVALID;
+    if (owner->budget->closed) return SCHEMA_CLOSED;
+
+    /* The subject keeps the canonical non-generic handle alive for this
+     * instruction. Check the expected declaration in this call's owner.
+     * Saturated handles must still follow the resolver's retain rules. */
+    const VMSchemaType *root = &owner->tables.types[expression];
+    if (root->kind == SCHEMA_NOMINAL && !root->argument_count) {
+        VMSchemaHandle *live = owner->nominal_handles[root->target];
+        if (live && live->refs != SIZE_MAX && value && value->schema_type == live)
+            return vm_schema_variant_match(live, variant, value, matches);
+    }
+
+    VMSchemaHandle *type = NULL;
+    VMSchemaStatus status = vm_schema_call_resolve(call, expression, &type);
+    if (status == SCHEMA_OK) status = vm_schema_variant_match(type, variant, value, matches);
+    vm_schema_handle_release(type);
+    return status;
 }
 
 static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSchemaHandle *target,

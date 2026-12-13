@@ -6,6 +6,19 @@
 
 # Validation profiling baseline
 
+## GI#789 typed variant matching, 13 December 2026
+
+The full check passed in 1,109 seconds against the 120 second target.
+Unit took 702 seconds, bootstrap 98 in parallel, functional 275,
+release smoke 11 and quick start one. Native sanitizers passed.
+All 59 compiler outputs and 64 saved transcripts matched.
+The [typed variant matching change](../docs/roadmap/records/typed-variant-matching.md)
+avoids resolving a non-generic enum again when the subject holds
+the expected canonical type. The integrated typed wall time improved
+by a paired median of 0.105 s. V9 timings split evenly and its paired
+median instruction count rose by 1.569 billion. Retain for development
+and keep performance and memory acceptance open.
+
 ## GI#789 populated array trial, 13 December 2026
 
 All 35 compiler outputs and 32 saved transcripts matched.

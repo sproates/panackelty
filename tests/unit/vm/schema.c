@@ -2354,6 +2354,72 @@ static void structural_depth_contracts(void) {
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
 }
 
+static void call_variant_matches(void)
+{
+    uint32_t binders[] = {0, 0, 1, 0}, arguments[] = {2, 2};
+    VMSchemaRecord records[] = {
+        {SCHEMA_STANDALONE, "", "", "m", "Choice", 0, 0, 0},
+        {SCHEMA_STANDALONE, "", "", "m", "Other", 1, 0, 0},
+        {SCHEMA_STANDALONE, "", "", "m", "Box", 2, 0, 0}
+    };
+    VMSchemaType types[] = {
+        {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_NOMINAL, 2, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_NOMINAL, 2, VM_SCHEMA_CLOSED, 1, 1}
+    };
+    VMSchemaInput input = {records, 3, types, 5, arguments, 2, NULL, 0, binders, 4};
+    VMSchemaEnum groups[] = {{0, 0, 2}, {1, 2, 1}, {2, 3, 1}};
+    VMSchemaVariant options[] = {{"Wait", 0, 0}, {"Ready", 0, 0},
+                                 {"OtherReady", 0, 0}, {"Empty", 0, 0}};
+    VMSchemaVariants variants = {groups, 3, options, 4, NULL, 0};
+    VMSchemaFunction function = {0, 3, 0, 0, 2, SCHEMA_PURE};
+    VMSchemaFunctions signatures = {&function, 1, NULL, 0};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, &signatures, &variants, &status);
+    VMSchemaOwner *foreign = vm_schema_owner_create_full(budget, &input, &signatures, &variants, &status);
+    assert(owner && foreign);
+    VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(owner, 0, NULL, 0, &call) == SCHEMA_OK);
+    VMSchemaHandle *local = NULL, *other = NULL, *box = NULL;
+    assert(vm_schema_call_resolve(call, 0, &local) == SCHEMA_OK);
+    assert(vm_schema_resolve(foreign, 0, VM_SCHEMA_CLOSED, NULL, 0, &other) == SCHEMA_OK);
+    assert(vm_schema_call_resolve(call, 3, &box) == SCHEMA_OK);
+    Value *ready = NULL, *alien = NULL, *empty = NULL;
+    assert(vm_schema_variant_create(local, 1, NULL, 0, &ready) == SCHEMA_OK);
+    assert(vm_schema_variant_create(other, 1, NULL, 0, &alien) == SCHEMA_OK);
+    assert(vm_schema_variant_create(box, 0, NULL, 0, &empty) == SCHEMA_OK);
+    vm_schema_handle_release(local); /* The subject alone keeps the local handle alive. */
+    size_t before = vm_schema_budget_used(budget);
+    bool matches = true;
+    assert(vm_schema_call_variant_match(call, 0, 0, ready, &matches) == SCHEMA_OK && !matches);
+    assert(vm_schema_call_variant_match(call, 0, 1, ready, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_call_variant_match(call, 0, 1, alien, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_call_variant_match(call, 1, 0, ready, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_call_variant_match(call, 0, 2, ready, &matches) == SCHEMA_INVALID && !matches);
+    assert(vm_schema_call_variant_match(call, UINT32_MAX, 1, ready, &matches) == SCHEMA_INVALID && !matches);
+    Value wrong_kind = {.kind = V_RECORD, .schema_type = ready->schema_type};
+    assert(vm_schema_call_variant_match(call, 0, 1, &wrong_kind, &matches) == SCHEMA_INVALID && !matches);
+    /* Equivalent generic expressions can produce different handles. */
+    assert(vm_schema_call_variant_match(call, 4, 0, empty, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_budget_used(budget) == before);
+    vm_schema_budget_close(budget);
+    assert(vm_schema_call_variant_match(call, 0, 1, ready, &matches) == SCHEMA_CLOSED && !matches);
+    release(ready);
+    release(alien);
+    release(empty);
+    vm_schema_handle_release(other);
+    vm_schema_handle_release(box);
+    vm_schema_call_release(call);
+    vm_schema_owner_release(foreign);
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void nominal_group_lifetime(void)
 {
     uint32_t binders[] = {0, 0, 0};
@@ -3728,6 +3794,7 @@ void schema_contracts(void) {
   conversion_limits();
   conversion_stored_depth();
   nominal_member_aggregate_work();
+  call_variant_matches();
   nominal_group_lifetime();
   nominal_member_values();
   structural_depth_contracts();

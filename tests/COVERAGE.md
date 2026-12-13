@@ -1,5 +1,11 @@
 # Specification coverage
 
+Typed variant matching tests exercise consecutive arms with a subject
+that owns the last reference to its type. They cover foreign owners,
+a different declaration, wrong value kind, invalid expression and arm
+indices, equivalent generic applications with distinct expressions,
+budget closure and complete release of schema charges.
+
 The native result classifier tests pin all six operation IDs and reject
 null, empty, truncated, single-byte substituted and extended names.
 Typed native execution also tests malformed result identities, ownership

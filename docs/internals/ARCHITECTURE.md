@@ -381,6 +381,14 @@ result, retaining scalar payloads and releasing raw wrappers. Source values cann
 request adoption. Allocation/closed-budget failures use ordinary schema rollback;
 V9 native results are unchanged.
 Declared enums now use checked variant construction and exact-identity matching.
+For a typed match, the subject keeps its type handle alive for that
+instruction. When the call owner's canonical handle for a non-generic
+declaration is identical to the subject's handle and can be retained,
+the VM can borrow it after checking the expression and open budget.
+Other cases use ordinary call resolution. The matcher checks the enum,
+arm index and value kind. Distinct handles require a bounded type
+comparison before the variant name can match. Each arm is independent.
+
 Variant values retain the same schema ownership as records; widening recursively
 converts the selected payloads without changing source aliases or numeric kinds.
 Source match lowering carries absolute instruction positions through nested bodies

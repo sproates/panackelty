@@ -1556,12 +1556,10 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 break;
             }
             if (instruction->op == OP_TYPED_MATCH) {
-                VMSchemaHandle *type = NULL;
                 bool matches = false;
-                VMSchemaStatus status = frame->schema_call && instruction->count <= UINT32_MAX ?
-                    vm_schema_call_resolve(frame->schema_call, (uint32_t)instruction->count, &type) : SCHEMA_INVALID;
-                if (status == SCHEMA_OK) status = vm_schema_variant_match(type, instruction->arity, a, &matches);
-                vm_schema_handle_release(type);
+                VMSchemaStatus status = instruction->count <= UINT32_MAX ?
+                    vm_schema_call_variant_match(frame->schema_call, (uint32_t)instruction->count,
+                                                 instruction->arity, a, &matches) : SCHEMA_INVALID;
                 if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY ?
                     "native VM out of memory" : "VM trap: invalid typed variant match";
                 else if (!matches) { coverage_branched = true; frame->pc = instruction->target; }

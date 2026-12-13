@@ -66,6 +66,13 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [typed variant matching change](typed-variant-matching.md)
+avoids resolving a non-generic enum again when the subject holds
+the expected canonical type. The integrated typed wall time improved
+by a paired median of 0.105 s. V9 timings split evenly and its paired
+median instruction count rose by 1.569 billion. Retain for development
+and keep performance and memory acceptance open.
+
 The [populated array trial](populated-array-member-trial.md)
 removed 690,244 temporary handle allocations per typed build, but only
 three of eight typed comparisons finished faster. The trial was rejected.

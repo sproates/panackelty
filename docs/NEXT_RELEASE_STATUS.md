@@ -82,6 +82,13 @@ removed 690,244 temporary handle allocations per typed build, but only
 three of eight typed comparisons finished faster. The trial was rejected.
 The runtime is unchanged and performance acceptance remains open.
 
+The [typed variant matching change](roadmap/records/typed-variant-matching.md)
+avoids resolving a non-generic enum again when the subject holds
+the expected canonical type. The integrated typed wall time improved
+by a paired median of 0.105 s. V9 timings split evenly and its paired
+median instruction count rose by 1.569 billion. Retain for development
+and keep performance and memory acceptance open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

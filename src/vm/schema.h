@@ -350,6 +350,8 @@ const VMSchemaFunction *vm_schema_call_function(const VMSchemaCall *call);
 VMSchemaHandle *vm_schema_call_generic(const VMSchemaCall *call, size_t index);
 VMSchemaHandle *vm_schema_call_parameter(const VMSchemaCall *call, size_t index);
 VMSchemaHandle *vm_schema_call_result(const VMSchemaCall *call);
+VMSchemaStatus vm_schema_call_variant_match(VMSchemaCall *call, uint32_t expression,
+                                            size_t variant, const Value *value, bool *matches);
 VMSchemaStatus vm_schema_call_resolve(VMSchemaCall *call, uint32_t expression,
                                     VMSchemaHandle **out);
 

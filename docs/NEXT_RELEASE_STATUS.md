@@ -77,6 +77,11 @@ Timing gains varied and typed peak RSS rose in seven pairs. The trial
 was rejected. Populated uniform nominal arrays accounted for 96.6%
 of temporary handle allocations during record field resolution.
 
+The [populated array trial](roadmap/records/populated-array-member-trial.md)
+removed 690,244 temporary handle allocations per typed build, but only
+three of eight typed comparisons finished faster. The trial was rejected.
+The runtime is unchanged and performance acceptance remains open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

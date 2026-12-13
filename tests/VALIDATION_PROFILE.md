@@ -6,6 +6,14 @@
 
 # Validation profiling baseline
 
+## GI#789 populated array trial, 13 December 2026
+
+All 35 compiler outputs and 32 saved transcripts matched.
+The [populated array trial](../docs/roadmap/records/populated-array-member-trial.md)
+removed 690,244 temporary handle allocations per typed build, but only
+three of eight typed comparisons finished faster. The trial was rejected.
+The runtime is unchanged and performance acceptance remains open.
+
 ## GI#789 scalar record trial, 13 December 2026
 
 All 51 compiler outputs and 32 saved transcripts matched.

@@ -66,6 +66,11 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [populated array trial](populated-array-member-trial.md)
+removed 690,244 temporary handle allocations per typed build, but only
+three of eight typed comparisons finished faster. The trial was rejected.
+The runtime is unchanged and performance acceptance remains open.
+
 The [scalar record trial](scalar-record-field-trial.md)
 reduced typed instructions in eight of eight ordinary compiler pairs.
 Timing gains varied and typed peak RSS rose in seven pairs. The trial

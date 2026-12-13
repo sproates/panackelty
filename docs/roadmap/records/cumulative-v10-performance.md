@@ -200,6 +200,9 @@ This measurement changes no product or website files. It does
 not settle worker performance, accept the programme or authorise
 integration. Hosted checks remain for integration into next.
 
+The [follow-up profile](typed-function-ordering.md) measured both loops and
+led to a change in function ordering.
+
 ## Local evidence
 
 SHA-256 digests identify the inputs, local harnesses and reports.

@@ -42,6 +42,9 @@ async main():Unit {
   const artifact = path.join(root,'program.bc'); fs.writeFileSync(artifact,Buffer.from(hex,'hex'));
   assert.equal(run(['run',artifact],env),'26\n');
   const listing = run(['disasm',artifact],env).trimEnd().split('\n');
+  // Imported and generated names must sort with the entry module's names.
+  const emitted = listing.filter(row => row.startsWith('FUNCTION|')).map(row => JSON.parse(row.split('|')[1]));
+  assert.deepEqual(emitted, [...new Set(emitted)].sort(), 'unique functions in emitted name order');
   const stdinListing = spawnSync('./panack-vm',['disasm','-'],{input:fs.readFileSync(artifact),encoding:'utf8',timeout:30000});
   assert.ifError(stdinListing.error);
   assert.equal(stdinListing.status,0,stdinListing.stderr);

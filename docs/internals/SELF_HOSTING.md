@@ -1,5 +1,10 @@
 # Self-hosting status and milestone history
 
+The [typed writer change](../roadmap/records/typed-function-ordering.md)
+refreshes the v9 seed with stable ordering by emitted function name.
+The v10 compiler reproduced itself byte for byte. The default output
+format remains v9.
+
 The [native lookup change](../roadmap/records/native-value-lookup.md)
 refreshes the v9 seed to skip construction of the value family
 for unrelated names. The VM registry and bytecode format are unchanged.

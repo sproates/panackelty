@@ -230,6 +230,12 @@ pure choice_type(choice: Choice): SignatureTypeIdentity {
 }
 
 pure typed_index_text(index: Nat): Str { "${index}" }
+record NamedFunction { name: Str, body: BoundFunctionBody }
+
+pure function_name_less(left: NamedFunction, right: NamedFunction): Bool {
+  left.name < right.name
+}
+
 pure typed_function_name(binding: ModuleDeclarationBinding, names: Map[DeclarationIdentity,Str]): Str {
   names.get(binding.identity)
 }
@@ -1748,19 +1754,13 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
   if records.len() + selected.len() > 2048 {
     return Error("typed binder limit: " + typed_index_text(records.len() + selected.len()) + "/2048" + counts)
   }
-  mut functions: [BoundFunctionBody] = []
+  // Resolve each emitted name once. Stable sorting keeps discovery order on ties.
+  mut named: [NamedFunction] = []
   for function in selected {
-    mut ordered: [BoundFunctionBody] = []
-    mut inserted: Bool = false
-    for existing in functions {
-      if !inserted && typed_function_name(function.signature.binding, names) < typed_function_name(existing.signature.binding, names) {
-        ordered = ordered.append(function); inserted = true
-      }
-      ordered = ordered.append(existing)
-    }
-    if !inserted { ordered = ordered.append(function) }
-    functions = ordered
+    named = named.append(NamedFunction(typed_function_name(function.signature.binding, names), function))
   }
+  mut functions: [BoundFunctionBody] = []
+  for entry in named.sort_by(@function_name_less) { functions = functions.append(entry.body) }
   mut declarations = records
   for function in functions { declarations = declarations.append(function.signature) }
   mut choices: [Choice] = []

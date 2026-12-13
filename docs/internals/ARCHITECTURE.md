@@ -347,6 +347,11 @@ introduced. Weak slots and closure bits are charged to the owner, and final
 handle release clears a matching slot before iterative destruction. The writer
 delegates to `typed_body_codec.panack`, which consumes checked
 module signatures and bodies rather than the ordinary emitter's erased calls.
+After reachability and binder checks the writer pairs each function
+with its emitted name and [stably sorts those pairs](../roadmap/records/typed-function-ordering.md).
+The resulting order determines function indices for both mapped and
+unmapped output.
+
 During one advance of verified typed execution, the budget controller
 can retain up to 16 returned nongeneric call environments. Its active
 owner and slots add 17 pointers outside the 64 KiB workspace. The calls

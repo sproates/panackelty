@@ -52,7 +52,8 @@ and preserve ownership/budget state. Mutations disabling that path or changing
 its work charge are rejected. Full canonical validation passes in 1217 seconds;
 see the [specialisation record](../docs/roadmap/records/empty-array-member-specialisation.md).
 
-The typed-origin fixture checks mapped/unmapped artifact equality, complete ordered
+The typed-origin fixture checks [unique functions in emitted name order](../docs/roadmap/records/typed-function-ordering.md),
+mapped/unmapped artifact equality, complete ordered
 PC coverage against native disassembly and nearest source spans across imported
 modules, generic widening, closures, matches, loops, early exits, callbacks and
 awaited calls. Generated epilogues are labelled; saved execution survives source

@@ -70,8 +70,11 @@ while twelve cold pairs split evenly. The [cumulative v10 comparison](cumulative
 found the current compiler and VM faster in all 30 uncached, cold
 and edited pairs. With default output, median edit time fell from
 7.180 to 6.075 s. With v10 output, it fell from 32.285 to 31.485 s.
-A v10 artifact miss still triggers a full build. Profile uncached
-v10 output next.
+A v10 artifact miss still triggers a full build.
+[Sorting by emitted name](typed-function-ordering.md)
+then cut median uncached v10 output time from 31.395 to 16.980 s.
+Edited builds fell from 31.070 to 16.635 s, with 21.92 MiB higher
+median peak RSS. Assess typed body reuse and invalidation next.
 Performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)

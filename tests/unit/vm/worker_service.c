@@ -610,7 +610,7 @@ static void native_snapshot_service(void)
         assert(!vm_worker_service_endpoint_typed(service, invocation, 1, endpoint_type));
         assert(!vm_worker_service_endpoint_typed(service, invocation, 0, type));
         Value *typed_endpoint = vm_worker_service_endpoint_typed(service, invocation, 0, endpoint_type);
-        assert(typed_endpoint && typed_endpoint->schema_type == endpoint_type);
+        assert(typed_endpoint && value_schema(typed_endpoint) == endpoint_type);
         bool matches = false;
         assert(vm_schema_runtime_check(endpoint_type, typed_endpoint, &matches) == SCHEMA_OK && matches);
         assert(!vm_worker_service_send_value(service, 0, 0, a, array));

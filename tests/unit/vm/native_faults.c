@@ -932,7 +932,7 @@ static void constructor_operand_allocations(void)
         assert(result->kind == (constructor_variant ? V_VARIANT : V_RECORD));
         assert(result->as.named.count == constructor_count);
         assert(!strcmp(result->as.named.name, constructor_variant ? "Item" : "Box"));
-        assert((result->schema_type != NULL) == constructor_typed);
+        assert((value_schema(result) != NULL) == constructor_typed);
         for (size_t i = 0; i < constructor_count; i++) {
             Value *member = result->as.named.values[i];
             size_t number = 0;
@@ -2564,7 +2564,7 @@ static void typed_execution_allocations(void)
                                 typed_native_artifact ? args : NULL);
         for (size_t i = 0; i < 4; i++) release(args[i]);
         if (result) {
-            assert(result->kind == V_RECORD && result->schema_type);
+            assert(result->kind == V_RECORD && value_schema(result));
             free_program(&program); /* Escaped typed values retain schemas. */
             release(result);
         } else {
@@ -2591,7 +2591,7 @@ static void typed_collection_cancellation(void)
     } while (state == VM_YIELDED);
     assert(state == VM_COMPLETED && !vm.error);
     Value *result = vm_execution_result(execution); size_t answer = 0;
-    assert(result && result->kind == V_RECORD && result->schema_type && result->as.named.count == 1 &&
+    assert(result && result->kind == V_RECORD && value_schema(result) && result->as.named.count == 1 &&
         result->as.named.values[0]->kind == V_NAT && value_index(result->as.named.values[0], &answer) && answer == 1);
     assert(vm_execution_destroy(execution) && !vm.execution && fault_live() == baseline);
     for (size_t stop = 0; stop < steps; stop++) {
@@ -2613,8 +2613,8 @@ static void typed_worker_allocations(bool generic)
         assert(decode(typed_artifact, typed_artifact_length, &program, &error) && verify(&program, &error));
         VM vm = {.program = &program};
         Value *root = execute(&vm, program_function(&program, "main"), NULL);
-        assert(root && root->schema_type);
-        VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, root->schema_type, 256, 65536);
+        assert(root && value_schema(root));
+        VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, value_schema(root), 256, 65536);
         VMQueueTicket send, receive, lease;
         assert(vm_worker_queue_send_value(queue, root, &send) == QUEUE_COMMITTED);
         assert(vm_worker_queue_receive(queue, &receive) == QUEUE_RECEIVED);
@@ -2624,7 +2624,7 @@ static void typed_worker_allocations(bool generic)
         VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error); assert(group);
         size_t live = fault_live();
         fault_reset(failure);
-        VMSchemaHandle *types[] = {root->schema_type};
+        VMSchemaHandle *types[] = {value_schema(root)};
         Function *handler = program_function(&program, generic ? "snapshot_forward" : "handler");
         VMTaskId task = vm_worker_group_add_received_typed(group, queue, lease,
             handler, generic ? types : NULL, generic ? 1 : 0, UINT64_MAX, &error);
@@ -2919,7 +2919,7 @@ static void typed_void_allocations(void)
         if(vm_schema_resolve(f.program.schema_owner,VOID_T_CALLBACK,1,&f.types[VOID_COMPLETION],1,&type)!=SCHEMA_OK){assert(fault_triggered());goto done;}
         if(vm_schema_record_create(type,&closure,1,&record)!=SCHEMA_OK){assert(fault_triggered());goto done;}
     }
-    if(!fault_triggered()){assert(!vm.error&&!error);if(void_fault_mode<5)assert(result&&result->kind==V_VOID);else assert(record&&record->schema_type&&closure->as.named.schema_call);}
+    if(!fault_triggered()){assert(!vm.error&&!error);if(void_fault_mode<5)assert(result&&result->kind==V_VOID);else assert(record&&value_schema(record)&&closure->as.named.schema_call);}
  done:
     if(execution)assert(vm_execution_destroy(execution));vm_schema_call_release(call);vm_schema_handle_release(type);typed_void_fixture_destroy(&f);
     release(result);release(record);release(closure);
@@ -3000,7 +3000,7 @@ static unsigned compiler_helpers_fault_mode;
 static bool compiler_helpers_fault_wait(void *context, Value *value, const char **error)
 {
     (void)error;
-    assert(value->kind == V_RECORD && value->schema_type);
+    assert(value->kind == V_RECORD && value_schema(value));
     (*(size_t *)context)++;
     return true;
 }
@@ -3087,7 +3087,7 @@ static void typed_invocation_allocations(void)
         assert(result&&!vm.error&&!error);
         if(mode==8)assert(result->kind==V_ARRAY&&result->as.sequence.count==2&&result->as.sequence.items[0]->as.bytes.length==5&&!memcmp(result->as.sequence.items[0]->as.bytes.data,"first",5));
         else {
-            assert(result->schema_type);const char *name=mode==9?"Error":mode==6?"None":mode==5||mode==7?"Some":"Ok";assert(!strcmp(result->as.named.name,name));
+            assert(value_schema(result));const char *name=mode==9?"Error":mode==6?"None":mode==5||mode==7?"Some":"Ok";assert(!strcmp(result->as.named.name,name));
             if(mode==5||mode==7){Value *text=result->as.named.values[0];assert(text->kind==V_STR&&text->as.bytes.length==(mode==5?5u:0u));if(mode==5)assert(!memcmp(text->as.bytes.data,"value",5));}
             if(mode<4)assert(result->as.named.values[0]->kind==V_UNIT);
             if(mode==4)assert(result->as.named.values[0]->kind==V_INSTANT);
@@ -3110,7 +3110,7 @@ static void typed_staging_lost_acknowledgement(void)
     TypedStageFixture quota_fixture;assert(typed_stage_fixture_init(&quota_fixture,"stage_create",SIZE_MAX));
     size_t base=vm_schema_budget_used(quota_fixture.budget);typed_stage_fixture_destroy(&quota_fixture);
     for(unsigned header=0;header<2;header++) {
-        assert(typed_stage_fixture_init(&quota_fixture,"stage_create",base+header*sizeof(Value)));
+        assert(typed_stage_fixture_init(&quota_fixture,"stage_create",base+header*sizeof(ExtendedValue)));
         char root[]="/tmp/panack-stage-quota-XXXXXX";assert(mkdtemp(root));
         Value *path=value_data(V_PATH,(const uint8_t *)root,strlen(root));assert(path);VM vm={.program=&quota_fixture.program};
         Value *raw=filesystem_stage_resource_checked(&vm,"stage_create",&path),*checked=NULL;assert(raw&&!strcmp(raw->as.named.name,"Ok"));
@@ -3178,7 +3178,7 @@ static void typed_staging_allocations(void)
         }
         if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));else assert(state==VM_TRAPPED&&fault_triggered());
     }
-    if(!fault_triggered())assert(result&&result->schema_type&&!vm.error&&!error&&!strcmp(result->as.named.name,"Ok")&&result->as.named.values[0]->kind==V_DIRECTORY_STAGE);
+    if(!fault_triggered())assert(result&&value_schema(result)&&!vm.error&&!error&&!strcmp(result->as.named.name,"Ok")&&result->as.named.values[0]->kind==V_DIRECTORY_STAGE);
  done:
     release(result);release(raw);release(path);
     if(execution)assert(vm_execution_destroy(execution));else filesystem_stage_destroy(&vm);
@@ -3214,7 +3214,7 @@ static void typed_cpu_resource_allocations(void)
         if(state==VM_YIELDED)state=vm_execution_advance(execution,1000);
     }
     if(state==VM_COMPLETED) {
-        Value *result=ordinary?ordinary_result:vm_execution_result(execution);assert(result&&result->schema_type);
+        Value *result=ordinary?ordinary_result:vm_execution_result(execution);assert(result&&value_schema(result));
         if(!fault_triggered()) {
             assert(!vm.error&&!error&&!strcmp(result->as.named.name,"Ok"));Value *payload=result->as.named.values[0];
             if(!mutation){assert(payload->kind==(gzip?V_GZIP_DECODER:V_SHA256_CONTEXT));assert((gzip?payload->as.gzip.slot:payload->as.sha256.slot)==0);}
@@ -3275,13 +3275,13 @@ static void typed_console_input_faults(void)
                 }
             }
             if(!failure) {
-                assert(result&&result->schema_type&&!vm.error&&!error);
+                assert(result&&value_schema(result)&&!vm.error&&!error);
                 assert(!strcmp(result->as.named.name,"Ok"));
                 Value *some=result->as.named.values[0];
                 assert(!strcmp(some->as.named.name,"Some")&&some->as.named.values[0]->as.bytes.length==1&&some->as.named.values[0]->as.bytes.data[0]=='x');
                 count=fault_attempts();
             } else {assert(fault_triggered());sweeps++;}
-            bool delivered=result!=NULL;if(delivered)assert(result->schema_type);
+            bool delivered=result!=NULL;if(delivered)assert(value_schema(result));
             release(result);fault_reset(0);
             VM retry={0};Value *recovered=console_input_call(&retry,"console_input",&limit);assert(recovered&&!retry.error);
             Value *option=recovered->as.named.values[0];
@@ -3319,7 +3319,7 @@ static void typed_console_process_allocations(void)
         if(state==VM_WAITING){assert(vm_execution_poll_network(execution,1));nanosleep(&delay,NULL);}
         state=vm_execution_advance(execution,1);
     }
-    if(state==VM_COMPLETED)assert(vm_execution_result(execution)&&vm_execution_result(execution)->schema_type);
+    if(state==VM_COMPLETED)assert(vm_execution_result(execution)&&value_schema(vm_execution_result(execution)));
     else assert(state==VM_TRAPPED&&fault_triggered());
  done:
     if(execution)assert(vm_execution_destroy(execution));for(size_t i=0;i<7;i++)release(args[i]);
@@ -3343,7 +3343,7 @@ static void typed_filesystem_allocations(void)
     VM vm={.program=&f.program};const char *error=NULL;
     if(!mode) {
         result=execute(&vm,&f.functions[1],&path);
-        if(result){assert(result->schema_type&&!strcmp(result->as.named.name,"Ok"));host_temporary_discard(cleanup,result);}
+        if(result){assert(value_schema(result)&&!strcmp(result->as.named.name,"Ok"));host_temporary_discard(cleanup,result);}
         else assert(fault_triggered());
     } else {
         execution=vm_execution_create_async(&vm,&f.functions[1],&path,NULL,NULL,&error);
@@ -3358,7 +3358,7 @@ static void typed_filesystem_allocations(void)
             if(state==VM_WAITING){assert(vm_execution_poll_filesystem(execution));nanosleep(&delay,NULL);}
             state=vm_execution_advance(execution,1);
         }
-        if(state==VM_COMPLETED){result=retain(vm_execution_result(execution));assert(result&&result->schema_type);host_temporary_discard(cleanup,result);}
+        if(state==VM_COMPLETED){result=retain(vm_execution_result(execution));assert(result&&value_schema(result));host_temporary_discard(cleanup,result);}
         else assert(state==VM_TRAPPED&&fault_triggered());
     }
  done:
@@ -3494,7 +3494,7 @@ static void typed_tcp_allocations(void)
     if(typed_tcp_ready_failure) assert(!strcmp(checked->as.named.name,"Error"));
     else {
         Value *outcome=checked->as.named.values[0]->as.sequence.items[0];
-        assert(!strcmp(outcome->as.named.name,"Error") && outcome->schema_type);
+        assert(!strcmp(outcome->as.named.name,"Error") && value_schema(outcome));
         Value *payload=outcome->as.named.values[0];
         assert(payload->as.bytes.length==3 && !memcmp(payload->as.bytes.data,message,3));
     }
@@ -3584,7 +3584,7 @@ static void typed_http_transport_allocations(void)
         assert(opened);
     }
     assert(!strcmp(opened->as.named.name,"Ok"));
-    Value *stream=opened->as.named.values[0];assert(stream->schema_type&&stream->as.http_stream.slot==0);
+    Value *stream=opened->as.named.values[0];assert(value_schema(stream)&&stream->as.http_stream.slot==0);
     const char *error=NULL;
     execution=vm_execution_create_async(&vm,&f.functions[1],&stream,NULL,NULL,&error);
     if(!execution){assert(fault_triggered());goto done;}
@@ -3598,7 +3598,7 @@ static void typed_http_transport_allocations(void)
         }
         if(status==VM_COMPLETED){
             Value *result=vm_execution_result(execution);bool matches=false;
-            assert(result&&result->schema_type&&!strcmp(result->as.named.name,"Error")&&
+            assert(result&&value_schema(result)&&!strcmp(result->as.named.name,"Error")&&
                 vm_schema_runtime_check(f.types[TRANSPORT_RESULT_BYTES],result,&matches)==SCHEMA_OK&&matches);
         }else assert(status==VM_TRAPPED&&fault_triggered());
     }

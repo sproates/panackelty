@@ -104,7 +104,7 @@ static bool register_worker(void *context, VMWorkerOperation operation, Value *e
         *error = "VM trap: worker service is unavailable";
         return false;
     }
-    bool typed = endpoint->schema_type != NULL;
+    bool typed = value_schema(endpoint) != NULL;
     if (typed && !task->owner->worker_admission) {
         *error = "VM trap: typed worker admission unavailable";
         return false;

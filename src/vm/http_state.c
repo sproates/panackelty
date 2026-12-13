@@ -157,13 +157,13 @@ VMSchemaHandle *http_value_contract(const Value *value)
 
 bool http_value_bind(Value *value)
 {
-    if (!value || !value->schema_type || http_value_contract(value) ||
-        vm_schema_handle_kind(value->schema_type) != SCHEMA_HOST) return false;
+    if (!value || !value_schema(value) || http_value_contract(value) ||
+        vm_schema_handle_kind(value_schema(value)) != SCHEMA_HOST) return false;
     VMSchemaHandle **slot = NULL;
     if (value->kind == V_HTTP_STATE && value->as.http_state) slot = &value->as.http_state->contract;
     else if (value->kind == V_HTTP_CONNECTION && value->as.http_connection) slot = &value->as.http_connection->contract;
     else if (value->kind == V_HTTP_WRITER && value->as.http_writer) slot = &value->as.http_writer->contract;
-    if (!slot || !vm_schema_handle_retain(value->schema_type)) return false;
-    *slot = value->schema_type;
+    if (!slot || !vm_schema_handle_retain(value_schema(value))) return false;
+    *slot = value_schema(value);
     return true;
 }

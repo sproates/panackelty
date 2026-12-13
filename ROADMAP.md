@@ -57,6 +57,8 @@ measured 152.6 MiB full-workload peak. Broader bootstrap acceptance remains pend
 Broader typed compiler coverage, sink acknowledgement, composed finalization and
 final acceptance remain pending under GI#789. Default compilation still emits v9;
 the typed adapter is an opt-in development checkpoint.
+The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
+and snapshot pointers off ordinary values while preserving worker charges.
 Both VM paths now [avoid backing allocations for empty array literals](docs/roadmap/records/v9-live-value-memory.md)
 while preserving separate values for worker snapshots.
 See the [snapshot checkpoint](docs/roadmap/records/composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).

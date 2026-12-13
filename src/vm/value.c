@@ -24,16 +24,27 @@ struct ArrayStorage {
     Value **items;
 };
 
-Value *value_new(ValueKind kind)
+static Value *allocate_value(ValueKind kind, bool extended)
 {
-    Value *v = calloc(1, sizeof(*v));
+    Value *v = calloc(1, extended ? sizeof(ExtendedValue) : sizeof(Value));
     if (v) {
+        v->extended = extended;
         v->refs = 1;
         v->kind = kind;
         v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT;
         v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT;
     }
     return v;
+}
+
+Value *value_new(ValueKind kind)
+{
+    return allocate_value(kind, false);
+}
+
+Value *value_new_extended(ValueKind kind)
+{
+    return allocate_value(kind, true);
 }
 
 Value *retain(Value *v)
@@ -66,11 +77,10 @@ void release(Value *v)
         Value *dead = release_pending;
         release_pending = dead->release_next;
         release_contents(dead);
-        if (dead->schema_type) {
-            vm_schema_value_release(dead->schema_type);
-        }
-        if (dead->snapshot) {
-            vm_snapshot_value_release(dead->snapshot);
+        ExtendedValue *full = value_extended(dead);
+        if (full) {
+            if (full->schema_type) vm_schema_value_release(full->schema_type);
+            if (full->snapshot) vm_snapshot_value_release(full->snapshot);
         }
         free(dead);
     }
@@ -288,13 +298,13 @@ Value *value_string_concat(const Value *left, const Value *right)
 
 static bool checked_nominal(const Value *value)
 {
-    return value && (value->kind == V_RECORD || value->kind == V_VARIANT) && value->schema_type;
+    return value && (value->kind == V_RECORD || value->kind == V_VARIANT) && value_schema(value);
 }
 
 static bool same_nominal(const Value *left, const Value *right)
 {
     return checked_nominal(left) && checked_nominal(right) &&
-        left->kind == right->kind && left->schema_type == right->schema_type;
+        left->kind == right->kind && value_schema(left) == value_schema(right);
 }
 
 Value *value_array_concat(const Value *left, const Value *right)
@@ -535,7 +545,7 @@ size_t value_collection_find(Value *collection, const Value *key)
     Sequence *sequence = &collection->as.sequence;
     size_t stride = collection->kind == V_MAP ? 2 : 1;
     /* Trial thresholds: avoid allocating for small or briefly queried values. */
-    if (!collection->snapshot && !sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
+    if (!value_snapshot(collection) && !sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
         if (++sequence->lookup_count >= 8) {
             sequence->index = collection_index_build(collection, stride);
             if (!sequence->index) sequence->lookup_count = SIZE_MAX;
@@ -665,7 +675,8 @@ bool value_index(const Value *v, size_t *index)
 
 /* The value, pointer arrays and copied names share one owned allocation.
  * Publish children only after the checked layout and allocation succeed. */
-Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
+static Value *allocate_named(ValueKind kind, const char *name, char **names, Value **values, size_t count,
+                             bool extended)
 {
     if (!name || (count && (!values || (kind == V_RECORD && !names))) ||
         count > SIZE_MAX / sizeof(Value *)) return NULL;
@@ -688,13 +699,19 @@ Value *named_value(ValueKind kind, const char *name, char **names, Value **value
         if (length == SIZE_MAX || length + 1 > SIZE_MAX - bytes) return NULL;
         bytes += length + 1;
     }
-    if (bytes > SIZE_MAX - sizeof(Value)) return NULL;
-    Value *v = malloc(sizeof(*v) + bytes);
+    size_t header = extended ? sizeof(ExtendedValue) : sizeof(Value);
+    if (bytes > SIZE_MAX - header) return NULL;
+    Value *v = malloc(header + bytes);
     if (!v) return NULL;
-    *v = (Value){.refs = 1, .kind = kind, .named_packed = true,
+    *v = (Value){.refs = 1, .kind = kind, .named_packed = true, .extended = extended,
                  .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT,
                  .worker_endpoint_contained = kind == V_WORKER_ENDPOINT, .as.named = {0}};
-    unsigned char *storage = (unsigned char *)(v + 1);
+    if (extended) {
+        ExtendedValue *full = value_extended(v);
+        full->schema_type = NULL;
+        full->snapshot = NULL;
+    }
+    unsigned char *storage = (unsigned char *)v + header;
     v->as.named.values = (Value **)storage;
     v->as.named.names = kind == V_RECORD ? (char **)(storage + names_offset) : NULL;
     char *text = (char *)storage + text_offset;
@@ -715,6 +732,16 @@ Value *named_value(ValueKind kind, const char *name, char **names, Value **value
             v->worker_endpoint_contained || !values[i] || values[i]->worker_endpoint_contained;
     }
     return v;
+}
+
+Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
+{
+    return allocate_named(kind, name, names, values, count, false);
+}
+
+Value *extended_named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
+{
+    return allocate_named(kind, name, names, values, count, true);
 }
 
 /* A worklist and pointer set visit shared value graphs once, without recursive
@@ -839,7 +866,7 @@ Value *value_closure(const char *target, Value *const *captures, size_t count,
     *status = target && *target ? value_capture_check(captures, count) : CAPTURE_REJECTED;
     if (*status != CAPTURE_ALLOWED) return NULL;
     if (count > SIZE_MAX / sizeof(Value *)) { *status = CAPTURE_OUT_OF_MEMORY; return NULL; }
-    Value *value = value_new(V_CLOSURE);
+    Value *value = value_new_extended(V_CLOSURE);
     if (!value) { *status = CAPTURE_OUT_OF_MEMORY; return NULL; }
     value->as.named.name = copy_text(target);
     value->as.named.values = count ? calloc(count, sizeof(Value *)) : NULL;

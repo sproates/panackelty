@@ -225,6 +225,11 @@ c61374f5e4e825443a11c87a661a1d0c25865f634d7e49c51d99e1cdbfe3e418  summary.cjs
 179810808d03c5b5e4a76e919f50d5f16111996069014607cf50528788785c8d  series/report.json
 ```
 
+## Follow-up
+
+The [compact base layout](compact-base-values.md) reduces the cost of values
+without a schema or snapshot while preserving worker charges.
+
 ## Original local evidence
 
 We used the frozen 8cbacad6 compiler source and standard library from

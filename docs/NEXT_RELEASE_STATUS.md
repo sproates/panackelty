@@ -10,6 +10,12 @@ serial interval. Four independent VM processes delivered 3.76–3.81
 times the throughput of one. Single-VM workers remain cooperative.
 Performance acceptance and integration remain open.
 
+The [compact base layout](roadmap/records/compact-base-values.md)
+reduced peak RSS in all 18 substantial paired compiler builds.
+Median paired uncached savings were 50.09 MiB on v9 and 21.22 MiB
+on v10. Worker snapshot charges stayed the same. The typed execution
+gap remains open.
+
 The [empty array comparison](roadmap/records/v9-live-value-memory.md#distinct-empty-arrays-in-the-vm)
 found that skipping empty slot allocations kept literals distinct and
 reduced uncached build time in all six pairs. Median paired peak RSS

@@ -68,7 +68,7 @@ static void collection_callback_entry(Program *program)
     assert(state == VM_COMPLETED && !vm.error);
     Value *result = retain(vm_execution_result(execution));
     size_t answer = 0;
-    assert(result && result->kind == V_RECORD && result->schema_type && result->as.named.count == 1 &&
+    assert(result && result->kind == V_RECORD && value_schema(result) && result->as.named.count == 1 &&
         result->as.named.values[0]->kind == V_NAT && value_index(result->as.named.values[0], &answer) && answer == 1);
     assert(vm_execution_destroy(execution) && !vm.execution);
     /* Cancel at every dispatch boundary, including callback frames and the
@@ -80,7 +80,7 @@ static void collection_callback_entry(Program *program)
     }
     free_program(program);
     bool matches = false;
-    assert(vm_schema_runtime_check(result->schema_type, result, &matches) == SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(value_schema(result), result, &matches) == SCHEMA_OK && matches);
     assert(value_index(result->as.named.values[0], &answer) && answer == 1);
     release(result);
     printf("typed collection callbacks: Answer(1), escaped nominal result and %zu cancellation boundaries passed\n", steps);
@@ -97,7 +97,7 @@ static void generic_async_entry(Program *program)
     do { state = vm_execution_advance(execution, 1); assert(++steps < 1000); } while (state == VM_YIELDED);
     assert(state == VM_COMPLETED);
     Value *result = vm_execution_result(execution);
-    assert(result && result->kind == V_RECORD && result->schema_type);
+    assert(result && result->kind == V_RECORD && value_schema(result));
     Value *expected = value_size(7); assert(expected);
     assert(value_equal(result->as.named.values[0], expected) == VALUE_EQUAL); release(expected);
     assert(vm_execution_destroy(execution));
@@ -171,7 +171,7 @@ static void native_await_contracts(void)
                 if (mode < 2) {
                     assert(status == VM_COMPLETED && !vm.error);
                     Value *result = vm_execution_result(execution);
-                    assert(result && result->schema_type && !strcmp(result->as.named.name, mode ? "Error" : "Ok"));
+                    assert(result && value_schema(result) && !strcmp(result->as.named.name, mode ? "Error" : "Ok"));
                 } else assert(status == VM_TRAPPED && vm.error);
             }
         }
@@ -222,13 +222,13 @@ static void worker_source(Program *program, const uint8_t *wire, size_t length, 
             : value_data(V_BYTES, (const uint8_t *)"hello", 5);
         assert(send_endpoint && receive_endpoint && bytes);
         Value *wrapped = execute(&vm, program_function(program, "wrap"), &send_endpoint);
-        assert(wrapped && wrapped->schema_type && !vm.error);
+        assert(wrapped && value_schema(wrapped) && !vm.error);
         VMSnapshotBudget *budget = vm_snapshot_budget_create(4096, 16, 128); assert(budget);
         Value *snapshot = NULL;
-        assert(vm_snapshot_create(budget, wrapped->schema_type, wrapped, &snapshot) == SNAPSHOT_INVALID && !snapshot);
+        assert(vm_snapshot_create(budget, value_schema(wrapped), wrapped, &snapshot) == SNAPSHOT_INVALID && !snapshot);
         assert(!vm_snapshot_budget_used(budget)); vm_snapshot_budget_release(budget);
         VMSchemaHandle *array_type = NULL;
-        assert(vm_schema_record_field(wrapped->schema_type, 1, &array_type) == SCHEMA_OK);
+        assert(vm_schema_record_field(value_schema(wrapped), 1, &array_type) == SCHEMA_OK);
         Value *raw_endpoint = value_new(V_WORKER_ENDPOINT);
         Value *raw_array = value_sequence(V_ARRAY, &raw_endpoint, 1); assert(raw_endpoint && raw_array);
         bool matches = true;
@@ -269,7 +269,7 @@ static void worker_source(Program *program, const uint8_t *wire, size_t length, 
         if (mode < 3) {
             assert(!vm_worker_group_failed(group));
             Value *sent = vm_worker_group_result(group, send), *received = vm_worker_group_result(group, receive);
-            assert(sent && sent->schema_type && sent->kind == V_VARIANT);
+            assert(sent && value_schema(sent) && sent->kind == V_VARIANT);
             assert(!strcmp(sent->as.named.name, mode ? "Error" : "Ok"));
             assert(received && received->kind == V_BOOL && received->as.boolean == !mode);
         }
@@ -289,7 +289,7 @@ static void worker_snapshot(Program *program, const uint8_t *bytes, size_t lengt
 {
     VM vm = {.program = program};
     Value *root = execute(&vm, program_function(program, "main"), NULL);
-    assert(root && !vm.error && root->schema_type);
+    assert(root && !vm.error && value_schema(root));
     char *params[] = {"input"};
     Instruction ins[] = {{.op = OP_LOAD, .name = "input"},
         {.op = OP_CALL, .name = "print", .arity = 1}, {.op = OP_RETURN}};
@@ -312,7 +312,7 @@ static void worker_snapshot(Program *program, const uint8_t *bytes, size_t lengt
     assert(vm_worker_group_pending(groups[0], send, &send_op, &borrowed));
     assert(vm_worker_group_pending(groups[0], receive, &receive_op, &borrowed));
     VMWorkerQueueLimits limit = {1, 1, 1, 1048576};
-    VMWorkerQueueSchema schema = {root->schema_type, 256, 65536};
+    VMWorkerQueueSchema schema = {value_schema(root), 256, 65536};
     VMWorkerService *service = vm_worker_service_create_configured(groups, 2, 2, &limit, &schema, 1);
     assert(service && vm_worker_service_send_value(service, 0, 0, send_op, root));
     assert(vm_worker_service_receive_value(service, 0, 0, receive_op));
@@ -360,7 +360,7 @@ static void worker_snapshot(Program *program, const uint8_t *bytes, size_t lengt
     VMWorkerGroup *foreign_group = vm_worker_group_create(&other_vm, 1, 1, &error);
     assert(foreign_group);
     /* A matching function spelling from a distinct artifact is not queue identity. */
-    VMWorkerQueue *foreign_queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, root->schema_type, 256, 65536);
+    VMWorkerQueue *foreign_queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, value_schema(root), 256, 65536);
     VMQueueTicket ticket, waiter, lease;
     assert(vm_worker_queue_send_value(foreign_queue, root, &ticket) == QUEUE_COMMITTED);
     assert(!vm_worker_group_add_received(foreign_group, foreign_queue, ticket,
@@ -374,7 +374,7 @@ static void worker_snapshot(Program *program, const uint8_t *bytes, size_t lengt
     VMSchemaCall *phantom_call = NULL;
     size_t phantom_index = (size_t)(program_function(program, "wrong_handler") - program->functions);
     assert(vm_schema_call_create(program->schema_owner, (uint32_t)phantom_index, NULL, 0, &phantom_call) == SCHEMA_OK);
-    VMSchemaHandle *phantom_types[] = {root->schema_type, vm_schema_call_parameter(phantom_call, 0)};
+    VMSchemaHandle *phantom_types[] = {value_schema(root), vm_schema_call_parameter(phantom_call, 0)};
     VMTaskId phantom_task = vm_worker_group_add_received_typed(phantom_group, foreign_queue, lease,
         program_function(program, "phantom_handler"), phantom_types, 2, UINT64_MAX, &error);
     assert(phantom_task.slot && !error);
@@ -432,7 +432,7 @@ static void worker_snapshot(Program *program, const uint8_t *bytes, size_t lengt
     assert(vm_worker_group_status(empty_group, deadline_task) == TASK_CANCELLED);
     assert(!vm_worker_queue_usage(empty_queue).bytes);
     vm_worker_group_destroy(empty_group); vm_worker_queue_destroy(empty_queue); release(empty);
-    VMSchemaHandle *arguments[] = {root->schema_type, root->schema_type};
+    VMSchemaHandle *arguments[] = {value_schema(root), value_schema(root)};
     if (generic) {
         assert(!vm_worker_service_dispatch_received_typed(service, 0, message, 1, handler,
             NULL, 1, UINT64_MAX, &error).slot);
@@ -462,7 +462,7 @@ static void worker_snapshot(Program *program, const uint8_t *bytes, size_t lengt
         assert(vm_worker_group_pump(groups[1], 0, 100));
     assert(vm_worker_group_status(groups[1], task) == TASK_COMPLETED && !vm_worker_group_failed(groups[1]));
     Value *result = vm_worker_group_result(groups[1], task);
-    assert(result && result->snapshot && result->kind == V_RECORD);
+    assert(result && value_snapshot(result) && result->kind == V_RECORD);
     Value *escaped = retain(result->as.named.values[0]);
     Buffer before = {0}, after = {0}; assert(render(&before, escaped, false));
     for (size_t i = 0; i < 2; i++) vm_worker_group_destroy(groups[i]);
@@ -483,30 +483,30 @@ static void conversion_contracts(Program *program, const uint8_t *bytes, size_t 
     assert(original != converted && phantom != widened);
     assert(value_equal(original, converted) == VALUE_EQUAL && value_equal(phantom, widened) == VALUE_EQUAL);
     bool same = true;
-    assert(vm_schema_handle_equal(original->schema_type, converted->schema_type, &same) == SCHEMA_OK && !same);
-    assert(vm_schema_handle_equal(phantom->schema_type, widened->schema_type, &same) == SCHEMA_OK && !same);
+    assert(vm_schema_handle_equal(value_schema(original), value_schema(converted), &same) == SCHEMA_OK && !same);
+    assert(vm_schema_handle_equal(value_schema(phantom), value_schema(widened), &same) == SCHEMA_OK && !same);
     Value *old_child = original->as.named.values[0], *new_child = converted->as.named.values[0];
-    assert(old_child != new_child && old_child->schema_type && new_child->schema_type);
+    assert(old_child != new_child && value_schema(old_child) && value_schema(new_child));
     Value *number = old_child->as.named.values[0];
     assert(number->kind == V_NAT && new_child->as.named.values[0] == number);
     assert(phantom->as.named.values[0] == widened->as.named.values[0]);
     Value *out = NULL;
-    assert(vm_schema_convert(converted->schema_type, original->schema_type, converted, &out) == SCHEMA_INVALID && !out);
-    assert(vm_schema_convert(original->schema_type, converted->schema_type, converted, &out) == SCHEMA_INVALID && !out);
-    assert(vm_schema_convert(original->schema_type, original->schema_type, original, &out) == SCHEMA_OK && out == original);
+    assert(vm_schema_convert(value_schema(converted), value_schema(original), converted, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_convert(value_schema(original), value_schema(converted), converted, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_convert(value_schema(original), value_schema(original), original, &out) == SCHEMA_OK && out == original);
     release(out); out = NULL;
     Value *raw = named_value(V_RECORD, original->as.named.name, original->as.named.names, original->as.named.values, 1);
-    assert(raw && vm_schema_convert(original->schema_type, converted->schema_type, raw, &out) == SCHEMA_INVALID && !out);
+    assert(raw && vm_schema_convert(value_schema(original), value_schema(converted), raw, &out) == SCHEMA_INVALID && !out);
     release(raw);
     Program other = {0}; const char *error = NULL;
     assert(decode(bytes, length, &other, &error) && verify(&other, &error));
     VM other_vm = {.program = &other};
     Value *foreign = execute(&other_vm, program_function(&other, "main"), NULL); assert(foreign);
-    assert(vm_schema_convert(original->schema_type, foreign->as.named.values[1]->schema_type, original, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_convert(value_schema(original), value_schema(foreign->as.named.values[1]), original, &out) == SCHEMA_INVALID && !out);
     release(foreign); free_program(&other);
     Value *integer = value_big(V_INT, &number->as.integer), *int_child = NULL, *int_outer = NULL;
-    assert(integer && vm_schema_record_create(new_child->schema_type, &integer, 1, &int_child) == SCHEMA_OK);
-    assert(vm_schema_record_create(converted->schema_type, &int_child, 1, &int_outer) == SCHEMA_OK);
+    assert(integer && vm_schema_record_create(value_schema(new_child), &integer, 1, &int_child) == SCHEMA_OK);
+    assert(vm_schema_record_create(value_schema(converted), &int_child, 1, &int_outer) == SCHEMA_OK);
     assert(value_equal(converted, int_outer) != VALUE_EQUAL);
     /* Records retain the established uncached lookup path; numeric fields retain
      * their cached hash domain, including Nat/Int representation distinctions. */
@@ -530,7 +530,7 @@ static void conversion_contracts(Program *program, const uint8_t *bytes, size_t 
     assert(before.length == after.length && !memcmp(before.data, after.data, before.length));
     free(before.data); free(after.data);
     retain(new_child); free_program(program); release(root);
-    assert(new_child->schema_type && new_child->as.named.values[0]->kind == V_NAT);
+    assert(value_schema(new_child) && new_child->as.named.values[0]->kind == V_NAT);
     release(new_child);
     puts("typed conversions: aliases, nested identity, numeric representation, lookup and lifetime passed");
 }
@@ -547,11 +547,11 @@ static void array_contracts(Program *program)
     assert(value_equal(original, converted) == VALUE_EQUAL);
     Value *old = original->as.sequence.items[0], *next = converted->as.sequence.items[0];
     bool same = true;
-    assert(vm_schema_handle_equal(old->schema_type, next->schema_type, &same) == SCHEMA_OK && !same);
-    assert(vm_schema_handle_equal(child->schema_type, next->schema_type, &same) == SCHEMA_OK && same);
+    assert(vm_schema_handle_equal(value_schema(old), value_schema(next), &same) == SCHEMA_OK && !same);
+    assert(vm_schema_handle_equal(value_schema(child), value_schema(next), &same) == SCHEMA_OK && same);
     assert(old->as.named.values[0] == next->as.named.values[0] && next->as.named.values[0]->kind == V_NAT);
     retain(child); free_program(program); release(root);
-    assert(vm_schema_runtime_check(child->schema_type, child, &same) == SCHEMA_OK && same);
+    assert(vm_schema_runtime_check(value_schema(child), child, &same) == SCHEMA_OK && same);
     release(child);
     puts("typed arrays: aliases, conversion, extraction and retained identity passed");
 }
@@ -570,15 +570,15 @@ static void map_set_contracts(Program *program)
     assert(value_equal(v[1], v[2]) == VALUE_UNEQUAL);
     Value *old_key = v[0]->as.sequence.items[0], *new_key = v[1]->as.sequence.items[0];
     bool equal = true;
-    assert(vm_schema_handle_equal(old_key->schema_type, new_key->schema_type, &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_handle_equal(value_schema(old_key), value_schema(new_key), &equal) == SCHEMA_OK && !equal);
     assert(old_key->as.named.values[0] == new_key->as.named.values[0]);
-    assert(v[5] == v[2]->as.sequence.items[1] && v[5]->schema_type);
-    assert(vm_schema_handle_equal(new_key->schema_type, v[5]->schema_type, &equal) == SCHEMA_OK && equal);
+    assert(v[5] == v[2]->as.sequence.items[1] && value_schema(v[5]));
+    assert(vm_schema_handle_equal(value_schema(new_key), value_schema(v[5]), &equal) == SCHEMA_OK && equal);
     Value *three = value_size(3); assert(three);
     assert(value_equal(v[5]->as.named.values[0], three) == VALUE_EQUAL); release(three);
     assert(v[6]->kind == V_BOOL && v[6]->as.boolean && v[7]->kind == V_BOOL && !v[7]->as.boolean);
     Value *child = retain(v[5]); free_program(program); release(root);
-    assert(vm_schema_runtime_check(child->schema_type, child, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_runtime_check(value_schema(child), child, &equal) == SCHEMA_OK && equal);
     release(child);
     puts("typed map/set: retained aliases, replacement, lookup, identity and lifetime passed");
 }
@@ -595,24 +595,24 @@ static void variant_contracts(Program *program)
     assert(!strcmp(original->as.named.name, "Item") && !strcmp(empty->as.named.name, "Empty") && !empty->as.named.count);
     assert(value_equal(original, widened) == VALUE_EQUAL);
     bool equal = true;
-    assert(vm_schema_handle_equal(original->schema_type, widened->schema_type, &equal) == SCHEMA_OK && !equal);
-    assert(child == widened->as.named.values[0] && child->schema_type);
+    assert(vm_schema_handle_equal(value_schema(original), value_schema(widened), &equal) == SCHEMA_OK && !equal);
+    assert(child == widened->as.named.values[0] && value_schema(child));
     Value *old_child = original->as.named.values[0];
     assert(old_child != child && old_child->as.named.values[0] == child->as.named.values[0]);
     assert(child->as.named.values[0]->kind == V_NAT);
-    assert(vm_schema_variant_match(widened->schema_type, 1, widened, &equal) == SCHEMA_OK && equal);
-    assert(vm_schema_variant_match(widened->schema_type, 0, widened, &equal) == SCHEMA_OK && !equal);
-    assert(vm_schema_variant_match(original->schema_type, 1, widened, &equal) == SCHEMA_INVALID && !equal);
+    assert(vm_schema_variant_match(value_schema(widened), 1, widened, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_variant_match(value_schema(widened), 0, widened, &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_variant_match(value_schema(original), 1, widened, &equal) == SCHEMA_INVALID && !equal);
     Value *raw = named_value(V_VARIANT, "Item", NULL, &child, 1), *out = NULL; assert(raw);
-    assert(vm_schema_runtime_check(widened->schema_type, raw, &equal) == SCHEMA_OK && !equal);
-    assert(vm_schema_variant_match(widened->schema_type, 1, raw, &equal) == SCHEMA_INVALID && !equal);
-    assert(vm_schema_convert(widened->schema_type, original->schema_type, widened, &out) == SCHEMA_INVALID && !out);
-    assert(vm_schema_variant_create(widened->schema_type, 1, &old_child, 1, &out) == SCHEMA_INVALID && !out);
-    assert(vm_schema_variant_create(widened->schema_type, 9, NULL, 0, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_runtime_check(value_schema(widened), raw, &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_variant_match(value_schema(widened), 1, raw, &equal) == SCHEMA_INVALID && !equal);
+    assert(vm_schema_convert(value_schema(widened), value_schema(original), widened, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_variant_create(value_schema(widened), 1, &old_child, 1, &out) == SCHEMA_INVALID && !out);
+    assert(vm_schema_variant_create(value_schema(widened), 9, NULL, 0, &out) == SCHEMA_INVALID && !out);
     release(raw);
     retain(child); retain(empty); free_program(program); release(root);
-    assert(vm_schema_runtime_check(child->schema_type, child, &equal) == SCHEMA_OK && equal);
-    assert(vm_schema_variant_match(empty->schema_type, 0, empty, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_runtime_check(value_schema(child), child, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_variant_match(value_schema(empty), 0, empty, &equal) == SCHEMA_OK && equal);
     release(child); release(empty);
     puts("typed variants: generic identity, nested conversion, matching and lifetime passed");
 }
@@ -625,9 +625,9 @@ static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t l
     Value **values = root->as.named.values;
     const char *names[] = {"Some", "Some", "Ok", "Error", "None"};
     for (size_t i = 0; i < 5; i++) {
-        assert(values[i]->kind == V_VARIANT && values[i]->schema_type);
+        assert(values[i]->kind == V_VARIANT && value_schema(values[i]));
         assert(!strcmp(values[i]->as.named.name, names[i]));
-        VMSchemaHandle *type = values[i]->schema_type;
+        VMSchemaHandle *type = value_schema(values[i]);
         const VMSchemaRecord *declaration = vm_schema_record(vm_schema_handle_owner(type), vm_schema_handle_target(type));
         assert(declaration && declaration->package == SCHEMA_TOOLCHAIN);
         assert(!strcmp(declaration->module, "core.panack"));
@@ -637,34 +637,34 @@ static void core_enum_contracts(Program *program, const uint8_t *bytes, size_t l
     Value *problem = values[3]->as.named.values[0];
     if (nominal_error) {
         bool same = false;
-        assert(problem->kind == V_RECORD && problem->schema_type);
-        assert(vm_schema_handle_equal(problem->schema_type, values[5]->schema_type, &same) == SCHEMA_OK && same);
+        assert(problem->kind == V_RECORD && value_schema(problem));
+        assert(vm_schema_handle_equal(value_schema(problem), value_schema(values[5]), &same) == SCHEMA_OK && same);
         assert(problem->as.named.values[0]->kind == V_NAT);
     } else assert(problem->kind == V_STR);
     assert(values[0] != values[1] && value_equal(values[0], values[1]) == VALUE_EQUAL);
     bool equal = true;
-    assert(vm_schema_handle_equal(values[0]->schema_type, values[1]->schema_type, &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_handle_equal(value_schema(values[0]), value_schema(values[1]), &equal) == SCHEMA_OK && !equal);
     Value *widened_child = values[1]->as.named.values[0];
     if (branch_value) {
         assert(values[5] != widened_child);
         assert(value_equal(values[5], widened_child) == VALUE_EQUAL);
-        assert(vm_schema_handle_equal(values[5]->schema_type, widened_child->schema_type, &equal) == SCHEMA_OK && equal);
+        assert(vm_schema_handle_equal(value_schema(values[5]), value_schema(widened_child), &equal) == SCHEMA_OK && equal);
     } else {
         assert(values[5] == widened_child);
         assert(values[0]->as.named.values[0]->as.named.values[0] == values[5]->as.named.values[0]);
     }
     assert(values[5]->as.named.values[0]->kind == V_NAT);
-    assert(vm_schema_runtime_check(values[1]->schema_type, values[2], &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_runtime_check(value_schema(values[1]), values[2], &equal) == SCHEMA_OK && !equal);
     Program other = {0}; const char *error = NULL;
     assert(decode(bytes, length, &other, &error) && verify(&other, &error));
     VM other_vm = {.program = &other};
     Value *foreign = execute(&other_vm, program_function(&other, "main"), NULL); assert(foreign && !other_vm.error);
-    assert(vm_schema_runtime_check(values[0]->schema_type, foreign->as.named.values[0], &equal) == SCHEMA_OK && !equal);
+    assert(vm_schema_runtime_check(value_schema(values[0]), foreign->as.named.values[0], &equal) == SCHEMA_OK && !equal);
     release(foreign); free_program(&other);
     Value *child = retain(values[5]), *empty = retain(values[4]);
     free_program(program); release(root);
-    assert(vm_schema_runtime_check(child->schema_type, child, &equal) == SCHEMA_OK && equal);
-    assert(vm_schema_variant_match(empty->schema_type, 0, empty, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_runtime_check(value_schema(child), child, &equal) == SCHEMA_OK && equal);
+    assert(vm_schema_variant_match(value_schema(empty), 0, empty, &equal) == SCHEMA_OK && equal);
     release(child); release(empty);
     puts("typed core enums: canonical metadata, aliases, universe isolation and lifetime passed");
 }
@@ -729,7 +729,7 @@ static void callable_contracts(void)
     VM vm = {.program = &f.program}, other = {.program = &foreign.program};
     Value *function = execute(&vm, &f.functions[1], NULL);
     Value *foreign_function = execute(&other, &foreign.functions[1], NULL);
-    assert(function && function->kind == V_CLOSURE && function->schema_type && function->key_forbidden);
+    assert(function && function->kind == V_CLOSURE && value_schema(function) && function->key_forbidden);
     assert(foreign_function && !vm.error && !other.error);
     bool matches = false;
     assert(vm_schema_runtime_check(f.pure, function, &matches) == SCHEMA_OK && matches);
@@ -813,7 +813,7 @@ static void callable_contracts(void)
     release(raw); release(text); release(widened); release(foreign_function);
     typed_callable_fixture_destroy(&foreign); typed_callable_fixture_destroy(&f);
     /* The surviving callable owns its name and schema universe after teardown. */
-    assert(!strcmp(function->as.named.name, "pure_fn") && vm_schema_handle_kind(function->schema_type) == SCHEMA_CALLABLE);
+    assert(!strcmp(function->as.named.name, "pure_fn") && vm_schema_handle_kind(value_schema(function)) == SCHEMA_CALLABLE);
     release(function);
     puts("typed callable native authority, lifetimes and snapshot exclusions passed");
 }
@@ -936,7 +936,7 @@ static void closure_maximum_arity(void)
     assert(!vm_schema_call_generic(closure->as.named.schema_call, 64));
     assert(vm_resolve_callable(&vm, closure, 0).function == &functions[2]);
     Value *rejected = NULL;
-    assert(vm_schema_closure_create(closure->schema_type, closure->as.named.schema_call, "target",
+    assert(vm_schema_closure_create(value_schema(closure), closure->as.named.schema_call, "target",
                                     closure->as.named.values, 65, &rejected) == SCHEMA_INVALID && !rejected);
     VMSchemaHandle *extra[65];
     for (size_t i = 0; i < 65; i++) extra[i] = vm_schema_call_generic(closure->as.named.schema_call, 0);
@@ -956,7 +956,7 @@ static void closure_quota_contracts(void)
     size_t call_charge = vm_schema_budget_used(f.budget) - initial;
     vm_schema_call_release(call); typed_closure_fixture_destroy(&f);
     for (size_t headers = 0; headers < 2; headers++) {
-        assert(typed_closure_fixture_init_limit(&f, initial + call_charge + headers * sizeof(Value)));
+        assert(typed_closure_fixture_init_limit(&f, initial + call_charge + headers * sizeof(ExtendedValue)));
         types[0] = f.nat; types[1] = f.str; call = NULL;
         assert(vm_schema_call_create(f.program.schema_owner, 1, types, 2, &call) == SCHEMA_OK);
         Value *captured = value_size(7), *closure = NULL, *rejected = NULL; assert(captured);
@@ -988,7 +988,7 @@ static void closure_contracts(void)
                                                               &f.nat, 1, NULL, NULL, &error);
     assert(creator && !error && vm_execution_advance(creator, 3) == VM_COMPLETED);
     Value *closure = retain(vm_execution_result(creator));
-    assert(closure && closure->schema_type && closure->as.named.count == 1 && closure->as.named.schema_call);
+    assert(closure && value_schema(closure) && closure->as.named.count == 1 && closure->as.named.schema_call);
     assert(vm_execution_destroy(creator));
     VMSchemaCall *environment = closure->as.named.schema_call;
     assert(vm_schema_handle_target(vm_schema_call_generic(environment, 1)) == SCHEMA_STR);
@@ -1077,7 +1077,7 @@ static void state_contracts(void)
     TypedStateFixture f; assert(typed_state_fixture_init(&f));
     VM vm = {.program = &f.program}; const char *error = NULL;
     Value *cell = execute(&vm, &f.functions[0], NULL), *callback = NULL;
-    assert(cell && cell->kind == V_STATE && cell->schema_type);
+    assert(cell && cell->kind == V_STATE && value_schema(cell));
     assert(vm_schema_callable_create(f.pure, 2, "transform", &callback) == SCHEMA_OK);
     bool matches = false;
     assert(vm_schema_runtime_check(f.cell, cell, &matches) == SCHEMA_OK && matches);
@@ -1178,7 +1178,7 @@ static void state_contracts(void)
     /* Backend validation also guards native/v9 writes to stamped cells. */
     assert(state_reserve(cell, &held) == STATE_OK);
     assert(state_commit(&held, bad) == STATE_INVALID); state_abort(&held);
-    Value *raw = state_create(replacement, &status); assert(raw && !raw->schema_type);
+    Value *raw = state_create(replacement, &status); assert(raw && !value_schema(raw));
     assert(state_reserve(raw, &held) == STATE_OK && state_commit(&held, bad) == STATE_OK);
     out = state_read(raw, &status); assert(out == bad); release(out); out = NULL; release(raw);
     release(ordinary); release(callback); release(empty); release(bad);
@@ -1192,12 +1192,12 @@ static void state_contracts(void)
     assert(typed_state_fixture_init(&f));
     size_t initial_charge = vm_schema_budget_used(f.budget);
     typed_state_fixture_destroy(&f);
-    for (size_t spare = sizeof(Value) - 1; spare <= sizeof(Value); spare++) {
+    for (size_t spare = sizeof(ExtendedValue) - 1; spare <= sizeof(ExtendedValue); spare++) {
         assert(typed_state_fixture_init_limit(&f, initial_charge + spare));
         Value *initial = value_size(1); assert(initial);
-        VMSchemaStatus expected = spare < sizeof(Value) ? SCHEMA_LIMIT : SCHEMA_OK;
+        VMSchemaStatus expected = spare < sizeof(ExtendedValue) ? SCHEMA_LIMIT : SCHEMA_OK;
         assert(vm_schema_state_create(f.cell, initial, &out) == expected);
-        assert(vm_schema_budget_used(f.budget) == initial_charge + (out ? sizeof(Value) : 0));
+        assert(vm_schema_budget_used(f.budget) == initial_charge + (out ? sizeof(ExtendedValue) : 0));
         release(out); out = NULL;
         assert(vm_schema_budget_used(f.budget) == initial_charge);
         release(initial); typed_state_fixture_destroy(&f);
@@ -1282,7 +1282,7 @@ static void guard_snapshot_shared_aliases(void)
         VMSnapshotBudget *control = vm_snapshot_budget_create(65536, 3, 128);
         assert(control && vm_snapshot_create(control, pair, distinct, &copy) == SNAPSHOT_OK);
         assert(copy->as.named.values[0] != copy->as.named.values[1]);
-        size_t scalar_charge = sizeof(Value) + seven->as.integer.len * sizeof(uint32_t);
+        size_t scalar_charge = sizeof(ExtendedValue) + seven->as.integer.len * sizeof(uint32_t);
         size_t distinct_charge = vm_snapshot_budget_used(control);
         assert(distinct_charge > scalar_charge);
         size_t shared_charge = distinct_charge - scalar_charge;
@@ -1294,28 +1294,28 @@ static void guard_snapshot_shared_aliases(void)
         /* Two physical nodes suffice even though the scalar has two schema paths. */
         VMSnapshotBudget *snapshots = vm_snapshot_budget_create(shared_charge * 2, 2, 128);
         assert(snapshots && vm_snapshot_create(snapshots, pair, shared, &copy) == SNAPSHOT_OK);
-        assert(copy != shared && copy->snapshot && copy->as.named.values[0] != seven);
+        assert(copy != shared && value_snapshot(copy) && copy->as.named.values[0] != seven);
         assert(copy->as.named.values[0] == copy->as.named.values[1]);
-        assert(copy->as.named.values[0]->snapshot && value_equal(shared, copy) == VALUE_EQUAL);
+        assert(value_snapshot(copy->as.named.values[0]) && value_equal(shared, copy) == VALUE_EQUAL);
         assert(vm_snapshot_budget_used(snapshots) == shared_charge);
 
         /* Borrowed native data view: valid backing storage and nominal stamp,
          * but invalid members deliberately bypass the checked constructor. The
          * view owns nothing and is never released or exposed to source code. */
         Value *invalid_fields[] = {zero, zero};
-        Value invalid = *shared;
-        invalid.as.named.values = invalid_fields;
-        assert(invalid.as.named.values[0] == invalid.as.named.values[1]);
+        ExtendedValue invalid = *value_extended(shared);
+        invalid.base.as.named.values = invalid_fields;
+        assert(invalid.base.as.named.values[0] == invalid.base.as.named.values[1]);
         size_t zero_refs = zero->refs, seven_refs = seven->refs;
         size_t schema_charge = vm_schema_budget_used(schema_budget);
         Value *rejected = copy;
-        assert(vm_snapshot_create(snapshots, pair, &invalid, &rejected) == SNAPSHOT_INVALID &&
+        assert(vm_snapshot_create(snapshots, pair, &invalid.base, &rejected) == SNAPSHOT_INVALID &&
                !rejected);
         assert(vm_snapshot_budget_used(snapshots) == shared_charge);
         assert(vm_schema_budget_used(schema_budget) == schema_charge);
         assert(zero->refs == zero_refs && seven->refs == seven_refs);
         assert(shared->as.named.values[0] == seven && shared->as.named.values[1] == seven);
-        assert(invalid.as.named.values[0] == zero && invalid.as.named.values[1] == zero);
+        assert(invalid.base.as.named.values[0] == zero && invalid.base.as.named.values[1] == zero);
         release(copy);
         assert(!vm_snapshot_budget_used(snapshots));
         vm_snapshot_budget_release(snapshots);
@@ -1336,7 +1336,7 @@ static void guard_contracts(void)
     TypedGuardFixture f; assert(typed_guard_fixture_init(&f));
     VM vm = {.program = &f.program};
     Value *seven = execute(&vm, &f.functions[0], NULL), *zero = value_size(0), *out = NULL;
-    assert(seven && zero && seven->kind == V_NAT && !seven->schema_type);
+    assert(seven && zero && seven->kind == V_NAT && !value_schema(seven));
     bool matches = false;
     assert(vm_schema_runtime_check(f.range, seven, &matches) == SCHEMA_OK && matches);
     assert(vm_schema_runtime_check(f.range, zero, &matches) == SCHEMA_OK && !matches);
@@ -1748,7 +1748,7 @@ static void void_contracts(void)
     execution=vm_execution_create_typed_pending(&vm,&f.functions[2],&completion,&f.types[VOID_COMPLETION],1,NULL,NULL,&error);assert(!execution);vm.error=NULL;
     f.code[0][0].constant.tag=4;result=execute(&vm,&f.functions[0],NULL);assert(!result&&vm.error);vm.error=NULL;
     vm_schema_budget_close(f.budget);typed_void_fixture_destroy(&f);memset(&f,0,sizeof(f));
-    assert(vm_schema_runtime_check(closure->schema_type,closure,&matches)==SCHEMA_OK&&matches);release(closure);release(empty);release(full);release(completion);release(unit);
+    assert(vm_schema_runtime_check(value_schema(closure),closure,&matches)==SCHEMA_OK&&matches);release(closure);release(empty);release(full);release(completion);release(unit);
     for(size_t stop=1;stop<=4;stop++) {
         assert(typed_void_fixture_init_mode(&f,SIZE_MAX,true));size_t baseline=vm_schema_budget_used(f.budget);
         vm=(VM){.program=&f.program};error=NULL;execution=vm_execution_create_async(&vm,&f.functions[0],NULL,NULL,NULL,&error);assert(execution);
@@ -1768,7 +1768,7 @@ static void void_source(Program *program)
     VMExecution *execution=entry->is_async?vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error):vm_execution_create(&vm,entry,NULL,NULL,NULL,&error);assert(execution);
     VMExecutionStatus state;size_t steps=0;do{state=vm_execution_advance(execution,1);assert(++steps<100000);}while(state==VM_YIELDED);
     if(vm.error)fprintf(stderr,"Void source: %s\n",vm.error);assert(state==VM_COMPLETED&&!vm.error);
-    result=vm_execution_result(execution);size_t answer=0;assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_index(result->as.named.values[0],&answer)&&answer==7);
+    result=vm_execution_result(execution);size_t answer=0;assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_index(result->as.named.values[0],&answer)&&answer==7);
     assert(vm_execution_destroy(execution));puts("Void source: completion slots and discarded calls passed");
 }
 
@@ -1776,7 +1776,7 @@ static void invocation_services_contracts(void)
 {
     TypedInvocationFixture f,foreign;assert(typed_invocation_fixture_init(&f,"instant_now_async",SIZE_MAX));assert(typed_invocation_fixture_init(&foreign,"instant_now_async",SIZE_MAX));
     Value *clock=named_value(V_VARIANT,"ClockUnavailable",NULL,NULL,0),*raw=named_value(V_VARIANT,"Error",NULL,&clock,1),*checked=NULL,*bad=NULL;assert(clock&&raw);
-    assert(typed_host_result(f.types[INV_RESULT_INSTANT],raw,&checked)==SCHEMA_OK&&checked->schema_type);
+    assert(typed_host_result(f.types[INV_RESULT_INSTANT],raw,&checked)==SCHEMA_OK&&value_schema(checked));
     assert(typed_host_result(foreign.types[INV_RESULT_INSTANT],checked,&bad)==SCHEMA_INVALID&&!bad);
     Value *saved=raw->as.named.values[0];raw->as.named.values[0]=checked->as.named.values[0];
     assert(typed_host_result(f.types[INV_RESULT_INSTANT],raw,&bad)==SCHEMA_INVALID&&!bad);raw->as.named.values[0]=saved;
@@ -1804,9 +1804,9 @@ static void invocation_services_contracts(void)
                 assert(mode==2?(state==VM_TRAPPED&&vm.error):state==VM_COMPLETED);
             }
         }
-        if(mode==1||mode==3){Value *result=vm_execution_result(execution);assert(result&&result->schema_type&&!strcmp(result->as.named.name,"Ok"));checked=retain(result);}
+        if(mode==1||mode==3){Value *result=vm_execution_result(execution);assert(result&&value_schema(result)&&!strcmp(result->as.named.name,"Ok"));checked=retain(result);}
         assert(vm_execution_destroy(execution));release(duration);typed_invocation_fixture_destroy(&f);
-        if(mode==1||mode==3){bool matches=false;assert(vm_schema_runtime_check(checked->schema_type,checked,&matches)==SCHEMA_OK&&matches);release(checked);}
+        if(mode==1||mode==3){bool matches=false;assert(vm_schema_runtime_check(value_schema(checked),checked,&matches)==SCHEMA_OK&&matches);release(checked);}
     }
     const char *operations[]={"host_arguments_async","host_stdout_async","host_stderr_async"};
     for(size_t i=0;i<3;i++) {
@@ -1842,11 +1842,11 @@ static void filesystem_staging_contracts(void)
     bool matches=false;assert(vm_schema_runtime_check(f.types[STG_STAGE],handle,&matches)==SCHEMA_OK&&matches);
     assert(handle->key_forbidden&&value_capture_check(&handle,1)==CAPTURE_REJECTED);
     for(size_t i=STG_ARRAY;i<=STG_OPTION;i++)assert(!vm_schema_snapshot_eligible(f.types[i]));
-    VMSchemaHandle *stamp=handle->schema_type;handle->schema_type=NULL;
+    VMSchemaHandle *stamp=value_schema(handle);value_extended(handle)->schema_type=NULL;
     Value *failure=NULL;assert(!filesystem_stage_acquire(&vm,handle,&failure)&&failure);release(failure);
-    handle->schema_type=foreign.types[STG_STAGE];assert(vm_schema_handle_retain(handle->schema_type));
-    assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&!matches);
-    assert(!filesystem_stage_acquire(&vm,handle,&failure)&&failure);release(failure);vm_schema_handle_release(handle->schema_type);handle->schema_type=stamp;
+    value_extended(handle)->schema_type=foreign.types[STG_STAGE];assert(vm_schema_handle_retain(value_schema(handle)));
+    assert(vm_schema_runtime_check(value_schema(handle),handle,&matches)==SCHEMA_OK&&!matches);
+    assert(!filesystem_stage_acquire(&vm,handle,&failure)&&failure);release(failure);vm_schema_handle_release(value_schema(handle));value_extended(handle)->schema_type=stamp;
     VM other={.program=&f.program};assert(!filesystem_stage_acquire(&other,handle,&failure)&&failure);release(failure);
     other=vm;other.program=&foreign.program;assert(!filesystem_stage_acquire(&other,handle,&failure)&&failure);release(failure);
     Program legacy={0};other=vm;other.program=&legacy;assert(!filesystem_stage_acquire(&other,handle,&failure)&&failure);release(failure);
@@ -1856,7 +1856,7 @@ static void filesystem_staging_contracts(void)
     Value *result=filesystem_stage_leased_call(lease,"fs_stage_path",NULL);assert(result&&!strcmp(result->as.named.name,"Ok"));release(result);filesystem_stage_lease_release(lease);
     staging_quiescent();assert(!staging_entries(directory));
     vm_schema_budget_close(f.budget);typed_stage_fixture_destroy(&f);memset(&f,0,sizeof(f));typed_stage_fixture_destroy(&foreign);
-    assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);release(handle);release(path);assert(!rmdir(directory));
+    assert(vm_schema_runtime_check(value_schema(handle),handle,&matches)==SCHEMA_OK&&matches);release(handle);release(path);assert(!rmdir(directory));
     for(unsigned mode=0;mode<3;mode++) {
         assert(typed_stage_fixture_init(&f,"stage_create_async",SIZE_MAX));
         char root[]="/tmp/panack-typed-staging-XXXXXX";assert(mkdtemp(root));path=value_data(V_PATH,(const uint8_t *)root,strlen(root));assert(path);
@@ -1871,11 +1871,11 @@ static void filesystem_staging_contracts(void)
             if(mode==2) {
                 for(size_t i=0;i<5000&&state==VM_WAITING;i++){assert(vm_execution_poll_filesystem(execution));state=vm_execution_advance(execution,1000);nanosleep(&delay,NULL);}
                 assert(state==VM_COMPLETED);
-                checked=vm_execution_result(execution);assert(checked&&checked->schema_type&&!strcmp(checked->as.named.name,"Ok"));handle=retain(checked->as.named.values[0]);
+                checked=vm_execution_result(execution);assert(checked&&value_schema(checked)&&!strcmp(checked->as.named.name,"Ok"));handle=retain(checked->as.named.values[0]);
             }
         }
         assert(vm_execution_destroy(execution));staging_quiescent();assert(!staging_entries(root));typed_stage_fixture_destroy(&f);
-        if(mode==2){assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);release(handle);}
+        if(mode==2){assert(vm_schema_runtime_check(value_schema(handle),handle,&matches)==SCHEMA_OK&&matches);release(handle);}
         release(path);assert(!rmdir(root));
     }
     puts("typed staging contracts: authority, metadata lifetime, leases, capability and create cancellation passed");
@@ -1889,7 +1889,7 @@ static void cpu_resource_quota(unsigned gzip)
     while(low+1<high) {
         size_t quota=low+(high-low)/2;assert(typed_cpu_fixture_init(&f,operation,quota));size_t before=vm_schema_budget_used(f.budget);VM vm={.program=&f.program};
         Value *result=gzip?gzip_resource_checked(&vm,operation,&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,operation,NULL,f.types[CPU_RESULT_SHA]);
-        if(result){assert(result->schema_type);high=quota;}else {assert(vm.error);low=quota;}
+        if(result){assert(value_schema(result));high=quota;}else {assert(vm.error);low=quota;}
         release(result);digest_destroy(&vm);gzip_stream_destroy(&vm);assert(vm_schema_budget_used(f.budget)==before);typed_cpu_fixture_destroy(&f);
     }
     assert(typed_cpu_fixture_init(&f,operation,high));VM vm={.program=&f.program};size_t before=vm_schema_budget_used(f.budget);
@@ -1897,7 +1897,7 @@ static void cpu_resource_quota(unsigned gzip)
     Value *failed=gzip?gzip_resource_checked(&vm,operation,&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,operation,NULL,f.types[CPU_RESULT_SHA]);
     assert(!failed&&vm.error);release(reserved);assert(vm_schema_budget_used(f.budget)==before);vm.error=NULL;
     Value *result=gzip?gzip_resource_checked(&vm,operation,&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,operation,NULL,f.types[CPU_RESULT_SHA]);
-    assert(result&&result->schema_type&&!vm.error);Value *handle=result->as.named.values[0];assert((gzip?handle->as.gzip.slot:handle->as.sha256.slot)==0);
+    assert(result&&value_schema(result)&&!vm.error);Value *handle=result->as.named.values[0];assert((gzip?handle->as.gzip.slot:handle->as.sha256.slot)==0);
     release(result);digest_destroy(&vm);gzip_stream_destroy(&vm);assert(vm_schema_budget_used(f.budget)==before);typed_cpu_fixture_destroy(&f);release(limit);
 }
 
@@ -1924,8 +1924,8 @@ static void cpu_resources_contracts(void)
         assert(typed_cpu_fixture_init(&foreign,gzip?"gzip_decoder_create_async":"sha256_create_async",SIZE_MAX));
         VM vm={.program=&f.program};Value *limit=value_size(1024);assert(limit);
         Value *created=gzip?gzip_resource_checked(&vm,"gzip_decoder_create",&limit,f.types[CPU_RESULT_GZIP]):digest_resource_checked(&vm,"sha256_create",NULL,f.types[CPU_RESULT_SHA]);
-        assert(created&&created->schema_type&&!vm.error);Value *handle=retain(created->as.named.values[0]);release(created);
-        assert(handle->schema_type&&handle->key_forbidden&&value_capture_check(&handle,1)==CAPTURE_REJECTED);
+        assert(created&&value_schema(created)&&!vm.error);Value *handle=retain(created->as.named.values[0]);release(created);
+        assert(value_schema(handle)&&handle->key_forbidden&&value_capture_check(&handle,1)==CAPTURE_REJECTED);
         for(size_t i=CPU_ARRAY_SHA;i<=CPU_OPTION_GZIP;i++)assert(!vm_schema_snapshot_eligible(f.types[i]));
         assert(!vm_schema_snapshot_eligible(f.types[gzip?CPU_GZIP:CPU_SHA]));
         Value *set=value_sequence(V_SET,NULL,0),*keys[]={set,handle};assert(set&&!builtin_call(&vm,"set_add",keys)&&vm.error);release(set);vm.error=NULL;
@@ -1939,22 +1939,22 @@ static void cpu_resources_contracts(void)
         assert(result&&!strcmp(result->as.named.name,"Error"));release(result);
         Value *number=value_size(1);assert(number);result=gzip?gzip_stream_call(&vm,"gzip_close",&number):digest_call(&vm,"digest_close",&number);
         assert(result&&!strcmp(result->as.named.name,"Error"));release(result);release(number);
-        VMSchemaHandle *stamp=handle->schema_type;handle->schema_type=NULL;
+        VMSchemaHandle *stamp=value_schema(handle);value_extended(handle)->schema_type=NULL;
         result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
-        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);handle->schema_type=stamp;
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);value_extended(handle)->schema_type=stamp;
         VMSchemaHandle *foreign_stamp=foreign.types[gzip?CPU_GZIP:CPU_SHA];assert(vm_schema_handle_retain(foreign_stamp));
-        handle->schema_type=foreign_stamp;bool foreign_matches=false;
+        value_extended(handle)->schema_type=foreign_stamp;bool foreign_matches=false;
         assert(vm_schema_runtime_check(foreign_stamp,handle,&foreign_matches)==SCHEMA_OK&&!foreign_matches);
         result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
-        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);handle->schema_type=stamp;vm_schema_handle_release(foreign_stamp);
+        assert(result&&!strcmp(result->as.named.name,"Error"));release(result);value_extended(handle)->schema_type=stamp;vm_schema_handle_release(foreign_stamp);
 
         result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
         assert(result&&!strcmp(result->as.named.name,"Ok"));release(result);
-        bool matches=false;assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);
+        bool matches=false;assert(vm_schema_runtime_check(value_schema(handle),handle,&matches)==SCHEMA_OK&&matches);
         result=gzip?gzip_resource_call(&vm,"gzip_decoder_close",&handle):digest_resource_call(&vm,"sha256_close",&handle);
         assert(result&&!strcmp(result->as.named.name,"Error"));release(result);
         digest_destroy(&vm);gzip_stream_destroy(&vm);vm_schema_budget_close(f.budget);typed_cpu_fixture_destroy(&f);typed_cpu_fixture_destroy(&foreign);
-        assert(vm_schema_runtime_check(handle->schema_type,handle,&matches)==SCHEMA_OK&&matches);release(handle);release(limit);
+        assert(vm_schema_runtime_check(value_schema(handle),handle,&matches)==SCHEMA_OK&&matches);release(handle);release(limit);
         assert(typed_cpu_fixture_init(&f,gzip?"gzip_decoder_create_async":"sha256_create_async",SIZE_MAX));vm=(VM){.program=&f.program};limit=value_size(1024);assert(limit);const char *error=NULL;
         VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],gzip?&limit:NULL,NULL,NULL,&error);assert(execution);
         assert(vm_execution_advance(execution,1000)==VM_YIELDED);assert(gzip?vm.gzip_streams!=NULL:vm.digests!=NULL);
@@ -1983,7 +1983,7 @@ static void cpu_resources_source(Program *program)
         assert(vm_execution_destroy(execution));assert(!vm.digests&&!vm.gzip_streams);
     }
     if(vm.error)fprintf(stderr,"typed CPU resources: %s\n",vm.error);
-    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type));
+    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));
     Value *expected=value_size(7);assert(expected);
     if(value_equal(result->as.named.values[0],expected)!=VALUE_EQUAL){size_t actual=0;value_index(result->as.named.values[0],&actual);fprintf(stderr,"CPU source returned %zu\n",actual);}
     assert(value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);release(expected);release(result);
@@ -2094,7 +2094,7 @@ static void tcp_contracts(void)
             else {
                 assert(vm_execution_advance(wait.execution,10)==VM_COMPLETED);
                 Value *result=vm_execution_result(wait.execution); bool matches=false;
-                assert(result && result->schema_type && vm_schema_runtime_check(f.types[TCP_RESULT_BYTES],result,&matches)==SCHEMA_OK && matches);
+                assert(result && value_schema(result) && vm_schema_runtime_check(f.types[TCP_RESULT_BYTES],result,&matches)==SCHEMA_OK && matches);
             }
         }
         assert(vm_execution_destroy(wait.execution));
@@ -2118,7 +2118,7 @@ static void tcp_contracts(void)
     Value *array=value_sequence(V_ARRAY,&inner,1); assert(array);
     Value *raw=named_value(V_VARIANT,"Ok",NULL,&array,1),*checked=NULL; assert(raw);
     assert(typed_tcp_result(f.types[TCP_RESULT_OUTCOMES],raw,&checked)==SCHEMA_OK);
-    assert(checked->schema_type && checked->as.named.values[0]->as.sequence.items[0]->schema_type);
+    assert(value_schema(checked) && value_schema(checked->as.named.values[0]->as.sequence.items[0]));
     Value *rejected_value=NULL;
     assert(typed_tcp_result(f.types[TCP_RESULT_OUTCOMES],checked,&rejected_value)==SCHEMA_INVALID && !rejected_value);
     release(raw);release(array);release(inner);release(echo);release(ready);release(other);release(address);release(limit);
@@ -2126,15 +2126,15 @@ static void tcp_contracts(void)
     typed_tcp_fixture_destroy(&f); typed_tcp_fixture_destroy(&foreign); release(checked);
     assert(typed_tcp_fixture_init(&f));
     size_t owner_charge=vm_schema_budget_used(f.budget); typed_tcp_fixture_destroy(&f);
-    for(size_t spare=2*sizeof(Value)-1;spare<=2*sizeof(Value);spare++) {
+    for(size_t spare=2*sizeof(ExtendedValue)-1;spare<=2*sizeof(ExtendedValue);spare++) {
         assert(typed_tcp_fixture_init_limit(&f,owner_charge+spare));
         Value *u=value_unit(),*item=named_value(V_VARIANT,"Ok",NULL,&u,1);
         assert(item);
         Value *items=value_sequence(V_ARRAY,&item,1); assert(items);
         Value *source=named_value(V_VARIANT,"Ok",NULL,&items,1),*output=NULL; assert(source);
         VMSchemaStatus status=typed_tcp_result(f.types[TCP_RESULT_OUTCOMES],source,&output);
-        assert(status==(spare<2*sizeof(Value)?SCHEMA_LIMIT:SCHEMA_OK));
-        assert(vm_schema_budget_used(f.budget)==owner_charge+(output?2*sizeof(Value):0));
+        assert(status==(spare<2*sizeof(ExtendedValue)?SCHEMA_LIMIT:SCHEMA_OK));
+        assert(vm_schema_budget_used(f.budget)==owner_charge+(output?2*sizeof(ExtendedValue):0));
         release(output);release(source);release(items);release(item);
         assert(vm_schema_budget_used(f.budget)==owner_charge); typed_tcp_fixture_destroy(&f);
     }
@@ -2162,7 +2162,7 @@ static void tcp_error_entry(Program *program, bool port_argument)
     if (vm.error) fprintf(stderr,"typed TCP source: %s\n",vm.error);
     assert(state==VM_COMPLETED && !vm.error);
     Value *result=vm_execution_result(execution),*expected=value_size(7); assert(expected);
-    assert(result && result->kind==V_RECORD && result->schema_type && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    assert(result && result->kind==V_RECORD && value_schema(result) && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected); assert(vm_execution_destroy(execution));
     puts("typed TCP source native errors passed");
 }
@@ -2204,15 +2204,15 @@ static void tcp_source_entry(Program *program, bool worker_error)
     }
     assert(cs==VM_COMPLETED && ss==VM_COMPLETED);
     Value *result=vm_execution_result(client),*expected=value_size(7); assert(expected);
-    assert(result && result->kind==V_RECORD && result->schema_type && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    assert(result && result->kind==V_RECORD && value_schema(result) && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected);
-    Value *report=vm_execution_result(server); assert(report && report->schema_type && !strcmp(report->as.named.name,"Ok"));
+    Value *report=vm_execution_result(server); assert(report && value_schema(report) && !strcmp(report->as.named.name,"Ok"));
     Value *payload=report->as.named.values[0];
     if(payload->kind==V_ARRAY) {
         assert(payload->as.sequence.count==1);
-        assert(payload->as.sequence.items[0]->schema_type && !strcmp(payload->as.sequence.items[0]->as.named.name,worker_error ? "Error" : "Ok"));
+        assert(value_schema(payload->as.sequence.items[0]) && !strcmp(payload->as.sequence.items[0]->as.named.name,worker_error ? "Error" : "Ok"));
     } else {
-        assert(payload->kind==V_RECORD && payload->schema_type && !strcmp(payload->as.named.name,"TcpServiceSummary"));
+        assert(payload->kind==V_RECORD && value_schema(payload) && !strcmp(payload->as.named.name,"TcpServiceSummary"));
         size_t accepted=0,succeeded=0,failed=1;
         assert(value_index(payload->as.named.values[0],&accepted) && value_index(payload->as.named.values[1],&succeeded) &&
                value_index(payload->as.named.values[2],&failed) && accepted==1 && succeeded==1 && failed==0);
@@ -2257,7 +2257,7 @@ static void http_source_entry(Program *program, bool setup_only)
     if(setup_only) assert(!observed[0]&&!observed[1]&&!observed[2]);
     else assert(observed[0]&&observed[1]&&observed[2]);
     Value *result=vm_execution_result(execution),*expected=value_size(7); assert(expected);
-    assert(result && result->kind==V_RECORD && result->schema_type && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    assert(result && result->kind==V_RECORD && value_schema(result) && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected); http_runtime_destroy(&runtime); assert(vm_execution_destroy(execution));
     /* Cover caller cancellation before and during listener ownership; a bounded
      * prefix avoids replaying all parser instructions for each source fixture. */
@@ -2370,10 +2370,10 @@ static void http_contracts(void)
      * after the executable program and explicit owner reference are gone. */
     release(writer);release(server);
     assert(typed_http_fixture_init(&f));size_t charge=vm_schema_budget_used(f.budget);typed_http_fixture_destroy(&f);
-    for(size_t spare=sizeof(Value)-1;spare<=sizeof(Value);spare++) {
+    for(size_t spare=sizeof(ExtendedValue)-1;spare<=sizeof(ExtendedValue);spare++) {
         assert(typed_http_fixture_init_limit(&f,charge+spare));
         VMSchemaStatus result=vm_schema_host_create(f.types[HTTP_RESPONSE],&copy);
-        assert(result==(spare<sizeof(Value)?SCHEMA_LIMIT:SCHEMA_OK));release(copy);copy=NULL;
+        assert(result==(spare<sizeof(ExtendedValue)?SCHEMA_LIMIT:SCHEMA_OK));release(copy);copy=NULL;
         assert(vm_schema_budget_used(f.budget)==charge);typed_http_fixture_destroy(&f);
     }
     puts("typed HTTP native ownership, expired aliases, registration, snapshot exclusion, quota and lifetime contracts passed");
@@ -2465,8 +2465,8 @@ static void nested_invocation_contracts(void)
         if (mode == 5) assert(!child_result && child_vm.error);
         else {
             assert(child_result && !child_vm.error);
-            if (mode == 1) assert(child_result->kind == V_RECORD && child_result->schema_type);
-            if (mode == 2) assert(child_result->kind == V_CLOSURE && child_result->schema_type);
+            if (mode == 1) assert(child_result->kind == V_RECORD && value_schema(child_result));
+            if (mode == 2) assert(child_result->kind == V_CLOSURE && value_schema(child_result));
             if (mode == 3 || mode == 6) {
                 assert(child_result->kind == V_VARIANT && !strcmp(child_result->as.named.name, "Ok"));
                 assert(child_result->as.named.values[0]->kind == (mode == 3 ? V_SHA256_CONTEXT : V_GZIP_DECODER));
@@ -2636,7 +2636,7 @@ static void compiler_helpers_source(Program *program)
     assert(result && !vm.error && result->kind == V_RECORD);
     size_t code = 0; assert(value_index(result->as.named.values[0], &code));
     if (code != 7) fprintf(stderr, "compiler helper source returned Box[%zu]\n", code);
-    assert(code == 7 && (program->typed_version != 10 || result->schema_type));
+    assert(code == 7 && (program->typed_version != 10 || value_schema(result)));
     const char *box = "Box";
     if (program->typed_version != 10) {
         for (size_t i = 0; i < program->count; i++) for (size_t j = 0; j < program->functions[i].ins_count; j++) {
@@ -2682,7 +2682,7 @@ static void invocation_source(Program *program)
     struct timespec delay={0,1000000};for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&delay,NULL);assert(!console_write_active_count());
     fflush(stdout);fflush(stderr);assert(dup2(saved[0],STDOUT_FILENO)>=0&&dup2(saved[1],STDERR_FILENO)>=0);close(saved[0]);close(saved[1]);
     if(vm.error)fprintf(stderr,"invocation source: %s\n",vm.error);
-    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type));size_t code=0;assert(value_index(result->as.named.values[0],&code));
+    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));size_t code=0;assert(value_index(result->as.named.values[0],&code));
     if(code!=7)fprintf(stderr,"invocation source returned Box[%zu]\n",code);assert(code==7);release(result);
     char bytes[64];rewind(output);size_t n=fread(bytes,1,sizeof(bytes),output);assert(entry->is_async?(n==21&&!memcmp(bytes,"typed invocation out\n",21)):n==0);
     rewind(errors);n=fread(bytes,1,sizeof(bytes),errors);assert(entry->is_async?(n==21&&!memcmp(bytes,"typed invocation err\n",21)):n==0);
@@ -2721,7 +2721,7 @@ static void console_process_source(Program *program,const char *executable)
     for(size_t i=0;i<5000&&(console_read_active_count()||console_write_active_count());i++)nanosleep(&delay,NULL);
     fflush(stdout);fflush(stderr);for(int i=0;i<3;i++){assert(dup2(saved[i],i)>=0);close(saved[i]);}
     if(vm.error)fprintf(stderr,"typed console/process: %s\n",vm.error);
-    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type));
+    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));
     Value *expected=value_size(7);assert(expected);
     if(value_equal(result->as.named.values[0],expected)!=VALUE_EQUAL){size_t actual=0;value_index(result->as.named.values[0],&actual);fprintf(stderr,"console/process source returned Box[%zu], expected7\n",actual);}
     assert(value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);release(expected);
@@ -2858,7 +2858,7 @@ static void filesystem_contracts(void)
         assert(typed_filesystem_fixture_init(&f,operation,FS_RESULT_PATH,SIZE_MAX));
         path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));assert(path);vm=(VM){.program=&f.program};const char *error=NULL;
         if(!async&&stage>=2) {
-            Value *result=execute(&vm,&f.functions[1],&path);assert(result&&result->schema_type&&!vm.error);
+            Value *result=execute(&vm,&f.functions[1],&path);assert(result&&value_schema(result)&&!vm.error);
             host_temporary_discard(cleanup,result);release(result);release(path);typed_filesystem_fixture_destroy(&f);continue;
         }
         VMExecution *execution=async?vm_execution_create_async(&vm,&f.functions[1],&path,NULL,NULL,&error):vm_execution_create(&vm,&f.functions[1],&path,NULL,NULL,&error);
@@ -2882,7 +2882,7 @@ static void filesystem_contracts(void)
                 state=vm_execution_advance(execution,1);
             }
             assert(state==VM_COMPLETED&&!vm.error);Value *result=vm_execution_result(execution);
-            assert(result&&result->schema_type&&!strcmp(result->as.named.name,"Ok"));accepted=retain(result);
+            assert(result&&value_schema(result)&&!strcmp(result->as.named.name,"Ok"));accepted=retain(result);
         }
         assert(vm_execution_destroy(execution));
         for(size_t i=0;i<5000&&root_read_active_count();i++)nanosleep(&delay,NULL);
@@ -2915,7 +2915,7 @@ static void filesystem_source(Program *program, bool staging)
         Value *result=execute(&vm,entry,&path),*expected=value_size(7);release(path);assert(expected);
         if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
         if(result&&result->kind==V_RECORD){size_t code=0;if(value_index(result->as.named.values[0],&code)&&code!=7)fprintf(stderr,"filesystem source result: %zu\n",code);}
-        assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL&&!vm.error);
+        assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL&&!vm.error);
         release(expected);release(result);if(!staging)assert(!unlink(link)&&!unlink(seed));assert(!rmdir(directory));
         puts("typed filesystem source: ordinary checked native results passed");return;
     }
@@ -2930,7 +2930,7 @@ static void filesystem_source(Program *program, bool staging)
     if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
     assert(state==VM_COMPLETED&&!vm.error);
     Value *result=vm_execution_result(execution),*expected=value_size(7);assert(expected);
-    assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||result->schema_type)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected);assert(vm_execution_destroy(execution));
     for(size_t i=0;i<5000&&(root_read_active_count()||filesystem_stage_pending_cleanup());i++)nanosleep(&delay,NULL);
     assert(!root_read_active_count()&&!filesystem_stage_pending_cleanup());if(!staging)assert(!unlink(link)&&!unlink(seed));assert(!rmdir(directory));
@@ -2960,7 +2960,7 @@ static void http_transport_source(Program *program,bool no_peer)
     if(vm.error)fprintf(stderr,"typed HTTP transport: %s\n",vm.error);
     assert(state==VM_COMPLETED&&!vm.error);
     Value *result=vm_execution_result(execution),*expected=value_size(7);assert(expected);
-    assert(result&&result->kind==V_RECORD&&result->schema_type&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    assert(result&&result->kind==V_RECORD&&value_schema(result)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected);assert(vm_execution_destroy(execution));
     if(!no_peer){assert(!pthread_join(thread,NULL)&&peer.accepted);close(peer.listener);}
     puts("typed HTTP transport source: checked native results and independent loopback peer passed");
@@ -2973,8 +2973,8 @@ static void http_transport_contracts(void)
     VM vm={.program=&f.program},other={.program=&foreign.program};Value *args[6]={0};assert(typed_http_transport_arguments(args));
     size_t baseline=vm_schema_budget_used(f.budget);
     Value *opened=http_stream_open_checked(&vm,args,true,f.types[TRANSPORT_RESULT_STREAM]);
-    assert(opened&&opened->schema_type&&!strcmp(opened->as.named.name,"Ok"));
-    Value *stream=retain(opened->as.named.values[0]);assert(stream->schema_type&&stream->key_forbidden);
+    assert(opened&&value_schema(opened)&&!strcmp(opened->as.named.name,"Ok"));
+    Value *stream=retain(opened->as.named.values[0]);assert(value_schema(stream)&&stream->key_forbidden);
     assert(!vm_schema_snapshot_eligible(f.types[TRANSPORT_STREAM])&&!vm_schema_snapshot_eligible(f.types[TRANSPORT_ARRAY]));
     assert(value_capture_check(&stream,1)==CAPTURE_REJECTED);
     Value *error=NULL;    Value *foreign_open=http_stream_open_checked(&other,args,true,foreign.types[TRANSPORT_RESULT_STREAM]);assert(foreign_open);
@@ -3006,16 +3006,16 @@ static void http_transport_contracts(void)
     assert(http_stream_read_poll(read,0));
     Value *ended=http_stream_read_finish(read);assert(ended&&!strcmp(ended->as.named.name,"Error"));release(ended);
     release(opened);release(foreign_open);http_stream_destroy(&other);typed_http_transport_fixture_destroy(&foreign);
-    assert(vm_schema_budget_used(f.budget)==baseline+sizeof(Value));
+    assert(vm_schema_budget_used(f.budget)==baseline+sizeof(ExtendedValue));
     http_stream_destroy(&vm); /* Slot owner survives solely through escaped alias. */
     vm_schema_budget_close(f.budget);bool matches=false;
     assert(vm_schema_runtime_check(f.types[TRANSPORT_STREAM],stream,&matches)==SCHEMA_OK&&matches);
     typed_http_transport_fixture_destroy(&f);
     memset(&f,0,sizeof(f));matches=false;
-    assert(vm_schema_runtime_check(stream->schema_type,stream,&matches)==SCHEMA_OK&&matches);
+    assert(vm_schema_runtime_check(value_schema(stream),stream,&matches)==SCHEMA_OK&&matches);
     release(stream);
     assert(typed_http_transport_fixture_init(&f));baseline=vm_schema_budget_used(f.budget);typed_http_transport_fixture_destroy(&f);
-    assert(typed_http_transport_fixture_init_limit(&f,baseline+sizeof(Value)));
+    assert(typed_http_transport_fixture_init_limit(&f,baseline+sizeof(ExtendedValue)));
     vm=(VM){.program=&f.program};
     assert(!http_stream_open_checked(&vm,args,true,f.types[TRANSPORT_RESULT_STREAM]));
     assert(vm_schema_budget_used(f.budget)==baseline);
@@ -3234,11 +3234,11 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "snapshot")) {
             VM vm = {.program = &program};
             Value *root = execute(&vm, program_function(&program, "main"), NULL);
-            assert(root && !vm.error && root->kind == V_RECORD && root->schema_type && root->as.named.count);
+            assert(root && !vm.error && root->kind == V_RECORD && value_schema(root) && root->as.named.count);
             VMSnapshotBudget *budget = vm_snapshot_budget_create(1048576, 256, 65536);
             assert(budget);
             Value *copy = NULL;
-            assert(vm_snapshot_create(budget, root->schema_type, root, &copy) == SNAPSHOT_OK);
+            assert(vm_snapshot_create(budget, value_schema(root), root, &copy) == SNAPSHOT_OK);
             assert(copy != root && value_equal(copy, root) == VALUE_EQUAL);
             Value *child = retain(copy->as.named.values[0]);
             Buffer before = {0}, after = {0}; assert(render(&before, child, false));
@@ -3254,8 +3254,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "queued-snapshot")) {
             VM vm = {.program = &program};
             Value *root = execute(&vm, program_function(&program, "main"), NULL);
-            assert(root && !vm.error && root->kind == V_RECORD && root->schema_type && root->as.named.count);
-            VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, root->schema_type, 256, 65536);
+            assert(root && !vm.error && root->kind == V_RECORD && value_schema(root) && root->as.named.count);
+            VMWorkerQueue *queue = vm_worker_queue_create_typed(1, 1, 1, 1048576, value_schema(root), 256, 65536);
             assert(queue);
             VMQueueTicket sender, receiver, message;
             assert(vm_worker_queue_send_value(queue, root, &sender) == QUEUE_COMMITTED);
@@ -3287,7 +3287,7 @@ int main(int argc, char **argv)
             Value *result = execute(&vm, program_function(&program, "exercise"), args);
             if (vm.error) fprintf(stderr, "%s\n", vm.error);
             Value *one = value_size(1); assert(one);
-            assert(result && result->kind == V_RECORD && result->schema_type && !vm.error);
+            assert(result && result->kind == V_RECORD && value_schema(result) && !vm.error);
             assert(value_equal(result->as.named.values[0], one) == VALUE_EQUAL);
             release(one); release(result);
             Value *divisor = value_size(2); assert(divisor);
@@ -3298,16 +3298,16 @@ int main(int argc, char **argv)
             for (size_t i = 0; i < 4; i++) {
                 if (i == 3) { release(divisor); divisor = value_size(0); assert(divisor); divide_args[1] = divisor; }
                 result = execute(&vm, program_function(&program, methods[i]), i == 0 ? &args[1] : i == 1 ? join_args : divide_args);
-                assert(result && !vm.error && result->kind == V_VARIANT && result->schema_type &&
+                assert(result && !vm.error && result->kind == V_VARIANT && value_schema(result) &&
                        !strcmp(result->as.named.name, "Error") && result->as.named.count == 1);
                 Value *problem = result->as.named.values[0];
-                assert(problem->kind == V_VARIANT && problem->schema_type && !problem->as.named.count &&
+                assert(problem->kind == V_VARIANT && value_schema(problem) && !problem->as.named.count &&
                        !strcmp(problem->as.named.name, errors[i]));
                 release(result);
             }
             release(divisor);
             Value *kept = execute(&vm, program_function(&program, "keep_filename"), args);
-            assert(kept && !vm.error && kept->schema_type && kept->kind == V_VARIANT);
+            assert(kept && !vm.error && value_schema(kept) && kept->kind == V_VARIANT);
             uint32_t option_type; assert(typed_native_find_result(program.schema_owner, 2, &option_type));
             Value *out = NULL;
             assert(typed_native_result(program.schema_owner, 2, option_type, kept, &out) == SCHEMA_INVALID && !out);
@@ -3328,8 +3328,8 @@ int main(int argc, char **argv)
                     raw = named_value(V_VARIANT, "Error", NULL, &problem, 1); assert(raw);
                     VMSchemaStatus status = typed_native_result(program.schema_owner, operation, path_result, raw, &out);
                     if (i < 2) {
-                        assert(status == SCHEMA_OK && out && out->schema_type);
-                        assert(out->as.named.values[0]->schema_type);
+                        assert(status == SCHEMA_OK && out && value_schema(out));
+                        assert(value_schema(out->as.named.values[0]));
                         assert(!strcmp(out->as.named.values[0]->as.named.name, constructor_errors[i]));
                         Value *denied = NULL;
                         assert(typed_native_result(program.schema_owner, operation, path_result, out, &denied) == SCHEMA_INVALID && !denied);
@@ -3353,7 +3353,7 @@ int main(int argc, char **argv)
             for (size_t i = 0; i < 4; i++) release(args[i]);
             free_program(&program);
             bool matches = false;
-            assert(vm_schema_runtime_check(kept->schema_type, kept, &matches) == SCHEMA_OK && matches);
+            assert(vm_schema_runtime_check(value_schema(kept), kept, &matches) == SCHEMA_OK && matches);
             release(kept);
             puts("typed native results: branches, identities and lifetime passed");
         }
@@ -3379,9 +3379,9 @@ int main(int argc, char **argv)
     VM vm = {.program = &program};
     Value *value = execute(&vm, program_function(&program, "main"), NULL);
     if (vm.error) fprintf(stderr, "%s\n", vm.error);
-    assert(value && value->kind == V_RECORD && value->schema_type && value->as.named.count == 1);
+    assert(value && value->kind == V_RECORD && value_schema(value) && value->as.named.count == 1);
     Value *inner = value->as.named.values[0];
-    assert(inner->kind == V_RECORD && inner->schema_type);
+    assert(inner->kind == V_RECORD && value_schema(inner));
     Value *text = inner->as.named.values[0];
     assert(text->kind == V_STR && text->as.bytes.length == 5 && !memcmp(text->as.bytes.data, "hello", 5));
     Function *generic = program_function(&program, "factory");
@@ -3394,13 +3394,13 @@ int main(int argc, char **argv)
         for (;; expression++) {
             const VMSchemaType *candidate = vm_schema_type(program.schema_owner, expression); assert(candidate);
             uint32_t argument;
-            if (candidate->kind != SCHEMA_NOMINAL || candidate->target != vm_schema_handle_target(inner->schema_type) ||
+            if (candidate->kind != SCHEMA_NOMINAL || candidate->target != vm_schema_handle_target(value_schema(inner)) ||
                 candidate->argument_count != 1 || !vm_schema_argument(program.schema_owner, candidate->argument_start, &argument)) continue;
             const VMSchemaType *child = vm_schema_type(program.schema_owner, argument);
             if (child && child->kind == SCHEMA_CORE && child->target == SCHEMA_NAT) break;
         }
         assert(vm_schema_resolve(program.schema_owner, (uint32_t)expression, VM_SCHEMA_CLOSED, NULL, 0, &wrong) == SCHEMA_OK);
-        assert(vm_schema_handle_equal(inner->schema_type, wrong, &equal) == SCHEMA_OK && !equal);
+        assert(vm_schema_handle_equal(value_schema(inner), wrong, &equal) == SCHEMA_OK && !equal);
         vm_schema_handle_release(wrong);
     }
     Value *pass = execute(&vm, program_function(&program, "pass"), &value);
@@ -3439,8 +3439,8 @@ int main(int argc, char **argv)
     free_program(&other);
     assert(value_equal(value, value) == VALUE_EQUAL);
     retain(inner); free_program(&program); release(value);
-    assert(inner->schema_type && !strcmp(vm_schema_record(vm_schema_handle_owner(inner->schema_type),
-        vm_schema_handle_target(inner->schema_type))->name, "Message"));
+    assert(value_schema(inner) && !strcmp(vm_schema_record(vm_schema_handle_owner(value_schema(inner)),
+        vm_schema_handle_target(value_schema(inner)))->name, "Message"));
     release(inner);
     /* Every truncated envelope fails without publishing a partial owner. */
     for (size_t n = 0; n < (size_t)size; n++) {

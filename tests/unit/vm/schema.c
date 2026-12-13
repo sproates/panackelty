@@ -2411,8 +2411,8 @@ static void call_variant_matches(void)
     assert(vm_schema_call_variant_match(call, 1, 0, ready, &matches) == SCHEMA_INVALID && !matches);
     assert(vm_schema_call_variant_match(call, 0, 2, ready, &matches) == SCHEMA_INVALID && !matches);
     assert(vm_schema_call_variant_match(call, UINT32_MAX, 1, ready, &matches) == SCHEMA_INVALID && !matches);
-    Value wrong_kind = {.kind = V_RECORD, .schema_type = ready->schema_type};
-    assert(vm_schema_call_variant_match(call, 0, 1, &wrong_kind, &matches) == SCHEMA_INVALID && !matches);
+    ExtendedValue wrong_kind = {.base = {.kind = V_RECORD, .extended = true}, .schema_type = value_schema(ready)};
+    assert(vm_schema_call_variant_match(call, 0, 1, &wrong_kind.base, &matches) == SCHEMA_INVALID && !matches);
     /* Equivalent generic expressions can produce different handles. */
     assert(vm_schema_call_variant_match(call, 4, 0, empty, &matches) == SCHEMA_OK && matches);
     assert(vm_schema_budget_used(budget) == before);
@@ -2756,8 +2756,8 @@ static void conversion_stored_depth(void) {
   assert(vm_schema_record_field(target, 0, &child) == SCHEMA_OK);
   size_t before = vm_schema_budget_used(budget);
   Value *inner = value->as.named.values[0];
-  assert(vm_schema_convert(inner->schema_type, child, inner, &out) == SCHEMA_OK); release(out); out = NULL;
-  assert(vm_schema_convert(value->schema_type, target, value, &out) == SCHEMA_LIMIT && !out);
+  assert(vm_schema_convert(value_schema(inner), child, inner, &out) == SCHEMA_OK); release(out); out = NULL;
+  assert(vm_schema_convert(value_schema(value), target, value, &out) == SCHEMA_LIMIT && !out);
   assert(vm_schema_budget_used(budget) == before && value->refs == 1 && inner->refs == 1);
   release(value); vm_schema_handle_release(target); vm_schema_handle_release(child); vm_schema_owner_release(owner);
   assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
@@ -3227,7 +3227,7 @@ static void shared_nominal_handles(void) {
   assert(vm_schema_budget_used(budget) == owner_charge + handle_charge);
   Value *value = NULL;
   assert(vm_schema_record_create(first, NULL, 0, &value) == SCHEMA_OK);
-  assert(vm_schema_budget_used(budget) == owner_charge + handle_charge + sizeof(Value));
+  assert(vm_schema_budget_used(budget) == owner_charge + handle_charge + sizeof(ExtendedValue));
   vm_schema_owner_release(owner); /* The escaped value and handle keep the owner alive. */
   vm_schema_budget_close(budget);
   assert(vm_schema_resolve(vm_schema_handle_owner(first), 0, VM_SCHEMA_CLOSED, NULL, 0, &again) == SCHEMA_CLOSED && !again);

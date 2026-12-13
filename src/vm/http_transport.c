@@ -508,8 +508,8 @@ static bool stream_slot(VM *vm, Value *handle, bool typed, size_t *slot)
     if (!owner || owner->closing || !stream_owner_matches(vm,owner)) return false;
     if (typed) {
         if (handle->kind != V_HTTP_STREAM || handle->as.http_stream.owner != owner) return false;
-        if(owner->schema_owner && handle->schema_type!=owner->contract)return false;
-        if(!owner->schema_owner && handle->schema_type)return false;
+        if(owner->schema_owner && value_schema(handle)!=owner->contract)return false;
+        if(!owner->schema_owner && value_schema(handle))return false;
         *slot = handle->as.http_stream.slot;
     } else {
         size_t number;

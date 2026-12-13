@@ -100,7 +100,7 @@ static Value *gzip_operation(VM *vm, const char *name, Value **a, bool typed, un
         if (a[0]->kind != V_GZIP_DECODER || a[0]->as.gzip.owner != vm->gzip_streams)
             return gzip_error(name, "invalid_handle");
         number = a[0]->as.gzip.slot + 1;
-        if(schema?(!a[0]->schema_type||gzip_value_contract(a[0])!=a[0]->schema_type):a[0]->schema_type!=NULL)return gzip_error(name,"invalid_handle");
+        if(schema?(!value_schema(a[0])||gzip_value_contract(a[0])!=value_schema(a[0])):value_schema(a[0])!=NULL)return gzip_error(name,"invalid_handle");
     } else if (!value_index(a[0], &number)) return gzip_error(name, "invalid_argument");
     if (!number || !vm->gzip_streams || number > vm->gzip_streams->count || !vm->gzip_streams->slots[number - 1].live || vm->gzip_streams->slots[number - 1].typed != typed)
         return gzip_error(name, "invalid_handle");
@@ -190,7 +190,7 @@ void gzip_invalidate(VM *vm,const Value *value)
     if(!vm||!value||value->kind!=V_GZIP_DECODER||value->as.gzip.owner!=vm->gzip_streams||!vm->gzip_streams)return;
     size_t slot=value->as.gzip.slot;if(slot>=vm->gzip_streams->count)return;
     VMSchemaOwner *schema=vm->program&&vm->program->verified_typed?vm->program->schema_owner:NULL;
-    if(vm->gzip_streams->schema_owner!=schema||value->schema_type!=gzip_value_contract(value))return;
+    if(vm->gzip_streams->schema_owner!=schema||value_schema(value)!=gzip_value_contract(value))return;
     struct Decoder *decoder=&vm->gzip_streams->slots[slot];
     if(decoder->live)inflateEnd(&decoder->stream);decoder->live=false;
 #else

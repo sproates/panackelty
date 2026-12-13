@@ -585,7 +585,7 @@ static void typed_async_completions(void)
         assert(!strcmp(received->as.named.name, mode ? "Error" : "Ok"));
         Value *escaped = retain(received->as.named.values[0]);
         if (!mode) {
-            assert(escaped->snapshot && escaped->kind == V_ARRAY);
+            assert(value_snapshot(escaped) && escaped->kind == V_ARRAY);
             assert(escaped->as.sequence.count == 1 && !escaped->as.sequence.storage);
         }
         VMServiceOutcome outcome;

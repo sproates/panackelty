@@ -207,7 +207,7 @@ Function *http_connection_handler(VM *vm, Value **a, Value **call_args, VMCallab
     Value *handler = NULL;
     if (connection->contract) {
         bool request=false,writer=false;
-        REQUIRE(typed_http_selection(a[1]) && vm_schema_handle_owner(a[1]->schema_type)==vm->program->schema_owner &&
+        REQUIRE(typed_http_selection(a[1]) && vm_schema_handle_owner(value_schema(a[1]))==vm->program->schema_owner &&
             vm_schema_runtime_check(vm_schema_handle_argument(connection->contract,0),a[2],&request)==SCHEMA_OK && request &&
             vm_schema_runtime_check(vm_schema_handle_argument(connection->contract,1),a[3],&writer)==SCHEMA_OK && writer,
             "VM trap: invalid typed HTTP invocation arguments");

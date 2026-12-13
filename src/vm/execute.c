@@ -517,16 +517,16 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
     if (vm->program->typed_version == 10) {
         Value *value = callable.closure;
         if (!vm->program->verified_typed || !value || value->kind != V_CLOSURE ||
-            !value->schema_type || !value->as.named.name ||
+            !value_schema(value) || !value->as.named.name ||
             strcmp(value->as.named.name, callable.function->name) ||
-            vm_schema_handle_owner(value->schema_type) != vm->program->schema_owner ||
+            vm_schema_handle_owner(value_schema(value)) != vm->program->schema_owner ||
             value->as.named.count > callable.function->param_count ||
             arity != callable.function->param_count - value->as.named.count) return false;
         VMSchemaCall *call = value->as.named.schema_call;
         if (call) {
             if (vm_schema_call_function(call) != vm_schema_function(vm->program->schema_owner,
                     (uint32_t)(callable.function - vm->program->functions)) ||
-                !vm_schema_closure_contract(value->schema_type, call, value->as.named.count)) return false;
+                !vm_schema_closure_contract(value_schema(value), call, value->as.named.count)) return false;
             size_t work = 0;
             for (size_t i = 0; i < value->as.named.count; i++) {
                 bool matches = false;
@@ -536,7 +536,7 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
             return true;
         }
         if (value->as.named.count) return false;
-        return vm_schema_callable_contract(value->schema_type,
+        return vm_schema_callable_contract(value_schema(value),
             (uint32_t)(callable.function - vm->program->functions));
     }
     size_t count = 0;
@@ -622,7 +622,7 @@ static Value *service_call(VMExecution *execution, Value **arguments)
         Value *context = NULL;
         if (vm->program->verified_typed) {
             VMSchemaStatus status = ready.closure ? vm_schema_record_create(
-                vm_schema_handle_argument(ready.closure->schema_type, 0), fields, 2, &context) : SCHEMA_INVALID;
+                vm_schema_handle_argument(value_schema(ready.closure), 0), fields, 2, &context) : SCHEMA_INVALID;
             if (status != SCHEMA_OK) vm->error = status == SCHEMA_NO_MEMORY
                 ? "native VM out of memory" : "VM trap: invalid typed readiness context";
         } else context = named_value(V_RECORD, "TcpServiceReady", names, fields, 2);
@@ -729,8 +729,8 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
         return NULL;
     }
     bool typed = vm->program && vm->program->verified_typed;
-    if (typed && (!cell->schema_type || vm_schema_handle_kind(cell->schema_type) != SCHEMA_STATE ||
-        vm_schema_handle_owner(cell->schema_type) != vm->program->schema_owner)) {
+    if (typed && (!value_schema(cell) || vm_schema_handle_kind(value_schema(cell)) != SCHEMA_STATE ||
+        vm_schema_handle_owner(value_schema(cell)) != vm->program->schema_owner)) {
         vm->error = "VM trap: invalid typed State cell";
         return NULL;
     }
@@ -745,8 +745,8 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
             return NULL;
         }
         if (typed) {
-            VMSchemaHandle *type = transform->schema_type;
-            VMSchemaHandle *payload = vm_schema_handle_argument(cell->schema_type, 0);
+            VMSchemaHandle *type = value_schema(transform);
+            VMSchemaHandle *payload = vm_schema_handle_argument(value_schema(cell), 0);
             bool input = false, output = false;
             if (!type || vm_schema_handle_kind(type) != SCHEMA_CALLABLE ||
                 vm_schema_handle_target(type) != SCHEMA_PURE || vm_schema_handle_arity(type) != 2 ||
@@ -1079,8 +1079,8 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (!result_type && typed && execution->frame_count)
             result_type = vm_schema_call_result(execution->frames[execution->frame_count - 1].schema_call);
         if (arguments[0]->kind != V_WORKER_ENDPOINT ||
-            (typed ? !typed_worker_result_contract(result_type, arguments[0]->schema_type, send)
-                   : arguments[0]->schema_type || (send && arguments[1]->kind != V_BYTES))) {
+            (typed ? !typed_worker_result_contract(result_type, value_schema(arguments[0]), send)
+                   : value_schema(arguments[0]) || (send && arguments[1]->kind != V_BYTES))) {
             vm->error = "VM trap: invalid worker operation arguments";
         } else if (!execution->worker_wait) {
             vm->error = "VM trap: worker service is unavailable";
@@ -1539,7 +1539,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if (!a) {
                 break;
             }
-            if (a->kind != V_RECORD || (frame->schema_call && !a->schema_type)) {
+            if (a->kind != V_RECORD || (frame->schema_call && !value_schema(a))) {
                 vm->error = "VM trap: field access requires a record";
             } else {
                 for (size_t i = 0; i < a->as.named.count; i++) {
@@ -1907,7 +1907,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 VMCallable resolved = vm_resolve_callable(vm, callable, instruction->arity);
                 if (!resolved.function) vm->error = "VM trap: invalid typed callable";
                 else {
-                    uint32_t effect = vm_schema_handle_target(callable->schema_type);
+                    uint32_t effect = vm_schema_handle_target(value_schema(callable));
                     Function declared = {.pure = effect == SCHEMA_PURE, .is_async = effect == SCHEMA_ASYNC};
                     if (!verify_call_edge(function, &declared, false, false, false,
                                           instruction->op == OP_AWAIT_VALUE))

@@ -95,8 +95,7 @@ struct Value {
     bool worker_endpoint_contained;
     bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
     bool named_packed; /* Named payload shares the Value allocation. */
-    struct VMSchemaHandle *schema_type; /* Owned only by checked typed construction. */
-    struct VMSnapshotReservation *snapshot; /* Retained allocation charge, independent of queues. */
+    bool extended; /* First member of an ExtendedValue when set. */
 
     union {
         PnBigInt integer;
@@ -138,11 +137,36 @@ struct Value {
     } as;
 };
 
+/* The base must be first. Only extended constructors reserve this suffix.
+ * Borrow the original pointer rather than copying a base with extended set.
+ * Packed field pointers and names follow the entire allocated header. */
+typedef struct {
+    Value base;
+    struct VMSchemaHandle *schema_type;
+    struct VMSnapshotReservation *snapshot;
+} ExtendedValue;
+
+static inline ExtendedValue *value_extended(Value *value)
+{
+    return value->extended ? (ExtendedValue *)value : NULL;
+}
+
+static inline struct VMSchemaHandle *value_schema(const Value *value)
+{
+    return value->extended ? ((const ExtendedValue *)value)->schema_type : NULL;
+}
+
+static inline struct VMSnapshotReservation *value_snapshot(const Value *value)
+{
+    return value->extended ? ((const ExtendedValue *)value)->snapshot : NULL;
+}
+
 /* NULL is accepted by both reference operations. */
 Value *retain(Value *value);
 void release(Value *value);
 
 Value *value_new(ValueKind kind);
+Value *value_new_extended(ValueKind kind);
 /* Shared immutable Boolean; cannot fail. Balance ownership with retain/release as usual. */
 Value *value_bool(bool value);
 /* Distinct shared immutable Unit and Void values; cannot fail. */
@@ -172,6 +196,7 @@ Value *value_array_append(Value *array, Value *item);
 
 /* Copies names and retains fields/payloads. names is NULL for variants. */
 Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count);
+Value *extended_named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count);
 
 /* Closure environments own retained immutable values and shared State handles.
  * Iterators and native resources are not eligible captures. */

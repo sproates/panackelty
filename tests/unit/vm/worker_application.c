@@ -136,7 +136,7 @@ static void application_preflight(ApplicationProgram *app)
             assert(vm_snapshot_create(budget, app->payloads[queue], value, &snapshot) ==
                    SNAPSHOT_OK);
             size_t charge = vm_snapshot_budget_used(budget);
-            assert(charge && charge <= 4096 && snapshot && snapshot->snapshot);
+            assert(charge && charge <= 4096 && snapshot && value_snapshot(snapshot));
             bool equal = false;
             assert(value_equal(value, snapshot) == VALUE_EQUAL);
             assert(vm_schema_runtime_check(app->payloads[queue], snapshot, &equal) == SCHEMA_OK &&
@@ -782,7 +782,7 @@ static bool application_destroy(ApplicationOwner *owner)
         Value *result = vm_worker_group_result(owner->groups[0], owner->handler);
         assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, "Error"));
         Value *message = result->as.named.values[0];
-        assert(message->snapshot && message->kind == V_STR &&
+        assert(value_snapshot(message) && message->kind == V_STR &&
                message->as.bytes.length == strlen("sink rejected"));
         assert(!memcmp(message->as.bytes.data, "sink rejected", strlen("sink rejected")));
     }

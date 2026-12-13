@@ -63,7 +63,7 @@ static void equivalent(VMSchemaHandle *type,Value *source)
 {
     VMSnapshotBudget *b=budget(SIZE_MAX);Value *copy=NULL;
     assert(vm_snapshot_create(b,type,source,&copy)==SNAPSHOT_OK);
-    assert(copy && copy!=source && copy->snapshot && copy->refs!=SIZE_MAX);
+    assert(copy && copy!=source && value_snapshot(copy) && copy->refs!=SIZE_MAX);
     if(source->kind==V_RANGE) {
         assert(!pn_big_compare(&source->as.range.start,&copy->as.range.start));
         assert(!pn_big_compare(&source->as.range.end,&copy->as.range.end));
@@ -71,7 +71,7 @@ static void equivalent(VMSchemaHandle *type,Value *source)
     Buffer left={0},right={0};assert(render(&left,source,false)&&render(&right,copy,false));
     assert(left.length==right.length&&!memcmp(left.data,right.data,left.length));
     free(left.data);free(right.data);
-    size_t charge=vm_snapshot_budget_used(b);assert(charge>=sizeof(Value));
+    size_t charge=vm_snapshot_budget_used(b);assert(charge>=sizeof(ExtendedValue));
     release(copy);assert(!vm_snapshot_budget_used(b));vm_snapshot_budget_release(b);
     b=budget(charge-1);copy=(Value*)1;
     assert(vm_snapshot_create(b,type,source,&copy)==SNAPSHOT_LIMIT&&!copy&&!vm_snapshot_budget_used(b));
@@ -110,11 +110,14 @@ static void sharing(Fixture *f)
     assert(vm_snapshot_create(b,f->types[17],pair,&copy)==SNAPSHOT_OK);
     Value *child=retain(copy->as.named.values[0]);
     assert(child==copy->as.named.values[1]&&child!=text);
+    assert(!value_extended(text) && value_schema(pair) && !value_snapshot(pair));
+    assert(value_schema(copy) == value_schema(pair) && value_snapshot(copy));
+    assert(!value_schema(child) && value_snapshot(child) == value_snapshot(copy));
     size_t charged=vm_snapshot_budget_used(b);
     VMSnapshotBudget *scalar=budget(SIZE_MAX);Value *unit=NULL;
     assert(vm_snapshot_create(scalar,f->types[8],value_unit(),&unit)==SNAPSHOT_OK);
-    size_t reservation=vm_snapshot_budget_used(scalar)-sizeof(Value);
-    size_t expected=reservation+2*sizeof(Value)+5+5+5+6+2*sizeof(char*)+2*sizeof(Value*);
+    size_t reservation=vm_snapshot_budget_used(scalar)-sizeof(ExtendedValue);
+    size_t expected=reservation+2*sizeof(ExtendedValue)+5+5+5+6+2*sizeof(char*)+2*sizeof(Value*);
     assert(charged==expected);release(unit);vm_snapshot_budget_release(scalar);
     release(copy);release(pair);release(text);
     assert(vm_snapshot_budget_used(b)==charged);
@@ -142,9 +145,9 @@ static void retained_holder_lifetimes(Fixture *f)
         Value *copy = NULL;
         assert(vm_snapshot_create(b, f->types[17], root, &copy) == SNAPSHOT_OK);
         size_t charge = vm_snapshot_budget_used(b);
-        assert(charge && copy != root && copy->snapshot);
+        assert(charge && copy != root && value_snapshot(copy));
         Value *child = copy->as.named.values[0]; /* Borrowed, never an extra holder. */
-        assert(child != text && child == copy->as.named.values[1] && child->snapshot);
+        assert(child != text && child == copy->as.named.values[1] && value_snapshot(child));
         StateStatus status;
         Value *cell = state_create(child, &status);
         assert(cell && cell->kind == V_STATE && status == STATE_OK);
@@ -172,7 +175,7 @@ static void retained_holder_lifetimes(Fixture *f)
             release(prefix);
             assert(vm_snapshot_budget_used(b) == charge);
             read = state_read(cell, &status);
-            assert(status == STATE_OK && read == child && read->snapshot &&
+            assert(status == STATE_OK && read == child && value_snapshot(read) &&
                    read->as.bytes.length == 8 && !memcmp(read->as.bytes.data, "retained", 8));
             release(read);
             assert(vm_snapshot_budget_used(b) == charge);
@@ -181,7 +184,7 @@ static void retained_holder_lifetimes(Fixture *f)
             release(cell);
             assert(vm_snapshot_budget_used(b) == charge);
             Value *kept = prefix->as.sequence.items[0];
-            assert(kept == child && kept->snapshot && kept->as.bytes.length == 8 &&
+            assert(kept == child && value_snapshot(kept) && kept->as.bytes.length == 8 &&
                    !memcmp(kept->as.bytes.data, "retained", 8));
             release(prefix);
         }
@@ -293,7 +296,7 @@ static void uniform_nominal_snapshot(void)
     size_t allocations=fault_attempts();
 #endif
     assert(copy!=source&&copy->as.sequence.uniform_nominal&&copy->as.sequence.items[0]!=cell);
-    assert(copy->as.sequence.items[0]->schema_type==cell->schema_type);
+    assert(value_schema(copy->as.sequence.items[0])==value_schema(cell));
     assert(copy->as.sequence.items[count-1]==copy->as.sequence.items[0]);
     assert(vm_schema_runtime_check(array_type,copy,&matches)==SCHEMA_OK&&matches);
     assert(vm_schema_runtime_check(array_type,source,&matches)==SCHEMA_OK&&matches);
@@ -596,7 +599,7 @@ static void benchmark(Fixture *f)
     double snapshots=(double)(clock()-start)/CLOCKS_PER_SEC;start=clock();
     for(size_t i=0;i<1000;i++){copy=value_sequence(V_ARRAY,items,64);assert(copy);release(copy);}
     double shallow=(double)(clock()-start)/CLOCKS_PER_SEC;
-    printf("snapshot benchmark: 1000 x 64 Nat nodes %.6fs; shallow retained-array baseline %.6fs; payload %zu; workspace %zu; Value %zu bytes\n",snapshots,shallow,charged,vm_snapshot_budget_workspace(b),sizeof(Value));
+    printf("snapshot benchmark: 1000 x 64 Nat nodes %.6fs; shallow retained-array baseline %.6fs; payload %zu; workspace %zu; ExtendedValue %zu bytes\n",snapshots,shallow,charged,vm_snapshot_budget_workspace(b),sizeof(ExtendedValue));
     release(source);for(size_t i=0;i<64;i++)release(items[i]);vm_snapshot_budget_release(b);
 }
 int main(int argc, char **argv)

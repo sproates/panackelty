@@ -38,9 +38,9 @@ struct VMStageOwner {
 
 VMSchemaHandle *filesystem_stage_value_contract(const Value *value)
 {
-    if(!value||value->kind!=V_DIRECTORY_STAGE||!value->schema_type)return NULL;
+    if(!value||value->kind!=V_DIRECTORY_STAGE||!value_schema(value))return NULL;
     VMStageOwner *owner=value->as.directory_stage.owner;size_t slot=value->as.directory_stage.slot;
-    return owner&&slot&&slot<=64&&owner->contracts[slot-1]==value->schema_type?value->schema_type:NULL;
+    return owner&&slot&&slot<=64&&owner->contracts[slot-1]==value_schema(value)?value_schema(value):NULL;
 }
 
 static VMSchemaOwner *stage_schema(VM *vm)
@@ -616,7 +616,7 @@ Value *filesystem_stage_resource_checked(VM *vm, const char *name, Value **argum
     Value *resource = arguments[0];
     if (resource->kind != V_DIRECTORY_STAGE || !vm->filesystem_stages ||
         resource->as.directory_stage.owner != vm->filesystem_stages->owner ||
-        (stage_schema(vm)?!filesystem_stage_value_contract(resource):resource->schema_type!=NULL)) {
+        (stage_schema(vm)?!filesystem_stage_value_contract(resource):value_schema(resource)!=NULL)) {
         return stage_error(name, "invalid_handle", 0);
     }
     Value *number = value_size(resource->as.directory_stage.slot);
@@ -640,14 +640,14 @@ VMSchemaStatus filesystem_stage_result(VM *vm,VMSchemaHandle *type,const Value *
     if(!out)return SCHEMA_INVALID;
     *out=NULL;
     if(!typed_host_resource_result_type(type,SCHEMA_DIRECTORY_STAGE))return SCHEMA_INVALID;
-    if(!raw||raw->schema_type||raw->kind!=V_VARIANT||raw->as.named.count!=1)return SCHEMA_INVALID;
+    if(!raw||value_schema(raw)||raw->kind!=V_VARIANT||raw->as.named.count!=1)return SCHEMA_INVALID;
     if(strcmp(raw->as.named.name,"Ok"))return typed_host_result(type,raw,out);
 #ifdef __EMSCRIPTEN__
     (void)vm;return SCHEMA_INVALID;
 #else
     Value *source=raw->as.named.values[0];
     struct VMFilesystemStages *table=vm->filesystem_stages;
-    if(!source||source->schema_type||source->kind!=V_DIRECTORY_STAGE||!table||!table->owner||
+    if(!source||value_schema(source)||source->kind!=V_DIRECTORY_STAGE||!table||!table->owner||
        source->as.directory_stage.owner!=table->owner||table->owner->detached||
        table->owner->schema!=stage_schema(vm)||vm_schema_handle_owner(type)!=stage_schema(vm))return SCHEMA_INVALID;
     size_t slot=source->as.directory_stage.slot;
@@ -700,7 +700,7 @@ VMStageLease *filesystem_stage_acquire(VM *vm, Value *resource, Value **failure)
     struct VMFilesystemStages *table = vm->filesystem_stages;
     if (!table || !table->owner || resource->kind != V_DIRECTORY_STAGE ||
         table->owner->detached||table->owner->schema!=stage_schema(vm)||
-        (stage_schema(vm)?!filesystem_stage_value_contract(resource):resource->schema_type!=NULL)||
+        (stage_schema(vm)?!filesystem_stage_value_contract(resource):value_schema(resource)!=NULL)||
         resource->as.directory_stage.owner != table->owner ||
         !resource->as.directory_stage.slot || resource->as.directory_stage.slot > table->count) {
         *failure = stage_error("stage_acquire", "invalid_handle", 0);

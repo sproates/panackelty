@@ -354,8 +354,8 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
         (streaming && !context) ||
         (vm->program->verified_typed && (!handler.closure ||
             !(routed ? typed_http_owner(vm, context) &&
-                typed_http_listener(context->schema_type, handler.closure->schema_type, context->as.http_state->contextual)
-                : typed_tcp_callback(handler.closure->schema_type, false, !streaming))))) {
+                typed_http_listener(value_schema(context), value_schema(handler.closure), context->as.http_state->contextual)
+                : typed_tcp_callback(value_schema(handler.closure), false, !streaming))))) {
         trap(server, "VM trap: invalid TCP server handler");
         return server;
     }
@@ -373,7 +373,7 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
     }
     if (vm->program->verified_typed && streaming && !routed) {
         bool matches = false;
-        if (vm_schema_runtime_check(vm_schema_handle_argument(handler.closure->schema_type, 0), context, &matches) != SCHEMA_OK || !matches) {
+        if (vm_schema_runtime_check(vm_schema_handle_argument(value_schema(handler.closure), 0), context, &matches) != SCHEMA_OK || !matches) {
             trap(server, "VM trap: invalid typed TCP context");
             return server;
         }
@@ -806,7 +806,7 @@ static void start_handler(VMTcpServer *server, ServerClient *client)
         bool typed = server->template_vm.program->verified_typed;
         request = NULL;
         if (typed) {
-            VMSchemaHandle *connection_type=vm_schema_handle_argument(server->handler.closure->schema_type,0);
+            VMSchemaHandle *connection_type=vm_schema_handle_argument(value_schema(server->handler.closure),0);
             vm_schema_host_create(connection_type,&request);
         } else request = value_new(V_HTTP_CONNECTION);
         if (request) {
@@ -919,8 +919,8 @@ bool tcp_server_set_ready_handler(VMTcpServer *server, VMCallable handler, const
         !handler.function->is_async || handler.function->pure) return false;
     if (server->template_vm.program->verified_typed) {
         bool matches = false;
-        if (!handler.closure || !typed_tcp_callback(handler.closure->schema_type, true, false) ||
-            vm_schema_runtime_check(vm_schema_handle_argument(handler.closure->schema_type, 0), context, &matches) != SCHEMA_OK || !matches)
+        if (!handler.closure || !typed_tcp_callback(value_schema(handler.closure), true, false) ||
+            vm_schema_runtime_check(vm_schema_handle_argument(value_schema(handler.closure), 0), context, &matches) != SCHEMA_OK || !matches)
             return false;
     }
     server->ready_handler = handler;

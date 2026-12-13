@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Compact base values](records/compact-base-values.md)
 - [Empty arrays in compiler rebuilds](records/v9-live-value-memory.md)
 - [Concurrency performance after the typed VM changes](records/concurrency-retained-vm-assessment.md)
 - [Final concurrency performance reassessment](records/concurrency-final-performance-reassessment.md)

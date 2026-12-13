@@ -118,7 +118,7 @@ static Value *digest_operation(VM *vm, const char *name, Value **args, bool type
         if (args[0]->kind != V_SHA256_CONTEXT || args[0]->as.sha256.owner != owner)
             return digest_error(name, "invalid_handle");
         slot = args[0]->as.sha256.slot;
-        if(schema?(!args[0]->schema_type||digest_value_contract(args[0])!=args[0]->schema_type):args[0]->schema_type!=NULL)return digest_error(name,"invalid_handle");
+        if(schema?(!value_schema(args[0])||digest_value_contract(args[0])!=value_schema(args[0])):value_schema(args[0])!=NULL)return digest_error(name,"invalid_handle");
     } else {
         size_t number;
         if (!value_index(args[0], &number) || !number) return digest_error(name, "invalid_handle");
@@ -212,7 +212,7 @@ void digest_invalidate(VM *vm,const Value *value)
     if(!vm||!value||value->kind!=V_SHA256_CONTEXT||value->as.sha256.owner!=vm->digests||!vm->digests)return;
     size_t slot=value->as.sha256.slot;if(slot>=vm->digests->count)return;
     VMSchemaOwner *schema=vm->program&&vm->program->verified_typed?vm->program->schema_owner:NULL;
-    if(vm->digests->schema_owner!=schema||value->schema_type!=digest_value_contract(value))return;
+    if(vm->digests->schema_owner!=schema||value_schema(value)!=digest_value_contract(value))return;
     EVP_MD_CTX_free(vm->digests->slots[slot].context);vm->digests->slots[slot].context=NULL;
 #else
     (void)vm;(void)value;

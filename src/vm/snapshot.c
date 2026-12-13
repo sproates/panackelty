@@ -88,7 +88,7 @@ static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t
 {
     const Value *value = entry->source;
     if (!value || value->worker_endpoint_contained || value->key_forbidden) return SNAPSHOT_INVALID;
-    if (!charge(total, 1, sizeof(Value), limit)) return SNAPSHOT_LIMIT;
+    if (!charge(total, 1, sizeof(ExtendedValue), limit)) return SNAPSHOT_LIMIT;
     switch (value->kind) {
     case V_UNIT: case V_BOOL: return SNAPSHOT_OK;
     case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
@@ -111,11 +111,11 @@ static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t
         if (entry->children > work || !charge(total, entry->children, sizeof(Value *), limit)) return SNAPSHOT_LIMIT;
         return SNAPSHOT_OK;
     case V_RECORD: case V_VARIANT: {
-        if (!value->schema_type || !value->as.named.name ||
+        if (!value_schema(value) || !value->as.named.name ||
             (value->as.named.count && !value->as.named.values)) return SNAPSHOT_INVALID;
-        VMSchemaOwner *owner = vm_schema_handle_owner(value->schema_type);
-        uint32_t target = vm_schema_handle_target(value->schema_type);
-        if (vm_schema_handle_kind(value->schema_type) != SCHEMA_NOMINAL) return SNAPSHOT_INVALID;
+        VMSchemaOwner *owner = vm_schema_handle_owner(value_schema(value));
+        uint32_t target = vm_schema_handle_target(value_schema(value));
+        if (vm_schema_handle_kind(value_schema(value)) != SCHEMA_NOMINAL) return SNAPSHOT_INVALID;
         const VMSchemaRecord *record = vm_schema_record(owner, target);
         const VMSchemaEnum *group = vm_schema_enum(owner, target);
         if (!record || (value->kind == V_VARIANT) != (group != NULL)) return SNAPSHOT_INVALID;
@@ -153,11 +153,11 @@ static VMSnapshotStatus copy_entry(VMSnapshotBudget *budget, Entry *entry, size_
     const Value *source = entry->source;
     Value *copy = NULL;
     if (source->kind == V_RECORD || source->kind == V_VARIANT) {
-        VMSchemaStatus status = vm_schema_snapshot_copy_work(source->schema_type, source->kind == V_VARIANT,
+        VMSchemaStatus status = vm_schema_snapshot_copy_work(value_schema(source), source->kind == V_VARIANT,
             entry->variant, budget->children, entry->children, &copy, schema_work);
         if (status != SCHEMA_OK) return schema_status(status);
     } else {
-        copy = value_new(source->kind);
+        copy = value_new_extended(source->kind);
         if (!copy) return SNAPSHOT_NO_MEMORY;
         bool ok = true;
         switch (source->kind) {
@@ -258,7 +258,7 @@ VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *ty
     for (size_t i = 0; status == SNAPSHOT_OK && i < count; i++) {
         const Value *value = entries[i].source;
         if (value->kind != V_RECORD && value->kind != V_VARIANT) continue;
-        VMSchemaStatus checked = vm_schema_nominal_members_check_work(value->schema_type, value,
+        VMSchemaStatus checked = vm_schema_nominal_members_check_work(value_schema(value), value,
             entries[i].variant, &matches, &schema_work);
         status = schema_status(checked);
         if (status == SNAPSHOT_OK && !matches) status = SNAPSHOT_INVALID;
@@ -283,7 +283,7 @@ VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *ty
         }
         if (status != SNAPSHOT_OK) break;
         status = copy_entry(budget, entry, &schema_work);
-        if (status == SNAPSHOT_OK) { entry->copy->snapshot = reservation; reservation->refs++; }
+        if (status == SNAPSHOT_OK) { value_extended(entry->copy)->snapshot = reservation; reservation->refs++; }
     }
     if (status == SNAPSHOT_OK) *out = retain(entries[0].copy);
     for (size_t i = 0; i < count; i++) { release(entries[i].copy); entries[i] = (Entry){0}; }

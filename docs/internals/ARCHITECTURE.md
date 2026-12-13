@@ -1427,14 +1427,23 @@ The runner in `src/vm/main.c` delegates decoding to `decode.c`, semantic checkin
 to `verify.c`, and stack-machine execution to `execute.c`. `program.h` owns the
 decoded representation and fixed opcode numbers. `value.h` owns runtime value
 layout, while `vm.h` describes the invocation context. Reader and frame internals
-stay private. Headers are self-contained declarations, not included implementations.
+stay private. Headers are self-contained. The inline accessors in `value.h`
+check the layout flag before reading optional ownership information.
 
-The value tag and Boolean flags are adjacent so they share alignment padding
-before the retained schema and snapshot pointers. This changes only the internal
-C layout, not serialized values or bytecode. Native consumers rebuild together;
-schema and snapshot quotas continue charging the actual `sizeof(Value)` and
-release the same charge. Host-specific size and allocator measurements belong in
-the [performance record](../../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026).
+The value tag and Boolean flags share alignment padding. Ordinary values use
+`Value`. Checked records and variants, closures, State cells, typed host and
+endpoint handles and every worker snapshot node use `ExtendedValue`. Its
+first member is a `Value` with the extended flag set. The schema handle and
+snapshot reservation follow the base. Both may be present on the same node.
+Constructors choose the allocation size before publishing a reference.
+Packed names and pointers start after the complete header in either layout.
+Borrow the original pointer to an extended value. Copying its base alone
+would leave the flag set without the corresponding storage.
+
+Schema and snapshot quotas charge and release `sizeof(ExtendedValue)` per
+applicable header. The [layout comparison](../roadmap/records/compact-base-values.md)
+records the sizes and worker limits on the measurement host. Native consumers
+rebuild together. Serialised values and bytecode are unchanged.
 
 Optional schema/snapshot ownership is released only when its pointer is present,
 without gating cleanup on the program version. Direct typed-call scratch owns

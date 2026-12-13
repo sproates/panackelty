@@ -298,7 +298,7 @@ static void variant_value_limits(void)
     f.types[0].target = SCHEMA_NAT;
     size_t baseline = 0;
     for (size_t pass = 0; pass < 2; pass++) {
-        VMSchemaBudget *budget = vm_schema_budget_create(pass ? baseline + sizeof(Value) - 1 : SIZE_MAX); assert(budget);
+        VMSchemaBudget *budget = vm_schema_budget_create(pass ? baseline + sizeof(ExtendedValue) - 1 : SIZE_MAX); assert(budget);
         VMSchemaStatus status;
         VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &f.input, NULL, &f.table, &status); assert(owner);
         VMSchemaHandle *from = NULL;

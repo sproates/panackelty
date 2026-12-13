@@ -603,11 +603,11 @@ Value *vm_worker_service_endpoint_typed(VMWorkerService *service, VMServiceInvoc
 
 static bool source_payload_matches(VMWorkerService *service, size_t queue, const Value *endpoint)
 {
-    if (!endpoint->schema_type) return !vm_worker_queue_is_typed(service->queues[queue]);
-    if (vm_schema_handle_kind(endpoint->schema_type) != SCHEMA_ENDPOINT) return false;
+    if (!value_schema(endpoint)) return !vm_worker_queue_is_typed(service->queues[queue]);
+    if (vm_schema_handle_kind(value_schema(endpoint)) != SCHEMA_ENDPOINT) return false;
     bool equal = false;
     return vm_schema_handle_equal(vm_worker_queue_type(service->queues[queue]),
-        vm_schema_handle_argument(endpoint->schema_type, 0), &equal) == SCHEMA_OK && equal;
+        vm_schema_handle_argument(value_schema(endpoint), 0), &equal) == SCHEMA_OK && equal;
 }
 
 static void source_transfer(VMWorkerService *service, size_t group, SourceWait *wait,
@@ -628,7 +628,7 @@ static void source_transfer(VMWorkerService *service, size_t group, SourceWait *
     } else if (!(invocation->grants[queue] &
                  (send ? VM_SERVICE_SEND : VM_SERVICE_RECEIVE))) {
         wait->rejection = service->rejections[1];
-    } else if (!(endpoint->schema_type
+    } else if (!(value_schema(endpoint)
         ? vm_worker_waits_source_value(service->waits[group], operation, service->queues[queue], send, input)
         : vm_worker_waits_source(service->waits[group], operation, service->queues[queue], send,
             send ? input->as.bytes.data : NULL, send ? input->as.bytes.length : 0))) {

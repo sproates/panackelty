@@ -69,6 +69,15 @@ static void named_values_keep_independent_storage(void)
     Value *items[] = {child, child, child};
     Value *record = named_value(V_RECORD, title, names, items, 3);
     assert(record && child->refs == 4);
+    assert(!value_extended(child) && !value_extended(record));
+    assert(!value_schema(record) && !value_snapshot(record));
+    Value *extended = extended_named_value(V_RECORD, title, names, items, 3);
+    assert(extended && value_extended(extended) && child->refs == 7);
+    assert(!value_schema(extended) && !value_snapshot(extended));
+    assert(value_equal(record, extended) == VALUE_EQUAL);
+    assert(!strcmp(extended->as.named.names[2], third));
+    release(extended);
+    assert(child->refs == 4);
     title[0] = first[0] = second[0] = third[0] = '?';
     assert(!strcmp(record->as.named.name, "Record"));
     assert(!strcmp(record->as.named.names[0], "x"));
@@ -87,6 +96,7 @@ static void named_values_keep_independent_storage(void)
         release(empty);
     }
     assert(!named_value(V_RECORD, "TooLarge", names, items, SIZE_MAX));
+    assert(!extended_named_value(V_RECORD, "TooLarge", names, items, SIZE_MAX));
     assert(child->refs == 1);
     CaptureCheck status;
     Value *closure = value_closure("target", &child, 1, &status);

@@ -1387,11 +1387,11 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                     expected->kind == SCHEMA_CALLABLE ? V_CLOSURE :
                     expected->kind == SCHEMA_ENDPOINT ? V_WORKER_ENDPOINT :
                     expected->enum_group ? V_VARIANT : V_RECORD;
-                if (actual->kind != kind || !actual->schema_type ||
+                if (actual->kind != kind || !value_schema(actual) ||
                     (kind == V_CLOSURE && actual->as.named.count && !actual->as.named.schema_call)) return SCHEMA_OK;
-                if (expected->kind == SCHEMA_HOST && host_value_contract(actual) != actual->schema_type) return SCHEMA_OK;
+                if (expected->kind == SCHEMA_HOST && host_value_contract(actual) != value_schema(actual)) return SCHEMA_OK;
                 bool equal = false;
-                VMSchemaStatus status = handle_equal_work(expected, actual->schema_type, &equal,
+                VMSchemaStatus status = handle_equal_work(expected, value_schema(actual), &equal,
                                                           work, VM_SCHEMA_MAX_VALUE_WORK);
                 if (status != SCHEMA_OK || !equal) return status;
                 depth--;
@@ -1425,9 +1425,9 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                     if (!k || k->kind == V_VOID || !vm_schema_scalar_accepts(key, k)) return SCHEMA_OK;
                     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK) return SCHEMA_LIMIT;
                     const Value *v = actual->as.sequence.items[i + 1];
-                    if (!v || v->kind != item_kind || !v->schema_type) return SCHEMA_OK;
+                    if (!v || v->kind != item_kind || !value_schema(v)) return SCHEMA_OK;
                     bool equal = false;
-                    VMSchemaStatus status = handle_equal_work(item, v->schema_type, &equal,
+                    VMSchemaStatus status = handle_equal_work(item, value_schema(v), &equal,
                                                              work, VM_SCHEMA_MAX_VALUE_WORK);
                     if (status != SCHEMA_OK || !equal) return status;
                 }
@@ -1540,7 +1540,7 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
         if(member->kind==SCHEMA_CORE&&member->target==SCHEMA_VOID){vm_schema_handle_release(member);return SCHEMA_INVALID;}
         bool accepted = false;
         if (member->kind == SCHEMA_COLLECTION || member->kind == SCHEMA_ENDPOINT || member->kind == SCHEMA_CALLABLE || member->kind == SCHEMA_STATE || member->kind == SCHEMA_HOST || member->kind == SCHEMA_GUARD ||
-            (member->kind == SCHEMA_NOMINAL && values[i] && values[i]->schema_type))
+            (member->kind == SCHEMA_NOMINAL && values[i] && value_schema(values[i])))
             status = vm_schema_runtime_check_work(member, values[i], &accepted, work);
         else status = structural_check(member, values[i], &accepted, work, false);
         vm_schema_handle_release(member);
@@ -1583,14 +1583,14 @@ VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Va
         ValueKind kind = type->kind == SCHEMA_HOST ? host_value_kind(type->target) :
             type->kind == SCHEMA_STATE ? V_STATE :
             type->kind == SCHEMA_CALLABLE ? V_CLOSURE : V_WORKER_ENDPOINT;
-        if (value->kind != kind || !value->schema_type || (kind == V_CLOSURE && value->as.named.count && !value->as.named.schema_call)) return SCHEMA_OK;
-        if (type->kind == SCHEMA_HOST && host_value_contract(value) != value->schema_type) return SCHEMA_OK;
-        return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
+        if (value->kind != kind || !value_schema(value) || (kind == V_CLOSURE && value->as.named.count && !value->as.named.schema_call)) return SCHEMA_OK;
+        if (type->kind == SCHEMA_HOST && host_value_contract(value) != value_schema(value)) return SCHEMA_OK;
+        return handle_equal_work(type, value_schema(value), matches, work, VM_SCHEMA_MAX_VALUE_WORK);
     }
     if (type->kind != SCHEMA_NOMINAL) return SCHEMA_INVALID;
     ValueKind kind = type->enum_group ? V_VARIANT : V_RECORD;
-    if (value->kind != kind || !value->schema_type) return SCHEMA_OK;
-    return handle_equal_work(type, value->schema_type, matches, work, VM_SCHEMA_MAX_VALUE_WORK);
+    if (value->kind != kind || !value_schema(value)) return SCHEMA_OK;
+    return handle_equal_work(type, value_schema(value), matches, work, VM_SCHEMA_MAX_VALUE_WORK);
 }
 
 VMSchemaStatus vm_schema_nominal_members_check_work(VMSchemaHandle *type, const Value *value,
@@ -1611,15 +1611,15 @@ static VMSchemaStatus record_value(VMSchemaHandle *type, Value *const *fields,
                                    size_t count, Value **out)
 {
     VMSchemaBudget *budget = type->owner->budget;
-    if (sizeof(Value) > budget->limit - budget->used) return SCHEMA_LIMIT;
+    if (sizeof(ExtendedValue) > budget->limit - budget->used) return SCHEMA_LIMIT;
     if (!vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     const VMSchemaRecord *record = vm_schema_record(type->owner, type->target);
     char *names[VM_SCHEMA_MAX_ARITY];
     for (size_t i = 0; i < count; i++) names[i] = (char *)vm_schema_field(type->owner, record->field_start + i)->name;
-    Value *value = named_value(V_RECORD, record->name, names, (Value **)fields, count);
+    Value *value = extended_named_value(V_RECORD, record->name, names, (Value **)fields, count);
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
-    budget->used += sizeof(Value);
-    value->schema_type = type;
+    budget->used += sizeof(ExtendedValue);
+    value_extended(value)->schema_type = type;
     *out = value;
     return SCHEMA_OK;
 }
@@ -1641,11 +1641,11 @@ static VMSchemaStatus variant_value(VMSchemaHandle *type, size_t variant,
     const VMSchemaEnum *group = type->enum_group;
     const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
     VMSchemaBudget *budget = type->owner->budget;
-    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
-    Value *value = named_value(V_VARIANT, choice->name, NULL, (Value **)payloads, count);
+    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    Value *value = extended_named_value(V_VARIANT, choice->name, NULL, (Value **)payloads, count);
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
-    budget->used += sizeof(Value);
-    value->schema_type = type;
+    budget->used += sizeof(ExtendedValue);
+    value_extended(value)->schema_type = type;
     value->as.named.variant_index = variant;
     *out = value;
     return SCHEMA_OK;
@@ -1684,7 +1684,7 @@ VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t varian
     const VMSchemaEnum *group = type->enum_group;
     if (!group || variant >= group->variant_count) return SCHEMA_INVALID;
     if (!value || value->kind != V_VARIANT) return SCHEMA_INVALID;
-    if (value->schema_type != type) {
+    if (value_schema(value) != type) {
         bool accepted = false;
         VMSchemaStatus status = vm_schema_runtime_check(type, value, &accepted);
         if (status != SCHEMA_OK || !accepted) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
@@ -1710,7 +1710,7 @@ VMSchemaStatus vm_schema_call_variant_match(VMSchemaCall *call, uint32_t express
     const VMSchemaType *root = &owner->tables.types[expression];
     if (root->kind == SCHEMA_NOMINAL && !root->argument_count) {
         VMSchemaHandle *live = owner->nominal_handles[root->target];
-        if (live && live->refs != SIZE_MAX && value && value->schema_type == live)
+        if (live && live->refs != SIZE_MAX && value && value_schema(value) == live)
             return vm_schema_variant_match(live, variant, value, matches);
     }
 
@@ -1766,7 +1766,7 @@ static VMSchemaStatus callable_value(VMSchemaHandle *type, VMSchemaCall *call, c
 {
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     if (call && !vm_schema_call_retain(call)) { vm_schema_handle_release(type); return SCHEMA_LIMIT; }
     CaptureCheck checked;
     Value *value = value_closure(name, captures, count, &checked);
@@ -1774,8 +1774,8 @@ static VMSchemaStatus callable_value(VMSchemaHandle *type, VMSchemaCall *call, c
         vm_schema_handle_release(type); vm_schema_call_release(call);
         return checked == CAPTURE_OUT_OF_MEMORY ? SCHEMA_NO_MEMORY : SCHEMA_INVALID;
     }
-    budget->used += sizeof(Value);
-    value->schema_type = type;
+    budget->used += sizeof(ExtendedValue);
+    value_extended(value)->schema_type = type;
     value->as.named.schema_call = call;
     *out = value;
     return SCHEMA_OK;
@@ -2038,15 +2038,15 @@ VMSchemaStatus vm_schema_state_create(VMSchemaHandle *type, Value *initial, Valu
     bool matches = false;
     VMSchemaStatus status = vm_schema_runtime_check(type->arguments[0], initial, &matches);
     if (status != SCHEMA_OK || !matches) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
-    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     StateStatus state_status;
     Value *cell = state_create(initial, &state_status);
     if (!cell) {
         vm_schema_handle_release(type);
         return state_status == STATE_OUT_OF_MEMORY ? SCHEMA_NO_MEMORY : SCHEMA_INVALID;
     }
-    budget->used += sizeof(Value);
-    cell->schema_type = type;
+    budget->used += sizeof(ExtendedValue);
+    value_extended(cell)->schema_type = type;
     *out = cell;
     return SCHEMA_OK;
 }
@@ -2058,10 +2058,10 @@ VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out)
     if (!type || type->kind != SCHEMA_HOST || type->target > SCHEMA_DIRECTORY_STAGE) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
-    Value *value = value_new(host_value_kind(type->target));
+    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    Value *value = value_new_extended(host_value_kind(type->target));
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
-    budget->used += sizeof(Value); value->schema_type = type;
+    budget->used += sizeof(ExtendedValue); value_extended(value)->schema_type = type;
     value->key_forbidden = true;
     *out = value;
     return SCHEMA_OK;
@@ -2075,11 +2075,11 @@ VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *type, uint64_t service,
     if (!type || type->kind != SCHEMA_ENDPOINT || !service || !generation) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(Value) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
-    Value *value = value_new(V_WORKER_ENDPOINT);
+    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    Value *value = value_new_extended(V_WORKER_ENDPOINT);
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
-    budget->used += sizeof(Value);
-    value->schema_type = type;
+    budget->used += sizeof(ExtendedValue);
+    value_extended(value)->schema_type = type;
     value->as.worker_endpoint.service = service;
     value->as.worker_endpoint.generation = generation;
     value->as.worker_endpoint.queue = queue;
@@ -2228,7 +2228,7 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
 void vm_schema_value_release(VMSchemaHandle *type)
 {
     if (!type) return;
-    type->owner->budget->used -= sizeof(Value);
+    type->owner->budget->used -= sizeof(ExtendedValue);
     vm_schema_handle_release(type);
 }
 

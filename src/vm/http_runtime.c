@@ -27,7 +27,7 @@ Value *http_runtime_listen(VM *vm, Value *handle, VMCallable worker, bool contex
 {
     if (!typed_http_owner(vm,handle) || (vm->program->verified_typed &&
         (!worker.closure || !vm_callable_valid(vm,worker,1) ||
-         !typed_http_listener(handle->schema_type,worker.closure->schema_type,contextual)))) {
+         !typed_http_listener(value_schema(handle),value_schema(worker.closure),contextual)))) {
         vm->error="VM trap: invalid typed HTTP listener contract"; return NULL;
     }
     if (!vm->http_runtime) return outcome("HTTP resource runtime is unavailable");

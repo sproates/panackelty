@@ -80,7 +80,7 @@ bool typed_native_find_result(const VMSchemaOwner *owner, int operation, uint32_
 
 static bool raw_variant(const Value *value, const char *name, size_t count)
 {
-    return value && value->kind == V_VARIANT && !value->schema_type &&
+    return value && value->kind == V_VARIANT && !value_schema(value) &&
         value->as.named.name && !strcmp(value->as.named.name, name) && value->as.named.count == count;
 }
 
@@ -319,7 +319,7 @@ VMSchemaStatus typed_tcp_result(VMSchemaHandle *type, const Value *native, Value
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
     TcpType t = {vm_schema_handle_owner(type), type, UINT32_MAX};
-    if (!type || !tcp_result(t) || !native || native->schema_type) return SCHEMA_INVALID;
+    if (!type || !tcp_result(t) || !native || value_schema(native)) return SCHEMA_INVALID;
     if (raw_variant(native, "Error", 1)) return vm_schema_variant_create(type, 1, native->as.named.values, 1, out);
     if (!raw_variant(native, "Ok", 1)) return SCHEMA_INVALID;
     VMSchemaHandle *payload_type = vm_schema_handle_argument(type, 0);
@@ -330,14 +330,14 @@ VMSchemaStatus typed_tcp_result(VMSchemaHandle *type, const Value *native, Value
     TcpType pt = tcp_child(t, 0);
     if (tcp_core(pt, SCHEMA_BYTES) || tcp_core(pt, SCHEMA_UNIT)) {
         return vm_schema_variant_create(type, 0, native->as.named.values, 1, out);
-    } else if (tcp_record(pt, 3) && payload->kind == V_RECORD && !payload->schema_type &&
+    } else if (tcp_record(pt, 3) && payload->kind == V_RECORD && !value_schema(payload) &&
                payload->as.named.name && !strcmp(payload->as.named.name, "TcpServiceSummary") && payload->as.named.count == 3) {
         static const char *const fields[] = {"accepted", "succeeded", "failed"};
         for (size_t i = 0; i < 3; i++) if (!payload->as.named.names || !payload->as.named.names[i] ||
             strcmp(payload->as.named.names[i], fields[i])) return SCHEMA_INVALID;
         status = vm_schema_record_create(payload_type, payload->as.named.values, 3, &checked);
     } else if (tcp_kind(pt) == SCHEMA_COLLECTION && tcp_target(pt) == SCHEMA_ARRAY &&
-               payload->kind == V_ARRAY && !payload->schema_type) {
+               payload->kind == V_ARRAY && !value_schema(payload)) {
         VMSchemaHandle *item_type = vm_schema_handle_argument(payload_type, 0);
         TcpType item = tcp_child(pt, 0);
         if (!tcp_result(item) || !tcp_core(tcp_child(item, 0), SCHEMA_UNIT)) return SCHEMA_INVALID;
@@ -486,7 +486,7 @@ VMSchemaStatus typed_http_result(int operation,VMSchemaHandle *type,const Value 
         if(raw_variant(native,"Some",1)) return vm_schema_variant_create(type,1,native->as.named.values,1,out);
         return SCHEMA_INVALID;
     }
-    if((operation==25||operation==28||operation==31) && native->schema_type) {
+    if((operation==25||operation==28||operation==31) && value_schema(native)) {
         /* Open commits only after constructing its checked result atomically. */
         bool matches=false;
         VMSchemaStatus status=vm_schema_runtime_check(type,native,&matches);
@@ -504,9 +504,9 @@ bool typed_http_owner(const VM *vm,const Value *value)
 {
     bool typed=vm && vm->program && vm->program->verified_typed;
     VMSchemaHandle *contract=http_value_contract(value);
-    if(!typed && !contract && (!value || !value->schema_type)) return true;
+    if(!typed && !contract && (!value || !value_schema(value))) return true;
     bool matches=false;
-    return typed && contract && value->schema_type==contract &&
+    return typed && contract && value_schema(value)==contract &&
         vm_schema_handle_owner(contract)==vm->program->schema_owner &&
         vm_schema_runtime_check(contract,value,&matches)==SCHEMA_OK && matches;
 }
@@ -514,9 +514,9 @@ bool typed_http_owner(const VM *vm,const Value *value)
 bool typed_http_selection(const Value *value)
 {
     bool matches=false;
-    return value && value->schema_type &&
-        http_option((TcpType){vm_schema_handle_owner(value->schema_type),value->schema_type,UINT32_MAX},SCHEMA_NAT) &&
-        vm_schema_runtime_check(value->schema_type,value,&matches)==SCHEMA_OK && matches;
+    return value && value_schema(value) &&
+        http_option((TcpType){vm_schema_handle_owner(value_schema(value)),value_schema(value),UINT32_MAX},SCHEMA_NAT) &&
+        vm_schema_runtime_check(value_schema(value),value,&matches)==SCHEMA_OK && matches;
 }
 
 const char *typed_http_backend(const char *name)
@@ -718,7 +718,7 @@ bool typed_host_contract(int op, VMSchemaHandle *const *arguments, size_t count,
 static VMSchemaStatus host_fresh_value(VMSchemaHandle *type, const Value *native, Value **out, unsigned depth)
 {
     *out = NULL;
-    if (!type || !native || depth > 4 || native->schema_type) return SCHEMA_INVALID;
+    if (!type || !native || depth > 4 || value_schema(native)) return SCHEMA_INVALID;
     if (vm_schema_handle_kind(type) != SCHEMA_NOMINAL) {
         bool matches = false;
         VMSchemaStatus status = vm_schema_runtime_check(type, native, &matches);
@@ -786,7 +786,7 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
         !http_host(payload, SCHEMA_SHA256_CONTEXT) && !http_host(payload, SCHEMA_GZIP_DECODER) && !http_host(payload, SCHEMA_DIRECTORY_STAGE) &&
         !(tcp_kind(payload) == SCHEMA_COLLECTION && tcp_target(payload) == SCHEMA_ARRAY &&
           tcp_arity(payload) == 1 && tcp_core(tcp_child(payload, 0), SCHEMA_PATH))) return SCHEMA_INVALID;
-    if(native&&native->schema_type&&(http_host(payload,SCHEMA_SHA256_CONTEXT)||http_host(payload,SCHEMA_GZIP_DECODER)||http_host(payload,SCHEMA_DIRECTORY_STAGE))) {
+    if(native&&value_schema(native)&&(http_host(payload,SCHEMA_SHA256_CONTEXT)||http_host(payload,SCHEMA_GZIP_DECODER)||http_host(payload,SCHEMA_DIRECTORY_STAGE))) {
         /* Resource creators alone atomically stamp before publishing their slot. */
         bool matches=false;VMSchemaStatus status=vm_schema_runtime_check(type,native,&matches);
         if(status==SCHEMA_OK&&matches)*out=retain((Value *)native);

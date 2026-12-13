@@ -220,6 +220,13 @@ This assessment changes no runtime, compiler, public API, release
 allocation or installation. There is no website impact. The existing
 draft remains open for the owner's performance decision.
 
+## Follow-up
+
+The [live value measurements](v9-live-value-memory.md)
+found 1,237,176 empty arrays in the uncached rebuild. Try omitting
+empty slot allocations while keeping each array distinct. Sharing
+headers needs a separate review of worker limits.
+
 ## Local evidence
 
 SHA-256 digests identify the inputs and local reports. Temporary files

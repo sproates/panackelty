@@ -16,8 +16,12 @@ VM, with 2.27–7.65% higher peak RSS. Typed execution added 8.24–15.19%
 to those build times. Cooperative workers took 1.66–1.84 times the
 serial interval. Four independent VM processes delivered 3.76–3.81
 times the throughput of one. Single-VM workers remain cooperative.
-Measure ordinary v9 memory by allocation type next. Performance
-acceptance and integration remain open.
+Performance acceptance and integration remain open.
+
+The [live value measurements](v9-live-value-memory.md)
+found 1,237,176 empty arrays in the uncached rebuild. Try omitting
+empty slot allocations while keeping each array distinct. Sharing
+headers needs a separate review of worker limits.
 
 ## Follow-up disposition
 

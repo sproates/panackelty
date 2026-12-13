@@ -125,6 +125,8 @@ at a given budget.
 
 No shipped behaviour or website claim changes.
 
+The [execution-scoped comparison](scoped-call-reuse.md) records the implementation and results.
+
 ## Local evidence
 
 SHA-256 digests identify files under `/tmp/return-split`.

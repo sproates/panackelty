@@ -347,6 +347,14 @@ introduced. Weak slots and closure bits are charged to the owner, and final
 handle release clears a matching slot before iterative destruction. The writer
 delegates to `typed_body_codec.panack`, which consumes checked
 module signatures and bodies rather than the ordinary emitter's erased calls.
+During one advance of verified typed execution, the budget controller
+can retain up to 16 returned nongeneric call environments. Its active
+owner and slots add 17 pointers outside the 64 KiB workspace. The calls
+and their types remain charged. A matching weak lookup transfers the
+idle reference. Collisions release the previous occupant. Budget
+pressure, closure of the budget and every exit from the advance drain
+idle calls. See the [ownership and limits](../roadmap/records/scoped-call-reuse.md#ownership-and-limits).
+
 Binder-scoped type expressions preserve inferred and explicit generic arguments;
 structural local identities determine emitted names. `typed_constants.panack`
 checks literal encoding bounds. Generic and non-generic source share the same

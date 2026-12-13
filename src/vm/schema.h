@@ -344,6 +344,12 @@ VMSchemaStatus vm_schema_handle_equal(const VMSchemaHandle *left, const VMSchema
  * execution permission. Borrowed getters remain valid while call is retained. */
 VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
     VMSchemaHandle *const *arguments, size_t count, VMSchemaCall **out);
+/* A verified execution may keep returned nongeneric calls until advance
+ * stops. The program keeps the owner alive. Pair each successful begin
+ * with end, even on error. A nested advance cannot take over the budget. */
+bool vm_schema_calls_begin(VMSchemaOwner *owner);
+void vm_schema_calls_end(VMSchemaOwner *owner);
+void vm_schema_call_finish(VMSchemaCall *call);
 bool vm_schema_call_retain(VMSchemaCall *call);
 void vm_schema_call_release(VMSchemaCall *call);
 const VMSchemaFunction *vm_schema_call_function(const VMSchemaCall *call);

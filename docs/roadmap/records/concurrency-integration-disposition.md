@@ -33,7 +33,10 @@ v9 builds in the wider comparison. The allocator stays unchanged.
 The [typed return study](typed-return-cost.md)
 found call release more expensive than result checking. Reusing idle
 contracts reduced median typed rebuild time by 3.6% in a diagnostic VM.
-Next, prototype execution-scoped reuse that preserves schema limits.
+The [16-slot implementation](scoped-call-reuse.md)
+saved 0.14–0.40 seconds at the paired median across substantial typed
+builds. V9 build times were mixed. Investigate the retention workload
+slowdown on both encodings next.
 Performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)

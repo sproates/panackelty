@@ -58,10 +58,14 @@ typedef union {
 
 _Static_assert(sizeof(SchemaWorkspace) == 65536, "schema scratch budget must not grow");
 
+enum { IDLE_CALL_SLOTS = 16 };
+
 struct VMSchemaBudget {
     size_t refs, used, limit;
     bool closed;
     SchemaWorkspace workspace;
+    VMSchemaOwner *active_owner;
+    VMSchemaCall *idle[IDLE_CALL_SLOTS];
 };
 
 typedef struct { VMSchemaGuardOp op; uint32_t left, right; PnBigInt number; int exponent; } GuardNode;
@@ -103,10 +107,44 @@ VMSchemaBudget *vm_schema_budget_create(size_t limit)
     return budget;
 }
 
+static void discard_idle_calls(VMSchemaBudget *budget)
+{
+    for (size_t i = 0; i < IDLE_CALL_SLOTS; i++) {
+        VMSchemaCall *call = budget->idle[i];
+        budget->idle[i] = NULL;
+        if (call) vm_schema_call_release(call);
+    }
+}
+
+bool vm_schema_calls_begin(VMSchemaOwner *owner)
+{
+    if (!owner || owner->budget->closed || owner->budget->active_owner) return false;
+    owner->budget->active_owner = owner;
+    return true;
+}
+
+void vm_schema_calls_end(VMSchemaOwner *owner)
+{
+    VMSchemaBudget *budget = owner->budget;
+    budget->active_owner = NULL;
+    discard_idle_calls(budget);
+}
+
+/* Any owner sharing this budget may need the space. Releasing calls
+ * uses no resolution workspace, even during partial construction. */
+static bool budget_fits(VMSchemaBudget *budget, size_t bytes)
+{
+    if (bytes <= budget->limit - budget->used) return true;
+    if (!budget->active_owner) return false;
+    discard_idle_calls(budget);
+    return bytes <= budget->limit - budget->used;
+}
+
 void vm_schema_budget_close(VMSchemaBudget *budget)
 {
     if (budget) {
         budget->closed = true;
+        if (budget->active_owner) discard_idle_calls(budget);
     }
 }
 
@@ -722,7 +760,7 @@ VMSchemaOwner *vm_schema_owner_create_guarded(VMSchemaBudget *budget, const VMSc
               alignof(VMSchemaHandle *), &layout.nominal_handles) ||
         !area(&layout, guard_limbs, sizeof(uint32_t), alignof(uint32_t), &layout.guard_limbs) ||
         !area(&layout, text_size, 1, 1, &layout.text) || budget->refs == SIZE_MAX ||
-        layout.size > budget->limit - budget->used) {
+        !budget_fits(budget, layout.size)) {
         *status = SCHEMA_LIMIT;
         return NULL;
     }
@@ -1611,7 +1649,7 @@ static VMSchemaStatus record_value(VMSchemaHandle *type, Value *const *fields,
                                    size_t count, Value **out)
 {
     VMSchemaBudget *budget = type->owner->budget;
-    if (sizeof(ExtendedValue) > budget->limit - budget->used) return SCHEMA_LIMIT;
+    if (!budget_fits(budget, sizeof(ExtendedValue))) return SCHEMA_LIMIT;
     if (!vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     const VMSchemaRecord *record = vm_schema_record(type->owner, type->target);
     char *names[VM_SCHEMA_MAX_ARITY];
@@ -1641,7 +1679,7 @@ static VMSchemaStatus variant_value(VMSchemaHandle *type, size_t variant,
     const VMSchemaEnum *group = type->enum_group;
     const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
     VMSchemaBudget *budget = type->owner->budget;
-    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (!budget_fits(budget, sizeof(ExtendedValue)) || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     Value *value = extended_named_value(V_VARIANT, choice->name, NULL, (Value **)payloads, count);
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
     budget->used += sizeof(ExtendedValue);
@@ -1766,7 +1804,7 @@ static VMSchemaStatus callable_value(VMSchemaHandle *type, VMSchemaCall *call, c
 {
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (!budget_fits(budget, sizeof(ExtendedValue)) || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     if (call && !vm_schema_call_retain(call)) { vm_schema_handle_release(type); return SCHEMA_LIMIT; }
     CaptureCheck checked;
     Value *value = value_closure(name, captures, count, &checked);
@@ -2038,7 +2076,7 @@ VMSchemaStatus vm_schema_state_create(VMSchemaHandle *type, Value *initial, Valu
     bool matches = false;
     VMSchemaStatus status = vm_schema_runtime_check(type->arguments[0], initial, &matches);
     if (status != SCHEMA_OK || !matches) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
-    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (!budget_fits(budget, sizeof(ExtendedValue)) || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     StateStatus state_status;
     Value *cell = state_create(initial, &state_status);
     if (!cell) {
@@ -2058,7 +2096,7 @@ VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out)
     if (!type || type->kind != SCHEMA_HOST || type->target > SCHEMA_DIRECTORY_STAGE) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (!budget_fits(budget, sizeof(ExtendedValue)) || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     Value *value = value_new_extended(host_value_kind(type->target));
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
     budget->used += sizeof(ExtendedValue); value_extended(value)->schema_type = type;
@@ -2075,7 +2113,7 @@ VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *type, uint64_t service,
     if (!type || type->kind != SCHEMA_ENDPOINT || !service || !generation) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
-    if (sizeof(ExtendedValue) > budget->limit - budget->used || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    if (!budget_fits(budget, sizeof(ExtendedValue)) || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
     Value *value = value_new_extended(V_WORKER_ENDPOINT);
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
     budget->used += sizeof(ExtendedValue);
@@ -2239,6 +2277,22 @@ bool vm_schema_call_retain(VMSchemaCall *call)
     return true;
 }
 
+/* Only transfer the last frame reference. Live recursive and captured
+ * calls continue to use the owner's weak lookup. */
+void vm_schema_call_finish(VMSchemaCall *call)
+{
+    VMSchemaOwner *owner = call->owner;
+    VMSchemaBudget *budget = owner->budget;
+    if (call->refs == 1 && !call->generic_count && budget->active_owner == owner && !budget->closed) {
+        size_t index = (size_t)(call->function - owner->functions.functions);
+        VMSchemaCall **slot = &budget->idle[index % IDLE_CALL_SLOTS];
+        VMSchemaCall *old = *slot;
+        *slot = call;
+        call = old;
+    }
+    vm_schema_call_release(call);
+}
+
 void vm_schema_call_release(VMSchemaCall *call)
 {
     if (!call || --call->refs) return;
@@ -2325,14 +2379,16 @@ VMSchemaStatus vm_schema_call_create(VMSchemaOwner *owner, uint32_t function,
     }
     if (!count && owner->calls[low]) {
         VMSchemaCall *shared = owner->calls[low];
-        if (!vm_schema_call_retain(shared)) return SCHEMA_LIMIT;
+        VMSchemaCall **slot = &owner->budget->idle[low % IDLE_CALL_SLOTS];
+        if (*slot == shared) *slot = NULL; /* Transfer the idle reference. */
+        else if (!vm_schema_call_retain(shared)) return SCHEMA_LIMIT;
         *out = shared;
         return SCHEMA_OK;
     }
     /* Validated arities cap this at 129 pointers, including the result slot. */
     size_t charge = sizeof(VMSchemaCall) +
         (count + contract->parameter_count + 1) * sizeof(VMSchemaHandle *);
-    if (charge > owner->budget->limit - owner->budget->used || owner->refs == SIZE_MAX)
+    if (!budget_fits(owner->budget, charge) || owner->refs == SIZE_MAX)
         return SCHEMA_LIMIT;
     VMSchemaCall *call = calloc(1, charge);
     if (!call) return SCHEMA_NO_MEMORY;
@@ -2446,7 +2502,7 @@ static VMSchemaStatus new_handle(VMSchemaOwner *owner, VMSchemaTypeKind kind, ui
         *out = shared;
         return SCHEMA_OK;
     }
-    if (charge > budget->limit - budget->used || owner->refs == SIZE_MAX) {
+    if (!budget_fits(budget, charge) || owner->refs == SIZE_MAX) {
         return SCHEMA_LIMIT;
     }
     VMSchemaHandle *handle = malloc(charge);

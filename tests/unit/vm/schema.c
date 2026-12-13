@@ -3384,6 +3384,85 @@ static VMSchemaOwner *shared_call_owner(VMSchemaBudget *budget, bool invalid_bin
     return vm_schema_owner_create_with_functions(budget, &input, &functions, status);
 }
 
+static void idle_call_environments(void)
+{
+    VMSchemaStatus status;
+    size_t exact = 0;
+    for (unsigned pass = 0; pass < 2; pass++) {
+        VMSchemaBudget *budget = vm_schema_budget_create(pass ? exact : SIZE_MAX);
+        assert(budget);
+        VMSchemaOwner *owner = shared_call_owner(budget, false, &status);
+        VMSchemaOwner *other = shared_call_owner(budget, false, &status);
+        assert(owner && other && vm_schema_calls_begin(owner));
+        assert(!vm_schema_calls_begin(owner) && !vm_schema_calls_begin(other));
+        size_t base = vm_schema_budget_used(budget);
+        VMSchemaCall *first = NULL, *next = NULL;
+        assert(vm_schema_call_create(owner, 7, NULL, 0, &first) == SCHEMA_OK);
+        if (!pass) exact = vm_schema_budget_used(budget);
+        vm_schema_call_finish(first);
+        assert(vm_schema_budget_used(budget) == exact && exact > base);
+        call_rejected(owner, budget, 7, NULL, 1, SCHEMA_INVALID);
+        assert(vm_schema_call_create(owner, 7, NULL, 0, &next) == SCHEMA_OK && first == next);
+        assert(vm_schema_call_retain(next));
+        vm_schema_call_finish(next);
+        vm_schema_call_release(next);
+        assert(vm_schema_budget_used(budget) == base);
+
+        assert(vm_schema_call_create(owner, 7, NULL, 0, &first) == SCHEMA_OK);
+        vm_schema_call_finish(first);
+        /* Same numeric function ID in another owner. At the exact limit its
+         * allocation must reclaim the idle call and its complete type graph. */
+        assert(vm_schema_call_create(other, 7, NULL, 0, &next) == SCHEMA_OK);
+        assert(vm_schema_call_function(next) == vm_schema_function(other, 0));
+        vm_schema_call_finish(next);
+        assert(vm_schema_budget_used(budget) == (pass ? base : exact));
+        vm_schema_calls_end(owner);
+        assert(vm_schema_budget_used(budget) == base);
+
+        assert(vm_schema_calls_begin(other));
+        assert(vm_schema_call_create(other, 257, NULL, 0, &next) == SCHEMA_OK);
+        vm_schema_call_finish(next);
+        vm_schema_budget_close(budget);
+        assert(vm_schema_budget_used(budget) == base);
+        call_rejected(other, budget, 257, NULL, 0, SCHEMA_CLOSED);
+        vm_schema_calls_end(other);
+        assert(!vm_schema_calls_begin(owner));
+        vm_schema_owner_release(other);
+        vm_schema_owner_release(owner);
+        assert(!vm_schema_budget_used(budget));
+        vm_schema_budget_release(budget);
+    }
+
+    /* More contracts than slots. Only the latest occupant can remain idle. */
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    assert(budget);
+    uint32_t binders[17] = {0};
+    VMSchemaType nat = {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+    VMSchemaInput input = {.types = &nat, .type_count = 1, .binders = binders, .binder_count = 17};
+    VMSchemaFunction contracts[17];
+    for (uint32_t i = 0; i < 17; i++)
+        contracts[i] = (VMSchemaFunction){i, i, 0, 0, 0, SCHEMA_PURE};
+    VMSchemaFunctions functions = {contracts, 17, NULL, 0};
+    VMSchemaOwner *owner = vm_schema_owner_create_with_functions(budget, &input, &functions, &status);
+    assert(owner && vm_schema_calls_begin(owner));
+    VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(owner, 0, NULL, 0, &call) == SCHEMA_OK);
+    size_t single = vm_schema_budget_used(budget);
+    vm_schema_call_finish(call);
+    assert(vm_schema_call_create(owner, 16, NULL, 0, &call) == SCHEMA_OK);
+    assert(vm_schema_budget_used(budget) > single);
+    vm_schema_call_finish(call);
+    assert(vm_schema_budget_used(budget) == single);
+    assert(vm_schema_call_create(owner, 0, NULL, 0, &call) == SCHEMA_OK);
+    assert(vm_schema_call_function(call) == vm_schema_function(owner, 0));
+    vm_schema_calls_end(owner);
+    assert(vm_schema_budget_used(budget) == single);
+    vm_schema_call_release(call);
+    vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget));
+    vm_schema_budget_release(budget);
+}
+
 static void shared_call_environments(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -3794,6 +3873,7 @@ void schema_contracts(void) {
   root_slot_charge();
   retained_call_results();
   shared_call_environments();
+  idle_call_environments();
   shared_core_handles();
   resolution_workspace_reuse();
   uniform_nominal_arrays();

@@ -189,7 +189,7 @@ static bool local_put(Frame *frame, const char *name, size_t slot, Value *value)
     return true;
 }
 
-static void frame_free(Frame *frame)
+static void frame_free(Frame *frame, bool returned)
 {
 #ifdef PANACK_VM_TEST_OBSERVER
     VM_TEST_FRAME_FREE(frame);
@@ -208,7 +208,10 @@ static void frame_free(Frame *frame)
     free(frame->stack);
     free(frame->locals);
     free(frame->local_slots);
-    if (frame->schema_call) vm_schema_call_release(frame->schema_call);
+    if (frame->schema_call) {
+        if (returned) vm_schema_call_finish(frame->schema_call);
+        else vm_schema_call_release(frame->schema_call);
+    }
 }
 
 static Value *constant_value(const Constant *c)
@@ -458,7 +461,7 @@ static void frames_clear(VMExecution *execution)
     execution->state_waiting = execution->state_transform = NULL;
     execution->state_return_depth = 0;
     while (execution->frame_count) {
-        frame_free(&execution->frames[--execution->frame_count]);
+        frame_free(&execution->frames[--execution->frame_count], false);
     }
 }
 
@@ -1172,6 +1175,8 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
     }
     execution->running = true;
     VM *vm = execution->vm;
+    VMSchemaOwner *scope = vm->program && vm->program->verified_typed ? vm->program->schema_owner : NULL;
+    if (scope && !vm_schema_calls_begin(scope)) scope = NULL;
     /* One unit is one dispatched instruction, including calls and returns.
      * Frame pointers are reacquired after any push that may grow the array.
      */
@@ -1862,7 +1867,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
 #ifdef PANACK_VM_TEST_OBSERVER
             VM_TEST_FRAME_RETURN(frame, function);
 #endif
-            frame_free(frame);
+            frame_free(frame, true);
             execution->frame_count--;
             if (execution->state_reservation.cell &&
                 execution->frame_count == execution->state_return_depth) {
@@ -2007,6 +2012,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                              execution->status == VM_TRAPPED ? 2 : 3);
         frames_clear(execution);
     }
+    if (scope) vm_schema_calls_end(scope);
     execution->running = false;
     return execution->status;
 oom:
@@ -2014,6 +2020,7 @@ oom:
     execution->status = VM_TRAPPED;
     vm_coverage_terminal(vm->coverage, 2);
     frames_clear(execution);
+    if (scope) vm_schema_calls_end(scope);
     execution->running = false;
     return VM_TRAPPED;
 }

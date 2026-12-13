@@ -890,6 +890,18 @@ static void direct_call_generic_cleanup(void)
         VMExecution *execution = async
             ? vm_execution_create_async(&vm, &functions[0], NULL, NULL, NULL, &error)
             : vm_execution_create(&vm, &functions[0], NULL, NULL, NULL, &error);
+        /* Stop after the callee returns. No idle reference may outlive
+         * this advance, even when the pending caller is then cancelled. */
+        assert(execution && !error);
+        size_t entered = vm_schema_budget_used(budget);
+        assert(vm_execution_advance(execution, 3) == VM_YIELDED);
+        assert(vm_schema_budget_used(budget) == entered);
+        assert(vm_schema_calls_begin(owner));
+        vm_schema_calls_end(owner);
+        assert(vm_execution_destroy(execution) && vm_schema_budget_used(budget) == baseline);
+        execution = async
+            ? vm_execution_create_async(&vm, &functions[0], NULL, NULL, NULL, &error)
+            : vm_execution_create(&vm, &functions[0], NULL, NULL, NULL, &error);
         assert(execution && !error && vm_execution_advance(execution, 4) == VM_COMPLETED && !vm.error);
         assert(vm_execution_result(execution)->kind == V_NAT);
         assert(vm_execution_destroy(execution) && vm_schema_budget_used(budget) == baseline);

@@ -259,6 +259,13 @@ and null-name membership fallback. Direct generic and async entry retain their
 contracts and restore the schema budget. Existing typed closure and callable
 suites cover indirect entry; admission rejection coverage remains unchanged.
 
+The [idle call tests](../docs/roadmap/records/scoped-call-reuse.md)
+exercise sparse contract reuse, wrong arity, collision eviction, live
+references, nested scope rejection, a second owner at the exact budget
+limit and closure with idle calls. Synchronous and asynchronous typed
+execution tests stop immediately after a callee returns and check that
+the idle charge is gone before cancelling the caller.
+
 Live nongeneric call-contract sharing is covered by native schema tests for sparse
 function IDs, distinct owners/functions, unchanged generic calls, validation before
 reuse, closed-budget rejection, overlapping references and owner-first teardown.

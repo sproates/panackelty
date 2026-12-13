@@ -111,6 +111,8 @@ benchmark balanced assembly in the cached serialiser with identical
 record order and byte output, including edited builds, before changing
 the seed. Performance acceptance and integration remain open.
 
+The [assembly comparison](balanced-cached-assembly.md) records the implementation and measurements.
+
 ## Local evidence
 
 SHA-256 digests identify files under `/tmp/cold-recheck`.

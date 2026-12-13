@@ -61,8 +61,9 @@ The [call reuse candidate](docs/roadmap/records/scoped-call-reuse.md)
 keeps up to 16 charged nongeneric contracts within one execution step.
 The [combined frame allocation](docs/roadmap/records/frame-storage.md)
 improved retention times on both encodings. The [cold build follow-up](docs/roadmap/records/cold-compiler-memory.md)
-found mixed peak RSS and nearly identical peak live heap. Repeated
-bytecode copying is the next performance target.
+found mixed peak RSS and nearly identical peak live heap. The [cached writer](docs/roadmap/records/balanced-cached-assembly.md)
+now merge sorts names and joins byte ranges in a balanced tree.
+The v9 seed was refreshed. Performance acceptance remains open.
 The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
 and snapshot pointers off ordinary values while preserving worker charges.
 Both VM paths now [avoid backing allocations for empty array literals](docs/roadmap/records/v9-live-value-memory.md)

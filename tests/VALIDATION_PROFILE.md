@@ -36,8 +36,11 @@ All nine substantial typed builds improved. Cold typed builds used
 8.34 MiB more peak RSS at the paired median.
 The [six-round follow-up](../docs/roadmap/records/cold-compiler-memory.md)
 found faster combined builds in every round and mixed peak RSS.
-Sampled peak live heap differed by 1,344 bytes. Next, measure balanced
-bytecode assembly in the cached compiler.
+Sampled peak live heap differed by 1,344 bytes.
+The [cached assembly change](../docs/roadmap/records/balanced-cached-assembly.md)
+reduced elapsed time in 15 of 16 cold and edited pairs. Peak RSS
+rose in six of eight v9 pairs and fell in all eight typed pairs.
+Reassess the remaining typed overhead with the refreshed compilers.
 Performance acceptance remains open.
 
 The [compact base layout](../docs/roadmap/records/compact-base-values.md)

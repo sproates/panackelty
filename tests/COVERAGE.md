@@ -1,5 +1,11 @@
 # Specification coverage
 
+The [cached assembly tests](../docs/roadmap/records/balanced-cached-assembly.md)
+check the header without records, out-of-order inputs, transitive core
+dependencies and unused records. Unequal payload lengths exercise both
+even and odd partitions. Existing fixtures compare cached and fresh
+output byte for byte.
+
 Typed variant matching tests exercise consecutive arms with a subject
 that owns the last reference to its type. They cover foreign owners,
 a different declaration, wrong value kind, invalid expression and arm

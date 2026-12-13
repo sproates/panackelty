@@ -8,7 +8,7 @@ import project/src/compiler/module_emission::{module_emission_symbol}
 pub import project/src/compiler/module_bindings::{DeclarationIdentity, ModuleIdentity, ModuleDeclarationKind.ModuleFunction, source_module_identity}
 import project/src/compiler/module_resolution::{ModuleBindingGraph}
 pub import project/src/compiler/types::{SourcePos, SourceSpan}
-import project/src/bytecode/codec::{encode_u32, encode_text}
+import project/src/bytecode/codec::{encode_u32, encode_text, join_byte_chunks}
 pub import project/src/compiler/emitter::{SourceMappedProgram, FunctionSources}
 import project/src/compiler/emitter::{render_instruction}
 import project/src/compiler/parser::{TopLevel.ImportDeclaration,TopLevel.TypeDeclaration,TopLevel.EnumDeclaration,TopLevel.RecordDeclaration,TopLevel.FunctionDeclaration}
@@ -193,19 +193,8 @@ pub pure source_map_position(position: SourcePos): Bytes {
   )
 }
 
-// Join a bounded set of chunks as a balanced tree. In particular, do not copy
-// the entire captured source closure for each emitted instruction.
 pub pure source_map_join(chunks: [Bytes], start: Nat, end: Nat): Bytes {
-  if start >= end {
-    byte_buffer.empty()
-  } else {
-    if end == start + 1 {
-      chunks[start]
-    } else {
-      middle: Nat = (start + end).divide(2)
-      source_map_join(chunks, start, middle).join(source_map_join(chunks, middle, end))
-    }
-  }
+  join_byte_chunks(chunks, start, end)
 }
 
 // No consumer decodes foreign bytes. Reproduction by the installed compiler is

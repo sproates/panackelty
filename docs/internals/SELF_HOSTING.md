@@ -1,5 +1,11 @@
 # Self-hosting status and milestone history
 
+The [cached assembly update](../roadmap/records/balanced-cached-assembly.md)
+refreshes the v9 seed after moving balanced joins to the codec and
+changing the cached writer's sort. Stages 2–4 matched. The development
+v10 compiler reproduced both compiler encodings. The wire format stays
+unchanged.
+
 The source-worker endpoint development checkpoint refreshes the v9 compiler seed
 for the opaque type, trusted wrappers and resource restrictions, including\nargument-aware recursive generic traversal after review. Regeneration
 reached the compiler fixed point and reproduced the standard-library artifact;

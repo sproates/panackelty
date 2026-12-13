@@ -143,6 +143,9 @@ historical 120 s figure. Unit took 679 s and bootstrap 88 s in parallel.
 Functional took 257 s, release smoke 11 s and quick start 1 s.
 
 
+The [cumulative comparison](cumulative-v10-performance.md) covers both the default
+output format and opt-in v10 output.
+
 ## Local evidence
 
 SHA-256 digests identify the local probes, binaries, inputs and reports.

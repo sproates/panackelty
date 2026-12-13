@@ -82,8 +82,12 @@ at the paired median over eight repeated v10 edits. All four typed
 tree pairs improved. Cold compilation showed no clear time saving.
 [Scalar array checks](docs/roadmap/records/scalar-array-validation.md) cut a repeated
 array workload from 150 to 100 ms. All four v10 edits improved,
-while twelve cold pairs split evenly. Measure the cumulative
-effect of recent VM changes on v10 next.
+while twelve cold pairs split evenly. The [cumulative v10 comparison](docs/roadmap/records/cumulative-v10-performance.md)
+found the current compiler and VM faster in all 30 uncached, cold
+and edited pairs. With default output, median edit time fell from
+7.180 to 6.075 s. With v10 output, it fell from 32.285 to 31.485 s.
+A v10 artifact miss still triggers a full build. Profile uncached
+v10 output next.
 Performance acceptance remains open.
 The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
 and snapshot pointers off ordinary values while preserving worker charges.

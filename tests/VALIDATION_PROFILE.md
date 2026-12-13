@@ -56,7 +56,10 @@ The edited gap between medians stayed at 0.425 seconds in that
 comparison. The [call trials](../docs/roadmap/records/typed-call-arguments-and-reuse.md)
 left the compiler and 16-slot VM unchanged. More slots helped cold
 typed builds but gave mixed edit timings and slowed the typed tree.
-Measure live call reuse next.
+[Reusing frame storage](../docs/roadmap/records/live-call-frame-setup.md) saved 55 ms
+at the paired median over eight repeated v10 edits. All four typed
+tree pairs improved. Cold compilation showed no clear time saving.
+Measure long argument checks on live v10 calls next.
 Performance acceptance remains open.
 
 The [compact base layout](../docs/roadmap/records/compact-base-values.md)

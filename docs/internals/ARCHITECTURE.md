@@ -1018,6 +1018,13 @@ The locals pointer owns the block. Growth updates both pointers after
 successful reallocation. Zero-local frames allocate their stack on first
 push. Named locals retain separate name and value storage.
 
+On return, the VM releases all values. Within one advance an execution
+can [reuse an initial block](../roadmap/records/live-call-frame-setup.md)
+for the same indexed local count. It keeps at most one block for each
+count from one to eight and clears the locals before binding parameters.
+The operand stack starts empty. The VM frees any spare blocks at the
+end of the advance, including on suspension and failure.
+
 Instructions push and consume tagged values. `CALL` invokes a statically named
 target; `CALL_VALUE` resolves a checked callable value and revalidates its
 target, arity, and purity before invocation. `RETURN` removes the current frame and pushes

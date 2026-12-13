@@ -64,9 +64,12 @@ typedef struct {
     bool indexed_locals;
 } Frame;
 
+enum { REUSABLE_LOCAL_COUNTS = 8 };
+
 struct VMExecution {
     VM *vm;
     Frame *frames;
+    Value **spare_slots[REUSABLE_LOCAL_COUNTS];
     Value **constants;
     size_t constant_count;
     size_t frame_count, frame_capacity;
@@ -200,7 +203,18 @@ static bool local_put(Frame *frame, const char *name, size_t slot, Value *value)
     return true;
 }
 
-static void frame_free(Frame *frame, bool returned)
+/* Keep at most one initial allocation per small local count until this
+ * advance ends. No slot owns a reference after the frame is released. */
+static void discard_spare_slots(VMExecution *execution)
+{
+    for (size_t i = 0; i < REUSABLE_LOCAL_COUNTS; i++) {
+        if (!execution->spare_slots[i]) continue;
+        free(execution->spare_slots[i]);
+        execution->spare_slots[i] = NULL;
+    }
+}
+
+static void frame_free(Frame *frame, VMExecution *returning)
 {
 #ifdef PANACK_VM_TEST_OBSERVER
     VM_TEST_FRAME_FREE(frame);
@@ -210,7 +224,12 @@ static void frame_free(Frame *frame, bool returned)
     }
     if (frame->indexed_locals) {
         for (size_t i = 0; i < frame->local_count; i++) release(frame->local_slots[i]);
-        free(frame->local_slots ? frame->local_slots : frame->stack);
+        if (returning && frame->local_count && frame->local_count <= REUSABLE_LOCAL_COUNTS &&
+            frame->stack_capacity == INITIAL_STACK && !returning->spare_slots[frame->local_count - 1]) {
+            returning->spare_slots[frame->local_count - 1] = frame->local_slots;
+        } else {
+            free(frame->local_slots ? frame->local_slots : frame->stack);
+        }
     } else {
         free(frame->stack);
         for (size_t i = 0; i < frame->local_count; i++) {
@@ -220,7 +239,7 @@ static void frame_free(Frame *frame, bool returned)
         free(frame->locals);
     }
     if (frame->schema_call) {
-        if (returned) vm_schema_call_finish(frame->schema_call);
+        if (returning) vm_schema_call_finish(frame->schema_call);
         else vm_schema_call_release(frame->schema_call);
     }
 }
@@ -324,8 +343,15 @@ static bool frame_push_raw(VMExecution *execution, Function *function, Value **a
     if (execution->vm->program && execution->vm->program->resolved_locals) {
         frame->indexed_locals = true;
         if (function->local_count) {
-            if (function->local_count <= SIZE_MAX / sizeof(Value *) - INITIAL_STACK)
-                frame->local_slots = calloc(function->local_count + INITIAL_STACK, sizeof(Value *));
+            size_t count = function->local_count;
+            if (count <= REUSABLE_LOCAL_COUNTS && execution->spare_slots[count - 1]) {
+                frame->local_slots = execution->spare_slots[count - 1];
+                execution->spare_slots[count - 1] = NULL;
+                /* Stack entries are write-before-read. Locals start unbound. */
+                memset(frame->local_slots, 0, count * sizeof(Value *));
+            } else if (count <= SIZE_MAX / sizeof(Value *) - INITIAL_STACK) {
+                frame->local_slots = calloc(count + INITIAL_STACK, sizeof(Value *));
+            }
             if (!frame->local_slots) {
                 execution->vm->error = "native VM out of memory";
                 return false;
@@ -340,7 +366,10 @@ static bool frame_push_raw(VMExecution *execution, Function *function, Value **a
             execution->vm->error = "VM trap: invalid function argument";
             return false;
         }
-        if (!local_put(frame, function->params[i], i, retain(arguments[i]))) {
+        /* Parameters occupy distinct, initially empty indexed slots. */
+        if (frame->indexed_locals && i < frame->local_count) {
+            frame->local_slots[i] = retain(arguments[i]);
+        } else if (!local_put(frame, function->params[i], i, retain(arguments[i]))) {
             execution->vm->error = "native VM out of memory";
             return false;
         }
@@ -475,7 +504,7 @@ static void frames_clear(VMExecution *execution)
     execution->state_waiting = execution->state_transform = NULL;
     execution->state_return_depth = 0;
     while (execution->frame_count) {
-        frame_free(&execution->frames[--execution->frame_count], false);
+        frame_free(&execution->frames[--execution->frame_count], NULL);
     }
 }
 
@@ -1881,7 +1910,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
 #ifdef PANACK_VM_TEST_OBSERVER
             VM_TEST_FRAME_RETURN(frame, function);
 #endif
-            frame_free(frame, true);
+            frame_free(frame, execution);
             execution->frame_count--;
             if (execution->state_reservation.cell &&
                 execution->frame_count == execution->state_return_depth) {
@@ -2026,6 +2055,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                              execution->status == VM_TRAPPED ? 2 : 3);
         frames_clear(execution);
     }
+    discard_spare_slots(execution);
     if (scope) vm_schema_calls_end(scope);
     execution->running = false;
     return execution->status;
@@ -2034,6 +2064,7 @@ oom:
     execution->status = VM_TRAPPED;
     vm_coverage_terminal(vm->coverage, 2);
     frames_clear(execution);
+    discard_spare_slots(execution);
     if (scope) vm_schema_calls_end(scope);
     execution->running = false;
     return VM_TRAPPED;

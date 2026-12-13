@@ -269,7 +269,10 @@ The [frame storage tests](../docs/roadmap/records/frame-storage.md)
 grow an operand stack past 16 and 32 slots with indexed and named locals.
 They check subsequent loads, operand order and reference counts. The
 indexed frame allocation sweep forces failures at both growth points
-with live references on the stack and in locals.
+with live references on the stack and in locals. It grows a
+[reused block](../docs/roadmap/records/live-call-frame-setup.md). Sibling calls
+check allocation and reference counts with and without a yield.
+Another callee skips a store to check that reused locals start unbound.
 
 The [idle call tests](../docs/roadmap/records/scoped-call-reuse.md)
 exercise sparse contract reuse, wrong arity, collision eviction, live

@@ -1321,12 +1321,59 @@ static void concatenate_cached_text(void)
     assert(left->refs == 1 && right->refs == 1);
 }
 
+static void indexed_frame_reuse(void)
+{
+    /* A return followed by a call of the same size can reuse storage only
+     * within one advance. A yield must leave no spare allocation behind. */
+    fault_reset(0);
+    size_t baseline = fault_live();
+    char *params[] = {"value"};
+    Instruction main_code[] = {{.op = OP_CONST, .constant = {.tag = 5}}, {.op = OP_RETURN}};
+    Instruction twice[] = {{.op = OP_LOAD, .name = "value"},
+                           {.op = OP_CALL, .name = "unchanged", .arity = 1},
+                           {.op = OP_CALL, .name = "unchanged", .arity = 1},
+                           {.op = OP_RETURN}};
+    Instruction identity[] = {{.op = OP_LOAD, .name = "value"}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .ins = main_code, .ins_count = 2},
+                            {.name = "twice", .params = params, .param_count = 1,
+                             .ins = twice, .ins_count = 4},
+                            {.name = "unchanged", .params = params, .param_count = 1,
+                             .ins = identity, .ins_count = 2}};
+    Program program = {.functions = functions, .count = 3};
+    const char *error = NULL;
+    assert(verify(&program, &error) && program.resolved_locals);
+    Value *value = value_new(V_BOOL);
+    assert(value);
+    size_t combined = 0;
+    for (unsigned split = 0; split < 2; split++) {
+        VM vm = {.program = &program};
+        VMExecution *run = vm_execution_create(&vm, &functions[1], &value, NULL, NULL, &error);
+        assert(run && !error && value->refs == 2);
+        size_t active = fault_live();
+        fault_reset(0);
+        if (split) {
+            assert(vm_execution_advance(run, 4) == VM_YIELDED);
+            assert(fault_live() == active && value->refs == 3);
+        }
+        assert(vm_execution_advance(run, split ? 3 : 7) == VM_YIELDED);
+        assert(fault_live() == active && value->refs == 3);
+        if (split) assert(fault_attempts() == combined + 1);
+        else combined = fault_attempts();
+        assert(vm_execution_advance(run, 1) == VM_COMPLETED);
+        assert(vm_execution_result(run) == value && value->refs == 2);
+        assert(vm_execution_destroy(run) && value->refs == 1);
+    }
+    release(value);
+    assert(fault_live() == baseline);
+}
+
 static void indexed_locals_allocations(void)
 {
     Instruction instructions[] = {
         {.op = OP_CONST, .constant = {.tag = 4, .boolean = true}},
         {.op = OP_STORE, .name = "value"}, {.op = OP_LOAD, .name = "value"},
         {.op = OP_STORE, .name = "copy"}, {.op = OP_LOAD, .name = "copy"},
+        {.op = OP_CALL, .name = "start", .arity = 1},
         {.op = OP_CALL, .name = "read", .arity = 1},
         {.op = OP_RETURN}};
     char *params[] = {"argument"};
@@ -1337,10 +1384,14 @@ static void indexed_locals_allocations(void)
         reader[i] = (Instruction){.op = OP_LOAD, .name = "argument"};
     for (size_t i = 33; i < 65; i++) reader[i] = (Instruction){.op = OP_POP};
     reader[65] = (Instruction){.op = OP_RETURN};
-    Function functions[] = {{.name = "main", .ins = instructions, .ins_count = 7},
+    /* Reuse the first callee's initial block before growing the stack. */
+    Instruction pass[] = {{.op = OP_LOAD, .name = "argument"}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .ins = instructions, .ins_count = 8},
                             {.name = "read", .params = params, .param_count = 1,
-                             .ins = reader, .ins_count = 66}};
-    Program program = {.functions = functions, .count = 2};
+                             .ins = reader, .ins_count = 66},
+                            {.name = "start", .params = params, .param_count = 1,
+                             .ins = pass, .ins_count = 2}};
+    Program program = {.functions = functions, .count = 3};
     const char *error = NULL;
     if (!verify(&program, &error)) {
         assert(fault_triggered() && error && !program.resolved_locals && !program.resolved_calls);
@@ -3870,6 +3921,7 @@ int main(int argc, char **argv)
         puts("closure allocation failures: ok");
         return 0;
     }
+    indexed_frame_reuse();
     sweep("indexed locals preparation and frame ownership", indexed_locals_allocations);
     concatenation_faults();
     if (argc == 2 && !strcmp(argv[1], "concat")) {

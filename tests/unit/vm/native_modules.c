@@ -1183,6 +1183,33 @@ static void frame_stack_growth(void)
     release(args[1]);
 }
 
+static void reused_frame_starts_unbound(void)
+{
+    /* Both callees have one local. The first binds its parameter, the
+     * second skips its store and must not see the previous binding. */
+    char *params[] = {"value"};
+    Instruction main_code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}},
+                               {.op = OP_CALL, .name = "return_value", .arity = 1},
+                               {.op = OP_POP}, {.op = OP_CALL, .name = "skipped"},
+                               {.op = OP_RETURN}};
+    Instruction identity[] = {{.op = OP_LOAD, .name = "value"}, {.op = OP_RETURN}};
+    Instruction skipped[] = {{.op = OP_JUMP, .target = 3},
+                             {.op = OP_CONST, .constant = {.tag = 4, .boolean = false}},
+                             {.op = OP_STORE, .name = "branch"},
+                             {.op = OP_LOAD, .name = "branch"}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .ins = main_code, .ins_count = 5},
+                            {.name = "return_value", .params = params, .param_count = 1,
+                             .ins = identity, .ins_count = 2},
+                            {.name = "skipped", .ins = skipped, .ins_count = 5}};
+    Program program = {.functions = functions, .count = 3};
+    const char *error = NULL;
+    assert(verify(&program, &error) && program.resolved_locals);
+    assert(functions[1].local_count == 1 && functions[2].local_count == 1);
+    VM vm = {.program = &program};
+    assert(!execute(&vm, &functions[0], NULL));
+    assert(vm.error && strstr(vm.error, "local"));
+}
+
 static void indexed_locals_preserve_bindings(void)
 {
     char *params[] = {"z", "a"};
@@ -1861,6 +1888,7 @@ int main(int argc, char **argv)
         return 0;
     }
     frame_stack_growth();
+    reused_frame_starts_unbound();
     indexed_locals_preserve_bindings();
     if (argc == 2 && !strcmp(argv[1], "locals")) {
         puts("native indexed-local contracts: ok");

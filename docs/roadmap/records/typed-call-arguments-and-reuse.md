@@ -209,6 +209,9 @@ a control with many calls and almost no fresh allocations. Keep
 the existing ownership, work limits and validation semantics.
 Performance acceptance and hosted integration remain open.
 
+The [follow-up measurements](live-call-frame-setup.md) separated those
+costs and tested reuse of frame storage.
+
 ## Local evidence
 
 SHA-256 digests identify files under /tmp/direct-cost.

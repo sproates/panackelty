@@ -6,6 +6,15 @@
 
 # Validation profiling baseline
 
+## GI#789 scalar record trial, 13 December 2026
+
+All 51 compiler outputs and 32 saved transcripts matched.
+The [scalar record trial](../docs/roadmap/records/scalar-record-field-trial.md)
+reduced typed instructions in eight of eight ordinary compiler pairs.
+Timing gains varied and typed peak RSS rose in seven pairs. The trial
+was rejected. Populated uniform nominal arrays accounted for 96.6%
+of temporary handle allocations during record field resolution.
+
 ## GI#789 schema layout comparison, 13 December 2026
 
 The [schema layout comparison](../docs/roadmap/records/schema-code-layout.md)

@@ -64,6 +64,12 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [scalar record trial](scalar-record-field-trial.md)
+reduced typed instructions in eight of eight ordinary compiler pairs.
+Timing gains varied and typed peak RSS rose in seven pairs. The trial
+was rejected. Populated uniform nominal arrays accounted for 96.6%
+of temporary handle allocations during record field resolution.
+
 The [schema layout comparison](schema-code-layout.md)
 found that moving code alone slowed v9 in five of six rounds but sped
 it up in three of four rounds with fixed paths. Neither shortcut alone

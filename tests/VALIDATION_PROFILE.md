@@ -34,6 +34,10 @@ builds. V9 build times were mixed. The [frame storage change](../docs/roadmap/re
 then improved all six retention pairs against the VM before call reuse.
 All nine substantial typed builds improved. Cold typed builds used
 8.34 MiB more peak RSS at the paired median.
+The [six-round follow-up](../docs/roadmap/records/cold-compiler-memory.md)
+found faster combined builds in every round and mixed peak RSS.
+Sampled peak live heap differed by 1,344 bytes. Next, measure balanced
+bytecode assembly in the cached compiler.
 Performance acceptance remains open.
 
 The [compact base layout](../docs/roadmap/records/compact-base-values.md)

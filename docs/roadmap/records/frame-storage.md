@@ -187,6 +187,8 @@ Full local make check passed in 1,079 seconds, above its advisory
 120-second target. The validated VM matched the timed candidate.
 There is no website impact. No published behaviour changes.
 
+The [cold compiler follow-up](cold-compiler-memory.md) measures live heap and resident memory by phase.
+
 ## Local evidence
 
 SHA-256 digests identify files under `/tmp/retention-isolate`.

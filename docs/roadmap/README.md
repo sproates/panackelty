@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Cold typed compiler memory and bytecode assembly](records/cold-compiler-memory.md)
 - [Frame storage and the retention workload](records/frame-storage.md)
 - [Reusing call contracts within an execution step](records/scoped-call-reuse.md)
 - [Typed returns and sequential call reuse](records/typed-return-cost.md)

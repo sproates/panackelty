@@ -60,8 +60,9 @@ the typed adapter is an opt-in development checkpoint.
 The [call reuse candidate](docs/roadmap/records/scoped-call-reuse.md)
 keeps up to 16 charged nongeneric contracts within one execution step.
 The [combined frame allocation](docs/roadmap/records/frame-storage.md)
-improved retention times on both encodings. Cold typed build memory
-remains under review.
+improved retention times on both encodings. The [cold build follow-up](docs/roadmap/records/cold-compiler-memory.md)
+found mixed peak RSS and nearly identical peak live heap. Repeated
+bytecode copying is the next performance target.
 The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
 and snapshot pointers off ordinary values while preserving worker charges.
 Both VM paths now [avoid backing allocations for empty array literals](docs/roadmap/records/v9-live-value-memory.md)

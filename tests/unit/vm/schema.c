@@ -2392,6 +2392,16 @@ static void call_variant_matches(void)
     assert(vm_schema_variant_create(local, 1, NULL, 0, &ready) == SCHEMA_OK);
     assert(vm_schema_variant_create(other, 1, NULL, 0, &alien) == SCHEMA_OK);
     assert(vm_schema_variant_create(box, 0, NULL, 0, &empty) == SCHEMA_OK);
+    assert(ready->as.named.variant_index == 1 && !strcmp(ready->as.named.name, "Ready"));
+    assert(empty->as.named.variant_index == 0 && !strcmp(empty->as.named.name, "Empty"));
+    Value *copy = NULL;
+    size_t work = 0;
+    assert(vm_schema_snapshot_copy_work(local, true, 1, NULL, 0, &copy, &work) == SCHEMA_OK);
+    assert(copy->as.named.variant_index == 1 && !strcmp(copy->as.named.name, "Ready"));
+    bool copied = false;
+    assert(vm_schema_variant_match(local, 0, copy, &copied) == SCHEMA_OK && !copied);
+    assert(vm_schema_variant_match(local, 1, copy, &copied) == SCHEMA_OK && copied);
+    release(copy);
     vm_schema_handle_release(local); /* The subject alone keeps the local handle alive. */
     size_t before = vm_schema_budget_used(budget);
     bool matches = true;

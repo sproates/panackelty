@@ -73,7 +73,10 @@ typedef struct {
     size_t count;
     char **names;
     Value **values;
-    struct VMSchemaCall *schema_call; /* Typed closures only: retained closed body environment. */
+    union {
+        struct VMSchemaCall *schema_call; /* Typed closures retain their body environment. */
+        size_t variant_index; /* Checked variants only, local to their enum. */
+    };
 } NamedValues;
 
 typedef struct {

@@ -89,6 +89,11 @@ by a paired median of 0.105 s. V9 timings split evenly and its paired
 median instruction count rose by 1.569 billion. Retain for development
 and keep performance and memory acceptance open.
 
+The [numeric variant index](roadmap/records/variant-index-matching.md)
+replaces the name comparison after enum type validation. Typed compiler
+wall time improved in five of six pairs, with a paired median saving of
+0.315 s. The v9 control also improved. Performance acceptance remains open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

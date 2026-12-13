@@ -6,6 +6,17 @@
 
 # Validation profiling baseline
 
+## GI#789 numeric variant index, 13 December 2026
+
+The full check passed in 1,112 seconds against the 120 second target.
+Unit took 704 seconds, bootstrap 97 in parallel, functional 275,
+release smoke 11 and quick start one. Native sanitizers passed.
+All 36 compiler outputs and 32 saved transcripts matched.
+The [numeric variant index](../docs/roadmap/records/variant-index-matching.md)
+replaces the name comparison after enum type validation. Typed compiler
+wall time improved in five of six pairs, with a paired median saving of
+0.315 s. The v9 control also improved. Performance acceptance remains open.
+
 ## GI#789 typed variant matching, 13 December 2026
 
 The full check passed in 1,109 seconds against the 120 second target.

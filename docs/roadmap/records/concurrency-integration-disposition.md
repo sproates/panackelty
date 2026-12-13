@@ -66,6 +66,11 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [numeric variant index](variant-index-matching.md)
+replaces the name comparison after enum type validation. Typed compiler
+wall time improved in five of six pairs, with a paired median saving of
+0.315 s. The v9 control also improved. Performance acceptance remains open.
+
 The [typed variant matching change](typed-variant-matching.md)
 avoids resolving a non-generic enum again when the subject holds
 the expected canonical type. The integrated typed wall time improved

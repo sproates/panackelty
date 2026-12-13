@@ -1646,6 +1646,7 @@ static VMSchemaStatus variant_value(VMSchemaHandle *type, size_t variant,
     if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
     budget->used += sizeof(Value);
     value->schema_type = type;
+    value->as.named.variant_index = variant;
     *out = value;
     return SCHEMA_OK;
 }
@@ -1688,8 +1689,8 @@ VMSchemaStatus vm_schema_variant_match(const VMSchemaHandle *type, size_t varian
         VMSchemaStatus status = vm_schema_runtime_check(type, value, &accepted);
         if (status != SCHEMA_OK || !accepted) return status == SCHEMA_OK ? SCHEMA_INVALID : status;
     }
-    const VMSchemaVariant *choice = vm_schema_variant(type->owner, group->variant_start + variant);
-    *matches = !strcmp(value->as.named.name, choice->name);
+    /* The local index is meaningful only after the enum type has matched. */
+    *matches = value->as.named.variant_index == variant;
     return SCHEMA_OK;
 }
 

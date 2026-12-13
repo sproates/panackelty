@@ -387,7 +387,11 @@ declaration is identical to the subject's handle and can be retained,
 the VM can borrow it after checking the expression and open budget.
 Other cases use ordinary call resolution. The matcher checks the enum,
 arm index and value kind. Distinct handles require a bounded type
-comparison before the variant name can match. Each arm is independent.
+comparison before the local variant indices can be compared. Each arm
+is independent. Checked construction, conversion and snapshot copying
+store the enum-local index in the slot that closures use for their call
+environment. The name remains available for display and snapshot checks.
+Ordinary v9 matching still compares names.
 
 Variant values retain the same schema ownership as records; widening recursively
 converts the selected payloads without changing source aliases or numeric kinds.

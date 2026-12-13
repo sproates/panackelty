@@ -4,7 +4,9 @@ Typed variant matching tests exercise consecutive arms with a subject
 that owns the last reference to its type. They cover foreign owners,
 a different declaration, wrong value kind, invalid expression and arm
 indices, equivalent generic applications with distinct expressions,
-budget closure and complete release of schema charges.
+budget closure and complete release of schema charges. Checked variants
+and snapshot copies keep the name and local index together. Tests match
+a copied second variant against both the first and second arms.
 
 The native result classifier tests pin all six operation IDs and reject
 null, empty, truncated, single-byte substituted and extended names.

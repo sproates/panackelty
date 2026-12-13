@@ -22,8 +22,10 @@ found call release more expensive than result checking. Reusing idle
 contracts reduced median typed rebuild time by 3.6% in a diagnostic VM.
 The [16-slot implementation](roadmap/records/scoped-call-reuse.md)
 saved 0.14–0.40 seconds at the paired median across substantial typed
-builds. V9 build times were mixed. Investigate the retention workload
-slowdown on both encodings next.
+builds. V9 build times were mixed. The [frame storage change](roadmap/records/frame-storage.md)
+then improved all six retention pairs against the VM before call reuse.
+All nine substantial typed builds improved. Cold typed builds used
+8.34 MiB more peak RSS at the paired median.
 Performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)

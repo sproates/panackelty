@@ -1009,8 +1009,14 @@ Each function call creates a frame containing:
 
 - the function's instruction stream;
 - a program counter;
-- a map of local values;
+- indexed local slots or a map of named values;
 - an operand stack.
+
+Frames with indexed locals allocate the local slots followed by the first
+16 operand slots in [one block](../roadmap/records/frame-storage.md).
+The locals pointer owns the block. Growth updates both pointers after
+successful reallocation. Zero-local frames allocate their stack on first
+push. Named locals retain separate name and value storage.
 
 Instructions push and consume tagged values. `CALL` invokes a statically named
 target; `CALL_VALUE` resolves a checked callable value and revalidates its

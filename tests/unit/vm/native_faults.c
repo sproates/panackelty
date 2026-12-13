@@ -1330,10 +1330,16 @@ static void indexed_locals_allocations(void)
         {.op = OP_CALL, .name = "read", .arity = 1},
         {.op = OP_RETURN}};
     char *params[] = {"argument"};
-    Instruction reader[] = {{.op = OP_LOAD, .name = "argument"}, {.op = OP_RETURN}};
+    /* The reader has a live local and a nonempty stack at both growth
+     * allocations. A failed growth must leave both available to unwind. */
+    Instruction reader[66];
+    for (size_t i = 0; i < 33; i++)
+        reader[i] = (Instruction){.op = OP_LOAD, .name = "argument"};
+    for (size_t i = 33; i < 65; i++) reader[i] = (Instruction){.op = OP_POP};
+    reader[65] = (Instruction){.op = OP_RETURN};
     Function functions[] = {{.name = "main", .ins = instructions, .ins_count = 7},
                             {.name = "read", .params = params, .param_count = 1,
-                             .ins = reader, .ins_count = 2}};
+                             .ins = reader, .ins_count = 66}};
     Program program = {.functions = functions, .count = 2};
     const char *error = NULL;
     if (!verify(&program, &error)) {

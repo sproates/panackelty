@@ -259,6 +259,12 @@ and null-name membership fallback. Direct generic and async entry retain their
 contracts and restore the schema budget. Existing typed closure and callable
 suites cover indirect entry; admission rejection coverage remains unchanged.
 
+The [frame storage tests](../docs/roadmap/records/frame-storage.md)
+grow an operand stack past 16 and 32 slots with indexed and named locals.
+They check subsequent loads, operand order and reference counts. The
+indexed frame allocation sweep forces failures at both growth points
+with live references on the stack and in locals.
+
 The [idle call tests](../docs/roadmap/records/scoped-call-reuse.md)
 exercise sparse contract reuse, wrong arity, collision eviction, live
 references, nested scope rejection, a second owner at the exact budget

@@ -110,17 +110,28 @@ struct VMExecution {
     void *host_context;
 };
 
+/* Indexed frames with locals keep their operand stack immediately after
+ * the local slots. Growing the stack can move both pointer arrays. */
+enum { INITIAL_STACK = 16 };
+
 /* Consumes the reference, including on allocation failure. */
 static bool stack_push(Frame *frame, Value *v)
 {
     if (frame->stack_count == frame->stack_capacity) {
-        size_t cap = frame->stack_capacity ? frame->stack_capacity * 2 : 16;
-        Value **next = realloc(frame->stack, cap * sizeof(Value *));
+        size_t locals = frame->indexed_locals ? frame->local_count : 0;
+        size_t cap = frame->stack_capacity ? frame->stack_capacity * 2 : INITIAL_STACK;
+        if (cap < frame->stack_capacity || cap > SIZE_MAX / sizeof(Value *) - locals) {
+            release(v);
+            return false;
+        }
+        Value **next = realloc(locals ? frame->local_slots : frame->stack,
+                               (locals + cap) * sizeof(Value *));
         if (!next) {
             release(v);
             return false;
         }
-        frame->stack = next;
+        if (locals) frame->local_slots = next;
+        frame->stack = next + locals;
         frame->stack_capacity = cap;
     }
     frame->stack[frame->stack_count++] = v;
@@ -197,17 +208,17 @@ static void frame_free(Frame *frame, bool returned)
     for (size_t i = 0; i < frame->stack_count; i++) {
         release(frame->stack[i]);
     }
-    for (size_t i = 0; i < frame->local_count; i++) {
-        if (frame->indexed_locals) {
-            release(frame->local_slots[i]);
-        } else {
+    if (frame->indexed_locals) {
+        for (size_t i = 0; i < frame->local_count; i++) release(frame->local_slots[i]);
+        free(frame->local_slots ? frame->local_slots : frame->stack);
+    } else {
+        free(frame->stack);
+        for (size_t i = 0; i < frame->local_count; i++) {
             free(frame->locals[i].name);
             release(frame->locals[i].value);
         }
+        free(frame->locals);
     }
-    free(frame->stack);
-    free(frame->locals);
-    free(frame->local_slots);
     if (frame->schema_call) {
         if (returned) vm_schema_call_finish(frame->schema_call);
         else vm_schema_call_release(frame->schema_call);
@@ -313,11 +324,14 @@ static bool frame_push_raw(VMExecution *execution, Function *function, Value **a
     if (execution->vm->program && execution->vm->program->resolved_locals) {
         frame->indexed_locals = true;
         if (function->local_count) {
-            frame->local_slots = calloc(function->local_count, sizeof(Value *));
-        }
-        if (function->local_count && !frame->local_slots) {
-            execution->vm->error = "native VM out of memory";
-            return false;
+            if (function->local_count <= SIZE_MAX / sizeof(Value *) - INITIAL_STACK)
+                frame->local_slots = calloc(function->local_count + INITIAL_STACK, sizeof(Value *));
+            if (!frame->local_slots) {
+                execution->vm->error = "native VM out of memory";
+                return false;
+            }
+            frame->stack = frame->local_slots + function->local_count;
+            frame->stack_capacity = INITIAL_STACK;
         }
         frame->local_count = function->local_count;
     }

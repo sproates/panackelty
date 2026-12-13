@@ -117,6 +117,8 @@ Full local make check passed in 1,087 seconds, exceeding the advisory
 120-second target. The validated VM matched the timed candidate byte
 for byte. Hosted integration remains pending.
 
+The [frame storage comparison](frame-storage.md) follows up the retention result.
+
 ## Local evidence
 
 SHA-256 digests identify files under `/tmp/scoped-reuse`.

@@ -1151,6 +1151,38 @@ static void artifact_returns_void(const char *path)
     free_program(&program);
 }
 
+static void frame_stack_growth(void)
+{
+    /* Grow through both 16 and 32 operands. Read a local after both moves,
+     * then check the old stack entries and the final reference balance. */
+    char *params[] = {"left", "right"};
+    Instruction code[36];
+    for (size_t i = 0; i < 34; i++)
+        code[i] = (Instruction){.op = OP_LOAD, .name = params[i % 2]};
+    code[34] = (Instruction){.op = OP_MAKE_ARRAY, .count = 34};
+    code[35] = (Instruction){.op = OP_RETURN};
+    Instruction main_code[] = {{.op = OP_CONST, .constant = {.tag = 5}}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .ins = main_code, .ins_count = 2},
+                            {.name = "read", .params = params, .param_count = 2,
+                             .ins = code, .ins_count = 36}};
+    Program program = {.count = 2, .functions = functions};
+    Value *args[] = {value_size(11), value_size(22)};
+    assert(args[0] && args[1]);
+    for (unsigned indexed = 0; indexed < 2; indexed++) {
+        const char *error = NULL;
+        if (indexed) assert(verify(&program, &error));
+        assert(program.resolved_locals == indexed);
+        VM vm = {.program = &program};
+        Value *result = execute(&vm, &functions[1], args);
+        assert(result && !vm.error && result->kind == V_ARRAY && result->as.sequence.count == 34);
+        for (size_t i = 0; i < 34; i++) assert(result->as.sequence.items[i] == args[i % 2]);
+        release(result);
+        assert(args[0]->refs == 1 && args[1]->refs == 1);
+    }
+    release(args[0]);
+    release(args[1]);
+}
+
 static void indexed_locals_preserve_bindings(void)
 {
     char *params[] = {"z", "a"};
@@ -1828,6 +1860,7 @@ int main(int argc, char **argv)
         puts("native collection index contracts: ok");
         return 0;
     }
+    frame_stack_growth();
     indexed_locals_preserve_bindings();
     if (argc == 2 && !strcmp(argv[1], "locals")) {
         puts("native indexed-local contracts: ok");

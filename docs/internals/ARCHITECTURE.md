@@ -1452,6 +1452,11 @@ callback names retain their existing behavior; the classification is not encoded
 in bytecode. Nested execution intentionally
 calls back into the VM after decoding and verifying its child program.
 
+With a zero count, `OP_MAKE_ARRAY` creates a fresh array value without a
+temporary operand buffer or backing slots. Separate literals keep their
+own identities for worker snapshot accounting. The first append allocates
+storage for the new array.
+
 Array append can share a backing store between a prefix and one extension,
 with separate visible lengths. Branches, possible ownership cycles and large
 object graphs copy;

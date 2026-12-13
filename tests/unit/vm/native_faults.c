@@ -793,6 +793,21 @@ static void literal_cache_allocations(void)
     assert(vm_execution_destroy(run));
 }
 
+static void empty_array_allocations(void)
+{
+    Instruction code[] = {{.op = OP_MAKE_ARRAY}, {.op = OP_RETURN}};
+    Function fn = {.name = "main", .ins = code, .ins_count = 2};
+    Program program = {.functions = &fn, .count = 1};
+    VM vm = {.program = &program};
+    Value *result = execute(&vm, &fn, NULL);
+    if (fault_triggered()) {
+        assert(!result && vm.error);
+    } else {
+        assert(result && !vm.error && result->kind == V_ARRAY && !result->as.sequence.count);
+    }
+    release(result);
+}
+
 static void call_argument_allocations(void)
 {
     char *params[] = {"a", "b", "c", "d", "e", "f", "g", "h", "i"};
@@ -3794,6 +3809,7 @@ int main(int argc, char **argv)
     release(shared_void);
     assert(fault_attempts() == 0 && !fault_triggered() && fault_live() == 0);
     fault_reset(0);
+    sweep("empty array literal", empty_array_allocations);
     for (literal_tag = 0; literal_tag <= 3; literal_tag++) {
         for (literal_budget = 1; literal_budget <= 2; literal_budget++) {
             sweep("literal cache ownership", literal_cache_allocations);

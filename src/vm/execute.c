@@ -1298,8 +1298,16 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             }
             break;
         case OP_MAKE_ARRAY: {
+            if (!instruction->count) {
+                /* Keep a distinct value for snapshot accounting, with no slots. */
+                v = value_new(V_ARRAY);
+                if (!v || !stack_push(frame, v)) {
+                    goto oom;
+                }
+                break;
+            }
             Value **items = calloc(instruction->count, sizeof(Value *));
-            if (instruction->count && !items) {
+            if (!items) {
                 goto oom;
             }
             for (size_t i = instruction->count; i-- > 0;) {

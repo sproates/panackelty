@@ -222,10 +222,11 @@ draft remains open for the owner's performance decision.
 
 ## Follow-up
 
-The [live value measurements](v9-live-value-memory.md)
-found 1,237,176 empty arrays in the uncached rebuild. Try omitting
-empty slot allocations while keeping each array distinct. Sharing
-headers needs a separate review of worker limits.
+The [empty array comparison](v9-live-value-memory.md#distinct-empty-arrays-in-the-vm)
+found that skipping empty slot allocations kept literals distinct and
+reduced uncached build time in all six pairs. Median paired peak RSS
+fell by 8.58 MiB on v9 and 5.44 MiB on v10. Keep separate identities.
+Sharing changes which payloads fit worker snapshot limits.
 
 ## Local evidence
 

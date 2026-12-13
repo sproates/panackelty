@@ -10,10 +10,11 @@ serial interval. Four independent VM processes delivered 3.76–3.81
 times the throughput of one. Single-VM workers remain cooperative.
 Performance acceptance and integration remain open.
 
-The [live value measurements](roadmap/records/v9-live-value-memory.md)
-found 1,237,176 empty arrays in the uncached rebuild. Try omitting
-empty slot allocations while keeping each array distinct. Sharing
-headers needs a separate review of worker limits.
+The [empty array comparison](roadmap/records/v9-live-value-memory.md#distinct-empty-arrays-in-the-vm)
+found that skipping empty slot allocations kept literals distinct and
+reduced uncached build time in all six pairs. Median paired peak RSS
+fell by 8.58 MiB on v9 and 5.44 MiB on v10. Keep separate identities.
+Sharing changes which payloads fit worker snapshot limits.
 
 The earlier checkpoints below retain their original measurements.
 

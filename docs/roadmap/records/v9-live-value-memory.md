@@ -118,7 +118,7 @@ include temporaries. We recorded only block sizes for limbs and indexes.
 | Empty array slots | 1,237,176 | 1,237,176 | 0.000 | 0.000 | 18.878 | 18.878 |
 | Other empty slots | 270 | 270 | 0.000 | 0.000 | 0.004 | 0.004 |
 
-## Next step
+## Original recommendation
 
 Try distinct empty arrays without slots in the VM first. Check append,
 concatenation, iteration, disposal, allocation failure and native callers
@@ -134,7 +134,98 @@ and closure traversal for repeated references and separate literals
 before deciding whether to share headers. Neither experiment changes
 the product. Performance acceptance and integration remain open.
 
-## Local evidence
+## Distinct empty arrays in the VM
+
+The development VM now handles a zero count in `OP_MAKE_ARRAY` by
+creating one fresh array value. Its length is zero and its items and
+storage pointers are null. The instruction needs neither a temporary
+operand buffer nor a backing allocation. Separate literals still have
+separate identities. The first append creates storage for the result.
+Other array constructors and the bytecode format are unchanged.
+
+Keep the distinct-array change. Uncached builds finished faster in all
+six pairs and retired 6.77–7.52 billion fewer instructions each. The
+median paired RSS reductions were smaller than in the diagnostic build.
+One uncached v9 pair used 1.31 MiB more. With an empty cache, peak RSS
+fell in four of six pairs, with median reductions of 24.97 MiB on v9
+and 27.98 MiB on v10. Empty-cache v9 time was flat or slightly slower.
+
+Edited builds saved little memory. The saved array workload retired
+slightly more instructions in every pair. Median retention times rose
+by 0.02 seconds on both encodings. These short runs give no evidence
+of a general speedup. The typed compiler still took 1.20 seconds longer
+at the uncached median. Performance acceptance remains open.
+
+### Why keep the headers distinct?
+
+A local probe used the snapshot test fixture with an array of arrays.
+We passed two independently allocated empty children, then two references
+to one empty child. Both inputs were equal by value. The snapshot planner
+preserved each graph's sharing and released its entire reservation after
+the copy was dropped.
+
+| Children | Charged bytes on this Mac | Nodes | Work units |
+| --- | ---: | ---: | ---: |
+| Two distinct values | 280 | 3 | 10 |
+| One repeated value | 200 | 2 | 9 |
+
+Each graph passed at its exact limits. Reducing any one limit by one
+rejected the graph without retaining a charge. Sharing every empty
+literal would therefore change which messages fit existing worker
+budgets. Keep the current distinction between separate construction
+and reuse. Further memory work should preserve it.
+
+### Production build comparison
+
+We compared the normal VM build at c6babc35 with the same build after
+the instruction change. Both ran the frozen compiler and saved workloads
+from the [retained assessment](concurrency-retained-vm-assessment.md).
+There were three rounds per case. We reversed the VM order between
+comparisons. Each cache sequence began in a new directory, then reused
+the whole build and finally edited one compiler module. Traces confirmed
+zero initial hits, a whole-build hit and positive module reuse respectively.
+
+The table shows medians. Times are seconds except for startup, which
+gives milliseconds per launch over batches of 50. CPU combines user
+and system time. Peak RSS is in MiB and retired instructions in billions.
+The last two columns give median within-round differences. A negative
+change means less time or memory. Desktop activity was uncontrolled.
+
+| Workload | Compiler | Wall before → after | CPU before → after | RSS before → after | Instructions before → after | Paired wall change | Paired RSS change |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| uncached | v9 | 13.600 → 13.320 | 13.480 → 13.230 | 556.953 → 555.453 | 318.314 → 311.064 | -0.190 | -8.578 |
+| uncached | v10 | 14.740 → 14.520 | 14.490 → 14.470 | 546.094 → 540.406 | 350.489 → 343.571 | -0.220 | -5.438 |
+| cold | v9 | 15.270 → 15.350 | 15.130 → 15.110 | 587.609 → 562.641 | 370.190 → 363.874 | 0.010 | -24.969 |
+| cold | v10 | 16.940 → 16.720 | 16.890 → 16.660 | 583.047 → 556.234 | 411.570 → 405.437 | -0.220 | -27.984 |
+| edited | v9 | 6.160 → 6.050 | 6.140 → 6.020 | 242.359 → 241.281 | 154.276 → 153.937 | -0.120 | -0.813 |
+| edited | v10 | 7.120 → 7.120 | 7.090 → 7.070 | 235.156 → 234.563 | 179.831 → 179.436 | -0.030 | -0.344 |
+| warm | v9 | 0.040 → 0.040 | 0.030 → 0.030 | 59.844 → 59.750 | 0.652 → 0.652 | 0.000 | -0.047 |
+| warm | v10 | 0.040 → 0.040 | 0.040 → 0.040 | 56.703 → 56.969 | 0.739 → 0.744 | 0.000 | 0.297 |
+| arrays | v9 | 0.520 → 0.530 | 0.510 → 0.520 | 24.984 → 24.844 | 14.184 → 14.196 | 0.010 | -0.141 |
+| arrays | v10 | 0.660 → 0.660 | 0.650 → 0.650 | 24.031 → 23.969 | 17.830 → 17.833 | 0.000 | -0.156 |
+| retention | v9 | 1.490 → 1.510 | 1.480 → 1.500 | 58.625 → 58.609 | 38.669 → 38.561 | 0.010 | -0.016 |
+| retention | v10 | 1.710 → 1.730 | 1.700 → 1.720 | 58.688 → 58.672 | 45.876 → 45.770 | 0.030 | -0.031 |
+| startup | v9 | 2.498 → 2.529 | n/a | n/a | n/a | 0.099 | n/a |
+| startup | v10 | 2.392 → 2.394 | n/a | n/a | n/a | 0.022 | n/a |
+
+All 48 compiler outputs matched the corresponding original or edited
+reference byte for byte. Both saved workloads and all 600 startup
+launches matched their expected output. The native tests cover empty
+iteration, distinct identities, equality, append, concatenation,
+release and allocation failures.
+
+Local SHA-256 digests under `/tmp/distinct-arrays` follow.
+
+```text
+cdfa55a67379cd05aa7e78d964adc7b8d611a5d1919f017b7c54774d9bb312e0  before
+a08b824e98ef009758155344371ca21bb7828897f0ec0286033d8bd880a5b9d3  after
+c97c98098c5e6449db3fa0ca637e4bad6ba6f359ce3ed33bbf7f504404924f3e  run.cjs
+c61374f5e4e825443a11c87a661a1d0c25865f634d7e49c51d99e1cdbfe3e418  summary.cjs
+2f8cd03bb58ecedd20aff15cdd117ea7f6c8c4eb148e20d77fd889f99249a477  limits.c
+179810808d03c5b5e4a76e919f50d5f16111996069014607cf50528788785c8d  series/report.json
+```
+
+## Original local evidence
 
 We used the frozen 8cbacad6 compiler source and standard library from
 the retained assessment. All six instrumented and 18 diagnostic builds

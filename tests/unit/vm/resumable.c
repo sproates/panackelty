@@ -346,6 +346,37 @@ static void ordinary_builtin_dispatch_preserves_host_boundary(void)
     }
 }
 
+static void empty_array_literals(void)
+{
+    Instruction code[] = {
+        {.op = OP_MAKE_ARRAY}, {.op = OP_ITER_INIT, .name = "cursor"},
+        {.op = OP_ITER_NEXT, .name = "cursor", .name2 = "item", .target = 4},
+        {.op = OP_MATCH_FAIL},
+        {.op = OP_MAKE_ARRAY}, {.op = OP_MAKE_ARRAY},
+        {.op = OP_MAKE_ARRAY, .count = 2}, {.op = OP_RETURN}};
+    Function fn = {.name = "main", .ins = code, .ins_count = 8};
+    Program program = {.functions = &fn, .count = 1};
+    VM vm = {.program = &program};
+    Value *pair = execute(&vm, &fn, NULL);
+    assert(pair && !vm.error && pair->kind == V_ARRAY && pair->as.sequence.count == 2);
+    Value *left = pair->as.sequence.items[0], *right = pair->as.sequence.items[1];
+    assert(left != right && value_equal(left, right) == VALUE_EQUAL);
+    for (size_t i = 0; i < 2; i++) {
+        Value *empty = pair->as.sequence.items[i];
+        assert(empty->kind == V_ARRAY && empty->refs == 1 && !empty->as.sequence.count);
+        assert(!empty->as.sequence.items && !empty->as.sequence.storage);
+    }
+    Value *one = value_array_append(left, right);
+    assert(one && one->as.sequence.count == 1 && one->as.sequence.items[0] == right);
+    Value *prefix = value_array_concat(left, one), *suffix = value_array_concat(one, right);
+    release(pair);
+    assert(prefix && suffix && value_equal(prefix, one) == VALUE_EQUAL);
+    assert(value_equal(suffix, one) == VALUE_EQUAL);
+    release(prefix);
+    release(suffix);
+    release(one);
+}
+
 static void literal_cache_lifetime_and_identity(void)
 {
     char text[] = {'h', (char)0xc3, (char)0xa9, 0, 'x'};
@@ -400,6 +431,7 @@ static void literal_cache_lifetime_and_identity(void)
 
 void resumable_contracts(void)
 {
+    empty_array_literals();
     literal_cache_lifetime_and_identity();
     ordinary_builtin_dispatch_preserves_host_boundary();
     request_fault_categories();

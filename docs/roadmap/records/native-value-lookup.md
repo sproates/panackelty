@@ -102,6 +102,9 @@ checks all exceeded their individual targets. Keep the existing
 validation timing investigation open. Hosted integration remains
 pending.
 
+The [direct call follow-up](typed-call-arguments-and-reuse.md)
+compares repeated argument checks and different reuse capacities.
+
 ## Local evidence
 
 SHA-256 digests identify files under /tmp/call-record-study.

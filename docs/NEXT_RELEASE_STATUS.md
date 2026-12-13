@@ -45,7 +45,10 @@ pairs showed only 3,952 extra bytes of sampled peak live heap.
 The [native lookup filter](roadmap/records/native-value-lookup.md)
 saved about half a second on cold builds for both encodings.
 The edited gap between medians stayed at 0.425 seconds in that
-comparison. Investigate direct calls next.
+comparison. The [call trials](roadmap/records/typed-call-arguments-and-reuse.md)
+left the compiler and 16-slot VM unchanged. More slots helped cold
+typed builds but gave mixed edit timings and slowed the typed tree.
+Measure live call reuse next.
 Performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)

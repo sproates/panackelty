@@ -61,7 +61,12 @@ A v10 artifact miss still triggers a full build.
 [Sorting by emitted name](roadmap/records/typed-function-ordering.md)
 then cut median uncached v10 output time from 31.395 to 16.980 s.
 Edited builds fell from 31.070 to 16.635 s, with 21.92 MiB higher
-median peak RSS. Assess typed body reuse and invalidation next.
+median peak RSS. The
+[typed body trials](roadmap/records/typed-body-reuse.md) reused 67 of 70
+modules. The smaller cache saved 0.22–0.29 s per edit but added
+7.34–7.84 s cold and over 50 MiB of peak memory after editing.
+Keep the compiler unchanged and measure the cost of reusing
+typed function code next.
 Performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)

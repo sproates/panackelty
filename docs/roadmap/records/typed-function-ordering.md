@@ -121,6 +121,9 @@ Performance acceptance remains open. This change does not alter
 the release allocation or website. Hosted validation remains for
 integration into next.
 
+The [body reuse experiments](typed-body-reuse.md) measured restoration
+costs and tested invalidation after edits.
+
 ## Local evidence
 
 SHA-256 digests identify the local diagnostic builds, comparison

@@ -108,6 +108,11 @@ failure and suspended cleanup before changing the handover. The
 [storage reuse trial](typed-call-storage-trial.md) already explored
 recycling allocation blocks.
 
+## Follow-up
+
+The [call entry comparison](compact-call-entry.md) tested reference transfer
+and argument checks separately and together. The existing VM remains.
+
 ## Local evidence
 
 SHA-256 digests identify the diagnostic files under `/tmp/schema-reads`.

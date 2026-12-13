@@ -12,7 +12,8 @@ Performance acceptance and integration remain open.
 
 The [schema handle trials](roadmap/records/compact-schema-reads.md) reduced typed instruction
 counts without a reliable elapsed-time gain across both encodings.
-Keep the compact VM. Measure typed call creation and ownership next.
+The [call entry trial](roadmap/records/compact-call-entry.md) also left the VM unchanged.
+Measure name copying during checked record and variant construction next.
 
 The [compact base layout](roadmap/records/compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.

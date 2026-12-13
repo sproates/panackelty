@@ -1,5 +1,9 @@
 # Self-hosting status and milestone history
 
+The [native lookup change](../roadmap/records/native-value-lookup.md)
+refreshes the v9 seed to skip construction of the value family
+for unrelated names. The VM registry and bytecode format are unchanged.
+
 The [shared string table](../roadmap/records/shared-cache-texts.md)
 refreshes the v9 seed for the generated cache decoder. The cache
 and bytecode formats are unchanged.

@@ -55,6 +55,10 @@ then reduced the typed edit gap from 13.12% to 7.82% in a separate
 trial. The wider v9 check found mixed timings and a paired median
 peak RSS increase of 11.22 MiB on the codec edit. Two diagnostic
 pairs showed only 3,952 extra bytes of sampled peak live heap.
+The [native lookup filter](native-value-lookup.md)
+saved about half a second on cold builds for both encodings.
+The edited gap between medians stayed at 0.425 seconds in that
+comparison. Investigate direct calls next.
 Performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)

@@ -577,6 +577,12 @@ nested execution. They never enter the fixed-signature body checker. The three
 virtual call/map/reduce operations have no VM registry row and remain compiler
 instructions. Lowered method and transport aliases keep their existing visibility.
 
+When adding a declaration to `value_native_specialisations`, include its
+compiler name in `value_native_candidate`. This filter skips building the
+value declarations for unrelated names. The declaration still determines
+the result. The native contract suite checks that every specialised name
+returns the complete declared record.
+
 `native_registry.panack` validates these trusted declarations and emits the C
 registry include for all 209 operations. The original row order is preserved
 because VM lookup is linear. Run `make native-registry-write` after editing them; the target

@@ -6,6 +6,15 @@
 
 # Validation profiling baseline
 
+## GI#789 call storage trial, 13 December 2026
+
+All 36 compiler outputs and 32 saved transcripts matched.
+The [call storage trial](../docs/roadmap/records/typed-call-storage-trial.md) cut the paired median typed
+instruction count by 3.700 billion. The corresponding wall saving was
+0.025 seconds and CPU time rose by 0.040 seconds. Keep the current
+allocator and measure where typed execution spends CPU cycles.
+Performance acceptance remains open.
+
 ## GI#789 compiler profile refresh, 13 December 2026
 
 All 12 product and 32 diagnostic outputs matched the frozen seed.

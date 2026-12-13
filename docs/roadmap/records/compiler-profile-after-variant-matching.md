@@ -235,6 +235,14 @@ Compare uninstrumented typed and ordinary builds in alternating order,
 including memory, instructions and output parity. Performance acceptance
 remains open.
 
+## Follow-up
+
+The [call storage trial](typed-call-storage-trial.md) cut the paired median typed
+instruction count by 3.700 billion. The corresponding wall saving was
+0.025 seconds and CPU time rose by 0.040 seconds. Keep the current
+allocator and measure where typed execution spends CPU cycles.
+Performance acceptance remains open.
+
 ## Measurement and limitations
 
 The product runs used /usr/bin/time -l. Each of eight separate diagnostics

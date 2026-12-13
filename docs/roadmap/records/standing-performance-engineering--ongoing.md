@@ -66,7 +66,12 @@ workloads under controlled load before acceptance.
 
 The [updated compiler profile](compiler-profile-after-variant-matching.md) measured a 6.80% typed
 wall time gap across six pairs. Direct calls remain the largest extra
-instruction cost. Test bounded reuse of released call storage next.
+instruction cost.
+
+The [call storage trial](typed-call-storage-trial.md) cut the paired median typed
+instruction count by 3.700 billion. The corresponding wall saving was
+0.025 seconds and CPU time rose by 0.040 seconds. Keep the current
+allocator and measure where typed execution spends CPU cycles.
 Performance acceptance remains open.
 
 The [numeric variant index](variant-index-matching.md)

@@ -32,7 +32,11 @@ Sampled peak live heap differed by 1,344 bytes.
 The [cached assembly change](roadmap/records/balanced-cached-assembly.md)
 reduced elapsed time in 15 of 16 cold and edited pairs. Peak RSS
 rose in six of eight v9 pairs and fell in all eight typed pairs.
-Reassess the remaining typed overhead with the refreshed compilers.
+The [refreshed compilers](roadmap/records/refreshed-compiler-comparison.md) beat
+historical v9 at the median on uncached and cold builds. After an
+edit, v10 took 4.12% longer than historical v9 and 13.88% longer
+than current v9. The typed tree used 8.01% more peak RSS than
+historical v9.
 Performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)

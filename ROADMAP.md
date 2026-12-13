@@ -63,7 +63,9 @@ The [combined frame allocation](docs/roadmap/records/frame-storage.md)
 improved retention times on both encodings. The [cold build follow-up](docs/roadmap/records/cold-compiler-memory.md)
 found mixed peak RSS and nearly identical peak live heap. The [cached writer](docs/roadmap/records/balanced-cached-assembly.md)
 now merge sorts names and joins byte ranges in a balanced tree.
-The v9 seed was refreshed. Performance acceptance remains open.
+The [refreshed v9 compiler](docs/roadmap/records/refreshed-compiler-comparison.md)
+beat historical v9 in all 18 substantial builds. After an edit, v10
+took 13.88% longer than current v9. Performance acceptance remains open.
 The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
 and snapshot pointers off ordinary values while preserving worker charges.
 Both VM paths now [avoid backing allocations for empty array literals](docs/roadmap/records/v9-live-value-memory.md)

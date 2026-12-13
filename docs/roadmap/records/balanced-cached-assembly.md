@@ -119,6 +119,9 @@ Full local make check passed in 1,091 seconds, exceeding the advisory
 120-second target. The refreshed seed matched the measured v9 candidate.
 Hosted integration remains pending.
 
+The [follow-up comparison](refreshed-compiler-comparison.md) measures
+both refreshed compilers against the pre-concurrency VM.
+
 ## Local evidence
 
 SHA-256 digests identify files under `/tmp/balanced-assembly`.

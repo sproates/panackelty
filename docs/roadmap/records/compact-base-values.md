@@ -92,6 +92,11 @@ include desktop activity and make no claim about other hosts.
 | startup | v9 | 2.682 → 2.509 | n/a | n/a | n/a | -0.172 | n/a |
 | startup | v10 | 2.348 → 2.458 | n/a | n/a | n/a | 0.033 | n/a |
 
+## Follow-up
+
+The [schema handle measurements](compact-schema-reads.md) left the implementation
+unchanged and identified typed call entry for further investigation.
+
 ## Local evidence
 
 SHA-256 digests identify the files in `/tmp/value64`.

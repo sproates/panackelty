@@ -10,6 +10,10 @@ serial interval. Four independent VM processes delivered 3.76–3.81
 times the throughput of one. Single-VM workers remain cooperative.
 Performance acceptance and integration remain open.
 
+The [schema handle trials](roadmap/records/compact-schema-reads.md) reduced typed instruction
+counts without a reliable elapsed-time gain across both encodings.
+Keep the compact VM. Measure typed call creation and ownership next.
+
 The [compact base layout](roadmap/records/compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.
 Median paired uncached savings were 50.09 MiB on v9 and 21.22 MiB

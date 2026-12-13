@@ -64,6 +64,11 @@ v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
 Retain for development. The delivery maintainer should recheck ordinary
 workloads under controlled load before acceptance.
 
+The [updated compiler profile](compiler-profile-after-variant-matching.md) measured a 6.80% typed
+wall time gap across six pairs. Direct calls remain the largest extra
+instruction cost. Test bounded reuse of released call storage next.
+Performance acceptance remains open.
+
 The [numeric variant index](variant-index-matching.md)
 replaces the name comparison after enum type validation. Typed compiler
 wall time improved in five of six pairs, with a paired median saving of

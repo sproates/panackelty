@@ -94,6 +94,11 @@ replaces the name comparison after enum type validation. Typed compiler
 wall time improved in five of six pairs, with a paired median saving of
 0.315 s. The v9 control also improved. Performance acceptance remains open.
 
+The [updated compiler profile](roadmap/records/compiler-profile-after-variant-matching.md) measured a 6.80% typed
+wall time gap across six pairs. Direct calls remain the largest extra
+instruction cost. Test bounded reuse of released call storage next.
+Performance acceptance remains open.
+
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do
 not override this summary or the

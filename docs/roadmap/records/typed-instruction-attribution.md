@@ -169,6 +169,13 @@ The [follow-up](native-results-and-function-entry.md) validates and retains the 
 function-entry change. Its product comparison supersedes the trial
 decision above.
 
+## Follow-up, 13 December 2026
+
+The [updated compiler profile](compiler-profile-after-variant-matching.md) measured a 6.80% typed
+wall time gap across six pairs. Direct calls remain the largest extra
+instruction cost. Test bounded reuse of released call storage next.
+Performance acceptance remains open.
+
 ## Local evidence
 
 The local reports below retain operation counts and raw interval totals.

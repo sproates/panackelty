@@ -6,6 +6,14 @@
 
 # Validation profiling baseline
 
+## GI#789 compiler profile refresh, 13 December 2026
+
+All 12 product and 32 diagnostic outputs matched the frozen seed.
+The [updated compiler profile](../docs/roadmap/records/compiler-profile-after-variant-matching.md) measured a 6.80% typed
+wall time gap across six pairs. Direct calls remain the largest extra
+instruction cost. Test bounded reuse of released call storage next.
+Performance acceptance remains open.
+
 ## GI#789 numeric variant index, 13 December 2026
 
 The full check passed in 1,112 seconds against the 120 second target.

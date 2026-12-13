@@ -71,7 +71,11 @@ instruction cost.
 The [call storage trial](typed-call-storage-trial.md) cut the paired median typed
 instruction count by 3.700 billion. The corresponding wall saving was
 0.025 seconds and CPU time rose by 0.040 seconds. Keep the current
-allocator and measure where typed execution spends CPU cycles.
+allocator.
+
+The [cycle profile](typed-compiler-cycle-profile.md) measured a 7.04% typed wall
+time gap. Arrays with a nominal leaf accounted for 2,273,615 of
+3,391,470 dependency walks. Test direct ordering for that case next.
 Performance acceptance remains open.
 
 The [numeric variant index](variant-index-matching.md)

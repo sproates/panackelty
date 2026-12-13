@@ -6,6 +6,15 @@
 
 # Validation profiling baseline
 
+## GI#789 typed compiler cycle profile, 13 December 2026
+
+All 36 completed builds emitted identical bytecode. The loop probe
+changed sign between runs and cannot explain the whole-build gap.
+The [cycle profile](../docs/roadmap/records/typed-compiler-cycle-profile.md) measured a 7.04% typed wall
+time gap. Arrays with a nominal leaf accounted for 2,273,615 of
+3,391,470 dependency walks. Test direct ordering for that case next.
+Performance acceptance remains open.
+
 ## GI#789 call storage trial, 13 December 2026
 
 All 36 compiler outputs and 32 saved transcripts matched.

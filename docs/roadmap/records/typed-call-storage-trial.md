@@ -101,6 +101,13 @@ progress records changed, so the full product suite was not run.
 There is no website impact because runtime and language behaviour are
 unchanged.
 
+## Follow-up
+
+The [cycle profile](typed-compiler-cycle-profile.md) measured a 7.04% typed wall
+time gap. Arrays with a nominal leaf accounted for 2,273,615 of
+3,391,470 dependency walks. Test direct ordering for that case next.
+Performance acceptance remains open.
+
 ## Validation and local evidence
 
 The revised prototype passed all 178 native VM contracts. A further

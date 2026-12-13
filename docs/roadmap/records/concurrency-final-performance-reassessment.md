@@ -8,6 +8,17 @@ material typed-execution cost; retaining opt-in v10 is not acceptance of that co
 No product implementation, default writer, seed, release allocation or stable
 installation changed in this assessment.
 
+## Later measurements
+
+The [retained VM assessment](concurrency-retained-vm-assessment.md)
+found v9 median build times 2.90–3.88% faster than the pre-concurrency
+VM, with 2.27–7.65% higher peak RSS. Typed execution added 8.24–15.19%
+to those build times. Cooperative workers took 1.66–1.84 times the
+serial interval. Four independent VM processes delivered 3.76–3.81
+times the throughput of one. Single-VM workers remain cooperative.
+Measure ordinary v9 memory by allocation type next. Performance
+acceptance and integration remain open.
+
 ## Follow-up disposition
 
 The [member-contract census and borrowing trial](member-contract-resolution-trial.md)

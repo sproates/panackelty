@@ -1,8 +1,21 @@
 # Next release status
 
-## Current concurrency decision record, 12 December 2026
+## Retained VM assessment, 13 December 2026
 
-This is the current summary for GI#789's supporting concurrency work on
+The [retained VM assessment](roadmap/records/concurrency-retained-vm-assessment.md)
+found v9 median build times 2.90–3.88% faster than the pre-concurrency
+VM, with 2.27–7.65% higher peak RSS. Typed execution added 8.24–15.19%
+to those build times. Cooperative workers took 1.66–1.84 times the
+serial interval. Four independent VM processes delivered 3.76–3.81
+times the throughput of one. Single-VM workers remain cooperative.
+Measure ordinary v9 memory by allocation type next. Performance
+acceptance and integration remain open.
+
+The earlier checkpoints below retain their original measurements.
+
+## Earlier concurrency decision record, 12 December 2026
+
+This was the 12 December summary for GI#789's supporting concurrency work on
 feature/typed-worker-transport. It retains the scheduler optimisations from
 1faecf6a and adds the 12 December stored-parameter eligibility correction.
 The earlier optimisation search paused. On 12 December the owner clarified that
@@ -109,9 +122,7 @@ time gap. Arrays with a nominal leaf accounted for 2,273,615 of
 
 The [direct ordering trial](roadmap/records/nominal-array-order-trial.md) improved elapsed time
 in four of twelve ordinary typed pairs. Both series had a paired
-median slowdown of 0.025 seconds. Keep the general walker. Reassess
-the retained VM across the wider workload set before choosing another
-optimisation. Performance acceptance remains open.
+median slowdown of 0.025 seconds. Keep the general walker. Performance acceptance remains open.
 
 The checkpoint narratives below are historical evidence. Their instructions to
 start another optimisation, and descriptions of then-missing implementation, do

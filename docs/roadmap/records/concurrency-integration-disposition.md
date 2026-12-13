@@ -13,6 +13,19 @@ and development integration with those costs is not the presumed outcome.
 A fresh comparison of the final candidate comes before a merge recommendation.
 Further optimisation remains a possible outcome of that assessment.
 
+## Retained VM assessment, 13 December 2026
+
+The [retained VM assessment](concurrency-retained-vm-assessment.md)
+found v9 median build times 2.90–3.88% faster than the pre-concurrency
+VM, with 2.27–7.65% higher peak RSS. Typed execution added 8.24–15.19%
+to those build times. Cooperative workers took 1.66–1.84 times the
+serial interval. Four independent VM processes delivered 3.76–3.81
+times the throughput of one. Single-VM workers remain cooperative.
+Measure ordinary v9 memory by allocation type next. Performance
+acceptance and integration remain open.
+
+The earlier checkpoints below retain their original measurements.
+
 ## Final-candidate reassessment, 12 December 2026
 
 The [completed assessment](concurrency-final-performance-reassessment.md) retains
@@ -81,9 +94,7 @@ time gap. Arrays with a nominal leaf accounted for 2,273,615 of
 
 The [direct ordering trial](nominal-array-order-trial.md) improved elapsed time
 in four of twelve ordinary typed pairs. Both series had a paired
-median slowdown of 0.025 seconds. Keep the general walker. Reassess
-the retained VM across the wider workload set before choosing another
-optimisation. Performance acceptance remains open.
+median slowdown of 0.025 seconds. Keep the general walker. Performance acceptance remains open.
 
 The [numeric variant index](variant-index-matching.md)
 replaces the name comparison after enum type validation. Typed compiler

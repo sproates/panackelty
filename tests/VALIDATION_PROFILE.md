@@ -6,6 +6,19 @@
 
 # Validation profiling baseline
 
+## GI#789 retained VM assessment, 13 December 2026
+
+All 63 compiler/runtime cells, 20 cooperative cells, 36 independent
+process batches and four diagnostic profiles passed their checks.
+The [retained VM assessment](../docs/roadmap/records/concurrency-retained-vm-assessment.md)
+found v9 median build times 2.90–3.88% faster than the pre-concurrency
+VM, with 2.27–7.65% higher peak RSS. Typed execution added 8.24–15.19%
+to those build times. Cooperative workers took 1.66–1.84 times the
+serial interval. Four independent VM processes delivered 3.76–3.81
+times the throughput of one. Single-VM workers remain cooperative.
+Measure ordinary v9 memory by allocation type next. Performance
+acceptance and integration remain open.
+
 ## GI#789 nominal array ordering, 13 December 2026
 
 All 52 compiler outputs and 64 saved transcripts matched. The candidate

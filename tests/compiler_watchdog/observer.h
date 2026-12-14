@@ -43,11 +43,17 @@ static char *diagnostic_text(Value *value)
 static void diagnostic_identity(Function *function, Value **arguments,
                                 char **module, char **body)
 {
+    /* Typed bytecode assigns local IDs to parameters. Recover diagnostic
+     * context from the observed phase and record fields in either format. */
+    const char *phase = diagnostic_plain(function->name);
+    bool module_phase = !strcmp(phase, "check_module_signatures") ||
+        !strcmp(phase, "check_module_guards") || !strcmp(phase, "check_module_bodies_explained") ||
+        !strcmp(phase, "check_typed_module_bodies");
     for (size_t i = 0; i < function->param_count; i++) {
-        if (!strcmp(function->params[i], "module")) {
+        if (module_phase && !*module) {
             *module = diagnostic_text(diagnostic_field(arguments[i], "source_path"));
         }
-        if (!strcmp(function->params[i], "context")) {
+        if (i == 0 && diagnostic_body_phase(function->name)) {
             Value *owner = diagnostic_field(arguments[i], "owner");
             *module = diagnostic_text(diagnostic_field(diagnostic_field(owner, "module"), "path"));
             *body = diagnostic_text(diagnostic_field(owner, "name"));

@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),root=fs.mkdtempSync(path.join(os.tmpdir(),'panack-typed-booleans-'));
@@ -7,7 +7,7 @@ function run(args,status=0,vm='./panack-vm'){const r=spawnSync(vm,args,{env,enco
 const chain=(operator,operand)=>Array.from({length:80},(_,i)=>operand(i)).join(' '+operator+' ');
 const yes=chain('&&',()=> 'true'),no=chain('||',()=> 'false');
 try{
- const input=path.join(root,'main.panack'),typed=path.join(root,'typed.bc'),legacy=path.join(root,'legacy.bc');
+ const input=path.join(root,'main.panack'),typed=path.join(root,'typed.bc'),direct=path.join(root,'direct.bc');
  const source=`import stdlib/host as host
  tick(index:Nat,value:Bool):Bool {print(index);value}
  pure take(number:Nat,value:Bool):Nat {if value {number} else {0}}
@@ -32,11 +32,11 @@ try{
  }`;
  fs.writeFileSync(input,source);
  const hex=run(['run',writer,'--project',input]).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);fs.writeFileSync(typed,Buffer.from(hex,'hex'));
- legacyBaseline(input, legacy, env);fs.unlinkSync(input);
- assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);
+ compileDirect(input, direct, env, {probeHex: hex});fs.unlinkSync(input);
+ assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);
  const numbers=Array.from({length:80},(_,i)=>i+'\n').join('');
  const expected=numbers+'0\n'+numbers+'0\nBoolean chains passed\n';
- for(const artifact of [legacy,typed])assert.equal(run(['run',artifact],0,process.env.PANACK_BOOLEAN_VM||'./panack-vm'),expected);
+ for(const artifact of [direct,typed])assert.equal(run(['run',artifact],0,process.env.PANACK_BOOLEAN_VM||'./panack-vm'),expected);
  for(const expression of [
   Array.from({length:80}).reduce(value=>'true && ('+value+')','true'),
   Array.from({length:80}).reduce((value,_,i)=>'('+value+') '+(i%2?'&&':'||')+' true','true'),
@@ -44,5 +44,5 @@ try{
   fs.writeFileSync(input,'pure main():Bool {'+expression+'}');
   assert.match(run(['run',writer,input],4),/^typed body depth limit in main /);
  }
- console.log('typed Boolean chains: deep lazy order, short-circuit, terminal stack cleanup and source-free v9/v10 parity passed');
+ console.log('typed Boolean chains: deep lazy order, short-circuit, terminal stack cleanup and source-free byte parity passed');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

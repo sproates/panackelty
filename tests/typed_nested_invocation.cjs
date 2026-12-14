@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]);
@@ -11,10 +11,10 @@ function compile(source){
  const env={...environment,PANACKELTY_BOOTSTRAP_ROOT:dir};
  const report=run('./panack-vm',['run',writer,'--ordinary-check',input],env).stdout;assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);assert.match(report,/ordinary:[\s\S]*main: checked[\s\S]*explained:[\s\S]*main: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).stdout.trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
- const typed=path.join(root,'typed-'+sequence+'.bc'),legacy=path.join(root,'legacy-'+sequence+'.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
- legacyBaseline(input, legacy, env);
- assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);
- fs.rmSync(dir,{recursive:true});return [legacy,typed];
+ const typed=path.join(root,'typed-'+sequence+'.bc'),direct=path.join(root,'direct-'+sequence+'.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
+ compileDirect(input, direct, env, {probeHex: hex});
+ assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);
+ fs.rmSync(dir,{recursive:true});return [direct,typed];
 }
 try {
  const parents=compile(`import stdlib/host as host
@@ -93,5 +93,5 @@ async main():Unit {
   const dir=path.join(root,'negative-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source+'\npure main():Bool {true}');
   const env={...environment,PANACKELTY_BOOTSTRAP_ROOT:dir};assert.match(run('./panack-vm',['run',writer,'--project',input],env,4).stdout,diagnostic);
  }
- console.log('typed nested invocation: source-free v9/v10 parent-child matrix, arguments, environment, files, traps and exits passed');
+ console.log('typed nested invocation: source-free driver and probe parent-child matrix, arguments, environment, files, traps and exits passed');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

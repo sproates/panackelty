@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,7 +21,7 @@ const digestBytes = text => [...createHash('sha256').update(text).digest()]
 try {
   const input = path.join(root, 'main.panack');
   const typed = path.join(root, 'typed.bc');
-  const legacy = path.join(root, 'legacy.bc');
+  const direct = path.join(root, 'direct.bc');
   fs.writeFileSync(input, `import project/src/compiler/compilation_cache::{cache_digest}
 import project/src/packages/sha256::{Sha256, sha256_new, sha256_feed, sha256_finish, sha256_close, sha256_bytes}
 import stdlib/bytes as buffers
@@ -63,15 +63,15 @@ main(): Void {
   const hex = run(['run', writer, '--project', input]).trim();
   assert.match(hex, /^(?:[0-9a-f]{2})+$/);
   fs.writeFileSync(typed, Buffer.from(hex, 'hex'));
-  legacyBaseline(input, legacy, env);
+  compileDirect(input, direct, env, {probeHex: hex});
   assert.equal(fs.readFileSync(typed).readUInt16BE(9), 10);
-  assert.equal(fs.readFileSync(legacy).readUInt16BE(9), 9);
+
   fs.unlinkSync(input);
-  for (const artifact of [legacy, typed]) {
+  for (const artifact of [direct, typed]) {
     run(['check', artifact]);
     assert.equal(run(['run', artifact]), 'compiler digest passed\n');
   }
-  console.log('compiler digest: cache/package hashes, chunk boundaries, aliases, explicit close and sticky errors passed in saved v9/v10');
+  console.log('compiler digest: cache/package hashes, chunk boundaries, aliases, explicit close and sticky errors passed in saved driver and probe');
 } finally {
   fs.rmSync(root, {recursive: true, force: true});
 }

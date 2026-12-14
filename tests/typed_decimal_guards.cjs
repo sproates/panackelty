@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -20,7 +20,7 @@ function compile(source, mode = 'answer', modules = {}, parity = true) {
     const baseline=path.join(dir,'ordinary.bc'), ordinary=path.join(dir,'ordinary-main.panack');
     fs.writeFileSync(ordinary,source.replace('main():Answer','check_equality():Answer')+
       '\nmain():Void {print(if check_equality().value==1 {"decimal guard parity passed"} else {"decimal guard parity failed"})}');
-    legacyBaseline(ordinary, baseline, env);
+    compileDirect(ordinary, baseline, env);
     assert.equal(run('./panack-vm',['run',baseline]),'decimal guard parity passed\n');
   }
   const hex = run('./panack-vm', ['run', writer, '--project', path.join(dir, 'main.panack')], env).trim();
@@ -110,15 +110,16 @@ pure main():Bool {true}`);
   fs.writeFileSync(input,'type Price=Dec where value=>value>=1.0\npure bad(value:Dec):Price {'+body+'}\npure main():Bool {true}');
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
   assert.match(run('./panack-vm',['run',writer,'--project',input],env,4),/checked|deferred|proof/);
-  const ordinary=legacyBaseline(input, path.join(dir, 'ordinary.bc'), env, 1);
+  const ordinary=compileDirect(input, path.join(dir, 'ordinary.bc'), env, {expectedStatus: 1});
   assert.equal(ordinary.status,1);assert.match(ordinary.stdout+ordinary.stderr,/not completely checked for identity emission.*deferred/);
  }
  {
   const dir=path.join(root,'trap-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');
   fs.writeFileSync(input,'type Price=Dec where value=>value>=0.0\npure main():Bool {match validate[Price](1.0/3.0) {Ok(value)=>true,Error(problem)=>false}}');
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
-  const ordinary=path.join(dir,'ordinary.bc');legacyBaseline(input, ordinary, env);
-  const typed=path.join(dir,'typed.bc');fs.writeFileSync(typed,Buffer.from(run('./panack-vm',['run',writer,'--project',input],env).trim(),'hex'));
+  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();
+  const ordinary=path.join(dir,'ordinary.bc');compileDirect(input, ordinary, env, {probeHex: hex});
+  const typed=path.join(dir,'typed.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
   for(const artifact of [ordinary,typed]) {
    const result=spawnSync('./panack-vm',['run',artifact],{encoding:'utf8'});
    assert.equal(result.status,1);assert.match(result.stdout+result.stderr,/non-terminating decimal division requires explicit rounding/);
@@ -135,7 +136,7 @@ pure main():Bool {true}`);
   const dir=path.join(root,'negative-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source+'\npure main():Bool {true}');
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
   assert.match(run('./panack-vm',['run',writer,'--project',input],env,4),diagnostic);
-  const ordinary=legacyBaseline(input, path.join(dir, 'ordinary.bc'), env, 1);
+  const ordinary=compileDirect(input, path.join(dir, 'ordinary.bc'), env, {expectedStatus: 1});
   assert.equal(ordinary.status,1);assert.match(ordinary.stdout+ordinary.stderr,diagnostic);
  }
  console.log('typed decimal guards: ordinary parity, exact values, validation and retained contracts passed');

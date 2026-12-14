@@ -1775,13 +1775,12 @@ static void void_source(Program *program)
 {
     VM vm={.program=program};Value *result=execute(&vm,program_function(program,"main"),NULL);assert(result&&result->kind==V_VOID&&!vm.error);release(result);
     Function *entry=program_function(program,"entry");
-    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++){const char *name=program->functions[i].name;size_t n=strlen(name);if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}}
     assert(entry);vm=(VM){.program=program};const char *error=NULL;
     VMExecution *execution=entry->is_async?vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error):vm_execution_create(&vm,entry,NULL,NULL,NULL,&error);assert(execution);
     VMExecutionStatus state;size_t steps=0;do{state=vm_execution_advance(execution,1);assert(++steps<100000);}while(state==VM_YIELDED);
     if(vm.error)fprintf(stderr,"Void source: %s\n",vm.error);
     assert(state==VM_COMPLETED&&!vm.error);
-    result=vm_execution_result(execution);size_t answer=0;assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_index(result->as.named.values[0],&answer)&&answer==7);
+    result=vm_execution_result(execution);size_t answer=0;assert(result&&result->kind==V_RECORD&&value_schema(result)&&value_index(result->as.named.values[0],&answer)&&answer==7);
     assert(vm_execution_destroy(execution));puts("Void source: completion slots and discarded calls passed");
 }
 
@@ -1979,10 +1978,6 @@ static void cpu_resources_contracts(void)
 static void cpu_resources_source(Program *program)
 {
     Function *entry=program_function(program,"entry");
-    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++) {
-        const char *name=program->functions[i].name;size_t n=strlen(name);
-        if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}
-    }
     assert(entry);VM vm={.program=program};Value *result=NULL;const char *error=NULL;size_t observed[2]={0};
     if(!entry->is_async)result=execute(&vm,entry,NULL);
     else {
@@ -1996,7 +1991,7 @@ static void cpu_resources_source(Program *program)
         assert(vm_execution_destroy(execution));assert(!vm.digests&&!vm.gzip_streams);
     }
     if(vm.error)fprintf(stderr,"typed CPU resources: %s\n",vm.error);
-    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));
+    assert(result&&!vm.error&&result->kind==V_RECORD&&value_schema(result));
     Value *expected=value_size(7);assert(expected);
     if(value_equal(result->as.named.values[0],expected)!=VALUE_EQUAL){size_t actual=0;value_index(result->as.named.values[0],&actual);fprintf(stderr,"CPU source returned %zu\n",actual);}
     assert(value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);release(expected);release(result);
@@ -2637,12 +2632,6 @@ static void compiler_helpers_source(Program *program)
         assert(!fclose(file));
     }
     Function *entry = program_function(program, "entry");
-    if (!entry && program->typed_version != 10) {
-        for (size_t i = 0; i < program->count; i++) {
-            const char *name = program->functions[i].name; size_t n = strlen(name);
-            if (n >= 6 && !strcmp(name + n - 6, "_entry")) { assert(!entry); entry = &program->functions[i]; }
-        }
-    }
     assert(entry);
     int saved[] = {dup(STDOUT_FILENO), dup(STDERR_FILENO)};
     FILE *output = tmpfile(), *errors = tmpfile();
@@ -2658,18 +2647,10 @@ static void compiler_helpers_source(Program *program)
     assert(result && !vm.error && result->kind == V_RECORD);
     size_t code = 0; assert(value_index(result->as.named.values[0], &code));
     if (code != 7) fprintf(stderr, "compiler helper source returned Box[%zu]\n", code);
-    assert(code == 7 && (program->typed_version != 10 || value_schema(result)));
-    const char *box = "Box";
-    if (program->typed_version != 10) {
-        for (size_t i = 0; i < program->count; i++) for (size_t j = 0; j < program->functions[i].ins_count; j++) {
-            Instruction *instruction = &program->functions[i].ins[j];
-            if (instruction->op != OP_MAKE_RECORD || !instruction->name) continue;
-            size_t n = strlen(instruction->name);
-            if (n >= 4 && !strcmp(instruction->name + n - 4, "_Box")) box = instruction->name;
-        }
-    }
-    char expected[256], actual[256];
-    int length = snprintf(expected, sizeof(expected), "compiler helpers\n[1, 2]\n%s(value: 7)\n", box);
+    assert(code == 7 && value_schema(result));
+    const char expected[] = "compiler helpers\n[1, 2]\nBox(value: 7)\n";
+    char actual[256];
+    size_t length = sizeof(expected) - 1;
     rewind(output); size_t n = fread(actual, 1, sizeof(actual), output);
     assert(n == (size_t)length && !memcmp(actual, expected, n));
     rewind(errors); n = fread(actual, 1, sizeof(actual), errors);
@@ -2683,9 +2664,6 @@ static void compiler_helpers_source(Program *program)
 static void invocation_source(Program *program)
 {
     Function *entry=program_function(program,"entry");
-    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++){
-        const char *name=program->functions[i].name;size_t n=strlen(name);if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}
-    }
     assert(entry);char *environment[]={"PANACK_TYPED_VALUE=present","PANACK_TYPED_EMPTY="},*arguments[]={"first","second"};
     VM vm={.program=program,.environment=environment,.env_count=2,.argc=2,.argv=arguments};Value *result=NULL;const char *error=NULL;
     int saved[2]={dup(STDOUT_FILENO),dup(STDERR_FILENO)};assert(saved[0]>=0&&saved[1]>=0);
@@ -2707,7 +2685,7 @@ static void invocation_source(Program *program)
     assert(!console_write_active_count());
     fflush(stdout);fflush(stderr);assert(dup2(saved[0],STDOUT_FILENO)>=0&&dup2(saved[1],STDERR_FILENO)>=0);close(saved[0]);close(saved[1]);
     if(vm.error)fprintf(stderr,"invocation source: %s\n",vm.error);
-    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));size_t code=0;assert(value_index(result->as.named.values[0],&code));
+    assert(result&&!vm.error&&result->kind==V_RECORD&&value_schema(result));size_t code=0;assert(value_index(result->as.named.values[0],&code));
     if(code!=7)fprintf(stderr,"invocation source returned Box[%zu]\n",code);
     assert(code==7);
     release(result);
@@ -2727,10 +2705,6 @@ static void console_process_source(Program *program,const char *executable)
     assert(dup2(fileno(output),STDOUT_FILENO)>=0&&dup2(fileno(errors),STDERR_FILENO)>=0);
     Value *args[]={value_data(V_PATH,(const uint8_t *)absolute,strlen(absolute)),value_data(V_PATH,(const uint8_t *)directory,strlen(directory))};assert(args[0]&&args[1]);
     Function *entry=program_function(program,"entry");
-    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++) {
-        const char *name=program->functions[i].name;size_t n=strlen(name);
-        if(n>=6&&!strcmp(name+n-6,"_entry")){assert(!entry);entry=&program->functions[i];}
-    }
     assert(entry);char *environment[]={"PANACK_TYPED_ENV=parent"};VM vm={.program=program,.environment=environment,.env_count=1};Value *result=NULL;const char *error=NULL;
     if(!entry->is_async)result=execute(&vm,entry,args);
     else {
@@ -2748,7 +2722,7 @@ static void console_process_source(Program *program,const char *executable)
     for(size_t i=0;i<5000&&(console_read_active_count()||console_write_active_count());i++)nanosleep(&delay,NULL);
     fflush(stdout);fflush(stderr);for(int i=0;i<3;i++){assert(dup2(saved[i],i)>=0);close(saved[i]);}
     if(vm.error)fprintf(stderr,"typed console/process: %s\n",vm.error);
-    assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));
+    assert(result&&!vm.error&&result->kind==V_RECORD&&value_schema(result));
     Value *expected=value_size(7);assert(expected);
     if(value_equal(result->as.named.values[0],expected)!=VALUE_EQUAL){size_t actual=0;value_index(result->as.named.values[0],&actual);fprintf(stderr,"console/process source returned Box[%zu], expected7\n",actual);}
     assert(value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);release(expected);
@@ -2937,16 +2911,12 @@ static void filesystem_source(Program *program, bool staging)
     if(!staging) {FILE *file=fopen(seed,"wb");assert(file&&fwrite("hello",1,5,file)==5&&!fclose(file)); assert(!symlink("seed.txt",link));}
     Value *path=value_data(V_PATH,(const uint8_t *)directory,strlen(directory));assert(path);
     VM vm={.program=program};const char *error=NULL;Function *entry=program_function(program,"entry");
-    if(!entry&&program->typed_version!=10)for(size_t i=0;i<program->count;i++) {
-        const char *name=program->functions[i].name;size_t length=strlen(name);
-        if(length>=6&&!strcmp(name+length-6,"_entry")){assert(!entry);entry=&program->functions[i];}
-    }
     assert(entry);
     if(!entry->is_async) {
         Value *result=execute(&vm,entry,&path),*expected=value_size(7);release(path);assert(expected);
         if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
         if(result&&result->kind==V_RECORD){size_t code=0;if(value_index(result->as.named.values[0],&code)&&code!=7)fprintf(stderr,"filesystem source result: %zu\n",code);}
-        assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL&&!vm.error);
+        assert(result&&result->kind==V_RECORD&&value_schema(result)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL&&!vm.error);
         release(expected);release(result);if(!staging)assert(!unlink(link)&&!unlink(seed));assert(!rmdir(directory));
         puts("typed filesystem source: ordinary checked native results passed");return;
     }
@@ -2961,7 +2931,7 @@ static void filesystem_source(Program *program, bool staging)
     if(vm.error)fprintf(stderr,"typed filesystem: %s\n",vm.error);
     assert(state==VM_COMPLETED&&!vm.error);
     Value *result=vm_execution_result(execution),*expected=value_size(7);assert(expected);
-    assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
+    assert(result&&result->kind==V_RECORD&&value_schema(result)&&value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
     release(expected);assert(vm_execution_destroy(execution));
     for(size_t i=0;i<5000&&(root_read_active_count()||filesystem_stage_pending_cleanup());i++)nanosleep(&delay,NULL);
     assert(!root_read_active_count()&&!filesystem_stage_pending_cleanup());if(!staging)assert(!unlink(link)&&!unlink(seed));assert(!rmdir(directory));
@@ -3122,24 +3092,10 @@ int main(int argc, char **argv)
     Program program = {0}; const char *error = NULL;
     assert(decode(bytes, (size_t)size, &program, &error));
     assert(verify(&program, &error));
-#ifndef __wasi__
-    if (argc == 3 && (!strcmp(argv[2], "legacy-filesystem-sync") || !strcmp(argv[2], "legacy-filesystem-async") || !strcmp(argv[2], "legacy-filesystem-staging-sync") || !strcmp(argv[2], "legacy-filesystem-staging-async"))) {
-        assert(program.typed_version != 10 && !program.verified_typed);
-        filesystem_source(&program,strstr(argv[2],"staging")!=NULL); free_program(&program); free(bytes); return 0;
+    assert(program.typed_version == 10 && program.verified_typed);
+    if (argc == 3 && !strcmp(argv[2], "typed-compiler-helpers")) {
+        compiler_helpers_source(&program); free_program(&program); free(bytes); return 0;
     }
-#endif
-#ifndef __wasi__
-    if(argc==3&&(!strcmp(argv[2],"legacy-console-process-sync")||!strcmp(argv[2],"legacy-console-process-async"))){
-        assert(program.typed_version!=10&&!program.verified_typed);console_process_source(&program,argv[0]);free_program(&program);free(bytes);return 0;
-    }
-#endif
-    if(argc==3&&!strcmp(argv[2],"legacy-void")){assert(program.typed_version!=10&&!program.verified_typed);void_source(&program);free_program(&program);free(bytes);return 0;}
-    if(argc==3&&(!strcmp(argv[2],"legacy-invocation-sync")||!strcmp(argv[2],"legacy-invocation-async"))){assert(program.typed_version!=10&&!program.verified_typed);invocation_source(&program);free_program(&program);free(bytes);return 0;}
-    if(argc==3&&(!strcmp(argv[2],"legacy-cpu-resources-sync")||!strcmp(argv[2],"legacy-cpu-resources-async"))){
-        assert(program.typed_version!=10&&!program.verified_typed);cpu_resources_source(&program);free_program(&program);free(bytes);return 0;
-    }
-    if (argc == 3 && (!strcmp(argv[2], "legacy-compiler-helpers") || !strcmp(argv[2], "typed-compiler-helpers"))) { assert((program.typed_version == 10) == !strcmp(argv[2], "typed-compiler-helpers")); compiler_helpers_source(&program); free_program(&program); free(bytes); return 0; }
-    assert(program.verified_typed);
     if (argc == 3) {
         if (!strcmp(argv[2], "answer") || !strcmp(argv[2], "operators") || !strcmp(argv[2], "loop-bytes") || !strcmp(argv[2], "interpolation") || !strcmp(argv[2], "core-time") || !strcmp(argv[2], "core-path")) {
             if (!strcmp(argv[2], "core-path")) {

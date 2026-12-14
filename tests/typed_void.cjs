@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),harness=path.resolve(process.argv[3]);
@@ -11,13 +11,13 @@ function compile(source,{mode}={}){
  assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
- const legacy=path.join(root,'ordinary.bc');
- legacyBaseline(input, legacy, env);
+ const direct=path.join(root,'ordinary.bc');
+ compileDirect(input, direct, env, {probeHex: hex});
  const artifact=path.join(root,'saved.bc'),wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);
  let code=13;for(let section=0;section<3;section++)code+=4+wire.readUInt32BE(code);
  const budgetName=Buffer.from('statement_budget');const header=Buffer.concat([Buffer.from([0,budgetName.length]),budgetName,Buffer.from([1,0])]);
- const budgetAt=wire.indexOf(header,code);assert.ok(budgetAt>=code);assert.equal(wire.readUInt32BE(budgetAt+header.length),4,'ordinary bindings must not add Void completion instructions');assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
- run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[legacy,mode.replace('typed-','legacy-')]);run(harness,[artifact,mode]);
+ const budgetAt=wire.indexOf(header,code);assert.ok(budgetAt>=code);assert.equal(wire.readUInt32BE(budgetAt+header.length),4,'ordinary bindings must not add Void completion instructions');fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
+ run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[direct,mode]);run(harness,[artifact,mode]);
 }
 try {
  for(const async of [false,true]){
@@ -89,5 +89,5 @@ main():Void {retain=@entry;explicit();}
   const dir=path.join(root,'negative-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source+'\npure main():Bool {true}');
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};assert.match(run('./panack-vm',['run',writer,'--project',input],env,status),diagnostic);
  }
- console.log('typed Void: checked completion, generic/direct/indirect/async calls, control flow and v9/v10 parity passed');
+ console.log('typed Void: checked completion, generic/direct/indirect/async calls, control flow and byte parity passed');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

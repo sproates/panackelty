@@ -412,30 +412,36 @@ The regression is part of the existing native closure contracts. Nullable
 metadata cleanup retains the ownership, snapshot and fault coverage above;
 there is no program-version shortcut for releasing actual resources.
 
+The [direct compiler helper](compile_direct.cjs) clears the format override and
+checks the v10 header. Where the driver and the writer probe compile the same
+source, the tests compare the bytes before running the saved programs. Both
+paths share the typed writer. Fixed outputs, independent metadata vectors and
+native assertions check the results. Rejected compilations must leave no file.
+
 The compact Value header is covered by rerunning native module contracts, all
 6,828 native allocation-failure cases and snapshot normal/fault tests, normally
-and under ASan/UBSan. Source-free large-array and retained nominal-tree v9/v10
+and under ASan/UBSan. Source-free large-array and retained nominal-tree v10
 cases also pass in both configurations; public CLI collections and stdlib
 outputs match their fixtures. This reuses substantive ownership, quota and
 rollback coverage without adding a test that merely asserts field order.
 
 `typed_boolean_chains.cjs` checks 80-operand AND/OR chains through source-free
-v9/v10 execution, exact side-effect order, skipped operands and early returns,
+v10 execution, exact side-effect order, skipped operands and early returns,
 including loop exits with pending outer operands. Mixed and right-nested depth
 limits remain negative cases. Short-chain artifacts were compared byte-for-byte
 with the preceding writer during this change.
 
 `typed_compiler_digest.cjs` checks the real compilation-cache and package checksum
 callers against independently calculated SHA-256 values for empty, split and
-multi-chunk input. Saved v9/v10 programs exercise consumed aliases, explicit close,
+multi-chunk input. Saved v10 programs exercise consumed aliases, explicit close,
 unchanged diagnostic text and sticky errors after source removal.
 `typed_cache_intrinsics.cjs` exercises the generated decoder for all 37 intrinsic
 tags, fixed wire values, invalid tags, truncated words and preserved reader state
-through source-free v9/v10 execution. The compiler cache integration harness also
+through source-free v10 execution. The compiler cache integration harness also
 checks reuse, corruption fallback and input changes with the rebuilt candidate.
 
 `typed_retention.cjs` retains 262,143 distinct variants in a shallow tree, traverses
-them and repeats the operation through source-free v9/v10 execution, including
+them and repeats the operation through source-free v10 execution, including
 ASan/UBSan runs. Native schema tests cover owner-local nominal and all 13 core-type sharing, exact-budget
 cache hits, independent generic handles, invalid and foreign warm-cache requests,
 closed budgets, escaped values and iterative child release. Fault preflights check
@@ -453,7 +459,7 @@ The [scalar array checks](../docs/roadmap/records/scalar-array-validation.md) in
 `structural_value_contracts` exercise a mismatch on the last allowed
 element and work exhaustion immediately before and after that position.
 
-`typed_large_arrays.cjs` covers source-free v9/v10 execution with 70,000 distinct
+`typed_large_arrays.cjs` covers source-free v10 execution with 70,000 distinct
 records, repeated checked calls, shared append prefixes, concatenation, large
 aliased arrays and enum variants. Native tests check constructor-proven uniform
 nominal summaries without accepting late mismatches, foreign owners, raw records
@@ -464,7 +470,7 @@ copying must preserve the summary as well as the data and nominal stamps.
 Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
 independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
 lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free
-v9/v10 parent and child combinations, argument and environment forwarding,
+driver and probe parent and child combinations, argument and environment forwarding,
 discarded child results, child errors and process exit. Resumable rejection stays
 explicit, including when an embedder supplies a host adapter.
 Native allocation-failure sweeps cover child decoding, verification, execution,
@@ -474,11 +480,11 @@ entry points are exercised, including recovery of the parent VM after a trap.
 Typed compiler-helper coverage combines `typed_compiler_helpers.cjs`, independent
 metadata vectors in `typed_compiler_helpers_contracts.cjs` and native execution
 fixtures. It covers five pure lexical-path helpers and eight ordinary file, path,
-output and exit services, saved source-free v9/v10 behaviour, file and encoding
+output and exit services, saved source-free v10 behaviour, file and encoding
 errors, generic output and effect restrictions. Native checks cover host-adapter
 admission, exact result contracts, suspended print acknowledgement and cancellation,
-and terminal exit without a returned value. Nominal rendering retains each
-profile's existing display convention; parity does not mean identical type names.
+and terminal exit without a returned value. The output fixture checks the canonical
+record name and field value exactly.
 Allocation-failure sweeps cover pending output, terminal exit and synchronous
 read/write calls, checking file contents and cleanup at each allocation site.
 
@@ -493,7 +499,7 @@ An exact statement instruction-count check and the existing HTTP work limit
 cover unnecessary completion instructions on ordinary statement paths.
 
 The typed invocation vectors also check async exit and pure UTF-8 decoding,
-including incorrect operand, effect and result metadata. Saved v9 and v10
+including incorrect operand, effect and result metadata. Saved v10
 programmes exercise exit boundaries, malformed UTF-8 and decimal output in
 `typed_nested_invocation.cjs`. The HTTP fixture verifies that exit stops an
 active listener owner with the requested status. The map and native-result
@@ -503,7 +509,7 @@ Typed invocation-service coverage combines `typed_invocation_services.cjs`,
 independent bytecode vectors in `typed_invocation_services_contracts.cjs` and
 native invocation fixtures. It checks eleven time, environment, argument and
 async-output operations, canonical ClockError/Option/Result identities, saved
-v9/v10 behaviour, missing versus empty environment values, invocation grants,
+v10 behaviour, missing versus empty environment values, invocation grants,
 delayed timer publication and cancellation. Allocation and metadata-budget
 failures exercise the retained completion contract.
 
@@ -519,7 +525,7 @@ Typed CPU-resource coverage combines `typed_cpu_resources.cjs` source parity,
 independent `typed_cpu_resources_contracts.cjs` metadata vectors and native
 ownership/failure tests. Contracts cover all fourteen resource operations,
 opaque family separation, canonical GzipChunk fields and effect restrictions.
-Source cases compare ordinary/async v9 and v10 execution, public error conversion
+Source cases compare synchronous and asynchronous v10 execution, public error conversion
 and one-shot SHA-256. Native tests cover stale and foreign aliases, failed
 publication, lost acknowledgements and allocation cleanup.
 
@@ -528,7 +534,7 @@ execution, independent `typed_console_process_contracts.cjs` metadata vectors
 and the native `console-process-contracts` harness. The wire suite checks all
 eight signatures and every operand, exact Option/HostError/legacy ProcessOutput
 identities and field shapes, effects and invalid result contracts. Source cases
-use controlled local input and a fixture child process, compare v9 with typed
+use controlled local input and a fixture child process, compare driver and probe
 execution, and exercise public error and termination conversion. Native cases
 cover input acceptance, checked result ownership, capability separation,
 cancellation and backend quiescence. Allocation-failure sweeps exercise result
@@ -538,19 +544,19 @@ Typed filesystem coverage combines `typed_filesystem.cjs` saved-source execution
 independent `typed_filesystem_contracts.cjs` metadata vectors and the native
 `filesystem-contracts` harness. The wire suite checks all 30 stateless native
 signatures, ordinary/async effects, exact canonical record and enum identities,
-field names and types, malformed operands and v9 rejection. Source fixtures compare ordinary-v9 and typed execution in isolated temporary
+field names and types, malformed operands and v9 rejection. Source fixtures compare driver and probe execution in isolated temporary
 directories and retain public filesystem error conversion.
 Native checks cover fresh result reconstruction, retained completion contracts,
 capability restrictions, cancellation and temporary-result ownership. Allocation
 failure coverage includes checked completion construction.
 
 `typed_destructuring.cjs` compares existing record parameter destructuring with
-ordinary-v9 execution and ordinary/explained identity checking. Cases include
+direct compiler execution and ordinary/explained identity checking. Cases include
 renamed and empty patterns, generic fields captured by closures, collection
 callbacks, imports, single argument evaluation and async State calls. Invalid
 fields, non-record patterns and duplicate bindings retain existing rejection.
 
-Typed decimal guards add `typed_decimal_guards.cjs` ordinary-v9 parity checks for
+Typed decimal guards add `typed_decimal_guards.cjs` direct compiler parity checks for
 exact arithmetic, scale and signed zero, canonical validation errors, generic
 callbacks and State. Existing mixed-number, division/remainder validation and
 source proof restrictions remain explicit negative cases. Independent
@@ -614,8 +620,7 @@ literal storage beyond the name budget and malformed metadata. Native checks
 cover shared work limits, exact owner quotas, failed State commits, snapshot
 rejection and metadata retained beyond the Program. Allocation-failure sweeps
 exercise owner construction, callbacks, State and snapshots. Standalone Rat
-guard bases remain unsupported by the source language; default v9 semantics
-are unchanged.
+guard bases remain unsupported by the source language.
 
 Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
 asynchronous library APIs, generic captured aliases, immutable read widening and
@@ -640,8 +645,7 @@ lexical owners, loop snapshots and worker suspension. Independent
 `typed_closure_contracts.cjs` vectors exercise opcode 32 metadata, generic scope,
 capture types, effects, truncation and v9 rejection. The native `closure-contracts`
 mode and default allocation-failure suite cover retained environments, native
-entry, conversion, limits, accounting and escaped lifetimes. This is development
-coverage; default emission remains v9 and final programme acceptance is pending.
+entry, conversion, limits, accounting and escaped lifetimes.
 
 The in-progress native schema module is exercised by `test_modules schemas` and
 `test_faults schemas`, also included in the corresponding default native runs.

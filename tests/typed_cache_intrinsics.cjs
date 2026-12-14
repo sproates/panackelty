@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,7 +31,7 @@ const variants = [
 try {
   const input = path.join(root, 'main.panack');
   const typed = path.join(root, 'typed.bc');
-  const legacy = path.join(root, 'legacy.bc');
+  const direct = path.join(root, 'direct.bc');
   fs.writeFileSync(input, codec + `
 import stdlib/host as test_host
 main(): Void {
@@ -92,15 +92,15 @@ main(): Void {
   const hex = run(['run', writer, '--project', input]).trim();
   assert.match(hex, /^(?:[0-9a-f]{2})+$/);
   fs.writeFileSync(typed, Buffer.from(hex, 'hex'));
-  legacyBaseline(input, legacy, env);
+  compileDirect(input, direct, env, {probeHex: hex});
   assert.equal(fs.readFileSync(typed).readUInt16BE(9), 10);
-  assert.equal(fs.readFileSync(legacy).readUInt16BE(9), 9);
+
   fs.unlinkSync(input);
-  for (const artifact of [legacy, typed]) {
+  for (const artifact of [direct, typed]) {
     run(['check', artifact]);
     assert.equal(run(['run', artifact]), 'intrinsic cache tags passed\n');
   }
-  console.log('typed cache intrinsics: all tags, wire compatibility, invalid/truncated input and retained reader state passed in source-free v9/v10 execution');
+  console.log('typed cache intrinsics: all tags, wire compatibility, invalid/truncated input and retained reader state passed in source-free driver and probe execution');
 } finally {
   fs.rmSync(root, {recursive: true, force: true});
 }

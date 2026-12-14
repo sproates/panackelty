@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -20,7 +20,7 @@ function compile(source, mode = 'answer', modules = {}, parity = false) {
     const baseline=path.join(dir,'ordinary.bc'), ordinary=path.join(dir,'ordinary-main.panack');
     fs.writeFileSync(ordinary,source.replace('main():Answer','check_equality():Answer')+
       '\nmain():Void {print(if check_equality().value==1 {"arithmetic equality parity passed"} else {"arithmetic equality parity failed"})}');
-    legacyBaseline(ordinary, baseline, env);
+    compileDirect(ordinary, baseline, env);
     assert.equal(run('./panack-vm',['run',baseline]),'arithmetic equality parity passed\n');
   }
   const hex = run('./panack-vm', ['run', writer, '--project', path.join(dir, 'main.panack')], env).trim();
@@ -191,13 +191,22 @@ main():Answer {
     }
   }
   {
-    const input=path.join(root,'proof.panack'), baseline=path.join(root,'proof-v9.bc'), typed=path.join(root,'proof-v10.bc');
+    const input=path.join(root,'proof.panack'), baseline=path.join(root,'proof-direct.bc'), typed=path.join(root,'proof-v10.bc');
     const source='type Direct = Int where value=>value==7; main():Void {actual=-(-7); if actual>=7 && actual<=7 {'+
       'value:Direct=actual; print(if value==7 {"guard equality true"} else {"guard equality false"})}}';
-    fs.writeFileSync(input,source);
     const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:root};
-    legacyBaseline(input, baseline, env);
-    assert.equal(run('./panack-vm',['run',baseline]),'guard equality false\n');
+    // Distinguish ordinary mixed-number equality from admission to the guarded type.
+    const equality=path.join(root,'equality.bc');
+    fs.writeFileSync(input,'main():Void {actual=-(-7); print(actual==7)}');
+    compileDirect(input, equality, env);
+    assert.equal(run('./panack-vm',['run',equality]),'false\n');
+    fs.writeFileSync(input,source);
+    compileDirect(input, baseline, env);
+    const direct=spawnSync('./panack-vm',['run',baseline],{encoding:'utf8',timeout:90000});
+    assert.ifError(direct.error);
+    assert.equal(direct.status,1);
+    assert.match(direct.stderr,/VM trap: invalid typed conversion/);
+    assert.equal(direct.stdout,'');
     fs.writeFileSync(input,'type Direct = Int where value=>value==7; main():Bool {actual=-(-7); '+
       'if actual>=7 && actual<=7 {value:Direct=actual; value==7} else {false}}');
     const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();

@@ -53,25 +53,24 @@ bytecode_native_case(name: Str, file: Str, expected: Str, target: Path): TestRes
     }
   }
 }
-// The direct reader retains the reviewed v9 listings until reader retirement.
-bytecode_native_disasm(name: Str, file: Str, expected: Str, target: Path): TestResult {
+reject_legacy_listing(name: Str, file: Str, target: Path): TestResult {
   data = bytecode_native_hex(filesystem_support.read_text(file))
   match std_filesystem.write(target, data) {
     Error(problem) => std_testing.expect(name, false, "fixture write failed"),
     Ok(done) => {
-      outcome = std_process.run(bytecode_native_path("./panack-vm"), ["run", "bootstrap/compiler-v10.bc", "disasm", bytecode_native_text(target)],
+      outcome = std_process.run(bytecode_native_path("./bin/panack"), ["disasm", bytecode_native_text(target)],
         byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576)
       mut valid = false
       match outcome {
         Error(problem) => {},
         Ok(command) => {
-          valid = command.exit_code == 0 && command.signal == 0 && command.stderr == byte_buffer.empty() &&
-            command.stdout.decode_utf8() == expected
+          valid = command.exit_code == 1 && command.signal == 0 && command.stdout == byte_buffer.empty() &&
+            command.stderr.decode_utf8() == "error: native disassembly requires typed v10 bytecode\n"
         }
       }
       match std_filesystem.remove_file(target) {
         Error(problem) => std_testing.expect(name, false, "fixture cleanup failed"),
-        Ok(removed) => std_testing.expect(name, valid, "native disassembly differs from reviewed listing")
+        Ok(removed) => std_testing.expect(name, valid, "expected a typed-only disassembly diagnostic")
       }
     }
   }
@@ -83,16 +82,17 @@ bytecode_native_legacy_tcp(target: Path, fixture: Str): TestResult {
     Ok(done) => {
       mut valid = true
       for operation in ["check", "run", "disasm"] {
-        direct = operation == "disasm"
-        executable = if direct { "./panack-vm" } else { "./bin/panack" }
-        args = [operation, bytecode_native_text(target)]
-        match std_process.run(bytecode_native_path(executable),
-          if direct { ["run", "bootstrap/compiler-v10.bc"].concat(args) } else { args },
+        match std_process.run(bytecode_native_path("./bin/panack"), [operation, bytecode_native_text(target)],
           byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576) {
           Error(problem) => { valid = false },
           Ok(command) => {
-            valid = valid && command.exit_code == 0 && command.signal == 0 && command.stderr == byte_buffer.empty()
-            if operation == "run" { valid = valid && command.stdout.decode_utf8() == "7\n" }
+            if operation == "disasm" {
+              valid = valid && command.exit_code == 1 && command.signal == 0 && command.stdout == byte_buffer.empty() &&
+                command.stderr.decode_utf8() == "error: native disassembly requires typed v10 bytecode\n"
+            } else {
+              valid = valid && command.exit_code == 0 && command.signal == 0 && command.stderr == byte_buffer.empty()
+              valid = valid && command.stdout.decode_utf8() == if operation == "run" { "7\n" } else { "ok\n" }
+            }
           }
         }
       }
@@ -183,13 +183,12 @@ main(): Void {
       results = results.append(bytecode_native_case("limit-integer-digits", "tests/fixtures/bytecode/contract_cases/limit-integer-digits.hex", "integer exceeds digit limit", target))
       results = results.append(bytecode_native_case("limit-name-bytes", "tests/fixtures/bytecode/contract_cases/limit-name-bytes.hex", "name exceeds limit", target))
       results = results.append(bytecode_native_case("limit-text-bytes", "tests/fixtures/bytecode/contract_cases/limit-text-bytes.hex", "text exceeds limit", target))
-      results = results.append(bytecode_native_disasm("all_scalar_constants_round_trip_canonically", "tests/fixtures/bytecode/valid_contracts/all_scalar_constants_round_trip_canonically.hex", filesystem_support.read_text("tests/fixtures/bytecode/valid_contracts/all_scalar_constants_round_trip_canonically.disasm"), target))
-      results = results.append(bytecode_native_disasm("every_instruction_operand_round_trips", "tests/fixtures/bytecode/valid_contracts/every_instruction_operand_round_trips.hex", filesystem_support.read_text("tests/fixtures/bytecode/valid_contracts/every_instruction_operand_round_trips.disasm"), target))
-      results = results.append(bytecode_native_disasm("load_and_reserialize_is_byte_identical", "tests/fixtures/bytecode/valid_contracts/load_and_reserialize_is_byte_identical.hex", filesystem_support.read_text("tests/fixtures/bytecode/valid_contracts/load_and_reserialize_is_byte_identical.disasm"), target))
-      results = results.append(bytecode_native_disasm("serialization_uses_canonical_function_order", "tests/fixtures/bytecode/valid_contracts/serialization_uses_canonical_function_order.hex", filesystem_support.read_text("tests/fixtures/bytecode/valid_contracts/serialization_uses_canonical_function_order.disasm"), target))
-      results = results.append(bytecode_native_disasm("signed zero decimal",
-        "tests/fixtures/bytecode/valid_contracts/scalar_negative_zero.hex",
-        filesystem_support.read_text("tests/fixtures/bytecode/valid_contracts/scalar_negative_zero.disasm"), target))
+      results = results.append(reject_legacy_listing("all_scalar_constants_round_trip_canonically", "tests/fixtures/bytecode/valid_contracts/all_scalar_constants_round_trip_canonically.hex", target))
+      results = results.append(reject_legacy_listing("every_instruction_operand_round_trips", "tests/fixtures/bytecode/valid_contracts/every_instruction_operand_round_trips.hex", target))
+      results = results.append(reject_legacy_listing("load_and_reserialize_is_byte_identical", "tests/fixtures/bytecode/valid_contracts/load_and_reserialize_is_byte_identical.hex", target))
+      results = results.append(reject_legacy_listing("serialization_uses_canonical_function_order", "tests/fixtures/bytecode/valid_contracts/serialization_uses_canonical_function_order.hex", target))
+      results = results.append(reject_legacy_listing("signed zero decimal",
+        "tests/fixtures/bytecode/valid_contracts/scalar_negative_zero.hex", target))
       minimal = bytecode_native_hex(filesystem_support.read_text("tests/fixtures/bytecode/minimal-v9.hex"))
       match std_filesystem.write(target, minimal) {
         Error(problem) => { results = results.append(std_testing.expect("native minimal fixture", false, "write failed")) },

@@ -2,7 +2,7 @@ import project/src/compiler/loader::{LoadedProjectSources, load_project_sources,
 import project/src/compiler/body_cache_codec::{encode_module_code, decode_module_code}
 import project/src/compiler/emitter::{compile_program}
 import project/src/bytecode/codec::{EncodedFunction, serialize_bytecode, serialize_encoded_functions}
-import project/src/bytecode/decoder::{valid_encoded_function}
+import project/tests/runner/legacy_bytecode_decoder::{valid_encoded_function}
 import stdlib/bytes as byte_buffer
 import stdlib/testing as testing
 pub import stdlib/testing::{TestResult}

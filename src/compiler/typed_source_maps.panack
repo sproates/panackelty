@@ -2,8 +2,7 @@ import stdlib/bytes as byte_buffer
 import project/src/project_model/utf8::{valid_utf8}
 import stdlib/environment as environment
 import stdlib/path as path
-import stdlib/process/legacy as process
-import stdlib/time as time
+import project/src/bytecode/decoder::{inspect_artifact}
 pub import project/src/bytecode/typed_body_codec::{TypedMappedArtifact}
 pub import project/src/compiler/source_maps::{SourceMapView, FunctionListing}
 
@@ -86,8 +85,7 @@ pub inspect_typed_source_map(artifact: TypedMappedArtifact): Result[SourceMapVie
   }
   executable <- path.from_text(executable_text) or problem { return Error("invalid native VM path") }
   if !executable.is_absolute() { return Error("typed source maps require an absolute native VM path") }
-  output <- process.run_isolated(executable, ["disasm", "-"], artifact.bytes, path.current(),
-    ["LC_ALL=C"], time.seconds(30), 16777216) or problem {
+  output <- inspect_artifact(executable, "disasm", artifact.bytes) or problem {
     return Error("typed source-map inspection failed: " + problem.code)
   }
   if output.exit_code != 0 || output.signal != 0 { return Error("native verification of typed source-map artifact failed") }

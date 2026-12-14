@@ -330,8 +330,8 @@ validation passed; CS2 integration acceptance remains pending.
 ## Version 10: checked record profile
 
 The development compiler and bootstrap seed use v10 exclusively for output.
-The Panackelty decoder still reads v9. The native VM reads both
-formats and provides the v10 disassembler.
+The native VM checks and runs both v9 and v10. It provides the v10
+disassembler. Only the tests retain an independent v9 decoder.
 
 The magic remains `PANACKBC` followed by NUL. After the big-endian u16 version (10)
 and u16 function count, three sections appear, each prefixed by its big-endian u32

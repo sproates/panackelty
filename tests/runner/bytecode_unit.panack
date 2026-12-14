@@ -3,7 +3,7 @@ import project/src/compiler/checker::{builtin_arity}
 import project/src/bytecode/codec::{serialize_bytecode}
 import stdlib/testing as std_testing
 import project/src/compiler/filesystem_support as filesystem_support
-import project/src/bytecode/decoder::{valid_utf8, validate_bytecode, round_trip_bytecode, disassemble_bytecode}
+import project/tests/runner/legacy_bytecode_decoder::{valid_utf8, validate_bytecode, round_trip_bytecode, disassemble_bytecode}
 import project/src/bytecode/codec::{compile_source_bytecode}
 import stdlib/testing::{TestResult}
 import stdlib/bytes as byte_buffer

@@ -35,6 +35,20 @@ the retry budget is **not** a 60-second total wall-clock deadline. Permanent
 responses and checksum failures still fail. Nothing retries the entire installer
 or activates an unverified download.
 
+There is a second transport detail: the original curl error was **56**, rather
+than the usual HTTP-error code 22. A local HTTP/2 TLS fixture reproduced that
+exact response on macOS curl 8.7.1. Adding `--retry 3` to `--fail` still made only
+one request and failed with 56. `--fail-with-body` kept the response in curl's
+HTTP-error classification and successfully retried: two requests, exit zero,
+and only the successful payload in the staged output. The installer therefore
+uses `--fail-with-body` as well as bounded retries. Error bodies remain in
+temporary staging and cannot bypass checksum verification or activation checks.
+This reproduces a transport mechanism matching the old log; the original
+server-side reason for its HTTP 500 is not available.
+
+The [curl manual](https://curl.se/docs/manpage.html#--retry) describes the
+transient-status policy and the separate per-transfer and retry timers.
+
 The dominant launch failure comes from the child's setup/error pipe. The old
 message retained errno but discarded which syscall failed: process-group setup,
 working-directory change, stream redirection or execution. `EPERM` alone cannot
@@ -82,6 +96,12 @@ executables, trace privacy, unusable trace destinations and preserved public
 errors. Existing installer tests check the bounded retry arguments and retain
 network, integrity, activation and rollback rejection coverage. Workflow syntax,
 action pins and nightly source-pinning contracts are checked separately.
+
+`tests/installer_retry.test.cjs` runs the actual installer download function
+against a local TLS peer using real curl. It verifies a 500 followed by success,
+one request for a permanent 404, four requests before exhausting repeated 500s,
+and replacement of an error body by the successful payload. It runs locally,
+in the manual hosted diagnostic job and before published-installer acceptance.
 
 Successful launches add no syscalls or logging: the existing child error pipe
 only carries a larger record on failure. Failure tracing is opt-in. Installer

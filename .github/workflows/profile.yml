@@ -186,6 +186,8 @@ jobs:
           sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build observed host launcher
         run: make native build/experiments/process-launch
+      - name: Verify transient installer downloads
+        run: node --test tests/installer_retry.test.cjs
       - name: Exercise launches without retry
         shell: bash
         run: |

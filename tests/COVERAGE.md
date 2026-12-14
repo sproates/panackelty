@@ -1,5 +1,11 @@
 # Specification coverage
 
+The [installer transport regression](installer_retry.test.cjs) exercises the
+actual download function against a local HTTP/2 TLS peer with real curl. It
+checks transient recovery, permanent-error rejection, bounded exhaustion and
+replacement of failed response bodies. The installer harness separately covers
+integrity checks and preservation of the installed toolchain after failures.
+
 The [seed refresh tests](seed_refresh.sh) reject a legacy stage even when
 the verifier accepts it. The [probe harness](unit/harness/probes.sh) checks
 that changing output format invalidates a cached compilation. The

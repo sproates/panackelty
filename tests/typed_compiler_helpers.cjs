@@ -1,3 +1,4 @@
+const legacyBaseline = require('./legacy_baseline.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),harness=path.resolve(process.argv[3]);
@@ -11,7 +12,7 @@ function compile(source,{mode}={}){
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
  const legacy=path.join(root,'ordinary.bc');
- run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy],env);
+ legacyBaseline(input, legacy, env);
  const artifact=path.join(root,'saved.bc'),wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
  run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[legacy,mode.replace('typed-','legacy-')]);run(harness,[artifact,mode]);
 }
@@ -64,7 +65,7 @@ entry(root:Str):Box[Nat] {
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
   const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();
   const typed=path.join(root,'exit-typed.bc'),legacy=path.join(root,'exit-legacy.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
-  run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy],env);
+  legacyBaseline(input, legacy, env);
   assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);fs.rmSync(dir,{recursive:true});
   run('./panack-vm',['check',typed]);assert.equal(run('./panack-vm',['run',legacy],env,7),'');assert.equal(run('./panack-vm',['run',typed],env,7),'');
  }
@@ -78,7 +79,7 @@ entry(root:Str):Box[Nat] {
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
   const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();
   const typed=path.join(root,'trap-typed.bc'),legacy=path.join(root,'trap-legacy.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
-  run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy],env);fs.rmSync(dir,{recursive:true});
+  legacyBaseline(input, legacy, env);fs.rmSync(dir,{recursive:true});
   for(const artifact of [legacy,typed]){const result=spawnSync('./panack-vm',['run',artifact],{encoding:'utf8',env,timeout:90000});assert.ifError(result.error);assert.equal(result.status,1);assert.match(result.stdout+result.stderr,diagnostic);}
  }
  for(const[source,diagnostic]of[

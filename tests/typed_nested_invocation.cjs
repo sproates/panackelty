@@ -1,3 +1,4 @@
+const legacyBaseline = require('./legacy_baseline.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]);
@@ -11,7 +12,7 @@ function compile(source){
  const report=run('./panack-vm',['run',writer,'--ordinary-check',input],env).stdout;assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);assert.match(report,/ordinary:[\s\S]*main: checked[\s\S]*explained:[\s\S]*main: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).stdout.trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
  const typed=path.join(root,'typed-'+sequence+'.bc'),legacy=path.join(root,'legacy-'+sequence+'.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
- run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy],env);
+ legacyBaseline(input, legacy, env);
  assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);
  fs.rmSync(dir,{recursive:true});return [legacy,typed];
 }

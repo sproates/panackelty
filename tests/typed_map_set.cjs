@@ -85,12 +85,19 @@ try {
   fs.writeFileSync(artifact,Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input]).trim(),'hex'));
   fs.unlinkSync(input);
   assert.equal(run('./panack-vm',['run',artifact]),'{1: 2}\n');
-  for (const bad of [
-    'pure map_get(a:Nat,b:Nat):Nat { a } pure main():Nat { map_get(1,2) }',
-    'pure map_has(a:Map[Nat,Nat],b:Nat):Bool { false } pure main():Bool { values:Map[Nat,Nat]=map(); map_has(values,1) }'
-  ]) {
-    fs.writeFileSync(input,bad);
-    assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed function name collides with native operation/);
-  }
+  // Local calls and references must stay distinct from native method dispatch.
+  fs.writeFileSync(input, `pure map_get(a:Nat,b:Nat):Nat { a }
+pure map_has(a:Map[Nat,Nat],b:Nat):Bool { false }
+main():Void {
+  empty:Map[Nat,Nat]=map()
+  values=empty.put(1,2)
+  get=@map_get
+  print(get(7,8))
+  print(map_has(values,1))
+  print(values.has(1))
+}`);
+  fs.writeFileSync(artifact,Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input]).trim(),'hex'));
+  fs.unlinkSync(input);
+  assert.equal(run('./panack-vm',['run',artifact]),'7\nfalse\ntrue\n');
   console.log('typed map/set: saved construction, widening, insertion, replacement and lookup passed');
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }

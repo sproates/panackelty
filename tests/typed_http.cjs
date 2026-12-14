@@ -116,6 +116,14 @@ try {
   disposed=await server.destroy()
   Box(if released==Ok(()) && disposed==Ok(()) && match bad {Ok(done)=>false,Error(problem)=>problem.message!=""} && match duplicate {Ok(done)=>false,Error(problem)=>problem.message!=""} {7} else {9})
  }`,null,"typed-http-setup");
+ compile("import stdlib/host/async as host\n"+prefix+`async handler(request:http.Request,response:http.ResponseWriter):Result[Unit,Str] {Ok(())}
+ async entry(port:Nat):Unit {
+  server=http.create_bound_server("127.0.0.1",port)
+  server.get("/exit",@handler)
+  listening=await server.listen()
+  await host.exit(if listening==Ok(()) {23} else {24})
+  await host.exit(42)
+ }`,null,"typed-http-exit");
  for(const source of [
   'pure bad(value:HttpServerState[Nat,Nat]):HttpServerState[Int,Nat] {value}',
   'record Holder[T] {state:HttpConnectionState[T,Nat]} pure bad(value:Holder[Nat]):Holder[Int] {value}',

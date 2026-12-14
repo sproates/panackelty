@@ -9,8 +9,8 @@ const u32 = n => {const b = Buffer.alloc(4); b.writeUInt32BE(n); return b;};
 const name = s => cat(u16(Buffer.byteLength(s)), Buffer.from(s));
 const names = ['host_sleep', 'host_sleep_async', 'instant_now', 'instant_now_async',
   'environment_get', 'environment_has', 'environment_lookup_async', 'command_args',
-  'host_arguments_async', 'host_stdout_async', 'host_stderr_async'];
-const asynchronous = new Set([1, 3, 6, 8, 9, 10]);
+  'host_arguments_async', 'host_stdout_async', 'host_stderr_async', 'host_exit_async', 'host_decode_utf8'];
+const asynchronous = new Set([1, 3, 6, 8, 9, 10, 11]);
 function artifact(o = {}) {
   const types = [], args = [], fields = [], records = [];
   function type(kind, target, children = [], binder = 0xffffffff) {
@@ -42,10 +42,11 @@ function artifact(o = {}) {
   const sleepResult = type(1, 0, [unit, o.wrongError ? clock : error]);
   const clockResult = type(1, 0, [instant, o.wrongError ? error : clock]);
   const signatures = [[[duration], sleepResult], [[duration], sleepResult], [[], clockResult], [[], clockResult],
-    [[str], str], [[str], bool], [[str], optional], [[], strings], [[], strings], [[str], sleepResult], [[str], sleepResult]];
+    [[str], str], [[str], bool], [[str], optional], [[], strings], [[], strings], [[str], sleepResult], [[str], sleepResult],
+    [[nat], unit], [[bytes], type(1, 0, [str, o.wrongError ? clock : error])]];
   const operation = o.operation ?? 0, [inputs, output] = signatures[operation];
   const effect = o.effect ?? (asynchronous.has(operation) ? 2 : 0), operands = [...inputs];
-  if (o.badArgument !== undefined) operands[o.badArgument] = o.unknownArgument ? 999 : nat;
+  if (o.badArgument !== undefined) operands[o.badArgument] = o.unknownArgument ? 999 : operation === 11 ? str : nat;
   if (o.extraArgument) operands.push(bool);
   const result = o.unknownResult ? 999 : o.wrongResult ? bytes : output;
   const schema = cat([records.length, types.length, args.length, fields.length, 6].map(u32),
@@ -80,7 +81,11 @@ function check(options, accepted) {
 try {
   for (let operation = 0; operation < names.length; operation++) {
     check({operation}, true);
-    for (const mutation of [{legacy: true}, {effect: 1}, {effect: asynchronous.has(operation) ? 0 : 2},
+    // Pure decoding is legal in ordinary, pure and async functions.
+    const pure = names[operation] === 'host_decode_utf8';
+    check({operation, effect: 1}, pure);
+    check({operation, effect: asynchronous.has(operation) ? 0 : 2}, pure);
+    for (const mutation of [{legacy: true},
       {unknownResult: true}, {wrongResult: true}, {extraArgument: true}, {arity: 65}, {opcode: 35}])
       check({operation, ...mutation}, false);
     if (![2, 3, 7, 8].includes(operation)) {
@@ -93,7 +98,7 @@ try {
       check({operation, [key]: declaration}, false);
   for (const field of ['operation', 'code', 'native_code'])
     for (const key of ['badField', 'badFieldType']) check({[key]: field}, false);
-  for (const operation of [0, 1, 2, 3, 9, 10])
+  for (const operation of [0, 1, 2, 3, 9, 10, 12])
     for (const key of ['badOk', 'swapResult', 'wrongError']) check({operation, [key]: true}, false);
   for (const operation of [2, 3]) check({operation, badClock: true}, false);
   for (const operation of [6, 7, 8]) check({operation, wrongElement: true}, false);
@@ -101,5 +106,5 @@ try {
   check({name: 'run_bytecode_args'}, false); check({name: 'process_exit'}, false);
   check({operation: 6, name: 'environment_get_async'}, false);
   check({operation: 8, name: 'command_args_async'}, false);
-  console.log('typed invocation services: eleven signatures, effects, operands and canonical clock/environment contracts passed');
+  console.log('typed invocation services: thirteen signatures, effects, operands and canonical clock/environment contracts passed');
 } finally { fs.rmSync(directory, {recursive: true, force: true}); }

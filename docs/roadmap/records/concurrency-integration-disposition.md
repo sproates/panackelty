@@ -1,8 +1,7 @@
 # Concurrency integration and performance disposition
 
-The owner approved [PR #808](https://github.com/sproates/panackelty/pull/808)
-for development integration into `next` once the exact PR head passes
-hosted checks. This is an intermediate delivery for
+[PR #808](https://github.com/sproates/panackelty/pull/808) merged into
+`next` after the hosted checks passed. This is an intermediate delivery for
 [GI#789](https://github.com/sproates/panackelty/issues/789).
 
 The [compiler investigation](compiler-performance-recommendation.md) is complete.
@@ -93,8 +92,8 @@ retained 1,231 hits on both insertion and removal. The prototype
 cost 0.53–0.57 s on a shared parser edit. The
 [performance recommendation](compiler-performance-recommendation.md)
 is to stop the trials and keep the cache separate from PR #808.
-The owner approved development integration subject to green hosted
-checks. Final performance acceptance remains open.
+[Development integration](concurrency-integration-acceptance.md)
+passed hosted checks and merged into `next`. Final performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.
@@ -306,12 +305,9 @@ unchanged release/workflow configuration. The implementation has incremental
 component reviews and validation; this is not a new independent review of every
 line in the accumulated branch.
 
-1. Run the existing `next`-target hosted checks for the exact integration head.
-   Their bounded Linux smoke and shared gates are not the full release matrix.
-   Address failures and revalidate changed behaviour before proceeding.
-2. Once the required checks pass,
-   merge through the PR, verify the resulting branch and record the decision.
-   Leave GI#789 open: the wider HTML/crawler programme and final performance
-   acceptance are not completed by this integration.
+The [integration record](concurrency-integration-acceptance.md) covers
+the checked head, merge tree, hosted results and post-merge tests. GI#789
+remains open for the wider HTML and crawler programme. The development
+checks cover a narrower set of platforms than the release matrix.
 
 No stable-tool installation, release publication or website change is included.

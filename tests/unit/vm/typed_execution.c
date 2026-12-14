@@ -2246,7 +2246,8 @@ static void tcp_source_entry(Program *program, bool worker_error)
 #endif
 
 #ifndef __wasi__
-static void http_source_entry(Program *program, bool setup_only)
+enum HttpSourceCase { HTTP_SETUP, HTTP_REQUEST, HTTP_EXIT };
+static void http_source_entry(Program *program, enum HttpSourceCase scenario)
 {
     struct VMHttpRuntime runtime={0}; VM vm={.program=program,.http_runtime=&runtime}; const char *error=NULL;
     Value *port=value_size(typed_tcp_port()); assert(port);
@@ -2266,8 +2267,16 @@ static void http_source_entry(Program *program, bool setup_only)
         if(vm.error || runtime.error) fprintf(stderr,"typed HTTP source: %s / %s\n",vm.error?vm.error:"ok",runtime.error?runtime.error:"ok");
         assert(!runtime.error && !vm.error && ++turns<40000);
     } while(state==VM_YIELDED || state==VM_WAITING);
+    if (scenario == HTTP_EXIT) {
+        assert(observed[0] && state == VM_EXITED && vm_execution_exit_status(execution) == 23);
+        assert(!vm_execution_result(execution) && vm_execution_advance(execution, 1) == VM_EXITED);
+        http_runtime_destroy(&runtime);
+        assert(vm_execution_destroy(execution));
+        release(port);
+        return;
+    }
     assert(state==VM_COMPLETED && !http_runtime_active(&runtime));
-    if(setup_only) assert(!observed[0]&&!observed[1]&&!observed[2]);
+    if(scenario == HTTP_SETUP) assert(!observed[0]&&!observed[1]&&!observed[2]);
     else assert(observed[0]&&observed[1]&&observed[2]);
     Value *result=vm_execution_result(execution),*expected=value_size(7); assert(expected);
     assert(result && result->kind==V_RECORD && value_schema(result) && value_equal(result->as.named.values[0],expected)==VALUE_EQUAL);
@@ -3232,7 +3241,8 @@ int main(int argc, char **argv)
 #ifndef __wasi__
         else if (!strcmp(argv[2], "typed-tcp-worker-error")) { tcp_source_entry(&program, true); }
         else if (!strcmp(argv[2], "typed-tcp-ready-error")) { tcp_error_entry(&program, true); }
-        else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, true); }
+        else if (!strcmp(argv[2], "typed-http-setup")) { http_source_entry(&program, HTTP_SETUP); }
+        else if (!strcmp(argv[2], "typed-http-exit")) { http_source_entry(&program, HTTP_EXIT); }
         else if (!strcmp(argv[2], "typed-void")) { void_source(&program); }
         else if (!strcmp(argv[2], "typed-invocation-sync") || !strcmp(argv[2], "typed-invocation-async")) { invocation_source(&program); }
         else if (!strcmp(argv[2], "typed-cpu-resources-sync") || !strcmp(argv[2], "typed-cpu-resources-async")) { cpu_resources_source(&program); }
@@ -3240,7 +3250,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[2], "typed-filesystem-sync") || !strcmp(argv[2], "typed-filesystem-async") || !strcmp(argv[2], "typed-filesystem-staging-sync") || !strcmp(argv[2], "typed-filesystem-staging-async")) { filesystem_source(&program,strstr(argv[2],"staging")!=NULL); }
         else if (!strcmp(argv[2], "typed-http-transport-sync") || !strcmp(argv[2], "typed-http-transport-async")) { http_transport_source(&program, false); }
         else if (!strcmp(argv[2], "typed-http-transport-errors")) { http_transport_source(&program, true); }
-        else if (!strcmp(argv[2], "typed-http-source")) { http_source_entry(&program, false); }
+        else if (!strcmp(argv[2], "typed-http-source")) { http_source_entry(&program, HTTP_REQUEST); }
         else if (!strcmp(argv[2], "typed-tcp-source")) { tcp_source_entry(&program, false); }
 #endif
         else if (!strcmp(argv[2], "typed-tcp-errors")) { tcp_error_entry(&program, false); }

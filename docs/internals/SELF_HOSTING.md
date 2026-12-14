@@ -1,5 +1,9 @@
 # Self-hosting status and milestone history
 
+The [example compatibility work](../roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+refreshes the v9 seed. Both compiler formats produced matching v10 output
+for all 61 example entry points. Default output remains v9.
+
 The [typed writer change](../roadmap/records/typed-function-ordering.md)
 refreshes the v9 seed with stable ordering by emitted function name.
 The v10 compiler reproduced itself byte for byte. The default output

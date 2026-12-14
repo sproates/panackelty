@@ -1,8 +1,8 @@
 # Compiler performance recommendation for PR #808
 
-GI#789 and GI#263. The owner approved development integration of
-[PR #808](https://github.com/sproates/panackelty/pull/808) subject to
-green hosted checks. The additional function cache stays outside
+GI#789 and GI#263. [PR #808](https://github.com/sproates/panackelty/pull/808)
+[merged into `next`](concurrency-integration-acceptance.md) after
+hosted checks passed. The additional function cache stays outside
 this PR. Release and final performance acceptance remain separate.
 
 ## What the branch delivers

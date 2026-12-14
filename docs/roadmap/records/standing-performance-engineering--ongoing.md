@@ -92,8 +92,8 @@ retained 1,231 hits on both insertion and removal. The prototype
 cost 0.53–0.57 s on a shared parser edit. The
 [performance recommendation](compiler-performance-recommendation.md)
 is to stop the trials and keep the cache separate from PR #808.
-The owner approved development integration subject to green hosted
-checks. Final performance acceptance remains open.
+[Development integration](concurrency-integration-acceptance.md)
+passed hosted checks and merged into `next`. Final performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.
@@ -517,7 +517,7 @@ addresses prevent attributing a substantial cost to the removable preparation
 scan. Independent review supports stopping this search without another state
 counter or runtime trial. The scan guard remains an unselected hypothesis;
 remaining overhead is neither dismissed nor accepted. The delivery maintainer's
-consolidated [decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+consolidated [decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
 now presents retained gains, unresolved costs and remaining acceptance gates.
 The supported State-poll regression covers same-time READY-count transitions;
 the earlier real-network test label was too broad because the task owner exposes

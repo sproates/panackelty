@@ -51,11 +51,37 @@ main():Nat {
    const result=run(executionVm,['run',parent,child,root]);assert.equal(result.stdout,'parent before\n'+output+'parent after\n');assert.equal(result.stderr,'');
   }
  }
+ for(const child of compile(`import stdlib/encoding/utf8 as utf8
+import stdlib/format as format
+main():Void {
+ print(match utf8.decode("hello λ".encode_utf8()) {Ok(text)=>text, Error(problem)=>"unexpected"})
+ print(match utf8.decode(bytes().push(195)) {Ok(text)=>text, Error(problem)=>"malformed"})
+ print(format.decimal(123, places: 3))
+}`)){
+  const result=run(executionVm,['run',child]);
+  assert.equal(result.stdout,'hello λ\nmalformed\n123.000\n');
+  assert.equal(result.stderr,'');
+ }
  const failing=compile(`import stdlib/compiler_files as files
 main():Str {files.read_text(${JSON.stringify(path.join(root,'missing-child-file'))})}`);
  for(const parent of parents)for(const child of failing){const result=run(executionVm,['run',parent,child,root],environment,1);assert.equal(result.stdout,'parent before\n');assert.match(result.stderr,/I\/O error: could not read file/);}
  const exiting=compile('import stdlib/host as host\nmain():Void {host.exit(7)}');
  for(const parent of parents)for(const child of exiting){const result=run(executionVm,['run',parent,child,root],environment,7);assert.equal(result.stdout,'parent before\n');assert.equal(result.stderr,'');}
+ for(const status of [0, 255, 256]){
+  const program=`import stdlib/host/async as host
+async main():Unit {
+ await host.exit(${status})
+ await host.exit(42)
+}`;
+  for(const child of compile(program)){
+   for(const args of [[child], ...parents.map(parent=>[parent,child,root])]){
+    const result=run(executionVm,['run',...args],environment,status>255?1:status);
+    assert.equal(result.stdout,args.length===1?'':'parent before\n');
+    if(status>255)assert.match(result.stderr,/invalid process status/);
+    else assert.equal(result.stderr,'');
+   }
+  }
+ }
  const malformed=path.join(root,'malformed.bc');fs.writeFileSync(malformed,'not bytecode');
  for(const parent of parents){const result=run(executionVm,['run',parent,malformed,root],environment,1);assert.equal(result.stdout,'parent before\n');assert.match(result.stderr,/not a Panackelty bytecode file/);}
  for(const [source,diagnostic] of [

@@ -155,7 +155,8 @@ pure main():Bool {true}
       Buffer.from([22]),name(operation),Buffer.from([arity,20])]));
     const rejected = spawnSync('./panack-vm',['check',artifact],{encoding:'utf8'});
     assert.equal(rejected.status,1);
-    assert.match(rejected.stdout + rejected.stderr,/composite worker operations require typed bytecode/);
+    assert.equal(rejected.stdout, '');
+    assert.equal(rejected.stderr, 'error: unsupported bytecode version\n');
   }
   for (const invalid of [
     'pure bad(e:WorkerEndpoint[Nat]):WorkerEndpoint[Int] {e}',

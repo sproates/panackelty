@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,7 +18,7 @@ function run(args, vm = './panack-vm') {
 try {
   const input = path.join(root, 'main.panack');
   const typed = path.join(root, 'typed.bc');
-  const legacy = path.join(root, 'legacy.bc');
+  const direct = path.join(root, 'direct.bc');
   // Retain 262,143 distinct nominal values together, not repeated references.
   // The tree stays shallow and no collection exceeds the independent work limit.
   fs.writeFileSync(input, `import stdlib/host as host
@@ -43,16 +43,16 @@ main(): Void {
   const hex = run(['run', writer, '--project', input]).trim();
   assert.match(hex, /^(?:[0-9a-f]{2})+$/);
   fs.writeFileSync(typed, Buffer.from(hex, 'hex'));
-  legacyBaseline(input, legacy, env);
+  compileDirect(input, direct, env, {probeHex: hex});
   assert.equal(fs.readFileSync(typed).readUInt16BE(9), 10);
-  assert.equal(fs.readFileSync(legacy).readUInt16BE(9), 9);
+
   fs.unlinkSync(input);
-  for (const artifact of [legacy, typed]) {
+  for (const artifact of [direct, typed]) {
     run(['check', artifact]);
     assert.equal(run(['run', artifact], process.env.PANACK_RETENTION_VM || './panack-vm'),
       'typed retention passed\n');
   }
-  console.log('typed retention: distinct live nominal trees above the former 8 MiB quota, repeated release and saved v9/v10 execution passed');
+  console.log('typed retention: distinct live nominal trees above the former 8 MiB quota, repeated release and saved driver and probe execution passed');
 } finally {
   fs.rmSync(root, {recursive: true, force: true});
 }

@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),harness=path.resolve(process.argv[3]);
@@ -19,10 +19,10 @@ function compile(source,{mode}={}){
  assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
- const legacy=path.join(root,'ordinary.bc');
- legacyBaseline(input, legacy, env);
- const artifact=path.join(root,'saved.bc');const wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);assertProcessOwners(wire);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
- run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[legacy,mode.replace('typed-','legacy-')]);run(harness,[artifact,mode]);
+ const direct=path.join(root,'ordinary.bc');
+ compileDirect(input, direct, env, {probeHex: hex});
+ const artifact=path.join(root,'saved.bc');const wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);assertProcessOwners(wire);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
+ run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[direct,mode]);run(harness,[artifact,mode]);
 }
 try {
  for(const async of [false,true]){
@@ -87,5 +87,5 @@ ${async?'async ':''}entry(executable:Path,root:Path):Box[Nat] {
   const dir=path.join(root,'negative-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source+'\npure main():Bool {true}');
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};assert.match(run('./panack-vm',['run',writer,'--project',input],env,4),diagnostic);
  }
- console.log('typed console/process: all8 operations, public errors, exact environments and v9/v10 parity passed');
+ console.log('typed console/process: all 8 operations, public errors, exact environments and byte parity passed');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

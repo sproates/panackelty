@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),harness=path.resolve(process.argv[3]);
@@ -11,10 +11,10 @@ function compile(source,{mode}={}){
  assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
- const legacy=path.join(root,'ordinary.bc');
- legacyBaseline(input, legacy, env);
- const artifact=path.join(root,'saved.bc'),wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
- run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[legacy,mode.replace('typed-','legacy-')]);run(harness,[artifact,mode]);
+ const direct=path.join(root,'ordinary.bc');
+ compileDirect(input, direct, env, {probeHex: hex});
+ const artifact=path.join(root,'saved.bc'),wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
+ run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[direct,mode]);run(harness,[artifact,mode]);
 }
 try {
  compile(`import stdlib/compiler_paths as paths
@@ -40,8 +40,7 @@ entry(root:Str):Box[Nat] {
  removed=filesystem.remove_file(file)
  emit("compiler helpers")
  emit([1,2])
- // The harness pins exact output per version: v9 retains its emitted module
- // prefix; typed nominal rendering uses the canonical declaration name.
+ // Pin the canonical declaration name in rendered output.
  emit(Box(7))
  host.stderr("compiler error")
  checks=[paths.join("a/b","../c.txt")=="a/c.txt",
@@ -55,7 +54,7 @@ entry(root:Str):Box[Nat] {
  for index in 0..checks.len() {if !checks[index] {answer=100+index;break}}
  Box(answer)
 }`,{mode:'typed-compiler-helpers'});
- // Terminal functions still carry an unreachable structural RETURN, as v9 does.
+ // Terminal functions still carry an unreachable structural RETURN.
  // Neither the wrapper nor a Nat-returning exit branch may publish that sentinel.
  for(const source of [
   'import stdlib/host as host\nstop(status:Nat):Void {host.exit(status)}\nmain():Void {stop(7)}',
@@ -64,10 +63,10 @@ entry(root:Str):Box[Nat] {
   const dir=path.join(root,'exit-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source);
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
   const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();
-  const typed=path.join(root,'exit-typed.bc'),legacy=path.join(root,'exit-legacy.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
-  legacyBaseline(input, legacy, env);
-  assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);fs.rmSync(dir,{recursive:true});
-  run('./panack-vm',['check',typed]);assert.equal(run('./panack-vm',['run',legacy],env,7),'');assert.equal(run('./panack-vm',['run',typed],env,7),'');
+  const typed=path.join(root,'exit-typed.bc'),direct=path.join(root,'exit-direct.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
+  compileDirect(input, direct, env, {probeHex: hex});
+  assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);fs.rmSync(dir,{recursive:true});
+  run('./panack-vm',['check',typed]);assert.equal(run('./panack-vm',['run',direct],env,7),'');assert.equal(run('./panack-vm',['run',typed],env,7),'');
  }
  const invalidUtf8=path.join(root,'invalid-utf8');fs.writeFileSync(invalidUtf8,Buffer.from([255]));
  for(const [source,diagnostic] of [
@@ -78,9 +77,9 @@ entry(root:Str):Box[Nat] {
   const dir=path.join(root,'trap-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source);
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};
   const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();
-  const typed=path.join(root,'trap-typed.bc'),legacy=path.join(root,'trap-legacy.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
-  legacyBaseline(input, legacy, env);fs.rmSync(dir,{recursive:true});
-  for(const artifact of [legacy,typed]){const result=spawnSync('./panack-vm',['run',artifact],{encoding:'utf8',env,timeout:90000});assert.ifError(result.error);assert.equal(result.status,1);assert.match(result.stdout+result.stderr,diagnostic);}
+  const typed=path.join(root,'trap-typed.bc'),direct=path.join(root,'trap-direct.bc');fs.writeFileSync(typed,Buffer.from(hex,'hex'));
+  compileDirect(input, direct, env, {probeHex: hex});fs.rmSync(dir,{recursive:true});
+  for(const artifact of [direct,typed]){const result=spawnSync('./panack-vm',['run',artifact],{encoding:'utf8',env,timeout:90000});assert.ifError(result.error);assert.equal(result.status,1);assert.match(result.stdout+result.stderr,diagnostic);}
  }
  for(const[source,diagnostic]of[
   ['import stdlib/compiler_files as files\npure bad(path:Str):Str {files.read_text(path)}',/pure function cannot call impure function .*read_text/],
@@ -91,5 +90,5 @@ entry(root:Str):Box[Nat] {
   const dir=path.join(root,'negative-'+sequence++);fs.mkdirSync(dir);const input=path.join(dir,'main.panack');fs.writeFileSync(input,source+'\npure main():Bool {true}');
   const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:dir};assert.match(run('./panack-vm',['run',writer,'--project',input],env,4),diagnostic);
  }
- console.log('typed compiler helpers: path/file/render contracts, terminal exits and source-free v9/v10 parity passed');
+ console.log('typed compiler helpers: path/file/render contracts, terminal exits and source-free byte parity passed');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

@@ -1,4 +1,4 @@
-const legacyBaseline = require('./legacy_baseline.cjs');
+const compileDirect = require('./compile_direct.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),harness=path.resolve(process.argv[3]);
@@ -11,10 +11,10 @@ function compile(source,{mode}={}){
  assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
- const legacy=path.join(root,'ordinary.bc');
- legacyBaseline(input, legacy, env);
+ const direct=path.join(root,'ordinary.bc');
+ compileDirect(input, direct, env, {probeHex: hex});
  const artifact=path.join(root,'saved.bc');fs.writeFileSync(artifact,Buffer.from(hex,'hex'));fs.rmSync(dir,{recursive:true});
- run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[legacy,mode.replace('typed-','legacy-')]);run(harness,[artifact,mode]);
+ run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[direct,mode]);run(harness,[artifact,mode]);
 }
 try {
  for(const async of [false,true]){

@@ -252,7 +252,7 @@ pure typed_native_names(): [Str] {
     "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
     "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
     "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
-    "quotient", "nat", "dec", "duration_ticks",
+    "quotient", "nat", "dec", "format_decimal_numeric", "duration_ticks",
     "instant_add", "instant_difference", "instant_before",
     "sha256_hash", "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix",
     "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
@@ -277,7 +277,8 @@ pure typed_host_stems(): [Str] {
 }
 pure typed_invocation_async(name: Str): Bool {
   name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
-    name == "host_arguments_async" || name == "host_stdout_async" || name == "host_stderr_async"
+    name == "host_arguments_async" || name == "host_stdout_async" || name == "host_stderr_async" ||
+    name == "host_exit_async"
 }
 pure typed_invocation_name(name: Str): Bool {
   typed_invocation_async(name) || name == "host_sleep" || name == "instant_now" ||
@@ -294,7 +295,7 @@ pure typed_compiler_host(name: Str): Bool {
     name == "run_bytecode" || name == "run_bytecode_args"
 }
 pure typed_host_name(name: Str): Bool {
-  if typed_compiler_host(name) { return true }
+  if typed_compiler_host(name) || name == "host_decode_utf8" { return true }
   if typed_invocation_name(name) { return true }
   for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
   false
@@ -335,7 +336,7 @@ pure typed_native_name(name: Str): Bool {
 pure typed_scalar_helper(name: Str): Bool {
   name == "path_join" || name == "path_suffix" || name == "path_parent" ||
     name == "path_is_absolute" || name == "path_with_suffix" ||
-    name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+    name == "format_decimal_numeric" || name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
     name == "path_native_bytes" || name == "path_display" ||
     name == "path_absolute" || name == "path_directory" ||
     name == "bytes" || name == "$unit" || name == "path_current"
@@ -1154,7 +1155,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
           BodyNode.BodyCall(target, types, evidence) => {
             match target {
               BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || typed_http_async(native) || typed_host_async(native) || native == "$intrinsic_call" { Ok(native) }
-                else { Error("unsupported typed async native") },
+                else { Error("unsupported typed async native: " + native) },
               BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
                 Ok(typed_function_name(binding, context.names))
               } else { match binding.intrinsic {
@@ -1596,9 +1597,6 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
         if parameters.len() > 64 || fields.len() > 64 { return Error("typed record limit") }
       },
       FunctionDeclaration(name, inputs, result, pure_flag, async_flag, body, generics) => {
-        // Native CALL names take precedence in the VM. Until executable names are
-        // separated, reject collisions rather than emit a different operation.
-        if typed_native_name(name) { return Error("typed function name collides with native operation: " + name) }
         if inputs.len() > 64 || generics.len() > 64 { return Error("unsupported typed function") }
         for input in inputs {
           if input.name.encode_utf8().length() > 1024 { return Error("typed parameter name limit") }
@@ -1673,9 +1671,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
           if p.len() > 64 || v.len() > 64 { return Error("typed enum limit") }
           for variant in v { if variant.payload.len() > 64 { return Error("typed variant limit") } }
         },
-        FunctionDeclaration(n,i,r,p,a,b,g) => {
-          if owner == entry_module && typed_native_name(n) { return Error("typed function name collides with native operation: " + n) }
-        },
+        FunctionDeclaration(n,i,r,p,a,b,g) => {},
         TypeDeclaration(n,b,g,e) => {},
         ImportDeclaration(path) => {}
       }
@@ -1687,8 +1683,11 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
     for signature in signatures.declarations {
       if signature.binding.kind == ModuleFunction() {
         name = signature.binding.identity.name
+        // Native dispatch takes precedence. Keep conflicting declarations in the
+        // same private namespace as imported functions, including callable uses.
         emitted_name = if owner == builtin_owner_module() { "$core_" + name }
-          else if owner == entry_module { name } else { "$module" + typed_index_text(module_index) + "_" + name }
+          else if owner == entry_module && !typed_native_name(name) { name }
+          else { "$module" + typed_index_text(module_index) + "_" + name }
         names = names.put(signature.binding.identity, emitted_name)
       }
     }

@@ -469,6 +469,13 @@ completion without changing the existing one-slot return convention.
 An exact statement instruction-count check and the existing HTTP work limit
 cover unnecessary completion instructions on ordinary statement paths.
 
+The typed invocation vectors also check async exit and pure UTF-8 decoding,
+including incorrect operand, effect and result metadata. Saved v9 and v10
+programmes exercise exit boundaries, malformed UTF-8 and decimal output in
+`typed_nested_invocation.cjs`. The HTTP fixture verifies that exit stops an
+active listener owner with the requested status. The map and native-result
+tests distinguish user functions and callable references from native calls.
+
 Typed invocation-service coverage combines `typed_invocation_services.cjs`,
 independent bytecode vectors in `typed_invocation_services_contracts.cjs` and
 native invocation fixtures. It checks eleven time, environment, argument and

@@ -82,8 +82,10 @@ pure main():Answer {Answer(1)}`);
   const discarded=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input,core]).trim(),'hex');
   fs.unlinkSync(input);fs.unlinkSync(core);fs.writeFileSync(artifact,discarded);run('./panack-vm',['run',artifact]);
   for(const native of ['path_to_text','path_append','path_filename','duration_from_seconds']){
-    fs.writeFileSync(input,'pure '+native+'():Nat {1} pure main():Nat {'+native+'()}');
-    assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),input],4),/typed function name collides/);
+    fs.writeFileSync(input,'pure '+native+'():Nat {1} main():Void {print('+native+'())}');
+    fs.writeFileSync(artifact,Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),input]).trim(),'hex'));
+    fs.unlinkSync(input);
+    assert.equal(run('./panack-vm',['run',artifact]),'1\n');
   }
   console.log('typed native results: canonical schema checks, saved branches, ownership and allocation rollback passed');
 } finally {fs.rmSync(dir,{recursive:true,force:true});}

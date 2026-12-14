@@ -8,8 +8,9 @@ at `1a05644e65f6f8e7265019d3052b024113c3cee6`. Its tree matches the
 [bytecode fuzz](https://github.com/sproates/panackelty/actions/runs/49187871175)
 runs passed.
 
-Keep v9 as the default. The compiler can reproduce itself in either format,
-but switching the writer today would break 17 of the 61 example entry points.
+Keep v9 as the default. The merge build failed to compile 17 of the 61
+examples with typed output. The [follow-up](#example-follow-up) resolves
+the observed failures.
 [Performance acceptance](concurrency-integration-disposition.md) also remains
 open. The [compiler trials](compiler-performance-recommendation.md) have ended.
 
@@ -69,7 +70,7 @@ Rebuilding that copy with the seed and rerunning the ten failures identified
 `host_exit_async` in every case. The counts above come from unmodified builds.
 Later failures may be hidden by the first rejection.
 
-## Recommended next step
+## Original follow-up plan
 
 Start with `async_timing` and `http_state_closure`. Preserve the
 [existing exit behaviour](../../../src/vm/execute.c) for invalid statuses,
@@ -78,3 +79,24 @@ cannot run. Then cover valid and malformed UTF-8 with `decode_message` and
 distinguish local declarations from native operations in `esi_includes`.
 Repeat the corpus after each change. Keep these compatibility checks separate
 from accepting the cooperative worker design or approving a default switch.
+
+## Example follow-up
+
+Repeating the same exercise with the refreshed v9 seed and its v10 self-build
+gave 61 successful compilations in each of three runs. The v9 control passed,
+both typed runs passed verification, and the two sets of typed file digests
+matched entry by entry. These are compile and verification results. The
+runtime tests below exercise selected behaviours.
+
+* Async exit now uses the existing VM dispatch. Tests cover statuses 0, 255
+  and 256, nested invocation and exit while an HTTP listener is active.
+* Valid and malformed input exercise the typed UTF-8 result conversion.
+* A local function such as read_file keeps its declaration identity even
+  when a native operation has the same name. The saved map tests exercise
+  both a function reference and native dispatch in one programme.
+* Once async exit compiled, both stateful HTTP examples reached a further
+  failure in uptime formatting. The writer and verifier now admit the
+  existing decimal formatter. A saved programme checks its exact output.
+
+The default writer, bytecode version and cooperative scheduling model
+are unchanged.

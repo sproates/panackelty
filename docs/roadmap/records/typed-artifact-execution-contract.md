@@ -166,7 +166,17 @@ Type metadata is released on the VM thread before deferred filesystem cleanup;
 escaped handles retain identity without reviving a consumed stage. Legacy numeric
 staging handles remain outside the typed bridge.
 
-Eleven invocation, time and environment operations now carry checked contracts:
+The typed writer gives entry-module declarations that share a supported native
+name the same module-qualified names as imported functions. Calls and callable
+references use the declaration identity. Native calls retain their original name.
+Decimal formatting uses the existing checked scalar operation.
+
+Async exit takes a Nat status and has a Unit signature. A valid exit ends
+execution before the next instruction. Status values above 255 trap.
+UTF-8 decoding accepts Bytes and returns the canonical Result[Str,HostError].
+The public decoder still reports the position and kind of malformed input.
+
+The original eleven invocation, time and environment operations cover
 ordinary and async sleep and clock reads, environment presence/value lookup,
 command arguments and async host output. ClockError retains its canonical time
 module identity; missing and empty environment values remain distinct. Delayed

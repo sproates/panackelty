@@ -529,6 +529,8 @@ bool typed_http_stream_result_type(VMSchemaHandle *type,bool modern)
     return tcp_result(t)&&(modern?http_host(tcp_child(t,0),SCHEMA_HTTP_STREAM):tcp_core(tcp_child(t,0),SCHEMA_NAT));
 }
 
+enum { HOST_EXIT_ASYNC = 87, HOST_DECODE_UTF8 };
+
 /* Fixed host bridges validate fresh backend records/enums. Opaque resource
  * creators publish checked results through their backing owner contracts. */
 int typed_host_native(const char *name)
@@ -555,8 +557,10 @@ int typed_host_native(const char *name)
         "environment_get", "environment_has", "environment_lookup_async", "command_args",
         "host_arguments_async", "host_stdout_async", "host_stderr_async",
         "path_resolve", "read_file", "read_bytes", "write_bytes", "file_exists", "print", "eprint", "process_exit",
-        "run_bytecode", "run_bytecode_args"};
-    if (name) for (int i = 0; i < 87; i++) if (!strcmp(name, names[i])) return i;
+        "run_bytecode", "run_bytecode_args",
+        [HOST_EXIT_ASYNC] = "host_exit_async", [HOST_DECODE_UTF8] = "host_decode_utf8"};
+    if (name) for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
+        if (!strcmp(name, names[i])) return (int)i;
     return -1;
 }
 
@@ -611,6 +615,14 @@ static bool host_signature(int operation, TcpType *arguments, size_t count, TcpT
 {
     static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1,1,1,2,4,3,3,1};
     static const char *const variants[] = {"Ok", "Error"};
+    if (operation == HOST_EXIT_ASYNC || operation == HOST_DECODE_UTF8) {
+        if (count != 1 || arguments[0].owner != result.owner) return false;
+        if (operation == HOST_EXIT_ASYNC)
+            return tcp_core(arguments[0], SCHEMA_NAT) && tcp_core(result, SCHEMA_UNIT);
+        return tcp_core(arguments[0], SCHEMA_BYTES) && tcp_kind(result) == SCHEMA_NOMINAL &&
+            tcp_arity(result) == 2 && enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) &&
+            tcp_core(tcp_child(result, 0), SCHEMA_STR) && host_record(tcp_child(result, 1), 0);
+    }
     if (operation == 85 || operation == 86) {
         return count == (operation == 85 ? 1u : 2u) &&
             arguments[0].owner == result.owner && tcp_core(arguments[0], SCHEMA_BYTES) &&
@@ -779,7 +791,7 @@ VMSchemaStatus typed_host_result(VMSchemaHandle *type, const Value *native, Valu
         !enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) ||
         !host_record(tcp_child(result, 1), 0)) return SCHEMA_INVALID;
     TcpType payload = tcp_child(result, 0);
-    if (!tcp_core(payload, SCHEMA_BYTES) && !tcp_core(payload, SCHEMA_UNIT) &&
+    if (!tcp_core(payload, SCHEMA_BYTES) && !tcp_core(payload, SCHEMA_UNIT) && !tcp_core(payload, SCHEMA_STR) &&
         !tcp_core(payload, SCHEMA_BOOL) && !tcp_core(payload, SCHEMA_PATH) &&
         !host_record(payload, 1) && !host_record(payload, 2) && !host_record(payload, 3) &&
         !host_record(payload, 5) && !host_record(payload, 6) && !http_option(payload, SCHEMA_BYTES) &&

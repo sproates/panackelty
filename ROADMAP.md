@@ -37,7 +37,10 @@ after checked publication. Modern SHA-256 and gzip resources now preserve checke
 opaque ownership and lost-acknowledgement cleanup; the one-shot hash remains pure.
 Modern filesystem staging now preserves DirectoryStage ownership across ordinary
 and async calls, checked publication and deferred cleanup.
-Eleven invocation, time and environment operations now preserve checked results,
+All 61 example entry points now compile and verify with opt-in v10, including
+both stateful HTTP servers. The [compatibility checks](docs/roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+cover async exit, UTF-8 decoding, native name collisions and decimal formatting.
+The original eleven invocation, time and environment operations preserve checked results,
 including delayed timer completion and invocation argument/output grants.
 Checked Void returns now preserve the existing sentinel and support inferred
 generic completion without admitting Void as stored data. The broader compiler

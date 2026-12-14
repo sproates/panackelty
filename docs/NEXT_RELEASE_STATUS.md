@@ -8,9 +8,10 @@ Hosted checks passed before and after integration. The
 reproduced the v9 seed, three identical v10 builds and the original v9 seed
 again. The saved worker passed its application and file-backend checks.
 
-Keep v10 opt-in. Of 61 example entry points, 44 compile and verify with v10
-and all 61 do with v9. Start with async exit, the first failure in ten
-examples, including the stateful HTTP server. The
+Keep v10 opt-in. The [example follow-up](roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+brings typed compilation and verification from 44 to 61 of 61 entry points.
+The two compiler formats produced identical typed output for each example.
+The
 [performance investigation](roadmap/records/compiler-performance-recommendation.md)
 has finished. Final acceptance of the measured costs remains open.
 
@@ -23,7 +24,7 @@ multicore execution and the HTML/crawler work remain outside this estimate.
 | Area | Evidence or outstanding decision | Weight | Estimate | Points |
 | --- | --- | ---: | ---: | ---: |
 | Scheduler, queues, cancellation and ownership | Validated | 30% | 100% | 30 |
-| Typed v10 execution and composite transport | Worker path verified, typed coverage incomplete | 30% | 90% | 27 |
+| Typed v10 execution and composite transport | Worker path and examples verified, acceptance pending | 30% | 90% | 27 |
 | Application completion and file backend | Saved worker passed | 10% | 100% | 10 |
 | Performance analysis and acceptance | Investigation complete, costs await disposition | 20% | 80% | 16 |
 | Writer, seed and integration | Merged and rollback verified, default decision pending | 10% | 90% | 9 |

@@ -769,7 +769,7 @@ native-registry-write: native
 native-contract-proof: native
 	sh tests/native_contract_extension.sh
 
-# Opt-in typed artifact execution profile; the default compiler remains v9.
+# Exercise the default v10 profile and its native contracts.
 .PHONY: typed-execution-check
 $(BUILD_DIR)/vm/test_typed_execution: tests/unit/vm/typed_execution.c $(VM_LIBRARY_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h tests/unit/vm/typed_http_fixture.h tests/unit/vm/typed_http_transport_fixture.h tests/unit/vm/typed_filesystem_fixture.h tests/unit/vm/typed_console_process_fixture.h tests/unit/vm/typed_cpu_resources_fixture.h tests/unit/vm/typed_filesystem_staging_fixture.h tests/unit/vm/typed_invocation_services_fixture.h tests/unit/vm/typed_void_fixture.h tests/unit/vm/typed_compiler_helpers_fixture.h tests/unit/vm/typed_nested_fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)

@@ -584,8 +584,12 @@ hand-maintained copies in the migrated compiler/VM tables.
 
 Generation changes registration ownership only. Dispatch handlers, typed/numeric
 handle checks, embedded networking permissions, cancellation and teardown remain
-explicit runtime code. The extension proof builds a separate fixture toolchain;
-its extra operation never enters the production registry. Directory staging keeps
+explicit runtime code. The [extension proof](../../tests/native_contract_extension.sh)
+adds ordinary and pure operations to a temporary toolchain. It checks that
+registration alone cannot authorise v10 execution. The fixture enables the
+HTTP read contract and the pure scalar operation in the copied backends, then
+checks the same artifacts and runs the combined program without its sources.
+The production registry is unchanged. Directory staging keeps
 its existing confinement, publication, alias invalidation and deferred cleanup
 checks. Typed and legacy staging callbacks remain distinct. Digest/gzip preserves
 CPU-resource scheduling, typed versus numeric handles, update/output limits,

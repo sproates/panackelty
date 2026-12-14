@@ -78,6 +78,7 @@ function artifact(options = {}) {
     [schema, contracts, variants].map(s => cat(u32(s.length), s)),
     fn('entry', parameters, entry, effect), fn('main', [], [cat(u8(0), u8(4), u8(1)), u8(20)], 1));
 }
+if (require.main === module) {
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'panack-typed-tcp-wire-'));
 const file = path.join(directory, 'tcp.bc');
 function check(bytes, accepted, label) {
@@ -128,3 +129,6 @@ try {
     cat(u8(34), name('tcp_server_read_chunk'), u8(1), u32(0), u32(0)), u8(20)], 2)), false, 'v9 opcode rejection');
   console.log('typed TCP: independent operation, callback, nominal identity, generic scope and wire contracts passed');
 } finally { fs.rmSync(directory, {recursive: true, force: true}); }
+
+}
+module.exports = {artifact};

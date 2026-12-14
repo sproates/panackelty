@@ -1,0 +1,2 @@
+import stdlib/testing_async as testing
+async main(): Unit { result = await testing.read(false); () }

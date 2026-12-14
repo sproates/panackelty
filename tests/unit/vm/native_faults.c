@@ -2997,7 +2997,7 @@ static void typed_nested_allocations(void)
     }
     NestedBytes child = typed_nested_child(mode < 7 ? mode : 0);
     if (mode == 7) child.length = 6;
-    if (mode == 8) memcpy(child.data + 15, "fail", 4);
+    if (mode == 8) typed_nested_remove_main(&child);
     argument = value_data(V_STR, (const uint8_t *)"explicit", 8);
     inputs[0] = value_data(V_BYTES, child.data, child.length);
     if (argument) inputs[1] = value_sequence(V_ARRAY, &argument, 1);

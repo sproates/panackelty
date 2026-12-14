@@ -62,3 +62,20 @@ integration checks for each completed batch. Avoid full runs for individual
 fixture conversions. The native reader remains enabled until its callers and
 tests have migrated. This work has no release allocation or immediate website
 publication requirement.
+
+## Nested and host fixture migration
+
+The nested children and all 18 host/TCP artifacts now use v10. The native
+checks preserve argument delivery, resource cleanup, typed returned handles
+and runtime traps. Host purity and TCP effect diagnostics remain exact. The
+TCP arity case now rejects an extra typed operand with the typed-profile
+diagnostic, and its repaired contract passes. Ordinary user functions named
+`tcp_exchange` and `tcp_serve` still print 7 and support disassembly.
+
+The baseline table above remains historical. The remaining checked-in v9
+artifacts total 221, comprising 78 bytecode and 143 VM fixtures. Generated
+coverage/provenance programs and the test-only codec still need migration.
+
+Three original TCP vectors are retained under the legacy bytecode codec tests
+to preserve its exact decoder diagnostics until that reference implementation
+is retired. The host/TCP acceptance fixtures themselves all use v10.

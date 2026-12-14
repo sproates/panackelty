@@ -1,0 +1,1 @@
+main(): Nat { values: [Nat] = []; values[0] }

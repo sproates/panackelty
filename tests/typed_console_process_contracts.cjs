@@ -72,6 +72,7 @@ function artifact(options = {}) {
     fn('entry', params, [...params.map(p => cat(u8(1), name(p))), instruction, u8(3), cat(u8(0), u8(4), u8(1)), u8(20)], effect),
     fn('main', [], [cat(u8(0), u8(4), u8(1)), u8(20)], 1));
 }
+if (require.main === module) {
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'panack-console-process-wire-'));
 const file = path.join(directory, 'host.bc');
 function check(options, accepted, label) {
@@ -108,3 +109,6 @@ try {
     {name: 'process_exit'}, {name: '$process_run'}, {opcode: 35}]) check(mutation, false, JSON.stringify(mutation));
   console.log('typed console/process: eight signatures, all operands, effects, canonical Option and ProcessOutput passed');
 } finally { fs.rmSync(directory, {recursive: true, force: true}); }
+
+}
+module.exports = {artifact};

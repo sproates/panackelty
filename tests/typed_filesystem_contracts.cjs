@@ -77,6 +77,7 @@ function artifact(options = {}) {
     fn('entry', params, [...params.map(p => cat(u8(1), name(p))), instruction, u8(3), cat(u8(0), u8(4), u8(1)), u8(20)], effect),
     fn('main', [], [cat(u8(0), u8(4), u8(1)), u8(20)], 1));
 }
+if (require.main === module) {
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'panack-filesystem-wire-'));
 const file = path.join(directory, 'filesystem.bc');
 function check(wire, accepted, label) {
@@ -116,3 +117,6 @@ try {
     cat(u8(36), name('fs_metadata'), u8(1), u32(0), u32(0)), u8(20)], 0)), false, 'v9 rejects opcode36');
   console.log('typed filesystem: 30 signatures, effects, canonical nested types and wire bounds passed');
 } finally { fs.rmSync(directory, {recursive: true, force: true}); }
+
+}
+module.exports = {artifact};

@@ -1,5 +1,11 @@
 # Next release status
 
+The [small-document HTML batch](roadmap/records/html-document-extraction.md) adds
+a runnable saved-page title/link extractor, bounded document parsing and 55 focused
+checks. The restricted grammar is explicit; this is not an installed package or
+general HTML acceptance. Full local validation passed in 1,137 seconds; all
+applicable hosted checks passed at `5b4fc884`.
+
 ## HTML tokenizer implementation
 
 RM#191 / GI#789 now has an internal comment scanner on

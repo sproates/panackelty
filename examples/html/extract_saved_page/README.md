@@ -1,0 +1,38 @@
+# Extract a saved page
+
+This development example reads a local UTF-8 HTML file, parses its supported
+structure and prints the first title plus links in document order. Link text
+includes nested text and excludes comments. An empty `href` is retained; an
+anchor without `href` is omitted. Targets are decoded attribute values, not
+resolved or fetched URLs.
+
+Run from the repository root with its development compiler:
+
+```sh
+PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack \
+  examples/html/extract_saved_page/main.panack \
+  tests/fixtures/html_document/page.html
+```
+
+The explicit root enables imports from the repository's internal `src/html`
+component. This is not an installed `html` package or a stable public API.
+
+```text
+Title: A small guide to Jerez & Cádiz
+a walk in Jerez -> [/jerez?day=1&walk=yes]
+Cádiz ☀ -> [/cadiz]
+This page -> []
+Diagnostics: 0
+```
+
+The [component contract](../../../src/html/README.md) lists the supported subset
+and development restrictions. In particular, this example requires explicit
+`doctype`, `html`, `head` and `body` structure. Tables, scripts, templates,
+foreign content, omitted/mismatched end tags and most named character references
+currently produce a clear unsupported error. These remain requirements for the
+planned general HTML toolkit.
+
+The example limits input to 64 KiB, 4,096 nodes, depth 64, 1,024 attributes,
+64 KiB of retained names/values/text, 16,777,216 parser work units and 16 retained
+diagnostics. Extraction gets 1,048,576 work units. These are explicit example
+settings, not measured public defaults or whole-process memory guarantees.

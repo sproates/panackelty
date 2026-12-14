@@ -189,6 +189,11 @@ the restored typed bodies. No VM capability or bytecode-format change is involve
 
 ## Repository layout
 
+`src/html/document.panack` adds a bounded development document subset with an
+indexed parent-linked tree and pure title/link extraction. A repository-only
+saved-page example exercises file decoding through extraction. Unsupported tree
+construction fails explicitly; this is not the installed HTML API.
+
 `src/html/` contains internal pure HTML tokenizer work, starting with the bounded
 comment-state scanner. It uses ordinary Panackelty values and existing VM
 operations; it adds no native dispatch path or exported package. See its

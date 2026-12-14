@@ -97,6 +97,33 @@ static void supervision_retains_outcomes_and_preserves_the_caller(void)
     release(value);
 }
 
+static void unchanged_collection_then_stop_reports_new_outcomes(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    Value *value = value_size(7);
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+    assert(group && !error);
+    VMTaskId first = vm_worker_group_add(group, &functions[1], &value, UINT64_MAX, &error);
+    VMTaskId second = vm_worker_group_add(group, &functions[0], &value, UINT64_MAX, &error);
+    assert(first.slot && second.slot && vm_worker_group_expect_completion(group, first));
+    assert(vm_worker_group_start(group) && vm_worker_group_pump(group, 0, 100));
+    VMWorkerOutcome outcome;
+    assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == first.slot);
+    assert(outcome.reason == WORKER_EXPECTED && outcome.status == TASK_COMPLETED);
+    assert(vm_worker_group_pump(group, 0, 0) && !vm_worker_group_next(group, &outcome));
+    assert(!vm_worker_group_done(group) && !vm_worker_group_failed(group));
+    vm_worker_group_stop(group);
+    vm_worker_group_stop(group);
+    assert(vm_worker_group_done(group) && !vm_worker_group_failed(group));
+    assert(vm_worker_group_next(group, &outcome) && outcome.task.slot == second.slot);
+    assert(outcome.reason == WORKER_STOPPED && outcome.status == TASK_CANCELLED);
+    assert(!vm_worker_group_next(group, &outcome));
+    vm_worker_group_destroy(group);
+    assert(value->refs == 1);
+    release(value);
+}
+
 static void failure_prevents_further_sibling_dispatch(void)
 {
     VM vm = {.program = &program};
@@ -662,6 +689,7 @@ void worker_source_contracts(void);
 
 void worker_execution_contracts(void)
 {
+    unchanged_collection_then_stop_reports_new_outcomes();
     worker_callable_contracts();
     worker_source_contracts();
     worker_service_contracts();

@@ -325,7 +325,8 @@ pub pure validate_specialisations(fixed: [NativeContract], contracts: [NativeSpe
     }
     state_dispatch = contract.dispatch == "BUILTIN_STATE_CREATE" ||
       contract.dispatch == "BUILTIN_STATE_READ" || contract.dispatch == "BUILTIN_STATE_UPDATE"
-    async_dispatch = state_dispatch || contract.dispatch == "BUILTIN_HTTP_CONNECTION_CONTINUE" ||
+    async_dispatch = state_dispatch || contract.dispatch == "BUILTIN_WORKER_SEND" ||
+      contract.dispatch == "BUILTIN_WORKER_RECEIVE" || contract.dispatch == "BUILTIN_HTTP_CONNECTION_CONTINUE" ||
       contract.dispatch == "BUILTIN_HTTP_LISTEN_ORDINARY" || contract.dispatch == "BUILTIN_HTTP_LISTEN_CONTEXTUAL" ||
       contract.dispatch == "BUILTIN_HTTP_CLOSE" || contract.dispatch == "BUILTIN_HTTP_DESTROY" ||
       contract.dispatch == "BUILTIN_HTTP_CONNECTION_INVOKE" || contract.dispatch == "BUILTIN_TCP_SERVICE" ||

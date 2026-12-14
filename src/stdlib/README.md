@@ -337,7 +337,9 @@ members and trailer checks are retained.
 Async operations perform one bounded CPU step, then yield. They use OpenSSL/zlib
 on the VM owner thread. Cancellation does not undo a completed step. Handles
 belong to their invocation, copies alias, and finish/close invalidate aliases.
-Legacy `digest` and `gzip` modules remain for existing package-tool callers.
+The compiler cache and package checksums use the checked SHA-256 module.
+Legacy `digest` remains for compatibility; package-tool gzip callers still use
+the legacy `gzip` module.
 
 ### Checked UTF-8 and value methods (alpha.16)
 

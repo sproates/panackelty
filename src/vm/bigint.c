@@ -309,6 +309,146 @@ bool pn_big_mul(PnBigInt *out, const PnBigInt *a, const PnBigInt *b)
     return true;
 }
 
+/* Fixed-storage products for bounded comparisons. Each row's final carry goes
+ * into a fresh highest limb; no unbounded carry-propagation loop is needed. */
+static PnBigInt product_into(const PnBigInt *a, const PnBigInt *b, uint32_t *limbs)
+{
+    PnBigInt product = {a->sign * b->sign, a->len + b->len, limbs};
+    memset(limbs, 0, product.len * sizeof(*limbs));
+    for (size_t i = 0; i < a->len; i++) {
+        uint64_t carry = 0;
+        for (size_t j = 0; j < b->len; j++) {
+            uint64_t current = limbs[i + j] + (uint64_t)a->limbs[i] * b->limbs[j] + carry;
+            limbs[i + j] = (uint32_t)(current % BASE); carry = current / BASE;
+        }
+        limbs[i + b->len] = (uint32_t)carry;
+    }
+    normalize(&product);
+    return product;
+}
+
+static bool product_work(size_t a, size_t b, size_t capacity, size_t *remaining)
+{
+    if (!a || !b || b > capacity || a > capacity - b || a > *remaining / b) return false;
+    *remaining -= a * b;
+    if (a > *remaining) return false;
+    *remaining -= a; /* Per-row carry stores. */
+    size_t length = a + b;
+    if (length > *remaining / 3) return false;
+    *remaining -= length * 3; /* Clear, normalise and final comparison. */
+    return true;
+}
+
+bool pn_big_compare_products(const PnBigInt *a, const PnBigInt *b,
+    const PnBigInt *c, const PnBigInt *d, uint32_t *left, uint32_t *right,
+    size_t capacity, size_t *work, size_t limit, int *order)
+{
+    if (!work || !order || *work >= limit || capacity > SIZE_MAX / sizeof(uint32_t)) return false;
+    size_t remaining = limit - *work - 1;
+    int left_sign = a->sign * b->sign, right_sign = c->sign * d->sign;
+    if (left_sign != right_sign || !left_sign) {
+        (*work)++; *order = (left_sign > right_sign) - (left_sign < right_sign); return true;
+    }
+    if (!product_work(a->len, b->len, capacity, &remaining) ||
+        !product_work(c->len, d->len, capacity, &remaining)) return false;
+    *work = limit - remaining;
+    PnBigInt lhs = product_into(a, b, left), rhs = product_into(c, d, right);
+    *order = pn_big_compare(&lhs, &rhs);
+    return true;
+}
+
+static void fixed_abs_sub(PnBigInt *out, const PnBigInt *a, const PnBigInt *b)
+{
+    int64_t borrow = 0;
+    for (size_t i = 0; i < a->len; i++) {
+        int64_t digit = (int64_t)a->limbs[i] - (i < b->len ? b->limbs[i] : 0) - borrow;
+        borrow = digit < 0;
+        out->limbs[i] = (uint32_t)(digit + (borrow ? BASE : 0));
+    }
+    out->len = a->len; out->sign = 1; normalize(out);
+}
+
+static PnBigInt fixed_small_product(const PnBigInt *a, uint32_t factor, uint32_t *storage)
+{
+    PnBigInt out = {1, a->len + 1, storage}; uint64_t carry = 0;
+    for (size_t i = 0; i < a->len; i++) {
+        uint64_t digit = (uint64_t)a->limbs[i] * factor + carry;
+        storage[i] = (uint32_t)(digit % BASE); carry = digit / BASE;
+    }
+    storage[a->len] = (uint32_t)carry; normalize(&out); return out;
+}
+
+/* No allocations or growth: capacities and conservative loop work are checked
+ * before touching operands' limbs or either caller-owned output buffer. */
+bool pn_big_fixed_binary(unsigned op, const PnBigInt *a, const PnBigInt *b,
+    PnBigInt *out, uint32_t *storage, size_t capacity, uint32_t *scratch,
+    size_t scratch_capacity, size_t *work, size_t limit)
+{
+    if (!work || *work >= limit || op > PN_FIXED_MOD) return false;
+    size_t remaining = limit - *work - 1;
+    size_t maximum = a->len > b->len ? a->len : b->len;
+    if (op == PN_FIXED_MUL) {
+        if (!a->sign || !b->sign) { (*work)++; *out = (PnBigInt){0}; return true; }
+        if (!product_work(a->len, b->len, capacity, &remaining)) return false;
+        *work = limit - remaining; *out = product_into(a, b, storage); return true;
+    }
+    if (op == PN_FIXED_MOD) {
+        if (b->sign <= 0 || !b->len || b->len >= capacity) return false;
+        if (b->len == 1) {
+            if (remaining < 4 || a->len > (remaining - 4) / 2) return false;
+            *work += 1 + a->len * 2 + 4;
+            uint64_t remainder = 0;
+            for (size_t i = a->len; i-- > 0;) remainder = (remainder * BASE + a->limbs[i]) % b->limbs[0];
+            if (remainder && a->sign < 0) remainder = b->limbs[0] - remainder;
+            storage[0] = (uint32_t)remainder;
+            *out = (PnBigInt){remainder ? 1 : 0, remainder ? 1u : 0u, storage}; return true;
+        }
+        size_t width = b->len + 1;
+        if (width > scratch_capacity / 2 || width > remaining / 128) return false;
+        size_t per_digit = width * 128;
+        if (remaining < width || a->len > (remaining - width) / per_digit) return false;
+        *work += 1 + a->len * per_digit + width;
+        PnBigInt remainder = {0, 0, scratch}; uint32_t *probe_storage = scratch + width;
+        for (size_t pos = a->len; pos-- > 0;) {
+            memmove(remainder.limbs + 1, remainder.limbs, remainder.len * sizeof(uint32_t));
+            remainder.limbs[0] = a->limbs[pos]; remainder.len++; remainder.sign = 1; normalize(&remainder);
+            uint32_t lo = 0, hi = BASE - 1, best = 0;
+            while (lo <= hi) {
+                uint32_t mid = lo + (hi - lo) / 2;
+                PnBigInt probe = fixed_small_product(b, mid, probe_storage);
+                int order = abs_compare(&probe, &remainder);
+                if (order <= 0) { best = mid; if (mid == BASE - 1) break; lo = mid + 1; }
+                else { if (!mid) break; hi = mid - 1; }
+            }
+            if (best) {
+                PnBigInt product = fixed_small_product(b, best, probe_storage);
+                fixed_abs_sub(&remainder, &remainder, &product);
+            }
+        }
+        *out = (PnBigInt){remainder.sign, remainder.len, storage};
+        if (a->sign < 0 && remainder.sign) fixed_abs_sub(out, b, &remainder);
+        else if (remainder.len) memcpy(storage, remainder.limbs, remainder.len * sizeof(uint32_t));
+        return true;
+    }
+    if (maximum >= capacity || remaining < 3 || maximum > (remaining - 3) / 4) return false;
+    *work += 1 + maximum * 4 + 3;
+    int sign = op == PN_FIXED_SUB ? -b->sign : b->sign;
+    *out = (PnBigInt){a->sign, maximum + 1, storage};
+    if (a->sign == sign) {
+        uint64_t carry = 0;
+        for (size_t i = 0; i < maximum; i++) {
+            uint64_t digit = carry + (i < a->len ? a->limbs[i] : 0) + (i < b->len ? b->limbs[i] : 0);
+            storage[i] = (uint32_t)(digit % BASE); carry = digit / BASE;
+        }
+        storage[maximum] = (uint32_t)carry; normalize(out);
+    } else {
+        int order = abs_compare(a, b);
+        if (order >= 0) { fixed_abs_sub(out, a, b); if (out->len) out->sign = a->sign; }
+        else { fixed_abs_sub(out, b, a); if (out->len) out->sign = sign; }
+    }
+    return true;
+}
+
 uint32_t pn_big_div_small(PnBigInt *value, uint32_t divisor)
 {
     uint64_t remainder = 0;

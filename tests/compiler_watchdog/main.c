@@ -145,10 +145,54 @@ static int self_test(void)
     EXPECT(!watchdog_finish(&b, 1));
     EXPECT(!watchdog_check(&b, 3));
     watchdog_init(&b, 2, 0);
+    EXPECT(watchdog_event(&b, true, "parse_module_complete", "interpolation.panack", "", 0));
+    EXPECT(watchdog_event(&b, true, "lex_file", "", "", 0.5));
+    EXPECT(watchdog_event(&b, false, "lex_file", "", "", 1));
+    EXPECT(b.depth == 2 && b.completed == 0);
+    EXPECT(watchdog_event(&b, false, "parse_module_complete", "interpolation.panack", "", 1.5));
+    EXPECT(watchdog_finish(&b, 1.6));
+    watchdog_init(&b, 2, 0);
+    EXPECT(watchdog_event(&b, true, "parse_module_complete", "interpolation.panack", "", 0));
+    EXPECT(watchdog_event(&b, true, "lex_file", "", "", 0.5));
+    EXPECT(!watchdog_check(&b, 2.1));
+    EXPECT(strstr(b.error, "parse_module_complete") && strstr(b.error, "interpolation.panack"));
+    watchdog_init(&b, 2, 0);
+    EXPECT(watchdog_event(&b, true, "parse_module_complete", "interpolation.panack", "", 0));
+    for (unsigned i = 0; i < 3; i++) {
+        EXPECT(watchdog_event(&b, true, "lex_file", "", "", i * 0.6 + 0.1));
+        EXPECT(watchdog_event(&b, false, "lex_file", "", "", i * 0.6 + 0.4));
+    }
+    EXPECT(!watchdog_check(&b, 2.1));
+    watchdog_init(&b, 2, 0);
+    EXPECT(!watchdog_event(&b, true, "lex_file", "", "", 0));
+    watchdog_init(&b, 2, 0);
+    EXPECT(watchdog_event(&b, true, "parse_module_complete", "interpolation.panack", "", 0));
+    EXPECT(!watchdog_event(&b, false, "lex_file", "", "", 0.5));
+    watchdog_init(&b, 2, 0);
+    EXPECT(watchdog_event(&b, true, "parse_module_complete", "interpolation.panack", "", 0));
+    EXPECT(watchdog_event(&b, true, "lex_file", "", "", 0.5));
+    EXPECT(!watchdog_event(&b, false, "parse_module_complete", "interpolation.panack", "", 1));
+    watchdog_init(&b, 2, 0);
     EXPECT(!watchdog_event(&b, true, "check_module_signatures", "", "", 0));
     EXPECT(watchdog_event(&b, true, "check_module_signatures", "a", "", 0));
     EXPECT(!watchdog_event(&b, false, "check_module_signatures", "b", "", 1));
     EXPECT(!watchdog_finish(&b, 1));
+    const char *indexed_phases[] = {
+        "$module8_check_module_guards_indexed", "$module9_check_module_effects_indexed",
+        "$module10_check_module_bodies_explained_indexed", "$module11_check_typed_module_bodies_indexed"
+    };
+    for (size_t i = 0; i < sizeof(indexed_phases) / sizeof(indexed_phases[0]); i++) {
+        watchdog_init(&b, 2, 0);
+        EXPECT(watchdog_event(&b, true, indexed_phases[i], "indexed.panack", "", 0));
+        EXPECT(b.depth == 2);
+        EXPECT(watchdog_event(&b, true, "bind_body_block_expected", "indexed.panack", "work", 1));
+        EXPECT(!watchdog_check(&b, 2.1));
+        EXPECT(strstr(b.error, "indexed.panack") && strstr(b.error, "work"));
+        watchdog_init(&b, 2, 0);
+        EXPECT(watchdog_event(&b, true, indexed_phases[i], "indexed.panack", "", 0));
+        EXPECT(watchdog_event(&b, false, indexed_phases[i], "indexed.panack", "", 1));
+        EXPECT(watchdog_finish(&b, 1.1));
+    }
     /* Polling must not advance the event clock and double-charge buffered work. */
     watchdog_init(&b, 2, 0);
     EXPECT(watchdog_check(&b, 1));

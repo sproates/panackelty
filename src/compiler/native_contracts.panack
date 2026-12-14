@@ -696,10 +696,20 @@ pure value_native_specialisations(): [NativeSpecialisation] {
   ]
 }
 
+pure worker_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("worker_send_value_async", "worker_send_value_async", 2, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "send")], "async_service_only", "BUILTIN_WORKER_SEND"),
+    NativeSpecialisation("worker_receive_value_async", "worker_receive_value_async", 1, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "receive")], "async_service_only", "BUILTIN_WORKER_RECEIVE")
+  ]
+}
+
 // Preserve the VM's existing linear lookup order around the fixed contracts.
 pub pure native_specialisations_prefix(): [NativeSpecialisation] {
   state_native_specialisations().concat(closure_native_specialisations())
     .concat(http_native_specialisations()).concat(transport_native_specialisations())
+    .concat(worker_native_specialisations())
 }
 
 pub pure native_specialisations_suffix(): [NativeSpecialisation] {
@@ -710,15 +720,34 @@ pub pure native_specialisations(): [NativeSpecialisation] {
   native_specialisations_prefix().concat(native_specialisations_suffix())
 }
 
+// Most lookups are ordinary program names. Avoid building the value family
+// for misses. The registry tests round-trip every declaration through lookup.
+pure value_native_candidate(name: Str): Bool {
+  name == "duration_ticks" || name == "instant_add" || name == "instant_difference" ||
+  name == "instant_before" || name == "$unit" || name == "nat" || name == "dec" ||
+  name == "format_decimal_numeric" || name == "quotient" || name == "print" ||
+  name == "read_line" || name == "write_file" || name == "len" || name == "append" ||
+  name == "concat" || name == "slice" || name == "starts_with" || name == "starts_with_at" ||
+  name == "reverse" || name == "is_digit" || name == "is_letter" || name == "is_whitespace" ||
+  name == "map" || name == "map_put" || name == "map_has" || name == "map_get" ||
+  name == "$method_put" || name == "$method_has" || name == "$method_get" || name == "set" ||
+  name == "set_add" || name == "set_has" || name == "$method_add" || name == "bytes" ||
+  name == "byte_append" || name == "bytes_concat" || name == "byte_len" || name == "byte_get" ||
+  name == "utf8_encode" || name == "utf8_decode" || name == "nat_from_str" ||
+  name == "eprint" || name == "run_bytecode" || name == "run_bytecode_args"
+}
+
 pub pure native_specialisation(name: Str): Option[NativeSpecialisation] {
   // Namespace routing avoids constructing unrelated records on every query.
   // A prefix only selects candidates; exact declaration names grant access.
   candidates = if name.starts_with("state_") { state_native_specialisations() }
+    else if name.starts_with("worker_") { worker_native_specialisations() }
     else if name.starts_with("$intrinsic_") { closure_native_specialisations() }
     else if name.starts_with("tcp_") || name.starts_with("async_") ||
       name.starts_with("http_transport_") { transport_native_specialisations() }
     else if name.starts_with("http_") { http_native_specialisations() }
-    else { value_native_specialisations() }
+    else if value_native_candidate(name) { value_native_specialisations() }
+    else { [] }
   mut found: Option[NativeSpecialisation] = None()
   for contract in candidates {
     if contract.name == name { found = Some(contract) }

@@ -1,4 +1,6 @@
 #include "worker_queue.h"
+#include "snapshot.h"
+#include "value.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -6,7 +8,7 @@
 typedef struct {
     uint64_t id;
     VMQueueStatus state;
-    uint8_t *data;
+    union { uint8_t *data; Value *value; } payload;
     size_t length;
     bool sender_done, released, reported;
 } Message;
@@ -22,6 +24,8 @@ struct VMWorkerQueue {
     Receiver *receivers;
     size_t message_limit, buffer_limit, receiver_limit, byte_limit, bytes;
     bool closed, aborted;
+    VMSchemaHandle *type;
+    VMSnapshotBudget *snapshots;
 };
 
 static uint64_t last_queue;
@@ -123,8 +127,13 @@ static void release_payload(VMWorkerQueue *queue, Message *message)
         return;
     }
     queue->bytes -= message->length;
-    free(message->data);
-    message->data = NULL;
+    if (queue->snapshots) {
+        release(message->payload.value);
+        message->payload.value = NULL;
+    } else {
+        free(message->payload.data);
+        message->payload.data = NULL;
+    }
     message->released = true;
 }
 
@@ -167,7 +176,7 @@ VMQueueStatus vm_worker_queue_send(VMWorkerQueue *queue, const uint8_t *data, si
     if (out) {
         *out = (VMQueueTicket){0};
     }
-    if (!queue || !out || (length && !data)) {
+    if (!queue || queue->snapshots || !out || (length && !data)) {
         return QUEUE_INVALID;
     }
     if (queue->closed) {
@@ -194,11 +203,91 @@ VMQueueStatus vm_worker_queue_send(VMWorkerQueue *queue, const uint8_t *data, si
         memcpy(copy, data, length);
     }
     *message =
-        (Message){.id = ++queue->sequence, .state = QUEUE_PENDING, .data = copy, .length = length};
+        (Message){.id = ++queue->sequence, .state = QUEUE_PENDING, .payload.data = copy, .length = length};
     queue->bytes += length;
     *out = ticket(queue, message->id);
     advance(queue);
     return vm_worker_queue_send_status(queue, *out);
+}
+
+VMWorkerQueue *vm_worker_queue_create_typed(size_t messages, size_t buffer, size_t receivers,
+    size_t bytes, VMSchemaHandle *type, size_t max_nodes, size_t max_work)
+{
+    if (!type) return NULL;
+    VMWorkerQueue *queue = vm_worker_queue_create(messages, buffer, receivers, bytes);
+    if (!queue) return NULL;
+    queue->snapshots = vm_snapshot_budget_create(bytes, max_nodes, max_work);
+    if (!queue->snapshots || !vm_schema_handle_retain(type)) {
+        vm_worker_queue_destroy(queue);
+        return NULL;
+    }
+    queue->type = type;
+    return queue;
+}
+
+VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *value, VMQueueTicket *out)
+{
+    if (out) *out = (VMQueueTicket){0};
+    if (!queue || !queue->snapshots || !value || !out) return QUEUE_INVALID;
+    if (queue->closed) return queue->aborted ? QUEUE_ABORTED : QUEUE_CLOSED;
+    if (queue->sequence == UINT64_MAX) return QUEUE_LIMIT;
+    Message *message = NULL;
+    for (size_t i = 0; i < queue->message_limit; i++) {
+        if (!queue->messages[i].id) { message = &queue->messages[i]; break; }
+    }
+    if (!message) return QUEUE_LIMIT;
+    Value *copy = NULL;
+    VMSnapshotStatus status = vm_snapshot_create(queue->snapshots, queue->type, value, &copy);
+    switch (status) {
+    case SNAPSHOT_INVALID: return QUEUE_INVALID;
+    case SNAPSHOT_LIMIT: return QUEUE_LIMIT;
+    case SNAPSHOT_CLOSED: return QUEUE_CLOSED;
+    case SNAPSHOT_NO_MEMORY: return QUEUE_NO_MEMORY;
+    case SNAPSHOT_OK: break;
+    }
+    /* No callbacks, suspension or allocation can intervene between admission and
+     * publication. The slot also owns the eventual cancellation/disposition record. */
+    *message = (Message){.id = ++queue->sequence, .state = QUEUE_PENDING, .payload.value = copy};
+    *out = ticket(queue, message->id);
+    advance(queue);
+    return vm_worker_queue_send_status(queue, *out);
+}
+
+bool vm_worker_queue_value(const VMWorkerQueue *queue, VMQueueTicket id, Value **value)
+{
+    if (value) *value = NULL;
+    Message *message = message_for(queue, id);
+    if (!queue || !queue->snapshots || !value || !message || message->released ||
+        (message->state != QUEUE_RECEIVED && message->state != QUEUE_DISCARDED)) return false;
+    *value = message->payload.value;
+    return true;
+}
+
+bool vm_worker_queue_received_value(const VMWorkerQueue *queue, VMQueueTicket id,
+                                     Value **value, VMSchemaHandle **type)
+{
+    if (value) *value = NULL;
+    if (type) *type = NULL;
+    Message *message = message_for(queue, id);
+    if (!value || !type || !message || message->state != QUEUE_RECEIVED ||
+        !vm_worker_queue_value(queue, id, value)) return false;
+    *type = queue->type;
+    return true;
+}
+
+VMSchemaHandle *vm_worker_queue_type(const VMWorkerQueue *queue)
+{
+    return queue ? queue->type : NULL;
+}
+
+bool vm_worker_queue_is_typed(const VMWorkerQueue *queue)
+{
+    return queue && queue->snapshots;
+}
+
+size_t vm_worker_queue_snapshot_workspace(const VMWorkerQueue *queue)
+{
+    return queue ? vm_snapshot_budget_workspace(queue->snapshots) : 0;
 }
 
 VMQueueStatus vm_worker_queue_send_status(const VMWorkerQueue *queue, VMQueueTicket id)
@@ -303,11 +392,11 @@ bool vm_worker_queue_data(const VMWorkerQueue *queue, VMQueueTicket id, const ui
                           size_t *length)
 {
     Message *message = message_for(queue, id);
-    if (!message || !data || !length || message->released ||
+    if (!message || queue->snapshots || !data || !length || message->released ||
         (message->state != QUEUE_RECEIVED && message->state != QUEUE_DISCARDED)) {
         return false;
     }
-    *data = message->data;
+    *data = message->payload.data;
     *length = message->length;
     return true;
 }
@@ -333,6 +422,7 @@ void vm_worker_queue_close(VMWorkerQueue *queue)
         return;
     }
     queue->closed = true;
+    vm_snapshot_budget_close(queue->snapshots);
     for (size_t i = 0; i < queue->message_limit; i++) {
         Message *message = &queue->messages[i];
         if (message->id && message->state == QUEUE_PENDING) {
@@ -349,6 +439,7 @@ void vm_worker_queue_abort(VMWorkerQueue *queue)
         return;
     }
     queue->closed = queue->aborted = true;
+    vm_snapshot_budget_close(queue->snapshots);
     for (size_t i = 0; i < queue->message_limit; i++) {
         Message *message = &queue->messages[i];
         if (!message->id) {
@@ -386,7 +477,7 @@ VMQueueUsage vm_worker_queue_usage(const VMWorkerQueue *queue)
     if (!queue) {
         return usage;
     }
-    usage.bytes = queue->bytes;
+    usage.bytes = queue->snapshots ? vm_snapshot_budget_used(queue->snapshots) : queue->bytes;
     usage.buffered = buffered(queue);
     for (size_t i = 0; i < queue->message_limit; i++) {
         if (queue->messages[i].id) {
@@ -407,9 +498,13 @@ void vm_worker_queue_destroy(VMWorkerQueue *queue)
         return;
     }
     for (size_t i = 0; i < queue->message_limit; i++) {
-        free(queue->messages[i].data);
+        if (queue->snapshots) release(queue->messages[i].payload.value);
+        else free(queue->messages[i].payload.data);
     }
     free(queue->messages);
     free(queue->receivers);
+    vm_snapshot_budget_close(queue->snapshots);
+    vm_snapshot_budget_release(queue->snapshots);
+    vm_schema_handle_release(queue->type);
     free(queue);
 }

@@ -12,6 +12,10 @@
 /* Borrows a decoded program; failure does not free it. */
 bool verify(Program *p, const char **error);
 
+/* Structural signature matching only; does not certify typed entry paths,
+ * instruction operands, hidden environments or runtime value validity. */
+bool verify_schema_functions(const Program *p, const char **error);
+
 bool verify_call_edge(const Function *caller, const Function *callee,
                       bool builtin_pure, bool builtin_async, bool builtin_local, bool awaited);
 

@@ -17,6 +17,600 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+## Retained VM assessment, 13 December 2026
+
+The [retained VM assessment](concurrency-retained-vm-assessment.md)
+found v9 median build times 2.90–3.88% faster than the pre-concurrency
+VM, with 2.27–7.65% higher peak RSS. Typed execution added 8.24–15.19%
+to those build times. Cooperative workers took 1.66–1.84 times the
+serial interval. Four independent VM processes delivered 3.76–3.81
+times the throughput of one. Single-VM workers remain cooperative.
+Performance acceptance and integration remain open.
+
+The [schema handle trials](compact-schema-reads.md) reduced typed instruction
+counts without a reliable elapsed-time gain across both encodings.
+The [call entry trial](compact-call-entry.md) also left the VM unchanged.
+The [field name trial](packed-schema-field-names.md)
+saved time on typed uncached builds but slowed eight of nine substantial
+v9 builds in the wider comparison. The allocator stays unchanged.
+
+The [typed return study](typed-return-cost.md)
+found call release more expensive than result checking. Reusing idle
+contracts reduced median typed rebuild time by 3.6% in a diagnostic VM.
+The [16-slot implementation](scoped-call-reuse.md)
+saved 0.14–0.40 seconds at the paired median across substantial typed
+builds. V9 build times were mixed. The [frame storage change](frame-storage.md)
+then improved all six retention pairs against the VM before call reuse.
+All nine substantial typed builds improved. Cold typed builds used
+8.34 MiB more peak RSS at the paired median.
+The [six-round follow-up](cold-compiler-memory.md)
+found faster combined builds in every round and mixed peak RSS.
+Sampled peak live heap differed by 1,344 bytes.
+The [cached assembly change](balanced-cached-assembly.md)
+reduced elapsed time in 15 of 16 cold and edited pairs. Peak RSS
+rose in six of eight v9 pairs and fell in all eight typed pairs.
+The [refreshed compilers](refreshed-compiler-comparison.md) beat
+historical v9 at the median on uncached and cold builds. After an
+edit, v10 took 4.12% longer than historical v9 and 13.88% longer
+than current v9. The typed tree used 8.01% more peak RSS than
+historical v9.
+The [shared string table](shared-cache-texts.md)
+then reduced the typed edit gap from 13.12% to 7.82% in a separate
+trial. The wider v9 check found mixed timings and a paired median
+peak RSS increase of 11.22 MiB on the codec edit. Two diagnostic
+pairs showed only 3,952 extra bytes of sampled peak live heap.
+The [native lookup filter](native-value-lookup.md)
+saved about half a second on cold builds for both encodings.
+The edited gap between medians stayed at 0.425 seconds in that
+comparison. The [call trials](typed-call-arguments-and-reuse.md)
+left the compiler and 16-slot VM unchanged. More slots helped cold
+typed builds but gave mixed edit timings and slowed the typed tree.
+[Reusing frame storage](live-call-frame-setup.md) saved 55 ms
+at the paired median over eight repeated v10 edits. All four typed
+tree pairs improved. Cold compilation showed no clear time saving.
+[Scalar array checks](scalar-array-validation.md) cut a repeated
+array workload from 150 to 100 ms. All four v10 edits improved,
+while twelve cold pairs split evenly. The [cumulative v10 comparison](cumulative-v10-performance.md)
+found the current compiler and VM faster in all 30 uncached, cold
+and edited pairs. With default output, median edit time fell from
+7.180 to 6.075 s. With v10 output, it fell from 32.285 to 31.485 s.
+A v10 artifact miss still triggers a full build.
+[Sorting by emitted name](typed-function-ordering.md)
+then cut median uncached v10 output time from 31.395 to 16.980 s.
+Edited builds fell from 31.070 to 16.635 s, with 21.92 MiB higher
+median peak RSS. The
+[typed body trials](typed-body-reuse.md) reused 67 of 70
+modules. The smaller cache saved 0.22–0.29 s per edit but added
+7.34–7.84 s cold and over 50 MiB of peak memory after editing.
+The [compiled function trial](typed-code-reuse.md)
+reused 1,231 of 1,283 functions. It saved 3.45–3.47 s on the
+same edit and added 0.29–0.31 s cold. With
+[verification and fallback](verified-typed-reuse.md), the
+saving was 2.96–3.16 s. Adding a reachable helper lost all hits.
+[Matching by name and identity](typed-function-matching.md)
+retained 1,231 hits on both insertion and removal. The prototype
+cost 0.53–0.57 s on a shared parser edit. The
+[performance recommendation](compiler-performance-recommendation.md)
+is to stop the trials and keep the cache separate from PR #808.
+The owner approved development integration subject to green hosted
+checks. Final performance acceptance remains open.
+
+The [compact base layout](compact-base-values.md)
+reduced peak RSS in all 18 substantial paired compiler builds.
+Median paired uncached savings were 50.09 MiB on v9 and 21.22 MiB
+on v10. Worker snapshot charges stayed the same. The typed execution
+gap remains open.
+
+The [empty array comparison](v9-live-value-memory.md#distinct-empty-arrays-in-the-vm)
+found that skipping empty slot allocations kept literals distinct and
+reduced uncached build time in all six pairs. Median paired peak RSS
+fell by 8.58 MiB on v9 and 5.44 MiB on v10. Keep separate identities.
+Sharing changes which payloads fit worker snapshot limits.
+
+The earlier checkpoints below retain their original measurements.
+
+The [12 December development integration proposal](concurrency-integration-disposition.md)
+keeps the ordinary-runtime and typed costs below open, with explicit responsible
+roles and pre-promotion review triggers. The owner's 12 December clarification
+keeps performance open to revisiting. The [final-candidate reassessment](concurrency-final-performance-reassessment.md)
+now passes 63 compiler/runtime cells, 20 worker cells and four profiles. Longer
+builds retain 2.01–2.83% ordinary wall overhead and 9.14–12.27% RSS overhead;
+v10 adds 25.17–26.12% wall. The [completed member-contract census and trial](member-contract-resolution-trial.md)
+reject scalar-member borrowing despite fewer instructions: wall/CPU results do
+not improve and ordinary RSS rises. A subsequent
+[empty-array specialisation](empty-array-member-specialisation.md) avoids temporary
+handles for eligible empty members. Four paired builds improve typed compiler
+wall/CPU by 2.96%/2.92%, with exact outputs; full canonical validation passes in 1217 seconds. Ordinary
+RSS and saved-array controls remain mixed. Ordinary memory, remaining typed cost
+and worker-copy attribution remain open; neither owner acceptance nor default-v10
+promotion is recorded.
+
+The subsequent [packed named-value storage delivery](packed-named-value-storage.md)
+passes canonical validation and fresh final-executable comparisons. Ordinary-v9 compiler wall/CPU medians improve 8.22%/7.59%; typed-v10 improves 7.41%/7.35%. Peak RSS medians change -3.32% for v9 and -0.30% for v10. Typed compilation still takes 22.94% longer than current v9 in this series.
+The two-allocation prototype has lower compiler RSS than the selected faster
+one-allocation prototype; that trade-off and the failed historical-count test
+remain recorded. The owner has not accepted the remaining costs.
+
+The [checked lookup comparison](typed-call-cost.md#product-comparison)
+passed full validation in 1,099 seconds against a 120 second target.
+Direct function lookup reduced typed compiler wall time by 3.04% and CPU
+time by 2.90%. The initial v9 wall increase of 1.98% did not repeat in six
+further pairs (-0.74%). Typed compilation took 15.64% longer than v9 in
+the product comparison. Ordinary performance and acceptance remain open.
+The delivery maintainer should recheck v9 and saved arrays alongside the
+next candidate. Keep the change in development pending that review.
+
+The [nominal handle comparison](nominal-enum-handles.md) passed full validation in
+1,100 seconds against the 120 second target. Typed compiler wall time fell 4.52% and CPU time fell 4.74%. The typed
+wall median was 13.39% above v9 in this series. V9 wall medians changed
++0.40% initially and -0.22% in a separate recheck. Most v9 pairs slowed.
+Ordinary performance and acceptance remain open.
+Retain the change for development. The delivery maintainer should recheck
+ordinary compiler and array costs under controlled load before integration.
+
+The [flat collection checks](type-checking-after-enum-reuse.md#rebuilt-product) passed full validation
+in 1,100 seconds against the 120 second target. Median time fell 27.50% and 42.86% in programs repeatedly passing
+4,096-entry scalar sets and record maps respectively. Typed compiler
+wall time fell 0.32% and v9 fell 0.04%. The typed median was 13.80% above
+v9. Both ordinary saved workloads slowed by 0.01 seconds at the median.
+Retain for development. The delivery maintainer should recheck ordinary
+workloads under controlled load before acceptance.
+
+The [updated compiler profile](compiler-profile-after-variant-matching.md) measured a 6.80% typed
+wall time gap across six pairs. Direct calls remain the largest extra
+instruction cost.
+
+The [call storage trial](typed-call-storage-trial.md) cut the paired median typed
+instruction count by 3.700 billion. The corresponding wall saving was
+0.025 seconds and CPU time rose by 0.040 seconds. Keep the current
+allocator.
+
+The [cycle profile](typed-compiler-cycle-profile.md) measured a 7.04% typed wall
+time gap. Arrays with a nominal leaf accounted for 2,273,615 of
+3,391,470 dependency walks.
+
+The [direct ordering trial](nominal-array-order-trial.md) improved elapsed time
+in four of twelve ordinary typed pairs. Both series had a paired
+median slowdown of 0.025 seconds. Keep the general walker. Performance acceptance remains open.
+
+The [numeric variant index](variant-index-matching.md)
+replaces the name comparison after enum type validation. Typed compiler
+wall time improved in five of six pairs, with a paired median saving of
+0.315 s. The v9 control also improved. Performance acceptance remains open.
+
+The [typed variant matching change](typed-variant-matching.md)
+avoids resolving a non-generic enum again when the subject holds
+the expected canonical type. The integrated typed wall time improved
+by a paired median of 0.105 s. V9 timings split evenly and its paired
+median instruction count rose by 1.569 billion. Retain for development
+and keep performance and memory acceptance open.
+
+The [populated array trial](populated-array-member-trial.md)
+removed 690,244 temporary handle allocations per typed build, but only
+three of eight typed comparisons finished faster. The trial was rejected.
+The runtime is unchanged and performance acceptance remains open.
+
+The [scalar record trial](scalar-record-field-trial.md)
+reduced typed instructions in eight of eight ordinary compiler pairs.
+Timing gains varied and typed peak RSS rose in seven pairs. The trial
+was rejected. Populated uniform nominal arrays accounted for 96.6%
+of temporary handle allocations during record field resolution.
+
+The [schema layout comparison](schema-code-layout.md)
+found that moving code alone slowed v9 in five of six rounds but sped
+it up in three of four rounds with fixed paths. Neither shortcut alone
+showed a consistent timing benefit. All 86 compiler outputs matched.
+The VM remains unchanged and performance acceptance stays open.
+
+The [identity and live type lookup trial](type-identity-and-live-leaves.md)
+reduced typed compiler instructions by about 4.15 billion, but default
+v9 compilation slowed in all eight final pairs. The trial was removed.
+The restored VM matches 746d5e58 byte for byte. Performance remains open.
+
+The [native result and function-entry changes](native-results-and-function-entry.md)
+passed validation in 1,105 seconds against the 120 second target.
+Typed compiler wall and CPU medians fell 1.26% and 1.63%.
+The typed wall median was 12.03% above v9. Higher v9 compiler and typed
+array memory peaks in the first series did not repeat at the same scale.
+Memory and performance acceptance remain open.
+The delivery maintainer should repeat memory checks under controlled
+load before integration.
+
+GI#789 acceptance work (10 December 2026): the delivery maintainer owns the
+[performance analysis and optimisation checklist](typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance).
+The [initial audit and comparison](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)
+uses the same v9 compiler/source under pre-GI#789 and current VMs, then current
+v10. Three full compiler-source runs per variant give median wall times of
+18.95s, 21.49s and 42.65s, and median peak RSS of 460.56, 574.44 and 571.75 MiB.
+The owner rejected the current overhead on 10 December 2026. The
+[remediation delivery plan](typed-artifact-execution-contract.md#performance-remediation-delivery-plan)
+holds default-v10 promotion, prioritises measured schema-resolution costs and
+requires separate causal attribution of the v9 increase before choosing a fix.
+The historical VM already includes preceding ergonomics work; identical compiler
+bytes and source were used, so their differences cannot explain this paired result.
+Repeat comparisons after remediation and seek explicit owner acceptance. The
+delivery maintainer owns those next actions. Incremental caching, representative
+programs and composed concurrency still need measurement; these initial local
+samples do not establish statistical confidence or performance parity. The
+rejected costs remain open and may not be carried forward as accepted trade-offs.
+
+GI#789 first remediation checkpoint (10 December 2026):
+[paired measurements](../../../tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+show v10 compiler-source compilation median 45.21s before and 28.33s after the
+bounded resolver change, a 37.3% reduction with identical output. This is progress
+against the slow candidate, not acceptance against the historical baseline.
+The eight-run balanced v9 follow-up gives 20.695s before and 21.890s after, a 5.8%
+median slowdown. The delivery maintainer owns a controlled binary-layout comparison;
+the checkpoint stays provisional and the cost may not enter acceptance without
+resolution or explicit owner disposition. A historical-VM control
+with only larger Value padding raises median RSS from 461.70 to 576.91 MiB,
+supporting layout/allocation costs as a major contributor without proving exact
+attribution. The delivery maintainer next owns the bounded layout experiment,
+continued profiling and final workload comparisons. All residual concerns remain
+open; no performance acceptance is claimed.
+
+The [compact-header checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026)
+reduces Value from 88 to 80 bytes on the measurement host, lowering full-compiler
+median RSS by 62.22 MiB (10.7%) for v9 and 59.03 MiB (10.2%) for v10. Timing
+ranges overlap; no speedup or parity is claimed. Separately linked v9 controls
+show a 1.2% median difference rather than the earlier 5.8%, without proving its
+cause. Remaining ordinary/typed execution costs and final acceptance stay open.
+Matching v9/v10 profiles and broader workload comparisons are next; default-v10
+promotion remains held.
+
+The [cleanup and HTTP classification checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-empty-cleanup-calls-10-december-2026)
+removes empty metadata cleanup calls, releases only resolved generic arguments
+and rejects unrelated HTTP operation names before table lookup. Reviewed failure/
+retry and exact-ID tests pass. Separate paired series show modest reductions:
+cleanup v9/v10 wall medians improve 2.1%/1.5%; the HTTP follow-up v10 median
+improves from 26.46 to 25.52s (3.6%). The latter also changes v9 timing despite
+v9 skipping that runtime classifier, so code-placement/measurement uncertainty
+remains explicit. All 27 compiler outputs are identical. Final v10 still takes
+24.9% longer than v9 in the follow-up. Contract construction/allocation is the
+next measured target; broader comparisons and final acceptance remain open.
+
+The [live core-handle checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-live-core-handle-sharing-10-december-2026)
+shares existing immutable core handles within each owner, with a charged
+104-byte owner index on this host and no retained handle cache. Native, complete
+typed-execution and focused sanitizer checks pass after independent review.
+Paired v10 median time falls 25.58 to 24.61s (3.8%) and retired instructions
+fall 3.9%; all 15 compiler outputs match. Ordinary-v9 median is 1.6% slower,
+and RSS medians rise slightly within overlapping ranges. Those concerns remain
+open. Final v10 is still 17.6% slower than v9 in this series.
+
+The [cached-build and saved-workload follow-up](../../../tests/VALIDATION_PROFILE.md#gi789-cached-builds-and-saved-workloads-10-december-2026)
+records 120 observations across three rotated series, including 750 hello
+launches in 15 timed batches. All expected outputs and cache reference bytes
+match. Against the preceding VM, typed retained-tree, cold-cache and edited-build
+medians fall 8.1%, 5.4% and 8.5%; typed arrays show no improvement. Current typed
+execution still takes 33.7% longer than v9 on repeated trees, 21.3% on arrays,
+and 18.6%/18.0% on cold/edited builds. Warm builds take 0.04–0.07s, too close to
+timer resolution for fine percentage comparisons. Ordinary-v9 time/RSS concerns
+remain open. Performance acceptance, final full validation and default-v10
+promotion remain held.
+
+The [constructor scratch checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-constructor-operand-scratch-10-december-2026)
+removes temporary heap operands for constructors of up to eight members and
+shares their dispatch block. Reviewed boundary/ownership tests and 7,192 allocation
+failures pass normally and under sanitizers. Final paired tree medians improve
+1.1%/1.7% for v9/v10 and arrays improve 7.9%/3.3%. All 80 observations across the
+initial, follow-up and final series retain correct outputs. Final compiler wall
+medians are +0.1%/-1.2%, with instruction counts +0.5%/+0.1%; the earlier mixed
+compiler results remain visible, so compiler speed is inconclusive. Ordinary-v9
+concerns, performance acceptance and promotion remain held.
+
+The [live call-contract checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-live-call-contract-sharing-10-december-2026)
+shares immutable nongeneric environments only while callers retain them, with
+charged owner-local weak slots. Reviewed quota, lifetime and failure/retry tests
+pass; existing work limits and value checks remain intact. All 36 measured outputs
+match. Typed tree median time improves 12.0%, with instructions down 12.1%; compiler
+v10 time improves 1.2%, with instructions down 1.8%; arrays are unchanged. Ordinary
+v9 medians worsen 1.4–2.4% with overlapping ranges, so that concern
+remains open. A [separate balanced v9 follow-up](../../../tests/VALIDATION_PROFILE.md#gi789-controlled-v9-follow-up-10-december-2026)
+checks all 48 measured outputs and six warm-ups: tree median improves 2.28%,
+but arrays/compiler worsen 1.43%/1.10%. Pair directions are mixed and ranges
+overlap; instruction medians change by less than 0.1%. This does not establish
+no regression. A fresh typed compiler profile confirms residual call setup and
+value/allocation work. The [lookup experiment and partial layout control](../../../tests/VALIDATION_PROFILE.md#gi789-typed-function-lookup-10-december-2026)
+retain all 64 correct measured outputs. Name-based typed lookup is rejected:
+compiler median time worsens 6.12%, with no demonstrated tree/array benefit.
+The runtime returns to its preceding baseline; useful entry regression tests stay.
+Partial-layout v9 array/compiler medians improve 1.43%/1.05%, so the preceding
+slowdown does not repeat there, but causal attribution and final v9 acceptance
+remain open. This led to the direct-call index work below.
+
+The [verified direct-call index checkpoint](../../../tests/VALIDATION_PROFILE.md#gi789-verified-direct-call-indices-10-december-2026)
+reuses the existing instruction field after verification, with bounds and exact
+pointer checks before callee access. External entry and owner/value checks remain.
+Reviewed cache/re-verification regressions and full native, sanitizer, fault and
+typed execution checks pass. In 48 paired observations, typed compiler median
+time improves 3.76% with instructions down 0.78%; typed trees improve 1.19%,
+and typed arrays are unchanged. V9 compiler median time worsens 6.16% in that
+matrix; a separate six-pair follow-up plus two warm-ups gives effectively
+unchanged time (-0.26%), so the slowdown does not repeat there. Both series
+remain visible and ordinary-v9 acceptance is still open. Retain the candidate
+on the development branch and audit residual typed value-validation/metadata
+work next. Performance acceptance, final full checks and promotion remain held.
+
+The subsequent [schema fast-path experiment](../../../tests/VALIDATION_PROFILE.md#gi789-schema-fast-paths-10-december-2026)
+was rejected. Three shortcuts reduced typed compiler instructions by 1.33%,
+but a warmed 60-launch comparison (12 warm-ups, 48 measured observations)
+showed ordinary-v9 compiler median wall time up 3.97%, slower in all four pairs.
+Typed compiler wall time improved only 0.42%, with mixed paired results.
+The runtime is restored to the preceding direct-call index checkpoint; exact
+work-limit, resolution and allocation-order regression tests are retained.
+The evidence does not establish a cause for the slowdown. Repeated generic
+environment validation during call construction remains a candidate for audit,
+not an implemented optimisation. Acceptance and promotion remain held.
+
+The [call-environment validation experiment](../../../tests/VALIDATION_PROFILE.md#gi789-call-environment-validation-10-december-2026)
+also failed to improve performance and was rejected. Its fixed warmed series
+shows typed compiler median time up 0.90%, slower in all four pairs, with
+instructions up 0.09%. The previous runtime is restored; maximum-arity, public
+validation and allocation-rollback tests are retained. Normal/sanitizer and
+complete typed-execution checks passed for the candidate. The next bounded
+experiment is terminal equality: assembly confirms traversal-stack setup before
+simple comparisons, but its cost and any benefit from separation are unmeasured.
+Exact comparison and allocation behaviour must remain unchanged. Performance
+acceptance and promotion remain held.
+
+The [terminal equality investigation](../../../tests/VALIDATION_PROFILE.md#gi789-terminal-equality-10-december-2026)
+tested two distinct implementations; both were rejected. The first slowed
+compiler medians 7.81% (v9) and 5.90% (v10). The second variant inlined its
+classifier but still worsened medians 5.74% and 4.54%, despite lower instruction
+counts. Separate focused tests showed terminal gains but
+continued deep-equality losses. The runtime is restored; endpoint, mixed-value
+and exact traversal-growth regression tests are retained. Next, characterise
+root kinds, terminal decisions, nested visits and depth/allocation frequencies
+in the retained compiler workloads before another refactor. Diagnostic counts
+will require byte parity and are not performance evidence. Acceptance remains open.
+
+The [compiler equality census](../../../tests/VALIDATION_PROFILE.md#gi789-compiler-equality-census-10-december-2026)
+now supplies that diagnostic evidence. Four runs per probe preserve exact compiler
+bytes and base counts: 170,571,073 calls, 132,466,511 structural roots, at most nine
+live traversal frames and no traversal-growth allocations. The record-name
+refinement accounts for all eligible roots; declaration and module identity
+labels contribute 99.79%. Repeats agree within each format; v9 and v10 use
+different raw label spellings but have the same counts. Counts are main-thread
+events, not timings or source-call attribution. The next bounded experiment is
+a name-mismatch prefilter in the two signature-array lookups, retaining full
+identity checks and last-match behaviour. No product change or speed-up is claimed
+here; performance acceptance and promotion remain held.
+
+The [signature lookup experiments](../../../tests/VALIDATION_PROFILE.md#gi789-signature-lookup-experiments-11-december-2026)
+reject both rewrites. Name-prefilter compiler medians worsen 7.14% (v9) and
+7.31% (v10); reverse indexing fails its separate v9 screen. Original compiler
+source is restored, with 24 lookup regressions retained and all 4,057 focused
+assertions passing. A subsequent entry/return observer identifies 61,101 body
+lookups over 1,655-entry arrays, totalling 101,122,155 full-scan comparison
+opportunities; emission lookup contributes 360,790. Both baseline formats agree
+and preserve exact output bytes. Counts are not timings or proof of shared array
+identity. Next, assess an immutable name-bucket index bound to the exact signature
+set and shared through body contexts, preserving full identity and last-match
+selection while measuring construction and retained memory. No optimisation is
+retained from this checkpoint; acceptance and promotion remain held.
+
+The [shared body-signature index](../../../tests/VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+is retained as a development improvement. One immutable index per complete checking
+pass is shared through guards, bodies, effects and derived contexts; lookup keeps
+full identity and last-match behaviour. All eight measured compiler pairs improve:
+v9 medians fall 19.050 to 12.970s (31.92%), and v10 22.455 to 16.765s (25.34%).
+All outputs are byte-identical. The v10/v9 median gap nevertheless grows from
+3.405 to 3.795s (29.26% over indexed v9), and v10 peak RSS median rises 8.84 MiB
+(1.71%, with overlapping ranges). These concerns remain open. Focused suites pass
+4,071, 467 and 14 assertions; the saved v10 fixture passes 32. Candidate v9
+self-compilation and the rebuilt typed writer preserve exact compiler bytes.
+Next, attribute typed work in index construction and repeated lookup before
+another rewrite. Final seed/full validation, broader performance acceptance and
+default-v10 promotion remain held.
+
+The subsequent [schema attribution census](../../../tests/VALIDATION_PROFILE.md#gi789-typed-schema-attribution-11-december-2026)
+finds one index construction and 61,101 lookups, with no collection traversal
+inside the lookup hook intervals. Two repeats per format agree exactly and all
+four compiler outputs match the frozen baseline. The typed workload makes
+126,017,375 schema-resolution calls and 31,106,671 successful handle allocations;
+more than 99% of each occurs outside the selected construction/lookup intervals.
+These are overlapping event counts, not elapsed-cost attribution. Four native
+profiles retain exact outputs but fail their endpoint-coverage gate, so their
+resolver/allocation call chains are exploratory evidence only. A second repeated
+census identifies 3,324,410 allocations (10.69% of the total) within requests
+that could reuse an already-retained call result. This selects a bounded reuse
+trial; it does not predict speed-up. Performance acceptance remains open.
+
+The [retained call-result trial](../../../tests/VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026)
+reuses an existing result handle without new persistent storage, preserving
+ordinary resolution on misses and failed retains. Full normal native-unit and
+native-fault suites pass, including 7,142 injected allocation failures; focused
+sanitizer schema checks also pass. All 20 compiler outputs match exactly. In the
+four paired rounds, v10 median wall time falls 16.635 to 16.520s (0.69%) and retired
+instructions fall 1.00%; wall time improves in three pairs and rises in one.
+V9 wall changes split evenly in direction, with medians 12.750 and 12.725s.
+This is a small development improvement, not a general performance guarantee or
+proof of no v9 regression. V10 median peak RSS falls 0.82% in this series, which
+does not resolve the earlier memory concern. The typed median remains 29.82% above
+v9. Next, quantify repeated resolution during record-member validation and call
+construction before choosing another optimisation. Final seed/full validation,
+wider performance acceptance and default-v10 promotion remain open.
+
+The subsequent [resolver-origin census](../../../tests/VALIDATION_PROFILE.md#gi789-resolver-origin-attribution-11-december-2026)
+finds 27,782,261 remaining handle allocations in the fixed typed compiler workload.
+Record-field resolution accounts for 12,955,799; call-construction parameters and
+results account for 7,435,062. Closed collection-root requests account for
+16,838,227 allocations across all origins (60.61%), including their descendant
+handles. Two diagnostic repeats agree exactly and preserve the frozen compiler
+output. These counts motivate a bounded trial of weak sharing for closed compound
+roots; they are neither live-hit counts nor predicted runtime savings. The trial
+must preserve generic binding and weak-slot cleanup, keep per-handle storage
+unchanged, and demonstrate useful reuse and whole-workload performance before
+retention. Performance acceptance remains open.
+
+The [closed-root sharing trial](../../../tests/VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+now demonstrates 13,917,409 live hits and 51.04% fewer schema-handle allocations
+on the fixed typed compiler workload. Full normal and sanitizer native suites
+pass. The first ordinary-link timing series improved v10 but slowed v9 and was
+not retained as-is. A separate sharing-plus-schema-last comparison improves
+v10 median wall time from 17.415 to 16.590s (4.74%), with all four pairs faster.
+V9 medians are 13.420 and 13.280s, with mixed pair directions; its median peak
+RSS rises 5.97 MiB (1.14%), which remains an unresolved memory observation.
+This supports provisional development retention, not programme acceptance.
+Typed execution remains 24.92% above v9 in this series. Next, attribute the
+remaining typed execution cost and assess the memory observation; final
+seed/full validation, broader performance acceptance and default-v10 promotion
+remain open. No website or release-publication change is involved.
+
+The [post-sharing investigation](../../../tests/VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026)
+retains four valid interior profiles and two identical work censuses. Scalar
+roots account for 25,956,611 structural checks; only 5,749 eligible child visits
+find a live weak slot. This favoured an isolated scalar trial over broader child
+sharing. That trial is rejected: typed median wall time rises 4.32%, with three
+of four pairs slower and effectively unchanged retired instructions. The
+retained runtime is restored exactly; additional scalar regression tests remain.
+Four separate v9 memory diagnostics observe no main-thread schema owners and
+only small, mixed live-allocator differences at execution return and cleanup.
+They neither explain nor erase the earlier RSS observation. No further runtime
+trial is selected here. Representative workload, memory, worker and final
+programme acceptance remain open; no default-v10 promotion is authorised.
+
+The owner-directed [bounded representative assessment](../../../tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+now completes all 63 cells with exact outputs and expected cache traces. Both
+ordinary runtime arms use the same current indexed v9 compiler; this isolates
+runtime changes rather than comparing different compiler implementations.
+Uncached medians are 13.29s historical, 13.83s current v9 and 17.04s current v10.
+Across uncached, empty-cache and edited builds, current ordinary wall overhead is
+3.5–4.1% and peak-RSS overhead 9.5–13.9%; v10 adds 23–27% wall time over current
+v9 while using 3.9–6.0% less peak RSS. Tree/array typed costs remain visible too.
+Unchanged cached builds measure 40/40/50ms, too coarse for a precise ratio claim.
+Five existing worker correctness selections pass, but the current native task
+owner is single-threaded/cooperative and source adapters expose send/receive,
+not owner creation. Representative worker throughput, latency and scaling remain
+unmeasured. Three repetitions per scenario provide descriptive evidence, not
+statistical confidence or general acceptance. No runtime change or further
+optimisation trial was made; performance acceptance and default promotion remain
+explicit owner decisions.
+
+The [cooperative byte pipeline assessment](../../../tests/VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+now passes all 16 fixed runs and lifecycle/output checks. For the same 256-record
+normalisation workload, median native time is 0.533s serial and 1.105/1.584/1.801s
+with one/two/four cooperative handlers. The 2.07x/2.97x/3.38x ratios are a material
+cost of this current pipeline, not a historical regression or multicore scaling
+result. Peak RSS rises by 0.102–0.180 MiB in this fixture. Runtime code is unchanged.
+The delivery maintainer owns the unresolved cost; the next bounded diagnostic
+will distinguish resumption, task bookkeeping and host observation before any
+fix is selected. Transport attribution, composite performance, per-record latency
+and explicit acceptance remain open. Broad compiler micro-optimisation stays
+stopped and default-v10 promotion remains held.
+
+The [bounded execution-path attribution](../../../tests/VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+now passes all 25 separate fixed cells. Median native times are 0.538s direct,
+0.640s resumable, 1.089s for a queue-free worker group, 1.103s full pipeline and
+1.096s with read-only observation disabled. The no-queue group already exhibits
+substantial extra work; observation removal has mixed pair directions. The next
+target is repeated task/group bookkeeping around each instruction, beginning with
+an invariant audit that preserves cancellation, failure and authority boundaries.
+No runtime fix, additive cost allocation or transport attribution is claimed.
+The earlier 16-cell series stays intact and is not pooled with these controls.
+
+The [final bounded scheduler assessment](../../../tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026)
+passes six profiles and all 96 checked batches on the unchanged runtime.
+Instruction-execution ancestry is separated from task-pump self work, but merged
+addresses prevent attributing a substantial cost to the removable preparation
+scan. Independent review supports stopping this search without another state
+counter or runtime trial. The scan guard remains an unselected hypothesis;
+remaining overhead is neither dismissed nor accepted. The delivery maintainer's
+consolidated [decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+now presents retained gains, unresolved costs and remaining acceptance gates.
+The supported State-poll regression covers same-time READY-count transitions;
+the earlier real-network test label was too broad because the task owner exposes
+no network grant. The recommended continuation is application completion/drain
+semantics and a representative composed native-owned
+service case. Public owner construction and multicore execution remain explicit
+scope decisions. Performance acceptance is still the owner's decision.
+No broad compiler rerun or default-v10 promotion follows from this assessment.
+
+The [READY-root trial](../../../tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+replaces only the worker group's preliminary registered-root scan with an exact
+count. Normal and supported sanitizer native checks pass, as do all 48 fixed
+observations. One/two-handler wall medians improve 3.35%/5.37%; two handlers improve
+in all six pairs with separated ranges, and every worker instruction pair is
+lower. Four-handler wall time and serial remain mixed; serial's median rises
+0.44%, while four-handler RSS rises in five of six pairs. Independent review
+supports retention. Canonical make check passes in 1227.4 seconds, including
+unit, bootstrap, functional, release-smoke and quick-start checks. The
+scheduler cursor, preparation and failure boundaries remain unchanged; broader
+performance acceptance stays open.
+
+The [post-guard attribution check](../../../tests/VALIDATION_PROFILE.md#gi789-post-guard-worker-attribution-11-december-2026)
+passes all 60 fixed observations. Against the original runtime, the retained
+guards reduce queue-free group and W1 pipeline medians by 11.19%/11.24%, with all
+six matched pairs faster in each mode. This confirms the existing change, rather
+than adding another optimisation. Current group/resume time remains 1.492 times;
+pipeline/group is 1.015 times with mixed rounds and cannot be attributed to copies.
+Direct execution is 1.43% slower by median, with mixed pairs; ordinary-runtime
+parity and broader performance acceptance remain open. A source audit records
+3,793,920 payload bytes copied across the fixed byte pipeline, not their duration.
+An exact READY count remains an unmeasured candidate; no runtime change or further
+timing trial is selected by this evidence-only checkpoint.
+
+The [combined scheduling guards](../../../tests/VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+now skip unchanged outcome collection and settlement scans while preserving all
+pump preparation and instruction-level failure checks. All 72 fixed observations
+pass. One/two/four-handler wall medians improve 9.87%/13.84%/17.47% against the
+original runtime, with every matched worker pair faster. The serial control is
+1.43% slower, with four of six pairs slower; that remains unresolved. Worker
+instruction medians fall 11.58–26.52%, while small RSS differences have no assigned
+cause. Independent review and normal/supported sanitizer native suites pass.
+A stale expected package inventory caused the first full-check failure and has
+been corrected. The four stale typed-worker registry test expectations are also corrected and
+reviewed, with 764 focused compiler tests passing. Final canonical make check
+passes in 1,184.3s, including unit, bootstrap, functional, release-smoke and
+quick-start checks. Both guards are retained on the development branch; broader
+concurrency performance acceptance remains open.
+
+GI#789 endpoint descriptor observation (9 December 2026): descriptors reuse bounded
+parameterised schema storage and the existing Value schema pointer. Minting retains
+the descriptor and charges one Value header; binding compares the declared payload
+under existing schema work bounds. No scheduler or message copy is added.
+
+GI#789 generic handler observation (9 December 2026): native entry passes closed
+type arguments through the existing checked call environment. The frame owns
+retained handles and releases them on completion, cancellation or failed setup.
+No scheduler, message-slot or payload-copy cost is added. Generic call metadata
+uses the existing schema budget; final workload acceptance remains pending.
+
+GI#789 handler admission observation (9 December 2026): dispatch retains the
+existing snapshot rather than copying it again. Admission resolves a temporary
+closed call contract for exact schema comparison, followed by ordinary checked
+frame construction; the temporary contract is released before task admission.
+The worker-group controller retains one additional borrowed Program pointer.
+Representative end-to-end workload acceptance remains pending.
+
+GI#789 native service observation (9 December 2026): configured queues reuse the
+existing service and wait records; no per-message wrapper or additional scan is
+introduced. Typed sends incur the already recorded snapshot copy. Native receives
+report readiness and borrow the retained snapshot rather than copy its payload
+again. This does not measure future typed language completion or handler dispatch.
+
+GI#789 native queue observation (9 December 2026): typed admission adds bounded
+snapshot planning/copy to the existing queue lifecycle, with no scheduler change.
+A mode-selected payload union preserves the 40-byte message slot; the queue
+controller grows from 80 to 96 bytes on this Mac. Snapshot workspace is allocated
+only for typed queues and reported separately. Representative workload acceptance
+remains batch-end work.
+
+GI#789 native snapshot observation (9 December 2026):
+Preliminary local cost evidence: `build/vm/test_snapshot --bench` took 4.286 ms
+for 1000 snapshots of a 64-Nat array, versus 0.151 ms for shallow array construction
+retaining the original elements. These perform different work; the latter provides
+no isolation or retained-payload bound. The snapshot charged 6508 bytes, with
+540752 bytes of separately reported workspace for the test configuration. The
+reservation pointer increases Value headers from 80 to 88 bytes on this Mac.
+This affects ordinary values too and remains a batch-end memory/performance
+review item. The delivery maintainer owns representative workload measurements
+and the final disposition; retaining this simple ownership model during development
+is proposed, not final performance acceptance. No new numeric gate is introduced.
+
+See the [snapshot checkpoint](composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).
+
 Strings/local updates observation (3 December 2026): final paired compilation
 of the same compiler source produced identical bytecode in 15.39s with the
 baseline and 16.08s with the candidate. The 0.69s increase is a limited observation,

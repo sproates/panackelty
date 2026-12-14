@@ -1,3 +1,8 @@
+import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules_with_sources}
+import project/src/compiler/typed_source_maps::{inspect_typed_source_map}
+import project/src/compiler/artifact_format::{typed_artifacts_enabled}
+import project/src/bytecode/typed_codec::{compile_checked_typed_modules}
+import project/src/compiler/loader::{loaded_package_binding_graph}
 import project/src/bytecode/codec::{EncodedFunction, serialize_encoded_functions}
 import project/src/compiler/module_cache::{ModuleCache, module_cache, cached_module_bodies, save_module_bodies, cached_module_code, save_module_code, cached_source_summaries, save_source_summaries}
 import project/src/compiler/compilation_cache::{CompilationCache, compilation_cache, cached_compilation, save_compilation, cache_trace, cached_standalone_inputs}
@@ -28,9 +33,9 @@ import project/src/project_model/package_manifest::{package_manifest_byte_limit}
 import project/src/compiler/parser::{Program}
 pub import project/src/compiler/types::{Diagnostic}
 import project/src/compiler/diagnostics::{diagnostic_with_source}
-import project/src/compiler/emitter::{BytecodeProgram, SourceMappedProgram, compile_program, compile_program_with_sources, render_bytecode}
+import project/src/compiler/emitter::{BytecodeProgram, compile_program, compile_program_with_sources, render_bytecode}
 import project/src/bytecode/codec::{serialize_bytecode}
-import project/src/compiler/source_maps::{SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_location, source_map_reverse, source_map_write, source_snapshots_unchanged, serialize_source_map, source_map_function_selector}
+import project/src/compiler/source_maps::{SourceMapView, legacy_source_map_view, serialize_source_map_view, source_map_location_view, source_map_reverse_view, SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_write, source_snapshots_unchanged, source_map_function_selector}
 import project/src/compiler/module_bindings::{ModuleBodyAvailability.SummaryModuleBodies, source_module_identity, source_package_module_identity}
 import project/src/compiler/project_frontend::{prepare_project_program, prepare_project_program_with_dependencies}
 import project/src/bytecode/decoder::{validate_bytecode, disassemble_bytecode}
@@ -179,7 +184,8 @@ pure without_final_newline(text: Str): Str {
 
 run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str], cache_enabled: Bool): Nat {
   if command == "disasm" {
-    run_source_disassembly(path)
+    if typed_artifacts_enabled() { report_driver_error("typed source disassembly is not yet supported") }
+    else { run_source_disassembly(path) }
   } else {
     entry = path_support.resolve(path)
     stdlib = match std_environment.get("PANACKELTY_STDLIB_PATH") {
@@ -191,7 +197,7 @@ run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str
     match early {
       Some(artifact) => driver_use_artifact(command, entry, path, output, program_arguments, artifact),
       None() => {
-        source: LoadedProjectSources = if cache_enabled && std_environment.get("PANACKELTY_COMPILE_SUMMARY_CACHE") != Some("0") &&
+        source: LoadedProjectSources = if cache_enabled && !typed_artifacts_enabled() && std_environment.get("PANACKELTY_COMPILE_SUMMARY_CACHE") != Some("0") &&
             std_environment.get("PANACKELTY_COMPILE_CODE_CACHE") != Some("0") {
           load_project_sources_summarised(path, cached_source_summaries(entry, driver_project_root(entry), stdlib))
         } else { load_project_sources(path) }
@@ -199,6 +205,20 @@ run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str
       }
     }
   }
+}
+
+// Typed emission consumes complete checked modules. It must never reuse v9
+// lowered bodies or encoded functions from the finer-grained caches.
+driver_compile_typed_source(source: LoadedProjectSources): Result[Bytes, Str] {
+  mut diagnostics: [Diagnostic] = []
+  for diagnostic in source.loaded.diagnostics {
+    if !namespace_gate_diagnostic(diagnostic) { diagnostics = diagnostics.append(diagnostic) }
+  }
+  if diagnostics.len() > 0 { return Error(diagnostic_messages(diagnostics, source.loaded.sources)) }
+  context = source.context
+  graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
+    context.package_confined, context.package_root_identity, context.dependencies)
+  compile_checked_typed_modules(graph, source.loaded.modules, context.entry)
 }
 
 // Source discovery and confinement have already run. Only successful semantic
@@ -218,7 +238,15 @@ driver_run_cached_source(
   }
   compiled: Result[Bytes, Str] = match cached {
     Some(artifact) => Ok(artifact),
-    None() => {
+    None() => if typed_artifacts_enabled() {
+      match driver_compile_typed_source(source) {
+        Error(message) => Error(message),
+        Ok(artifact) => {
+          match cache { None() => {}, Some(selected) => { save_compilation(selected, source, artifact) } }
+          Ok(artifact)
+        }
+      }
+    } else {
       modules: Option[ModuleCache] = match cache {
         None() => None(), Some(selected) => module_cache(source, selected)
       }
@@ -783,11 +811,23 @@ run_source_map_command(values: [Str], locating: Bool): Nat {
       } else {
         root: Str = driver_project_root(entry)
         stdlib_root: Str = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
-        mapped: SourceMappedProgram = compile_program_with_sources(prepared.program)
-        artifact: Bytes = serialize_bytecode(mapped.bytecode)
-        sidecar: Bytes = serialize_source_map(loaded, mapped, artifact, entry, root, stdlib_root)
+        mut artifact: Bytes = byte_buffer.empty()
+        mut mapped = SourceMapView([], map(), map(), "local-replay-v9")
+        if typed_artifacts_enabled() {
+          graph = loaded_package_binding_graph(loaded.modules, root, stdlib_root, false,
+            std_package_filesystem.FilesystemRootIdentity(0, 0), [])
+          emitted <- compile_checked_typed_modules_with_sources(graph, loaded.modules,
+            source_module_identity(entry, root, stdlib_root)) or problem { return report_driver_error(problem) }
+          inspected <- inspect_typed_source_map(emitted) or problem { return report_driver_error(problem) }
+          artifact = emitted.bytes; mapped = inspected
+        } else {
+          legacy = compile_program_with_sources(prepared.program)
+          artifact = serialize_bytecode(legacy.bytecode)
+          mapped = legacy_source_map_view(legacy, args.module_name != "")
+        }
+        sidecar: Bytes = serialize_source_map_view(loaded, mapped, artifact, entry, root, stdlib_root)
         valid: Bool = sidecar.length() > 0 &&
-          validate_bytecode(artifact) == "ok" &&
+          (typed_artifacts_enabled() || validate_bytecode(artifact) == "ok") &&
           source_snapshots_unchanged(loaded)
         if locating {
           if !valid {
@@ -797,7 +837,7 @@ run_source_map_command(values: [Str], locating: Bool): Nat {
           } else if !source_map_matches(map_path, sidecar) {
             report_driver_error("cannot validate the source map at " + map_path + "; compile the source and map together again")
           } else if args.module_name != "" {
-            print(source_map_reverse(loaded, mapped, args.module_name, args.line, args.column, root, stdlib_root, source_module_identity(entry, root, stdlib_root)))
+            print(source_map_reverse_view(loaded, mapped, args.module_name, args.line, args.column, root, stdlib_root, source_module_identity(entry, root, stdlib_root)))
             0
           } else {
             match source_map_function_selector(loaded, args.function_name, entry, root, stdlib_root) {
@@ -806,7 +846,10 @@ run_source_map_command(values: [Str], locating: Bool): Nat {
                 0
               } else { report_driver_error(message) },
               Ok(function) => {
-                print(source_map_location(loaded, mapped, function.emitted_name, function.display_name,
+                selected_name = if mapped.profile == "local-replay-v10" {
+                  if mapped.names.has(function.identity) { mapped.names.get(function.identity) } else { "" }
+                } else { function.emitted_name }
+                print(source_map_location_view(loaded, mapped, selected_name, function.display_name,
                   args.instruction, root, stdlib_root))
                 0
               }

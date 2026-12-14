@@ -25,6 +25,60 @@ runtime corpus exercises indirect-call validation, `Nat` underflow, zero
 division, invalid byte and UTF-8 values, missing map keys, and single- and
 multi-value stack underflow against both VM implementations.
 
+The in-progress typed transport implementation includes an internal bounded
+schema-section reader, `decode_schema`. It produces copied, budgeted metadata;
+it is not an executable artifact entry point. Default compiler output and the Panackelty artifact decoder
+remain on v9; the native VM also executes the opt-in v10 profile. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+for its provisional encoding, limits and ownership rules.
+
+`panack-vm disasm ARTIFACT.bc` decodes and verifies a complete v10 artifact before
+printing anything. `panack-vm disasm -` accepts the same bytes from stdin,
+rejecting input beyond 16 MiB. Typed source-map replay uses this route with a
+30-second process deadline and a 16 MiB output limit. It does not create an
+execution environment or invoke main.
+The development launcher exposes this for saved bytecode and temporary source
+compilation under `PANACKELTY_EXPERIMENTAL_TYPED=1`; default v9 listings retain
+the compiler's existing route. The native listing is diagnostic, not lossless
+assembly: it includes declaration identities, type expressions, binders, function
+contracts, fields, variants and every instruction operand. `tN` identifies an
+owner-local schema expression; instruction PCs are local to each function.
+Schema kind, effect and package numbers follow the development schema encoding.
+Guard rows identify the base and node range but explicitly mark predicates as
+not expanded. Strings quote and escape controls, including embedded NUL bytes.
+String constants retain their explicit byte lengths; v10 interpolation fragments
+reject embedded NUL bytes during decoding. No decoder or instruction layout
+change is required.
+
+The opt-in profile uses `typed_native.c` to reconstruct results from six approved
+Path/Duration helpers. Full canonical schema checks precede checked construction;
+it does not provide general adoption of untyped values. Verification-derived
+result indexes are not serialized. Native result allocation and schema ownership
+are covered by the typed execution allocation-failure tests.
+
+Within a typed call, resolving its exact result expression reuses the already
+resolved result handle when the schema budget is open. The caller receives its
+own retained reference. Empty construction slots, other expressions and failed
+retains use the general resolver; a closed budget preserves its existing error
+behaviour. Call-result reuse needs no separate storage. Value and guard checks still
+run, although successful reuse can avoid allocation and identity-comparison work.
+
+The general resolver also weakly shares fully closed compound roots by expression
+index within one schema owner. Generic-dependent expressions and graph children
+use the original resolution path. Owner, binder, argument and budget checks still
+precede lookup, and failed retains fall back to construction. The cache owns no
+handle references; final release clears its matching slot before using the same
+handle storage for the destruction worklist. Handle size is unchanged. The owner
+is charged for one pointer per type expression and one closedness bit per
+expression, rounded to 64-bit words, plus header and alignment costs. Runtime
+value, collection and guard checks remain active.
+
+Snapshot eligibility computes a bounded fixed point of generic parameters that
+reach stored fields or variant payloads. Phantom resource arguments are allowed
+without erasing their nominal identity; stored resources still reject, including
+empty containers and unused variants. Recursive applications use the finite
+declaration graph rather than expanding handles. The existing schema workspace
+and eligibility work limit bound the analysis, with no persistent cache.
+
 The native representation, ownership, allocation, and reclamation rules are
 specified in [`VALUE_MODEL.md`](VALUE_MODEL.md).
 
@@ -185,8 +239,9 @@ belong to `execute.c`. No implementation is included through a header.
 | Component | Files | Responsibility |
 | --- | --- | --- |
 | Program model | `program.h`, `program.c` | Decoded constants, named functions, instructions, cleanup |
-| Loader | `decode.h`, `decode.c` | Bounded version-9 decoding and format checks |
-| Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity |
+| Schema ownership | `schema.h`, `schema.c` | Bounded v10 declaration/type/function/variant metadata, closed generic environments, checked values and independently retained budgets |
+| Loader | `decode.h`, `decode.c` | Bounded v9 and opt-in v10 decoding; v10 integrates the declaration, function and variant schema sections |
+| Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity; v10 schema, binder and typed-instruction checks before checked execution |
 | Values | `value.h`, `value.c` | Tagged values, constructors, equality, reference counting |
 | Numerics | `numeric.h`, `numeric.c`, `bigint.h`, `bigint.c` | Exact arithmetic and checked conversions |
 | Text support | `buffer.*`, `render.*`, `utf8.*` | Byte buffers, value formatting, UTF-8 traversal |
@@ -544,3 +599,14 @@ indirect and asynchronous dependencies do not become local effects. Temporary
 storage is proportional to functions and direct calls and is freed on success
 or allocation failure. Public verification flags remain disabled until all
 checks succeed.
+
+Verified typed direct calls retain their function-table index in the instruction's
+existing target field, alongside the resolved function pointer. The four user-call
+opcodes do not serialize that field; builtin result-schema caching remains
+separate. Verification refreshes the index and publishes resolved_calls only
+after all checks succeed. Dispatch checks the index bounds and exact pointer
+identity before reading the callee signature or effects, then passes the index
+to typed frame admission. The frame still checks its owner, contract, arguments
+and result. General external entry retains pointer-membership scanning, and
+unresolved direct calls retain the existing lookup path. No instruction field,
+allocation or bytecode version is added.

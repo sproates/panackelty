@@ -7,6 +7,7 @@
 #include "buffer.h"
 #include "decode.h"
 #include "render.h"
+#include "state.h"
 #include "verify.h"
 
 #include <assert.h>
@@ -74,6 +75,257 @@ static VMOperationId pending(VMTasks *tasks, VMTaskId task, Value *expected)
     assert(vm_tasks_pending(tasks, task, &operation, &input) && input == expected);
     assert(vm_tasks_status(tasks, task) == TASK_WAITING);
     return operation;
+}
+
+/* State waits use the task owner's poll_network path without granting TCP. */
+static void state_waits_wake_at_unchanged_virtual_time(void)
+{
+    char *parameters[] = {"cell"};
+    Instruction code[] = {{.op = OP_LOAD, .name = "cell"},
+        {.op = OP_CALL, .name = "state_read", .arity = 1}, {.op = OP_RETURN}};
+    Function function = {.name = "read_cell", .params = parameters, .param_count = 1,
+                         .ins = code, .ins_count = 3};
+    Program program = {.functions = &function, .count = 1};
+    for (size_t mode = 0; mode < 3; mode++) {
+        StateStatus status;
+        Value *initial = value_size(42), *cell = state_create(initial, &status);
+        assert(cell && status == STATE_OK);
+        StateReservation reservation = {0};
+        assert(state_reserve(cell, &reservation) == STATE_OK);
+        VM vm = {.program = &program};
+        const char *error = NULL;
+        VMTasks *tasks = vm_tasks_create(&vm, 1, 1, &error);
+        assert(tasks && !error);
+        VMTaskId task = vm_tasks_spawn(tasks, root, &function, &cell, UINT64_MAX, &error);
+        assert(task.slot && !error && vm_tasks_ready_roots(tasks) == 1);
+        assert(vm_tasks_pump(tasks, 7, 100));
+        assert(vm_tasks_status(tasks, task) == TASK_WAITING && vm_tasks_ready_roots(tasks) == 0);
+        VMOperationId operation;
+        Value *input;
+        assert(!vm_tasks_pending(tasks, task, &operation, &input));
+        for (size_t i = 0; i < 3; i++) {
+            assert(vm_tasks_pump(tasks, 7, 0));
+            assert(vm_tasks_status(tasks, task) == TASK_READY && vm_tasks_ready_roots(tasks) == 1);
+        }
+        /* READY permits another resume; it does not mean the reservation ended. */
+        assert(vm_tasks_pump(tasks, 7, 1));
+        assert(vm_tasks_status(tasks, task) == TASK_WAITING && vm_tasks_ready_roots(tasks) == 0);
+        if (mode == 0) {
+            state_abort(&reservation);
+            assert(vm_tasks_pump(tasks, 7, 0));
+            assert(vm_tasks_status(tasks, task) == TASK_READY && vm_tasks_ready_roots(tasks) == 1);
+            assert(vm_tasks_pump(tasks, 7, 0) && vm_tasks_ready_roots(tasks) == 1);
+            assert(vm_tasks_pump(tasks, 7, 1));
+            assert(vm_tasks_status(tasks, task) == TASK_COMPLETED);
+            assert(vm_tasks_result(tasks, task) == initial);
+        } else {
+            if (mode == 2) {
+                assert(vm_tasks_pump(tasks, 7, 0) && vm_tasks_ready_roots(tasks) == 1);
+            }
+            assert(vm_tasks_cancel(tasks, task));
+            assert(vm_tasks_status(tasks, task) == TASK_CANCELLED);
+            assert(vm_tasks_result(tasks, task) == NULL);
+            /* Cancelling the waiter must not release the separate owner's lease. */
+            Value *snapshot = state_read(cell, &status);
+            assert(!snapshot && status == STATE_BUSY);
+            state_abort(&reservation);
+        }
+        assert(vm_tasks_ready_roots(tasks) == 0 && vm_tasks_terminal_count(tasks) == 1);
+        assert(vm_tasks_cancel(tasks, task) && vm_tasks_pump(tasks, 7, 0));
+        assert(vm_tasks_ready_roots(tasks) == 0 && vm_tasks_terminal_count(tasks) == 1);
+        assert(vm_tasks_destroy(tasks) && cell->refs == 1);
+        Value *snapshot = state_read(cell, &status);
+        assert(status == STATE_OK && snapshot == initial);
+        release(snapshot);
+        release(cell);
+        assert(initial->refs == 1);
+        release(initial);
+    }
+}
+
+static void ready_roots_follow_admission_and_transitions(void)
+{
+    Value *value = value_size(7);
+    VMTasks *tasks = session(2, 1);
+    const char *error;
+    Value *invalid[] = {NULL};
+    /* The slot starts READY, but failed execution admission must not publish it. */
+    assert(!vm_tasks_spawn(tasks, root, &functions[0], invalid, UINT64_MAX, &error).slot);
+    assert(error && vm_tasks_ready_roots(tasks) == 0);
+    VMTaskId parent = spawn(tasks, root, 2, value, UINT64_MAX);
+    assert(vm_tasks_ready_roots(tasks) == 1);
+    assert(vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    VMTaskId child = spawn(tasks, parent, 5, value, UINT64_MAX);
+    assert(vm_tasks_status(tasks, child) == TASK_READY);
+    assert(vm_tasks_status(tasks, parent) == TASK_WAITING);
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(!vm_tasks_spawn(tasks, root, &functions[0], &value, UINT64_MAX, &error).slot);
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    for (size_t cycle = 0; cycle < 2; cycle++) {
+        VMOperationId operation = pending(tasks, parent, value);
+        assert(vm_tasks_complete(tasks, operation, NULL));
+        assert(vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_pump(tasks, 0, 0));
+        assert(vm_tasks_ready_roots(tasks) == 1);
+        assert(vm_tasks_pump(tasks, 0, 0));
+        assert(vm_tasks_ready_roots(tasks) == 1);
+        assert(vm_tasks_pump(tasks, 0, 100));
+        assert(vm_tasks_ready_roots(tasks) == 0);
+    }
+    assert(vm_tasks_status(tasks, parent) == TASK_JOINING);
+    assert(vm_tasks_cancel(tasks, child) && vm_tasks_cancel(tasks, parent));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_destroy(tasks));
+
+    tasks = session(2, 2);
+    VMTaskId first = spawn(tasks, root, 1, value, UINT64_MAX);
+    VMTaskId second = spawn(tasks, root, 1, value, UINT64_MAX);
+    assert(vm_tasks_ready_roots(tasks) == 2);
+    assert(vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_complete(tasks, pending(tasks, first, value), "root failure"));
+    assert(vm_tasks_complete(tasks, pending(tasks, second, value), NULL));
+    assert(vm_tasks_pump(tasks, 0, 0));
+    assert(vm_tasks_status(tasks, first) == TASK_TRAPPED);
+    assert(vm_tasks_status(tasks, second) == TASK_READY);
+    assert(vm_tasks_ready_roots(tasks) == 1);
+    assert(vm_tasks_cancel(tasks, second));
+    assert(vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_cancel(tasks, first) && vm_tasks_cancel(tasks, second));
+    assert(vm_tasks_pump(tasks, 0, 0) && vm_tasks_ready_roots(tasks) == 0);
+    assert(vm_tasks_destroy(tasks));
+
+    for (size_t mode = 0; mode < 4; mode++) {
+        tasks = session(1, 1);
+        parent = spawn(tasks, root, mode == 3 ? 0 : 1, value, mode == 2 ? 1 : UINT64_MAX);
+        assert(vm_tasks_ready_roots(tasks) == 1);
+        if (mode == 0) {
+            assert(vm_tasks_cancel(tasks, parent));
+        } else {
+            assert(vm_tasks_pump(tasks, 0, 100));
+            assert(vm_tasks_ready_roots(tasks) == 0);
+            if (mode == 1) assert(vm_tasks_cancel(tasks, parent));
+            if (mode == 2) {
+                VMOperationId operation = pending(tasks, parent, value);
+                assert(vm_tasks_complete(tasks, operation, NULL));
+                assert(vm_tasks_pump(tasks, 1, 0));
+                assert(vm_tasks_status(tasks, parent) == TASK_CANCELLED);
+            }
+        }
+        assert(vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_cancel(tasks, parent));
+        assert(vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_destroy(tasks));
+    }
+    assert(value->refs == 1);
+    release(value);
+}
+
+static void settlement_after_clean_pumps(void)
+{
+    Value *value = value_size(7);
+    for (size_t mode = 0; mode < 3; mode++) {
+        VMTasks *tasks = session(3, 2);
+        VMTaskId parent = spawn(tasks, root, 0, value, UINT64_MAX);
+        VMTaskId first = spawn(tasks, parent, 1, value, mode == 2 ? 1 : UINT64_MAX);
+        VMTaskId later = spawn(tasks, parent, 1, value, UINT64_MAX);
+        assert(vm_tasks_pump(tasks, 0, 100));
+        assert(vm_tasks_status(tasks, parent) == TASK_JOINING);
+        VMOperationId first_operation = pending(tasks, first, value);
+        VMOperationId later_operation = pending(tasks, later, value);
+        for (size_t i = 0; i < 3; i++) {
+            assert(vm_tasks_pump(tasks, 0, 0));
+            assert(vm_tasks_terminal_count(tasks) == 0);
+        }
+        if (mode == 0) {
+            assert(vm_tasks_complete(tasks, first_operation, NULL));
+            assert(vm_tasks_pump(tasks, 0, 0));
+            assert(vm_tasks_status(tasks, first) == TASK_READY);
+            assert(vm_tasks_terminal_count(tasks) == 0);
+            assert(vm_tasks_pump(tasks, 0, 100));
+            assert(vm_tasks_status(tasks, parent) == TASK_JOINING);
+            assert(vm_tasks_terminal_count(tasks) == 1);
+            assert(vm_tasks_pump(tasks, 0, 0));
+            assert(vm_tasks_complete(tasks, later_operation, NULL));
+            assert(vm_tasks_pump(tasks, 0, 100));
+            assert(vm_tasks_status(tasks, parent) == TASK_COMPLETED);
+        } else if (mode == 1) {
+            /* The reverse pass visits the higher-index waiting sibling before
+             * this child's failure cancels it and settles the joining parent. */
+            assert(vm_tasks_complete(tasks, first_operation, "late child failure"));
+            assert(vm_tasks_pump(tasks, 0, 0));
+            assert(vm_tasks_status(tasks, first) == TASK_TRAPPED);
+            assert(vm_tasks_status(tasks, later) == TASK_CANCELLED);
+            assert(vm_tasks_status(tasks, parent) == TASK_TRAPPED);
+        } else {
+            /* Completion delivery at the new deadline does not defeat it. */
+            assert(vm_tasks_complete(tasks, first_operation, NULL));
+            assert(vm_tasks_pump(tasks, 1, 0));
+            assert(vm_tasks_status(tasks, first) == TASK_CANCELLED);
+            assert(vm_tasks_status(tasks, later) == TASK_CANCELLED);
+            assert(vm_tasks_status(tasks, parent) == TASK_TRAPPED);
+            assert(vm_tasks_pump(tasks, 1, 0));
+        }
+        assert(vm_tasks_terminal_count(tasks) == 3);
+        assert(vm_tasks_cancel(tasks, parent) && vm_tasks_cancel(tasks, later));
+        assert(vm_tasks_terminal_count(tasks) == 3);
+        assert(!vm_tasks_complete(tasks, later_operation, NULL));
+        assert(vm_tasks_destroy(tasks));
+    }
+    assert(value->refs == 1);
+    release(value);
+}
+
+static void terminal_counts_follow_settled_transitions(void)
+{
+    Value *value = value_size(7);
+    VMTasks *tasks = session(3, 1);
+    VMTaskId parent = spawn(tasks, root, 0, value, UINT64_MAX);
+    VMTaskId child = spawn(tasks, parent, 1, value, UINT64_MAX);
+    assert(vm_tasks_terminal_count(tasks) == 0);
+    assert(vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_status(tasks, parent) == TASK_JOINING);
+    assert(vm_tasks_terminal_count(tasks) == 0);
+    VMOperationId operation = pending(tasks, child, value);
+    assert(vm_tasks_complete(tasks, operation, NULL));
+    assert(vm_tasks_pump(tasks, 0, 0));
+    assert(vm_tasks_status(tasks, child) == TASK_READY);
+    assert(vm_tasks_terminal_count(tasks) == 0);
+    assert(vm_tasks_pump(tasks, 0, 1));
+    assert(vm_tasks_terminal_count(tasks) == 2);
+    assert(vm_tasks_cancel(tasks, parent) && vm_tasks_pump(tasks, 0, 0));
+    assert(vm_tasks_terminal_count(tasks) == 2);
+    VMTaskId later = spawn(tasks, root, 5, value, 1);
+    assert(vm_tasks_terminal_count(tasks) == 2);
+    assert(vm_tasks_pump(tasks, 1, 0));
+    assert(vm_tasks_status(tasks, later) == TASK_CANCELLED);
+    assert(vm_tasks_terminal_count(tasks) == 3);
+    assert(vm_tasks_destroy(tasks));
+
+    for (size_t mode = 0; mode < 4; mode++) {
+        tasks = session(2, 1);
+        parent = spawn(tasks, root, mode == 0 ? 4 : mode == 1 ? 6 : 1, value, UINT64_MAX);
+        child = spawn(tasks, parent, 1, value, UINT64_MAX);
+        assert(vm_tasks_pump(tasks, 0, 100));
+        if (mode >= 2) {
+            assert(vm_tasks_terminal_count(tasks) == 0);
+            if (mode == 2) {
+                operation = pending(tasks, parent, value);
+                assert(vm_tasks_complete(tasks, operation, "terminal count test"));
+                assert(vm_tasks_pump(tasks, 0, 0));
+            } else {
+                assert(vm_tasks_cancel(tasks, parent));
+            }
+        }
+        assert(vm_tasks_terminal_count(tasks) == 2);
+        assert(vm_tasks_cancel(tasks, child) && vm_tasks_cancel(tasks, parent));
+        assert(vm_tasks_pump(tasks, 0, 0));
+        assert(vm_tasks_terminal_count(tasks) == 2);
+        assert(vm_tasks_destroy(tasks));
+    }
+    assert(value->refs == 1);
+    release(value);
 }
 
 static void scoped_join_and_failure(void)
@@ -325,6 +577,10 @@ static void pending_execution_rejects_reentry(void)
 
 void task_contracts(void)
 {
+    state_waits_wake_at_unchanged_virtual_time();
+    ready_roots_follow_admission_and_transitions();
+    settlement_after_clean_pumps();
+    terminal_counts_follow_settled_transitions();
     const char *error;
     VM vm = {.program = &program};
     assert(!vm_tasks_create(&vm, 0, 1, &error) && error);

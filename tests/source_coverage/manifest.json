@@ -4,6 +4,10 @@
   "eligible": [
     "src/bytecode/codec.panack",
     "src/bytecode/decoder.panack",
+    "src/bytecode/typed_body_codec.panack",
+    "src/bytecode/typed_codec.panack",
+    "src/bytecode/typed_constants.panack",
+    "src/compiler/artifact_format.panack",
     "src/compiler/body_cache_codec.panack",
     "src/compiler/body_calls.panack",
     "src/compiler/body_domains.panack",
@@ -45,6 +49,7 @@
     "src/compiler/resolver.panack",
     "src/compiler/source_inventory.panack",
     "src/compiler/source_maps.panack",
+    "src/compiler/typed_source_maps.panack",
     "src/compiler/types.panack",
     "src/stdlib/async_filesystem.panack",
     "src/stdlib/async_host.panack",
@@ -121,6 +126,10 @@
     {
       "path": "src/stdlib/internal/worker/async.panack",
       "reason": "Native-owner worker adapter exercised by compiled source/bytecode embedding tests and native allocation/lifetime checks outside the bounded source-coverage corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/stdlib/internal/worker/typed.panack",
+      "reason": "Typed worker endpoints run in embedding tests outside the bounded standard library coverage sessions."
     },
     {
       "path": "src/stdlib/runtime/bytecode.panack",

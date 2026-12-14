@@ -8,6 +8,8 @@ if (JSON.stringify(records.SignatureType) !== JSON.stringify([['identity', 'Sign
 }
 enums.OwnedIntrinsic = fs.readFileSync('src/compiler/owned_intrinsics.panack', 'utf8')
   .split('pub enum OwnedIntrinsic {')[1].split('}')[0].trim().split(/,\s*/).map(name => [name]);
+// Keep the text table in its own record. Rebuilding a typed reader with a raw
+// string array would validate every entry again at each cursor advance.
 const support = fs.readFileSync('scripts/body_cache_codec_support.panack.in', 'utf8').split('// GENERATED TYPES\n');
 const identifiers = type => type.replaceAll('?', 'Optional_').replaceAll('[', 'Array_').replaceAll(']', '');
 function spelling(type) {
@@ -102,9 +104,9 @@ function emit(type) {
     }
     decoder = 'tag = read_count(reader)\n  ' + decoders.join(' ') +
       ` else { CacheRead(failed(tag.reader), ${fallback(type)}) }`;
-    // Body nodes are frequent; validate the tag once, then select its payload
-    // with a balanced tree instead of testing every preceding variant.
-    if (type === 'BodyNode') {
+    // Body nodes are frequent and intrinsic tags form a large enum. Validate
+    // once, then use bounded-depth dispatch instead of a linear conditional chain.
+    if (type === 'BodyNode' || type === 'OwnedIntrinsic') {
       const leaves = decoders.map(branch => branch.slice(branch.indexOf('{') + 1, branch.lastIndexOf('}')).trim());
       function dispatch(start, end) {
         if (end - start === 1) return leaves[start];
@@ -148,9 +150,9 @@ pure decode_${name}_nested(reader: CacheReader): CacheRead[${declared}] {
     offset = word_at(reader.data, reader.offset + 4)
     line = word_at(reader.data, reader.offset + 8)
     column = word_at(reader.data, reader.offset + 12)
-    if file < reader.texts.len() && offset < 4294967295 && line < 4294967295 && column < 4294967295 {
+    if file < reader.texts.entries.len() && offset < 4294967295 && line < 4294967295 && column < 4294967295 {
       CacheRead(CacheReader(reader.data, reader.offset + 16, true, reader.depth, reader.texts, reader.types, reader.expanded),
-        SourcePos(reader.texts[file], offset, line, column))
+        SourcePos(reader.texts.entries[file], offset, line, column))
     } else { decode_SourcePos_general(reader) }
   } else { decode_SourcePos_general(reader) }
 }
@@ -174,12 +176,12 @@ pure decode_SourcePos_general(reader: CacheReader): CacheRead[SourcePos] {
     end_offset = word_at(reader.data, reader.offset + 20)
     end_line = word_at(reader.data, reader.offset + 24)
     end_column = word_at(reader.data, reader.offset + 28)
-    if start_file < reader.texts.len() && end_file < reader.texts.len() &&
+    if start_file < reader.texts.entries.len() && end_file < reader.texts.entries.len() &&
         start_offset < 4294967295 && start_line < 4294967295 && start_column < 4294967295 &&
         end_offset < 4294967295 && end_line < 4294967295 && end_column < 4294967295 {
       CacheRead(CacheReader(reader.data, reader.offset + 32, true, reader.depth, reader.texts, reader.types, reader.expanded),
-        SourceSpan(SourcePos(reader.texts[start_file], start_offset, start_line, start_column),
-          SourcePos(reader.texts[end_file], end_offset, end_line, end_column)))
+        SourceSpan(SourcePos(reader.texts.entries[start_file], start_offset, start_line, start_column),
+          SourcePos(reader.texts.entries[end_file], end_offset, end_line, end_column)))
     } else { decode_SourceSpan_general(reader) }
   } else { decode_SourceSpan_general(reader) }
 }

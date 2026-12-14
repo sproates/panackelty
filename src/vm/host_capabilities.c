@@ -1145,3 +1145,22 @@ Value *host_capability_call(VM *vm, const char *name, Value **a)
                                                       : rmdir(path);
     return result ? hc_error(name, NULL, errno) : hc_unit();
 }
+
+/* Typed synchronous temp creation owns its path until checked publication. This
+ * cleanup performs no allocation and must remain usable after allocation failure. */
+void host_temporary_discard(const char *operation, const Value *result)
+{
+    if (!result) return;
+    bool directory = operation && !strcmp(operation, "fs_temp_directory");
+    if ((!directory && (!operation || strcmp(operation, "fs_temp_file"))) || !result ||
+        result->kind != V_VARIANT || result->as.named.count != 1 ||
+        !result->as.named.name || strcmp(result->as.named.name, "Ok")) return;
+    const Value *path = result->as.named.values[0];
+    if (!path || path->kind != V_PATH || memchr(path->as.bytes.data, 0, path->as.bytes.length)) return;
+    const char *name = (const char *)path->as.bytes.data;
+    int error = directory ? rmdir(name) : unlink(name);
+    if (error && errno != ENOENT) {
+        int native_error = errno;
+        fprintf(stderr, "Panack could not remove temporary path '%s' after failed typed publication: %s (errno %d). Remove this path when it is no longer needed.\n", name, strerror(native_error), native_error);
+    }
+}

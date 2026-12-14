@@ -1690,6 +1690,56 @@
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
+      "path": "src/stdlib/internal/worker/async.panack",
+      "module": "stdlib/internal/worker/async",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        {
+          "name": "send",
+          "line": 3
+        },
+        {
+          "name": "receive",
+          "line": 7
+        }
+      ],
+      "imports": [],
+      "directTestConsumers": [
+        "tests/fixtures/workers/endpoint_dispatch.panack",
+        "tests/typed_callables.cjs",
+        "tests/typed_closures.cjs",
+        "tests/typed_worker_source.cjs",
+        "tests/worker_endpoints.sh"
+      ],
+      "assertionReview": "Native worker fixtures exercise byte sends and receives through owner-supplied endpoints outside the standard library batch.",
+      "focusedBatch": "outside current development batch"
+    },
+    {
+      "path": "src/stdlib/internal/worker/typed.panack",
+      "module": "stdlib/internal/worker/typed",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        {
+          "name": "send",
+          "line": 3
+        },
+        {
+          "name": "receive",
+          "line": 7
+        }
+      ],
+      "imports": [],
+      "directTestConsumers": [
+        "tests/fixtures/workers/application_completion.panack",
+        "tests/typed_arithmetic_guards.cjs",
+        "tests/typed_domain_guards.cjs",
+        "tests/typed_guards.cjs",
+        "tests/typed_worker_source.cjs"
+      ],
+      "assertionReview": "Typed worker fixtures exercise generic payloads through native-owned queues outside the standard library batch.",
+      "focusedBatch": "outside current development batch"
+    },
+    {
       "path": "src/stdlib/network/http_stream.panack",
       "module": "stdlib/network/http_stream",
       "measurement": "unmeasured",

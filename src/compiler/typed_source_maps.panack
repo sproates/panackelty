@@ -1,0 +1,88 @@
+import stdlib/bytes as byte_buffer
+import project/src/project_model/utf8::{valid_utf8}
+import stdlib/environment as environment
+import stdlib/path as path
+import stdlib/process/legacy as process
+import stdlib/time as time
+pub import project/src/bytecode/typed_body_codec::{TypedMappedArtifact}
+pub import project/src/compiler/source_maps::{SourceMapView}
+
+// Parse only the bounded diagnostic output for this freshly emitted artifact.
+// Schema rows precede functions; each known function must have exactly its
+// captured dense PC sequence. No listing text is a path or executable command.
+pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Result[SourceMapView,Str] {
+  if data.length() == 0 || data.length() > 16777216 { return Error("typed inspection output limit") }
+  if !valid_utf8(data) { return Error("invalid typed inspection text") }
+  mut expected: Map[Str,Nat] = map()
+  for function in artifact.sources {
+    if expected.has(function.name) { return Error("duplicate typed source function") }
+    for index in 0..function.entries.len() {
+      if function.entries[index].index != index { return Error("non-dense typed source origins") }
+    }
+    expected = expected.put(function.name, function.entries.len())
+  }
+  mut instructions: Map[Str,[Str]] = map()
+  mut selected: Option[Str] = None()
+  mut start: Nat = 0
+  mut lines: Nat = 0
+  for index in 0..data.length() {
+    if data.at(index) == 10 {
+      row = byte_buffer.slice(data, start, index).decode_utf8()
+      if lines == 0 {
+        if row != "BYTECODE|10" { return Error("invalid typed inspection profile") }
+      } else if row.starts_with("FUNCTION|\"") {
+        mut end: Option[Nat] = None()
+        for cursor in 10..row.len() {
+          if end == None() && row[cursor] == "\"" { end = Some(cursor) }
+        }
+        closing = match end { Some(value) => value, None() => { return Error("invalid typed inspection function") } }
+        name = row.slice(10, closing)
+        if !expected.has(name) || instructions.has(name) || !row.starts_with_at("|", closing + 1) {
+          return Error("unexpected typed inspection function")
+        }
+        empty_rows: [Str] = []
+        instructions = instructions.put(name, empty_rows)
+        selected = Some(name)
+      } else {
+        match selected {
+          Some(name) => {
+            entries = instructions.get(name)
+            prefix = "${entries.len()}|"
+            if entries.len() >= expected.get(name) || !row.starts_with(prefix) || row.len() <= prefix.len() {
+              return Error("invalid typed inspection instruction sequence")
+            }
+            instructions = instructions.put(name, entries.append(row.slice(prefix.len(), row.len())))
+          },
+          None() => {
+            if !row.starts_with("DECLARATION|") && !row.starts_with("TYPE|") && !row.starts_with("FIELD|") &&
+              !row.starts_with("BINDER|") && !row.starts_with("CONTRACT|") && !row.starts_with("ENUM|") &&
+              !row.starts_with("VARIANT|") && !row.starts_with("GUARD|") { return Error("invalid typed inspection metadata") }
+          }
+        }
+      }
+      start = index + 1; lines += 1
+    }
+  }
+  if start != data.length() { return Error("truncated typed inspection output") }
+  for function in artifact.sources {
+    if !instructions.has(function.name) || instructions.get(function.name).len() != function.entries.len() {
+      return Error("incomplete typed inspection output")
+    }
+  }
+  Ok(SourceMapView(artifact.sources, instructions, artifact.names, "local-replay-v10"))
+}
+
+pub inspect_typed_source_map(artifact: TypedMappedArtifact): Result[SourceMapView,Str] {
+  executable_text = match environment.get("PANACKELTY_VM_PATH") {
+    Some(value) => value,
+    None() => { return Error("typed source maps require the native VM path supplied by the panack launcher") }
+  }
+  executable <- path.from_text(executable_text) or problem { return Error("invalid native VM path") }
+  if !executable.is_absolute() { return Error("typed source maps require an absolute native VM path") }
+  output <- process.run_isolated(executable, ["disasm", "-"], artifact.bytes, path.current(),
+    ["LC_ALL=C"], time.seconds(30), 16777216) or problem {
+    return Error("typed source-map inspection failed: " + problem.code)
+  }
+  if output.exit_code != 0 || output.signal != 0 { return Error("native verification of typed source-map artifact failed") }
+  typed_inspection_view(artifact, output.stdout)
+}

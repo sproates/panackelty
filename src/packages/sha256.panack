@@ -1,14 +1,14 @@
 import project/src/packages/diagnostic::{host_detail}
-import stdlib/digest as digest
+import stdlib/digest/sha256 as digest
 import stdlib/bytes as byte_buffer
 
 // Package code owns canonical input bytes. The generic host digest owns only
 // SHA-256 state; failures remain explicit through incremental feeds and finish.
-pub record Sha256 { context: Result[Nat, Str] }
+pub record Sha256 { context: Result[Sha256Context, Str] }
 
 pub sha256_new(): Sha256 {
-  match digest.sha256_open() {
-    Error(problem) => Sha256(Error("Cannot calculate package checksums because Panack could not initialise SHA-256: " + host_detail(problem.code))),
+  match digest.create() {
+    Error(problem) => Sha256(Error("Cannot calculate package checksums because Panack could not initialise SHA-256: " + host_detail(problem.native.code))),
     Ok(handle) => Sha256(Ok(handle))
   }
 }
@@ -24,7 +24,7 @@ pub sha256_feed(state: Sha256, data: Bytes): Sha256 {
         Ok(unit) => {},
         Error(problem) => {
           closed = digest.close(handle)
-          current = Sha256(Error("Cannot calculate the package checksum because the SHA-256 operation failed: " + host_detail(problem.code)))
+          current = Sha256(Error("Cannot calculate the package checksum because the SHA-256 operation failed: " + host_detail(problem.native.code)))
         }
       }
     }
@@ -48,7 +48,7 @@ pub sha256_finish(state: Sha256): Result[Str, Str] {
   match state.context {
     Error(problem) => Error(problem),
     Ok(handle) => match digest.finish(handle) {
-      Error(problem) => Error("Cannot obtain the package checksum because the SHA-256 operation failed: " + host_detail(problem.code)),
+      Error(problem) => Error("Cannot obtain the package checksum because the SHA-256 operation failed: " + host_detail(problem.native.code)),
       Ok(bytes) => Ok(digest_hex(bytes))
     }
   }

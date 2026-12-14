@@ -1,7 +1,8 @@
 // Plain-mode body codec. Evidence is deliberately not persisted.
 // The enclosing cache must verify the content digest and validate source/tool identity.
 record SharedType { value: SignatureType, depth: Nat, nodes: Nat }
-record CacheReader { data: Bytes, offset: Nat, valid: Bool, depth: Nat, texts: [Str], types: [SharedType], expanded: Nat }
+record CacheTexts { entries: [Str] }
+record CacheReader { data: Bytes, offset: Nat, valid: Bool, depth: Nat, texts: CacheTexts, types: [SharedType], expanded: Nat }
 record CacheRead[T] { reader: CacheReader, value: T }
 
 pure failed(reader: CacheReader): CacheReader {
@@ -48,8 +49,8 @@ pure decode_Nat(reader: CacheReader): CacheRead[Nat] {
 }
 pure decode_Str(reader: CacheReader): CacheRead[Str] {
   index = read_count(reader)
-  if index.reader.valid && index.value < reader.texts.len() {
-    CacheRead(index.reader, reader.texts[index.value])
+  if index.reader.valid && index.value < reader.texts.entries.len() {
+    CacheRead(index.reader, reader.texts.entries[index.value])
   } else { CacheRead(failed(index.reader), "") }
 }
 pure encode_Bool(pool: CachePool, value: Bool): Bytes { encode_u32(if value { 1 } else { 0 }) }
@@ -130,7 +131,7 @@ pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
   magic = "PANACK-BODIES-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
-    count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
     mut reader: CacheReader = count.reader
     mut texts: [Str] = []
     if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
@@ -141,7 +142,7 @@ pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
       texts = texts.append(text.value)
       index = index + 1
     }
-    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, texts, [], 0))
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_Array_BoundFunctionBody(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }
@@ -165,7 +166,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
   magic = "PANACK-CODE-2\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
-    count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
     mut reader: CacheReader = count.reader
     mut texts: [Str] = []
     if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
@@ -176,7 +177,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
       texts = texts.append(text.value)
       index = index + 1
     }
-    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, texts, [], 0))
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_CachedModuleCode(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }
@@ -200,7 +201,7 @@ pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
   magic = "PANACK-SUMMARY-2\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
-    count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
     mut reader: CacheReader = count.reader
     mut texts: [Str] = []
     if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
@@ -211,7 +212,7 @@ pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
       texts = texts.append(text.value)
       index = index + 1
     }
-    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, texts, [], 0))
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_ModuleSummary(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }

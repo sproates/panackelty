@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "review": {
-    "reason": "Account explicitly for the internal worker adapter outside the bounded source-coverage corpus.",
-    "basis": "PR #798 adds native-owner send/receive wrappers exercised by worker_endpoints.sh and worker_source.c. Those embedding executions are not collected by the published source-coverage corpus. Preserve the existing measured modules, assertion sessions and exclusion hash; this update makes no new measured coverage claim.",
-    "scopeChange": "One newly tracked module is explicitly unmeasured. No previously measured module is removed, and measured scope and executable exclusions are unchanged."
+    "reason": "Include typed output and source mapping in the compiler coverage inventory.",
+    "basis": "Reviewed 119 files. The exclusions cover 610 imports, 583 namespace qualifiers, 212 record declarations, 55 enum declarations and one compile-time refinement. The five new measured modules contribute 30 imports, 106 qualifiers and 13 records. Both internal worker adapters are exercised by native embedding tests outside the standard library batch.",
+    "scopeChange": "Expand measured scope from 114 to 119 files. Account for the typed worker adapter separately. Preserve all assertion sessions."
   },
-  "manifestHash": "fb4afd5ac3e2b1fa69c5414d9aa8ae313a1847bfb92b78c94c77ce3d0c0df31f",
-  "exclusionHash": "7eb2601b144d6ac63d3441b573d75c049f778df7fc5f8558e1d1e40acbe0b967"
+  "manifestHash": "0ffb567a7f24366d7dda8a32b82401df911c615cf7ce9782a1636ff7a1926e8e",
+  "exclusionHash": "03de1449002afb7293bfba8f618b876d25fdd074bdb59bafa981c5b6c27aba13"
 }

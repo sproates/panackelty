@@ -4,6 +4,7 @@
 #include <time.h>
 #include <stdio.h>
 #include <unistd.h>
+#include "phases.h"
 
 /* Inclusive timings, deliberately restricted to coarse compiler phases.
  * No output is sent to the compiler's stdout or stderr. */
@@ -12,11 +13,7 @@ static bool diagnostic_initialized;
 static char diagnostic_last_file[2048];
 static const char *diagnostic_plain(const char *name)
 {
-    if (!strncmp(name, "$module", 7)) {
-        const char *separator = strchr(name, '_');
-        if (separator) return separator + 1;
-    }
-    return name;
+    return compiler_phase_name(name);
 }
 static bool diagnostic_body_phase(const char *name)
 {
@@ -78,17 +75,12 @@ static bool diagnostic_selected(const char *name)
         diagnostic_initialized = true;
     }
     if (!diagnostic_file) return false;
-    const char *plain = name;
-    if (!strncmp(name, "$module", 7)) {
-        plain = strchr(name, '_');
-        if (!plain) return false;
-        plain++;
-    }
+    const char *plain = diagnostic_plain(name);
     const char *phases[] = {"run_source_command", "prepare_project",
         "load_project", "prepare_loaded_project", "prepare_project_program",
         "module_emission_program", "compile_program", "serialize_bytecode",
         "lex_file", "parse_module_complete", "check_module_signatures",
-        "check_module_guards", "check_module_bodies_explained",
+        "check_module_guards", "check_module_bodies_explained", "check_typed_module_bodies",
         "check_module_effects", "loaded_package_binding_graph", "bind_body_block", "bind_body_block_expected"};
     for (size_t i = 0; i < sizeof(phases) / sizeof(phases[0]); i++) {
         if (!strcmp(plain, phases[i])) return true;
@@ -110,6 +102,7 @@ static void diagnostic_event(const char *event, const char *name,
 static void diagnostic_stall(const char *name, const char *module, const char *body)
 {
     const char *phase = getenv("PANACK_COMPILER_STALL");
+    if (phase) phase = compiler_phase_name(phase);
     const char *wanted_module = getenv("PANACK_COMPILER_STALL_MODULE");
     const char *wanted_body = getenv("PANACK_COMPILER_STALL_FUNCTION");
     if (phase && (!strcmp(phase, diagnostic_plain(name)) ||

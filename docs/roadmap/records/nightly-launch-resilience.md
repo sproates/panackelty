@@ -82,7 +82,7 @@ development format. Candidate archive checks substitute their explicit version
 and v10 banner; published-release checks retain the original transcript exactly.
 This does not restore production v9 support or change release allocation.
 
-The first complete diagnostic nightly, [49364247409](https://github.com/sproates/panackelty/actions/runs/49364247409),
+The first full-matrix diagnostic run, [49364247409](https://github.com/sproates/panackelty/actions/runs/49364247409),
 then caught a Linux-only test-build defect: `typed_execution.c` used POSIX APIs
 without including `platform.h` before system headers. Strict C11 compilation
 therefore rejected declarations such as `mkdtemp`, `strdup` and `setenv`.
@@ -90,6 +90,10 @@ The test now follows the other host translation units' include convention.
 The bounded Linux integration gate also builds this test binary and runs the
 launch diagnostic contracts, catching these failures before the nightly matrix.
 This adds focused compile/test coverage, not a repeat of the full runtime suite.
+After the completed lanes exposed this defect, the remaining old-revision macOS
+runtime job was stopped to let the corrected
+[nightly run](https://github.com/sproates/panackelty/actions/runs/49365539473) proceed.
+Its final disposition is recorded in the integration PR below.
 
 The child now retains both errno and the failed setup stage in its existing
 error pipe. An opt-in parent-side trace records those fields and PIDs without
@@ -127,8 +131,11 @@ in the manual hosted diagnostic job and before published-installer acceptance.
 Successful launches add no syscalls or logging: the existing child error pipe
 only carries a larger record on failure. Failure tracing is opt-in. Installer
 success adds no requests; only a transient failure can add bounded attempts.
-The stress job is manual and has a 15-minute timeout. Full local validation and
-exact-head integration results are tracked in
+The stress job is manual and has a 15-minute timeout. Full local `make check`
+passed in 1,184 seconds for the runtime batch, with focused checks for subsequent
+installer, transcript and test-header changes. Published installation, rollback
+and README release acceptance also passed locally. Exact-head integration and
+final nightly results are tracked in
 [PR #824](https://github.com/sproates/panackelty/pull/824). Those checks gate
 integration of the mitigation and diagnostics; they do not close the unresolved
 macOS launch investigation.

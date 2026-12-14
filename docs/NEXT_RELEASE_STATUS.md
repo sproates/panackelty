@@ -15,8 +15,11 @@ Both disassembly entry points require v10. The v9 reference decoder lives
 in the test suite. The remaining work is to migrate the low-level fixtures
 and retire the native v9 reader and historical codec. The
 [retirement inventory](roadmap/records/v9-reader-retirement.md) records the baseline and migration order.
-Nested children and all host/TCP fixtures now use v10, leaving 218 checked-in
-v9 bytecode and VM artifacts plus generated coverage/provenance programs. No release allocation has changed.
+Nested children and all host/TCP fixtures now use v10, leaving 221 checked-in
+v9 bytecode and VM artifacts plus generated coverage/provenance programs.
+Three original TCP vectors are retained under the legacy bytecode codec tests
+to preserve its exact decoder diagnostics until that reference implementation
+is retired. The host/TCP acceptance fixtures themselves all use v10. No release allocation has changed.
 
 ## Current concurrency decision record
 

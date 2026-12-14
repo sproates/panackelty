@@ -73,5 +73,9 @@ diagnostic, and its repaired contract passes. Ordinary user functions named
 `tcp_exchange` and `tcp_serve` still print 7 and support disassembly.
 
 The baseline table above remains historical. The remaining checked-in v9
-artifacts total 218, comprising 75 bytecode and 143 VM fixtures. Generated
+artifacts total 221, comprising 78 bytecode and 143 VM fixtures. Generated
 coverage/provenance programs and the test-only codec still need migration.
+
+Three original TCP vectors are retained under the legacy bytecode codec tests
+to preserve its exact decoder diagnostics until that reference implementation
+is retired. The host/TCP acceptance fixtures themselves all use v10.

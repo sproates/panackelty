@@ -105,7 +105,7 @@ static NestedBytes typed_nested_composite(unsigned mode)
     NestedBytes b = {{0}, 0}, schema = {{0}, 0}, functions = {{0}, 0}, variants = {{0}, 0};
     memcpy(b.data, "PANACKBC\0", 9); b.length = 9;
     assert(mode == 1 || mode == 2);
-        nested_uint(&b, 10, 2); nested_uint(&b, mode == 2 ? 2 : 1, 2);
+    nested_uint(&b, 10, 2); nested_uint(&b, mode == 2 ? 2 : 1, 2);
     {
         nested_uint(&schema, mode == 1 ? 1 : 0, 4); nested_uint(&schema, 2, 4);
         nested_uint(&schema, mode == 2 ? 1 : 0, 4); nested_uint(&schema, mode == 1 ? 1 : 0, 4); nested_uint(&schema, 2, 4);

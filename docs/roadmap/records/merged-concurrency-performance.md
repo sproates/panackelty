@@ -3,8 +3,8 @@
 The merged VM has recovered the large compiler slowdown. The remaining
 developer cost is clearest when writing v10 after an edit. The [module reuse results](typed-module-cache.md)
 led to the decision to default to v10 on the development branch. This is evidence for [GI#789](https://github.com/sproates/panackelty/issues/789)
-and [GI#263](https://github.com/sproates/panackelty/issues/263). Performance
-acceptance remains open.
+and [GI#263](https://github.com/sproates/panackelty/issues/263). The owner later
+[accepted the measured costs](v10-default-performance.md#recommendation).
 
 ## What changed
 

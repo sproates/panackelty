@@ -11,8 +11,9 @@ measures local and shared edits separately.
 
 The [compiler investigation](compiler-performance-recommendation.md) is complete.
 The decision includes the validated compiler and VM changes and leaves
-the experimental function cache separate. Final performance acceptance
-and release allocation remain open.
+the experimental function cache separate. The owner [accepted the implementation and its measured costs](v10-default-performance.md#recommendation)
+on 14 December 2026. Release allocation remains open. The earlier
+checkpoints below preserve the evidence available at the time.
 
 ## Owner clarification, 12 December 2026
 

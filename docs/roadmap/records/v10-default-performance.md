@@ -93,8 +93,12 @@ representative project before changing the cache policy. The VM maintainer
 should repeat the array comparison with longer runs before release and
 profile it if the difference persists. Revisit worker copy costs when a
 representative application supplies the workload. Keep these follow-ups
-separate from the decision on cooperative concurrency. Owner acceptance,
-v9 retirement and release allocation remain open.
+separate from the decision on cooperative concurrency.
+
+The owner accepted this recommendation on 14 December 2026. The
+[decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
+closes the cooperative concurrency work. Retirement of v9 and release
+allocation remain separate decisions.
 
 ## Reproduction fingerprints
 

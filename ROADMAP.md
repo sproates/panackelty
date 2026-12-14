@@ -1,5 +1,9 @@
 # Roadmap
 
+The owner [accepted native-owned cooperative concurrency](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
+on 14 December 2026. All five areas are complete on the original weights.
+The HTML and crawler packages remain open under GI#789.
+
 The [merged comparison](docs/roadmap/records/merged-concurrency-performance.md)
 found that the default compiler built faster than on the pre-concurrency VM.
 The edited build took 5.44 seconds with the typed compiler writing v9 and
@@ -9,7 +13,8 @@ defaults to v10 for standalone and package applications. The bootstrap
 seed stays on v9. Retiring v9 is separate work. The [default build assessment](docs/roadmap/records/v10-default-performance.md)
 measured 6.74 seconds after a local edit and 16.89 seconds after a
 shared parser edit. Cooperative handlers took 1.78–1.92 times the direct
-call time on one CPU-bound batch. Owner acceptance remains open.
+call time on one CPU-bound batch. The [performance scorecard](docs/roadmap/records/standing-performance-engineering--ongoing.md#development-default-after-pr-810)
+tracks follow-up measurements under GI#263.
 
 The native composite snapshot prerequisite now copies the admitted data whitelist
 with exact retained-allocation charging, shared-node preservation and escaped-alias

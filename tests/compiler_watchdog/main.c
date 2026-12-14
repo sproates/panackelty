@@ -134,8 +134,8 @@ static int self_test(void)
     EXPECT(!watchdog_check(&b, 2.1));
     EXPECT(strstr(b.error, "context.panack") && strstr(b.error, "callback"));
     watchdog_init(&b, 2, 0);
-    EXPECT(watchdog_event(&b, true, "compile_program", "", "", 0));
-    EXPECT(!watchdog_event(&b, false, "compile_program", "", "", 3));
+    EXPECT(watchdog_event(&b, true, "driver_compile_typed_source", "", "", 0));
+    EXPECT(!watchdog_event(&b, false, "driver_compile_typed_source", "", "", 3));
     watchdog_init(&b, 2, 0);
     EXPECT(watchdog_event(&b, true, "load_project", "", "", 0));
     EXPECT(watchdog_event(&b, true, "lex_file", "a.panack", "", 1));
@@ -196,8 +196,8 @@ static int self_test(void)
     /* Polling must not advance the event clock and double-charge buffered work. */
     watchdog_init(&b, 2, 0);
     EXPECT(watchdog_check(&b, 1));
-    EXPECT(watchdog_event(&b, true, "compile_program", "", "", 0.5));
-    EXPECT(watchdog_event(&b, false, "compile_program", "", "", 1.5));
+    EXPECT(watchdog_event(&b, true, "driver_compile_typed_source", "", "", 0.5));
+    EXPECT(watchdog_event(&b, false, "driver_compile_typed_source", "", "", 1.5));
     EXPECT(watchdog_finish(&b, 2));
     puts("PASS compiler progress budget contracts");
     return 0;

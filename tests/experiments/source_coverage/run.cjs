@@ -1,5 +1,3 @@
-// This experiment decodes the v9 instruction layout and its map.
-process.env.PANACKELTY_EXPERIMENTAL_TYPED = "0";
 // Bounded feasibility harness. Only locally reproduced maps are decoded. This
 // is not a production report reader, collection format or coverage percentage.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -57,7 +55,7 @@ function validate(built) {
   return exactFile(built.artifact, artifact) && exactFile(built.sidecar, map) ? map : null;
 }
 function decodeLocal(map) {
-  const magic = 'PANACKMAP1\nlocal-replay-v9\n';
+  const magic = 'PANACKMAP1\nlocal-replay-v10\n';
   assert.equal(map.subarray(0, magic.length).toString(), magic);
   let offset = magic.length;
   const u32 = () => { const n = map.readUInt32BE(offset); offset += 4; return n; };
@@ -72,7 +70,8 @@ function decodeLocal(map) {
       const position = offset;
       const [pc, source, start, line, column, end, endLine, endColumn] = Array.from({length:8}, u32);
       const lowered = map[offset++];
-      entries.push({pc, source, start, line, column, end, endLine, endColumn, lowered, position});
+      const reason = blob().toString();
+      entries.push({pc, source, start, line, column, end, endLine, endColumn, lowered, reason, position});
     }
     functions.push({name, entries});
   }
@@ -123,10 +122,10 @@ function sourceReach(map, execution) {
   map.functions.forEach(fn => {
     const index = execution.names.get(fn.name);
     assert.notEqual(index, undefined, 'map function must exist in artifact');
-    const direct = fn.entries.filter(e => !e.lowered);
+    const origins = fn.entries.filter(e => e.reason === 'typed lowering');
     // Empty/unmapped bodies have no proved source-function denominator yet.
-    if (direct.length) functions.set(fn.name, execution.functions.get(index));
-    for (const entry of direct) {
+    if (origins.length) functions.set(fn.name, execution.functions.get(index));
+    for (const entry of origins) {
       const source = map.snapshots[entry.source].name;
       const key = source + ':' + entry.line;
       const counter = execution.pcs.get(index+':'+entry.pc);
@@ -150,7 +149,7 @@ try {
   // once, load/test/return twice; unused bodies remain all-zero.
   for (const [name, expected] of [
     ['identity',[1,1]], ['unused_import',[0,0]], ['choose',[2,2,1,1,1,2]],
-    ['unused',[0,0]], ['main',[1,1,1,1,1,1,1,1,1,1,1,1,1]],
+    ['unused',[0,0]], ['main',Array(17).fill(1)],
   ]) {
     const identity = functionIdentity(counted.names.keys(), name);
     const actual = [...counted.pcs].filter(([key])=>key.startsWith(counted.names.get(identity)+':')).map(([,c])=>c.hits);
@@ -160,7 +159,7 @@ try {
   const expected = [
     ['project/basic.panack:4',true], ['project/basic.panack:5',true], ['project/basic.panack:7',true],
     ['project/basic.panack:11',false], ['project/basic.panack:14',true], ['project/basic.panack:15',true],
-    ['project/basic.panack:16',true], ['project/basic.panack:17',true],
+    ['project/basic.panack:16',true], ['project/basic.panack:17',true], ['project/basic.panack:18',true], ['project/basic.panack:19',true],
     ['project/lib/helper.panack:2',true], ['project/lib/helper.panack:5',false],
   ].sort();
   assert.deepEqual(ownLines, expected); checks++;
@@ -278,7 +277,7 @@ main(): Nat {
     samples.plainCompile.push(compile(basic.file,false).ms);
     samples.mappedCompile.push(compile(basic.file).ms);
   }
-  // Existing v9 rejects appended metadata. A real embedded design needs a new
+  // Existing v10 rejects appended metadata. A real embedded design needs a new
   // format version and a loader/tool/bootstrap migration, not an opaque suffix.
   const extension = path.join(work,'extended.bc');
   fs.writeFileSync(extension,Buffer.concat([fs.readFileSync(basic.artifact),original]));

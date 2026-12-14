@@ -13,14 +13,14 @@ consolidates retained performance evidence, unresolved costs and remaining gates
 
 ## Current development execution checkpoint
 
-The development panack command checks, compiles and runs standalone sources
-and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
-for the v9 writer. The bootstrap compiler and low-level tooling retain v9.
-The native VM runs saved artifacts of either version. The launcher uses native
-verification and disassembly for v10 and the compiler decoder for v9.
+The development launcher and direct compiler emit only v10 for standalone
+sources and resolved applications. The launcher rejects a request for v9
+output before touching the destination. The VM still runs saved v9 and v10
+programs. Launcher disassembly requires v10. The direct compiler retains the
+v9 reader for older files.
 Library-only checks keep their existing semantic checks.
 
-Whole-artifact keys include the selected format. The typed writer uses its
+Whole-artifact lookup checks the v10 header and digest. The typed writer uses its
 own module snapshot. It never reads v9 body, code or source-summary entries.
 Mapped builds regenerate source origins. Locate requires the same writer
 as the original build and checks exact artifact, source and map bytes.

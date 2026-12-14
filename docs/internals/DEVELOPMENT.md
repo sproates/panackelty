@@ -60,9 +60,9 @@ The bootstrap proof, seed refresh, normal validation and hosted CI entry points
 keep their existing commands; this target is the development build, not a
 substitute for acceptance checks. See [cache behaviour](../../tests/README.md#development-compiler-cache).
 
-The launcher and direct compiler both write v10 by default. Explicit
-`PANACKELTY_EXPERIMENTAL_TYPED=0` selects the legacy writer. The two formats
-have distinct whole-artifact cache keys. Typed module entries include the
+The launcher and direct compiler write only v10. Remove any old
+`PANACKELTY_EXPERIMENTAL_TYPED=0` setting. Whole-artifact hits require a
+v10 header and a matching digest. Typed module entries include the
 generic call and payload information needed to recheck State requirements
 when a caller changes. Earlier cache entries are discarded.
 

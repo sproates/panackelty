@@ -19,7 +19,8 @@ conditional and callback indexes. A Unicode prefix establishes code-point rather
 than UTF-8 offsets. Binding initialisers and earlier indexes retain their own
 range instead of borrowing a later tail expression. Source execution and saved
 bytecode produce the same trap, and mapped artifacts match ordinary compilation.
-Runtime trap identities are checked in their emitted module-qualified form;
+Runtime trap identities use local names for entry functions and module-qualified
+names for imports. The v10 map records the lowering reason after each entry.
 `locate` is queried with the corresponding source-level function name. The
 imported fixture uses the public `project/lib` namespace route.
 
@@ -34,7 +35,7 @@ the exact loaded closure. Repeated and relocated builds retain identical pairs.
 ## Decision and trust boundary
 
 U1 selected an optional sidecar to preserve executable v9 bytes. An appended
-metadata candidate is still tested and rejected by the existing v9 verifier;
+metadata candidate is still tested and rejected by the v10 verifier;
 embedding metadata would need an explicit format migration with a demonstrated
 benefit. No such migration is part of U2.
 

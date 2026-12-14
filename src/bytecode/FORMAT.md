@@ -329,9 +329,8 @@ validation passed; CS2 integration acceptance remains pending.
 
 ## Version 10: checked record profile
 
-The development panack command produces v10 by default. Select
-PANACKELTY_EXPERIMENTAL_TYPED=0 for v9. The bootstrap seed and the
-Panackelty artifact decoder still use v9. The native VM reads both
+The development compiler and bootstrap seed use v10 exclusively for output.
+The Panackelty decoder still reads v9. The native VM reads both
 formats and provides the v10 disassembler.
 
 The magic remains `PANACKBC` followed by NUL. After the big-endian u16 version (10)

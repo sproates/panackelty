@@ -16,7 +16,7 @@ fs.chmodSync(cache, 0o700);
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 function digest() {
   const entries = fs.readdirSync(cache).sort().map(name => {
-    assert(/^(compilation-v1\.cache(?:\.inputs)?|summary-[a-f0-9]{64}\.cache|module-[a-f0-9]{64}-[0-9]+\.cache(?:\.code)?)$/.test(name), 'Unexpected cache entry');
+    assert(/^(compilation-v1\.cache(?:\.inputs)?|module-[a-f0-9]{64}-[0-9]+\.cache\.typed)$/.test(name), 'Unexpected cache entry');
     const file = path.join(cache, name), stat = fs.lstatSync(file);
     assert(stat.isFile() && stat.size <= 16777216, 'Unsafe cache entry');
     return [name, stat.size, sha(fs.readFileSync(file))];
@@ -43,7 +43,7 @@ function compile(label, incremental) {
 if (stage === 'cold') {
   assert.equal(fs.readdirSync(cache).length, 0, 'Cold trial requires an empty cache');
   const cold = compile('cold', true), fresh = compile('fresh', false);
-  assert.match(cold.trace, /compile cache: module hits 0/);
+  assert.match(cold.trace, /compile cache: typed module hits 0/);
   assert.equal(cold.sha256, fresh.sha256, 'Cold result differs from fresh');
   assert(process.env.GITHUB_OUTPUT, 'Expected workflow outputs');
   fs.appendFileSync(process.env.GITHUB_OUTPUT, 'cache_digest=' + digest() + '\n');
@@ -60,7 +60,7 @@ if (stage === 'cold') {
   try {
     fs.writeFileSync(file, changed);
     const edited = compile('edited', true), editedFresh = compile('edited-fresh', false);
-    assert.match(edited.trace, /compile cache: module hits [1-9][0-9]*/);
+    assert.match(edited.trace, /compile cache: typed module hits [1-9][0-9]*/);
     assert.equal(edited.sha256, editedFresh.sha256, 'Edited result differs from fresh');
   } finally { fs.writeFileSync(file, original); }
 }

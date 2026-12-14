@@ -392,7 +392,7 @@ evidence/availability collections and omits guard origins. Effect decisions
 share the same traversal and predicates in both modes; opt-in records retain local
 reasons and source spans, with no extra type analysis pass. After body errors only the query runs the
 filtered effect traversal; ordinary compilation skips it. No evidence
-is serialized into bytecode, and the bytecode format remains v9. The query checks
+is serialized into bytecode. The query checks
 the whole loaded project before filtering output to the function. It uses bounded
 source loading (1 MiB per file; 8 MiB and 256 files per closure); the existing
 source-map loader reports failures for exceeded bounds. This is a source-size

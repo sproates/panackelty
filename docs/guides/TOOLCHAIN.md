@@ -4,11 +4,10 @@
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.
 
-On the development branch, `panack compile` produces v10 by default.
+On the development branch, `panack compile` produces only v10.
 The same writer handles source execution, checks and source maps.
-Use `PANACKELTY_EXPERIMENTAL_TYPED=0 panack compile hello.panack` for
-v9 output. Use the same setting to disassemble a v9 file or locate an
-instruction using a v9 map. The VM can run saved v9 and v10 files.
+Remove any old `PANACKELTY_EXPERIMENTAL_TYPED=0` setting before using the
+development launcher. The VM can still run saved v9 and v10 files.
 The published alpha.16 toolchain still emits v9.
 
 ```sh

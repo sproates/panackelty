@@ -2,14 +2,14 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
-The development panack command checks, compiles and runs standalone sources
-and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
-for the v9 writer. The direct compiler also defaults to v10.
-The native VM runs saved artifacts of either version. The launcher uses native
-verification and disassembly for v10 and the compiler decoder for v9.
+The development launcher and direct compiler emit only v10 for standalone
+sources and resolved applications. The launcher rejects a request for v9
+output before touching the destination. The VM still runs saved v9 and v10
+programs. Launcher disassembly requires v10. The direct compiler retains the
+v9 reader for older files.
 Library-only checks keep their existing semantic checks.
 
-Whole-artifact keys include the selected format. The typed writer uses its
+Whole-artifact lookup checks the v10 header and digest. The typed writer uses its
 own module snapshot. It never reads v9 body, code or source-summary entries.
 Mapped builds regenerate source origins. Locate requires the same writer
 as the original build and checks exact artifact, source and map bytes.
@@ -266,13 +266,9 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   project descriptors and toolchain bytes; hits skip checking/emission, never
   program execution. Tooling modes remain fresh. See the
   [unchanged-compilation trial](../../docs/history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md).
-- `module_cache.panack` persists encoded functions and compact effect facts for
-  incremental builds, with conservative transitive keys and atomic publication.
-  `body_cache_codec.panack` uses separate bounded formats for code records and
-  the retained checked-body comparison/fallback. The code reader validates exact
-  function ownership/names and canonical encoded bytes. The body reader retains
-  shared-type/depth/expansion bounds. Invalid entries fall back to fresh work.
-  The VM format is unchanged. See
+- `module_cache.panack` stores one bounded typed snapshot per application.
+  Transitive input keys determine reuse. The compiler verifies replayed bytes
+  before publication and rebuilds incompatible entries. See
   [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md).
 - `module_emission.panack` lowers fully identity-checked bodies and canonical
   function/type/variant identities to deterministic private names. Entry `main`
@@ -532,25 +528,14 @@ Run `node --test tests/source_coverage/manifest.test.cjs tests/source_coverage/p
 before integration. These quick inventory/policy checks are separate from
 `make check`; passing the full product suite does not establish manifest completeness.
 
-`module_effects.panack` exposes compact plain-mode effect facts used by the
-encoded-function cache. Ordered call/await checks and transitive permissions are
-rechecked against current signatures without restoring checked body trees. The
-rich checker remains the explanation/source-map path and differential oracle.
-See the [cache trial](../../docs/history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
-
 Standalone incremental commands can validate a successful source-input ledger
 before invoking the loader. `compilation_cache.panack` rereads bounded source and
 toolchain bytes and verifies the existing whole-artifact key; a miss returns to
 normal loading. Package confinement and rich tooling retain their current paths.
 See [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
 
-After a standalone input-key miss, `module_summaries.panack` supplies declaration
-projections for exact unchanged sources. `module_cache.panack` validates and stores
-their private bounded encoding. The loader marks missing bodies explicitly, retains
-loader diagnostics and implicit validation imports, and restores complete parsing
-before checking any module without reusable compiled code. Error fallback restarts
-full discovery. Package and rich-tooling entry points keep full loading. See the
-[summary contract](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
+After a standalone input-key miss, the loader reads complete sources before
+the compiler selects reusable modules.
 
 The async stdlib module paths use the existing logical-import hierarchy. The
 parser allows the reserved `async` token as a path segment. Closed primitive

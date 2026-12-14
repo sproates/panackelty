@@ -24,7 +24,7 @@ typedef struct {
 
 static const char *const watchdog_phases[] = {
     "startup or between stages", "load_project", "prepare_loaded_project",
-    "compile_program", "serialize_bytecode", "check_module_effects",
+    "driver_compile_typed_source", "compile_checked_typed_modules", "check_module_effects",
     "lex_file", "parse_module_complete", "check_module_signatures",
     "check_module_guards", "check_module_bodies_explained", "check_typed_module_bodies",
     "compile_typed_modules_mode"

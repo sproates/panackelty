@@ -4,8 +4,7 @@
 [compiler-v10.bc.sha256](compiler-v10.bc.sha256). The previous v9 seed
 produced a v10 compiler that reproduced its own bytes across three builds
 and rebuilt the exact original v9 seed. The repository now carries one
-v10 seed. Bootstrap and seed refresh explicitly request v10 even when a
-caller has selected v9 for an application. Refresh checks the format of
+v10 seed. Bootstrap and seed refresh explicitly request v10. Refresh checks the format of
 every verified input and output before publication.
 
 The seed passes through the bounded native loader and verifier like every other

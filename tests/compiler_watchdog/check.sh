@@ -51,11 +51,11 @@ expect 125 "$watchdog" 2 "$work/launch-failure" /missing/panack-observer
 grep -q 'execute observed compiler' "$work/err"
 grep -q 'Evidence:' "$work/err"
 source=tests/functional/cases/hello_world/main.panack
-for phase in check_module_signatures check_module_guards_indexed check_module_effects_indexed check_module_bodies_explained_indexed check_module_bodies_explained bind_body_block bind_body_block_expected compile_typed_modules_mode compile_program serialize_bytecode; do
-    # Only the compatibility writer visits the legacy checker and serializer.
+for phase in check_module_signatures check_module_guards_indexed check_module_effects_indexed check_module_bodies_explained_indexed check_module_bodies_explained bind_body_block bind_body_block_expected compile_typed_modules_mode driver_compile_typed_source compile_checked_typed_modules; do
+    # Explanation requests still exercise the full diagnostic checker.
     case "$phase" in
-        check_module_bodies_explained*|compile_program|serialize_bytecode) export PANACKELTY_EXPERIMENTAL_TYPED=0 ;;
-        *) unset PANACKELTY_EXPERIMENTAL_TYPED ;;
+        check_module_bodies_explained*) set -- explain "$source" --function main ;;
+        *) set -- run "$source" ;;
     esac
     mkdir "$work/$phase"
     if [ "$phase" = bind_body_block ] || [ "$phase" = bind_body_block_expected ]; then
@@ -64,13 +64,12 @@ for phase in check_module_signatures check_module_guards_indexed check_module_ef
         grep -q 'main.panack::main' "$work/err"
     else
         expect 124 env PANACK_COMPILER_STALL="$phase" \
-            "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v10.bc run "$source"
+            "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v10.bc "$@"
         grep -q "${phase%_indexed}" "$work/err"
     fi
     case "$phase" in check_module_signatures|check_module_guards*|check_module_bodies*) grep -q 'Module: .*\.panack' "$work/err" ;; esac
     grep -q 'Compiler evidence:' "$work/err"
 done
-unset PANACKELTY_EXPERIMENTAL_TYPED
 mkdir "$work/typed-body"
 expect 124 env PANACK_COMPILER_STALL=check_typed_module_bodies_indexed \
     "$watchdog" 2 "$work/typed-body" "$observer" run bootstrap/compiler-v10.bc run "$source"

@@ -24,15 +24,15 @@ version_is() {
     actual=$(od -An -tu1 -j9 -N2 "$1" | awk 'NF {print $1, $2}')
     [ "$actual" = "0 $2" ] || fail "unexpected artifact version: $actual"
 }
-case_name=typed-writer-cache-format-isolation
+case_name=typed-writer-rejects-rollback
 capture 0 30 "$panack" --version
 contains "$work/stdout" "(bytecode 10)"
-capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" --version
-contains "$work/stdout" "(bytecode 9)"
+capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" --version
+contains "$work/stderr" "v9 output has been retired"
 capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=bad "$panack" --version
-contains "$work/stderr" "must be 0 or 1"
-capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
-version_is "$work/v9.bc" 9
+contains "$work/stderr" "must be 1 or unset"
+capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
+test ! -e "$work/v9.bc" || fail "legacy request published output"
 capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v10.bc"
 version_is "$work/v10.bc" 10
 contains "$work/stderr" 'compile cache: miss'
@@ -47,10 +47,22 @@ equal_files "$work/expected" "$work/stdout"
 capture 0 30 "$panack" run "$project/main.panack" first second
 printf '41\n2\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
-capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/rollback.bc"
-version_is "$work/rollback.bc" 9
-equal_files "$work/v9.bc" "$work/rollback.bc"
+capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/rollback.bc"
+test ! -e "$work/rollback.bc" || fail "warm rollback request published output"
+contains "$work/stderr" 'v9 output has been retired'
+# Preserve the current key and recompute the digest over a real legacy artifact.
+node - "$cache/compilation-v1.cache" "$work/v9.bc" <<'JS'
+const fs = require('node:fs'), crypto = require('node:crypto');
+const [cache, file] = process.argv.slice(2);
+const artifact = Buffer.from(fs.readFileSync('tests/fixtures/bytecode/minimal-v9.hex','utf8').trim(), 'hex');
+fs.writeFileSync(file, artifact);
+const key = fs.readFileSync(cache).subarray(0, Buffer.byteLength('PANACK-COMPILE-1\n') + 32);
+fs.writeFileSync(cache, Buffer.concat([key, crypto.createHash('sha256').update(artifact).digest(), artifact]));
+JS
+version_is "$work/v9.bc" 9
+capture 0 30 "$panack" compile "$project/main.panack" -o "$work/rebuilt.bc"
 contains "$work/stderr" 'compile cache: miss'
+equal_files "$work/v10.bc" "$work/rebuilt.bc"
 # A numeric handle must never name a resource in the typed table.
 cat > "$project/handles.panack" <<'SOURCE'
 import stdlib/digest as legacy
@@ -171,8 +183,8 @@ printf 'source-map: unavailable\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 capture failure 30 "$panack" compile "$project/main.panack" -o "$work/mapped.bc" --source-map "$work/other-map.bin"
 [ ! -e "$work/other-map.bin" ] || fail 'existing artifact caused sidecar publication'
-capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
-contains "$work/stderr" 'cannot validate the compiled artifact'
+capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
+contains "$work/stderr" 'v9 output has been retired'
 printf 'pub pure answer(): Nat { 43 }\n' > "$project/value.panack"
 capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/map.bin" --function main --instruction 0
 contains "$work/stderr" 'cannot validate the compiled artifact'
@@ -249,6 +261,8 @@ driver="$prefix/share/panackelty/compiler-v10.bc"
 vm="$prefix/libexec/panackelty/panack-vm"
 capture 0 30 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$vm" run "$driver" compile "$project/main.panack" -o "$work/direct.bc"
 equal_files "$work/edited.bc" "$work/direct.bc"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$vm" run "$driver" compile "$project/main.panack" -o "$work/direct-override.bc"
+equal_files "$work/direct.bc" "$work/direct-override.bc"
 capture 0 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" check "$work/direct.bc"
 printf 'ok\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
@@ -320,6 +334,5 @@ equal_files "$work/expected" "$work/stdout"
 capture 0 30 "$panack" disasm "$work/edited.bc"
 equal_files "$work/source-listing" "$work/stdout"
 capture 0 30 "$panack" run "$work/v9.bc"
-printf '41\n0\n' > "$work/expected"
-equal_files "$work/expected" "$work/stdout"
+test ! -s "$work/stdout" || fail 'unexpected minimal fixture output'
 pass

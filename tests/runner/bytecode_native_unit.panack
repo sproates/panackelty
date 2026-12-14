@@ -53,13 +53,14 @@ bytecode_native_case(name: Str, file: Str, expected: Str, target: Path): TestRes
     }
   }
 }
+// The direct reader retains the reviewed v9 listings until reader retirement.
 bytecode_native_disasm(name: Str, file: Str, expected: Str, target: Path): TestResult {
   data = bytecode_native_hex(filesystem_support.read_text(file))
   match std_filesystem.write(target, data) {
     Error(problem) => std_testing.expect(name, false, "fixture write failed"),
     Ok(done) => {
-      outcome = std_process.run(bytecode_native_path("./bin/panack"), ["disasm", bytecode_native_text(target)],
-        byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"], std_time.seconds(30), 1048576)
+      outcome = std_process.run(bytecode_native_path("./panack-vm"), ["run", "bootstrap/compiler-v10.bc", "disasm", bytecode_native_text(target)],
+        byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576)
       mut valid = false
       match outcome {
         Error(problem) => {},
@@ -82,8 +83,12 @@ bytecode_native_legacy_tcp(target: Path, fixture: Str): TestResult {
     Ok(done) => {
       mut valid = true
       for operation in ["check", "run", "disasm"] {
-        match std_process.run(bytecode_native_path("./bin/panack"), [operation, bytecode_native_text(target)],
-          byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"], std_time.seconds(30), 1048576) {
+        direct = operation == "disasm"
+        executable = if direct { "./panack-vm" } else { "./bin/panack" }
+        args = [operation, bytecode_native_text(target)]
+        match std_process.run(bytecode_native_path(executable),
+          if direct { ["run", "bootstrap/compiler-v10.bc"].concat(args) } else { args },
+          byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576) {
           Error(problem) => { valid = false },
           Ok(command) => {
             valid = valid && command.exit_code == 0 && command.signal == 0 && command.stderr == byte_buffer.empty()

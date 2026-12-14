@@ -11,6 +11,8 @@ pure unused(): Nat {
   99
 }
 main(): Nat {
+  keep = @unused
+  keep_import = @unused_import
   a: Nat = choose(true)
   b: Nat = choose(false)
   c: Nat = identity[Nat](a)

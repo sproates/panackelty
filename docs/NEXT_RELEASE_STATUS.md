@@ -2,15 +2,17 @@
 
 ## Bytecode retirement
 
-The direct compiler now defaults to v10. The [bootstrap seed](../bootstrap/README.md), package builds and
+The launcher and direct compiler now emit only v10. The [bootstrap seed](../bootstrap/README.md), package builds and
 [instruction coverage](reference/SOURCE_COVERAGE.md) use v10. The VM
 still runs v9. The [execution tests](../tests/compile_direct.cjs) now check
 v10 output from the production compiler against the writer probe and fixed
 expectations. The [native extension proof](../tests/native_contract_extension.sh)
 also uses v10. The compiler and VM independently reject operations without the
-required contracts. The compatibility cache, rollback and watchdog tests still
-select v9, as do legacy disassembly fixtures. The writer and reader remain in
-place for those paths. No release allocation has changed.
+required contracts. The compiler no longer writes v9 artifacts or maps.
+Incremental builds use a v10 module snapshot. The watchdog covers typed
+compilation and the explanation checker. The remaining work is to retire
+the v9 reader and replace the low-level codec and disassembly fixtures
+that still exercise the old format. No release allocation has changed.
 
 ## Current concurrency decision record
 

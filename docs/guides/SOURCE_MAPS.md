@@ -23,8 +23,8 @@ panack locate program.bc --source program.panack --source-map program.pmap --sou
 ```
 
 Both compile destinations must be distinct, nonexistent files in directories the
-caller controls. The development launcher uses v10. Select the same format
-for both commands. For older maps set PANACKELTY_EXPERIMENTAL_TYPED=0.
+caller controls. The development compiler uses v10 for compilation and lookup.
+Rebuild older artifacts and maps together from source before using `locate`.
 Mapping is opt-in; running a program never discovers or opens a neighbouring map.
 `locate` compiles and checks sources but does not execute the user's program.
 Function names and zero-based instruction indices come from `panack disasm`.
@@ -63,8 +63,7 @@ replacing paths concurrently in the caller's output directories.
 
 ## Development typed profile
 
-With the development compiler, set `PANACKELTY_EXPERIMENTAL_TYPED=1` for both
-map compilation and lookup of v10 artifacts. The same commands and declaration
+The development compiler uses v10 for both commands. The same commands and declaration
 selectors apply. Mapped and ordinary typed compilation emit identical artifact
 bytes. Origins use actual typed instruction indices and nearest source constructs;
 generated completion is labelled `typed function epilogue`. Other instructions
@@ -76,7 +75,7 @@ artifact through `disasm -`, without executing it. The launcher supplies the
 absolute `PANACKELTY_VM_PATH`; direct compiler-bytecode invocations must provide
 it themselves. Inspection has a 30-second deadline and 16 MiB output limit.
 Inspection failure prevents publication or lookup. The source and map bounds
-below also apply. The default remains v9; this is unreleased development support.
+below also apply. This support is unreleased.
 
 ## Trust and identity
 
@@ -112,7 +111,7 @@ Use a stable source checkout for reproducible investigations.
 
 ## Format and bounds
 
-The canonical format starts with `PANACKMAP1\nlocal-replay-v9\n`, followed by:
+The historical v9 format starts with `PANACKMAP1\nlocal-replay-v9\n`, followed by:
 
 1. Entry identifier, then the complete executable artifact.
 2. Snapshot count, then snapshots sorted by portable identifier; each has its

@@ -11,7 +11,7 @@ the plan against the v10 seed and requires the instrumented compiler
 to reproduce the checked-in v10 seed.
 
 The [launcher tests](unit/harness/typed_writer.sh) inspect the generated
-version bytes, exercise v9 rollback, reject an invalid selection and check
+version bytes, reject v9 rollback and invalid selections and check
 that a numeric digest handle cannot close a typed context. The HTTP
 listing test checks native v10 instructions for reachable operations
 and compares the full listings from the launcher and direct compiler.
@@ -89,7 +89,7 @@ groups pass under v9 and v10. Canonical make check passes in 1157 seconds; see t
 The earlier origin-capture checkpoint includes a parent-overwrites-child negative control,
 compiler fixed points and canonical make check (1199 seconds) pass. See the [validation record](VALIDATION_PROFILE.md#gi789-typed-source-origin-capture-12-december-2026).
 
-The production typed-writer harness covers v9/v10 cache switching, cold/warm and
+The production typed-writer harness covers rejection of a digest-valid v9 cache entry, cold/warm and
 edited builds, invalid input without publication, resolved local dependencies,
 exact source/saved output and typed source-map replay through the panack launcher. The added sixth group checks typed source/saved disassembly equality,
 source-free inspection, composite/generic schema operands, no execution, invalid

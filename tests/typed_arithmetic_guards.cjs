@@ -19,7 +19,7 @@ function compile(source, mode = 'answer', modules = {}, parity = false) {
     const baseline=path.join(dir,'ordinary.bc'), ordinary=path.join(dir,'ordinary-main.panack');
     fs.writeFileSync(ordinary,source.replace('main():Answer','check_equality():Answer')+
       '\nmain():Void {print(if check_equality().value==1 {"arithmetic equality parity passed"} else {"arithmetic equality parity failed"})}');
-    run('./panack-vm',['run',path.resolve('bootstrap/compiler-v9.bc'),'compile',ordinary,'-o',baseline],env);
+    run('./panack-vm',['run',path.resolve('bootstrap/compiler-v10.bc'),'compile',ordinary,'-o',baseline],env);
     assert.equal(run('./panack-vm',['run',baseline]),'arithmetic equality parity passed\n');
   }
   const hex = run('./panack-vm', ['run', writer, '--project', path.join(dir, 'main.panack')], env).trim();
@@ -195,7 +195,7 @@ main():Answer {
       'value:Direct=actual; print(if value==7 {"guard equality true"} else {"guard equality false"})}}';
     fs.writeFileSync(input,source);
     const env={...process.env,PANACKELTY_STDLIB_PATH:path.resolve('src/stdlib'),PANACKELTY_BOOTSTRAP_ROOT:root};
-    run('./panack-vm',['run',path.resolve('bootstrap/compiler-v9.bc'),'compile',input,'-o',baseline],env);
+    run('./panack-vm',['run',path.resolve('bootstrap/compiler-v10.bc'),'compile',input,'-o',baseline],env);
     assert.equal(run('./panack-vm',['run',baseline]),'guard equality false\n');
     fs.writeFileSync(input,'type Direct = Int where value=>value==7; main():Bool {actual=-(-7); '+
       'if actual>=7 && actual<=7 {value:Direct=actual; value==7} else {false}}');

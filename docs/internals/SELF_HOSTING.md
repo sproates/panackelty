@@ -1,8 +1,10 @@
 # Self-hosting status and milestone history
 
-The development launcher selects v10 by default. The retained v9 seed
-still builds the compiler directly without the launcher. This keeps seed
-regeneration independent of the application output selection.
+The development launcher, [bootstrap seed](../../bootstrap/README.md),
+compiler stages and packaged compiler use v10. The low-level driver can
+still write v9 for instruction coverage and compatibility tests.
+
+## Earlier seed history
 
 The [module cache](../roadmap/records/typed-module-cache.md) refreshes
 the v9 seed. Reuse applies to v10 output from either compiler.

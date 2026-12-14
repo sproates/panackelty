@@ -329,7 +329,7 @@ site/extra.js unknown
 VERSION package
 examples/hello.panack examples
 SPEC.md shared
-bootstrap/compiler-v9.bc shared
+bootstrap/compiler-v10.bc shared
 Makefile shared
 unrecognised/input.data unknown
 CASES

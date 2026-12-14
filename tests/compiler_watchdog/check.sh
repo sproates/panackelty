@@ -55,11 +55,11 @@ for phase in check_module_signatures check_module_guards_indexed check_module_ef
     mkdir "$work/$phase"
     if [ "$phase" = bind_body_block ] || [ "$phase" = bind_body_block_expected ]; then
         expect 124 env PANACK_COMPILER_STALL="$phase" PANACK_COMPILER_STALL_FUNCTION=main \
-            "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v9.bc run "$source"
+            "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v10.bc run "$source"
         grep -q 'main.panack::main' "$work/err"
     else
         expect 124 env PANACK_COMPILER_STALL="$phase" \
-            "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v9.bc run "$source"
+            "$watchdog" 2 "$work/$phase" "$observer" run bootstrap/compiler-v10.bc run "$source"
         grep -q "${phase%_indexed}" "$work/err"
     fi
     case "$phase" in check_module_signatures|check_module_guards*|check_module_bodies*) grep -q 'Module: .*\.panack' "$work/err" ;; esac
@@ -67,11 +67,11 @@ for phase in check_module_signatures check_module_guards_indexed check_module_ef
 done
 mkdir "$work/typed-body"
 expect 124 env PANACKELTY_EXPERIMENTAL_TYPED=1 PANACK_COMPILER_STALL=check_typed_module_bodies_indexed \
-    "$watchdog" 2 "$work/typed-body" "$observer" run bootstrap/compiler-v9.bc run "$source"
+    "$watchdog" 2 "$work/typed-body" "$observer" run bootstrap/compiler-v10.bc run "$source"
 grep -q 'check_typed_module_bodies' "$work/err"
 grep -q 'Module: .*\.panack' "$work/err"
 mkdir "$work/recovery"
-expect 0 "$watchdog" 90 "$work/recovery" "$observer" run bootstrap/compiler-v9.bc run "$source"
+expect 0 "$watchdog" 90 "$work/recovery" "$observer" run bootstrap/compiler-v10.bc run "$source"
 cmp tests/functional/cases/hello_world/expected.stdout "$work/out"
 test ! -s "$work/err"
 echo 'PASS compiler watchdog real phase stalls and recovery'
@@ -79,7 +79,7 @@ cat > "$work/interpolation.panack" <<'SOURCE'
 main(): Void { print("${[1,2].len()}") }
 SOURCE
 mkdir "$work/interpolation"
-expect 0 env PANACKELTY_BOOTSTRAP_ROOT="$work" "$watchdog" 90 "$work/interpolation" "$observer" run bootstrap/compiler-v9.bc run "$work/interpolation.panack"
+expect 0 env PANACKELTY_BOOTSTRAP_ROOT="$work" "$watchdog" 90 "$work/interpolation" "$observer" run bootstrap/compiler-v10.bc run "$work/interpolation.panack"
 printf '2\n' > "$work/expected"
 cmp "$work/expected" "$work/out"
 test ! -s "$work/err"

@@ -105,7 +105,7 @@ test('payloads cannot supply their own trust anchor, and key changes fail closed
   const c=f.cache();fs.writeFileSync(path.join(f.trustDirectory,'local.key'),Buffer.alloc(32));assert.throws(()=>c.assertCurrent(),/trust anchor changed/);
 });
 test('toolchain file changes are detected before collection can complete',t=>{
-  const f=fixture(t);fs.mkdirSync(path.join(f.root,'bootstrap'));fs.writeFileSync(path.join(f.root,'bootstrap/compiler-v9.bc'),f.compiler);fs.writeFileSync(path.join(f.root,'panack-vm'),f.vm);
+  const f=fixture(t);fs.mkdirSync(path.join(f.root,'bootstrap'));fs.writeFileSync(path.join(f.root,'bootstrap/compiler-v10.bc'),f.compiler);fs.writeFileSync(path.join(f.root,'panack-vm'),f.vm);
   const c=f.cache();f.get(c);fs.writeFileSync(path.join(f.root,'panack-vm'),'changed VM');assert.throws(()=>c.assertCurrent(),/inputs changed/);
 });
 const {importVerifiedArtifact}=require('../../scripts/source_coverage_hosted.cjs');

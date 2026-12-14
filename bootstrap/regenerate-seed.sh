@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run from the repository root. Never use cached bootstrap artifacts.
 set -eu
+export PANACKELTY_EXPERIMENTAL_TYPED=1
 
 fail() { echo "seed refresh: $*" >&2; exit 1; }
 [ "$#" -eq 5 ] || fail "expected VM, seed, digest file, compiler source and conformance source"
@@ -36,13 +37,21 @@ mkdir "$lock" 2>/dev/null || fail "refresh lock exists: $lock (inspect before re
 trap 'rm -rf "$lock"' 0
 trap 'exit 1' HUP INT TERM
 
+# The VM still reads legacy programs. A successful check alone cannot
+# guarantee that a refreshed bootstrap stage uses the selected format.
+check_v10() {
+    "$vm" check "$1"
+    od -An -tu1 -j 9 -N 2 "$1" | awk 'NF == 2 && $1 == 0 && $2 == 10 { ok=1 } END { exit !ok }' ||
+        fail "expected bytecode version 10: $1"
+}
+
 # Snapshot both inputs under the lock, and validate the exact manifest format.
 cp "$seed" "$lock/input.bc"
 cp "$manifest" "$lock/input.sha256"
 input_digest=$(digest "$lock/input.bc")
 printf '%s  %s\n' "$input_digest" "${seed##*/}" > "$lock/expected.sha256"
 cmp -s "$lock/input.sha256" "$lock/expected.sha256" || fail "input seed digest mismatch"
-"$vm" check "$lock/input.bc"
+check_v10 "$lock/input.bc"
 printf 'Input seed SHA-256: %s\n' "$input_digest"
 
 previous=$lock/input.bc
@@ -50,7 +59,7 @@ for stage in 2 3 4; do
     artifact=$lock/stage$stage.bc
     # Compiler source modules use the same repository-root namespace as tests.
     PANACKELTY_BOOTSTRAP_ROOT=$(pwd) "$vm" run "$previous" compile "$source" -o "$artifact"
-    "$vm" check "$artifact"
+    check_v10 "$artifact"
     stage_digest=$(digest "$artifact")
     printf 'Stage %s compiler SHA-256: %s\n' "$stage" "$stage_digest"
     previous=$artifact
@@ -62,7 +71,7 @@ cmp -s "$lock/stage3.bc" "$lock/stage4.bc" || fail "stage 3/4 compiler fixed poi
 for stage in 2 3 4; do
     artifact=$lock/stdlib$stage.bc
     "$vm" run "$lock/stage$stage.bc" compile "$conformance" -o "$artifact"
-    "$vm" check "$artifact"
+    check_v10 "$artifact"
     "$vm" run "$artifact" > "$lock/stdlib$stage.stdout"
 done
 cmp -s "$lock/stdlib2.bc" "$lock/stdlib3.bc" || fail "stage 2/3 standard-library artifact mismatch"

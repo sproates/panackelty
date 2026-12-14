@@ -361,7 +361,7 @@ for example in http_server http_contextual_server; do
 done
 
 sh "$root/tests/functional/cases/cli_commands/package_relocation.sh" \
-  "$temporary/relocated/toolchain/share/panackelty/compiler-v9.bc" \
+  "$temporary/relocated/toolchain/share/panackelty/compiler-v10.bc" \
   "$release_version" \
   "$temporary/relocated/toolchain/share/panackelty/stdlib" \
   "$temporary/relocated/toolchain/libexec/panackelty/panack-vm" \

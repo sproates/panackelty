@@ -4,17 +4,25 @@ set -eu
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-compiler-coverage.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
+# Inventory coordinates use the entry directory as the project root.
+# Put the compiler entry beside its project imports in a private copy.
+unset PANACKELTY_BOOTSTRAP_ROOT
+cp -R src "$work/src"
+cp src/compiler/main.panack "$work/main.panack"
+compiler="$work/main.panack"
 source=tests/fixtures/compiler_contracts/coverage_session/main.panack
 PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile "$source" -o "$work/main.bc"
 ./bin/panack inventory "$source" -o "$work/main.inv"
-./bin/panack inventory src/compiler/main.panack -o "$work/compiler.inv"
+# The inventory still addresses v9 instructions. Produce that artifact locally.
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile "$compiler" -o "$work/compiler.bc"
+./bin/panack inventory "$compiler" -o "$work/compiler.inv"
 ./bin/panack coverage-session "$work/session" "$work/main.bc" "$work/main.inv" \
-  bootstrap/compiler-v9.bc "$work/compiler.inv" -- bootstrap/compiler-v9.bc \
+  "$work/compiler.bc" "$work/compiler.inv" -- "$work/compiler.bc" \
   tests/functional/cases/hello_world/main.panack > "$work/stdout"
 printf 'ok\n' > "$work/expected"
 cmp "$work/stdout" "$work/expected"
 ./bin/panack coverage-aggregate --source "$source" "$work/main.inv" \
-  --source src/compiler/main.panack "$work/compiler.inv" \
+  --source "$compiler" "$work/compiler.inv" \
   --session "$work/session" > "$work/report"
 head -1 "$work/report" > "$work/header"
 printf 'coverage: aggregate sessions=1 executions=2\n' > "$work/expected"

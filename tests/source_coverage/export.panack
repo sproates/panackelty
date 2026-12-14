@@ -77,12 +77,18 @@ coverage_plan(
   codes = sort_functions(mapped.bytecode.functions)
   mut indices: Map[Str,Nat] = map()
   mut probes: Map[Str,Map[Str,[EmissionProbe]]] = map()
+  // Keep each Bytes array below the typed call validation work limit.
+  mut blocks: [Bytes] = []
   mut chunks: [Bytes] = ["PANACKPLAN1\n".encode_utf8(), source_map_blob(compiler), source_map_blob(artifact), source_map_blob(inventory), encode_u32(codes.len())]
   for i in 0..codes.len() {
     code = codes[i]
     indices = indices.put(code.name, i)
     chunks = chunks.append(encode_text(code.name)).append(encode_u32(code.instructions.len()))
     for pc in 0..code.instructions.len() {
+      if chunks.len() >= 8192 {
+        blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+        chunks = []
+      }
       edge: CoverageEdge = coverage_edge(code.instructions[pc], pc)
       chunks = chunks.append(source_map_join([
         encode_u8(if edge.conditional { 1 } else { 0 }),
@@ -104,7 +110,8 @@ coverage_plan(
   graph = loaded_binding_graph(project.modules, project_root, stdlib)
   entry_identity = source_module_identity(entry, project_root, stdlib)
   chunks = chunks.append(encode_u32(snapshots.len()))
-  header = source_map_join(chunks, 0, chunks.len())
+  blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+  header = source_map_join(blocks, 0, blocks.len())
   if !source_map_write(args[1] + ".plan", header) {
     size = header.length()
     std_host.stderr("coverage plan: header output failure (${size} bytes)")

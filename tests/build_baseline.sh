@@ -35,7 +35,7 @@ cp scripts/build_baseline.sh "$work/source/scripts/"
 cp tests/run_probe.sh tests/probe_dependencies.awk tests/profile_command.sh \
     tests/without_interpreter.sh "$work/source/tests/"
 touch "$work/source/examples/.keep" "$work/source/src/stdlib/.keep"
-printf 'seed\n' > "$work/source/bootstrap/compiler-v9.bc"
+printf 'seed\n' > "$work/source/bootstrap/compiler-v10.bc"
 printf 'tracked\n' > "$work/source/deleted.txt"
 printf 'build/\n' > "$work/source/.gitignore"
 cat > "$work/source/panack-vm" <<'VM'

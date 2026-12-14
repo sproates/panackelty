@@ -19,7 +19,7 @@ hash() {
     fi
 }
 reset() {
-    printf 'original\n' > "$seed"
+    printf 'PANACKBC\000\000\012original\n' > "$seed"
     printf '%s  compiler.bc\n' "$(hash "$seed")" > "$manifest"
     cp "$seed" "$work/before.bc"
     cp "$manifest" "$work/before.sha256"
@@ -40,19 +40,19 @@ reject() {
 }
 
 if [ "${1:-}" = --native ]; then
-    seed=$work/seed\ dir/compiler-v9.bc
+    seed=$work/seed\ dir/compiler-v10.bc
     manifest=$seed.sha256
-    cp bootstrap/compiler-v9.bc "$seed"
-    cp bootstrap/compiler-v9.bc.sha256 "$manifest"
+    cp bootstrap/compiler-v10.bc "$seed"
+    cp bootstrap/compiler-v10.bc.sha256 "$manifest"
     # Only POSIX utilities and a hash tool are visible; no Python executable.
     mkdir "$work/bin"
-    for utility in sh awk cmp cp mkdir rm mv chmod; do
+    for utility in sh awk od cmp cp mkdir rm mv chmod; do
         ln -s "$(command -v "$utility")" "$work/bin/$utility"
     done
     if command -v sha256sum >/dev/null 2>&1; then utility=sha256sum; else utility=shasum; fi
     ln -s "$(command -v "$utility")" "$work/bin/$utility"
     PATH="$work/bin" sh "$script" "$root/panack-vm" "$seed" "$manifest" src/compiler/main.panack tests/functional/cases/stdlib/main.panack
-    test "$(hash "$seed")  compiler-v9.bc" = "$(cat "$manifest")"
+    test "$(hash "$seed")  compiler-v10.bc" = "$(cat "$manifest")"
     test ! -e "$seed.refresh-lock"
     echo 'seed refresh: native staging passed with a Python-free PATH'
     exit
@@ -80,10 +80,11 @@ if [ "$#" -eq 2 ]; then
 fi
 out=$6
 case "$MODE:$out" in
+    legacy:*/stage3.bc) printf 'PANACKBC\000\000\011candidate\n' > "$out";;
     signal:*/stage3.bc) kill -TERM "$PPID"; exit 1;;
     compile:*/stage3.bc) echo 'injected compiler failure' >&2; exit 1;;
-    compiler23:*/stage3.bc|compiler34:*/stage4.bc|stdlib23:*/stdlib3.bc|stdlib34:*/stdlib4.bc) printf 'different\n' > "$out";;
-    *) printf 'candidate\n' > "$out";;
+    compiler23:*/stage3.bc|compiler34:*/stage4.bc|stdlib23:*/stdlib3.bc|stdlib34:*/stdlib4.bc) printf 'PANACKBC\000\000\012different\n' > "$out";;
+    *) printf 'PANACKBC\000\000\012candidate\n' > "$out";;
 esac
 case "$MODE:$out" in
     edit-seed:*/stage4.bc) printf 'external edit\n' > "$SEED";;
@@ -105,9 +106,10 @@ printf 'junk\n' >> "$manifest"
 cp "$manifest" "$work/before.sha256"
 reject 'input seed digest mismatch'
 test ! -e "$work/calls"
-for MODE in invalid-input invalid-stage invalid-stdlib compile runtime compiler23 compiler34 stdlib23 stdlib34 output expected-output; do
+for MODE in legacy invalid-input invalid-stage invalid-stdlib compile runtime compiler23 compiler34 stdlib23 stdlib34 output expected-output; do
     reset
     case "$MODE" in
+        legacy) message='expected bytecode version 10';;
         invalid-*) message='injected verifier failure';;
         compile) message='injected compiler failure';;
         runtime) message='injected runtime failure';;
@@ -158,7 +160,8 @@ test -d "$seed.refresh-lock"
 rmdir "$seed.refresh-lock"
 unchanged
 invoke
-test "$(cat "$seed")" = candidate
+printf 'PANACKBC\000\000\012candidate\n' > "$work/candidate"
+cmp "$seed" "$work/candidate"
 test "$(cat "$manifest")" = "$(hash "$seed")  compiler.bc"
 cp "$seed" "$work/before.bc"
 cp "$manifest" "$work/before.sha256"

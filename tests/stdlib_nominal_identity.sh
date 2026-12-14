@@ -6,7 +6,7 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$work/bin" "$work/bootstrap" "$work/src"
 cp bin/panack "$work/bin/panack"
 cp panack-vm "$work/panack-vm"
-cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}" "$work/bootstrap/compiler-v9.bc"
+cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}" "$work/bootstrap/compiler-v10.bc"
 cp VERSION "$work/VERSION"
 cp -R src/stdlib "$work/src/stdlib"
 cat > "$work/src/stdlib/identity_left.panack" <<'SOURCE'

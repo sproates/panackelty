@@ -292,6 +292,8 @@ pub pure serialize_source_inventory_checked(
     Some(context) => loaded_package_binding_graph(project.modules, context.project_root,
       context.stdlib_root, context.package_confined, context.package_root_identity, context.dependencies)
   }
+  // Keep each Bytes array below the typed call validation work limit.
+  mut blocks: [Bytes] = []
   mut chunks: [Bytes] = ["PANACKINV1\nlocal-replay-v9\n".encode_utf8(), source_map_blob(compiler),
     encode_text(source_identifier(
     entry,
@@ -321,6 +323,10 @@ pub pure serialize_source_inventory_checked(
       if valid && size <= 67108864 {
         chunk: Bytes = source_map_join([encode_text(item.id), encode_text(item.kind), encode_text(item.detail),
           source_map_position(item.span.start), source_map_position(item.span.end)], 0, 5)
+        if chunks.len() >= 8192 {
+          blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+          chunks = []
+        }
         chunks = chunks.append(chunk)
         size = size + chunk.length()
       } else {
@@ -329,7 +335,8 @@ pub pure serialize_source_inventory_checked(
     }
   }
   if valid && size <= 67108864 {
-    Ok(source_map_join(chunks, 0, chunks.len()))
+    blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+    Ok(source_map_join(blocks, 0, blocks.len()))
   } else {
     Error(source_inventory_limit_error(compiler.length(), artifact.length(), snapshots.len(), maximum_items, size))
   }

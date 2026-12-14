@@ -34,7 +34,7 @@ async function baseline(output, allowDirty = false, options = {}) {
   if (!clean && !allowDirty) throw Error('Dirty tracked source; commit first or use --allow-dirty for a non-publishable development report');
   const work = fs.mkdtempSync(path.join(os.tmpdir(),'panack-source-baseline-'));
   console.log(`Coverage workspace: ${work}`);
-  const compiler = regular(path.join(checkout,'bootstrap/compiler-v9.bc'));
+  const compiler = regular(path.join(checkout,'bootstrap/compiler-v10.bc'));
   const vm = regular(path.join(checkout,'panack-vm'));
   const plans = new Map(), groups = [], sessions = [], seen = new Set();
   const tool = path.join(work,'export.bc');
@@ -75,7 +75,12 @@ async function baseline(output, allowDirty = false, options = {}) {
   const empty = stdout=>{if(stdout !== '') throw Error('Unexpected fixture stdout');};
   run('scope',plan('tests/source_coverage/scope.panack'),[],empty);
   const cp = plan('src/compiler/main.panack');
-  if (!cp.artifact.equals(compiler)) throw Error('Source compiler is not byte-identical to seed');
+  // The inventory still tracks v9 instructions. Check its program against
+  // a fresh v9 build, then require that program to reproduce the v10 seed.
+  const instrumented = path.join(work,'compiler-coverage.bc');
+  command(['./bin/panack','compile','src/compiler/main.panack','-o',instrumented],180000,
+    {PANACKELTY_BOOTSTRAP_ROOT:checkout,PANACKELTY_EXPERIMENTAL_TYPED:'0'});
+  if (!cp.artifact.equals(regular(instrumented))) throw Error('Coverage compiler differs from fresh build');
   for (const name of manifest.units) {
     const p = plan(`tests/runner/${name}_unit.panack`);
     run(`unit:${name}`,p,[],stdout=>{
@@ -91,7 +96,7 @@ async function baseline(output, allowDirty = false, options = {}) {
   for (const id of manifest.compiler) {
     if (id === 'bootstrap-fixed-point') {
       const artifact = path.join(work,'stage.bc');
-      run(id,cp,['compile','src/compiler/main.panack','-o',artifact],()=>{},{PANACKELTY_BOOTSTRAP_ROOT:checkout});
+      run(id,cp,['compile','src/compiler/main.panack','-o',artifact],()=>{},{PANACKELTY_BOOTSTRAP_ROOT:checkout,PANACKELTY_EXPERIMENTAL_TYPED:'1'});
       if (!regular(artifact).equals(compiler)) throw Error('Bootstrap fixed point changed');
     } else if (id === 'check-hello-world') {
       run(id,cp,['check','tests/functional/cases/hello_world/main.panack'],stdout=>{if(stdout!=='ok\n') throw Error('Check result changed');},{PANACKELTY_BOOTSTRAP_ROOT:checkout});
@@ -102,7 +107,7 @@ async function baseline(output, allowDirty = false, options = {}) {
   if (sessions.length !== 1+manifest.units.length+manifest.functional.length+manifest.compiler.length) throw Error('Incomplete test manifest');
   if (manifest.stdlibBatch) {
     const {collect} = require('./stdlib_coverage.cjs');
-    const batch = await collect(path.join(work,'stdlib'),'bootstrap/compiler-v9.bc',observed=>groups.push(...observed));
+    const batch = await collect(path.join(work,'stdlib'),'bootstrap/compiler-v10.bc',observed=>groups.push(...observed));
     if (JSON.stringify(batch.manifest)!==JSON.stringify(manifest.stdlibBatch) ||
         batch.commit!==commit || batch.compiler!==sha(compiler) || batch.vm!==sha(vm)) throw Error('Stdlib batch identity changed');
     for (const session of batch.sessions) {
@@ -113,7 +118,7 @@ async function baseline(output, allowDirty = false, options = {}) {
   }
   if (cache) cache.assertCurrent();
   for (const p of plans.values()) for (const s of p.sources) if (sha(regular(path.join(checkout,s.path))) !== s.hash) throw Error('Source changed during collection');
-  if (!compiler.equals(regular(path.join(checkout,'bootstrap/compiler-v9.bc'))) || !vm.equals(regular(path.join(checkout,'panack-vm')))) throw Error('Toolchain changed during collection');
+  if (!compiler.equals(regular(path.join(checkout,'bootstrap/compiler-v10.bc'))) || !vm.equals(regular(path.join(checkout,'panack-vm')))) throw Error('Toolchain changed during collection');
   if (command(['git','rev-parse','HEAD']).trim() !== commit || !manifestBytes.equals(regular(path.join(checkout,'tests/source_coverage/manifest.json')))) throw Error('Checkout or manifest changed during collection');
   if (!policyBytes.equals(regular(path.join(checkout,'tests/source_coverage/policy.json')))) throw Error('Coverage policy changed during collection');
   if (clean && command(['git','status','--porcelain','--untracked-files=all']).trim()) throw Error('Checkout became dirty during collection');

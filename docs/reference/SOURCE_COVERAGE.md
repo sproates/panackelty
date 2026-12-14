@@ -6,6 +6,10 @@ dispatcher. It does not establish a test-suite coverage percentage.
 The inventory currently identifies v9 instructions. Select v9 explicitly
 when building a program for coverage, including any nested programs.
 The default v10 writer produces a different instruction layout.
+The checked-in v10 seed identifies the compiler that prepared the plan.
+To measure the compiler itself, the collector builds a separate v9
+program from the same sources and compares it with the plan's program.
+That program must reproduce the v10 seed when compiling the compiler.
 
 
 ```sh

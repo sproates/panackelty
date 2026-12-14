@@ -69,7 +69,7 @@ make native > "$work/initial-native.log" 2>&1 || { cat "$work/initial-native.log
 # Future-date both stale outputs so the proof also covers clock skew.
 touch -t 203001010000 build/vm/builtins.o panack-vm
 make native-registry-write > "$work/native.log" 2>&1 || { cat "$work/native.log"; exit 1; }
-"$root/panack-vm" run bootstrap/compiler-v9.bc compile src/compiler/main.panack -o "$work/compiler.bc" > "$work/compiler.log"
+"$root/panack-vm" run bootstrap/compiler-v10.bc compile src/compiler/main.panack -o "$work/compiler.bc" > "$work/compiler.log"
 cat > proof.panack <<'SOURCE'
 import stdlib/network/native_contract_probe as fixture
 main(): Void {

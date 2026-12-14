@@ -31,7 +31,7 @@ source task API or a completed crawler.
 
 The development panack command checks, compiles and runs standalone sources
 and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
-for the v9 writer. The bootstrap compiler and low-level tooling retain v9.
+for the v9 writer. The bootstrap compiler runs as v10. Low-level tools can still write v9.
 The native VM runs saved artifacts of either version. The launcher uses native
 verification and disassembly for v10 and the compiler decoder for v9.
 Library-only checks keep their existing semantic checks.
@@ -1724,7 +1724,9 @@ WASI build, browser host adapter, JavaScript runtime, worker/controller, UI,
 examples, asset versioning and browser tests. Core supplies the explicit
 `browser-runtime-bundle`; the browser repository pins its core revision.
 Its native CLI/corpus comparisons also use test-only fixtures from that same
-revision. Updating core does not silently update the browser product.
+revision. The development bundle declares bytecode version 10 and includes
+compiler-v10.bc. The browser build must support that manifest and seed before
+moving its pin from a v9 bundle.
 
 The browser's single Check workflow verifies deterministic builds, native/WASI
 contracts and all browser scenarios before publishing a checksummed versioned

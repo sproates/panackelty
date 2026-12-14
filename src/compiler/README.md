@@ -4,7 +4,7 @@ This directory contains the compiler being implemented in Panackelty:
 
 The development panack command checks, compiles and runs standalone sources
 and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
-for the v9 writer. The bootstrap compiler and low-level tooling retain v9.
+for the v9 writer. The bootstrap compiler runs as v10. Some low-level tools still write v9.
 The native VM runs saved artifacts of either version. The launcher uses native
 verification and disassembly for v10 and the compiler decoder for v9.
 Library-only checks keep their existing semantic checks.

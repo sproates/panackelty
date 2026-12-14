@@ -2,8 +2,9 @@
 # Verify the checked-in stage-1 seed can execute the namespace path it will
 # need to bootstrap the coordinated compiler-source migration.
 set -eu
+export PANACKELTY_EXPERIMENTAL_TYPED=1
 
-seed=${SEED_COMPILER:-bootstrap/compiler-v9.bc}
+seed=${SEED_COMPILER:-bootstrap/compiler-v10.bc}
 stdlib=$(pwd)/src/stdlib
 PANACKELTY_NAMESPACE_FIXTURE_VALUE=namespace-ok
 export PANACKELTY_NAMESPACE_FIXTURE_VALUE
@@ -468,4 +469,4 @@ rm -rf "$compiler_workspace/src"
 cmp -s "$workspace/compiler.expected.stdout" "$workspace/compiler-bytecode.stdout" || fail "compiler namespace bytecode output mismatch"
 [ ! -s "$workspace/compiler-bytecode.stderr" ] || fail "compiler namespace bytecode execution wrote diagnostics"
 
-echo "namespace seed: source and saved-v9 acceptance passed"
+echo "namespace seed: source and saved-v10 acceptance passed"

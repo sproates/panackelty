@@ -222,6 +222,8 @@ pub pure serialize_source_map_view(
   snapshots: [SourceSnapshot] = source_snapshots(project, root, stdlib_root)
   mut valid: Bool = artifact.length() <= 16777216 && snapshots.len() <= 256 &&
     (mapped.profile == "local-replay-v9" || mapped.profile == "local-replay-v10")
+  // Keep each Bytes array below the typed call validation work limit.
+  mut blocks: [Bytes] = []
   mut chunks: [Bytes] = [("PANACKMAP1\n" + mapped.profile + "\n").encode_utf8(),
     encode_text(source_identifier(
     entry,
@@ -283,6 +285,10 @@ pub pure serialize_source_map_view(
             valid = size <= 16777216
             chunk = chunk.join(reason)
           }
+          if chunks.len() >= 8192 {
+            blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+            chunks = []
+          }
           chunks = chunks.append(chunk)
         } else {
           valid = false
@@ -291,7 +297,8 @@ pub pure serialize_source_map_view(
     }
   }
   if valid && size <= 16777216 {
-    source_map_join(chunks, 0, chunks.len())
+    blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+    source_map_join(blocks, 0, blocks.len())
   } else {
     byte_buffer.empty()
   }

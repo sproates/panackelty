@@ -1,5 +1,5 @@
 *.bc
-!/bootstrap/compiler-v9.bc
+!/bootstrap/compiler-v10.bc
 /panack-vm
 /build/
 /output/

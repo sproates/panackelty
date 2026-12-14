@@ -41,7 +41,7 @@ share/doc/panackelty/SECURITY.md
 share/doc/panackelty/SPEC.md
 share/doc/panackelty/Unicode-License.txt
 share/panackelty/VERSION
-share/panackelty/compiler-v9.bc
+share/panackelty/compiler-v10.bc
 share/panackelty/http-server-v1.bc
 share/panackelty/panack-explain.bc
 share/panackelty/panack-packages-v1.bc

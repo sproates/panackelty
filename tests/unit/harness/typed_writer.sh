@@ -8,7 +8,7 @@ mkdir -p "$prefix/bin" "$prefix/libexec/panackelty" "$prefix/share/panackelty" "
 chmod 700 "$cache"
 cp bin/panack "$prefix/bin/"
 cp panack-vm "$prefix/libexec/panackelty/"
-cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}" "$prefix/share/panackelty/compiler-v9.bc"
+cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}" "$prefix/share/panackelty/compiler-v10.bc"
 cp build/tools/panack-packages.bc "$prefix/share/panackelty/panack-packages-v1.bc"
 cp VERSION "$prefix/share/panackelty/"
 cp -R src/stdlib "$prefix/share/panackelty/stdlib"
@@ -181,10 +181,10 @@ cp "$work/map.bin" "$work/stale-map.bin"
 printf 'changed' >> "$work/stale-map.bin"
 capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/stale-map.bin" --function main --instruction 0
 contains "$work/stderr" 'cannot validate the source map'
-capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
+capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v10.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
 contains "$work/stderr" 'native verification of typed source-map artifact failed'
 [ ! -e "$work/rejected.bc" ] && [ ! -e "$work/rejected-map.bin" ] || fail 'inspection failure published output'
-capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
+capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v10.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
 contains "$work/stderr" 'require the native VM path'
 [ ! -e "$work/missing-vm.bc" ] && [ ! -e "$work/missing-vm.map" ] || fail 'missing inspector published output'
 cp "$work/mapped.bc" "$work/changed.bc"

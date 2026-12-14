@@ -141,7 +141,7 @@ case_name=compiler-artifact-from-spaced-checkout
 # Sources were copied when this isolated checkout was created.
 for stage in stage1 stage2; do
     mkdir -p "$checkout/build/bootstrap/$stage"
-    cp "$root/bootstrap/compiler-v9.bc" "$checkout/build/bootstrap/$stage/compiler.bc"
+    cp "$root/bootstrap/compiler-v10.bc" "$checkout/build/bootstrap/$stage/compiler.bc"
 done
 cd "$checkout"
 capture 0 30 env PANACK_TEST_COMPILER="$checkout/build/bootstrap/stage2/compiler.bc" PANACK_TEST_NAMESPACE_EMISSION=1 ./bin/panack run tests/runner/compiler_driver.panack

@@ -3,7 +3,7 @@ set -eu
 work=$(mktemp -d build/control-flow-cache.XXXXXX)
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
-compiler=${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}
+compiler=${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}
 export PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
 mkdir "$work/project" "$work/cache"
 chmod 700 "$work/cache"

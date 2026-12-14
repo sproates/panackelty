@@ -18,11 +18,19 @@ shows that the large VM slowdown has been recovered. The
 modules and their reachable instructions. Local edits benefit most.
 Changes to widely imported modules still invalidate much of the project.
 The VM still accepts v9 and the bootstrap seed stays on v9. Retiring v9
-is separate work. Broader performance acceptance remains open.
+is separate work.
+
+[PR #810](https://github.com/sproates/panackelty/pull/810) passed full local
+validation and hosted checks before and after integration. The [default
+build assessment](roadmap/records/v10-default-performance.md) measured
+17.85 seconds from an empty cache, 0.05 seconds unchanged, 6.74 seconds
+after a local edit and 16.89 seconds after a shared edit. The recommendation
+is to keep the cooperative design and track the remaining costs under
+GI#263. Owner acceptance remains open.
 
 ### Provisional progress after integration
 
-Estimated engineering progress is **92%** for native-owned cooperative
+Estimated engineering progress is **93%** for native-owned cooperative
 concurrency. The 11 December weights are unchanged. Public worker construction,
 multicore execution and the HTML/crawler work remain outside this estimate.
 
@@ -32,12 +40,13 @@ multicore execution and the HTML/crawler work remain outside this estimate.
 | Typed v10 execution and composite transport | Worker path and examples verified, acceptance pending | 30% | 90% | 27 |
 | Application completion and file backend | Saved worker passed | 10% | 100% | 10 |
 | Performance analysis and acceptance | Investigation complete, costs await disposition | 20% | 80% | 16 |
-| Writer, seed and integration | Merged and rollback verified, default decision pending | 10% | 90% | 9 |
-| Total | | 100% | | 92 |
+| Writer, seed and integration | v10 default merged and rollback verified | 10% | 100% | 10 |
+| Total | | 100% | | 93 |
 
 Completing the assessment and deciding which optimisations to retain adds
 three points to the earlier 87% estimate. Hosted integration and the verified
-round trip add two. The example results inform the default decision. They
+round trip add two. The verified launcher switch adds the final point for
+writer integration. The example results informed the default decision. They
 aren't a measure of the percentage of worker functionality implemented.
 The dated assessments below preserve the evidence available at each checkpoint.
 

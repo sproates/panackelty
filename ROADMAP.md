@@ -6,8 +6,10 @@ The edited build took 5.44 seconds with the typed compiler writing v9 and
 16.03 seconds writing v10. The [incremental writer](docs/roadmap/records/typed-module-cache.md)
 now reuses unchanged modules after a local edit. The development launcher
 defaults to v10 for standalone and package applications. The bootstrap
-seed stays on v9. Retiring v9 is separate work. Cold build costs and
-worker performance remain under review.
+seed stays on v9. Retiring v9 is separate work. The [default build assessment](docs/roadmap/records/v10-default-performance.md)
+measured 6.74 seconds after a local edit and 16.89 seconds after a
+shared parser edit. Cooperative handlers took 1.78–1.92 times the direct
+call time on one CPU-bound batch. Owner acceptance remains open.
 
 The native composite snapshot prerequisite now copies the admitted data whitelist
 with exact retained-allocation charging, shared-node preservation and escaped-alias
@@ -60,15 +62,14 @@ Binder capacity now covers the measured compiler inventory. Bounded iterative
 dependency discovery and lazy lowering now handle its long flat Boolean chains.
 Compiler-cache and package checksums now use checked SHA-256 contexts. Generated
 intrinsic-cache decoding uses balanced tag dispatch without changing cache bytes.
-The opt-in writer now emits the full production compiler as a verified v10 artifact.
+The typed writer emits the full production compiler as a verified v10 artifact.
 That saved compiler now compiles its own full source to a verified v9 artifact,
 byte-identical to the ordinary candidate. Shared nominal handles and constructor-
 proven array summaries remove the retention and token-array obstacles without
 raising validation work limits. The retained allowance is 256 MiB against a
 measured 152.6 MiB full-workload peak. Broader bootstrap acceptance remains pending.
-Broader typed compiler coverage, sink acknowledgement, composed finalization and
-final acceptance remain pending under GI#789. Default compilation still emits v9;
-the typed adapter is an opt-in development checkpoint.
+The [current decision record](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
+covers saved worker completion and the remaining acceptance decisions under GI#789.
 The [call reuse candidate](docs/roadmap/records/scoped-call-reuse.md)
 keeps up to 16 charged nongeneric contracts within one execution step.
 The [combined frame allocation](docs/roadmap/records/frame-storage.md)

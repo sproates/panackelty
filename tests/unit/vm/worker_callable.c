@@ -136,12 +136,12 @@ void worker_dispatch_artifact(const char *path)
     assert(decode(bytes, (size_t)length, &loaded, &error) && verify(&loaded, &error));
     free(bytes);
     VM vm = {.program = &loaded};
-    /* Module numbering is compiler-owned; this fixture has one jobs factory. */
+    /* v10 keeps jobs unqualified. The v9 module number is compiler-owned. */
     Function *factory = NULL;
     for (size_t i = 0; i < loaded.count; i++) {
         const char *name = loaded.functions[i].name;
         size_t size = strlen(name);
-        if (size >= 5 && !strcmp(name + size - 5, "_jobs")) {
+        if (!strcmp(name, "jobs") || (size >= 5 && !strcmp(name + size - 5, "_jobs"))) {
             assert(!factory);
             factory = &loaded.functions[i];
         }

@@ -766,14 +766,24 @@ static Function *find_function(Program *loaded, const char *suffix)
     for (size_t i = 0; i < loaded->count; i++) {
         const char *name = loaded->functions[i].name;
         size_t size = strlen(name);
-        if (size > length && name[size - length - 1] == '_' &&
-            !strcmp(name + size - length, suffix)) {
+        if (!strcmp(name, suffix) ||
+            (size > length && name[size - length - 1] == '_' &&
+             !strcmp(name + size - length, suffix))) {
             assert(!found);
             found = &loaded->functions[i];
         }
     }
     assert(found);
     return found;
+}
+
+static Value *artifact_endpoint(VMWorkerService *service, VMServiceInvocation token,
+                                size_t queue, VMSchemaHandle *type)
+{
+    Value *value = type ? vm_worker_service_endpoint_typed(service, token, queue, type)
+                        : vm_worker_service_endpoint(service, token, queue);
+    assert(value);
+    return value;
 }
 
 void worker_source_artifact(const char *path)
@@ -796,23 +806,39 @@ void worker_source_artifact(const char *path)
                                vm_worker_group_create(&vm, 1, 1, &error)};
     assert(groups[0] && groups[1] && groups[2]);
     VMWorkerQueueLimits limits[] = {{3, 1, 2, 256}, {3, 1, 2, 256}};
-    VMWorkerService *service = vm_worker_service_create(groups, 3, 2, limits, 2);
+    Function *supply = find_function(&loaded, "supply");
+    VMSchemaHandle *endpoint = NULL;
+    VMWorkerQueueSchema schemas[2] = {0};
+    if (loaded.verified_typed) {
+        const VMSchemaFunction *contract = vm_schema_function(loaded.schema_owner,
+            (size_t)(supply - loaded.functions));
+        uint32_t expression;
+        assert(contract && vm_schema_parameter(loaded.schema_owner, contract->parameter_start, &expression));
+        assert(vm_schema_resolve(loaded.schema_owner, expression, VM_SCHEMA_CLOSED, NULL, 0,
+                                 &endpoint) == SCHEMA_OK);
+        assert(vm_schema_handle_kind(endpoint) == SCHEMA_ENDPOINT);
+        VMSchemaHandle *payload = vm_schema_handle_argument(endpoint, 0);
+        assert(vm_schema_handle_kind(payload) == SCHEMA_CORE && vm_schema_handle_target(payload) == SCHEMA_BYTES);
+        schemas[0] = schemas[1] = (VMWorkerQueueSchema){payload, 16, 128};
+    }
+    VMWorkerService *service = vm_worker_service_create_configured(groups, 3, 2, limits,
+                                                                    endpoint ? schemas : NULL, 2);
     assert(service);
     VMTaskId tasks[4];
     Value *endpoints[6];
     VMServiceInvocation token;
     uint8_t supply_grants[] = {VM_SERVICE_SEND, 0};
     assert(vm_worker_service_prepare(service, 0, supply_grants, 2, &token));
-    endpoints[0] = vm_worker_service_endpoint(service, token, 0);
-    tasks[0] = vm_worker_group_add(groups[0], find_function(&loaded, "supply"), &endpoints[0],
+    endpoints[0] = artifact_endpoint(service, token, 0, endpoint);
+    tasks[0] = vm_worker_group_add(groups[0], supply, &endpoints[0],
                                    UINT64_MAX, &error);
     assert(tasks[0].slot && vm_worker_service_bind(service, token, tasks[0]));
     assert(vm_worker_group_expect_completion(groups[0], tasks[0]));
     for (size_t i = 0; i < 2; i++) {
         uint8_t grants[] = {VM_SERVICE_RECEIVE, VM_SERVICE_SEND};
         assert(vm_worker_service_prepare(service, 1, grants, 2, &token));
-        endpoints[1 + i * 2] = vm_worker_service_endpoint(service, token, 0);
-        endpoints[2 + i * 2] = vm_worker_service_endpoint(service, token, 1);
+        endpoints[1 + i * 2] = artifact_endpoint(service, token, 0, endpoint);
+        endpoints[2 + i * 2] = artifact_endpoint(service, token, 1, endpoint);
         tasks[1 + i] = vm_worker_group_add_callable(groups[1], jobs->as.sequence.items[i],
                                                     &endpoints[1 + i * 2], 2, UINT64_MAX, &error);
         assert(tasks[1 + i].slot && vm_worker_service_bind(service, token, tasks[1 + i]));
@@ -820,16 +846,15 @@ void worker_source_artifact(const char *path)
     }
     uint8_t sink_grants[] = {0, VM_SERVICE_RECEIVE};
     assert(vm_worker_service_prepare(service, 2, sink_grants, 2, &token));
-    endpoints[5] = vm_worker_service_endpoint(service, token, 1);
+    endpoints[5] = artifact_endpoint(service, token, 1, endpoint);
     tasks[3] = vm_worker_group_add(groups[2], find_function(&loaded, "consume"), &endpoints[5],
                                    UINT64_MAX, &error);
     assert(tasks[3].slot && vm_worker_service_bind(service, token, tasks[3]));
     assert(vm_worker_group_expect_completion(groups[2], tasks[3]));
     /* A valid opaque endpoint does not enable the service in an unrelated VM. */
     VM isolated = {.program = &loaded};
-    VMCallable call = {find_function(&loaded, "supply"), NULL};
     VMExecution *execution =
-        vm_execution_create_callable_async(&isolated, call, &endpoints[0], 1, NULL, NULL, &error);
+        vm_execution_create_async(&isolated, supply, &endpoints[0], NULL, NULL, &error);
     assert(execution && vm_execution_advance(execution, 10000) == VM_TRAPPED);
     assert(isolated.error && !strcmp(isolated.error, "VM trap: worker service is unavailable"));
     vm_execution_destroy(execution);
@@ -887,11 +912,12 @@ void worker_source_artifact(const char *path)
     }
     /* Compiled source recovery keeps output live after discovery permission closes. */
     VMWorkerGroup *recovery = vm_worker_group_create(&vm, 1, 1, &error);
-    service = vm_worker_service_create(&recovery, 1, 1, limits, 2);
+    service = vm_worker_service_create_configured(&recovery, 1, 1, limits, endpoint ? schemas : NULL, 2);
+    assert(service);
     uint8_t grants[] = {VM_SERVICE_SEND, VM_SERVICE_SEND};
     assert(vm_worker_service_prepare(service, 0, grants, 2, &token));
-    Value *caps[] = {vm_worker_service_endpoint(service, token, 0),
-                     vm_worker_service_endpoint(service, token, 1)};
+    Value *caps[] = {artifact_endpoint(service, token, 0, endpoint),
+                     artifact_endpoint(service, token, 1, endpoint)};
     VMTaskId task =
         vm_worker_group_add(recovery, find_function(&loaded, "recover"), caps, UINT64_MAX, &error);
     assert(task.slot && vm_worker_service_bind(service, token, task));
@@ -908,6 +934,7 @@ void worker_source_artifact(const char *path)
     finish(service, recovery, 2);
     release(caps[0]);
     release(caps[1]);
+    if (endpoint) vm_schema_handle_release(endpoint);
     free_program(&loaded);
     puts("compiled source worker send/receive: ok");
 }

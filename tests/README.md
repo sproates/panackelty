@@ -166,6 +166,8 @@ bootstrap proof or CI behaviour.
 
 Nine heavy compiler suites keep their standalone `tests/runner/compiler_*_unit.panack`
 entry points, with unchanged assertions in `tests/runner/compiler_suites/`.
+The contracts suite runs standalone because its validation types would take the
+combined program over the v10 nominal declaration limit. For the other eight,
 Make prepares `compiler_shared_unit.panack` once, then uses the existing worker
 pool to run each selected suite in a separate VM process. Selection is explicit;
 an unknown or missing suite fails with status 2. Full and focused targets retain

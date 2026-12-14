@@ -2,7 +2,7 @@
 
 The development launcher, [bootstrap seed](../../bootstrap/README.md),
 compiler stages and packaged compiler use v10. The low-level driver can
-still write v9 for instruction coverage and compatibility tests.
+still write v9 for compatibility tests. Compiler coverage uses the v10 seed.
 
 ## Earlier seed history
 

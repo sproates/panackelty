@@ -281,7 +281,7 @@ grep -Fx 'inventory: valid' inventory-check.stdout >/dev/null || \
   fail "inventory check did not confirm validity"
 test ! -s inventory-check.stderr || fail "inventory check wrote unexpected stderr"
 
-PANACKELTY_EXPERIMENTAL_TYPED=0 run_clean compile "$namespace_source" -o trip.bc >coverage-compile.stdout \
+run_clean compile "$namespace_source" -o trip.bc >coverage-compile.stdout \
   2>coverage-compile.stderr || fail "packaged coverage fixture compile failed"
 test -s trip.bc || fail "packaged coverage fixture produced no bytecode"
 test ! -s coverage-compile.stderr || fail "coverage fixture compile wrote unexpected stderr"

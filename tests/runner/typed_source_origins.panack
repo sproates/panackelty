@@ -9,14 +9,14 @@ import project/src/compiler/types::{SourcePos, SourceSpan}
 pure inspection_contracts(): Bool {
   span = SourceSpan(SourcePos("fixture", 0, 1, 1), SourcePos("fixture", 1, 1, 2))
   origin = InstructionSource(0, span, true, "typed lowering")
-  artifact = TypedMappedArtifact("".encode_utf8(), [FunctionSources("main", [origin])], map())
+  artifact = TypedMappedArtifact("".encode_utf8(), [FunctionSources("main", [origin])], map(), [])
   valid = "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n0|RETURN\n"
   match typed_inspection_view(artifact, valid.encode_utf8().push(255)) {
     Ok(view) => { return false }, Error(problem) => {}
   }
   match typed_inspection_view(artifact, valid.encode_utf8()) {
     Error(problem) => { return false },
-    Ok(view) => { if view.profile != "local-replay-v10" || view.instructions.get("main") != ["RETURN"] { return false } }
+    Ok(view) => { if view.profile != "local-replay-v10" || view.instructions.get("main").rows != ["RETURN"] { return false } }
   }
   for text in ["", "BYTECODE|9\nFUNCTION|\"main\"|pure|[]\n0|RETURN\n",
     "BYTECODE|10\n", "BYTECODE|10\nFUNCTION|\"main\"|pure|[]\n",
@@ -31,8 +31,8 @@ pure inspection_contracts(): Bool {
       Ok(view) => { return false }, Error(problem) => {}
     }
   }
-  duplicate = TypedMappedArtifact(artifact.bytes, [artifact.sources[0], artifact.sources[0]], map())
-  non_dense = TypedMappedArtifact(artifact.bytes, [FunctionSources("main", [InstructionSource(1, span, true, "typed lowering")])], map())
+  duplicate = TypedMappedArtifact(artifact.bytes, [artifact.sources[0], artifact.sources[0]], map(), [])
+  non_dense = TypedMappedArtifact(artifact.bytes, [FunctionSources("main", [InstructionSource(1, span, true, "typed lowering")])], map(), [])
   for invalid in [duplicate, non_dense] {
     match typed_inspection_view(invalid, valid.encode_utf8()) { Ok(view) => { return false }, Error(problem) => {} }
   }

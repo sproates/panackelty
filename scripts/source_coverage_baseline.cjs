@@ -75,12 +75,7 @@ async function baseline(output, allowDirty = false, options = {}) {
   const empty = stdout=>{if(stdout !== '') throw Error('Unexpected fixture stdout');};
   run('scope',plan('tests/source_coverage/scope.panack'),[],empty);
   const cp = plan('src/compiler/main.panack');
-  // The inventory still tracks v9 instructions. Check its program against
-  // a fresh v9 build, then require that program to reproduce the v10 seed.
-  const instrumented = path.join(work,'compiler-coverage.bc');
-  command(['./bin/panack','compile','src/compiler/main.panack','-o',instrumented],180000,
-    {PANACKELTY_BOOTSTRAP_ROOT:checkout,PANACKELTY_EXPERIMENTAL_TYPED:'0'});
-  if (!cp.artifact.equals(regular(instrumented))) throw Error('Coverage compiler differs from fresh build');
+  if (!cp.artifact.equals(compiler)) throw Error('Source compiler is not byte-identical to seed');
   for (const name of manifest.units) {
     const p = plan(`tests/runner/${name}_unit.panack`);
     run(`unit:${name}`,p,[],stdout=>{

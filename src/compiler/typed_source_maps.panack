@@ -5,7 +5,7 @@ import stdlib/path as path
 import stdlib/process/legacy as process
 import stdlib/time as time
 pub import project/src/bytecode/typed_body_codec::{TypedMappedArtifact}
-pub import project/src/compiler/source_maps::{SourceMapView}
+pub import project/src/compiler/source_maps::{SourceMapView, FunctionListing}
 
 // Parse only the bounded diagnostic output for this freshly emitted artifact.
 // Schema rows precede functions; each known function must have exactly its
@@ -21,7 +21,8 @@ pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Resu
     }
     expected = expected.put(function.name, function.entries.len())
   }
-  mut instructions: Map[Str,[Str]] = map()
+  mut instructions: Map[Str,FunctionListing] = map()
+  mut entries: [Str] = []
   mut selected: Option[Str] = None()
   mut start: Nat = 0
   mut lines: Nat = 0
@@ -31,6 +32,10 @@ pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Resu
       if lines == 0 {
         if row != "BYTECODE|10" { return Error("invalid typed inspection profile") }
       } else if row.starts_with("FUNCTION|\"") {
+        match selected {
+          Some(previous) => { instructions = instructions.put(previous, FunctionListing(entries)) },
+          None() => {}
+        }
         mut end: Option[Nat] = None()
         for cursor in 10..row.len() {
           if end == None() && row[cursor] == "\"" { end = Some(cursor) }
@@ -40,18 +45,16 @@ pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Resu
         if !expected.has(name) || instructions.has(name) || !row.starts_with_at("|", closing + 1) {
           return Error("unexpected typed inspection function")
         }
-        empty_rows: [Str] = []
-        instructions = instructions.put(name, empty_rows)
+        entries = []
         selected = Some(name)
       } else {
         match selected {
           Some(name) => {
-            entries = instructions.get(name)
             prefix = "${entries.len()}|"
             if entries.len() >= expected.get(name) || !row.starts_with(prefix) || row.len() <= prefix.len() {
               return Error("invalid typed inspection instruction sequence")
             }
-            instructions = instructions.put(name, entries.append(row.slice(prefix.len(), row.len())))
+            entries = entries.append(row.slice(prefix.len(), row.len()))
           },
           None() => {
             if !row.starts_with("DECLARATION|") && !row.starts_with("TYPE|") && !row.starts_with("FIELD|") &&
@@ -63,9 +66,13 @@ pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Resu
       start = index + 1; lines += 1
     }
   }
+  match selected {
+    Some(previous) => { instructions = instructions.put(previous, FunctionListing(entries)) },
+    None() => {}
+  }
   if start != data.length() { return Error("truncated typed inspection output") }
   for function in artifact.sources {
-    if !instructions.has(function.name) || instructions.get(function.name).len() != function.entries.len() {
+    if !instructions.has(function.name) || instructions.get(function.name).rows.len() != function.entries.len() {
       return Error("incomplete typed inspection output")
     }
   }

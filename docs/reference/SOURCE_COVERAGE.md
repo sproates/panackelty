@@ -1,19 +1,17 @@
 # Source coverage collection
 
-SC3 / RM#138 adds opt-in observations for one native execution. It uses the
-[SC2 inventory](SOURCE_INVENTORY.md), unchanged bytecode v9 and the shared VM
-dispatcher. It does not establish a test-suite coverage percentage.
-The inventory currently identifies v9 instructions. Select v9 explicitly
-when building a program for coverage, including any nested programs.
-The default v10 writer produces a different instruction layout.
-The checked-in v10 seed identifies the compiler that prepared the plan.
-To measure the compiler itself, the collector builds a separate v9
-program from the same sources and compares it with the plan's program.
-That program must reproduce the v10 seed when compiling the compiler.
+Coverage records a native execution of the default v10 program. Compile the
+program and every nested program with the same launcher and project root
+used to create and replay the [inventory](SOURCE_INVENTORY.md). A v9
+execution cannot supply counts for a v10 inventory.
 
+The typed writer records expression ranges and decision positions during
+replay. The native VM verifies the exact artifact and supplies its instruction
+listing. These observations add no instructions to the executable. The
+compiler coverage plan must contain the checked-in v10 seed byte for byte.
 
 ```sh
-PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile example.panack -o example.bc
+./bin/panack compile example.panack -o example.bc
 ./bin/panack inventory example.panack -o example.pinv
 ./bin/panack coverage-run example.bc example.pinv example.pcov
 ./bin/panack coverage-report example.panack --inventory example.pinv --coverage example.pcov
@@ -22,7 +20,7 @@ PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile example.panack -o example.b
 The raw destination must not exist. Program arguments follow the raw destination.
 Collection preserves program output and traps. A trapped execution still produces
 a terminal record containing its observed prefix; the report labels terminal `2`
-(trapped), compared with `1` (returned). Embedded explicit exit is terminal `3`.
+(trapped), compared with `1` (returned). An explicit exit recorded by a session is terminal `3`.
 Native `process_exit`, killed processes and crashes can leave incomplete output;
 a missing footer is unavailable collection, never zero coverage.
 
@@ -116,9 +114,9 @@ eligible artifact that nested VMs or subprocesses may execute. Every inventory
 is a single-root SC2 inventory. Generate them with the same installed compiler.
 
 ```sh
-PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile parent.panack -o parent.bc
+./bin/panack compile parent.panack -o parent.bc
 ./bin/panack inventory parent.panack -o parent.pinv
-PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile child.panack -o child.bc
+./bin/panack compile child.panack -o child.bc
 ./bin/panack inventory child.panack -o child.pinv
 ./bin/panack coverage-session run-1 parent.bc parent.pinv child.bc child.pinv -- child.bc
 ./bin/panack coverage-session run-2 parent.bc parent.pinv child.bc child.pinv -- child.bc

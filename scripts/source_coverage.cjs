@@ -55,8 +55,9 @@ function readPlan(prefix, entry, checkout, compiler) {
   if (!compilerBytes.equals(compiler) || !artifact.equals(regular(prefix + '.bc')) || !inventory.equals(regular(prefix + '.inv', MAX_INVENTORY))) fail('Plan identity mismatch');
   const envelope = new Reader(inventory); envelope.magic('PANACKINVENTORY1\n');
   if (envelope.u32() !== 1) fail('Expected single-root plan inventory');
+  if (!artifact.subarray(0,11).equals(Buffer.from('PANACKBC\0\0\x0a'))) fail('Expected v10 coverage artifact');
   const inv = new Reader(envelope.blob(MAX_INVENTORY)); envelope.end();
-  inv.magic('PANACKINV1\nlocal-replay-v9\n');
+  inv.magic('PANACKINV1\nlocal-replay-v10\n');
   if (!inv.blob().equals(compiler)) fail('Inventory compiler mismatch');
   const inventoryEntry = inv.text();
   if (sourcePath(inventoryEntry,entry,checkout).file !== path.resolve(fs.realpathSync(checkout),entry) || !inv.blob().equals(artifact)) fail('Inventory artifact or entry mismatch');

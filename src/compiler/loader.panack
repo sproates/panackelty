@@ -839,6 +839,15 @@ pub load_project_explained(entry: Str): LoadedProject {
   load_project_mode(entry, true, true)
 }
 
+// Coverage rechecks typed bodies for emission. Release the earlier checked bodies
+// and compatibility program before that pass, retaining validated source inputs.
+pub load_coverage_project(entry: Str): LoadedProject {
+  project = load_project_for_inventory(entry)
+  LoadedProject(append_program_declarations([]), project.modules, project.diagnostics,
+    project.sources, project.source_paths, [], [], project.effects_checked,
+    project.identity_ready, map(), [], [], project.preparation)
+}
+
 pub load_project_for_inventory(entry: Str): LoadedProject {
   load_project_mode_with_main(entry, true, false, false)
 }

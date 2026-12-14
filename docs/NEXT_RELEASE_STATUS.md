@@ -68,3 +68,59 @@ is agreed, with implementation and DF01–DF09 acceptance pending. No finally or
 automatic cleanup is introduced.
 The integration-branch release summary remains authoritative for delivered work.
 This record does not expand alpha.17 scope.
+
+## Additional active design, updated 14 December 2026
+
+The [implementation-readiness checkpoint](roadmap/records/html-crawl-implementation-readiness.md)
+continues the HTML/crawl design against the accepted concurrency foundation on
+`next`. It proposes a typed two-handler API, consolidates lifecycle contracts
+and sequences delivery from an independently useful offline HTML toolkit through
+bounded crawling and comparative acceptance. Real HTTP owner integration remains
+work for the crawler. The proposals are not accepted implementation; the
+original HTML/crawl weights and 0/100 accepted delivery are unchanged.
+The review follow-up addresses both contract findings and the sequencing
+suggestion: explicit transport eligibility/rejection, conditional shared-fetch
+acceptance and independent offline HTML gates. These are documentation changes;
+the proposed API and runtime acceptance cases have not been executed.
+The [parser profile proposal](roadmap/records/html-parser-profile.md) adds concrete
+recommendations for standards coverage, strict/recovery behaviour, diagnostics,
+document/fragment ownership and reproducible corpus inputs. The next bounded
+preparation is a representation/options probe and corpus inventory. Parser
+implementation has not started and accepted progress remains unchanged.
+Parser review findings are addressed in the draft: processing-instruction nodes
+and their query semantics, a pinned standards revision, and separate deterministic
+selector budgets/errors now have explicit acceptance cases. No runtime test or
+implementation completion is claimed by those corrections.
+The [representation/options probe](roadmap/records/html-representation-probe.md)
+now passes basic immutable-value behaviour in source and saved v10. It also
+demonstrates that ordinary public records cannot meet the proposed opaque-handle
+contract unchanged. The [corpus inventory](roadmap/records/html-parser-corpus-inventory.md)
+records 76 verified files and 110 pending case classifications. No parser has
+been implemented or run against those cases; the programme denominator and
+accepted completion remain unchanged.
+The [representation comparison](roadmap/records/html-representation-choice.md)
+now records source/saved-v10 closure results and recommends module-private
+representation for the eventual exported value types. Exact visibility semantics
+and spelling remain design work; internal tokenizer/diagnostic implementation
+need not wait for that public API decision. The pending-spec tokenizer fixture is
+explicitly applicable against the pinned standard, without changing corpus counts.
+
+[RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
+tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is
+**in progress in the design phase**. The first draft records the HTML/query APIs,
+permissive and strict parser modes, crawler scope, language-gap approach and
+comparison goals against Beautiful Soup and Scrapy. Implementation has not
+started; accepted contribution is 0/100 on its own provisional scope baseline.
+Release allocation is unagreed. This is a separate active design item and does
+not change alpha.17's scope or release progress denominator.
+Package names `html` and `crawl` are agreed. The combined page-handler proposal
+and its typed emission/follow-up interface have received design review, which
+supports the architecture. Bounded scheduling, errors, delivery semantics and
+handle lifetimes remain proposed. Supporting native concurrency is accepted;
+the crawler adapter and its real HTTP acceptance remain outstanding.
+An admission/backpressure proposal now defines queued/skipped outcomes, explicit
+frontier limits and independent sink progress for discussion. No implementation
+or design-acceptance credit is added by this proposal.
+The admission review distinguishes temporary working-queue pressure from genuine
+hard limits and requires successful-pressure probes. The default stop/drain
+policy is still awaiting agreement.

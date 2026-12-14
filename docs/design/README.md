@@ -6,6 +6,8 @@ These are implementation contracts and design records for contributors. For
 using released features, start with the [user guides](../guides/README.md).
 A design proposal is not a promise that every part is implemented.
 
+- [RM#191: HTML toolkit and crawling framework](../roadmap/records/html-toolkit-and-crawler-design.md): active design, including the current API sketches, parser modes, crawler scope and comparative acceptance.
+
 Completed stdlib and language-extension discussions are in the
 [alpha.16 archive](../history/alpha16/README.md). Completed performance trials are
 in the [performance archive](../history/performance/README.md).

@@ -261,6 +261,11 @@ the provisional programme weights and 0/100 accepted delivery remain unchanged.
 The review follow-up defines transportable context/item types and rejection
 boundaries, makes shared-fetch tests conditional on introducing sharing, and
 separates offline HTML acceptance from crawler authoring probes.
+The [parser profile proposal](docs/roadmap/records/html-parser-profile.md) now
+specifies a deterministic parsing target, strict/recovery behaviour, bounded
+diagnostics, immutable document/fragment ownership and pinned test corpora.
+Representation/options probes and a complete corpus inventory are next; no
+parser implementation or additional accepted progress is claimed.
 The next proposal separates finite request admission from sink backpressure:
 queued/skipped outcomes, explicit frontier-limit reporting and independently
 progressing output. It remains under discussion, with concrete progress probes

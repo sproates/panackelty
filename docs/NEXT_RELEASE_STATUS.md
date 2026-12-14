@@ -82,6 +82,11 @@ The review follow-up addresses both contract findings and the sequencing
 suggestion: explicit transport eligibility/rejection, conditional shared-fetch
 acceptance and independent offline HTML gates. These are documentation changes;
 the proposed API and runtime acceptance cases have not been executed.
+The [parser profile proposal](roadmap/records/html-parser-profile.md) adds concrete
+recommendations for standards coverage, strict/recovery behaviour, diagnostics,
+document/fragment ownership and reproducible corpus inputs. The next bounded
+preparation is a representation/options probe and corpus inventory. Parser
+implementation has not started and accepted progress remains unchanged.
 
 [RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
 tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is

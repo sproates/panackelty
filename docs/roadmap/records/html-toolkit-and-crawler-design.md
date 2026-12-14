@@ -95,6 +95,11 @@ observable contract.
 
 ## Parsing and configuration
 
+The [14 December parser profile](html-parser-profile.md) develops this section
+into concrete recommendations for standards coverage, strictness, diagnostics,
+document/fragment ownership and pinned acceptance corpora. It is the current
+parser proposal; the questions below preserve the earlier discussion.
+
 The default call is concise:
 
 ```text

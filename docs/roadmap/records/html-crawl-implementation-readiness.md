@@ -319,7 +319,10 @@ acceptance of the independently useful offline toolkit. Shared-fetch optimisatio
 is a later optional batch with the conditional tests defined above; no extra
 programme weight or automatic scope acceptance is implied.
 
-The next design discussion should resolve the parser profile. The typed
+The [parser profile proposal](html-parser-profile.md) now defines the recommended
+coverage, strict/recovery behaviour, diagnostics, document model and pinned
+test sources. Next is its representation/options authoring probe and corpus
+inventory; these recommendations still need executable evidence. The typed
 current-route shape belongs to the crawler gate. Numeric crawl defaults, HTTP status policy, encoding
 precedence, robots failure behaviour and package distribution also remain open;
 their relevant batches cannot be accepted without them. Browser execution,

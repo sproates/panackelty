@@ -76,10 +76,11 @@ awk '
   capture && !/^```/ { print }
 ' panackelty/docs/guides/INSTALLATION.md >"$workspace/documented.stdout"
 # Download instructions stay pinned until publication. Test the explicit candidate
-# archive version while keeping the rest of the documented transcript byte-exact.
+# archive version and its v10 format while keeping the rest of the documented
+# transcript byte-exact. Published-release tests verify the original banner.
 awk -v version="$release_version" '
   NR==1 {
-    if ($0 !~ /^panack [0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+ \(bytecode 10\)$/) exit 1
+    if ($0 !~ /^panack [0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+ \(bytecode [1-9][0-9]*\)$/) exit 1
     print "panack " version " (bytecode 10)"; next
   }
   { print }

@@ -74,6 +74,14 @@ These short launches do not reproduce the full compiler/conformance workload.
 
 ## Changes and remaining investigation
 
+Published-release acceptance also exposed a new deterministic mismatch after
+the v10 development transition: the shared quick-start transcript displayed
+bytecode 10, while the published alpha.16 archive correctly reports bytecode 9.
+The installation guide now shows the published output and separately notes the
+development format. Candidate archive checks substitute their explicit version
+and v10 banner; published-release checks retain the original transcript exactly.
+This does not restore production v9 support or change release allocation.
+
 The child now retains both errno and the failed setup stage in its existing
 error pipe. An opt-in parent-side trace records those fields and PIDs without
 paths, arguments or environment contents. It does not alter `HostError`, captured

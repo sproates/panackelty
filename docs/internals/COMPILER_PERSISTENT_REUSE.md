@@ -20,7 +20,7 @@ Deleting the directory is safe; it only removes potential reuse.
 
 ### Development v10 output
 
-The development launcher defaults to v10. Plain compilation first checks for
+The development launcher emits only v10. Plain compilation first checks for
 a whole artifact. On a miss, the writer can read one private, bounded
 `.cache.typed` snapshot per application. The same dependency keys described
 below decide which modules still match. Setting PANACKELTY_COMPILE_CODE_CACHE=0
@@ -40,21 +40,11 @@ code, incompatible layouts or failed verification cause a fresh build.
 Only a successful build with unchanged inputs can replace the snapshot.
 See the [measurement and recovery cases](../roadmap/records/typed-module-cache.md).
 
-### Explicit v9 output
-
-The default incremental path stores independently encoded function records and
-compact effect facts in version-1 code-cache files (`.cache.code`). The older
-version-2 checked-body cache remains available as a comparison/fallback path;
-`PANACKELTY_COMPILE_CODE_CACHE=0` selects it for development measurements.
-These private formats are not VM bytecode-version changes. Incompatible entries
-are ignored and rebuilt. Existing older cache files need not be migrated.
-
 ## What is reused
 
-An exact whole-build match reuses successful bytecode. After edits, unchanged
-modules contribute encoded functions and compact call/await facts. Changed modules
-are checked and compiled normally. Each module file is replaced atomically; only
-rechecked modules are rewritten. Different entry paths have separate module-file
+An exact whole-build match requires a v10 header and matching digest. After
+edits, unchanged modules can supply checked declarations and function bytes.
+The compiler replaces the typed snapshot atomically. Different entry paths have separate module-file
 namespaces. The whole-build shortcut retains one last successful build per cache
 directory. Standalone file commands first check the recorded successful source
 closure against current file contents and toolchain bytes. An exact match returns
@@ -127,6 +117,9 @@ arguments. `compile` still refuses to overwrite its source file.
 
 ## Standalone declaration-summary reuse
 
+This section records the retired v9 implementation. The v10 compiler loads
+complete sources on an input miss and ignores these files.
+
 After an edited-build miss, the previous successful input ledger supplies candidate
 source paths. Each summary is tied to the exact current source bytes, source path
 and compiler/VM bytes. The loader still reads sources, checks paths and symlinks,
@@ -152,9 +145,7 @@ Summary files use a source-path digest in their name. They are written atomicall
 only after successful compilation and a current-source comparison, alongside
 compiled records. Existing input, toolchain and file-size bounds apply. The manual
 hosted-cache envelope recognises these files; automatic CI caching stays disabled.
-No bytecode format or native API changes. Set
-`PANACKELTY_COMPILE_SUMMARY_CACHE=0` for development comparisons; normal
-non-incremental compilation is unaffected. See the
+See the
 [complete-build measurements](../history/performance/COMPILER_EDIT_PROFILE.md#module-summary-integration-8-november-2026).
 
 ## Implementation

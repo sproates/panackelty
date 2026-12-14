@@ -103,7 +103,7 @@ int main(int argc, char **argv)
         if (p.typed_version != 10) {
             free(data);
             free_program(&p);
-            fputs("error: native disassembly requires typed v10 bytecode; set PANACKELTY_EXPERIMENTAL_TYPED=0 with panack disasm for v9\n", stderr);
+            fputs("error: native disassembly requires typed v10 bytecode\n", stderr);
             return 1;
         }
         bool listed = disassemble_program(stdout, &p) && fflush(stdout) == 0;

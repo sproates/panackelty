@@ -84,7 +84,7 @@ static bool diagnostic_selected(const char *name)
     const char *plain = diagnostic_plain(name);
     const char *phases[] = {"run_source_command", "prepare_project",
         "load_project", "prepare_loaded_project", "prepare_project_program",
-        "module_emission_program", "compile_typed_modules_mode", "compile_program", "serialize_bytecode",
+        "module_emission_program", "compile_typed_modules_mode", "driver_compile_typed_source", "compile_checked_typed_modules",
         "lex_file", "parse_module_complete", "check_module_signatures",
         "check_module_guards", "check_module_bodies_explained", "check_typed_module_bodies",
         "check_module_effects", "loaded_package_binding_graph", "bind_body_block", "bind_body_block_expected"};

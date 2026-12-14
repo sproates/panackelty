@@ -34,16 +34,16 @@ if [ ! -x "$vm" ] || [ ! -f "$compiler" ] || [ ! -d "$stdlib" ] || [ ! -f "$vers
   exit 127
 fi
 
-# Public commands default to typed output. Bootstrap stages select v10 independently.
+# Reject stale rollback requests before compiling or publishing files.
 case "${PANACKELTY_EXPERIMENTAL_TYPED:-1}" in
-  0) bytecode_version=9 ;;
-  1) bytecode_version=10 ;;
-  *) echo 'panack: PANACKELTY_EXPERIMENTAL_TYPED must be 0 or 1' >&2; exit 2 ;;
+  1) ;;
+  0) echo "panack: v9 output has been retired" >&2; exit 2 ;;
+  *) echo "panack: PANACKELTY_EXPERIMENTAL_TYPED must be 1 or unset" >&2; exit 2 ;;
 esac
 
 if [ "${1-}" = "--version" ]; then
   IFS= read -r release_version < "$version_file"
-  printf 'panack %s (bytecode %s)\n' "$release_version" "$bytecode_version"
+  printf 'panack %s (bytecode 10)\n' "$release_version"
   exit 0
 fi
 
@@ -56,15 +56,8 @@ PANACKELTY_COMPILER_PATH=$compiler
 PANACKELTY_VM_PATH=$vm
 export PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH
 
-# Select the writer only when compiling source. A saved program may itself
-# be a bootstrap compiler and must retain its own output format.
-case "$1:$2" in
-  run:*.bc|check:*.bc|*.bc:*) ;;
-  *) if [ "$bytecode_version" = 10 ]; then export PANACKELTY_EXPERIMENTAL_TYPED=1; fi ;;
-esac
-
 # Typed listings use the native verifier and never execute the input.
-if [ "${1-}" = disasm ] && [ "${PANACKELTY_EXPERIMENTAL_TYPED:-}" = 1 ]; then
+if [ "${1-}" = disasm ]; then
   if [ "$#" -ne 2 ]; then
     echo 'usage: panack disasm SOURCE.panack|ARTIFACT.bc' >&2
     exit 2

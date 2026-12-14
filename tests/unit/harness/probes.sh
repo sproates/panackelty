@@ -20,7 +20,7 @@ if [ "${3:-}" = --local-compile-cache ]; then
     compiler=$2
     shift 3
     set -- run "$compiler" "$@"
-    if [ "${PANACKELTY_COMPILE_CACHE_TRACE:-}" = 1 ]; then printf 'compile cache: module hits 2\ncompile cache: code module hits 2\ncompile cache: source inputs hit\ncompile cache: source summary hits 2\n' >&2; fi
+    if [ "${PANACKELTY_COMPILE_CACHE_TRACE:-}" = 1 ]; then printf 'compile cache: typed module hits 2\ncompile cache: typed function hits 2\ncompile cache: source inputs hit\n' >&2; fi
     if [ -f not-stored ]; then printf 'compile cache: not stored\ncompile cache: not stored: inputs changed or reuse limit exceeded\n' >&2; fi
     if [ -f unexpected-diagnostic ]; then printf 'unexpected diagnostic\n' >&2; fi
 fi
@@ -210,7 +210,7 @@ count 21
 test -z "$(find "$PANACK_PROBE_CACHE" -name '.compile.*' -print)" || fail 'temporary compilation directory leaked'
 pass
 
-case_name=probe-cache-separates-output-formats
+case_name=probe-cache-has-one-output-format
 (
     export PANACK_PROBE_CACHE="$checkout/format-cache"
     probe
@@ -218,14 +218,14 @@ case_name=probe-cache-separates-output-formats
     PANACKELTY_EXPERIMENTAL_TYPED=0 probe
     PANACKELTY_EXPERIMENTAL_TYPED=1 probe
     PANACKELTY_EXPERIMENTAL_TYPED=1 probe
-    count 23
+    count 22
 )
 pass
 
 case_name=probe-cache-missing-input-is-not-reused
 rm bootstrap/compiler-v10.bc
 if probe 2> errors; then fail 'missing compiler seed was accepted'; fi
-count 23
+count 22
 pass
 
 case_name=probe-incremental-miss-and-complete-artifact-hit
@@ -235,8 +235,8 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/module cache"
 PANACKELTY_COMPILE_CACHE_TRACE=1
 export PANACKELTY_COMPILE_CACHE_DIR PANACKELTY_COMPILE_CACHE_TRACE
 sh tests/run_probe.sh --incremental --compile tests/incremental.panack candidate.bc > actual 2> trace
-contains trace 'compile cache: module hits 2'
-contains trace 'compile cache: code module hits 2'
+contains trace 'compile cache: typed module hits 2'
+contains trace 'compile cache: typed function hits 2'
 contains reuse "$(pwd -P)/bootstrap/compiler-v10.bc"
 contains reuse "$(pwd -P)/vm"
 contains reuse "$work/module cache/"

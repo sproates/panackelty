@@ -38,8 +38,7 @@ rejecting input beyond 16 MiB. Typed source-map replay uses this route with a
 30-second process deadline and a 16 MiB output limit. It does not create an
 execution environment or invoke main.
 The development launcher exposes this for saved bytecode and temporary source
-compilation by default. With `PANACKELTY_EXPERIMENTAL_TYPED=0`, v9 listings retain
-the compiler's existing route. The native listing is diagnostic, not lossless
+compilation. The direct compiler still decodes v9 listings for reader tests. The native listing is diagnostic, not lossless
 assembly: it includes declaration identities, type expressions, binders, function
 contracts, fields, variants and every instruction operand. `tN` identifies an
 owner-local schema expression; instruction PCs are local to each function.

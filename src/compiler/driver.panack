@@ -5,11 +5,10 @@ import project/src/compiler/module_cache::{typed_keys, cached_typed, store_typed
 import project/src/bytecode/typed_body_codec::{compile_typed_incremental}
 import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules_with_sources}
 import project/src/compiler/typed_source_maps::{inspect_typed_source_map}
-import project/src/compiler/artifact_format::{typed_artifacts_enabled}
+import project/src/compiler/artifact_format::{has_typed_header}
 import project/src/bytecode/typed_codec::{compile_checked_typed_modules}
 import project/src/compiler/loader::{loaded_package_binding_graph}
-import project/src/bytecode/codec::{EncodedFunction, serialize_encoded_functions}
-import project/src/compiler/module_cache::{ModuleCache, module_cache, cached_module_bodies, save_module_bodies, cached_module_code, save_module_code, cached_source_summaries, save_source_summaries}
+import project/src/compiler/module_cache::{module_cache}
 import project/src/compiler/compilation_cache::{CompilationCache, compilation_cache, cached_compilation, save_compilation, cache_trace, cached_standalone_inputs}
 import stdlib/bytes as byte_buffer
 import project/src/compiler/path_support as path_support
@@ -26,8 +25,8 @@ import project/src/compiler/coverage::{run_coverage_report}
 import project/src/compiler/source_inventory::{run_inventory_command}
 import project/src/compiler/module_emission::{ModuleIdentity}
 import project/src/compiler/loader::{
-  LoadedProject, LoadedProjectSources, load_project_sources, load_project_sources_summarised, restore_module_bodies, load_project_package_sources,
-  check_project_sources, check_project_sources_cached, check_project_sources_code, load_project, load_project_package_for_check,
+  LoadedProject, LoadedProjectSources, load_project_sources, load_project_package_sources,
+  check_project_sources_cached, load_project_package_for_check,
   load_project_explained, load_project_for_source_map
 }
 import project/src/project_model/package_project::{ManifestDependencyProject}
@@ -38,10 +37,8 @@ import project/src/project_model/package_manifest::{package_manifest_byte_limit}
 import project/src/compiler/parser::{Program}
 pub import project/src/compiler/types::{Diagnostic}
 import project/src/compiler/diagnostics::{diagnostic_with_source}
-import project/src/compiler/emitter::{BytecodeProgram, compile_program, compile_program_with_sources, render_bytecode}
-import project/src/bytecode/codec::{serialize_bytecode}
-import project/src/compiler/source_maps::{SourceMapView, legacy_source_map_view, serialize_source_map_view, source_map_location_view, source_map_reverse_view, SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_write, source_snapshots_unchanged, source_map_function_selector}
-import project/src/compiler/module_bindings::{ModuleBodyAvailability.SummaryModuleBodies, source_module_identity, source_package_module_identity}
+import project/src/compiler/source_maps::{serialize_source_map_view, source_map_location_view, source_map_reverse_view, SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_write, source_snapshots_unchanged, source_map_function_selector}
+import project/src/compiler/module_bindings::{source_module_identity, source_package_module_identity}
 import project/src/compiler/project_frontend::{prepare_project_program, prepare_project_program_with_dependencies}
 import project/src/bytecode/decoder::{validate_bytecode, disassemble_bytecode}
 
@@ -103,10 +100,6 @@ pure tooling_diagnostics(project: LoadedProject): [Diagnostic] {
     }
   }
   diagnostics
-}
-
-prepare_project(path: Str): PreparedProject {
-  prepare_loaded_project(path, load_project(path))
 }
 
 prepare_loaded_project(path: Str, loaded: LoadedProject): PreparedProject {
@@ -188,25 +181,18 @@ pure without_final_newline(text: Str): Str {
 }
 
 run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str], cache_enabled: Bool): Nat {
-  if command == "disasm" && !typed_artifacts_enabled() {
-    run_source_disassembly(path)
-  } else {
-    entry = path_support.resolve(path)
-    stdlib = match std_environment.get("PANACKELTY_STDLIB_PATH") {
-      None() => "", Some(value) => path_support.resolve(value)
-    }
-    early = if cache_enabled && std_environment.get("PANACKELTY_COMPILE_INPUT_CACHE") != Some("0") {
-      cached_standalone_inputs(entry, driver_project_root(entry), stdlib)
-    } else { None() }
-    match early {
-      Some(artifact) => driver_use_artifact(command, entry, path, output, program_arguments, artifact),
-      None() => {
-        source: LoadedProjectSources = if cache_enabled && !typed_artifacts_enabled() && std_environment.get("PANACKELTY_COMPILE_SUMMARY_CACHE") != Some("0") &&
-            std_environment.get("PANACKELTY_COMPILE_CODE_CACHE") != Some("0") {
-          load_project_sources_summarised(path, cached_source_summaries(entry, driver_project_root(entry), stdlib))
-        } else { load_project_sources(path) }
-        driver_run_cached_source(command, source, path, output, program_arguments, byte_buffer.empty(), source.context.project_root, cache_enabled)
-      }
+  entry = path_support.resolve(path)
+  stdlib = match std_environment.get("PANACKELTY_STDLIB_PATH") {
+    None() => "", Some(value) => path_support.resolve(value)
+  }
+  early = if cache_enabled && std_environment.get("PANACKELTY_COMPILE_INPUT_CACHE") != Some("0") {
+    cached_standalone_inputs(entry, driver_project_root(entry), stdlib)
+  } else { None() }
+  match early {
+    Some(artifact) => driver_use_artifact(command, entry, path, output, program_arguments, artifact),
+    None() => {
+      source = load_project_sources(path)
+      driver_run_cached_source(command, source, path, output, program_arguments, byte_buffer.empty(), source.context.project_root, cache_enabled)
     }
   }
 }
@@ -284,70 +270,24 @@ driver_run_cached_source(
   }
   compiled: Result[Bytes, Str] = match cached {
     Some(artifact) => Ok(artifact),
-    None() => if typed_artifacts_enabled() {
-      match driver_compile_typed_source(source, cache) {
-        Error(message) => {
-          // Recover the full diagnostic with source spans on the error path.
-          // Never emit a different bytecode format on a lowering failure.
-          checked = check_project_sources_cached(source, [])
-          loaded = checked.snapshot.project
-          context = source.context
-          identity = driver_entry_identity(loaded, source.entry_path, context.entry)
-          match prepare_project_program_with_dependencies(loaded, context.project_root,
-              context.stdlib_root, identity, context.package_confined,
-              context.package_root_identity, context.dependencies) {
-            Error(diagnostics) => Error(diagnostic_messages(diagnostics, loaded.sources)),
-            Ok(program) => Error(message)
-          }
-        },
-        Ok(artifact) => {
-          match cache { None() => {}, Some(selected) => { save_compilation(selected, source, artifact) } }
-          Ok(artifact)
+    None() => match driver_compile_typed_source(source, cache) {
+      Error(message) => {
+        // Recover the full diagnostic with source spans on the error path.
+        // Never emit a different bytecode format on a lowering failure.
+        checked = check_project_sources_cached(source, [])
+        loaded = checked.snapshot.project
+        context = source.context
+        identity = driver_entry_identity(loaded, source.entry_path, context.entry)
+        match prepare_project_program_with_dependencies(loaded, context.project_root,
+            context.stdlib_root, identity, context.package_confined,
+            context.package_root_identity, context.dependencies) {
+          Error(diagnostics) => Error(diagnostic_messages(diagnostics, loaded.sources)),
+          Ok(program) => Error(message)
         }
-      }
-    } else {
-      modules: Option[ModuleCache] = match cache {
-        None() => None(), Some(selected) => module_cache(source, selected)
-      }
-      code_artifact: Option[Bytes] = if std_environment.get("PANACKELTY_COMPILE_CODE_CACHE") != Some("0") {
-        match cache { None() => None(), Some(selected) => match modules {
-          None() => None(), Some(module_entries) => driver_compile_code(source, selected, module_entries)
-        } }
-      } else { None() }
-      match code_artifact {
-        Some(artifact) => Ok(artifact),
-        None() => {
-          complete = driver_complete_sources(source)
-          complete_cache = match cache { None() => None(), Some(selected) => compilation_cache(complete, descriptor, package_root) }
-          complete_modules = match complete_cache { None() => None(), Some(selected) => module_cache(complete, selected) }
-          checked = check_project_sources_cached(complete, match complete_modules {
-            None() => [], Some(selected) => cached_module_bodies(selected)
-          })
-          loaded: LoadedProject = checked.snapshot.project
-          context = complete.context
-          identity = driver_entry_identity(loaded, complete.entry_path, context.entry)
-          match prepare_project_program_with_dependencies(
-            loaded, context.project_root, context.stdlib_root, identity,
-            context.package_confined, context.package_root_identity, context.dependencies
-          ) {
-            Error(diagnostics) => Error(diagnostic_messages(diagnostics, loaded.sources)),
-            Ok(program) => {
-              bytecode: BytecodeProgram = compile_program(program)
-              artifact: Bytes = if command == "check" && cache == None() { byte_buffer.empty() } else { serialize_bytecode(bytecode) }
-              match complete_cache {
-                None() => {}, Some(selected) => {
-                  match complete_modules {
-                    None() => {}, Some(saved) => {
-                      if module_cache(complete, selected) == Some(saved) { save_module_bodies(saved, checked) }
-                    }
-                  }
-                  save_compilation(selected, complete, artifact)
-                }
-              }
-              Ok(artifact)
-            }
-          }
-        }
+      },
+      Ok(artifact) => {
+        match cache { None() => {}, Some(selected) => { save_compilation(selected, source, artifact) } }
+        Ok(artifact)
       }
     }
   }
@@ -375,16 +315,6 @@ driver_use_artifact(command: Str, entry_path: Str, display_path: Str, output: St
       std_host.run(artifact, arguments)
       0
     }
-}
-
-run_source_disassembly(path: Str): Nat {
-  prepared: PreparedProject = prepare_project(path)
-  if !prepared.valid {
-    report_driver_error(prepared.message)
-  } else {
-    print(without_final_newline(render_bytecode(compile_program(prepared.program))))
-    0
-  }
 }
 
 pure driver_resolved_package(project: ResolvedProject, package_id: Str): Option[ResolvedPackage] {
@@ -715,7 +645,7 @@ inspect_driver_artifact(command: Str, data: Bytes): Nat {
 
 run_artifact_command(command: Str, path: Str, program_arguments: [Str]): Nat {
   data: Bytes = filesystem_support.read_file_bytes(path)
-  if data.length() >= 11 && byte_buffer.slice(data, 0, 11) == "PANACKBC".encode_utf8().push(0).push(0).push(10) {
+  if has_typed_header(data) {
     if command == "check" || command == "disasm" { return inspect_driver_artifact(command, data) }
     std_host.run(data, program_arguments)
     return 0
@@ -897,23 +827,14 @@ run_source_map_command(values: [Str], locating: Bool): Nat {
       } else {
         root: Str = driver_project_root(entry)
         stdlib_root: Str = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
-        mut artifact: Bytes = byte_buffer.empty()
-        mut mapped = SourceMapView([], map(), map(), "local-replay-v9")
-        if typed_artifacts_enabled() {
-          graph = loaded_package_binding_graph(loaded.modules, root, stdlib_root, false,
-            std_package_filesystem.FilesystemRootIdentity(0, 0), [])
-          emitted <- compile_checked_typed_modules_with_sources(graph, loaded.modules,
-            source_module_identity(entry, root, stdlib_root)) or problem { return report_driver_error(problem) }
-          inspected <- inspect_typed_source_map(emitted) or problem { return report_driver_error(problem) }
-          artifact = emitted.bytes; mapped = inspected
-        } else {
-          legacy = compile_program_with_sources(prepared.program)
-          artifact = serialize_bytecode(legacy.bytecode)
-          mapped = legacy_source_map_view(legacy, args.module_name != "")
-        }
+        graph = loaded_package_binding_graph(loaded.modules, root, stdlib_root, false,
+          std_package_filesystem.FilesystemRootIdentity(0, 0), [])
+        emitted <- compile_checked_typed_modules_with_sources(graph, loaded.modules,
+          source_module_identity(entry, root, stdlib_root)) or problem { return report_driver_error(problem) }
+        mapped <- inspect_typed_source_map(emitted) or problem { return report_driver_error(problem) }
+        artifact = emitted.bytes
         sidecar: Bytes = serialize_source_map_view(loaded, mapped, artifact, entry, root, stdlib_root)
         valid: Bool = sidecar.length() > 0 &&
-          (typed_artifacts_enabled() || validate_bytecode(artifact) == "ok") &&
           source_snapshots_unchanged(loaded)
         if locating {
           if !valid {
@@ -1078,34 +999,4 @@ pub compiler_main(): Void {
   if status != 0 {
     std_host.exit(status);
   } else {}
-}
-
-// Incremental compilation uses encoded records. The internal comparison switch
-// can retain the body-cache path. Failed preparation falls back so
-// incomplete/invalid fresh bodies retain its established diagnostic behaviour.
-driver_compile_code(source: LoadedProjectSources, cache: CompilationCache, entries: ModuleCache): Option[Bytes] {
-  code = cached_module_code(entries, source)
-  restored = restore_module_bodies(source, code)
-  checked = check_project_sources_code(restored, code)
-  project = checked.checked.snapshot.project
-  if project.preparation == None() || project.diagnostics.len() > 0 || !project.identity_ready { None() }
-  else {
-    mut functions: [EncodedFunction] = []
-    for module in checked.code { functions = functions.concat(module.functions) }
-    artifact = serialize_encoded_functions(functions)
-    if module_cache(source, cache) == Some(entries) {
-      save_module_code(entries, checked)
-      if std_environment.get("PANACKELTY_COMPILE_SUMMARY_CACHE") != Some("0") { save_source_summaries(cache, restored) }
-    }
-    save_compilation(cache, source, artifact)
-    Some(artifact)
-  }
-}
-
-// Error/fallback handling repeats discovery, rather than allowing a bad summary
-// to determine imports, diagnostics or the cache key of a complete compilation.
-driver_complete_sources(source: LoadedProjectSources): LoadedProjectSources {
-  mut incomplete = false
-  for module in source.loaded.modules { incomplete = incomplete || module.body_availability == SummaryModuleBodies() }
-  if incomplete { load_project_sources(source.entry_path) } else { source }
 }

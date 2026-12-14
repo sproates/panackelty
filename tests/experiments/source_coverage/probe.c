@@ -17,7 +17,7 @@ typedef struct {
 static bool nested_call(Frame *frame, Instruction *instruction)
 {
     const char *name = NULL;
-    if (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL) {
+    if (instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL) {
         name = instruction->name;
     } else if ((instruction->op == OP_CALL_VALUE || instruction->op == OP_AWAIT_VALUE) &&
                frame->stack_count > instruction->arity) {

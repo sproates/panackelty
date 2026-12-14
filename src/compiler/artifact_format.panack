@@ -1,6 +1,6 @@
-import stdlib/environment as environment
+import stdlib/bytes as byte_buffer
 
-// All compiler entry points default to v10. Only explicit legacy builds use v9.
-pub typed_artifacts_enabled(): Bool {
-  environment.get("PANACKELTY_EXPERIMENTAL_TYPED") != Some("0")
+// Identify the format before routing to the verifier or reusing a cached build.
+pub pure has_typed_header(data: Bytes): Bool {
+  data.length() >= 11 && byte_buffer.slice(data, 0, 11) == "PANACKBC".encode_utf8().push(0).push(0).push(10)
 }

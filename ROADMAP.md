@@ -258,6 +258,9 @@ on 14 December. The [readiness checkpoint](docs/roadmap/records/html-crawl-imple
 records the remaining HTTP/crawler adapter boundary, typed two-handler API
 proposal and delivery sequence. HTML/crawl implementation has not started;
 the provisional programme weights and 0/100 accepted delivery remain unchanged.
+The review follow-up defines transportable context/item types and rejection
+boundaries, makes shared-fetch tests conditional on introducing sharing, and
+separates offline HTML acceptance from crawler authoring probes.
 The next proposal separates finite request admission from sink backpressure:
 queued/skipped outcomes, explicit frontier-limit reporting and independently
 progressing output. It remains under discussion, with concrete progress probes

@@ -78,6 +78,10 @@ and sequences delivery from an independently useful offline HTML toolkit through
 bounded crawling and comparative acceptance. Real HTTP owner integration remains
 work for the crawler. The proposals are not accepted implementation; the
 original HTML/crawl weights and 0/100 accepted delivery are unchanged.
+The review follow-up addresses both contract findings and the sequencing
+suggestion: explicit transport eligibility/rejection, conditional shared-fetch
+acceptance and independent offline HTML gates. These are documentation changes;
+the proposed API and runtime acceptance cases have not been executed.
 
 [RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
 tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is

@@ -738,6 +738,12 @@ incompatible retry policies, exhausted HTTP responses with no handler invocation
 and a server retry delay exceeding the remaining budget. Reconcile fetch-failed
 processing requests separately from network attempts and application failures.
 
+The [14 December first-delivery boundary](html-crawl-implementation-readiness.md#recommended-crawler-contract)
+allows separate fetches for distinct processing keys. Shared-fetch joins and
+shared-budget tests apply when sharing is introduced; until then, test bounded
+independent fetch budgets and retained processing-key deduplication. Other retry
+and delivery cases above remain first-delivery requirements.
+
 Review of checkpoint `b346f6ce` supports the delivery/retry direction. Its required
 clarifications are incorporated above: fetch-failure accounting, bounded buffered
 acknowledgement, shared-fetch budget ownership, evidence-based cancellation
@@ -798,6 +804,12 @@ the context already committed to that processing request. Context payloads and
 keys count towards admission bounds. Exact generic signatures and support for
 routes with different context types need an authoring/capability probe.
 
+Immutability is not sufficient for transport. The
+[payload eligibility contract](html-crawl-implementation-readiness.md#transport-eligibility-and-rejection)
+defines the permitted context/item families, registration-time schema rejection,
+per-value limits and separate owner-managed handling of route captures. Its
+source/saved-bytecode rejection probes are required before crawler integration.
+
 Routes are explicit registered references to handlers. The public API should let
 the application pass a typed route handle, while an internal registry can map
 stable run-local route IDs to callbacks. This is explicit registration, not
@@ -854,6 +866,14 @@ headers/session or retry policies, redirect aliases, fragments, explicit HTML
 base resolution before and after parsing, response eviction with retained
 processing identity, and bounded ledger/report exhaustion. These are design
 requirements, not implemented capabilities or agreed API spellings.
+
+For the first delivery without response sharing, two context keys must both
+process successfully through separate bounded fetches, while rediscovery of one
+processing key must deduplicate. Shared-response and eviction tests become
+mandatory when bounded response sharing is introduced. They are conditional
+acceptance, not a prerequisite for the initial non-sharing crawler; the
+[current readiness plan](html-crawl-implementation-readiness.md#delivery-sequence-and-acceptance-gates)
+owns that delivery boundary.
 
 Review of checkpoint `3ddd9584` supports this separation. Its required refinements
 are incorporated here: policy-sensitive processing identity, retention of failed

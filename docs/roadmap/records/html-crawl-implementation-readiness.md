@@ -86,6 +86,68 @@ keys. Retain enough structure to add bounded sharing later without changing
 duplicate or retry semantics. Fragment discovery remains distinct even when its
 network URL is the same.
 
+For the first delivery, acceptance requires both distinct processing keys to
+run, repeated keys to deduplicate, and each separate fetch to obey its own bounded
+attempt/time budget. It does not require two keys to share a response. The
+original draft's shared-job join, shared-budget and response-eviction tests are
+conditional acceptance for the later introduction of sharing. They remain
+mandatory before that optimisation ships; they are not silently dropped.
+
+## Transport eligibility and rejection
+
+Proposed `Input` and `Item` types must satisfy the existing native snapshot
+contract. Generic type correctness and immutability alone do not establish that
+contract. This restriction applies to application context and item payloads;
+registered handlers and invocation authority use separate owner-managed paths.
+
+| Type family | Proposed first contract |
+| --- | --- |
+| `Nat`, `Int`, `Dec`, `Rat`, `Bool`, `Str`, `Bytes`, `Path`, `Unit`, `Duration`, `Instant`, `Range` | Eligible subject to the existing schema/value validation and resource bounds. `Void` is not a payload. |
+| Arrays, maps, sets, records and enums, including `Option` and `Result` | Eligible when every stored component type is eligible. Check all variant payloads and collection element types, even for an unused variant or empty collection. Recursive declarations retain the native validation and traversal bounds. |
+| Guarded types | Eligible only over eligible data with supported, validated native guard schemas. No new predicate execution or guard support is implied. |
+| Callables, `State`, worker endpoints and host resources | Ineligible as stored payloads, including nested occurrences. An absent `Option` value does not make an ineligible payload type transportable. |
+
+Use the existing schema eligibility check rather than a second crawler-specific
+type classifier. Its stored-parameter analysis is authoritative: an unused
+phantom type argument is not transported data. The inspected implementation is
+[`vm_schema_snapshot_eligible`](https://github.com/sproates/panackelty/blob/789aeb4877d81228f2fea69139c5ea16169247b9/src/vm/schema.c#L2239),
+with core families defined in the matching
+[schema header](https://github.com/sproates/panackelty/blob/789aeb4877d81228f2fea69139c5ea16169247b9/src/vm/schema.h#L61).
+This design selects a consumer contract over that implementation; it does not
+expand the transport whitelist or introduce a source-language trait.
+
+`routes.register` must validate the closed `Input` and `Item` schemas and reject
+unsupported stored types through `Result` before admitting any seed or starting
+I/O. Schema-validation resource exhaustion is a distinct configuration-limit
+error, not a claim that an otherwise supported type is inherently ineligible.
+`run` revalidates the frozen registry and sink compatibility before acquiring
+resources. An earlier compiler diagnostic is useful where available, but does
+not replace validation of saved bytecode and runtime registrations.
+
+For eligible types, concrete payloads can still exceed byte, node or traversal
+work limits. A seed, `follow` or `emit` must return a distinguishable payload-limit
+error before commitment, without adding a processing key, invoking a sink or
+leaking a reservation. Returning that error does not by itself latch a run-wide
+frontier limit; the configured handler-error policy governs propagation. Exhausting
+the run's aggregate admission budget follows the separate hard-limit stop
+contract. Once an operation commits, cancellation follows the existing accounted
+commitment rules and cannot retrospectively turn it into a pre-submission error.
+
+Captured route handles belong to the registry/control path, never the queued
+`Input` or `Item` data. Invocation capabilities are minted for the active handler
+and cannot be supplied inside application payloads. The route probe must verify
+the shown capture of a registered detail route and its lifetime; it must not
+infer permission to snapshot arbitrary callback captures or host resources.
+
+The crawler authoring gate must exercise nested eligible records, enums and
+collections, plus rejection of a nested callable, State, endpoint and host
+resource, including empty collections and inactive enum variants. Run equivalent
+source and saved-v10 cases. Verify rejection before fetch/sink activity, payload
+limits before commitment, unchanged accounting after rejection, and route-handle
+capture through the owner-managed path. Where a forbidden value cannot be
+constructed in source, use a native/schema fixture alongside the source case;
+do not invent a public constructor to test the restriction.
+
 ## A complete authoring shape
 
 The following is **proposed API notation**, not runnable Panackelty. Every
@@ -239,10 +301,10 @@ the original programme areas, not additional weights or release commitments.
 
 | Batch | Deliverable | Required evidence |
 | --- | --- | --- |
-| 1. Parser profile and authoring decisions | Decide document/fragment model, recovery profile, diagnostics/positions, limits, text and encoding boundary; settle typed self-route and options construction | Pinned standards corpus and explicit unsupported behaviour; source and saved-v10 route/context probe, including wrong-context rejection |
+| 1. Parser profile and HTML authoring decisions | Decide document/fragment model, recovery profile, diagnostics/positions, limits, text and encoding boundary; settle HTML options construction | Pinned standards corpus, explicit unsupported behaviour and an offline extraction API sketch |
 | 2. Useful offline HTML toolkit | Parse, inspect diagnostics, navigate, query and extract from saved pages | Real catalogue and link fixtures; malformed input, strict/permissive parity on clean input, selector errors/order, retained element lifetime and resource limits |
-| 3. One-page crawl adapter | Fetch a local fixture, invoke one typed route and acknowledge an item through a bounded sink | Real HTTP completion/cancellation; explicit grants; setup failure, handler error, sink failure and finalisation; all engine-owned resources released |
-| 4. Bounded multi-page crawl | Frontier, two routes, pagination, duplicates, per-origin policy, robots, redirects and bounded retries | Successful pressure, hard-limit stop, retry exhaustion, stop during backoff, stale authority, slow sink and disjoint final accounting |
+| 3. Typed authoring gate and one-page crawl adapter | Settle typed current-route/context and crawler options; fetch a local fixture, invoke one typed route and acknowledge an item through a bounded sink | Source and saved-v10 route/context probe, wrong-context and transport-ineligibility rejection, capture lifetime and payload bounds; real HTTP completion/cancellation; explicit grants; setup/handler/sink failure and finalisation; all engine-owned resources released |
+| 4. Bounded multi-page crawl | Frontier, two routes, pagination, duplicates, per-origin policy, robots, redirects and bounded retries; initial fetches may remain separate | Successful pressure, hard-limit stop, retry exhaustion, stop during backoff, stale authority, slow sink and disjoint final accounting; distinct processing keys run, repeated keys deduplicate, separate fetch budgets remain bounded |
 | 5. Useful applications | Catalogue export and local/live link checking, packaging and user documentation | Installed use; referring pages/fragments/base URLs; partial output visible; same extraction over saved HTML |
 | 6. Comparative acceptance | Pinned comparison tools/corpus, supported platforms and measured performance | Parser/query throughput and peak memory; controlled crawl latency, memory and cancellation; documented feature coverage and limitations |
 
@@ -251,15 +313,28 @@ The first working feature is offline title/link/product extraction through
 independently and doesn't require all crawl policies to be implemented first.
 Do not call a partial tag scanner a general HTML parser: batch 1 must choose the
 standards profile and dependency/implementation approach before batch 2 begins.
+The route/context and transport probes gate batch 3, not batches 1 or 2. They
+can proceed alongside HTML work, but a crawler integration gap must not delay
+acceptance of the independently useful offline toolkit. Shared-fetch optimisation
+is a later optional batch with the conditional tests defined above; no extra
+programme weight or automatic scope acceptance is implied.
 
-The next design discussion should resolve that parser profile and the typed
-current-route shape. Numeric crawl defaults, HTTP status policy, encoding
+The next design discussion should resolve the parser profile. The typed
+current-route shape belongs to the crawler gate. Numeric crawl defaults, HTTP status policy, encoding
 precedence, robots failure behaviour and package distribution also remain open;
 their relevant batches cannot be accepted without them. Browser execution,
 JavaScript rendering, XML/XPath, editing, durable resumption and session support
 need explicit scope decisions before any promise of parity with mature tools.
 
 ## Progress and validation
+
+Review disposition, 14 December: the review of `d7ac080c` found no major
+architectural contradiction. Both implementation-contract findings are addressed
+here: transport eligibility and rejection are explicit, and shared-fetch tests
+are conditional on introducing sharing. The sequencing suggestion is also
+incorporated: crawler authoring probes no longer gate offline HTML. These are
+design corrections, not executed acceptance evidence or owner acceptance of all
+remaining API proposals.
 
 The original provisional weights remain 10/25/20/25/10/10 for design, parsing,
 queries, crawling, applications and comparative acceptance. Accepted HTML/crawl

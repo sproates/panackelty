@@ -599,13 +599,10 @@ phantom Nat/Int identities, exact admission and retained schema budgets. Its fix
 fixture is now complemented by compiler-facing execution evidence. Production
 artifact verification and the general generic construction/conversion gate remain open.
 
-The [composite payload experiment](tests/experiments/worker_payload/README.md)
-exercises real Value alias lifetimes and checked compiler signatures. Exported
-record/Str descriptors now drive native snapshots and saved handlers after source
-removal, under an explicit trusted-owner artifact pin. A false-metadata control
-demonstrates that the pin is not type proof. Production schema verification,
-endpoint binding and source-adapter ownership remain gates; this is opt-in evidence,
-not delivered composite transport.
+The [historical composite payload experiment](tests/experiments/worker_payload/README.md)
+is retired after production v9 removal. Production snapshot, typed conversion,
+worker-source and saved-application tests cover the delivered behaviour. The
+experiment record preserves its original evidence and maps it to those checks.
 
 The next transport design is the [composite payload contract](docs/roadmap/records/composite-worker-payload-contract.md):
 an exact data whitelist, copied snapshots, reservations that survive received

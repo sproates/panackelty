@@ -10,7 +10,9 @@ Native bytecode fixtures, VM execution and mutation corpora, and generated
 coverage/provenance programs now use v10. The [retirement record](roadmap/records/v9-reader-retirement.md)
 tracks the migration and diagnostic changes. Historical reference-codec tests
 retain their independent v9 data and assertions. They do not provide production
-compatibility. No release allocation has changed.
+compatibility. The superseded worker-payload experiment and its v9 lowerer are
+retired, with historical evidence and a production-test coverage map retained.
+No release allocation has changed.
 
 ## Current concurrency decision record
 
@@ -1377,11 +1379,10 @@ over shared immutable storage, exact admission, copied-view identity, allocation
 rollback and schema-budget retention after simulated Program teardown. This is a
 fixed native fixture, not compiler-emitted generic construction or source transport.
 
-An [opt-in composite payload experiment](../tests/experiments/worker_payload/README.md)
-now connects compiler-exported descriptors to native snapshots and saved handlers
-under a trusted-owner pin. Production schema provenance/verification, typed source
-endpoints and adapter ownership remain outstanding. Existing source worker
-operations are still byte-only.
+The [historical composite payload experiment](../tests/experiments/worker_payload/README.md)
+was an early descriptor/pin and v9-wrapper investigation. Its executable lowerer
+and native model are retired. Current production tests cover snapshots, checked
+schemas, typed conversions and saved worker execution.
 
 The [composite worker payload proposal](roadmap/records/composite-worker-payload-contract.md)
 defines the next transport boundary for GI#789. Snapshot accounting and concrete

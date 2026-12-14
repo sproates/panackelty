@@ -4410,7 +4410,7 @@ The assessment runner sets `LC_ALL=C`, removes inherited `PANACK*` and `VALIDATI
 
 No established like-for-like fixed-work serial versus one/two/four-worker throughput baseline was identified. Existing task counts exercise cooperative correctness, not multicore scaling. A new driver would initially measure dispatch/group-setup batching overhead and need its own workload and historical-runtime equivalence review. It was deliberately not added here.
 
-`tests/unit/vm/snapshot.c --bench` compares deep snapshots with shallow retained arrays. Those operations have different isolation and allocation semantics, so that probe cannot substitute for equivalent worker-versus-serial performance acceptance. Historical `tests/experiments/worker_payload/` probes establish bounded prototype behavior, not current production throughput.
+`tests/unit/vm/snapshot.c --bench` compares deep snapshots with shallow retained arrays. Those operations have different isolation and allocation semantics, so that probe cannot substitute for equivalent worker-versus-serial performance acceptance. The historical `tests/experiments/worker_payload/README.md` preserves bounded prototype evidence and maps the retired probes to production checks. It does not establish current production throughput.
 
 A future representative assessment would require equivalent computation and payload isolation, declared queue/task limits, exact completion/drain accounting, independent cancellation/lifetime checks, retained artifacts and a compatible historical baseline. Current correctness results leave throughput, latency, scaling and historical performance acceptance explicitly open.
 

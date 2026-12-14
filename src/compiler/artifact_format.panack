@@ -1,6 +1,6 @@
 import stdlib/environment as environment
 
-// Launcher and bootstrap builds select v10. Raw tooling still uses v9 when unset.
+// All compiler entry points default to v10. Only explicit legacy builds use v9.
 pub typed_artifacts_enabled(): Bool {
-  environment.get("PANACKELTY_EXPERIMENTAL_TYPED") == Some("1")
+  environment.get("PANACKELTY_EXPERIMENTAL_TYPED") != Some("0")
 }

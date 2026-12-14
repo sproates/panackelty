@@ -46,8 +46,8 @@ grep -q 'compile cache: hit' "$work/warm.err"
 printf '\n// Rebind caller against cached declaration metadata.\n' >> "$work/project/main.panack"
 compile caller
 verify caller 3
-grep -q 'compile cache: code module hits ' "$work/caller.err"
-if grep -q 'compile cache: code module hits 0' "$work/caller.err"; then
+grep -q 'compile cache: typed function hits ' "$work/caller.err"
+if grep -q 'compile cache: typed function hits 0' "$work/caller.err"; then
     echo 'Named arguments test did not reuse code modules' >&2
     exit 1
 fi

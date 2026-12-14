@@ -24,9 +24,8 @@ SOURCE
   "$command" disasm "$work/client.bc" > "$work/disassembly"
   grep -qx 'BYTECODE|10' "$work/disassembly"
   if [ -n "${PANACK_TEST_COMPILER:-}" ]; then
-    PANACKELTY_EXPERIMENTAL_TYPED=0 "$command" compile --project "$work/app/panack.json" -o "$work/legacy.bc" >/dev/null
-    PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/legacy.bc" > "$work/legacy"
-    grep -q http_body "$work/legacy"
+    PANACKELTY_VM_PATH="$PWD/panack-vm" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/client.bc" > "$work/hosted"
+    cmp "$work/disassembly" "$work/hosted"
   fi
   grep -Eq 'TYPED_HTTP_CALL\|"(http_transport_exchange|http_stream_open_async)"' "$work/disassembly"
 done
@@ -47,9 +46,8 @@ SOURCE
 "$command" disasm "$work/server.bc" > "$work/disassembly"
 grep -qx 'BYTECODE|10' "$work/disassembly"
 if [ -n "${PANACK_TEST_COMPILER:-}" ]; then
-  PANACKELTY_EXPERIMENTAL_TYPED=0 "$command" compile --project "$work/app/panack.json" -o "$work/legacy.bc" >/dev/null
-  PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/legacy.bc" > "$work/legacy"
-  grep -q http_writer_commit "$work/legacy"
+  PANACKELTY_VM_PATH="$PWD/panack-vm" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/server.bc" > "$work/hosted"
+  cmp "$work/disassembly" "$work/hosted"
 fi
 grep -q http_writer_commit "$work/disassembly"
 printf '%s\n' 'HTTP legacy/diagnostic clients and routed server pass native verification and self-hosted disassembly.'

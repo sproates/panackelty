@@ -60,19 +60,19 @@ The bootstrap proof, seed refresh, normal validation and hosted CI entry points
 keep their existing commands; this target is the development build, not a
 substitute for acceptance checks. See [cache behaviour](../../tests/README.md#development-compiler-cache).
 
-For the development v10 writer, set `PANACKELTY_EXPERIMENTAL_TYPED=1` on the
-candidate compiler invocation. The refreshed development seed also supports this
-opt-in through `bin/panack` standalone and manifest application commands.
-Whole-artifact caching is separated by format; v9 module-code and summary caches
-are bypassed. Unset the variable for ordinary v9 emission. With this switch,
-`bin/panack disasm SOURCE.panack` compiles and verifies a temporary v10 artifact
-and prints its diagnostic listing without executing it.
-`bin/panack disasm ARTIFACT.bc` inspects saved v10 without source files. The native equivalent is
-`panack-vm disasm ARTIFACT.bc`. Native `disasm -` reads at most 16 MiB from stdin.
-The same opt-in supports source-map compilation and locate, with exact v10 replay.
-The launcher supplies PANACKELTY_VM_PATH; direct compiler-bytecode map invocations
-must supply that absolute native VM path. Library-only checks retain their existing route. Neither this switch nor a successful build selects
-v10 as the release default.
+The launcher and direct compiler both write v10 by default. Explicit
+`PANACKELTY_EXPERIMENTAL_TYPED=0` selects the legacy writer. The two formats
+have distinct whole-artifact cache keys. Typed module entries include the
+generic call and payload information needed to recheck State requirements
+when a caller changes. Earlier cache entries are discarded.
+
+`bin/panack disasm SOURCE.panack` compiles and verifies the source without
+running it. Use `bin/panack disasm ARTIFACT.bc` to inspect a saved v10 file.
+The native VM accepts up to 16 MiB from standard input for `check -` and
+`disasm -`. The launcher supplies `PANACKELTY_VM_PATH`. Set it to the absolute
+VM path when invoking compiler bytecode directly for v10 artifact checks,
+disassembly, source maps or replay. Library-only checks retain their existing
+semantic checks. These development defaults do not select a release.
 
 For reproducible local build/validation measurements, see the
 [bounded baseline harness](../../tests/README.md#reproducible-build-and-validation-baseline).

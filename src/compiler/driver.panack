@@ -188,9 +188,8 @@ pure without_final_newline(text: Str): Str {
 }
 
 run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str], cache_enabled: Bool): Nat {
-  if command == "disasm" {
-    if typed_artifacts_enabled() { report_driver_error("typed source disassembly is not yet supported") }
-    else { run_source_disassembly(path) }
+  if command == "disasm" && !typed_artifacts_enabled() {
+    run_source_disassembly(path)
   } else {
     entry = path_support.resolve(path)
     stdlib = match std_environment.get("PANACKELTY_STDLIB_PATH") {
@@ -359,6 +358,7 @@ driver_run_cached_source(
 }
 
 driver_use_artifact(command: Str, entry_path: Str, display_path: Str, output: Str, arguments: [Str], artifact: Bytes): Nat {
+  if command == "disasm" { return inspect_driver_artifact(command, artifact) }
   if command == "check" {
       print("ok")
       0
@@ -692,8 +692,34 @@ run_explain_command(values: [Str]): Nat {
   }
 }
 
+// Verify the bytes already read by the compiler. Never reopen the path or
+// execute a program in order to inspect it.
+inspect_driver_artifact(command: Str, data: Bytes): Nat {
+  executable <- std_path.from_text(std_environment.get("PANACKELTY_VM_PATH").value_or("")) or problem {
+    return report_driver_error("artifact inspection requires PANACKELTY_VM_PATH")
+  }
+  if !executable.is_absolute() { return report_driver_error("artifact inspection requires an absolute PANACKELTY_VM_PATH") }
+  output <- process.run_isolated(executable, [command, "-"], data, std_path.current(),
+    ["LC_ALL=C"], time.seconds(30), 16777216) or problem {
+    return report_driver_error("artifact inspection failed: " + problem.code)
+  }
+  if output.exit_code != 0 || output.signal != 0 {
+    if output.stderr.length() == 0 { return report_driver_error("artifact inspection failed") }
+    std_host.stderr(without_final_newline(output.stderr.decode_utf8()))
+    return 1
+  }
+  if output.stdout.length() == 0 { return report_driver_error("missing artifact inspection output") }
+  print(without_final_newline(output.stdout.decode_utf8()))
+  0
+}
+
 run_artifact_command(command: Str, path: Str, program_arguments: [Str]): Nat {
   data: Bytes = filesystem_support.read_file_bytes(path)
+  if data.length() >= 11 && byte_buffer.slice(data, 0, 11) == "PANACKBC".encode_utf8().push(0).push(0).push(10) {
+    if command == "check" || command == "disasm" { return inspect_driver_artifact(command, data) }
+    std_host.run(data, program_arguments)
+    return 0
+  }
   validation: Str = validate_bytecode(data)
 
   if validation != "ok" {

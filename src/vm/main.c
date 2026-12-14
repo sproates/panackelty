@@ -77,7 +77,7 @@ int main(int argc, char **argv)
     }
     uint8_t *data = NULL;
     size_t length = 0;
-    bool read = !strcmp(argv[1], "disasm") && !strcmp(argv[2], "-") ?
+    bool read = (!strcmp(argv[1], "disasm") || !strcmp(argv[1], "check")) && !strcmp(argv[2], "-") ?
         read_inspection_input(&data, &length) :
         read_file(session_mode ? artifacts[0] : argv[2], &data, &length);
     if (!read) {
@@ -103,7 +103,7 @@ int main(int argc, char **argv)
         if (p.typed_version != 10) {
             free(data);
             free_program(&p);
-            fputs("error: native disassembly requires typed v10 bytecode; use panack disasm without the typed opt-in for v9\n", stderr);
+            fputs("error: native disassembly requires typed v10 bytecode; set PANACKELTY_EXPERIMENTAL_TYPED=0 with panack disasm for v9\n", stderr);
             return 1;
         }
         bool listed = disassemble_program(stdout, &p) && fflush(stdout) == 0;

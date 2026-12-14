@@ -5,7 +5,7 @@ import stdlib/bytes as buffers
 import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
   BlockValue.TailBlockValue, BlockValue.NoBlockValue, TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
-import project/src/compiler/module_effects::{check_module_effects_indexed}
+import project/src/compiler/module_effects::{check_module_effects_indexed, check_state_requirements, collect_state_requirements, StateFunctionFacts}
 pub import project/src/compiler/module_reuse::{TypedCode, TypedModule, TypedPart}
 import project/src/compiler/module_bindings::{
   ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
@@ -1843,6 +1843,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
       prior = prior.put(item.owner, item)
     }
   }
+  mut state_facts: [StateFunctionFacts] = []
   mut effect_functions: [BoundFunctionBody] = []
   mut saved_modules: [TypedModule] = []
   mut checked_functions: [TypedFunction] = []
@@ -1853,6 +1854,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
     if reuse.has(owner) {
       saved = reuse.get(owner)
       if !reusable_typed_module(source_module, saved) { return Error("cached declarations changed") }
+      state_facts = state_facts.concat(saved.state)
       saved_modules = saved_modules.append(saved)
       reused += 1
       for signature in all_signatures {
@@ -1887,9 +1889,13 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
             typed_function_name(function.signature.binding, names) + "$closure$" + anonymous.signature.binding.identity.name)
         }
       }
-      if complete { saved_modules = saved_modules.append(TypedModule(owner, keys.get(owner), identities)) }
+      state = collect_state_requirements(checked.functions)
+      state_facts = state_facts.concat(state)
+      if complete { saved_modules = saved_modules.append(TypedModule(owner, keys.get(owner), identities, state)) }
     }
   }
+  state_errors = check_state_requirements(graph, modules, indexed_signatures, state_facts)
+  if state_errors.len() > 0 { return Error(state_errors[0].message) }
   // Matching keys cover the entire import closure and implicit core. Cached
   // bodies have already passed effects against exactly those inputs. Give
   // fresh callers no local-State permissions from disk. If one needs proof

@@ -26,7 +26,8 @@ static const char *const watchdog_phases[] = {
     "startup or between stages", "load_project", "prepare_loaded_project",
     "compile_program", "serialize_bytecode", "check_module_effects",
     "lex_file", "parse_module_complete", "check_module_signatures",
-    "check_module_guards", "check_module_bodies_explained", "check_typed_module_bodies"
+    "check_module_guards", "check_module_bodies_explained", "check_typed_module_bodies",
+    "compile_typed_modules_mode"
 };
 
 static bool watchdog_fail(WatchdogBudget *budget, const char *message)
@@ -101,7 +102,7 @@ static bool watchdog_event(WatchdogBudget *budget, bool entering, const char *na
         }
         return true;
     }
-    if (phase >= 6 && !*module) return watchdog_fail(budget, "Module progress has no source path.");
+    if (phase >= 6 && strcmp(name, "compile_typed_modules_mode") && !*module) return watchdog_fail(budget, "Module progress has no source path.");
     if (entering) {
         if (budget->depth == WATCHDOG_DEPTH || strlen(module) >= WATCHDOG_TEXT)
             return watchdog_fail(budget, "Progress nesting or module identity exceeds the observer limit.");

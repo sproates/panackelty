@@ -1,5 +1,5 @@
 pub import project/src/compiler/body_model::{SignatureType, DeclarationIdentity}
-pub import project/src/compiler/module_effects::{FunctionEffectFacts}
+pub import project/src/compiler/module_effects::{FunctionEffectFacts, StateFunctionFacts}
 pub import project/src/bytecode/codec::{EncodedFunction}
 pub import project/src/compiler/module_bodies::{BoundFunctionBody}
 pub import project/src/compiler/module_bindings::{LoadedModule, ModuleIdentity}
@@ -98,7 +98,8 @@ pub record CachedModuleCode {
 pub record TypedModule {
   owner: ModuleIdentity,
   key: Bytes,
-  checked: [DeclarationIdentity]
+  checked: [DeclarationIdentity],
+  state: [StateFunctionFacts]
 }
 
 pub record TypedPart {

@@ -221,7 +221,7 @@ pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
 
 pub pure encode_typed_code(bodies: TypedCode): Bytes {
   pool = collect_TypedCode(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-TYPED-MODULES-1\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-TYPED-MODULES-2\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -233,7 +233,7 @@ pub pure encode_typed_code(bodies: TypedCode): Bytes {
 }
 
 pub pure decode_typed_code(data: Bytes): Option[TypedCode] {
-  magic = "PANACK-TYPED-MODULES-1\n".encode_utf8()
+  magic = "PANACK-TYPED-MODULES-2\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))

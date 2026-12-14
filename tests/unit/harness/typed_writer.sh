@@ -244,6 +244,24 @@ printf '42\n1\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 pass
 
+case_name=direct-compiler-v10-inspection
+driver="$prefix/share/panackelty/compiler-v10.bc"
+vm="$prefix/libexec/panackelty/panack-vm"
+capture 0 30 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$vm" run "$driver" compile "$project/main.panack" -o "$work/direct.bc"
+equal_files "$work/edited.bc" "$work/direct.bc"
+capture 0 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" check "$work/direct.bc"
+printf 'ok\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture failure 30 env -u PANACKELTY_VM_PATH "$vm" run "$driver" check "$work/direct.bc"
+contains "$work/stderr" PANACKELTY_VM_PATH
+head -c 12 "$work/direct.bc" > "$work/truncated.bc"
+for operation in check disasm; do
+    capture failure 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" "$operation" "$work/truncated.bc"
+    [ ! -s "$work/stdout" ] || fail 'invalid v10 artifact produced inspection output'
+    contains "$work/stderr" 'error:'
+done
+pass
+
 case_name=typed-writer-disassembly-without-execution
 capture failure 30 "$panack" disasm "$work/v9.bc"
 [ ! -s "$work/stdout" ] || fail 'v9 artifact produced a typed listing'

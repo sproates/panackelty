@@ -36,8 +36,8 @@ compile caller
 ./panack-vm run "$work/caller.bc" > "$work/actual"
 printf 'cache\n9\n4\n' > "$work/expected"
 cmp "$work/actual" "$work/expected"
-grep -q 'compile cache: code module hits ' "$work/caller.err"
-if grep -q 'compile cache: code module hits 0' "$work/caller.err"; then
+grep -q 'compile cache: typed function hits ' "$work/caller.err"
+if grep -q 'compile cache: typed function hits 0' "$work/caller.err"; then
     echo 'Value ergonomics test did not reuse code modules' >&2
     exit 1
 fi
@@ -71,9 +71,9 @@ SOURCE
 ./panack-vm run "$compiler" compile "$work/project/equivalent.panack" -o "$work/explicit.bc" > "$work/explicit.out"
 ./panack-vm run "$compiler" disasm "$work/concise.bc" > "$work/concise.disasm"
 ./panack-vm run "$compiler" disasm "$work/explicit.bc" > "$work/explicit.disasm"
-# Bytecode retains local labels. Rename only the three generated labels in
-# this fixed fixture; every instruction and all other operands must agree.
-sed -E 's/\|\$option[0-9]+$/|number/; s/\|\$record0$/|y/; s/\|\$record1$/|x/' "$work/concise.disasm" > "$work/normalised.disasm"
+# Record shorthand introduces a nested block. Only its two slot paths
+# differ from the explicit pair of local bindings.
+sed 's/"\$local\.1\.0\.0\.0"$/"$local.1.0"/; s/"\$local\.1\.0\.1\.0"$/"$local.1.1"/' "$work/concise.disasm" > "$work/normalised.disasm"
 cmp "$work/normalised.disasm" "$work/explicit.disasm"
 ./panack-vm run "$work/concise.bc" > "$work/actual"
 printf '4\n1\n3\n' > "$work/expected"

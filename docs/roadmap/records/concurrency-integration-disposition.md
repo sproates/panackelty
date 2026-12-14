@@ -83,8 +83,9 @@ reused 1,231 of 1,283 functions. It saved 3.45–3.47 s on the
 same edit and added 0.29–0.31 s cold. With
 [verification and fallback](verified-typed-reuse.md), the
 saving was 2.96–3.16 s. Adding a reachable helper lost all hits.
-Next test whether functions with stable names and type references
-can still be reused after the function order changes.
+[Matching by name and identity](typed-function-matching.md)
+retained 1,231 hits on both insertion and removal. Next measure
+whether to skip cache work after a shared dependency changes.
 Performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)

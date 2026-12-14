@@ -132,6 +132,9 @@ and test verification failure and publication races. These results
 leave performance acceptance open. No product compiler, seed, VM,
 bytecode format or website changed.
 
+The [function matching trial](typed-function-matching.md) followed up on
+the helper insertion and tested removal and reordered declarations.
+
 ## Local evidence
 
 SHA-256 digests identify the experimental artifacts, transformations,

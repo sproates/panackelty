@@ -58,6 +58,11 @@ export PANACKELTY_COMPILE_CODE_CACHE=1
 ./panack-vm run "$compiler" --local-compile-cache compile "$work/project/main.panack" -o "$work/warm.bc" > "$work/warm.out" 2> "$work/warm.err"
 cmp "$work/cold.bc" "$work/warm.bc"
 grep -q 'compile cache: hit' "$work/warm.err"
+# First demonstrate actual helper reuse on a valid caller edit.
+printf '\n// changed caller\n' >> "$work/project/main.panack"
+./panack-vm run "$compiler" --local-compile-cache compile "$work/project/main.panack" -o "$work/edited.bc" > "$work/edited.out" 2> "$work/edited.err"
+cmp "$work/cold.bc" "$work/edited.bc"
+grep -Eq '^compile cache: typed function hits [1-9][0-9]*$' "$work/edited.err"
 cat > "$work/project/main.panack" <<'SOURCE'
 import "helper.panack" as helper
 pure identity(value: Nat): Nat { value }
@@ -68,9 +73,6 @@ if ./panack-vm run "$compiler" --local-compile-cache compile "$work/project/main
     exit 1
 fi
 grep -q 'as a State payload inside stash' "$work/invalid.err"
-grep -q 'compile cache: code module hits ' "$work/invalid.err"
-if grep -q 'compile cache: code module hits 0' "$work/invalid.err"; then
-    echo 'State cache test did not reuse any code modules' >&2
-    exit 1
-fi
+grep -qx 'compile cache: typed replay discarded' "$work/invalid.err"
+test ! -e "$work/invalid.bc"
 printf '%s\n' 'State generic requirements survive cold/warm code caching and caller edits: ok'

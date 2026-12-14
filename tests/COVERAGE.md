@@ -14,7 +14,10 @@ The [launcher tests](unit/harness/typed_writer.sh) inspect the generated
 version bytes, exercise v9 rollback, reject an invalid selection and check
 that a numeric digest handle cannot close a typed context. The HTTP
 listing test checks native v10 instructions for reachable operations
-and separately exercises v9 disassembly with the bootstrap compiler.
+and compares the full listings from the launcher and direct compiler.
+The native HTTP package test constructs typed writer and connection handles
+from the verified function signatures. State tests check generic payloads
+through direct calls, relays, closures and edits to a cached helper’s caller.
 The source and saved-program fixtures cover imported guard predicates,
 the async test reader and unqualified constructor names in v10 output.
 

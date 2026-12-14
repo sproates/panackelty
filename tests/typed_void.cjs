@@ -1,3 +1,4 @@
+const legacyBaseline = require('./legacy_baseline.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),harness=path.resolve(process.argv[3]);
@@ -11,7 +12,7 @@ function compile(source,{mode}={}){
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
  const legacy=path.join(root,'ordinary.bc');
- run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy],env);
+ legacyBaseline(input, legacy, env);
  const artifact=path.join(root,'saved.bc'),wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);
  let code=13;for(let section=0;section<3;section++)code+=4+wire.readUInt32BE(code);
  const budgetName=Buffer.from('statement_budget');const header=Buffer.concat([Buffer.from([0,budgetName.length]),budgetName,Buffer.from([1,0])]);

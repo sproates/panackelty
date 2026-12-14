@@ -80,8 +80,15 @@ main(): Void {
   print(fixture.pure_probe("pure proof"))
 }
 SOURCE
-./panack-vm run "$work/compiler.bc" run proof.panack > "$work/source.out"
-./panack-vm run "$work/compiler.bc" compile proof.panack -o "$work/proof.bc" > "$work/compile.log"
+# These fixture-only callbacks have legacy contracts and no typed VM schema.
+# The default writer must refuse them without falling back or publishing bytes.
+if ./panack-vm run "$work/compiler.bc" compile proof.panack -o "$work/untyped.bc" > "$work/rejected.log" 2>&1; then
+    echo 'typed compiler accepted a native extension without a typed contract' >&2; exit 1
+fi
+grep -q 'unsupported typed native call: http_stream_probe' "$work/rejected.log"
+test ! -e "$work/untyped.bc"
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./panack-vm run "$work/compiler.bc" run proof.panack > "$work/source.out"
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./panack-vm run "$work/compiler.bc" compile proof.panack -o "$work/proof.bc" > "$work/compile.log"
 ./panack-vm run "$work/compiler.bc" check "$work/proof.bc" > "$work/panack-check.log"
 ./panack-vm check "$work/proof.bc" > "$work/native-check.log"
 ./panack-vm run "$work/proof.bc" > "$work/bytecode.out"

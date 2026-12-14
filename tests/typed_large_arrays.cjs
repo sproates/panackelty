@@ -1,3 +1,4 @@
+const legacyBaseline = require('./legacy_baseline.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -47,7 +48,7 @@ main(): Void {
   const hex = run(['run', writer, '--project', input]).trim();
   assert.match(hex, /^(?:[0-9a-f]{2})+$/);
   fs.writeFileSync(typed, Buffer.from(hex, 'hex'));
-  run(['run', 'bootstrap/compiler-v10.bc', 'compile', input, '-o', legacy]);
+  legacyBaseline(input, legacy, env);
   assert.equal(fs.readFileSync(typed).readUInt16BE(9), 10);
   assert.equal(fs.readFileSync(legacy).readUInt16BE(9), 9);
   fs.unlinkSync(input);

@@ -1,3 +1,4 @@
+const legacyBaseline = require('./legacy_baseline.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const writer=path.resolve(process.argv[2]),root=fs.mkdtempSync(path.join(os.tmpdir(),'panack-typed-booleans-'));
@@ -31,7 +32,7 @@ try{
  }`;
  fs.writeFileSync(input,source);
  const hex=run(['run',writer,'--project',input]).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);fs.writeFileSync(typed,Buffer.from(hex,'hex'));
- run(['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy]);fs.unlinkSync(input);
+ legacyBaseline(input, legacy, env);fs.unlinkSync(input);
  assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);
  const numbers=Array.from({length:80},(_,i)=>i+'\n').join('');
  const expected=numbers+'0\n'+numbers+'0\nBoolean chains passed\n';

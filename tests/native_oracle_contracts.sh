@@ -133,8 +133,6 @@ for source in tests/functional/cases/*/main.panack examples/*.panack; do
     esac
     compile "$source"
     case "$source" in
-        # Direct seed builds use v9, whose enum display includes internal module names.
-        tests/functional/cases/records_and_enums/main.panack) expected=tests/fixtures/bytecode/records_and_enums-v9.stdout ;;
         examples/*) name=${source##*/}; expected="tests/functional/expected/examples/${name%.panack}.stdout" ;;
         *) expected="${source%/*}/expected.stdout" ;;
     esac

@@ -574,6 +574,10 @@
       [
         "checked",
         "[DeclarationIdentity]"
+      ],
+      [
+        "state",
+        "[StateFunctionFacts]"
       ]
     ],
     "TypedPart": [
@@ -626,6 +630,20 @@
       [
         "parts",
         "[TypedPart]"
+      ]
+    ],
+    "StateFunctionFacts": [
+      [
+        "identity",
+        "DeclarationIdentity"
+      ],
+      [
+        "state_payloads",
+        "[SignatureType]"
+      ],
+      [
+        "state_calls",
+        "[StateCallFact]"
       ]
     ]
   },
@@ -1073,7 +1091,8 @@
       "EffectCallFact",
       "EffectCheckFact",
       "FunctionEffectFacts",
-      "StateCallFact"
+      "StateCallFact",
+      "StateFunctionFacts"
     ],
     "bytecode/codec": [
       "EncodedFunction"

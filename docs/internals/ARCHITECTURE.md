@@ -31,7 +31,7 @@ source task API or a completed crawler.
 
 The development panack command checks, compiles and runs standalone sources
 and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
-for the v9 writer. The bootstrap compiler runs as v10. Low-level tools can still write v9.
+for the v9 writer. The direct compiler also defaults to v10.
 The native VM runs saved artifacts of either version. The launcher uses native
 verification and disassembly for v10 and the compiler decoder for v9.
 Instruction coverage matches the v10 executable to its exact inventory and

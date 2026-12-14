@@ -27,8 +27,8 @@ printf '\n// Recheck the caller against cached wrapper completion evidence.\n' >
 compile caller
 ./panack-vm run "$work/caller.bc" > "$work/executed"
 cmp tests/functional/cases/control_flow_exit/expected.stdout "$work/executed"
-grep -q 'compile cache: code module hits ' "$work/caller.err"
-if grep -q 'compile cache: code module hits 0' "$work/caller.err"; then
+grep -q 'compile cache: typed function hits ' "$work/caller.err"
+if grep -q 'compile cache: typed function hits 0' "$work/caller.err"; then
     echo 'Completion test did not reuse code modules' >&2
     exit 1
 fi

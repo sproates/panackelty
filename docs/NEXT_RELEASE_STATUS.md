@@ -2,10 +2,13 @@
 
 ## Bytecode retirement
 
-The [bootstrap seed](../bootstrap/README.md), package builds and
+The direct compiler now defaults to v10. The [bootstrap seed](../bootstrap/README.md), package builds and
 [instruction coverage](reference/SOURCE_COVERAGE.md) use v10. The VM
-still runs v9. The legacy writer, remaining test dependencies and VM
-reader are next for retirement. No release allocation has changed.
+still runs v9. The compatibility cache, rollback tests, differential tests and the
+native extension fixture without typed contracts explicitly select v9. The
+[differential tests](../tests/legacy_baseline.cjs) check the control artifact’s
+version so both sides cannot silently use v10. The remaining test dependencies,
+legacy writer and VM reader are next for retirement. No release allocation has changed.
 
 ## Current concurrency decision record
 

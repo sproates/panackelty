@@ -199,9 +199,9 @@ main(): Void {
             "tests/fixtures/compiler_contracts/driver/logical/main.panack"] {
           results = results.append(integration_output("driver compile ${source}",
             ["run", driver, "compile", source, "-o", artifact], "wrote ${artifact}\n"))
-          // Compare the direct seed with the launcher using the same v9 writer.
+          // Compare the direct seed with the launcher using the default v10 writer.
           reference_command = TestCommand(contract_path("./bin/panack"), ["compile", source, "-o", reference],
-            byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"], std_time.seconds(90), 1048576)
+            byte_buffer.empty(), std_path.current(), [], std_time.seconds(90), 1048576)
           results = results.append(std_testing_commands.run_command("native reference compile ${source}",
             reference_command, ProcessOutput(0, 0, "wrote ${reference}\n".encode_utf8(), byte_buffer.empty())))
           results = results.append(integration_bytes("driver artifact ${source}", artifact_path, reference_path))
@@ -214,7 +214,7 @@ main(): Void {
               text = output.stdout.decode_utf8()
               results = results.append(std_testing.expect("driver disassembly shape ${source}",
                 output.exit_code == 0 && output.signal == 0 && output.stderr == byte_buffer.empty() &&
-                integration_contains(text, "FUNCTION|main|impure|") && integration_contains(text, "CALL|print|1"), "invalid disassembly"))
+                integration_contains(text, "FUNCTION|\"main\"|impure|") && integration_contains(text, "TYPED_HOST_CALL|\"print\"|arity=1"), "invalid disassembly"))
               if source == basic { results = results.append(integration_output("driver artifact disassembly ${source}", ["run", driver, "disasm", artifact], text)) }
             }
           }

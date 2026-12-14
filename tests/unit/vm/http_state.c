@@ -4,6 +4,7 @@
 #include "builtins.h"
 #include "decode.h"
 #include "verify.h"
+#include "schema.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "http_state.h"
@@ -193,19 +194,33 @@ void http_state_contracts(void)
 
 }
 
-static Function *named_test_function(Program *program, const char *suffix)
+static Value *fixture_handle(Program *program, Function *function)
 {
-    Function *found = NULL;
-    for (size_t i = 0; i < program->count; i++) {
-        const char *name = program->functions[i].name;
-        size_t length = strlen(name), tail = strlen(suffix);
-        if (length >= tail && !strcmp(name + length - tail, suffix)) {
-            assert(!found);
-            found = &program->functions[i];
-        }
+    VMSchemaCall *call = NULL;
+    Value *value = NULL;
+    assert(vm_schema_call_create(program->schema_owner, (uint32_t)(function - program->functions),
+                                 NULL, 0, &call) == SCHEMA_OK);
+    assert(vm_schema_host_create(vm_schema_call_parameter(call, 0), &value) == SCHEMA_OK);
+    vm_schema_call_release(call);
+    return value;
+}
+
+static Value *fixture_handler(Program *program, Function *handler)
+{
+    Function *entry = program_function(program, "main");
+    assert(entry);
+    for (size_t i = 0; i < entry->ins_count; i++) {
+        Instruction *ins = &entry->ins[i];
+        if (ins->op != OP_TYPED_FUNCTION || strcmp(ins->name, handler->name)) continue;
+        VMSchemaHandle *type = NULL;
+        Value *callable = NULL;
+        assert(vm_schema_resolve(program->schema_owner, ins->target, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+        assert(vm_schema_callable_create(type, (uint32_t)(handler - program->functions),
+                                         handler->name, &callable) == SCHEMA_OK);
+        vm_schema_handle_release(type);
+        return callable;
     }
-    assert(found);
-    return found;
+    return NULL;
 }
 
 /* Execute the real package writer methods with a native request-owned writer.
@@ -222,16 +237,19 @@ void http_writer_artifact(const char *path)
     const char *error = NULL;
     assert(decode(bytes, (size_t)size, &program, &error) && verify(&program, &error));
     free(bytes);
-    Function *function = named_test_function(&program, "_writer_case");
+    assert(program.verified_typed && program.typed_version == 10);
+    Function *function = program_function(&program, "writer_case");
     assert(function && function->param_count == 2);
     for (size_t scenario = 0; scenario < 9; scenario++) {
-        Value *writer = value_new(V_HTTP_WRITER);
+        Value *writer = fixture_handle(&program, function);
         writer->as.http_writer = http_writer_create();
+        assert(writer->as.http_writer && http_value_bind(writer));
         Value *index = value_size(scenario);
         Value *args[] = {writer, index};
         VM vm = {.program = &program};
         VMExecution *execution = vm_execution_create(&vm, function, args, NULL, NULL, &error);
         assert(execution);
+        writer->as.http_writer->execution = execution;
         VMExecutionStatus status = vm_execution_advance(execution, SIZE_MAX);
         bool trapped = scenario == 1 || scenario == 2 || scenario == 3 || scenario == 5 || scenario == 8;
         if (status != (trapped ? VM_TRAPPED : VM_COMPLETED)) {
@@ -271,28 +289,31 @@ void http_writer_artifact(const char *path)
         release(index);
         release(writer);
     }
-    Function *worker = named_test_function(&program, "_connection_case");
-    Function *handler = named_test_function(&program, "_context_handler");
+    Function *worker = program_function(&program, "connection_case");
+    Function *handler = program_function(&program, "context_handler");
+    assert(worker && handler);
     Value *address = text("127.0.0.1"), *port = value_size(8000), *context = value_size(42);
     VMHttpState *server = http_state_create(address, port, context);
     assert(server);
     server->contextual = true;
-    Value *method = text("GET"), *route = text("/"), *callable = text(handler->name);
+    Value *method = text("GET"), *route = text("/"), *callable = fixture_handler(&program, handler);
+    assert(callable);
     assert(http_state_register(server, method, route, callable));
-    Value *token = value_new(V_HTTP_CONNECTION);
+    Value *token = fixture_handle(&program, worker);
     assert(token);
     token->as.http_connection = calloc(1, sizeof(VMHttpConnection));
     assert(token->as.http_connection);
     VMHttpConnection *connection = token->as.http_connection;
     connection->server = server;
-    connection->writer = value_new(V_HTTP_WRITER);
+    connection->writer = fixture_handle(&program, function);
     assert(connection->writer);
     connection->writer->as.http_writer = http_writer_create();
-    assert(connection->writer->as.http_writer);
+    assert(connection->writer->as.http_writer && http_value_bind(connection->writer) && http_value_bind(token));
     VM vm = {.program = &program};
     VMExecution *execution = vm_execution_create_async(&vm, worker, &token, NULL, NULL, &error);
     assert(execution);
     connection->execution = execution;
+    connection->writer->as.http_writer->execution = execution;
     VMExecutionStatus status = vm_execution_advance(execution, SIZE_MAX);
     if (status != VM_COMPLETED) fprintf(stderr, "connection fixture: %s\n", vm.error ? vm.error : "incomplete");
     assert(status == VM_COMPLETED && server->admitted == 1);

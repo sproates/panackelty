@@ -8,7 +8,7 @@ cp tests/run_probe.sh tests/run_probes.sh tests/probe_dependencies.awk tests/pro
 cp -R src/stdlib "$checkout/src/"
 cp bootstrap/compiler-v10.bc "$checkout/bootstrap/"
 vm=$root/panack-vm
-names='contracts checker module_bindings loader_confinement package_source_limits instruction_sources source_maps source_inventory coverage'
+names='checker module_bindings loader_confinement package_source_limits instruction_sources source_maps source_inventory coverage'
 for name in $names; do
     cat > "$checkout/tests/runner/compiler_suites/$name.panack" <<SOURCE
 import stdlib/testing as testing

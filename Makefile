@@ -112,7 +112,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 	@$(PROFILE) seed-refresh/failure-contracts sh tests/seed_refresh.sh
 	@$(MAKE) --no-print-directory native-oracle-artifacts
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROBES) $(COMPILER_INTEGRATION_GROUPS) \
-		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
+		tests/runner/compiler_contracts_unit.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
 		tests/runner/intrinsic_contracts_unit.panack \
 		tests/runner/native_contracts_unit.panack \
@@ -204,7 +204,7 @@ unit-runtime-probes:
 unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-shared-probe
 	@$(MAKE) --no-print-directory native-oracle-artifacts
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROBES) $(COMPILER_INTEGRATION_GROUPS) \
-		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
+		tests/runner/compiler_contracts_unit.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
 		tests/runner/intrinsic_contracts_unit.panack \
 		tests/runner/native_contracts_unit.panack \

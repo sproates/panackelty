@@ -213,6 +213,8 @@ pass
 case_name=probe-cache-separates-output-formats
 (
     export PANACK_PROBE_CACHE="$checkout/format-cache"
+    probe
+    PANACKELTY_EXPERIMENTAL_TYPED=1 probe
     PANACKELTY_EXPERIMENTAL_TYPED=0 probe
     PANACKELTY_EXPERIMENTAL_TYPED=1 probe
     PANACKELTY_EXPERIMENTAL_TYPED=1 probe

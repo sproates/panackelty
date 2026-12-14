@@ -870,6 +870,38 @@ pub pure check_state_payload_facts(graph: ModuleBindingGraph, modules: [LoadedMo
 
 pub pure check_state_payload_facts_indexed(graph: ModuleBindingGraph, modules: [LoadedModule],
   signatures: BodySignatures, functions: [FunctionEffectFacts]): [Diagnostic] {
+  mut facts: [StateFunctionFacts] = []
+  for function in functions {
+    if function.state_calls.len() > 0 || function.state_payloads.len() > 0 {
+      facts = facts.append(StateFunctionFacts(function.identity, function.state_payloads, function.state_calls))
+    }
+  }
+  check_state_requirements(graph, modules, signatures, facts)
+}
+
+// A typed module may be reused after an edit to its caller. Retain the
+// generic call edges and payload types needed to check new instantiations.
+pub record StateFunctionFacts {
+  identity: DeclarationIdentity,
+  state_payloads: [SignatureType],
+  state_calls: [StateCallFact]
+}
+
+pub pure collect_state_requirements(functions: [BoundFunctionBody]): [StateFunctionFacts] {
+  mut facts: [StateFunctionFacts] = []
+  for function in body_functions_with_anonymous(functions) {
+    identity = function.signature.binding.identity
+    payloads = state_payload_facts(function.body)
+    calls = state_call_facts(function.body, identity)
+    if payloads.len() > 0 || calls.len() > 0 {
+      facts = facts.append(StateFunctionFacts(identity, payloads, calls))
+    }
+  }
+  facts
+}
+
+pub pure check_state_requirements(graph: ModuleBindingGraph, modules: [LoadedModule],
+  signatures: BodySignatures, functions: [StateFunctionFacts]): [Diagnostic] {
   mut required: Map[DeclarationIdentity,[Nat]] = map()
   for function in functions {
     mut parameters: [Nat] = []

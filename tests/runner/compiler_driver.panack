@@ -29,7 +29,7 @@ artifact_exists(value: Str): Bool {
 }
 
 pure command(arguments: [Str], timeout: Nat): TestCommand {
-  TestCommand(path("./bin/panack"), arguments, byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"],
+  TestCommand(path("./bin/panack"), arguments, byte_buffer.empty(), std_path.current(), [],
     std_time.seconds(timeout), 1048576)
 }
 
@@ -62,7 +62,7 @@ namespace_source_load_rejection(
     arguments,
     byte_buffer.empty(),
     std_path.current(),
-    ["PANACKELTY_EXPERIMENTAL_TYPED=0"],
+    [],
     std_time.seconds(30),
     1048576
   ) {
@@ -281,7 +281,6 @@ main(): Void {
           bootstrap_root_text = bootstrap_root.to_text().value_or("invalid-bootstrap-root")
           bootstrap_stdlib_text = std_environment.get("PANACKELTY_STDLIB_PATH").value_or("")
           bootstrap_environment = [
-            "PANACKELTY_EXPERIMENTAL_TYPED=0",
             "PANACKELTY_BOOTSTRAP_ROOT=${bootstrap_root_text}",
             "PANACKELTY_STDLIB_PATH=${bootstrap_stdlib_text}"
           ]
@@ -521,7 +520,7 @@ main(): Void {
         }
       }
       match std_process.run(path("./bin/panack"), ["run", compiler, "disasm", source],
-          byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"], std_time.seconds(30), 1048576) {
+          byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576) {
         Error(error) => { results = results.append(std_testing.expect("self-hosted disassembly",
           false, "source command failed")) },
         Ok(source_disasm) => {

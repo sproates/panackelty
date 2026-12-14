@@ -650,7 +650,8 @@ ci-runtime-phases: unit-runtime functional
 
 # One bounded Linux gate for next PRs; the full compiler/runtime suites and
 # cross-platform matrix run in nightly validation.
-ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture
+ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DIR)/experiments/process-launch
+	@sh tests/experiments/process_launch/check.sh "$(abspath $(BUILD_DIR)/experiments/process-launch)"
 	@sh tests/ci_next_smoke.sh "$(abspath $(STAGE2_COMPILER))"
 
 ifeq ($(CI_SKIP_PACKAGE),true)

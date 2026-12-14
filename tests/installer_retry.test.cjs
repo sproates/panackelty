@@ -14,6 +14,8 @@ test('installer retries transient HTTP errors, bounds attempts and rejects perma
   let server;
   const sessions = new Set();
   try {
+    // Do not inherit a developer's curl configuration into the local peer test.
+    fs.writeFileSync(path.join(work, '.curlrc'), '');
     const generated = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes',
       '-days', '1', '-subj', '/CN=localhost', '-keyout', key, '-out', cert]);
     assert.equal(generated.status, 0, 'could not generate local TLS fixture');
@@ -46,7 +48,7 @@ test('installer retries transient HTTP errors, bounds attempts and rejects perma
       const result = await new Promise((resolve, reject) => {
         const child = spawn('sh', ['-c', 'set -eu\nstage=$1\nurl=$2\n' + fetch[0] + '\nfetch asset',
           'installer-retry', work, `https://localhost:${server.address().port}`], {
-          env: {...process.env, CURL_CA_BUNDLE: cert, NO_PROXY: '*', no_proxy: '*'},
+          env: {...process.env, CURL_HOME: work, CURL_CA_BUNDLE: cert, NO_PROXY: '*', no_proxy: '*'},
           timeout: 15000
         });
         let stderr = '';

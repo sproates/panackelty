@@ -82,6 +82,15 @@ development format. Candidate archive checks substitute their explicit version
 and v10 banner; published-release checks retain the original transcript exactly.
 This does not restore production v9 support or change release allocation.
 
+The first complete diagnostic nightly, [49364247409](https://github.com/sproates/panackelty/actions/runs/49364247409),
+then caught a Linux-only test-build defect: `typed_execution.c` used POSIX APIs
+without including `platform.h` before system headers. Strict C11 compilation
+therefore rejected declarations such as `mkdtemp`, `strdup` and `setenv`.
+The test now follows the other host translation units' include convention.
+The bounded Linux integration gate also builds this test binary and runs the
+launch diagnostic contracts, catching these failures before the nightly matrix.
+This adds focused compile/test coverage, not a repeat of the full runtime suite.
+
 The child now retains both errno and the failed setup stage in its existing
 error pipe. An opt-in parent-side trace records those fields and PIDs without
 paths, arguments or environment contents. It does not alter `HostError`, captured

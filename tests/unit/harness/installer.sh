@@ -6,16 +6,26 @@ cat > "$work/bin/curl" <<'STUB'
 #!/bin/sh
 set -eu
 output=
+retry= delay= budget= status_format=
 while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --retry) retry=$2; shift ;;
+        --retry-delay) delay=$2; shift ;;
+        --retry-max-time) budget=$2; shift ;;
+        --write-out) status_format=$2; shift ;;
+        --retry-all-errors|--insecure|--fail|--fail-with-body) exit 98 ;;
+    esac
     if [ "$1" = --output ]; then output=$2; shift; fi
     url=$1
     shift
 done
+[ "$retry:$delay:$budget:$status_format" = '3:1:60:%{http_code}' ] || exit 99
 case "${INSTALL_FAILURE:-}" in
     network) exit 22 ;;
     interrupt) kill -TERM "$PPID"; exit 1 ;;
 esac
 cp "$INSTALL_ASSETS/${url##*/}" "$output"
+printf '%s' "${INSTALL_HTTP_STATUS:-200}"
 STUB
 chmod +x "$work/bin/curl"
 INSTALL_ASSETS=$work/assets
@@ -119,6 +129,10 @@ INSTALL_FAILURE=network; export INSTALL_FAILURE
 # Check transport failure status without depending on curl's platform-specific wording.
 if run_install --version 0.1.0-alpha.16; then fail network; fi
 unset INSTALL_FAILURE
+INSTALL_HTTP_STATUS=500; export INSTALL_HTTP_STATUS
+reject 'Download failed: HTTP 500' --version 0.1.0-alpha.16
+test "$(readlink "$prefix/current")" = "$first" || fail 'activated failed HTTP response'
+unset INSTALL_HTTP_STATUS
 printf 'corrupt' >> "$work/assets/$asset"
 reject 'checksum mismatch' --version 0.1.0-alpha.16
 test "$(readlink "$prefix/current")" = "$first" || fail 'activated failed download'

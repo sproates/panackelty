@@ -69,7 +69,7 @@ equal_files "$work/files" "$work/expected"
 # but a malformed documented version must not be silently normalised away.
 case_name=quick-start-rejects-malformed-documented-version
 cp "$work/extracted/panackelty/docs/guides/INSTALLATION.md" "$work/readme-original"
-sed 's/^panack [0-9][^ ]* (bytecode 10)$/panack invalid (bytecode 10)/' "$work/readme-original" > "$work/extracted/panackelty/docs/guides/INSTALLATION.md"
+sed 's/^panack [0-9][^ ]* (bytecode [0-9][0-9]*)$/panack invalid (bytecode 10)/' "$work/readme-original" > "$work/extracted/panackelty/docs/guides/INSTALLATION.md"
 bad_archive=$work/malformed-transcript.tar.gz
 tar -czf "$bad_archive" -C "$work/extracted" panackelty
 if command -v sha256sum >/dev/null 2>&1; then

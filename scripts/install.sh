@@ -93,7 +93,16 @@ fi
 stage=$(mktemp -d "$prefix/.stage.XXXXXX")
 archive=panackelty-$version-$platform.tar.gz
 url=https://github.com/sproates/panackelty/releases/download/v$version
-fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error --connect-timeout 30 --max-time 300 --output "$stage/$1" "$url/$1"; }
+# Let curl classify transient HTTP responses before checking the final status.
+# --fail can report receive error 56 on macOS; older Linux curl does not retry
+# --fail-with-body consistently. Error bodies remain in unactivated staging.
+fetch() {
+    download_status=$(curl --proto '=https' --proto-redir '=https' --tlsv1.2 --location --silent --show-error --connect-timeout 30 --max-time 300 --retry 3 --retry-delay 1 --retry-max-time 60 --write-out '%{http_code}' --output "$stage/$1" "$url/$1") || return $?
+    case "$download_status" in
+        200) ;;
+        *) printf 'Download failed: HTTP %s\n' "$download_status" >&2; return 22 ;;
+    esac
+}
 fetch "$archive"
 fetch "$archive.sha256"
 # Accept only one checksum for exactly this basename, never arbitrary checksum paths.

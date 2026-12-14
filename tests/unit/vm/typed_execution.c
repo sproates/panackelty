@@ -1,3 +1,4 @@
+#include "platform.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif

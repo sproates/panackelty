@@ -1,5 +1,11 @@
 # Roadmap
 
+The [nightly reliability investigation](docs/roadmap/records/nightly-launch-resilience.md)
+records recurring macOS launch failures and a separate transient download failure.
+[PR #824](https://github.com/sproates/panackelty/pull/824) adds download retries,
+a reproduced curl error-classification fix and failure diagnostics. The launch
+cause remains open pending evidence of the failed syscall.
+
 The owner [accepted native-owned cooperative concurrency](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
 on 14 December 2026. All five areas are complete on the original weights.
 The HTML and crawler packages remain open under GI#789.

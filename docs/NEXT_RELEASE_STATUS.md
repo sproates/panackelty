@@ -1,5 +1,14 @@
 # Next release status
 
+## Nightly reliability
+
+The [nightly investigation](roadmap/records/nightly-launch-resilience.md) separates
+four intermittent macOS launch failures from one transient installer HTTP 500.
+[PR #824](https://github.com/sproates/panackelty/pull/824) adds bounded download
+retries, a reproduced macOS curl error-classification fix and failure-stage diagnostics.
+The precise macOS launch cause remains unconfirmed after 30,000 successful
+hosted probe launches; a passing rerun does not close that investigation.
+
 ## Bytecode retirement
 
 The production toolchain uses v10 exclusively. The compiler emits v10 and the

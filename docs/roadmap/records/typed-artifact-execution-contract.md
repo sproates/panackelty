@@ -16,8 +16,9 @@ consolidates retained performance evidence, unresolved costs and remaining gates
 The development launcher and direct compiler emit only v10 for standalone
 sources and resolved applications. The launcher rejects a request for v9
 output before touching the destination. The VM still runs saved v9 and v10
-programs. Launcher disassembly requires v10. The direct compiler retains the
-v9 reader for older files.
+programs. Both the launcher and direct compiler require v10 for disassembly.
+The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
+calls need that setting to check or disassemble saved programs.
 Library-only checks keep their existing semantic checks.
 
 Whole-artifact lookup checks the v10 header and digest. The typed writer uses its

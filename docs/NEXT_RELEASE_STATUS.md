@@ -10,9 +10,10 @@ expectations. The [native extension proof](../tests/native_contract_extension.sh
 also uses v10. The compiler and VM independently reject operations without the
 required contracts. The compiler no longer writes v9 artifacts or maps.
 Incremental builds use a v10 module snapshot. The watchdog covers typed
-compilation and the explanation checker. The remaining work is to retire
-the v9 reader and replace the low-level codec and disassembly fixtures
-that still exercise the old format. No release allocation has changed.
+compilation and the explanation checker. The VM is now the only reader in the toolchain.
+Both disassembly entry points require v10. The v9 reference decoder lives
+in the test suite. The remaining work is to migrate the low-level fixtures
+and retire the native v9 reader and historical codec. No release allocation has changed.
 
 ## Current concurrency decision record
 

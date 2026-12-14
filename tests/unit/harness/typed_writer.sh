@@ -268,6 +268,17 @@ printf 'ok\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 capture failure 30 env -u PANACKELTY_VM_PATH "$vm" run "$driver" check "$work/direct.bc"
 contains "$work/stderr" PANACKELTY_VM_PATH
+capture 0 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" check "$work/v9.bc"
+equal_files "$work/expected" "$work/stdout"
+capture failure 30 env -u PANACKELTY_VM_PATH "$vm" run "$driver" check "$work/v9.bc"
+contains "$work/stderr" PANACKELTY_VM_PATH
+capture 1 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" disasm "$work/v9.bc"
+[ ! -s "$work/stdout" ] || fail 'direct compiler produced a legacy listing'
+contains "$work/stderr" 'requires typed v10 bytecode'
+capture 0 30 "$vm" disasm "$work/direct.bc"
+cp "$work/stdout" "$work/native-listing"
+capture 0 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" disasm "$work/direct.bc"
+equal_files "$work/native-listing" "$work/stdout"
 head -c 12 "$work/direct.bc" > "$work/truncated.bc"
 for operation in check disasm; do
     capture failure 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" "$operation" "$work/truncated.bc"

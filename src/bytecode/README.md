@@ -5,9 +5,9 @@ actual lowering PC ranges, keeps nearest child origins and marks generated
 function epilogues. Origins are materialised only on request and leave v10 bytes
 unchanged. Opt-in source-map compilation and locate use these origins with a
 distinct local-replay-v10 sidecar profile and native instruction descriptions.
-The default writer and existing v9 map format remain unchanged.
+The compiler writes v10 programs and maps.
 
-Panackelty bytecode is the contract between the compiler and VM. Version 8 begins
+Panackelty bytecode is the contract between the compiler and VM. Each program begins
 with the `PANACKBC` magic header and a two-byte version, followed by a compact,
 typed binary payload containing the function table, purity metadata, and
 instruction streams. `main` is the implicit entry point.
@@ -51,24 +51,17 @@ bytecode version produces byte-identical artifacts. Loading and reserializing a
 canonical artifact also preserves every byte. Unit tests enforce repeated-build,
 function-order, and load/reserialize identity.
 
-The loader currently accepts version 9 only; backwards compatibility remains
-deliberately postponed. Any semantic or encoding change requires a bytecode
-version increment.
+The native loader checks and runs v9 and v10. Disassembly requires v10.
 
-## Self-hosted implementation
+## Compiler and test readers
 
-[`codec.panack`](codec.panack) contains the Panackelty-hosted version-9
-serializer. It consumes the typed IR from `src/compiler/emitter.panack`, sorts
-functions canonically, and emits bytes checked against frozen independent
-bootstrap artifacts.
-[`decoder.panack`](decoder.panack) performs bounded binary reads, strict UTF-8
-and numeric validation, structural and semantic verification, disassembly, and
-canonical reserialization. It consumes the same portable malformed vectors as
-the native loader. Fixed contract tests compare complete artifacts byte for
-byte.
+[The compiler](decoder.panack) invokes the native VM for verification and
+disassembly. Cache replay uses the short verification response. Source maps
+use the full listing to match instructions to source positions.
 
-This directory contains only the portable format contract and Panackelty-hosted
-implementation.
+[The v9 reference decoder](../../tests/runner/legacy_bytecode_decoder.panack)
+and [serializer](codec.panack) let tests check historical malformed vectors,
+compare full listings and reserialise canonical programs byte for byte.
 
 Version 8 preserves the version-7 instruction layout while changing integer
 division semantics. Rational values are constructed at runtime; Unit uses the

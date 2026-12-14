@@ -1,11 +1,9 @@
-import stdlib/process/legacy as process
-import stdlib/time as time
+import project/src/bytecode/decoder::{inspect_artifact}
 import project/src/compiler/compilation_cache::{unchanged_inputs}
 import project/src/compiler/module_cache::{typed_keys, cached_typed, store_typed, TypedCode}
 import project/src/bytecode/typed_body_codec::{compile_typed_incremental}
 import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules_with_sources}
 import project/src/compiler/typed_source_maps::{inspect_typed_source_map}
-import project/src/compiler/artifact_format::{has_typed_header}
 import project/src/bytecode/typed_codec::{compile_checked_typed_modules}
 import project/src/compiler/loader::{loaded_package_binding_graph}
 import project/src/compiler/module_cache::{module_cache}
@@ -40,7 +38,6 @@ import project/src/compiler/diagnostics::{diagnostic_with_source}
 import project/src/compiler/source_maps::{serialize_source_map_view, source_map_location_view, source_map_reverse_view, SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_write, source_snapshots_unchanged, source_map_function_selector}
 import project/src/compiler/module_bindings::{source_module_identity, source_package_module_identity}
 import project/src/compiler/project_frontend::{prepare_project_program, prepare_project_program_with_dependencies}
-import project/src/bytecode/decoder::{validate_bytecode, disassemble_bytecode}
 
 // The command boundary owns host I/O and user-visible status. Pure compiler passes
 // receive prepared projects; failed checks must not publish bytecode.
@@ -202,9 +199,8 @@ run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str
 verified_replay(cache: CompilationCache, artifact: Bytes): Bool {
   executable <- std_path.from_text(cache.vm) or problem { return false }
   if !executable.is_absolute() { return false }
-  output <- process.run_isolated(executable, ["disasm", "-"], artifact, std_path.current(),
-    ["LC_ALL=C"], time.seconds(30), 16777216) or problem { return false }
-  output.exit_code == 0 && output.signal == 0 && output.stdout.length() > 0
+  output <- inspect_artifact(executable, "check", artifact) or problem { return false }
+  output.exit_code == 0 && output.signal == 0 && output.stdout == "ok\n".encode_utf8()
 }
 
 // Typed emission consumes complete checked modules. It must never reuse v9
@@ -629,8 +625,7 @@ inspect_driver_artifact(command: Str, data: Bytes): Nat {
     return report_driver_error("artifact inspection requires PANACKELTY_VM_PATH")
   }
   if !executable.is_absolute() { return report_driver_error("artifact inspection requires an absolute PANACKELTY_VM_PATH") }
-  output <- process.run_isolated(executable, [command, "-"], data, std_path.current(),
-    ["LC_ALL=C"], time.seconds(30), 16777216) or problem {
+  output <- inspect_artifact(executable, command, data) or problem {
     return report_driver_error("artifact inspection failed: " + problem.code)
   }
   if output.exit_code != 0 || output.signal != 0 {
@@ -645,29 +640,9 @@ inspect_driver_artifact(command: Str, data: Bytes): Nat {
 
 run_artifact_command(command: Str, path: Str, program_arguments: [Str]): Nat {
   data: Bytes = filesystem_support.read_file_bytes(path)
-  if has_typed_header(data) {
-    if command == "check" || command == "disasm" { return inspect_driver_artifact(command, data) }
-    std_host.run(data, program_arguments)
-    return 0
-  }
-  validation: Str = validate_bytecode(data)
-
-  if validation != "ok" {
-    report_driver_error(validation)
-  } else {
-    if command == "check" {
-      print("ok")
-      0
-    } else {
-      if command == "disasm" {
-        print(without_final_newline(disassemble_bytecode(data)))
-        0
-      } else {
-        std_host.run(data, program_arguments)
-        0
-      }
-    }
-  }
+  if command == "check" || command == "disasm" { return inspect_driver_artifact(command, data) }
+  std_host.run(data, program_arguments)
+  0
 }
 
 pure source_map_argument_present(arguments: [Str]): Bool {

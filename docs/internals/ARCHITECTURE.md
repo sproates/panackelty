@@ -32,8 +32,9 @@ source task API or a completed crawler.
 The development launcher and direct compiler emit only v10 for standalone
 sources and resolved applications. The launcher rejects a request for v9
 output before touching the destination. The VM still runs saved v9 and v10
-programs. Launcher disassembly requires v10. The direct compiler retains the
-v9 reader for older files.
+programs. Both the launcher and direct compiler require v10 for disassembly.
+The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
+calls need that setting to check or disassemble saved programs.
 Instruction coverage matches the v10 executable to its exact inventory and
 uses the verified listing to identify transfers between instruction positions.
 Library-only checks keep their existing semantic checks.
@@ -364,8 +365,7 @@ idle calls. See the [ownership and limits](../roadmap/records/scoped-call-reuse.
 Binder-scoped type expressions preserve inferred and explicit generic arguments;
 structural local identities determine emitted names. `typed_constants.panack`
 checks literal encoding bounds. Generic and non-generic source share the same
-restricted lowering path. Ordinary v9 emission and the Panackelty decoder remain
-unchanged; full typed execution and worker admission are pending.
+restricted lowering path.
 Typed conversion sites carry source and target expressions resolved in that same
 frame environment. The verifier rejects statically incompatible relations; runtime
 checks actual identity and remaining parameter-dependent compatibility. Same-record
@@ -449,11 +449,11 @@ payload conversions remain outside this profile. Supported callable and State
 paths are described below. The original enum-only entry retains its standalone behaviour.
 See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
 
-The matching loader in `src/bytecode/decoder.panack` bounds every read before
-access, validates UTF-8 and canonical numeric forms without relying on host
-exceptions, rejects trailing data, then verifies entry points, signatures,
-control-flow targets, calls, arities, and purity edges. It also provides
-disassembly and byte-identical load/reserialize operations.
+The compiler uses `src/bytecode/decoder.panack` to invoke the native reader with
+bounded time and output. Incremental compilation checks rebuilt programs with
+reused functions using `check -`. Only listings and source maps need disassembly.
+The historical v9 loader lives in `tests/runner/legacy_bytecode_decoder.panack`
+for independent validation and byte-identical round trips.
 
 `src/compiler/loader.panack` forms the effectful project boundary: it resolves
 file-relative and logical imports, canonicalizes source paths, detects cycles

@@ -15,7 +15,7 @@ import stdlib/package_filesystem as std_package_filesystem
 import project/src/compiler/filesystem_support as filesystem_support
 import stdlib/filesystem::{FileKind.SymbolicLink}
 import stdlib/package_filesystem::{FilesystemRootRead}
-import project/src/bytecode/decoder::{valid_utf8}
+import project/src/project_model/utf8::{valid_utf8}
 pub import project/src/compiler/module_bodies::{
   Diagnostic, LoadedModule, ModuleBindingGraph, ModuleSignature, BoundFunctionBody
 }

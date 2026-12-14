@@ -65,7 +65,7 @@ static bool typed_nested_fixture_init(TypedNestedFixture *f, bool arguments)
 }
 
 /* Independent small wire children, shared by native admission and fault tests. */
-typedef struct { uint8_t data[2048]; size_t length; } NestedBytes;
+typedef struct { uint8_t data[8192]; size_t length; } NestedBytes;
 static void nested_uint(NestedBytes *b, uint32_t value, unsigned width)
 {
     assert(b->length + width <= sizeof(b->data));
@@ -98,15 +98,15 @@ static void nested_seven(NestedBytes *b)
 {
     nested_uint(b, OP_CONST, 1); nested_uint(b, 0, 1); nested_uint(b, 1, 2); nested_uint(b, 7, 1);
 }
-/* 0: v9 argv; 1: typed record; 2: typed callable; 3: unclosed SHA;
+/* 0: typed argv; 1: typed record; 2: typed callable; 3: unclosed SHA;
  * 4: async child service; 5: runtime trap; 6: unclosed gzip. */
-static NestedBytes typed_nested_child(unsigned mode)
+static NestedBytes typed_nested_composite(unsigned mode)
 {
     NestedBytes b = {{0}, 0}, schema = {{0}, 0}, functions = {{0}, 0}, variants = {{0}, 0};
     memcpy(b.data, "PANACKBC\0", 9); b.length = 9;
-    bool typed = mode == 1 || mode == 2;
-    nested_uint(&b, typed ? 10 : 9, 2); nested_uint(&b, mode == 2 ? 2 : 1, 2);
-    if (typed) {
+    assert(mode == 1 || mode == 2);
+        nested_uint(&b, 10, 2); nested_uint(&b, mode == 2 ? 2 : 1, 2);
+    {
         nested_uint(&schema, mode == 1 ? 1 : 0, 4); nested_uint(&schema, 2, 4);
         nested_uint(&schema, mode == 2 ? 1 : 0, 4); nested_uint(&schema, mode == 1 ? 1 : 0, 4); nested_uint(&schema, 2, 4);
         if (mode == 1) {
@@ -132,26 +132,54 @@ static NestedBytes typed_nested_child(unsigned mode)
     if (mode == 2) {
         nested_function(&b, "child", 1, 2); nested_seven(&b); nested_uint(&b, OP_RETURN, 1);
     }
-    nested_function(&b, "main", typed ? 1 : mode == 4 ? 2 : 0, mode == 1 || mode == 6 || mode == 7 ? 3 : mode == 4 ? 5 : 2);
+    nested_function(&b, "main", 1, mode == 1 ? 3 : 2);
     if (mode == 1) {
         nested_seven(&b); nested_uint(&b, OP_TYPED_RECORD, 1); nested_uint(&b, 1, 4); nested_uint(&b, 1, 2);
     } else if (mode == 2) {
         nested_uint(&b, OP_TYPED_FUNCTION, 1); nested_text(&b, "child"); nested_uint(&b, 1, 4);
-    } else if (mode == 5) nested_uint(&b, OP_MATCH_FAIL, 1);
-    else {
-        if (mode == 4) { nested_uint(&b, OP_CONST, 1); nested_uint(&b, 4, 1); nested_uint(&b, 0, 1); }
-        if (mode == 6) nested_seven(&b);
-        nested_uint(&b, mode == 4 ? OP_AWAIT_CALL : OP_CALL, 1);
-        nested_text(&b, mode == 3 ? "sha256_create" : mode == 4 ? "async_fake_read" : mode == 6 ? "gzip_decoder_create" : "command_args");
-        nested_uint(&b, mode == 4 || mode == 6 ? 1 : 0, 1);
-        if (mode == 4) {
-            nested_uint(&b, OP_POP, 1);
-            if (mode == 4) { nested_uint(&b, OP_CALL, 1); nested_text(&b, "$unit"); nested_uint(&b, 0, 1); }
-            else { nested_uint(&b, OP_CONST, 1); nested_uint(&b, 5, 1); }
-        }
     }
-    if (mode == 7) { nested_uint(&b, OP_CALL, 1); nested_text(&b, "print"); nested_uint(&b, 1, 1); }
     nested_uint(&b, OP_RETURN, 1);
     return b;
+}
+#include "typed_nested_artifacts.h"
+static NestedBytes typed_nested_child(unsigned mode)
+{
+    if (mode == 1 || mode == 2) return typed_nested_composite(mode);
+    NestedBytes child = {{0}, 0};
+    const uint8_t *bytes = NULL;
+    switch (mode) {
+    case 0: bytes = nested_child_0; child.length = sizeof(nested_child_0); break;
+    case 3: bytes = nested_child_3; child.length = sizeof(nested_child_3); break;
+    case 4: bytes = nested_child_4; child.length = sizeof(nested_child_4); break;
+    case 5: bytes = nested_child_5; child.length = sizeof(nested_child_5); break;
+    case 6: bytes = nested_child_6; child.length = sizeof(nested_child_6); break;
+    case 7: bytes = nested_child_7; child.length = sizeof(nested_child_7); break;
+    default: assert(false);
+    }
+    assert(child.length <= sizeof(child.data));
+    memcpy(child.data, bytes, child.length);
+    return child;
+}
+/* Locate the body name after the three length-prefixed typed sections. */
+static void typed_nested_remove_main(NestedBytes *child)
+{
+    size_t offset = 13;
+    for (unsigned section = 0; section < 3; section++) {
+        assert(offset + 4 <= child->length);
+        const uint8_t *p = child->data + offset;
+        size_t length = ((size_t)p[0] << 24) | ((size_t)p[1] << 16) | ((size_t)p[2] << 8) | p[3];
+        offset += 4 + length;
+        assert(offset <= child->length);
+    }
+    /* The argument child contains its imported wrapper before main. Find the
+       encoded main name and require exactly one occurrence. */
+    size_t found = 0;
+    for (; offset + 12 <= child->length; offset++) {
+        if (child->data[offset] == 0 && child->data[offset + 1] == 4 &&
+            !memcmp(child->data + offset + 2, "main", 4)) {
+            memcpy(child->data + offset + 2, "fail", 4); found++;
+        }
+    }
+    assert(found == 1);
 }
 #endif

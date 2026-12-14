@@ -2477,6 +2477,7 @@ static void nested_invocation_contracts(void)
             fprintf(stderr, "nested child %u: %s\n", mode, error);
             assert(false);
         }
+        assert(program.typed_version == 10 && program.verified_typed);
         VM child_vm = {.program = &program};
         Value *child_result = execute(&child_vm, program_function(&program, "main"), NULL);
         if (mode == 5) assert(!child_result && child_vm.error);
@@ -2544,7 +2545,7 @@ static void nested_invocation_contracts(void)
     assert(!execute(&vm, &f.functions[1], &bad) && vm.error && !vm.execution);
     release(bad);
     NestedBytes invalid = typed_nested_child(0);
-    memcpy(invalid.data + 15, "fail", 4);
+    typed_nested_remove_main(&invalid);
     Program rejected = {0}; const char *error = NULL;
     assert(decode(invalid.data, invalid.length, &rejected, &error));
     assert(!verify(&rejected, &error)); free_program(&rejected);

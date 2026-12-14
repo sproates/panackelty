@@ -14,8 +14,9 @@ compilation and the explanation checker. The VM is now the only reader in the to
 Both disassembly entry points require v10. The v9 reference decoder lives
 in the test suite. The remaining work is to migrate the low-level fixtures
 and retire the native v9 reader and historical codec. The
-[retirement inventory](roadmap/records/v9-reader-retirement.md) records 236
-checked-in v9 artifacts, generated children and the required migration order. No release allocation has changed.
+[retirement inventory](roadmap/records/v9-reader-retirement.md) records the baseline and migration order.
+Nested children and all host/TCP fixtures now use v10, leaving 218 checked-in
+v9 bytecode and VM artifacts plus generated coverage/provenance programs. No release allocation has changed.
 
 ## Current concurrency decision record
 

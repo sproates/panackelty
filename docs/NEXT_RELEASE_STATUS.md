@@ -6,9 +6,11 @@ The direct compiler now defaults to v10. The [bootstrap seed](../bootstrap/READM
 [instruction coverage](reference/SOURCE_COVERAGE.md) use v10. The VM
 still runs v9. The [execution tests](../tests/compile_direct.cjs) now check
 v10 output from the production compiler against the writer probe and fixed
-expectations. The compatibility cache, rollback tests and native extension
-fixture without typed contracts still select v9. Those dependencies need to
-go before we can remove the writer and VM reader. No release allocation has changed.
+expectations. The [native extension proof](../tests/native_contract_extension.sh)
+also uses v10. The compiler and VM independently reject operations without the
+required contracts. The compatibility cache, rollback and watchdog tests still
+select v9, as do legacy disassembly fixtures. The writer and reader remain in
+place for those paths. No release allocation has changed.
 
 ## Current concurrency decision record
 

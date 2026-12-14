@@ -5,6 +5,13 @@ supporting [GI#789](https://github.com/sproates/panackelty/issues/789).
 **Owner decision pending.** This record does not accept the previously rejected
 performance costs or allocate the work to a release.
 
+## Current recommendation
+
+The [compiler investigation](compiler-performance-recommendation.md) is complete.
+Proceed to the owner decision on development integration with the
+validated product changes. Keep the cache prototypes separate.
+No hosted checks, merge or final acceptance are implied.
+
 ## Owner clarification, 12 December 2026
 
 Performance is not settled. The owner is prepared to revisit it. The earlier
@@ -84,9 +91,11 @@ same edit and added 0.29–0.31 s cold. With
 [verification and fallback](verified-typed-reuse.md), the
 saving was 2.96–3.16 s. Adding a reachable helper lost all hits.
 [Matching by name and identity](typed-function-matching.md)
-retained 1,231 hits on both insertion and removal. Next measure
-whether to skip cache work after a shared dependency changes.
-Performance acceptance remains open.
+retained 1,231 hits on both insertion and removal. The prototype
+cost 0.53–0.57 s on a shared parser edit. The
+[performance recommendation](compiler-performance-recommendation.md)
+is to stop the trials and keep the cache separate from PR #808.
+Development integration and final performance acceptance remain open.
 
 The [compact base layout](compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.
@@ -227,7 +236,7 @@ HTML parsing and crawling are not delivered by this PR.
 The common VM changes also affect ordinary v9 programs. Keeping the typed writer
 opt-in does **not** isolate the measured ordinary-runtime overhead. One possible
 disposition is to carry that unresolved cost on `next` for continued development,
-but that is not currently agreed or recommended ahead of reassessment. Release
+subject to the owner’s decision on the measured trade-offs. Release
 promotion and performance acceptance remain open.
 
 ## Evidence and proposed disposition
@@ -302,9 +311,8 @@ line in the accumulated branch.
 
 1. Prepare a draft PR into `next` with this proposal and the retained evidence.
    Preserve the existing no-CI development policy while the decision is pending.
-2. Follow the completed reassessment with the bounded typed-construction
-   investigation, present its recommendation, and obtain the owner's decision
-   on development integration and integration checks.
+2. The reassessment and compiler investigation are complete. Obtain the
+   owner's decision on development integration and integration checks.
 3. Run the existing `next`-target hosted checks for the exact integration head.
    Their bounded Linux smoke and shared gates are not the full release matrix.
    Address failures and revalidate changed behaviour before proceeding.

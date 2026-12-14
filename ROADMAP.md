@@ -100,9 +100,11 @@ same edit and added 0.29–0.31 s cold. With
 [verification and fallback](docs/roadmap/records/verified-typed-reuse.md), the
 saving was 2.96–3.16 s. Adding a reachable helper lost all hits.
 [Matching by name and identity](docs/roadmap/records/typed-function-matching.md)
-retained 1,231 hits on both insertion and removal. Next measure
-whether to skip cache work after a shared dependency changes.
-Performance acceptance remains open.
+retained 1,231 hits on both insertion and removal. The prototype
+cost 0.53–0.57 s on a shared parser edit. The
+[performance recommendation](docs/roadmap/records/compiler-performance-recommendation.md)
+is to stop the trials and keep the cache separate from PR #808.
+Development integration and final performance acceptance remain open.
 The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
 and snapshot pointers off ordinary values while preserving worker charges.
 Both VM paths now [avoid backing allocations for empty array literals](docs/roadmap/records/v9-live-value-memory.md)

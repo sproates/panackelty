@@ -111,6 +111,9 @@ Performance acceptance remains open. The compiler and cache remain
 experimental. No product compiler, VM, seed, bytecode format or
 website changed. Hosted checks remain for integration into next.
 
+The [final comparison](compiler-performance-recommendation.md#last-cache-comparison)
+tested the shared parser edit and concluded this investigation.
+
 ## Local evidence
 
 SHA-256 digests identify the local prototype, harnesses and reports.

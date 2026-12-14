@@ -705,30 +705,15 @@ case first accepts the otherwise identical valid declaration. Mutation checks
 confirm that removing the corresponding validation is detected. The browser-runtime
 bundle target verifies inclusion of the new module and its header dependencies.
 
-The opt-in [worker payload experiment](experiments/worker_payload/README.md) checks
-a snapshot ownership model against real Value release and connects compiler-exported
-record/Str descriptors to saved handlers under a trusted-owner pin. It includes a
-false-metadata control showing that the pin is not type proof. This is not
-default-suite or composite transport coverage; production schema verification,
-typed endpoint delivery and the full payload whitelist remain outstanding.
-An erasure regression also checks that two valid phantom-type contracts can
-produce identical v9 bytes but different descriptors, documenting the limit of
-recovering source types from saved code alone.
-The same experiment asserts the exact exported generic arguments and preserves a
-legal Nat-to-Int phantom widening baseline with both aliases, ordinary equality
-and source-free factory/handler execution. Runtime typed conversion remains a
-future gate, not existing coverage.
-The native typed-view fixture separately checks shared-storage widening, exact
-type/universe admission, snapshot identities, schema-owner lifetime and bounded
-metadata allocations, including rollback and reload while retired owners survive.
-It uses three handwritten phantom identities and is not compiler-emitted typed
-conversion coverage.
-The opt-in checked-body lowerer additionally exercises explicit/inferred hidden
-generic arguments, one saved generic factory, identity-function passage, local
-binding/argument/return widening, source-level Catalogue equality and native
-admission after source removal. Source-invalid and unsupported-subset controls
-reject separately. Its v9 wrappers are forgeable; production typed-artifact
-verification and general stored-generic/guard/collection behaviour remain uncovered.
+The [historical worker payload experiment](experiments/worker_payload/README.md)
+is retired. Its descriptor pin was an external trust assumption, and its v9
+wrappers were forgeable. Those prototypes are not current transport coverage.
+Production snapshot tests cover exact retained-allocation accounting, shared
+nodes, escaped aliases, hidden backing storage, cycles, limits and fault rollback.
+Typed conversion tests cover phantom widening, equality and preserved aliases.
+Typed worker tests cover schema admission, invocation lifetime, source-free
+execution and rejection of invalid contracts. The historical record maps these
+checks and retains the earlier erasure/false-metadata findings as design evidence.
 
 Source worker endpoints are exercised by `worker_source.c`, the native allocation
 fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that

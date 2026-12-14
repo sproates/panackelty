@@ -12,8 +12,7 @@ At this checkpoint v9 remained the default. [PR #810](v10-default-performance.md
 later switched the development launcher to v10. The merge build failed to compile 17 of the 61
 examples with typed output. The [follow-up](#example-follow-up) resolves
 the observed failures.
-[Performance acceptance](concurrency-integration-disposition.md) also remains
-open. The [compiler trials](compiler-performance-recommendation.md) have ended.
+The owner subsequently [accepted the measured costs](v10-default-performance.md#recommendation). The [compiler trials](compiler-performance-recommendation.md) have ended.
 
 ## Rebuilding and switching back
 

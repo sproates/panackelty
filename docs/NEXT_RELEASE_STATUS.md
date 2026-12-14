@@ -24,30 +24,30 @@ is separate work.
 validation and hosted checks before and after integration. The [default
 build assessment](roadmap/records/v10-default-performance.md) measured
 17.85 seconds from an empty cache, 0.05 seconds unchanged, 6.74 seconds
-after a local edit and 16.89 seconds after a shared edit. The recommendation
-is to keep the cooperative design and track the remaining costs under
-GI#263. Owner acceptance remains open.
+after a local edit and 16.89 seconds after a shared edit.
 
-### Provisional progress after integration
+On 14 December 2026 the owner accepted the native-owned cooperative
+implementation and its measured costs after reviewing [PR #811](https://github.com/sproates/panackelty/pull/811).
+The [performance scorecard](roadmap/records/standing-performance-engineering--ongoing.md#development-default-after-pr-810)
+keeps shared invalidation, array timing and worker copy costs under GI#263.
 
-Estimated engineering progress is **93%** for native-owned cooperative
-concurrency. The 11 December weights are unchanged. Public worker construction,
-multicore execution and the HTML/crawler work remain outside this estimate.
+### Accepted scope, 14 December 2026
 
-| Area | Evidence or outstanding decision | Weight | Estimate | Points |
+Native-owned cooperative concurrency is **100% complete** on the
+11 December weights. Public worker construction, multicore execution and
+the HTML and crawler packages are outside this scope. GI#789 remains open.
+
+| Area | Evidence | Weight | Complete | Points |
 | --- | --- | ---: | ---: | ---: |
 | Scheduler, queues, cancellation and ownership | Validated | 30% | 100% | 30 |
-| Typed v10 execution and composite transport | Worker path and examples verified, acceptance pending | 30% | 90% | 27 |
+| Typed v10 execution and composite transport | Worker path and examples verified and accepted | 30% | 100% | 30 |
 | Application completion and file backend | Saved worker passed | 10% | 100% | 10 |
-| Performance analysis and acceptance | Investigation complete, costs await disposition | 20% | 80% | 16 |
+| Performance analysis and acceptance | Measured costs accepted | 20% | 100% | 20 |
 | Writer, seed and integration | v10 default merged and rollback verified | 10% | 100% | 10 |
-| Total | | 100% | | 93 |
+| Total | Accepted | 100% | 100% | 100 |
 
-Completing the assessment and deciding which optimisations to retain adds
-three points to the earlier 87% estimate. Hosted integration and the verified
-round trip add two. The verified launcher switch adds the final point for
-writer integration. The example results informed the default decision. They
-aren't a measure of the percentage of worker functionality implemented.
+Acceptance adds the remaining three points for typed execution and four
+for performance to the previous 93. Release allocation remains separate.
 The dated assessments below preserve the evidence available at each checkpoint.
 
 ## Retained VM assessment, 13 December 2026

@@ -250,6 +250,14 @@
     {
       "path": "src/packages/tree_digest.panack",
       "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/html/comment.panack",
+      "reason": "Internal comment scanner covered by focused unit and upstream-corpus assertions; source-coverage collection is not yet integrated."
+    },
+    {
+      "path": "src/html/comment_test.panack",
+      "reason": "Internal comment-scanner test support, executed by the unit runner; source-coverage collection is not yet integrated."
     }
   ],
   "units": [

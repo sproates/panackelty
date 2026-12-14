@@ -40,9 +40,13 @@ than the usual HTTP-error code 22. A local HTTP/2 TLS fixture reproduced that
 exact response on macOS curl 8.7.1. Adding `--retry 3` to `--fail` still made only
 one request and failed with 56. `--fail-with-body` kept the response in curl's
 HTTP-error classification and successfully retried: two requests, exit zero,
-and only the successful payload in the staged output. The installer therefore
-uses `--fail-with-body` as well as bounded retries. Error bodies remain in
-temporary staging and cannot bypass checksum verification or activation checks.
+and only the successful payload in the staged output. However, the hosted
+Ubuntu 22.04 regression then showed that its older curl does not retry that
+`--fail-with-body` response. The final implementation lets curl classify and
+retry HTTP statuses without either failure flag, then explicitly rejects any
+final status other than 200. Transport errors retain their nonzero exit status.
+Error bodies remain in temporary staging and cannot bypass checksum verification
+or activation checks.
 This reproduces a transport mechanism matching the old log; the original
 server-side reason for its HTTP 500 is not available.
 

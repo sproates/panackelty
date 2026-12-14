@@ -18,7 +18,7 @@ test('installer retries transient HTTP errors, bounds attempts and rejects perma
       '-days', '1', '-subj', '/CN=localhost', '-keyout', key, '-out', cert]);
     assert.equal(generated.status, 0, 'could not generate local TLS fixture');
     const source = fs.readFileSync(path.join(__dirname, '../scripts/install.sh'), 'utf8');
-    const fetch = source.match(/^fetch\(\) \{.*\}$/m);
+    const fetch = source.match(/^fetch\(\) \{[\s\S]*?^\}/m);
     assert.ok(fetch, 'installer download function missing');
     let requests = 0, response;
     server = http2.createSecureServer({key: fs.readFileSync(key), cert: fs.readFileSync(cert), allowHTTP1: true});

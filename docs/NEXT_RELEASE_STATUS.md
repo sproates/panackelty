@@ -13,7 +13,9 @@ Incremental builds use a v10 module snapshot. The watchdog covers typed
 compilation and the explanation checker. The VM is now the only reader in the toolchain.
 Both disassembly entry points require v10. The v9 reference decoder lives
 in the test suite. The remaining work is to migrate the low-level fixtures
-and retire the native v9 reader and historical codec. No release allocation has changed.
+and retire the native v9 reader and historical codec. The
+[retirement inventory](roadmap/records/v9-reader-retirement.md) records 236
+checked-in v9 artifacts, generated children and the required migration order. No release allocation has changed.
 
 ## Current concurrency decision record
 

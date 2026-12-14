@@ -17,6 +17,18 @@ reports under the [performance review process](../ROADMAP_PROCESS.md#performance
 The standing programme has no lifetime completion percentage. The finite core
 establishment tranche below has its own stable denominator.
 
+## Development default after PR #810
+
+The [v10 assessment](v10-default-performance.md) supports retaining module
+reuse. The compiler maintainer should check shared invalidation on a real
+project before spending more time on cache policy. A shared edit took
+16.89 seconds against 6.74 seconds locally. The VM maintainer should repeat
+the 2.5% array median increase with longer runs before release. Cooperative
+workers cost 1.78–1.92 times the direct call on one thread. Measure copy
+cost with the first representative application. These GI#263 follow-ups
+remain open pending owner disposition. The 1,033-second local validation
+run for PR #810 remains part of GI#106's separate timing review.
+
 ## Retained VM assessment, 13 December 2026
 
 The [retained VM assessment](concurrency-retained-vm-assessment.md)

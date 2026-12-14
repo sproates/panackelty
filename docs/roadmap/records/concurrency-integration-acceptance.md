@@ -8,7 +8,8 @@ at `1a05644e65f6f8e7265019d3052b024113c3cee6`. Its tree matches the
 [bytecode fuzz](https://github.com/sproates/panackelty/actions/runs/49187871175)
 runs passed.
 
-Keep v9 as the default. The merge build failed to compile 17 of the 61
+At this checkpoint v9 remained the default. [PR #810](v10-default-performance.md)
+later switched the development launcher to v10. The merge build failed to compile 17 of the 61
 examples with typed output. The [follow-up](#example-follow-up) resolves
 the observed failures.
 [Performance acceptance](concurrency-integration-disposition.md) also remains

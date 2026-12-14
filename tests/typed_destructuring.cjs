@@ -10,7 +10,7 @@ function compile(source,{modules={},mode='answer',standalone=false,parity=true}=
  if(parity){
   const ordinary=path.join(dir,'ordinary.panack'),bc=path.join(dir,'ordinary.bc');
   fs.writeFileSync(ordinary,source.replace('main():Answer','checked_main():Answer')+'\nmain():Void {print(if checked_main().value==1 {"destructuring parity passed"} else {"destructuring parity failed"})}');
-  run('./panack-vm',['run','bootstrap/compiler-v9.bc','compile',ordinary,'-o',bc],env);assert.equal(run('./panack-vm',['run',bc]),'destructuring parity passed\n');
+  run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',ordinary,'-o',bc],env);assert.equal(run('./panack-vm',['run',bc]),'destructuring parity passed\n');
   const report=run('./panack-vm',['run',writer,'--ordinary-check',input],env);assert.doesNotMatch(report,/invalid|deferred|diagnostic:/);assert.match(report,/ordinary:[\s\S]*main: checked[\s\S]*explained:[\s\S]*main: checked/);
  }
  const hex=run('./panack-vm',['run',writer,...(standalone?[]:['--project']),input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);

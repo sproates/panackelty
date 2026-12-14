@@ -1,5 +1,13 @@
 # Next release status
 
+## Bytecode retirement
+
+The first step replaces the checked-in v9 compiler with a self-reproducing
+[v10 seed](../bootstrap/README.md). The package and bootstrap stages use
+v10. The VM still runs v9. The remaining work includes moving [instruction
+coverage](reference/SOURCE_COVERAGE.md) to v10 and retiring the legacy
+writer, test dependencies and VM reader. No release allocation has changed.
+
 ## Current concurrency decision record
 
 [PR #808](https://github.com/sproates/panackelty/pull/808) is in `next`.
@@ -17,8 +25,7 @@ shows that the large VM slowdown has been recovered. The
 [v10 module cache](roadmap/records/typed-module-cache.md) now reuses checked
 modules and their reachable instructions. Local edits benefit most.
 Changes to widely imported modules still invalidate much of the project.
-The VM still accepts v9 and the bootstrap seed stays on v9. Retiring v9
-is separate work.
+The subsequent seed migration is separate from this acceptance.
 
 [PR #810](https://github.com/sproates/panackelty/pull/810) passed full local
 validation and hosted checks before and after integration. The [default

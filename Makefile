@@ -52,7 +52,7 @@ PACKAGE_ROOT := $(PACKAGE_STAGE)/$(PACKAGE_ROOT_NAME)
 PACKAGE_ARCHIVE := $(abspath $(BUILD_DIR))/$(PACKAGE_NAME).tar.gz
 PACKAGE_CHECKSUM := $(PACKAGE_ARCHIVE).sha256
 BOOTSTRAP_DIR := $(BUILD_DIR)/bootstrap
-SEED_COMPILER ?= bootstrap/compiler-v9.bc
+SEED_COMPILER ?= bootstrap/compiler-v10.bc
 SEED_DIGEST ?= $(SEED_COMPILER).sha256
 COMPILER_SOURCE := src/compiler/main.panack
 STDLIB_CONFORMANCE := tests/functional/cases/stdlib/main.panack
@@ -79,12 +79,12 @@ CANDIDATE_COMPILER := $(BUILD_DIR)/compiler/candidate.bc
 # Routine development build; bootstrap proof targets deliberately do not use it.
 compiler: native
 	@mkdir -p "$(dir $(CANDIDATE_COMPILER))"
-	@$(PROBE) --incremental --compile $(COMPILER_SOURCE) "$(CANDIDATE_COMPILER)"
+	@PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROBE) --incremental --compile $(COMPILER_SOURCE) "$(CANDIDATE_COMPILER)"
 	@./panack-vm check "$(CANDIDATE_COMPILER)"
 
 compiler-fresh: native
 	@mkdir -p "$(dir $(CANDIDATE_COMPILER))"
-	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" ./panack-vm run "$(SEED_COMPILER)" compile $(COMPILER_SOURCE) -o "$(CANDIDATE_COMPILER)"
+	PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" ./panack-vm run "$(SEED_COMPILER)" compile $(COMPILER_SOURCE) -o "$(CANDIDATE_COMPILER)"
 	@./panack-vm check "$(CANDIDATE_COMPILER)"
 
 browser-runtime-bundle:
@@ -479,22 +479,22 @@ probe-inputs:
 # The helper checks content, including imports, even when timestamps are restored.
 $(STAGE2_COMPILER): $(STAGE1_COMPILER) probe-inputs
 	@mkdir -p "$(dir $@)"
-	@PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACK_PROBE_SEED="$(abspath $(STAGE1_COMPILER))" $(PROFILE) "bootstrap-build/$@" $(PROBE) --compile $(COMPILER_SOURCE) "$@"
+	@PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACK_PROBE_SEED="$(abspath $(STAGE1_COMPILER))" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" $(PROBE) --compile $(COMPILER_SOURCE) "$@"
 	@./panack-vm check "$@"
 
 $(STAGE3_COMPILER): $(STAGE2_COMPILER) $(COMPILER_SOURCE)
 	mkdir -p $(dir $@)
-	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(COMPILER_SOURCE) -o $@
+	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(COMPILER_SOURCE) -o $@
 	./panack-vm check $@
 
 $(STAGE1_STDLIB): $(STAGE1_COMPILER) $(STDLIB_CONFORMANCE)
-	$(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE1_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
+	PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE1_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
 
 $(STAGE2_STDLIB): $(STAGE2_COMPILER) $(STDLIB_CONFORMANCE)
-	$(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
+	PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
 
 $(STAGE3_STDLIB): $(STAGE3_COMPILER) $(STDLIB_CONFORMANCE)
-	$(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE3_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
+	PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE3_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
 
 bootstrap: native $(STAGE3_COMPILER) $(STAGE1_STDLIB) $(STAGE2_STDLIB) $(STAGE3_STDLIB)
 
@@ -526,7 +526,7 @@ package-tool: $(PACKAGE_TOOL_ARTIFACT)
 
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
-	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" $(PROFILE) package-tool-build ./panack-vm run "$(SEED_COMPILER)" compile src/packages/main.panack -o "$@"
+	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) package-tool-build ./panack-vm run "$(SEED_COMPILER)" compile src/packages/main.panack -o "$@"
 	./panack-vm check "$@"
 
 package-tool-check: package-tool native-io-check
@@ -559,7 +559,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -m 755 build/explain/terminal "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-terminal"
 	install -m 644 build/explain/explorer.bc "$(DESTDIR)$(PREFIX)/share/panackelty/panack-explain.bc"
 	install -m 644 VERSION "$(DESTDIR)$(PREFIX)/share/panackelty/VERSION"
-	install -m 644 $(SEED_COMPILER) "$(DESTDIR)$(PREFIX)/share/panackelty/compiler-v9.bc"
+	install -m 644 $(SEED_COMPILER) "$(DESTDIR)$(PREFIX)/share/panackelty/compiler-v10.bc"
 	install -m 644 "$(PACKAGE_TOOL_ARTIFACT)" "$(DESTDIR)$(PREFIX)/share/panackelty/panack-packages-v1.bc"
 	install -m 644 "$(BUILD_DIR)/tools/http-server.bc" "$(DESTDIR)$(PREFIX)/share/panackelty/http-server-v1.bc"
 	@set -e; find src/stdlib -type f -name '*.panack' | while IFS= read -r source; do \

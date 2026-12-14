@@ -82,7 +82,7 @@ while IFS= read -r file; do hash "$file"; done < "$work/archive-paths" > "$out/s
     printf 'cc=%s\ncflags=-O2\nvalidation_jobs=2\nmake_jobs=1\nrepeats=%s\nmode=%s\n' "$cc" "$repeats" "$mode"
     printf 'os_page_cache=uncontrolled; clean means project artifacts removed\n'
     printf 'concurrency=sequential scenarios; internal validation uses 2 workers\n'
-    printf 'seed_sha256=%s\n' "$(hash bootstrap/compiler-v9.bc | awk '{print $1}')"
+    printf 'seed_sha256=%s\n' "$(hash bootstrap/compiler-v10.bc | awk '{print $1}')"
     "$cc" --version | sed -n '1p'
     make --version | sed -n '1p'
     if [ "$(uname -s)" = Darwin ]; then

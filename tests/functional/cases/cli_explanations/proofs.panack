@@ -212,7 +212,7 @@ main(): Void {
         results = results.append(explain_run("invalid explain arguments", args, 1, [], ["program:"], "explain usage"))
       }
       match std_process.run(explain_path("/usr/bin/env"), ["-u", "PANACKELTY_STDLIB_PATH", "./panack-vm", "run",
-          "bootstrap/compiler-v9.bc", "explain", source, "--function", "main"], byte_buffer.empty(), std_path.current(), [], std_time.seconds(15), 1048576) {
+          "bootstrap/compiler-v10.bc", "explain", source, "--function", "main"], byte_buffer.empty(), std_path.current(), [], std_time.seconds(15), 1048576) {
         Error(error) => { results = results.append(std_testing.expect("missing embedded stdlib configuration", false, "command failed")); },
         Ok(actual) => { results = results.append(std_testing.expect("missing embedded stdlib configuration",
           actual.exit_code == 1 && actual.signal == 0 && explain_contains(actual.stderr.decode_utf8(), "standard library root is not configured") &&

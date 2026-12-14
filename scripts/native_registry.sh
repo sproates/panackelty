@@ -9,7 +9,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/panack-native-registry.XXXXXX")
 pending=
 trap 'if [ -n "$pending" ]; then rm -f "$pending"; fi; rm -r "$work"' EXIT HUP INT TERM
 export PANACKELTY_BOOTSTRAP_ROOT="$root" PANACKELTY_STDLIB_PATH="$root/src/stdlib"
-seed=${SEED_COMPILER:-bootstrap/compiler-v9.bc}
+seed=${SEED_COMPILER:-bootstrap/compiler-v10.bc}
 ./panack-vm run "$seed" compile src/compiler/native_registry.panack -o "$work/emitter.bc" > "$work/compile.log"
 ./panack-vm run "$work/emitter.bc" > "$work/native_registry.inc"
 if [ "$mode" = --write ]; then

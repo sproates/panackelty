@@ -6,7 +6,7 @@ mkdir -p "$checkout/tests/runner/compiler_suites" "$checkout/src" "$checkout/boo
 cp tests/runner/compiler_shared_unit.panack "$checkout/tests/runner/"
 cp tests/run_probe.sh tests/run_probes.sh tests/probe_dependencies.awk tests/profile_command.sh "$checkout/tests/"
 cp -R src/stdlib "$checkout/src/"
-cp bootstrap/compiler-v9.bc "$checkout/bootstrap/"
+cp bootstrap/compiler-v10.bc "$checkout/bootstrap/"
 vm=$root/panack-vm
 names='contracts checker module_bindings loader_confinement package_source_limits instruction_sources source_maps source_inventory coverage'
 for name in $names; do
@@ -24,7 +24,7 @@ SOURCE
 done
 printf 'pub pure valid(): Bool { true }\n' > "$checkout/tests/runner/shared_dependency.panack"
 cd "$checkout"
-export PANACK_PROBE_VM="$vm" PANACK_PROBE_SEED="$checkout/bootstrap/compiler-v9.bc"
+export PANACK_PROBE_VM="$vm" PANACK_PROBE_SEED="$checkout/bootstrap/compiler-v10.bc"
 export PANACKELTY_STDLIB_PATH="$checkout/src/stdlib" PANACK_PROBE_CACHE="$checkout/cache"
 export VALIDATION_PROFILE_FILE="$checkout/profile"
 source=tests/runner/compiler_shared_unit.panack

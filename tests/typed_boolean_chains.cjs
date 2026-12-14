@@ -31,7 +31,7 @@ try{
  }`;
  fs.writeFileSync(input,source);
  const hex=run(['run',writer,'--project',input]).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);fs.writeFileSync(typed,Buffer.from(hex,'hex'));
- run(['run','bootstrap/compiler-v9.bc','compile',input,'-o',legacy]);fs.unlinkSync(input);
+ run(['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy]);fs.unlinkSync(input);
  assert.equal(fs.readFileSync(typed).readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);
  const numbers=Array.from({length:80},(_,i)=>i+'\n').join('');
  const expected=numbers+'0\n'+numbers+'0\nBoolean chains passed\n';

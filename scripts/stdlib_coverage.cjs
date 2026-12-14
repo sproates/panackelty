@@ -66,7 +66,7 @@ function assertComplete(manifest, sessions) {
     throw Error('Incomplete stdlib batch or unexpected child execution');
   }
 }
-async function collectBatch(output, compilerPath = 'bootstrap/compiler-v9.bc', httpPort, receiveObservations) {
+async function collectBatch(output, compilerPath = 'bootstrap/compiler-v10.bc', httpPort, receiveObservations) {
   const started = Date.now();
   const options = (env={}) => ({
     cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,

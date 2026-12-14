@@ -12,7 +12,7 @@ mkdir -p "$prefix/bin" "$prefix/libexec/panackelty" "$prefix/share/panackelty" "
 chmod 700 "$cache"
 cp bin/panack "$prefix/bin/"
 cp panack-vm "$prefix/libexec/panackelty/"
-cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}" "$prefix/share/panackelty/compiler-v9.bc"
+cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}" "$prefix/share/panackelty/compiler-v10.bc"
 cp build/tools/panack-packages.bc "$prefix/share/panackelty/panack-packages-v1.bc"
 cp VERSION "$prefix/share/panackelty/"
 cp -R src/stdlib "$prefix/share/panackelty/stdlib"
@@ -46,11 +46,11 @@ equal_files "$work/expected" "$work/stdout"
 pass
 
 case_name=compilation-cache-launcher-and-vm-identity
-capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v9.bc" PANACKELTY_VM_PATH="$root/panack-vm" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" check "$project/main.panack"
+capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v10.bc" PANACKELTY_VM_PATH="$root/panack-vm" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v10.bc" check "$project/main.panack"
 contains "$work/stderr" 'compile cache: disabled'
 absent "$work/stderr" 'compile cache: hit'
 cp "$root/panack-vm" "$work/alternate-vm"
-capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v9.bc" PANACKELTY_VM_PATH="$work/alternate-vm" "$work/alternate-vm" run "$prefix/share/panackelty/compiler-v9.bc" --local-compile-cache check "$project/main.panack"
+capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v10.bc" PANACKELTY_VM_PATH="$work/alternate-vm" "$work/alternate-vm" run "$prefix/share/panackelty/compiler-v10.bc" --local-compile-cache check "$project/main.panack"
 contains "$work/stderr" 'compile cache: miss'
 capture 0 15 "$panack" check "$project/main.panack"
 contains "$work/stderr" 'compile cache: miss'
@@ -125,7 +125,7 @@ contains "$work/stderr" 'compile cache: hit'
 pass
 
 case_name=compilation-cache-compiler-content-identity
-compiler=$prefix/share/panackelty/compiler-v9.bc
+compiler=$prefix/share/panackelty/compiler-v10.bc
 cp "$compiler" "$work/compiler-original.bc"
 # Change one string byte without changing length or the bytecode format. The
 # altered compiler still works, but must not borrow the old compiler's cache.

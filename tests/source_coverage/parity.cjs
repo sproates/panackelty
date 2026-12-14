@@ -14,7 +14,7 @@ const run=(args,env)=>{
 const entry='tests/source_coverage/golden.panack',prefix=path.join(work,'golden'),tool=path.join(work,'export.bc');
 run(['compile','tests/source_coverage/export.panack','-o',tool],{...process.env,PANACKELTY_BOOTSTRAP_ROOT:checkout});
 run(['run',tool,entry,prefix],{...process.env,PANACKELTY_BOOTSTRAP_ROOT:checkout});
-const compilerIdentity=testCompiler||path.join(checkout,'bootstrap/compiler-v9.bc');
+const compilerIdentity=testCompiler||path.join(checkout,'bootstrap/compiler-v10.bc');
 const p=readPlan(prefix,entry,checkout,regular(compilerIdentity)),seen=new Set();
 for(const value of ['true','false']) {
   const directory=path.join(work,value);

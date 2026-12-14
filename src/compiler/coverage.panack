@@ -380,6 +380,8 @@ pub pure render_coverage(
   stdlib: Str
 ): Str {
   terminal: Nat = data.terminal
+  // Bound the number of rows checked at each typed call, including line anchors.
+  mut blocks: [Str] = []
   mut rows: [Str] = ["coverage: single-execution terminal=${terminal}\n"]
   codes: [FunctionCode] = sort_functions(mapped.bytecode.functions)
   mut incoming: [Map[Nat, [CoverageIncoming]]] = []
@@ -557,6 +559,10 @@ pub pure render_coverage(
             }
           }
           file: Str = source_map_escape(snapshot.name)
+          if rows.len() == 8192 {
+            blocks = blocks.append(coverage_text_join(rows, 0, rows.len()))
+            rows = []
+          }
           rows = rows.append(
             file + "\t" + item.id + "\t" + item.kind + "\t" + item.detail + "\t${state}\t${attempted}\t${completed}\n"
           )
@@ -583,6 +589,10 @@ pub pure render_coverage(
           }
         }
         for line in line_order {
+          if rows.len() == 8192 {
+            blocks = blocks.append(coverage_text_join(rows, 0, rows.len()))
+            rows = []
+          }
           rows = rows.append(
             source_map_escape(snapshot.name) + "\tline/${line}\tline\tanchor\t" + (if lines.get(line) {
               "observed"
@@ -598,7 +608,8 @@ pub pure render_coverage(
       }
     }
   }
-  coverage_text_join(rows, 0, rows.len())
+  blocks = blocks.append(coverage_text_join(rows, 0, rows.len()))
+  coverage_text_join(blocks, 0, blocks.len())
 }
 
 pub run_coverage_report(values: [Str]): Nat {

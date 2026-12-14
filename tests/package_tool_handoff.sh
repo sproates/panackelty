@@ -8,7 +8,7 @@ trap 'rm -rf "$work" "$variant_dir"' 0
 trap 'exit 1' HUP INT TERM
 
 version=$(sed -n '1p' VERSION)
-compiler_seed=bootstrap/compiler-v9.bc
+compiler_seed=bootstrap/compiler-v10.bc
 compiler_artifact=build/bootstrap/stage2/compiler.bc
 seed_before=$(shasum -a 256 "$compiler_seed" | awk '{print $1}')
 compiler_before=

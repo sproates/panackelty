@@ -1,5 +1,15 @@
 # Specification coverage
 
+The [seed refresh tests](seed_refresh.sh) reject a legacy stage even when
+the verifier accepts it. The [probe harness](unit/harness/probes.sh) checks
+that changing output format invalidates a cached compilation. The
+[nested compiler test](coverage_compiler_session.sh) builds a temporary
+v9 coverage target from the same compiler sources. It checks execution
+counts for both compiler entry points and the unused aggregation command.
+The [baseline collector](../scripts/source_coverage_baseline.cjs) checks
+the plan against a fresh v9 artifact and requires the instrumented compiler
+to reproduce the checked-in v10 seed.
+
 The [launcher tests](unit/harness/typed_writer.sh) inspect the generated
 version bytes, exercise v9 rollback, reject an invalid selection and check
 that a numeric digest handle cannot close a typed context. The HTTP

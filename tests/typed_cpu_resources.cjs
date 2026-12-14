@@ -19,7 +19,7 @@ function compile(source,{mode}={}){
  assert.match(report,/ordinary:[\s\S]*entry: checked[\s\S]*explained:[\s\S]*entry: checked/);
  const hex=run('./panack-vm',['run',writer,'--project',input],env).trim();assert.match(hex,/^(?:[0-9a-f]{2})+$/);
  const legacy=path.join(root,'ordinary.bc');
- run('./panack-vm',['run','bootstrap/compiler-v9.bc','compile',input,'-o',legacy],env);
+ run('./panack-vm',['run','bootstrap/compiler-v10.bc','compile',input,'-o',legacy],env);
  const artifact=path.join(root,'saved.bc');const wire=Buffer.from(hex,'hex');assert.equal(wire.readUInt16BE(9),10);assert.equal(fs.readFileSync(legacy).readUInt16BE(9),9);assertResourceOwner(wire);fs.writeFileSync(artifact,wire);fs.rmSync(dir,{recursive:true});
  run('./panack-vm',['check',artifact]);run('./panack-vm',['run',artifact]);run(harness,[legacy,mode.replace('typed-','legacy-')]);run(harness,[artifact,mode]);
 }

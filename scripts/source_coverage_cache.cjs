@@ -33,7 +33,7 @@ function inputSnapshot(checkout) {
     }
   }
   for (const root of roots) walk(root);
-  for (const name of ['bin/panack','VERSION','bootstrap/compiler-v9.bc','panack-vm','panack.json','panack.lock.json']) {
+  for (const name of ['bin/panack','VERSION','bootstrap/compiler-v10.bc','panack-vm','panack.json','panack.lock.json']) {
     const file = path.join(checkout,name);
     inputs.push([name,fs.existsSync(file) ? sha(regular(file)) : null]);
   }

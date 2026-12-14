@@ -168,7 +168,7 @@ try {
   // Reproducible core snapshot is required, including unused declarations.
   const stdlib=path.join(work,'stdlib');fs.mkdirSync(stdlib);fs.copyFileSync('src/stdlib/core.panack',path.join(stdlib,'core.panack'));
   const env={...process.env,PANACKELTY_STDLIB_PATH:stdlib};
-  const nativeLocate=(status=0)=>command('./panack-vm',['run','bootstrap/compiler-v9.bc','locate',b.artifact,'--source',b.file,'--source-map',b.sidecar,'--function','pick','--instruction','2'],status,env);
+  const nativeLocate=(status=0)=>command('./panack-vm',['run','bootstrap/compiler-v10.bc','locate',b.artifact,'--source',b.file,'--source-map',b.sidecar,'--function','pick','--instruction','2'],status,env);
   check(nativeLocate().stdout===locate(b,b.point),'stdlib relocation preserves identity');
   fs.appendFileSync(path.join(stdlib,'core.panack'),'\n// changed unused core\n');
   check(nativeLocate(1).stderr.includes('cannot validate the source map at '),'implicit core changes invalidate');

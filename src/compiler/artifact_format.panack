@@ -1,6 +1,6 @@
 import stdlib/environment as environment
 
-// Development opt-in only. Default compilation and the bootstrap seed stay v9.
+// Launcher and bootstrap builds select v10. Raw tooling still uses v9 when unset.
 pub typed_artifacts_enabled(): Bool {
   environment.get("PANACKELTY_EXPERIMENTAL_TYPED") == Some("1")
 }

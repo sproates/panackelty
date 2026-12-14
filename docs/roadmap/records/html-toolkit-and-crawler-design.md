@@ -110,7 +110,7 @@ The owner proposed a configuration object for stricter behaviour:
 
 ```text
 document <- html.parse(source, options: {
-  mode: html.Strict()
+  mode: html.Mode.Strict()
 })
 ```
 

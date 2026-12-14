@@ -91,6 +91,13 @@ Parser review findings are addressed in the draft: processing-instruction nodes
 and their query semantics, a pinned standards revision, and separate deterministic
 selector budgets/errors now have explicit acceptance cases. No runtime test or
 implementation completion is claimed by those corrections.
+The [representation/options probe](roadmap/records/html-representation-probe.md)
+now passes basic immutable-value behaviour in source and saved v10. It also
+demonstrates that ordinary public records cannot meet the proposed opaque-handle
+contract unchanged. The [corpus inventory](roadmap/records/html-parser-corpus-inventory.md)
+records 76 verified files and 110 pending case classifications. No parser has
+been implemented or run against those cases; the programme denominator and
+accepted completion remain unchanged.
 
 [RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
 tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is

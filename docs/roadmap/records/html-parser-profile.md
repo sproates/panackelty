@@ -54,7 +54,7 @@ Keep the concise `html.parse(source): Result[Document,ParseError]`. A successful
 document owns bounded recovery diagnostics. Recommended configuration spelling:
 
 ```text
-document <- html.parse(source, options: html.options(mode: html.Strict()))
+document <- html.parse(source, options: html.options(mode: html.Mode.Strict()))
 ```
 
 `html.options` is a proposed pure constructor with named parameter defaults.
@@ -303,11 +303,20 @@ not evidence that those cases have executed. The full offline toolkit remains a
 substantial implementation: use the internal stages and corpus/scaling evidence
 to assess effort, while keeping the immediate representation probe bounded.
 
-The next bounded implementation preparation is a representation/options authoring
-probe and corpus inventory. It must verify encapsulation, arena sharing and
-release, pure API expressibility and the fragment context shape. Numeric defaults
-and a CSS-subset semantics table remain acceptance work for the offline toolkit.
-Those are narrower tasks than selecting another concurrency mechanism.
+The [first executable probe](html-representation-probe.md) establishes named
+defaults, semantic retention, immutable updates and structural equality in source
+and saved v10. It also exposes an encapsulation gap: public records permit direct
+handle construction, while exporting a private backing type is rejected. Opaque
+representation therefore remains a gate, not a demonstrated existing capability.
+Assess module-private construction/fields and explicit alternatives before
+freezing the public handle types. Allocator release, scaling and fragment context
+construction still need evidence.
+
+The [pinned corpus inventory](html-parser-corpus-inventory.md) enumerates all 76
+selected files with original-byte hashes, counts and case exceptions. Four
+tokenizer cases and 106 tree cases need further classification; none have been
+run through an HTML implementation. Numeric defaults and a CSS-subset semantics
+table remain acceptance work for the offline toolkit.
 
 This record advances design only. The original 10/25/20/25/10/10 programme weights
 and 0/100 accepted HTML/crawl delivery remain unchanged. No release allocation,

@@ -268,6 +268,12 @@ Representation/options probes and a complete corpus inventory are next; no
 parser implementation or additional accepted progress is claimed.
 The parser review corrections add processing-instruction nodes, a fixed WHATWG
 source revision and deterministic selector resource limits with explicit errors.
+The [executable representation probe](docs/roadmap/records/html-representation-probe.md)
+passes defaults, retention, immutable updates and value equality in source/saved
+v10, but exposes a public-record encapsulation gap. The
+[corpus inventory](docs/roadmap/records/html-parser-corpus-inventory.md) covers 76
+files, 6,824 tokenizer cases and 1,973 tree cases; 110 classifications remain open.
+Opaque-handle design and those classifications are the next bounded work.
 The next proposal separates finite request admission from sink backpressure:
 queued/skipped outcomes, explicit frontier-limit reporting and independently
 progressing output. It remains under discussion, with concrete progress probes

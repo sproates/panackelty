@@ -248,7 +248,7 @@ async export_catalogue(): Result[crawl.Report,crawl.Error] {
     key: crawl.key(["Summer"])
   )
   options = crawl.options()
-  parser = html.options(mode: html.Permissive())
+  parser = html.options(mode: html.Mode.Permissive())
   sink <- crawl.json_lines[Product]("products.jsonl")
   await crawl.run(
     routes: routes, starts: [seed], sink: sink,
@@ -322,8 +322,12 @@ programme weight or automatic scope acceptance is implied.
 The [parser profile proposal](html-parser-profile.md) now defines the recommended
 coverage, strict/recovery behaviour, diagnostics, document model and pinned
 standard/test sources. Its review follow-up includes processing-instruction
-nodes and deterministic per-query selector limits. Next is its representation/options
-authoring probe and corpus inventory; these recommendations still need executable evidence. The typed
+nodes and deterministic per-query selector limits. The
+[first representation/options probe](html-representation-probe.md) passes the
+basic immutable-value operations but exposes the public-record encapsulation gap.
+The [corpus inventory](html-parser-corpus-inventory.md) is recorded, with 110
+case classifications still requiring inspection. Resolve the opaque-handle
+representation before claiming the parser design gate complete. The typed
 current-route shape belongs to the crawler gate. Numeric crawl defaults, HTTP status policy, encoding
 precedence, robots failure behaviour and package distribution also remain open;
 their relevant batches cannot be accepted without them. Browser execution,

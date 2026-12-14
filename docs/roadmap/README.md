@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
+- [Verifying reused v10 functions](records/verified-typed-reuse.md)
 - [Reusing compiled functions for v10 output](records/typed-code-reuse.md)
 - [Reusing checked bodies for v10 output](records/typed-body-reuse.md)
 - [Ordering functions for v10 output](records/typed-function-ordering.md)

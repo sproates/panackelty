@@ -149,6 +149,9 @@ Performance acceptance remains open. The product compiler, seed,
 cache formats and website are unchanged. Hosted validation remains
 for integration into next.
 
+The [verification trial](verified-typed-reuse.md) measured this fallback and
+tested two edits that invalidated most or all functions.
+
 ## Local evidence
 
 SHA-256 digests identify the local compiler artifacts, source

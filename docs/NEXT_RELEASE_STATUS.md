@@ -67,9 +67,11 @@ modules. The smaller cache saved 0.22–0.29 s per edit but added
 7.34–7.84 s cold and over 50 MiB of peak memory after editing.
 The [compiled function trial](roadmap/records/typed-code-reuse.md)
 reused 1,231 of 1,283 functions. It saved 3.45–3.47 s on the
-same edit and added 0.29–0.31 s cold. Measure the cost of
-validating cached instructions and falling back to fresh
-compilation before considering adoption.
+same edit and added 0.29–0.31 s cold. With
+[verification and fallback](roadmap/records/verified-typed-reuse.md), the
+saving was 2.96–3.16 s. Adding a reachable helper lost all hits.
+Next test whether functions with stable names and type references
+can still be reused after the function order changes.
 Performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)

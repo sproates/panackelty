@@ -195,6 +195,7 @@ unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenan
 
 unit-runtime-probes:
 	@$(PROBES) tests/runner/stdlib_unit.panack \
+		tests/runner/html_tokenizer_unit.panack \
 		tests/runner/stdlib_error_contracts_unit.panack \
 		tests/runner/stdlib_compatibility_unit.panack \
 		tests/runner/host_runtime_unit.panack \
@@ -251,6 +252,7 @@ $(BUILD_DIR)/vm/http_fixture: tests/http_fixture.c
 	$(CC) $(CFLAGS) $(VM_WARNINGS) $< -o $@
 
 functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPILER) $(BUILD_DIR)/vm/tcp_server $(BUILD_DIR)/vm/tcp_client $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/http_fixture
+	@$(PROFILE) functional/html-tokenizer sh tests/html_tokenizer.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh

@@ -1,0 +1,3712 @@
+{
+  "revision": "c5495c539ca8a79c3c5107f5f14010bcff9a35d5",
+  "cases": [
+    {
+      "id": "pendingSpecChanges.test#1",
+      "file_sha256": "6b56d81ca09afa47d8cb0f33e3fb7169010c3a64493e608ebec921ac098ff8e9",
+      "description": "<!---- >",
+      "input": "<!---- >",
+      "output": [
+        [
+          "Comment",
+          "-- >"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 9
+        }
+      ]
+    },
+    {
+      "id": "test1.test#18",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Simple comment",
+      "input": "<!--comment-->",
+      "output": [
+        [
+          "Comment",
+          "comment"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#19",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Comment, Central dash no space",
+      "input": "<!----->",
+      "output": [
+        [
+          "Comment",
+          "-"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#20",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Comment, two central dashes",
+      "input": "<!-- --comment -->",
+      "output": [
+        [
+          "Comment",
+          " --comment "
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#21",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Comment, central less-than bang",
+      "input": "<!--<!-->",
+      "output": [
+        [
+          "Comment",
+          "<!"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#22",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Unfinished comment",
+      "input": "<!--comment",
+      "output": [
+        [
+          "Comment",
+          "comment"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 12
+        }
+      ]
+    },
+    {
+      "id": "test1.test#23",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Unfinished comment after start of nested comment",
+      "input": "<!-- <!--",
+      "output": [
+        [
+          "Comment",
+          " <!"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 10
+        }
+      ]
+    },
+    {
+      "id": "test1.test#25",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Short comment",
+      "input": "<!-->",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "abrupt-closing-of-empty-comment",
+          "line": 1,
+          "col": 5
+        }
+      ]
+    },
+    {
+      "id": "test1.test#26",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Short comment two",
+      "input": "<!--->",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "abrupt-closing-of-empty-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test1.test#27",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Short comment three",
+      "input": "<!---->",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#28",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "< in comment",
+      "input": "<!-- <test-->",
+      "output": [
+        [
+          "Comment",
+          " <test"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#29",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "<< in comment",
+      "input": "<!--<<-->",
+      "output": [
+        [
+          "Comment",
+          "<<"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#30",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "<! in comment",
+      "input": "<!-- <!test-->",
+      "output": [
+        [
+          "Comment",
+          " <!test"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#31",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "<!- in comment",
+      "input": "<!-- <!-test-->",
+      "output": [
+        [
+          "Comment",
+          " <!-test"
+        ]
+      ]
+    },
+    {
+      "id": "test1.test#32",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Nested comment",
+      "input": "<!-- <!--test-->",
+      "output": [
+        [
+          "Comment",
+          " <!--test"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "nested-comment",
+          "line": 1,
+          "col": 10
+        }
+      ]
+    },
+    {
+      "id": "test1.test#33",
+      "file_sha256": "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219",
+      "description": "Nested comment with extra <",
+      "input": "<!-- <<!--test-->",
+      "output": [
+        [
+          "Comment",
+          " <<!--test"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "nested-comment",
+          "line": 1,
+          "col": 11
+        }
+      ]
+    },
+    {
+      "id": "test2.test#37",
+      "file_sha256": "f0e2bf7d21de13a8e930d350d0a5ad364e2546ce9ca8e938ab8cb63a5bbe417d",
+      "description": "Comment with dash",
+      "input": "<!---x",
+      "output": [
+        [
+          "Comment",
+          "-x"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#100",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \\u000C",
+      "input": "<!-- \f",
+      "output": [
+        [
+          "Comment",
+          " \f"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#101",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--  ",
+      "input": "<!--  ",
+      "output": [
+        [
+          "Comment",
+          "  "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#102",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- !",
+      "input": "<!-- !",
+      "output": [
+        [
+          "Comment",
+          " !"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#103",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \"",
+      "input": "<!-- \"",
+      "output": [
+        [
+          "Comment",
+          " \""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#104",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- &",
+      "input": "<!-- &",
+      "output": [
+        [
+          "Comment",
+          " &"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#105",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- '",
+      "input": "<!-- '",
+      "output": [
+        [
+          "Comment",
+          " '"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#106",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- ,",
+      "input": "<!-- ,",
+      "output": [
+        [
+          "Comment",
+          " ,"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#107",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -",
+      "input": "<!-- -",
+      "output": [
+        [
+          "Comment",
+          " "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#108",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\\u0000",
+      "input": "<!-- -\u0000",
+      "output": [
+        [
+          "Comment",
+          " -�"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "unexpected-null-character",
+          "line": 1,
+          "col": 7
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#109",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\\u0009",
+      "input": "<!-- -\t",
+      "output": [
+        [
+          "Comment",
+          " -\t"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#110",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\\u000A",
+      "input": "<!-- -\n",
+      "output": [
+        [
+          "Comment",
+          " -\n"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 1
+        }
+      ]
+    },
+    {
+      "id": "test3.test#111",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\\u000B",
+      "input": "<!-- -\u000b",
+      "output": [
+        [
+          "Comment",
+          " -\u000b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "control-character-in-input-stream",
+          "line": 1,
+          "col": 7
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#112",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\\u000C",
+      "input": "<!-- -\f",
+      "output": [
+        [
+          "Comment",
+          " -\f"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#113",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- - ",
+      "input": "<!-- - ",
+      "output": [
+        [
+          "Comment",
+          " - "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#114",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -!",
+      "input": "<!-- -!",
+      "output": [
+        [
+          "Comment",
+          " -!"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#115",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\"",
+      "input": "<!-- -\"",
+      "output": [
+        [
+          "Comment",
+          " -\""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#116",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -&",
+      "input": "<!-- -&",
+      "output": [
+        [
+          "Comment",
+          " -&"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#117",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -'",
+      "input": "<!-- -'",
+      "output": [
+        [
+          "Comment",
+          " -'"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#118",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -,",
+      "input": "<!-- -,",
+      "output": [
+        [
+          "Comment",
+          " -,"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#119",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- --",
+      "input": "<!-- --",
+      "output": [
+        [
+          "Comment",
+          " "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#120",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -.",
+      "input": "<!-- -.",
+      "output": [
+        [
+          "Comment",
+          " -."
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#121",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -/",
+      "input": "<!-- -/",
+      "output": [
+        [
+          "Comment",
+          " -/"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#122",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -0",
+      "input": "<!-- -0",
+      "output": [
+        [
+          "Comment",
+          " -0"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#123",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -1",
+      "input": "<!-- -1",
+      "output": [
+        [
+          "Comment",
+          " -1"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#124",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -9",
+      "input": "<!-- -9",
+      "output": [
+        [
+          "Comment",
+          " -9"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#125",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -<",
+      "input": "<!-- -<",
+      "output": [
+        [
+          "Comment",
+          " -<"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#126",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -=",
+      "input": "<!-- -=",
+      "output": [
+        [
+          "Comment",
+          " -="
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#127",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- ->",
+      "input": "<!-- ->",
+      "output": [
+        [
+          "Comment",
+          " ->"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#128",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -?",
+      "input": "<!-- -?",
+      "output": [
+        [
+          "Comment",
+          " -?"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#129",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -@",
+      "input": "<!-- -@",
+      "output": [
+        [
+          "Comment",
+          " -@"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#130",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -A",
+      "input": "<!-- -A",
+      "output": [
+        [
+          "Comment",
+          " -A"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#131",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -B",
+      "input": "<!-- -B",
+      "output": [
+        [
+          "Comment",
+          " -B"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#132",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -Y",
+      "input": "<!-- -Y",
+      "output": [
+        [
+          "Comment",
+          " -Y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#133",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -Z",
+      "input": "<!-- -Z",
+      "output": [
+        [
+          "Comment",
+          " -Z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#134",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -`",
+      "input": "<!-- -`",
+      "output": [
+        [
+          "Comment",
+          " -`"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#135",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -a",
+      "input": "<!-- -a",
+      "output": [
+        [
+          "Comment",
+          " -a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#136",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -b",
+      "input": "<!-- -b",
+      "output": [
+        [
+          "Comment",
+          " -b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#137",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -y",
+      "input": "<!-- -y",
+      "output": [
+        [
+          "Comment",
+          " -y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#138",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -z",
+      "input": "<!-- -z",
+      "output": [
+        [
+          "Comment",
+          " -z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#139",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -{",
+      "input": "<!-- -{",
+      "output": [
+        [
+          "Comment",
+          " -{"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#140",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- -\\uDBC0\\uDC00",
+      "input": "<!-- -􀀀",
+      "output": [
+        [
+          "Comment",
+          " -􀀀"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 9
+        }
+      ]
+    },
+    {
+      "id": "test3.test#141",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- .",
+      "input": "<!-- .",
+      "output": [
+        [
+          "Comment",
+          " ."
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#142",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- /",
+      "input": "<!-- /",
+      "output": [
+        [
+          "Comment",
+          " /"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#143",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- 0",
+      "input": "<!-- 0",
+      "output": [
+        [
+          "Comment",
+          " 0"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#144",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- 1",
+      "input": "<!-- 1",
+      "output": [
+        [
+          "Comment",
+          " 1"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#145",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- 9",
+      "input": "<!-- 9",
+      "output": [
+        [
+          "Comment",
+          " 9"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#146",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- <",
+      "input": "<!-- <",
+      "output": [
+        [
+          "Comment",
+          " <"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#147",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- =",
+      "input": "<!-- =",
+      "output": [
+        [
+          "Comment",
+          " ="
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#148",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- >",
+      "input": "<!-- >",
+      "output": [
+        [
+          "Comment",
+          " >"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#149",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- ?",
+      "input": "<!-- ?",
+      "output": [
+        [
+          "Comment",
+          " ?"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#150",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- @",
+      "input": "<!-- @",
+      "output": [
+        [
+          "Comment",
+          " @"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#151",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- A",
+      "input": "<!-- A",
+      "output": [
+        [
+          "Comment",
+          " A"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#152",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- B",
+      "input": "<!-- B",
+      "output": [
+        [
+          "Comment",
+          " B"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#153",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- Y",
+      "input": "<!-- Y",
+      "output": [
+        [
+          "Comment",
+          " Y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#154",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- Z",
+      "input": "<!-- Z",
+      "output": [
+        [
+          "Comment",
+          " Z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#155",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- `",
+      "input": "<!-- `",
+      "output": [
+        [
+          "Comment",
+          " `"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#156",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- a",
+      "input": "<!-- a",
+      "output": [
+        [
+          "Comment",
+          " a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#157",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- b",
+      "input": "<!-- b",
+      "output": [
+        [
+          "Comment",
+          " b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#158",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- y",
+      "input": "<!-- y",
+      "output": [
+        [
+          "Comment",
+          " y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#159",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- z",
+      "input": "<!-- z",
+      "output": [
+        [
+          "Comment",
+          " z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#160",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- {",
+      "input": "<!-- {",
+      "output": [
+        [
+          "Comment",
+          " {"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#161",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \\uDBC0\\uDC00",
+      "input": "<!-- 􀀀",
+      "output": [
+        [
+          "Comment",
+          " 􀀀"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#162",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--!",
+      "input": "<!--!",
+      "output": [
+        [
+          "Comment",
+          "!"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#163",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\"",
+      "input": "<!--\"",
+      "output": [
+        [
+          "Comment",
+          "\""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#164",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--&",
+      "input": "<!--&",
+      "output": [
+        [
+          "Comment",
+          "&"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#165",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--'",
+      "input": "<!--'",
+      "output": [
+        [
+          "Comment",
+          "'"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#166",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--,",
+      "input": "<!--,",
+      "output": [
+        [
+          "Comment",
+          ","
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#167",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---",
+      "input": "<!---",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#168",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\\u0000",
+      "input": "<!---\u0000",
+      "output": [
+        [
+          "Comment",
+          "-�"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "unexpected-null-character",
+          "line": 1,
+          "col": 6
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#169",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\\u0009",
+      "input": "<!---\t",
+      "output": [
+        [
+          "Comment",
+          "-\t"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#170",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\\u000A",
+      "input": "<!---\n",
+      "output": [
+        [
+          "Comment",
+          "-\n"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 1
+        }
+      ]
+    },
+    {
+      "id": "test3.test#171",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\\u000B",
+      "input": "<!---\u000b",
+      "output": [
+        [
+          "Comment",
+          "-\u000b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "control-character-in-input-stream",
+          "line": 1,
+          "col": 6
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#172",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\\u000C",
+      "input": "<!---\f",
+      "output": [
+        [
+          "Comment",
+          "-\f"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#173",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--- ",
+      "input": "<!--- ",
+      "output": [
+        [
+          "Comment",
+          "- "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#174",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---!",
+      "input": "<!---!",
+      "output": [
+        [
+          "Comment",
+          "-!"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#175",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\"",
+      "input": "<!---\"",
+      "output": [
+        [
+          "Comment",
+          "-\""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#176",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---&",
+      "input": "<!---&",
+      "output": [
+        [
+          "Comment",
+          "-&"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#177",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---'",
+      "input": "<!---'",
+      "output": [
+        [
+          "Comment",
+          "-'"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#178",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---,",
+      "input": "<!---,",
+      "output": [
+        [
+          "Comment",
+          "-,"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#179",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----",
+      "input": "<!----",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#180",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\\u0000",
+      "input": "<!----\u0000",
+      "output": [
+        [
+          "Comment",
+          "--�"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "unexpected-null-character",
+          "line": 1,
+          "col": 7
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#181",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\\u0009",
+      "input": "<!----\t",
+      "output": [
+        [
+          "Comment",
+          "--\t"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#182",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\\u000A",
+      "input": "<!----\n",
+      "output": [
+        [
+          "Comment",
+          "--\n"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 1
+        }
+      ]
+    },
+    {
+      "id": "test3.test#183",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\\u000B",
+      "input": "<!----\u000b",
+      "output": [
+        [
+          "Comment",
+          "--\u000b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "control-character-in-input-stream",
+          "line": 1,
+          "col": 7
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#184",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\\u000C",
+      "input": "<!----\f",
+      "output": [
+        [
+          "Comment",
+          "--\f"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#185",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---- ",
+      "input": "<!---- ",
+      "output": [
+        [
+          "Comment",
+          "-- "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#186",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---- -",
+      "input": "<!---- -",
+      "output": [
+        [
+          "Comment",
+          "-- "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 9
+        }
+      ]
+    },
+    {
+      "id": "test3.test#187",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---- --",
+      "input": "<!---- --",
+      "output": [
+        [
+          "Comment",
+          "-- "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 10
+        }
+      ]
+    },
+    {
+      "id": "test3.test#188",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---- -->",
+      "input": "<!---- -->",
+      "output": [
+        [
+          "Comment",
+          "-- "
+        ]
+      ]
+    },
+    {
+      "id": "test3.test#189",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----  -->",
+      "input": "<!----  -->",
+      "output": [
+        [
+          "Comment",
+          "--  "
+        ]
+      ]
+    },
+    {
+      "id": "test3.test#190",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---- a-->",
+      "input": "<!---- a-->",
+      "output": [
+        [
+          "Comment",
+          "-- a"
+        ]
+      ]
+    },
+    {
+      "id": "test3.test#191",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!",
+      "input": "<!----!",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#192",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!>",
+      "input": "<!----!>",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "incorrectly-closed-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#193",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----! >",
+      "input": "<!----! >",
+      "output": [
+        [
+          "Comment",
+          "--! >"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 10
+        }
+      ]
+    },
+    {
+      "id": "test3.test#194",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!LF>",
+      "input": "<!----!\n>",
+      "output": [
+        [
+          "Comment",
+          "--!\n>"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 2
+        }
+      ]
+    },
+    {
+      "id": "test3.test#195",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!CR>",
+      "input": "<!----!\r>",
+      "output": [
+        [
+          "Comment",
+          "--!\n>"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 2
+        }
+      ]
+    },
+    {
+      "id": "test3.test#196",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!CRLF>",
+      "input": "<!----!\r\n>",
+      "output": [
+        [
+          "Comment",
+          "--!\n>"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 2
+        }
+      ]
+    },
+    {
+      "id": "test3.test#197",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!a",
+      "input": "<!----!a",
+      "output": [
+        [
+          "Comment",
+          "--!a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 9
+        }
+      ]
+    },
+    {
+      "id": "test3.test#198",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!a-",
+      "input": "<!----!a-",
+      "output": [
+        [
+          "Comment",
+          "--!a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 10
+        }
+      ]
+    },
+    {
+      "id": "test3.test#199",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!a--",
+      "input": "<!----!a--",
+      "output": [
+        [
+          "Comment",
+          "--!a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 11
+        }
+      ]
+    },
+    {
+      "id": "test3.test#200",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!a-->",
+      "input": "<!----!a-->",
+      "output": [
+        [
+          "Comment",
+          "--!a"
+        ]
+      ]
+    },
+    {
+      "id": "test3.test#201",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!-",
+      "input": "<!----!-",
+      "output": [
+        [
+          "Comment",
+          "--!"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 9
+        }
+      ]
+    },
+    {
+      "id": "test3.test#202",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!--",
+      "input": "<!----!--",
+      "output": [
+        [
+          "Comment",
+          "--!"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 10
+        }
+      ]
+    },
+    {
+      "id": "test3.test#203",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----!-->",
+      "input": "<!----!-->",
+      "output": [
+        [
+          "Comment",
+          "--!"
+        ]
+      ]
+    },
+    {
+      "id": "test3.test#204",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\"",
+      "input": "<!----\"",
+      "output": [
+        [
+          "Comment",
+          "--\""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#205",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----&",
+      "input": "<!----&",
+      "output": [
+        [
+          "Comment",
+          "--&"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#206",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----'",
+      "input": "<!----'",
+      "output": [
+        [
+          "Comment",
+          "--'"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#207",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----,",
+      "input": "<!----,",
+      "output": [
+        [
+          "Comment",
+          "--,"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#208",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-----",
+      "input": "<!-----",
+      "output": [
+        [
+          "Comment",
+          "-"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#209",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----.",
+      "input": "<!----.",
+      "output": [
+        [
+          "Comment",
+          "--."
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#210",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----/",
+      "input": "<!----/",
+      "output": [
+        [
+          "Comment",
+          "--/"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#211",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----0",
+      "input": "<!----0",
+      "output": [
+        [
+          "Comment",
+          "--0"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#212",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----1",
+      "input": "<!----1",
+      "output": [
+        [
+          "Comment",
+          "--1"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#213",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----9",
+      "input": "<!----9",
+      "output": [
+        [
+          "Comment",
+          "--9"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#214",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----<",
+      "input": "<!----<",
+      "output": [
+        [
+          "Comment",
+          "--<"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#215",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----=",
+      "input": "<!----=",
+      "output": [
+        [
+          "Comment",
+          "--="
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#216",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---->",
+      "input": "<!---->",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ]
+    },
+    {
+      "id": "test3.test#217",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----?",
+      "input": "<!----?",
+      "output": [
+        [
+          "Comment",
+          "--?"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#218",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----@",
+      "input": "<!----@",
+      "output": [
+        [
+          "Comment",
+          "--@"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#219",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----A",
+      "input": "<!----A",
+      "output": [
+        [
+          "Comment",
+          "--A"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#220",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----B",
+      "input": "<!----B",
+      "output": [
+        [
+          "Comment",
+          "--B"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#221",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----Y",
+      "input": "<!----Y",
+      "output": [
+        [
+          "Comment",
+          "--Y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#222",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----Z",
+      "input": "<!----Z",
+      "output": [
+        [
+          "Comment",
+          "--Z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#223",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----`",
+      "input": "<!----`",
+      "output": [
+        [
+          "Comment",
+          "--`"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#224",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----a",
+      "input": "<!----a",
+      "output": [
+        [
+          "Comment",
+          "--a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#225",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----b",
+      "input": "<!----b",
+      "output": [
+        [
+          "Comment",
+          "--b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#226",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----y",
+      "input": "<!----y",
+      "output": [
+        [
+          "Comment",
+          "--y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#227",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----z",
+      "input": "<!----z",
+      "output": [
+        [
+          "Comment",
+          "--z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#228",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----{",
+      "input": "<!----{",
+      "output": [
+        [
+          "Comment",
+          "--{"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#229",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!----\\uDBC0\\uDC00",
+      "input": "<!----􀀀",
+      "output": [
+        [
+          "Comment",
+          "--􀀀"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 9
+        }
+      ]
+    },
+    {
+      "id": "test3.test#230",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---.",
+      "input": "<!---.",
+      "output": [
+        [
+          "Comment",
+          "-."
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#231",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---/",
+      "input": "<!---/",
+      "output": [
+        [
+          "Comment",
+          "-/"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#232",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---0",
+      "input": "<!---0",
+      "output": [
+        [
+          "Comment",
+          "-0"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#233",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---1",
+      "input": "<!---1",
+      "output": [
+        [
+          "Comment",
+          "-1"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#234",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---9",
+      "input": "<!---9",
+      "output": [
+        [
+          "Comment",
+          "-9"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#235",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---<",
+      "input": "<!---<",
+      "output": [
+        [
+          "Comment",
+          "-<"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#236",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---=",
+      "input": "<!---=",
+      "output": [
+        [
+          "Comment",
+          "-="
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#237",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---?",
+      "input": "<!---?",
+      "output": [
+        [
+          "Comment",
+          "-?"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#238",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---@",
+      "input": "<!---@",
+      "output": [
+        [
+          "Comment",
+          "-@"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#239",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---A",
+      "input": "<!---A",
+      "output": [
+        [
+          "Comment",
+          "-A"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#240",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---B",
+      "input": "<!---B",
+      "output": [
+        [
+          "Comment",
+          "-B"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#241",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---Y",
+      "input": "<!---Y",
+      "output": [
+        [
+          "Comment",
+          "-Y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#242",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---Z",
+      "input": "<!---Z",
+      "output": [
+        [
+          "Comment",
+          "-Z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#243",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---`",
+      "input": "<!---`",
+      "output": [
+        [
+          "Comment",
+          "-`"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#244",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---a",
+      "input": "<!---a",
+      "output": [
+        [
+          "Comment",
+          "-a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#245",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---b",
+      "input": "<!---b",
+      "output": [
+        [
+          "Comment",
+          "-b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#246",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---y",
+      "input": "<!---y",
+      "output": [
+        [
+          "Comment",
+          "-y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#247",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---z",
+      "input": "<!---z",
+      "output": [
+        [
+          "Comment",
+          "-z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#248",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---{",
+      "input": "<!---{",
+      "output": [
+        [
+          "Comment",
+          "-{"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#249",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!---\\uDBC0\\uDC00",
+      "input": "<!---􀀀",
+      "output": [
+        [
+          "Comment",
+          "-􀀀"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 8
+        }
+      ]
+    },
+    {
+      "id": "test3.test#250",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--.",
+      "input": "<!--.",
+      "output": [
+        [
+          "Comment",
+          "."
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#251",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--/",
+      "input": "<!--/",
+      "output": [
+        [
+          "Comment",
+          "/"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#252",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--0",
+      "input": "<!--0",
+      "output": [
+        [
+          "Comment",
+          "0"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#253",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--1",
+      "input": "<!--1",
+      "output": [
+        [
+          "Comment",
+          "1"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#254",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--9",
+      "input": "<!--9",
+      "output": [
+        [
+          "Comment",
+          "9"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#255",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--<",
+      "input": "<!--<",
+      "output": [
+        [
+          "Comment",
+          "<"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#256",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--=",
+      "input": "<!--=",
+      "output": [
+        [
+          "Comment",
+          "="
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#257",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--?",
+      "input": "<!--?",
+      "output": [
+        [
+          "Comment",
+          "?"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#258",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--@",
+      "input": "<!--@",
+      "output": [
+        [
+          "Comment",
+          "@"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#259",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--A",
+      "input": "<!--A",
+      "output": [
+        [
+          "Comment",
+          "A"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#260",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--B",
+      "input": "<!--B",
+      "output": [
+        [
+          "Comment",
+          "B"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#261",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--Y",
+      "input": "<!--Y",
+      "output": [
+        [
+          "Comment",
+          "Y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#262",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--Z",
+      "input": "<!--Z",
+      "output": [
+        [
+          "Comment",
+          "Z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#263",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--`",
+      "input": "<!--`",
+      "output": [
+        [
+          "Comment",
+          "`"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#264",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--a",
+      "input": "<!--a",
+      "output": [
+        [
+          "Comment",
+          "a"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#265",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--b",
+      "input": "<!--b",
+      "output": [
+        [
+          "Comment",
+          "b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#266",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--y",
+      "input": "<!--y",
+      "output": [
+        [
+          "Comment",
+          "y"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#267",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--z",
+      "input": "<!--z",
+      "output": [
+        [
+          "Comment",
+          "z"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#268",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--{",
+      "input": "<!--{",
+      "output": [
+        [
+          "Comment",
+          "{"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#269",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\\uDBC0\\uDC00",
+      "input": "<!--􀀀",
+      "output": [
+        [
+          "Comment",
+          "􀀀"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#89",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--",
+      "input": "<!--",
+      "output": [
+        [
+          "Comment",
+          ""
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 5
+        }
+      ]
+    },
+    {
+      "id": "test3.test#90",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\\u0000",
+      "input": "<!--\u0000",
+      "output": [
+        [
+          "Comment",
+          "�"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "unexpected-null-character",
+          "line": 1,
+          "col": 5
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#91",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\\u0009",
+      "input": "<!--\t",
+      "output": [
+        [
+          "Comment",
+          "\t"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#92",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\\u000A",
+      "input": "<!--\n",
+      "output": [
+        [
+          "Comment",
+          "\n"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 1
+        }
+      ]
+    },
+    {
+      "id": "test3.test#93",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\\u000B",
+      "input": "<!--\u000b",
+      "output": [
+        [
+          "Comment",
+          "\u000b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "control-character-in-input-stream",
+          "line": 1,
+          "col": 5
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#94",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!--\\u000C",
+      "input": "<!--\f",
+      "output": [
+        [
+          "Comment",
+          "\f"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#95",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- ",
+      "input": "<!-- ",
+      "output": [
+        [
+          "Comment",
+          " "
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "test3.test#96",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \\u0000",
+      "input": "<!-- \u0000",
+      "output": [
+        [
+          "Comment",
+          " �"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "unexpected-null-character",
+          "line": 1,
+          "col": 6
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#97",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \\u0009",
+      "input": "<!-- \t",
+      "output": [
+        [
+          "Comment",
+          " \t"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "id": "test3.test#98",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \\u000A",
+      "input": "<!-- \n",
+      "output": [
+        [
+          "Comment",
+          " \n"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "eof-in-comment",
+          "line": 2,
+          "col": 1
+        }
+      ]
+    },
+    {
+      "id": "test3.test#99",
+      "file_sha256": "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605",
+      "description": "<!-- \\u000B",
+      "input": "<!-- \u000b",
+      "output": [
+        [
+          "Comment",
+          " \u000b"
+        ]
+      ],
+      "errors": [
+        {
+          "code": "control-character-in-input-stream",
+          "line": 1,
+          "col": 6
+        },
+        {
+          "code": "eof-in-comment",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    }
+  ]
+}

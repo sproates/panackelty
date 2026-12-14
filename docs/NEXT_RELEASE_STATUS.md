@@ -11,9 +11,13 @@ again. The saved worker passed its application and file-backend checks.
 Keep v10 opt-in. The [example follow-up](roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
 brings typed compilation and verification from 44 to 61 of 61 entry points.
 The two compiler formats produced identical typed output for each example.
-The
-[performance investigation](roadmap/records/compiler-performance-recommendation.md)
-has finished. Final acceptance of the measured costs remains open.
+[PR #809](https://github.com/sproates/panackelty/pull/809) passed hosted
+checks before and after merging into `next`. The [merged comparison](roadmap/records/merged-concurrency-performance.md)
+shows that the large VM slowdown has been recovered. After an edit, writing
+v10 still rebuilds unchanged modules. An offline check reused 96% of the
+function bytes for one edit. The production writer still uses whole-artifact
+caching. The next proposed experiment measures actual module reuse.
+Performance acceptance and the default format decision remain open.
 
 ### Provisional progress after integration
 

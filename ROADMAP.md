@@ -1,5 +1,11 @@
 # Roadmap
 
+The [merged comparison](docs/roadmap/records/merged-concurrency-performance.md)
+found that the default compiler built faster than on the pre-concurrency VM.
+The edited build took 5.44 seconds with the typed compiler writing v9 and
+16.03 seconds writing v10. Keep v10 opt-in. The proposed next experiment
+is to reuse unchanged modules. Performance acceptance remains open.
+
 The native composite snapshot prerequisite now copies the admitted data whitelist
 with exact retained-allocation charging, shared-node preservation and escaped-alias
 lifetime. Native fixed-schema queues now integrate those snapshots with existing

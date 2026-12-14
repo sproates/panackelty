@@ -6,6 +6,16 @@
 
 # Validation profiling baseline
 
+## GI#789 after PR #809
+
+The [merged comparison](../docs/roadmap/records/merged-concurrency-performance.md)
+records three rounds across seven compiler configurations, saved-program
+checks and the cooperative worker comparison. The measured tree passed
+local make check in 990 seconds, the [PR checks](https://github.com/sproates/panackelty/actions/runs/49194213088)
+and post-merge [Check](https://github.com/sproates/panackelty/actions/runs/49194557907)
+and [bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/49194557895).
+The offline module experiment and measurements changed no product files.
+
 ## GI#789 retained VM assessment, 13 December 2026
 
 All 63 compiler/runtime cells, 20 cooperative cells, 36 independent

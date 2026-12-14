@@ -5,6 +5,7 @@ For the current release and selected next work, see the [roadmap](../../ROADMAP.
 Dated plans describe the decision at that time; they do not override published release status.
 
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
+- [Compiler and worker performance after PR #809](records/merged-concurrency-performance.md)
 - [Concurrency after development integration](records/concurrency-integration-acceptance.md)
 - [Concurrency integration and performance disposition](records/concurrency-integration-disposition.md)
 - [Compiler performance recommendation for PR #808](records/compiler-performance-recommendation.md)

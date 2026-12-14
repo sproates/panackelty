@@ -116,6 +116,15 @@ No whole-job retries, lower coverage or reduced validation parallelism were adde
 
 ## Validation and performance
 
+During integration, the pinned-action smoke check also exposed an artifact
+lookup failure in [49368581887](https://github.com/sproates/panackelty/actions/runs/49368581887).
+Upload finalized successfully, but the immediate download reported the named
+artifact absent. The API subsequently listed both artifacts as present and
+unexpired. The smoke check now retries each artifact read once after three
+seconds. A second failure still fails the job, and exact restored bytes are
+still compared. This is a bounded read retry, not a workflow rerun policy or
+permission to accept missing evidence. Static contracts preserve that boundary.
+
 Focused checks cover injected failures at all six setup stages, missing
 executables, trace privacy, unusable trace destinations and preserved public
 errors. Existing installer tests check the bounded retry arguments and retain

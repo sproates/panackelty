@@ -1,3 +1,4 @@
+import project/src/compiler/path_support as path_support
 import stdlib/testing as std_testing
 import stdlib/process/legacy as std_process
 import stdlib/bytes as byte_buffer
@@ -16,13 +17,15 @@ pure map_contains(actual: Str, expected: Str): Bool {
 }
 map_command(name: Str, args: [Str], status: Nat, stdout: Str, diagnostic: Str): TestResult {
   mut command: Str = "./bin/panack"
+  mut environment: [Str] = []
   mut command_args: [Str] = args
   if (std_environment.get("PANACK_TEST_COMPILER") != None()) {
     command = "./panack-vm"
+    environment = ["PANACKELTY_VM_PATH=" + path_support.resolve(command)]
     command_args = ["run", std_environment.get("PANACK_TEST_COMPILER").value_or("")]
     for argument in args { command_args = command_args.append(argument) }
   }
-  match std_process.run(map_path(command), command_args, byte_buffer.empty(), std_path.current(), [], std_time.seconds(90), 1048576) {
+  match std_process.run(map_path(command), command_args, byte_buffer.empty(), std_path.current(), environment, std_time.seconds(90), 1048576) {
     Error(error) => std_testing.expect(name, false, "command failed"),
     Ok(actual) => std_testing.expect(name, actual.exit_code == status && actual.signal == 0 &&
       actual.stdout == stdout.encode_utf8() && (if diagnostic == "" { actual.stderr == byte_buffer.empty() } else { map_contains(actual.stderr.decode_utf8(), diagnostic) }),
@@ -66,7 +69,7 @@ main(): Void {
       identity_artifact: Str = root + "/identity.bc"
       identity_map: Str = root + "/identity.pmap"
       identity_plain: Str = root + "/identity-plain.bc"
-      original: Str = "import \"library.panack\" as library\nmain(): Void { print(library.pick[Nat]([7], 0)); print(library.pick[Str]([\"x\"], 0)); }\n"
+      original: Str = "import \"library.panack\" as library\nmain(): Void { print(library.choose(true)); print(library.pick[Nat]([7], 0)); print(library.pick[Str]([\"x\"], 0)); }\n"
       lib_text: Str = "// λ🙂\nimport \"unused.panack\" as unused\npub pure pick[T](items: [T], index: Nat): T { items[index] }\npub pure choose(flag: Bool): Nat { if flag { 1 } else { 2 } }\n"
       map_write(source, original.encode_utf8())
       map_write(library, lib_text.encode_utf8())
@@ -77,20 +80,20 @@ main(): Void {
       results = results.append(std_testing.expect("ordinary artifact identity", map_read(ordinary) == map_read(artifact), "mapping changed bytecode"))
       results = results.append(map_compile(source, second, second_map))
       results = results.append(std_testing.expect("repeated map identity", map_read(sidecar) == map_read(second_map), "nondeterministic map"))
-      results = results.append(map_command("mapped artifact executes", ["run", artifact], 0, "7\nx\n", ""))
-      results = results.append(map_command("ordinary source executes", ["run", source], 0, "7\nx\n", ""))
+      results = results.append(map_command("mapped artifact executes", ["run", artifact], 0, "1\n7\nx\n", ""))
+      results = results.append(map_command("ordinary source executes", ["run", source], 0, "1\n7\nx\n", ""))
       lookup: [Str] = map_lookup(artifact, source, sidecar, "project/library.panack:pick", "2")
-      expected: Str = "source-map: expression\nfunction: project/library.panack:pick\ninstruction: 2\nfile: project/library.panack\nrange: 85..97\nstart: 3:47\nend: 3:59\nexpression: items[index]\n"
+      expected: Str = "source-map: lowered\nfunction: project/library.panack:pick\ninstruction: 2\nfile: project/library.panack\nrange: 85..97\nstart: 3:47\nend: 3:59\nexpression: items[index]\nreason: typed lowering\n"
       results = results.append(map_command("imported generic exact location", lookup, 0, expected, ""))
       results = results.append(map_command("lowered condition attribution", map_lookup(artifact, source, sidecar, "project/library.panack:choose", "1"), 0,
-        "source-map: lowered\nfunction: project/library.panack:choose\ninstruction: 1\nfile: project/library.panack\nrange: 135..159\nstart: 4:36\nend: 4:60\nexpression: if flag { 1 } else { 2 }\nreason: Select the branch specified by the if expression.\n", ""))
+        "source-map: lowered\nfunction: project/library.panack:choose\ninstruction: 1\nfile: project/library.panack\nrange: 135..159\nstart: 4:36\nend: 4:60\nexpression: if flag { 1 } else { 2 }\nreason: typed lowering\n", ""))
       for point in ["4", "4294967295"] {
         results = results.append(map_command("unmapped or out-of-range PC", map_lookup(artifact, source, sidecar, "project/library.panack:pick", point), 0, "source-map: unavailable\n", ""))
       }
       results = results.append(map_command("unknown function", map_lookup(artifact, source, sidecar, "missing", "2"), 0, "source-map: unavailable\n", ""))
       reverse = ["locate", artifact, "--source", source, "--source-map", sidecar, "--source-file", "project/library.panack", "--source-at"]
       results = results.append(map_command("reverse maps index to shared generic code", reverse.concat(["3","52"]), 0,
-        "Source: items[index]\nproject/library.panack:pick (shared generic body) instruction 2: INDEX_GET\n", ""))
+        "Source: items[index]\nproject/library.panack:pick (shared generic body) instruction 2: INDEX_GET (typed lowering)\n", ""))
       results = results.append(map_command("reverse distinguishes import with no code", reverse.concat(["2","9"]), 0,
         "This import selects a module at compile time. It produces no standalone instructions.\n", ""))
       results = results.append(map_command("reverse distinguishes no source construct", reverse.concat(["1","1"]), 0,
@@ -135,10 +138,10 @@ main(): Void {
       results = results.append(map_command("staged mapped artifact executes", ["run", identity_artifact], 0, "11\n22\n", ""))
       results = results.append(map_command("qualified left identity location",
         map_lookup(identity_artifact, source, identity_map, "project/library.panack:duplicate", "0"), 0,
-        "source-map: expression\nfunction: project/library.panack:duplicate\ninstruction: 0\nfile: project/library.panack\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 11\n", ""))
+        "source-map: lowered\nfunction: project/library.panack:duplicate\ninstruction: 0\nfile: project/library.panack\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 11\nreason: typed lowering\n", ""))
       results = results.append(map_command("qualified right identity location",
         map_lookup(identity_artifact, source, identity_map, "project/right.panack:duplicate", "0"), 0,
-        "source-map: expression\nfunction: project/right.panack:duplicate\ninstruction: 0\nfile: project/right.panack\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 22\n", ""))
+        "source-map: lowered\nfunction: project/right.panack:duplicate\ninstruction: 0\nfile: project/right.panack\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 22\nreason: typed lowering\n", ""))
       results = results.append(map_command("ambiguous bare function rejected",
         map_lookup(identity_artifact, source, identity_map, "duplicate", "0"), 1, "", "ambiguous function selector duplicate"))
       results = results.append(map_command("wrong module identity rejected",
@@ -161,7 +164,7 @@ main(): Void {
         Ok(output) => { results = results.append(std_testing.expect("directory alias setup", output.exit_code == 0 && output.signal == 0, "ln failed")); }
       }
       results = results.append(map_command("refuse directory alias pair", ["compile", source, "-o", real + "/out.bc", "--source-map", alias + "/out.bc"], 1, "", "discard any partial output"))
-      results = results.append(map_command("alias never overwrites artifact", ["run", real + "/out.bc"], 0, "7\nx\n", ""))
+      results = results.append(map_command("alias never overwrites artifact", ["run", real + "/out.bc"], 0, "1\n7\nx\n", ""))
       std_filesystem.remove_file(map_path(real + "/out.bc"));
       std_filesystem.remove_file(map_path(alias));
       std_filesystem.remove_directory(map_path(real));

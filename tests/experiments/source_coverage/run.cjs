@@ -255,7 +255,7 @@ main(): Nat {
   // The verifier accepts a RETURN elsewhere; the executed path can still fall
   // off a function. Observation must not read beyond the instruction array.
   const falloff = path.join(work,'falloff.bc');
-  fs.writeFileSync(falloff,Buffer.from('50414e41434b4243000009000100046d61696e00000000000313000000021400000000','hex'));
+  fs.writeFileSync(falloff,require('../typed_falloff.cjs')('00000000'));
   const fallen = observe({artifact:falloff},'count',1);
   check(fallen.status === 2 && fallen.stderr === observe({artifact:falloff},'bulk',1).stderr, 'falloff delegates safely to the VM trap');
   const loop = fixture('loop',fs.readFileSync(path.join(__dirname,'../runtime_provenance/loop.panack'),'utf8'));

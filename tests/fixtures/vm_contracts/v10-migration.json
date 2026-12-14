@@ -1,0 +1,138 @@
+{
+  "baseline": "8aa335a7302900bd6e7136340ead9b8366f4952a",
+  "unchanged_observations": 120,
+  "changed_diagnostics": [
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-1",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-2",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-3",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-4",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-5",
+      "previous": "error: VM trap: sleep requires Duration",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-6",
+      "previous": "error: VM trap: UTF-8 decode requires Bytes",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-7",
+      "previous": "error: VM trap: process requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-24",
+      "previous": "error: VM trap: indirect call target was not found",
+      "current": "error: VM trap: invalid typed callable",
+      "reason": "Typed callable value boundary"
+    },
+    {
+      "name": "BytecodeContractTests-forged_runtime_safety_failures_trap_in_the_oracle-25",
+      "previous": "error: VM trap: indirect call requires a callable",
+      "current": "error: VM trap: invalid typed callable",
+      "reason": "Typed callable value boundary"
+    },
+    {
+      "name": "BytecodeContractTests-indirect_calls_recheck_purity_at_runtime-1",
+      "previous": "error: VM trap: pure function invokes impure callable",
+      "current": "error: VM trap: invalid typed callable effect",
+      "reason": "Typed callable effect boundary"
+    },
+    {
+      "name": "NativeLoaderTests-rejects_forged_structural_and_semantic_violations-5",
+      "previous": "error: invalid INTERPOLATE operand",
+      "current": "error: unsupported typed execution profile",
+      "reason": "Typed verifier boundary"
+    },
+    {
+      "name": "NativeLoaderTests-rejects_forged_structural_and_semantic_violations-6",
+      "previous": "error: call to unknown function",
+      "current": "error: unsupported typed execution profile",
+      "reason": "Typed verifier boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-1",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-2",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-3",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-4",
+      "previous": "error: VM trap: filesystem requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-5",
+      "previous": "error: VM trap: sleep requires Duration",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-6",
+      "previous": "error: VM trap: UTF-8 decode requires Bytes",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-7",
+      "previous": "error: VM trap: process requires Path",
+      "current": "error: VM trap: invalid typed native await result",
+      "reason": "Typed host operand/result boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-24",
+      "previous": "error: VM trap: indirect call target was not found",
+      "current": "error: VM trap: invalid typed callable",
+      "reason": "Typed callable value boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_traps_on_forged_dynamic_failures-25",
+      "previous": "error: VM trap: indirect call requires a callable",
+      "current": "error: VM trap: invalid typed callable",
+      "reason": "Typed callable value boundary"
+    },
+    {
+      "name": "NativeExecutionTests-native_vm_rechecks_indirect_call_purity-1",
+      "previous": "error: VM trap: pure function invokes impure callable",
+      "current": "error: VM trap: invalid typed callable effect",
+      "reason": "Typed callable effect boundary"
+    }
+  ]
+}

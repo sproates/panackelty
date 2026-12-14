@@ -538,7 +538,7 @@ static char **strings(Reader *r, uint16_t count, bool names)
     return items;
 }
 
-static bool instruction(Reader *r, Instruction *in, bool typed)
+static bool instruction(Reader *r, Instruction *in)
 {
     uint16_t count;
     uint32_t ignored;
@@ -548,18 +548,15 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
     }
     switch (in->op) {
     case OP_TYPED_MATCH:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         if (!u32(r, &ignored) || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
         in->count = ignored;
         return true;
     case OP_TYPED_VARIANT:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         if (!u32(r, &in->target) || !u8(r, &in->arity) || !u16(r, &count)) return false;
         if (count > VM_SCHEMA_MAX_ARITY) { fail(r, "typed constructor arity exceeds limit"); return false; }
         in->count = count;
         return true;
     case OP_TYPED_CONVERT:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         if (!u32(r, &in->target) || !u32(r, &ignored)) return false;
         in->count = ignored;
         return true;
@@ -568,13 +565,11 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         /* Creation has one ordinary value operand and an explicit State type. */
         /* fall through */
     case OP_TYPED_FUNCTION:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);
         return in->name && u32(r, &in->target);
     case OP_TYPED_HOST_CALL:
     case OP_TYPED_HTTP_CALL:
     case OP_TYPED_TCP_AWAIT:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);
         if (!in->name || !u8(r, &in->arity)) return false;
         if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
@@ -587,7 +582,6 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
             if (!u32(r, &in->type_arguments[i])) return false;
         return u32(r, &in->target);
     case OP_TYPED_NATIVE_AWAIT:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);
         if (!in->name || !u8(r, &in->arity) || !u32(r, &in->target)) return false;
         if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
@@ -596,7 +590,6 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
     case OP_TYPED_AWAIT_CALL:
     case OP_TYPED_CALL: {
         uint8_t generics;
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         in->name = text(r, true);
         if (!in->name || !u8(r, &in->arity) || !u8(r, &generics)) return false;
         if (generics > VM_SCHEMA_MAX_ARITY || in->arity > VM_SCHEMA_MAX_ARITY) {
@@ -612,7 +605,6 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
         return in->op != OP_TYPED_CLOSURE || u32(r, &in->target);
     }
     case OP_TYPED_RECORD:
-        if (!typed) { fail(r, "unknown bytecode opcode"); return false; }
         if (!u32(r, &in->target) || !u16(r, &count)) return false;
         if (count > VM_SCHEMA_MAX_ARITY) { fail(r, "typed constructor arity exceeds limit"); return false; }
         in->count = count;
@@ -634,7 +626,7 @@ static bool instruction(Reader *r, Instruction *in, bool typed)
     case OP_AWAIT_VALUE:
     case OP_CALL_VALUE:
         if (!u8(r, &in->arity)) return false;
-        if (typed && in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
+        if (in->arity > VM_SCHEMA_MAX_ARITY) { fail(r, "typed call arity exceeds limit"); return false; }
         return true;
     case OP_UNARY:
         if (!u8(r, &in->code) || in->code > 1) {
@@ -716,11 +708,11 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         *error = r.error;
         return false;
     }
-    if (version != 9 && version != 10) {
+    if (version != 10) {
         *error = "unsupported bytecode version";
         return false;
     }
-    r.typed_names = version == 10;
+    r.typed_names = true;
     if (!u16(&r, &count)) {
         *error = r.error;
         return false;
@@ -736,7 +728,7 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         return false;
     }
     size_t total = 0;
-    if (version == 10) {
+    {
         const uint8_t *sections[3] = {0};
         uint32_t lengths[3] = {0};
         const size_t limits[] = {MAX_SCHEMA_SECTION, MAX_SCHEMA_FUNCTION_SECTION, MAX_SCHEMA_VARIANT_SECTION};
@@ -795,7 +787,7 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
             break;
         }
         for (size_t j = 0; j < ins && !r.error; j++) {
-            instruction(&r, &f->ins[j], version == 10);
+            instruction(&r, &f->ins[j]);
         }
     }
     if (!r.error && r.at != r.len) {

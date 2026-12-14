@@ -268,13 +268,13 @@ printf 'ok\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 capture failure 30 env -u PANACKELTY_VM_PATH "$vm" run "$driver" check "$work/direct.bc"
 contains "$work/stderr" PANACKELTY_VM_PATH
-capture 0 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" check "$work/v9.bc"
-equal_files "$work/expected" "$work/stdout"
+capture 1 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" check "$work/v9.bc"
+contains "$work/stderr" "unsupported bytecode version"
 capture failure 30 env -u PANACKELTY_VM_PATH "$vm" run "$driver" check "$work/v9.bc"
 contains "$work/stderr" PANACKELTY_VM_PATH
 capture 1 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" disasm "$work/v9.bc"
 [ ! -s "$work/stdout" ] || fail 'direct compiler produced a legacy listing'
-contains "$work/stderr" 'requires typed v10 bytecode'
+contains "$work/stderr" 'unsupported bytecode version'
 capture 0 30 "$vm" disasm "$work/direct.bc"
 cp "$work/stdout" "$work/native-listing"
 capture 0 30 env PANACKELTY_VM_PATH="$vm" "$vm" run "$driver" disasm "$work/direct.bc"
@@ -290,7 +290,7 @@ pass
 case_name=typed-writer-disassembly-without-execution
 capture failure 30 "$panack" disasm "$work/v9.bc"
 [ ! -s "$work/stdout" ] || fail 'v9 artifact produced a typed listing'
-contains "$work/stderr" 'requires typed v10 bytecode'
+contains "$work/stderr" 'unsupported bytecode version'
 
 capture 0 30 "$panack" disasm "$project/main.panack"
 contains "$work/stdout" 'BYTECODE|10'
@@ -306,7 +306,12 @@ printf 'not bytecode' > "$work/invalid-listing.bc"
 capture failure 30 "$panack" disasm "$work/invalid-listing.bc"
 [ ! -s "$work/stdout" ] || fail 'invalid artifact produced a listing'
 contains "$work/stderr" 'not a Panackelty bytecode file'
-printf 'PANACKBC\000\000\011\000\000' > "$work/no-main.bc"
+node - "$work/no-main.bc" <<'JSWIRE'
+const fs=require('fs'); const b=Buffer.alloc(65);
+Buffer.from('PANACKBC\0').copy(b); b.writeUInt16BE(10,9);
+b.writeUInt32BE(20,13); b.writeUInt32BE(8,37); b.writeUInt32BE(12,49);
+fs.writeFileSync(process.argv[2],b);
+JSWIRE
 capture failure 30 "$panack" disasm "$work/no-main.bc"
 [ ! -s "$work/stdout" ] || fail 'unverified artifact produced a listing'
 contains "$work/stderr" 'main'
@@ -344,6 +349,7 @@ printf '42\n3\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 capture 0 30 "$panack" disasm "$work/edited.bc"
 equal_files "$work/source-listing" "$work/stdout"
-capture 0 30 "$panack" run "$work/v9.bc"
+capture 1 30 "$panack" run "$work/v9.bc"
+contains "$work/stderr" "unsupported bytecode version"
 test ! -s "$work/stdout" || fail 'unexpected minimal fixture output'
 pass

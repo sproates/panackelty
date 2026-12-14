@@ -2,24 +2,15 @@
 
 ## Bytecode retirement
 
-The launcher and direct compiler now emit only v10. The [bootstrap seed](../bootstrap/README.md), package builds and
-[instruction coverage](reference/SOURCE_COVERAGE.md) use v10. The VM
-still runs v9. The [execution tests](../tests/compile_direct.cjs) now check
-v10 output from the production compiler against the writer probe and fixed
-expectations. The [native extension proof](../tests/native_contract_extension.sh)
-also uses v10. The compiler and VM independently reject operations without the
-required contracts. The compiler no longer writes v9 artifacts or maps.
-Incremental builds use a v10 module snapshot. The watchdog covers typed
-compilation and the explanation checker. The VM is now the only reader in the toolchain.
-Both disassembly entry points require v10. The v9 reference decoder lives
-in the test suite. The remaining work is to migrate the low-level fixtures
-and retire the native v9 reader and historical codec. The
-[retirement inventory](roadmap/records/v9-reader-retirement.md) records the baseline and migration order.
-Nested children and all host/TCP fixtures now use v10, leaving 221 checked-in
-v9 bytecode and VM artifacts plus generated coverage/provenance programs.
-Three original TCP vectors are retained under the legacy bytecode codec tests
-to preserve its exact decoder diagnostics until that reference implementation
-is retired. The host/TCP acceptance fixtures themselves all use v10. No release allocation has changed.
+The production toolchain uses v10 exclusively. The compiler emits v10 and the
+native VM rejects v9 during checking, execution and disassembly, including
+nested invocation. Saved v9 programs must be recompiled from source.
+
+Native bytecode fixtures, VM execution and mutation corpora, and generated
+coverage/provenance programs now use v10. The [retirement record](roadmap/records/v9-reader-retirement.md)
+tracks the migration and diagnostic changes. Historical reference-codec tests
+retain their independent v9 data and assertions. They do not provide production
+compatibility. No release allocation has changed.
 
 ## Current concurrency decision record
 

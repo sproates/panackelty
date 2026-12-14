@@ -95,7 +95,7 @@ try {
   // falling off the function, including after observation was disabled.
   for (const [name,tail] of [['scalar','00000000'],['unsupported','070000']]) {
     const artifact=path.join(work,`falloff-${name}.bc`);
-    fs.writeFileSync(artifact,Buffer.from('50414e41434b4243000009000100046d61696e000000000003130000000214'+tail,'hex'));
+    fs.writeFileSync(artifact,require('../typed_falloff.cjs')(tail));
     const fallen=observe({artifact},'ring',128,true,true,1);
     check(fallen.status===2 && fallen.rootState==='missing', name+' falloff delegates safely to VM trap');
   }

@@ -28,8 +28,8 @@ multi-value stack underflow against both VM implementations.
 The in-progress typed transport implementation includes an internal bounded
 schema-section reader, `decode_schema`. It produces copied, budgeted metadata;
 it is not an executable artifact entry point. The launcher defaults to v10.
-The native VM reads both versions. The bootstrap and the Panackelty artifact
-decoder retain v9. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+The native VM and bootstrap use v10 exclusively. A historical reference
+decoder remains isolated in the tests. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
 for its provisional encoding, limits and ownership rules.
 
 `panack-vm disasm ARTIFACT.bc` decodes and verifies a complete v10 artifact before
@@ -241,7 +241,7 @@ belong to `execute.c`. No implementation is included through a header.
 | --- | --- | --- |
 | Program model | `program.h`, `program.c` | Decoded constants, named functions, instructions, cleanup |
 | Schema ownership | `schema.h`, `schema.c` | Bounded v10 declaration/type/function/variant metadata, closed generic environments, checked values and independently retained budgets |
-| Loader | `decode.h`, `decode.c` | Bounded v9 and v10 decoding; v10 integrates the declaration, function and variant schema sections |
+| Loader | `decode.h`, `decode.c` | Bounded v10 decoding; integrates the declaration, function and variant schema sections |
 | Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity; v10 schema, binder and typed-instruction checks before checked execution |
 | Values | `value.h`, `value.c` | Tagged values, constructors, equality, reference counting |
 | Numerics | `numeric.h`, `numeric.c`, `bigint.h`, `bigint.c` | Exact arithmetic and checked conversions |

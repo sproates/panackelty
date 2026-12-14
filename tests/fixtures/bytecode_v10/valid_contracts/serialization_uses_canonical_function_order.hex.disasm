@@ -1,0 +1,12 @@
+BYTECODE|10
+TYPE|t0|kind=0|target=12|binder=4294967295|arguments=[]
+BINDER|0|arity=0
+BINDER|1|arity=0
+CONTRACT|0|binder=0|parameters=[]|result=t0|effect=0
+CONTRACT|1|binder=1|parameters=[]|result=t0|effect=1
+FUNCTION|"main"|impure|[]
+0|CALL|"zebra"|arity=0
+1|RETURN
+FUNCTION|"zebra"|pure|[]
+0|CONST|Void
+1|RETURN

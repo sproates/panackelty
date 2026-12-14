@@ -73,7 +73,7 @@ try {
   const badJump=Buffer.from(bytes);badJump.writeUInt32BE(0xffffffff,matches[0]+6);reject(badJump,/jump target/);
   for(const op of [27,28]){
     const legacy=Buffer.concat([Buffer.from('PANACKBC\0'),Buffer.from([0,9,0,1,0,4]),Buffer.from('main'),Buffer.from([1,0,0,0,0,1,op])]);
-    reject(legacy,/unknown bytecode opcode/);
+    reject(legacy,/unsupported bytecode version/);
   }
   const pick='enum Pick { Empty, Item(Nat), Pair(Nat,Nat) }\nrecord Answer { value:Nat }\npure pass(n:Nat):Nat { n }\n';
   const select='match Pick.Pair(8,1) { Pick.Empty()=>1, Pick.Item(x)=>x, Pick.Pair(a,b)=>b }';

@@ -73,6 +73,7 @@ function check(options, accepted, command = 'check') {
   assert.ifError(result.error);
   assert.equal(result.status, accepted ? 0 : 1, JSON.stringify(options) + ': ' + result.stdout + result.stderr);
   if (!accepted) assert.match(result.stdout + result.stderr, /error:/);
+  if (options.legacy) assert.equal(result.stderr, 'error: unsupported bytecode version\n');
 }
 try {
   check({}, true, 'run');
@@ -95,7 +96,7 @@ try {
   check({unknownCore: true}, false);
   for (const store of ['array', 'append', 'map', 'set']) {
     check({store}, false, 'run');
-    check({store, legacy: true}, true, 'run');
+    check({store, legacy: true}, false, 'run');
   }
   console.log('typed Void: result-only identity, generic completion and invalid data roles passed');
 } finally { fs.rmSync(directory, {recursive: true, force: true}); }

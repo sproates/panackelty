@@ -75,7 +75,7 @@ function conversion_vectors(bytes, artifact) {
   reject(unreachable,/unsupported typed execution profile/);
   const legacy=Buffer.concat([Buffer.from('PANACKBC\0'),Buffer.from([0,9,0,1,0,4]),Buffer.from('main'),
     Buffer.from([0,0,0,0,0,1,26,0,0,0,0,0,0,0,1])]);
-  reject(legacy,/unknown bytecode opcode/);
+  reject(legacy,/unsupported bytecode version/);
 }
 try {
   const input = path.join(dir,'source.panack'), artifact = path.join(dir,'saved.bc');

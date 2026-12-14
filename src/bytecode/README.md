@@ -51,7 +51,8 @@ bytecode version produces byte-identical artifacts. Loading and reserializing a
 canonical artifact also preserves every byte. Unit tests enforce repeated-build,
 function-order, and load/reserialize identity.
 
-The native loader checks and runs v9 and v10. Disassembly requires v10.
+The native loader accepts only v10. Historical v9 data remains isolated in
+the reference-codec tests and explicit version-rejection cases.
 
 ## Compiler and test readers
 

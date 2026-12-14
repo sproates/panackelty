@@ -1,6 +1,6 @@
 # VM contract corpus
 
-These version-8 hexadecimal artifacts were captured from the original tests at
+The historical hexadecimal artifacts were captured from the original tests at
 `9677518` before retirement. All 38 original selected methods passed during
 capture. The compile-time nonterminating Decimal safeguard retired with stage-0;
 compiler/stdlib loading now uses fixed artifact expectations; the other 36 methods expand into 145 native
@@ -95,3 +95,16 @@ Live Python VM, seeded arithmetic, registry and artifact oracles are retired.
 and artifact bytes under ordinary, sanitizer and coverage builds. See
 `../../ORACLE_REPLACEMENT.md` for the case audit. The final implementation and
 harness removal is recorded in `../../PYTHON_REMOVAL.md`.
+
+## Native v10 corpus
+
+All executable artifacts now use v10. Historical case names remain stable.
+The migration preserved 120 exact status/stdout/stderr observations. The other
+22 retain their rejection or runtime-trap status and empty output, with the
+explicit typed diagnostics recorded in `v10-migration.json`. Malformed typed
+callables and effect violations remain distinct. Host operands that fail the
+typed boundary report the current typed native-result trap.
+
+The operand mutation corpus uses typed records and variants. Its decoder
+truncation, byte-mutation and allocation-failure sweeps remain active. No native
+execution path accepts v9, including nested programs.

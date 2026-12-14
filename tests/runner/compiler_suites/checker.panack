@@ -4,12 +4,10 @@ import project/tests/runner/compiler_backend_fixtures::{check_source_types}
 import project/src/compiler/loader::{LoadedProject, load_project}
 import stdlib/testing as std_testing
 import project/src/compiler/filesystem_support as filesystem_support
-import project/src/bytecode/codec::{serialize_bytecode}
-import project/src/compiler/lexer::{lex}
-import project/src/compiler/parser::{parse_program_complete,indexed_program}
+import project/src/bytecode/typed_codec::{compile_typed_source}
+import project/src/compiler/parser::{indexed_program}
 import project/src/compiler/checker::{check_loaded_source_types,check_program_types}
 import project/src/compiler/resolver::{LoadedSource,render_resolver_diagnostics}
-import project/src/compiler/emitter::{compile_program}
 import stdlib/host as std_host
 import stdlib/testing::{TestResult}
 // Shared source fixtures preserve independently recorded acceptance expectations.
@@ -84,16 +82,13 @@ checker_mutation_matrix(): [TestResult] {
         expected: Nat = expected_values[bound_index][value]
         fresh: Str = prefix +
           "actual: Nat = if n >= ${bound} { n - ${bound} } else { 0 }; " +
-          "if actual != ${expected} { process_exit(1) } } }"
+          "if actual != ${expected} { print([0][1]) } } }"
         status: Str = check_source_types(fresh)
         results = results.append(checker_unit_compare(label + "/fresh", status, "ok"))
         if status == "ok" {
-          match lex(fresh) {
-            Error(errors) => { results = results.append(std_testing.expect(label, false, "lex failed")) },
-            Ok(tokens) => { match parse_program_complete(tokens) {
-              Error(error) => { results = results.append(std_testing.expect(label, false, error.message)) },
-              Ok(program) => { std_host.run(serialize_bytecode(compile_program(program)), []) }
-            } }
+          match compile_typed_source(fresh) {
+            Error(error) => { results = results.append(std_testing.expect(label, false, error)) },
+            Ok(program) => { std_host.run(program, []) }
           }
         }
         shape = shape + 1

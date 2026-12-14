@@ -258,6 +258,14 @@
     {
       "path": "src/html/comment_test.panack",
       "reason": "Internal comment-scanner test support, executed by the unit runner; source-coverage collection is not yet integrated."
+    },
+    {
+      "path": "src/html/document.panack",
+      "reason": "Development document parser and extraction are checked by focused source/saved-bytecode tests outside coverage collection."
+    },
+    {
+      "path": "src/html/document_test.panack",
+      "reason": "Development document parser test support runs through the unit and functional suites; source coverage is not collected."
     }
   ],
   "units": [

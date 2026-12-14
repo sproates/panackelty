@@ -1,5 +1,10 @@
 # Roadmap
 
+RM#191 / GI#789 now has a [small-document extraction batch](docs/roadmap/records/html-document-extraction.md):
+read a saved HTML page and extract its title and links through an explicit supported
+subset. Fifty-five focused checks and source/saved-v10 example checks pass; full
+integration validation is pending. The general parser and crawler remain unfinished.
+
 RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789):
 the [first internal HTML tokenizer batch](docs/roadmap/records/html-tokenizer-foundation.md)
 implements comment states, original-source positions, recovery/strict diagnostics

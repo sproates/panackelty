@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+PANACKELTY_BOOTSTRAP_ROOT=$PWD
+export PANACKELTY_BOOTSTRAP_ROOT
+work=$(mktemp -d "${TMPDIR:-/tmp}/panack-html-document.XXXXXX")
+trap 'rm -r "$work"' 0
+trap 'exit 1' HUP INT TERM
+panack=${PANACK_BIN:-./bin/panack}
+vm=${PANACK_VM:-./panack-vm}
+"$panack" src/html/document_test.panack > "$work/unit-source.out"
+grep -qx 'tests: 55, failures: 0' "$work/unit-source.out"
+"$panack" compile src/html/document_test.panack -o "$work/unit.bc" > /dev/null
+"$vm" check "$work/unit.bc" > /dev/null
+"$panack" run "$work/unit.bc" > "$work/unit-bytecode.out"
+cmp "$work/unit-source.out" "$work/unit-bytecode.out"
+example=examples/html/extract_saved_page/main.panack
+"$panack" "$example" tests/fixtures/html_document/page.html > "$work/source.out"
+cmp tests/fixtures/html_document/page.stdout "$work/source.out"
+"$panack" compile "$example" -o "$work/extract.bc" > /dev/null
+"$vm" check "$work/extract.bc" > /dev/null
+"$panack" run "$work/extract.bc" tests/fixtures/html_document/page.html > "$work/bytecode.out"
+cmp "$work/source.out" "$work/bytecode.out"
+printf '<!doctype html><html><head></head><body><table></table></body></html>' > "$work/unsupported.html"
+printf '\377' > "$work/invalid.html"
+for mode in source bytecode; do
+  for input in unsupported invalid missing; do
+    if [ "$mode" = source ]; then
+      set -- "$example" "$work/$input.html"
+    else
+      set -- run "$work/extract.bc" "$work/$input.html"
+    fi
+    if "$panack" "$@" > "$work/error.out" 2> "$work/error.err"; then
+      echo "HTML extraction unexpectedly accepted $input in $mode" >&2
+      exit 1
+    fi
+    test ! -s "$work/error.out"
+    test -s "$work/error.err"
+    case "$input" in
+      unsupported) grep -q 'element or parent context not implemented' "$work/error.err" ;;
+      invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
+    esac
+  done
+done
+if "$panack" "$example" > "$work/usage.out" 2> "$work/usage.err"; then exit 1; fi
+grep -qx 'Usage: extract_saved_page FILE' "$work/usage.err"
+printf '%s\n' 'HTML documents: focused checks and saved-page extraction passed in source and saved v10.'

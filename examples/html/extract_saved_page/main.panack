@@ -1,0 +1,42 @@
+// Run from the repository checkout; this development API is not installed.
+import project/src/html/document as html
+import stdlib/host as host
+import stdlib/path as paths
+import stdlib/filesystem as files
+import stdlib/encoding/utf8 as utf8
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 1 {
+    host.stderr("Usage: extract_saved_page FILE")
+    host.exit(2)
+  }
+  path <- paths.from_text(arguments[0]) or problem {
+    host.stderr("Invalid input path")
+    host.exit(2)
+  }
+  data <- files.read(path, 65536) or problem {
+    host.stderr(problem.render())
+    host.exit(1)
+  }
+  source <- utf8.decode(data) or problem {
+    host.stderr("Input must be UTF-8")
+    host.exit(1)
+  }
+  options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+  document <- html.parse(source, options) or problem {
+    host.stderr("HTML at byte ${problem.offset}: ${problem.detail}")
+    host.exit(1)
+  }
+  extracted <- html.extract(document, 1048576) or problem {
+    host.stderr(problem.detail)
+    host.exit(1)
+  }
+  title = extracted.title ?? "(none)"
+  print("Title: ${title}")
+  for link in extracted.links {
+    print("${link.text} -> [${link.href}]")
+  }
+  print("Diagnostics: ${document.diagnostic_count}")
+  ()
+}

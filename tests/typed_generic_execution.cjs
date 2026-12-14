@@ -110,11 +110,11 @@ try {
     fs.writeFileSync(file, artifact({...asyncBase,...options}));
     run('./panack-vm', ['check',file], false, diagnostic);
   }
-  // v9 cannot consume the extra call operands, even without schema sections.
+  // Retired v9 artifacts cannot enter typed execution.
   for (const opcode of [25,29]) {
     const legacy = cat(Buffer.from('PANACKBC\0'), u16(9), u16(1), fn('main', [], [call('main', [],0,opcode)]));
     fs.writeFileSync(file, legacy);
-    run('./panack-vm', ['run', file], false, /unknown bytecode opcode/);
+    run('./panack-vm', ['run', file], false, /unsupported bytecode version/);
   }
   console.log('typed generic execution: saved calls, hidden environments, phantom identity and rejection passed');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

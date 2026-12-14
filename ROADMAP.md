@@ -10,8 +10,9 @@ The edited build took 5.44 seconds with the typed compiler writing v9 and
 16.03 seconds writing v10. The [incremental writer](docs/roadmap/records/typed-module-cache.md)
 now reuses unchanged modules after a local edit. The development launcher and direct compiler
 emit only v10 for standalone and package applications. The [bootstrap seed](bootstrap/README.md)
-also uses v10. Instruction coverage uses the same format. The remaining
-[retirement work](docs/NEXT_RELEASE_STATUS.md#bytecode-retirement) is separate. The [default build assessment](docs/roadmap/records/v10-default-performance.md)
+also uses v10. Instruction coverage uses the same format. The native VM now accepts v10 only,
+including nested programs. [Historical codec tests](docs/NEXT_RELEASE_STATUS.md#bytecode-retirement)
+remain isolated from the production toolchain. The [default build assessment](docs/roadmap/records/v10-default-performance.md)
 measured 6.74 seconds after a local edit and 16.89 seconds after a
 shared parser edit. Cooperative handlers took 1.78–1.92 times the direct
 call time on one CPU-bound batch. The [performance scorecard](docs/roadmap/records/standing-performance-engineering--ongoing.md#development-default-after-pr-810)

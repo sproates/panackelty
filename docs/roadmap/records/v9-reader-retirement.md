@@ -79,3 +79,15 @@ coverage/provenance programs and the test-only codec still need migration.
 Three original TCP vectors are retained under the legacy bytecode codec tests
 to preserve its exact decoder diagnostics until that reference implementation
 is retired. The host/TCP acceptance fixtures themselves all use v10.
+
+## Production retirement
+
+The native reader now rejects v9 before decoding functions or executing host
+operations. CLI checking, execution, disassembly and nested invocation have
+explicit rejection tests. The native VM and bytecode corpora use v10, as do
+the generated source-coverage and runtime-provenance programs.
+
+The historical reference codec and its isolated vectors remain as regression
+evidence. They are not exposed by the compiler driver or native VM. This
+retention preserves their independent encoding and diagnostic assertions.
+The production retirement is complete once the final integration checks pass.

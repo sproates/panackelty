@@ -26,6 +26,13 @@ main():Void {
  if host.arguments()!=arguments {host.exit(8)}
  print("parent after")
 }`);
+ const legacy = path.join(root, 'retired-v9.bc');
+ fs.writeFileSync(legacy, Buffer.from(fs.readFileSync('tests/fixtures/bytecode/minimal-v9.hex','utf8').trim(),'hex'));
+ for (const parent of parents) {
+  const rejected = run(executionVm, ['run', parent, legacy, root], environment, 1);
+  assert.equal(rejected.stdout, 'parent before\n');
+  assert.equal(rejected.stderr, 'error: unsupported bytecode version\n');
+ }
  const children=compile(`import stdlib/host as host
 import stdlib/environment as environment
 import stdlib/compiler_files as files

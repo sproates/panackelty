@@ -639,19 +639,23 @@ static void schema_decoding(void) {
 }
 
 static void schema_artifact_boundary(void) {
-  uint8_t artifact[13 + sizeof(schema_bytes)] = {
-    'P','A','N','A','C','K','B','C',0, 0,9, 0,0
+  /* Empty typed tables remain decodable, including without an entry point. */
+  uint8_t artifact[66] = {
+    'P','A','N','A','C','K','B','C',0, 0,10, 0,0,
+    [16] = 20, [40] = 8, [52] = 12
   };
   Program program;
   const char *error = NULL;
-  assert(decode(artifact, 13, &program, &error) && !program.schema_owner);
+  assert(decode(artifact, 65, &program, &error) && program.schema_owner);
   free_program(&program);
-  memcpy(artifact + 13, schema_bytes, sizeof(schema_bytes));
   assert(!decode(artifact, sizeof(artifact), &program, &error));
-  assert(!strcmp(error, "trailing data") && !program.schema_owner);
-  artifact[10] = 11;
-  assert(!decode(artifact, sizeof(artifact), &program, &error));
-  assert(!strcmp(error, "unsupported bytecode version") && !program.schema_owner);
+  assert(!strcmp(error, "trailing data"));
+  free_program(&program);
+  for (unsigned version = 9; version <= 11; version += 2) {
+    artifact[10] = (uint8_t)version;
+    assert(!decode(artifact, sizeof(artifact), &program, &error));
+    assert(!strcmp(error, "unsupported bytecode version") && !program.schema_owner);
+  }
 }
 
 static void schema_name_decoding(void) {

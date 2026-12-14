@@ -31,8 +31,9 @@ source task API or a completed crawler.
 
 The development launcher and direct compiler emit only v10 for standalone
 sources and resolved applications. The launcher rejects a request for v9
-output before touching the destination. The VM still runs saved v9 and v10
-programs. Both the launcher and direct compiler require v10 for disassembly.
+output before touching the destination. The VM accepts only v10 for checking,
+execution and disassembly, including nested programs. Recompile saved v9
+programs from source before using this toolchain.
 The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
 calls need that setting to check or disassemble saved programs.
 Instruction coverage matches the v10 executable to its exact inventory and
@@ -952,8 +953,8 @@ function's binder, including parameters nested in nominal applications.
 `verify_schema_functions` checks ordinary arity and effect against the executable
 table. That signature check alone establishes no typed-entry authority. The main
 v10 verifier also checks typed instructions, hidden environments and operand
-contracts before marking the program for checked execution. Ordinary v9 programs
-have no schema owner.
+contracts before marking the program for checked execution. Serialized v9
+programs are rejected at the version boundary.
 
 `decode_schema_with_functions` combines the declaration/type section with a separate
 fixed-width function-contract section. It checks counts and exact contract-section
@@ -961,8 +962,7 @@ length before allocating, then validates cross-section type and binder reference
 before publishing one copied owner. Contract scratch adds at most 160 KiB to the
 schema reader's 290 KiB on the current 64-bit layout. All temporary arrays are freed
 on success and failure. `decode_schema_full` adds the variant section and is used
-by the v10 executable envelope. The opt-in writer emits these connected sections;
-the v9 reader does not consume them.
+by the v10 executable envelope. The compiler emits these connected sections.
 
 `VMSchemaCall` owns a hidden generic environment separately from ordinary values.
 Creation first checks whether the executable index names the contract at

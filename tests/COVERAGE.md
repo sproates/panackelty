@@ -2741,6 +2741,16 @@ source-execution coverage percentages for the new async adapters.
 
 ### Process-group launch race regression
 
+The [failure-stage checks](experiments/process_launch/check.sh) inject errors at
+group setup, directory setup, each stream redirection and execution. They verify
+the diagnostic stage and errno while preserving `launch_failed`, captured stderr
+and failure status. Missing executables and unusable, symlinked or FIFO trace
+destinations are covered. Successful launches do not create a trace. The
+[nightly investigation](../docs/roadmap/records/nightly-launch-resilience.md)
+retains the evidence: recurring macOS errors remain unexplained by the earlier
+postcondition fix. The manual stress probe is supplementary, not proof that the
+intermittent fault is absent.
+
 The native fault suite deterministically exercises a child process-group assignment
 that reports EPERM after establishing the requested group. Launch continues only
 when that postcondition is true; EPERM with the wrong group and EIO with the correct

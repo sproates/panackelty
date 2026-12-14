@@ -187,7 +187,8 @@ unit-runtime: native native-module-build native-fault-build $(STAGE2_COMPILER) p
 	@sh tests/run_suites.sh $(MAKE) unit-runtime-native unit-runtime-probes
 
 .PHONY: unit-runtime-native unit-runtime-probes
-unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build typed-execution-check snapshot-check
+unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build typed-execution-check snapshot-check $(BUILD_DIR)/experiments/process-launch
+	@sh tests/experiments/process_launch/check.sh "$(abspath $(BUILD_DIR)/experiments/process-launch)"
 	@$(BUILD_DIR)/experiments/runtime-provenance-vm --self-test
 	@$(PROFILE) compiler-watchdog sh tests/compiler_watchdog/check.sh
 	@$(PROFILE) native-contracts $(MAKE) --no-print-directory native-vm-contracts native-oracle-contracts

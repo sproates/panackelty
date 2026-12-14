@@ -31,3 +31,28 @@ for result in failure cancelled skipped ''; do
     done
 done
 echo 'Nightly immutable-source, branch-movement and failure-evidence contracts passed.'
+
+# Exercise the isolated wrapper's failure reporting without rebuilding a compiler.
+mkdir "$work/bin"
+mkdir tests
+cp "$root/tests/profile_command.sh" tests/
+unset VALIDATION_PROFILE_FILE
+cat > "$work/bin/make" <<'STUB'
+#!/bin/sh
+[ "$1" != clean ] || exit 0
+[ "$1" = ci-runtime ] || exit 98
+printf 'process-launch pid=1 child=2 stage=execve errno=1\n' > "$PANACK_PROCESS_LAUNCH_TRACE"
+exit "$LAUNCH_WRAPPER_STATUS"
+STUB
+chmod +x "$work/bin/make"
+for status in 0 23; do
+    actual=0
+    PATH="$work/bin:$PATH" LAUNCH_WRAPPER_STATUS=$status sh "$root/tests/without_interpreter.sh" runtime > "$work/out" 2> "$work/err" || actual=$?
+    [ "$actual" = "$status" ] || fail 'wrapper changed validation status'
+    if [ "$status" = 0 ]; then
+        [ ! -s "$work/err" ] || fail 'successful wrapper printed expected failures'
+    else
+        grep -q 'stage=execve errno=1' "$work/err" || fail 'wrapper lost failed launch stage'
+    fi
+done
+echo 'Isolated validation preserves failure status and launch diagnostics.'

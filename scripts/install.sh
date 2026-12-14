@@ -93,7 +93,9 @@ fi
 stage=$(mktemp -d "$prefix/.stage.XXXXXX")
 archive=panackelty-$version-$platform.tar.gz
 url=https://github.com/sproates/panackelty/releases/download/v$version
-fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error --connect-timeout 30 --max-time 300 --output "$stage/$1" "$url/$1"; }
+# Retry only curl's transient transport/HTTP failures. Integrity failures and
+# permanent responses still fail before activation; never retry the installer.
+fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error --connect-timeout 30 --max-time 300 --retry 3 --retry-delay 1 --retry-max-time 60 --output "$stage/$1" "$url/$1"; }
 fetch "$archive"
 fetch "$archive.sha256"
 # Accept only one checksum for exactly this basename, never arbitrary checksum paths.

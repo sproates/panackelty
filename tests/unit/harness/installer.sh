@@ -6,11 +6,19 @@ cat > "$work/bin/curl" <<'STUB'
 #!/bin/sh
 set -eu
 output=
+retry= delay= budget=
 while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --retry) retry=$2; shift ;;
+        --retry-delay) delay=$2; shift ;;
+        --retry-max-time) budget=$2; shift ;;
+        --retry-all-errors|--insecure) exit 98 ;;
+    esac
     if [ "$1" = --output ]; then output=$2; shift; fi
     url=$1
     shift
 done
+[ "$retry:$delay:$budget" = '3:1:60' ] || exit 99
 case "${INSTALL_FAILURE:-}" in
     network) exit 22 ;;
     interrupt) kill -TERM "$PPID"; exit 1 ;;

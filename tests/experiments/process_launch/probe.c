@@ -13,6 +13,7 @@
 
 typedef struct { volatile int stage, error, parent_group_error; } Observation;
 static Observation *observation;
+static const char *injected_stage;
 static int observed_setpgid(pid_t pid, pid_t group);
 static int observed_chdir(const char *path);
 static int observed_dup2(int source, int target);
@@ -29,7 +30,8 @@ static int observed_execve(const char *path, char *const args[], char *const env
 
 static int observed_setpgid(pid_t pid, pid_t group)
 {
-    int result = setpgid(pid, group), saved = errno;
+    int result = pid == 0 && injected_stage && !strcmp(injected_stage, "setpgid")
+        ? (errno = EIO, -1) : setpgid(pid, group), saved = errno;
     if (result < 0) {
         if (pid == 0) { observation->stage = 1; observation->error = saved; }
         else observation->parent_group_error = saved;
@@ -39,28 +41,33 @@ static int observed_setpgid(pid_t pid, pid_t group)
 }
 static int observed_chdir(const char *path)
 {
-    int result = chdir(path), saved = errno;
+    int result = injected_stage && !strcmp(injected_stage, "chdir")
+        ? (errno = EIO, -1) : chdir(path), saved = errno;
     if (result < 0) { observation->stage = 2; observation->error = saved; }
     errno = saved;
     return result;
 }
 static int observed_dup2(int source, int target)
 {
-    int result = dup2(source, target), saved = errno;
+    const char *name = target == 0 ? "stdin" : target == 1 ? "stdout" : "stderr";
+    int result = injected_stage && !strcmp(injected_stage, name)
+        ? (errno = EIO, -1) : dup2(source, target), saved = errno;
     if (result < 0) { observation->stage = 3; observation->error = saved; }
     errno = saved;
     return result;
 }
 static int observed_execve(const char *path, char *const args[], char *const env[])
 {
-    int result = execve(path, args, env), saved = errno;
+    int result = injected_stage && !strcmp(injected_stage, "execve")
+        ? (errno = EIO, -1) : execve(path, args, env), saved = errno;
     observation->stage = 4; observation->error = saved;
     errno = saved;
     return result;
 }
 int main(int argc, char **argv)
 {
-    assert(argc == 3);
+    assert(argc == 3 || argc == 4);
+    injected_stage = argc == 4 ? argv[3] : NULL;
     char *end = NULL;
     unsigned long count = strtoul(argv[2], &end, 10);
     assert(end && !*end && count > 0 && count <= 100000);

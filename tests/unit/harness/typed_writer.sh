@@ -25,9 +25,14 @@ version_is() {
     [ "$actual" = "0 $2" ] || fail "unexpected artifact version: $actual"
 }
 case_name=typed-writer-cache-format-isolation
-capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
+capture 0 30 "$panack" --version
+contains "$work/stdout" "(bytecode 10)"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" --version
+contains "$work/stdout" "(bytecode 9)"
+capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=bad "$panack" --version
+contains "$work/stderr" "must be 0 or 1"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
 version_is "$work/v9.bc" 9
-export PANACKELTY_EXPERIMENTAL_TYPED=1
 capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v10.bc"
 version_is "$work/v10.bc" 10
 contains "$work/stderr" 'compile cache: miss'
@@ -42,10 +47,35 @@ equal_files "$work/expected" "$work/stdout"
 capture 0 30 "$panack" run "$project/main.panack" first second
 printf '41\n2\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
-capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/default.bc"
-version_is "$work/default.bc" 9
-equal_files "$work/v9.bc" "$work/default.bc"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/rollback.bc"
+version_is "$work/rollback.bc" 9
+equal_files "$work/v9.bc" "$work/rollback.bc"
 contains "$work/stderr" 'compile cache: miss'
+# A numeric handle must never name a resource in the typed table.
+cat > "$project/handles.panack" <<'SOURCE'
+import stdlib/digest as legacy
+import stdlib/digest/sha256 as digest
+main(): Void {
+  match digest.create() {
+    Error(problem) => print(false),
+    Ok(context) => {
+      print(match legacy.close(1) { Error(problem) => true, Ok(done) => false })
+      match legacy.sha256_open() {
+        Error(problem) => print(false),
+        Ok(handle) => {
+          print(match legacy.close(handle) { Error(problem) => false, Ok(done) => true })
+          print(match digest.finish(context) { Error(problem) => false, Ok(bytes) => bytes.length() == 32 })
+        }
+      }
+    }
+  }
+}
+SOURCE
+capture 0 30 "$panack" compile "$project/handles.panack" -o "$work/handles.bc"
+version_is "$work/handles.bc" 10
+capture 0 30 "$panack" run "$work/handles.bc"
+printf 'true\ntrue\ntrue\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
 pass
 
 case_name=typed-writer-edited-and-invalid-inputs
@@ -113,7 +143,7 @@ main(): Void { print(left.value()); print(invalid()) }
 SOURCE
 capture failure 30 "$panack" compile "$reuse/main.panack" -o "$work/invalid.bc"
 [ ! -e "$work/invalid.bc" ] || fail 'cached callee bypassed effect checking'
-contains "$work/stderr" 'effect'
+contains "$work/stderr" 'pure'
 absent "$work/stderr" 'compile cache: stored'
 printf 'pub pure answer(): Nat { "wrong" }\n' > "$project/value.panack"
 capture failure 30 "$panack" compile "$project/main.panack" -o "$work/invalid.bc"
@@ -151,10 +181,10 @@ cp "$work/map.bin" "$work/stale-map.bin"
 printf 'changed' >> "$work/stale-map.bin"
 capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/stale-map.bin" --function main --instruction 0
 contains "$work/stderr" 'cannot validate the source map'
-capture failure 30 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
+capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
 contains "$work/stderr" 'native verification of typed source-map artifact failed'
 [ ! -e "$work/rejected.bc" ] && [ ! -e "$work/rejected-map.bin" ] || fail 'inspection failure published output'
-capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
+capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
 contains "$work/stderr" 'require the native VM path'
 [ ! -e "$work/missing-vm.bc" ] && [ ! -e "$work/missing-vm.map" ] || fail 'missing inspector published output'
 cp "$work/mapped.bc" "$work/changed.bc"

@@ -1,5 +1,13 @@
 # Specification coverage
 
+The [launcher tests](unit/harness/typed_writer.sh) inspect the generated
+version bytes, exercise v9 rollback, reject an invalid selection and check
+that a numeric digest handle cannot close a typed context. The HTTP
+listing test checks native v10 instructions for reachable operations
+and separately exercises v9 disassembly with the bootstrap compiler.
+The source and saved-program fixtures cover imported guard predicates,
+the async test reader and unqualified constructor names in v10 output.
+
 The [cached assembly tests](../docs/roadmap/records/balanced-cached-assembly.md)
 check the header without records, out-of-order inputs, transitive core
 dependencies and unused records. Unequal payload lengths exercise both

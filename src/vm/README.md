@@ -27,8 +27,9 @@ multi-value stack underflow against both VM implementations.
 
 The in-progress typed transport implementation includes an internal bounded
 schema-section reader, `decode_schema`. It produces copied, budgeted metadata;
-it is not an executable artifact entry point. Default compiler output and the Panackelty artifact decoder
-remain on v9; the native VM also executes the opt-in v10 profile. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+it is not an executable artifact entry point. The launcher defaults to v10.
+The native VM reads both versions. The bootstrap and the Panackelty artifact
+decoder retain v9. See the [development section contract](../../docs/roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
 for its provisional encoding, limits and ownership rules.
 
 `panack-vm disasm ARTIFACT.bc` decodes and verifies a complete v10 artifact before
@@ -37,7 +38,7 @@ rejecting input beyond 16 MiB. Typed source-map replay uses this route with a
 30-second process deadline and a 16 MiB output limit. It does not create an
 execution environment or invoke main.
 The development launcher exposes this for saved bytecode and temporary source
-compilation under `PANACKELTY_EXPERIMENTAL_TYPED=1`; default v9 listings retain
+compilation by default. With `PANACKELTY_EXPERIMENTAL_TYPED=0`, v9 listings retain
 the compiler's existing route. The native listing is diagnostic, not lossless
 assembly: it includes declaration identities, type expressions, binders, function
 contracts, fields, variants and every instruction operand. `tN` identifies an
@@ -240,7 +241,7 @@ belong to `execute.c`. No implementation is included through a header.
 | --- | --- | --- |
 | Program model | `program.h`, `program.c` | Decoded constants, named functions, instructions, cleanup |
 | Schema ownership | `schema.h`, `schema.c` | Bounded v10 declaration/type/function/variant metadata, closed generic environments, checked values and independently retained budgets |
-| Loader | `decode.h`, `decode.c` | Bounded v9 and opt-in v10 decoding; v10 integrates the declaration, function and variant schema sections |
+| Loader | `decode.h`, `decode.c` | Bounded v9 and v10 decoding; v10 integrates the declaration, function and variant schema sections |
 | Verifier | `verify.h`, `verify.c` | Canonical order, jumps, call arity and purity; v10 schema, binder and typed-instruction checks before checked execution |
 | Values | `value.h`, `value.c` | Tagged values, constructors, equality, reference counting |
 | Numerics | `numeric.h`, `numeric.c`, `bigint.h`, `bigint.c` | Exact arithmetic and checked conversions |

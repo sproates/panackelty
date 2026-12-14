@@ -20,7 +20,7 @@ Deleting the directory is safe; it only removes potential reuse.
 
 ### Development v10 output
 
-With PANACKELTY_EXPERIMENTAL_TYPED=1, plain compilation first checks for
+The development launcher defaults to v10. Plain compilation first checks for
 a whole artifact. On a miss, the writer can read one private, bounded
 `.cache.typed` snapshot per application. The same dependency keys described
 below decide which modules still match. Setting PANACKELTY_COMPILE_CODE_CACHE=0
@@ -40,7 +40,7 @@ code, incompatible layouts or failed verification cause a fresh build.
 Only a successful build with unchanged inputs can replace the snapshot.
 See the [measurement and recovery cases](../roadmap/records/typed-module-cache.md).
 
-### Default v9 output
+### Explicit v9 output
 
 The default incremental path stores independently encoded function records and
 compact effect facts in version-1 code-cache files (`.cache.code`). The older

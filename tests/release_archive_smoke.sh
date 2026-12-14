@@ -69,7 +69,7 @@ workspace=$temporary/workspace
 mkdir -p "$workspace"
 cd "$workspace"
 
-printf 'panack %s (bytecode 9)\n' "$release_version" >version.expected
+printf 'panack %s (bytecode 10)\n' "$release_version" >version.expected
 run_clean --version >version.stdout 2>version.stderr || \
   fail "--version failed"
 cmp version.expected version.stdout || fail "--version output differs"
@@ -281,7 +281,7 @@ grep -Fx 'inventory: valid' inventory-check.stdout >/dev/null || \
   fail "inventory check did not confirm validity"
 test ! -s inventory-check.stderr || fail "inventory check wrote unexpected stderr"
 
-run_clean compile "$namespace_source" -o trip.bc >coverage-compile.stdout \
+PANACKELTY_EXPERIMENTAL_TYPED=0 run_clean compile "$namespace_source" -o trip.bc >coverage-compile.stdout \
   2>coverage-compile.stderr || fail "packaged coverage fixture compile failed"
 test -s trip.bc || fail "packaged coverage fixture produced no bytecode"
 test ! -s coverage-compile.stderr || fail "coverage fixture compile wrote unexpected stderr"

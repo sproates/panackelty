@@ -38,6 +38,8 @@ bool typed_http_listener(VMSchemaHandle *state, VMSchemaHandle *worker, bool con
 bool typed_http_owner(const struct VM *vm, const Value *value);
 bool typed_http_selection(const Value *value);
 VMSchemaStatus typed_http_result(int operation, VMSchemaHandle *, const Value *, Value **);
+bool typed_host_filesystem(int);
+bool typed_host_numeric(int);
 int typed_host_native(const char *name);
 bool typed_host_schema(const VMSchemaOwner *, int, const uint32_t *, size_t, uint32_t);
 bool typed_host_contract(int, VMSchemaHandle *const *, size_t, VMSchemaHandle *);

@@ -35,7 +35,10 @@ for probe in parser_test routed_test; do
     ./bin/panack compile "packages/http/src/$probe.panack" -o "$work/$probe.bc" > /dev/null
     ./bin/panack run "$work/$probe.bc"
 done
-./bin/panack compile packages/http/src/writer_test.panack -o "$work/writer.bc" > /dev/null
+# The native fixture injects raw v9 writer handles. Check default output first.
+./bin/panack compile packages/http/src/writer_test.panack -o "$work/typed-writer.bc" > /dev/null
+./bin/panack check "$work/typed-writer.bc" > /dev/null
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile packages/http/src/writer_test.panack -o "$work/writer.bc" > /dev/null
 "${PANACK_NATIVE_MODULE_TEST:?}" http-writer "$work/writer.bc"
 port=$("$http_client" port)
 ./bin/panack run packages/http/src/routed_lifecycle_test.panack "$port"

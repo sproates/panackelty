@@ -31,11 +31,17 @@ typedef struct VM {
     struct VMGzipStreams *gzip_streams;
     struct VMHttpStreams *http_streams;
     struct VMDigests *digests;
+    /* Numeric compatibility handles never index an opaque typed table. */
+    struct VMFilesystemStages *numeric_stages;
+    struct VMGzipStreams *numeric_gzip;
+    struct VMDigests *numeric_digests;
     struct VM *resource_parent; /* Synchronous nested execution only. */
     struct VMHttpRuntime *http_runtime; /* Borrowed from the root invocation. */
     VMCoverageRun *coverage_run; /* Optional registered execution; owned by caller. */
     VMCoverage *coverage; /* Optional, borrowed, single-execution collector. */
 } VM;
+
+void vm_numeric_resources_destroy(VM *vm);
 
 /* Borrowed callable descriptor. A host retaining it must retain closure too;
  * the verified program continues to own function. Legacy named calls have no

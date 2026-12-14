@@ -23,7 +23,8 @@ panack locate program.bc --source program.panack --source-map program.pmap --sou
 ```
 
 Both compile destinations must be distinct, nonexistent files in directories the
-caller controls. Normal compilation, execution and bytecode v9 are unchanged.
+caller controls. The development launcher uses v10. Select the same format
+for both commands. For older maps set PANACKELTY_EXPERIMENTAL_TYPED=0.
 Mapping is opt-in; running a program never discovers or opens a neighbouring map.
 `locate` compiles and checks sources but does not execute the user's program.
 Function names and zero-based instruction indices come from `panack disasm`.

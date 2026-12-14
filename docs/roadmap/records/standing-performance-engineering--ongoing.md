@@ -715,8 +715,8 @@ release; existing publication correctness defects retain their separate treatmen
 **GI#789 incremental writer.** [Two paired rounds](typed-module-cache.md)
 reduced the local v10 edit from 16.69–16.70 to 6.81–6.90 seconds.
 Cold builds added 0.18–0.80 seconds and 6.31–26.39 MiB peak RSS.
-Shared parser edits stayed close to baseline. Keep v10 opt-in and
-repeat representative edit sequences before promoting it. The compiler
+Shared parser edits stayed close to baseline. Repeat representative
+edit sequences with v10 as the development default. The compiler
 maintainer owns that follow-up under GI#263.
 
 **GI#789 after PR #809.** The [merged assessment](merged-concurrency-performance.md)

@@ -2,8 +2,8 @@
 
 GI#789 and GI#263. The [merged compiler](merged-concurrency-performance.md)
 rebuilt every typed body after an edit. The development writer now reuses
-checked modules and their emitted instructions. Keep v10 opt-in. The owner
-retains the performance and default format decisions.
+checked modules and their emitted instructions. The owner selected v10 as the
+development launcher default after reviewing these measurements.
 
 ## What can be reused
 
@@ -72,8 +72,7 @@ parser edit only 30 modules and 153 functions matched. The small differences
 on that edit do not establish a general speedup.
 
 Creating the cache cost 0.18 and 0.80 seconds and added 26.39 and 6.31 MiB
-to peak RSS. For GI#263 the compiler maintainer recommends keeping this
-trade-off confined to the opt-in writer. Before default promotion, repeat
+to peak RSS. For GI#263 the compiler maintainer should repeat
 the comparison on representative edit sequences including large shared
 changes and incompatible layouts. A failed replay can repeat substantial
 work. The two pairs do not establish a threshold for skipping reuse.

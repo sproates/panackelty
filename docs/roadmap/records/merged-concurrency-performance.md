@@ -1,11 +1,10 @@
 # Compiler and worker performance after PR #809
 
 The merged VM has recovered the large compiler slowdown. The remaining
-developer cost is clearest when writing v10 after an edit. Keep v10 opt-in
-and review the [module reuse results](typed-module-cache.md) before proposing it as
-the default. This is a recommendation for [GI#789](https://github.com/sproates/panackelty/issues/789)
+developer cost is clearest when writing v10 after an edit. The [module reuse results](typed-module-cache.md)
+led to the decision to default to v10 on the development branch. This is evidence for [GI#789](https://github.com/sproates/panackelty/issues/789)
 and [GI#263](https://github.com/sproates/panackelty/issues/263). Performance
-acceptance and the default format remain the owner's decisions.
+acceptance remains open.
 
 ## What changed
 

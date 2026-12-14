@@ -3,7 +3,7 @@ pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule, 
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
 import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
-  TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
+  BlockValue.TailBlockValue, BlockValue.NoBlockValue, TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects_indexed}
 pub import project/src/compiler/module_reuse::{TypedCode, TypedModule, TypedPart}
@@ -157,6 +157,44 @@ pure append_guard_rule(code: GuardCode, leaf: Bytes): Result[GuardCode, Str] {
   else { Ok(GuardCode(code.bytes.join(leaf).join(guard_node(6,code.root,code.count,"")),count,code.count + 1)) }
 }
 
+// An exact local predicate call can use the same numeric guard encoding as
+// its expression. No arbitrary function is executed during schema validation.
+pure module_guard(context: Context, module: LoadedModule, base: SignatureType, text: Str,
+    expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
+  mut candidate = ""
+  match unlocated_expression(expression) {
+    Expr.CallExpr(name, values, types) => {
+      if types.len() == 0 && values.len() == 1 && unlocated_expression(values[0]) == Expr.NameExpr(binding) {
+        candidate = name
+      }
+    },
+    Expr.LocatedExpr(s,v,t) => {}, Expr.NatExpr(n) => {}, Expr.DecimalExpr(n) => {}, Expr.StringExpr(s) => {},
+    Expr.BoolExpr(b) => {}, Expr.NameExpr(n) => {}, Expr.FunctionExpr(n) => {}, Expr.AnonymousExpr(e,p,r,b) => {},
+    Expr.ArrayExpr(a) => {}, Expr.UnaryExpr(o,v) => {}, Expr.BinaryExpr(o,a,b) => {}, Expr.DotCallExpr(t,n,a,g) => {},
+    Expr.OwnedCallExpr(t,n,a,g) => {}, Expr.FieldExpr(t,n) => {}, Expr.IndexExpr(t,i) => {},
+    Expr.IfExpr(c,a,b,e) => {}, Expr.BlockExpr(b) => {}, Expr.MatchExpr(v,a) => {}
+  }
+  if candidate != "" && (text == "Nat" || text == "Int" || text == "Dec") {
+    for declaration in module.parsed.program.declarations {
+      match declaration {
+        FunctionDeclaration(name, inputs, result, is_pure, is_async, body, parameters) => {
+          if is_pure && !is_async && parameters.len() == 0 && inputs.len() == 1 &&
+              inputs[0].type_name == text && inputs[0].fields.len() == 0 && result == "Bool" &&
+              body.statements.len() == 0 && candidate == name {
+            match body.value {
+              TailBlockValue(value) => { return encode_guard(value, inputs[0].name, 0, 0) },
+              NoBlockValue() => {}
+            }
+          }
+        },
+        RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},
+        TypeDeclaration(n,b,g,e) => {}, ImportDeclaration(p) => {}
+      }
+    }
+  }
+  encode_value_guard(context, base, text, expression, binding, site)
+}
+
 pure encode_value_guard(context: Context, base: SignatureType, base_text: Str,
   expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
   if base == SignatureType(SignatureCore("Nat"), []) || base == SignatureType(SignatureCore("Int"), []) ||
@@ -289,7 +327,7 @@ pure typed_invocation_name(name: Str): Bool {
     name == "environment_get" || name == "environment_has" || name == "command_args"
 }
 pure typed_host_async(name: Str): Bool {
-  if typed_invocation_async(name) { return true }
+  if typed_invocation_async(name) || name == "async_fake_read" { return true }
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }
   false
 }
@@ -299,6 +337,23 @@ pure typed_compiler_host(name: Str): Bool {
     name == "run_bytecode" || name == "run_bytecode_args"
 }
 pure typed_host_name(name: Str): Bool {
+  if name == "read_line" ||
+      name == "write_file" ||
+      name == "async_fake_read" ||
+      name == "digest_sha256_open" ||
+      name == "digest_update" ||
+      name == "digest_finish" ||
+      name == "digest_close" ||
+      name == "gzip_open" ||
+      name == "gzip_step" ||
+      name == "gzip_close" ||
+      name == "fs_stage_begin" ||
+      name == "fs_stage_path" ||
+      name == "fs_stage_directory" ||
+      name == "fs_stage_write" ||
+      name == "fs_stage_symlink" ||
+      name == "fs_stage_publish" ||
+      name == "fs_stage_close" { return true }
   if typed_compiler_host(name) || name == "host_decode_utf8" { return true }
   if typed_invocation_name(name) { return true }
   for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
@@ -1935,7 +1990,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
           for declaration in source_module.parsed.program.declarations {
             match declaration {
               TypeDeclaration(n,b,g,e) => if n == name {
-                encoded <- encode_value_guard(context,record.slots[0].type,b,e,g,record.binding.span)
+                encoded <- module_guard(context,source_module,record.slots[0].type,b,e,g,record.binding.span)
                 predicate = Some(encoded)
               },
               RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},

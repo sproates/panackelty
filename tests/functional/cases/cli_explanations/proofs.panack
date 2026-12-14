@@ -408,7 +408,8 @@ main(): Void {
       relation_map = root + "/relation.map"
       results = results.append(explain_run("compile record relationship with source map", ["compile",source,"-o",relation_bc,"--source-map",relation_map],0,["wrote source map"],[],""))
       results = results.append(explain_run("record comparison bytecode maps back to the imported guard", ["locate",relation_bc,"--source",source,"--source-map",relation_map,"--source-file","project/library.panack","--source-at","2","40"],0,
-        ["Source: s.start <= s.end","project/main.panack:main instruction","BINARY|<="],[],""))
+        ["Source: s.start <= s.end","project/main.panack:main instruction",
+          if std_environment.get("PANACK_TEST_COMPILER") != None() { "BINARY|<=" } else { "BINARY|operator=<=" }],[],""))
       explain_write(source,"record R { a: Int, b: Int }\ntype Ordered = R where r => r.a <= r.b\npure test(x: Ordered,y: Ordered): Ordered { Ordered(R(x.a,y.b)) }\nmain(): Void {}\n")
       results = results.append(explain_run("two ordered inputs do not prove a mixed replacement",["check",source],1,[],[],"cannot prove"))
       explain_write(source,"record R { a: Int, b: Int, note: Bool }\ntype Ordered = R where r => r.a <= r.b\npure test(x: Ordered,y: Ordered): Ordered { mut v = x; Ordered(R(v.a,(if true { v = y; v.b } else { v.b }),true)) }\nmain(): Void {}\n")

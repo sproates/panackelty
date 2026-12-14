@@ -216,11 +216,12 @@ Positioned errors also show the source line and a caret. Tabs expand to
 four-column stops; Unicode and control characters appear as `\u{hex}` escapes
 to keep the caret aligned.
 
-The alpha.16 toolchain produces the output below.
+The development build produces the output below. The published alpha.16
+archive reports bytecode 9 on the first line.
 
 <!-- quick-start-output-begin -->
 ```text
-panack 0.1.0-alpha.16 (bytecode 9)
+panack 0.1.0-alpha.16 (bytecode 10)
 ok
 Hello, Ada. The answer is 42.
 wrote hello.bc

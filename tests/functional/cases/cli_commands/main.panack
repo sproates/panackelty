@@ -727,7 +727,7 @@ main(): Void {
           if size > 0 {
             release = value.slice(0, size - 1)
             results = results.append(std_testing_commands.run_command("version", command(["--version"]),
-              ProcessOutput(0, 0, "panack ${release} (bytecode 9)\n".encode_utf8(), byte_buffer.empty())))
+              ProcessOutput(0, 0, "panack ${release} (bytecode 10)\n".encode_utf8(), byte_buffer.empty())))
           } else {
             results = results.append(std_testing.expect("version", false, "empty version"))
           }

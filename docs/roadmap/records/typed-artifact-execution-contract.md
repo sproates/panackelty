@@ -5,7 +5,7 @@ This develops the [schema verification boundary](worker-schema-verification-boun
 and the [composite payload contract](composite-worker-payload-contract.md), using
 [the executable experiments](../../../tests/experiments/worker_payload/README.md).
 It originated as a proposed semantic boundary. The current checkpoint below
-records the subsequently implemented opt-in v10 path; later proposal and historical
+records the subsequently implemented v10 path; later proposal and historical
 slice sections preserve their original boundaries. They do not establish current
 missing work or a release allocation. The
 [current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
@@ -13,23 +13,19 @@ consolidates retained performance evidence, unresolved costs and remaining gates
 
 ## Current development execution checkpoint
 
-The development compiler accepts PANACKELTY_EXPERIMENTAL_TYPED=1 for opt-in v10
-standalone and resolved application check/compile/run commands. The default remains
-v9. Whole-artifact and standalone input caches include the selected format in their
-keys; typed compilation does not reuse v9 body, encoded-function or source-summary
-caches. After a whole-artifact miss, a plain v10 build can reuse checked
-modules and their emitted instructions from a separate private cache.
-Mapped builds still reconstruct every body and source origin.
-Package resolution and confinement remain owned by the existing launcher
-and loader. Library-only checks retain their existing semantic-check route.
-The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
-v10 verifier and diagnostic renderer, without executing the inspected program.
-Opt-in source-map compilation and locate use a distinct local-replay-v10
-profile, retaining exact artifact/source/map replay and declaration identities.
-The compiler obtains verified instruction descriptions through bounded native
-inspection over stdin; the inspected program is never executed. Direct
-compiler-bytecode disassembly remains v9-only. This is development support,
-not default-v10 promotion.
+The development panack command checks, compiles and runs standalone sources
+and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
+for the v9 writer. The bootstrap compiler and low-level tooling retain v9.
+The native VM runs saved artifacts of either version. The launcher uses native
+verification and disassembly for v10 and the compiler decoder for v9.
+Library-only checks keep their existing semantic checks.
+
+Whole-artifact keys include the selected format. The typed writer uses its
+own module snapshot. It never reads v9 body, code or source-summary entries.
+Mapped builds regenerate source origins. Locate requires the same writer
+as the original build and checks exact artifact, source and map bytes.
+Typed inspection uses bounded native disassembly over standard input without
+executing the inspected program.
 
 The typed writer now exposes compile_checked_typed_modules_with_sources as an
 internal capture route, returning the same artifact bytes with FunctionSources
@@ -45,7 +41,7 @@ construct. This does not claim a direct one-to-one source operation.
 Each function permits at most one million origin ranges and four million visited
 PCs during materialisation, alongside existing instruction/artifact limits.
 Unmapped emission retains no ranges and does not materialise instruction origins.
-The default writer remains v9. The public map integration now uses a shared
+The public map integration now uses a shared
 SourceMapView and distinct local-replay-v10 profile. It compares regenerated
 artifact/source/map bytes exactly, resolves typed emitted names through declaration
 identities and checks spans against loaded snapshots. Native inspection over stdin
@@ -157,8 +153,8 @@ Modern SHA-256 contexts and gzip decoders now retain opaque type and invocation
 identity through ordinary and async calls. Failed result publication closes a new
 resource or invalidates a dispatched mutation whose acknowledgement was lost.
 Closed aliases retain their type identity without regaining access to the resource.
-The bounded one-shot SHA-256 hash uses the existing pure native path. Legacy
-numeric digest/gzip handles remain unsupported by the typed writer.
+The bounded one-shot SHA-256 hash uses the existing pure native path. The older
+numeric digest and gzip APIs use separate tables in synchronous executions.
 
 Modern filesystem staging now carries DirectoryStage identity through all seven
 ordinary and async operations. Filesystem workers keep raw results; the VM thread
@@ -166,8 +162,8 @@ constructs checked values and accepts a new stage only after stack publication.
 Cancellation or failed publication cleans up an unaccepted stage. Publishing
 retains its existing filesystem effects even if its acknowledgement is lost.
 Type metadata is released on the VM thread before deferred filesystem cleanup;
-escaped handles retain identity without reviving a consumed stage. Legacy numeric
-staging handles remain outside the typed bridge.
+escaped handles retain identity without reviving a consumed stage. Numeric staging
+handles occupy a separate table and cannot select opaque stages.
 
 The typed writer gives entry-module declarations that share a supported native
 name the same module-qualified names as imported functions. Calls and callable

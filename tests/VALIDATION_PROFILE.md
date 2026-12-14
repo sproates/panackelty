@@ -6,6 +6,21 @@
 
 # Validation profiling baseline
 
+## GI#789 development default
+
+The launcher produced v10 for all 61 examples with the format variable
+unset. All passed native verification. The source root audit passed
+104 of 104. The compiler regenerated itself as v10 and reproduced the
+refreshed v9 seed on rollback. These are the SHA-256 digests for this
+change, superseding the earlier module cache measurements for identity.
+
+- v10 `6cd1e814bc55d76f5c0eed72928774f56315160138bbf82834e0683353d368a6`
+- v9 `690d1dfa19f84b7709396076876b55546080ead469306e1abbce62a5a38feb04`
+
+The [paired measurements](../docs/roadmap/records/typed-module-cache.md)
+precede the default switch. They describe the local edit benefit and
+cold cost on the frozen compiler input. They do not measure this new seed.
+
 ## GI#789 typed module cache
 
 The [incremental comparison](../docs/roadmap/records/typed-module-cache.md)

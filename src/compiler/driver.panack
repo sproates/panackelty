@@ -287,7 +287,20 @@ driver_run_cached_source(
     Some(artifact) => Ok(artifact),
     None() => if typed_artifacts_enabled() {
       match driver_compile_typed_source(source, cache) {
-        Error(message) => Error(message),
+        Error(message) => {
+          // Recover the full diagnostic with source spans on the error path.
+          // Never emit a different bytecode format on a lowering failure.
+          checked = check_project_sources_cached(source, [])
+          loaded = checked.snapshot.project
+          context = source.context
+          identity = driver_entry_identity(loaded, source.entry_path, context.entry)
+          match prepare_project_program_with_dependencies(loaded, context.project_root,
+              context.stdlib_root, identity, context.package_confined,
+              context.package_root_identity, context.dependencies) {
+            Error(diagnostics) => Error(diagnostic_messages(diagnostics, loaded.sources)),
+            Ok(program) => Error(message)
+          }
+        },
         Ok(artifact) => {
           match cache { None() => {}, Some(selected) => { save_compilation(selected, source, artifact) } }
           Ok(artifact)

@@ -5,6 +5,8 @@ the saved-page extractor in source and verified v10. They cover explicit structu
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection
 of unfinished HTML constructions. The project fixture is not upstream tree-corpus
 conformance. The new sources remain explicitly unmeasured in coverage collection.
+Full local `make check` passed in 1,137 seconds at the unchanged implementation
+tree `5b4fc884`; all 81 coverage-integrity checks and hosted integration passed.
 
 The internal [HTML tokenizer checks](html_tokenizer.sh) run 40 focused contracts
 and 198 pinned upstream comment cases through source and saved-v10 CLI execution.

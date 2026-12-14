@@ -39,14 +39,19 @@ for broader scaling measurements. No compiler/VM workload changes.
 - New unit/functional runners are included in canonical `make check`.
 - The source-coverage manifest records the two new sources as unmeasured; existing
   measured scope remains unchanged. Assertions are not coverage percentages.
-- Full local and hosted integration validation are pending at this checkpoint.
-  The existing bootstrap seed is retained: no compiler, VM or standard-library
+- Full local `make check` passed in 1,137 seconds: unit 700s, functional 302s,
+  bootstrap 116s (partly parallel), plus release-smoke and quick-start acceptance.
+  The validated implementation tree is `5b4fc884` (identical to `ae666872`).
+- All applicable hosted checks passed at `5b4fc884`. The final evidence-only
+  update changes informational Markdown; current-head checks are required before
+  merging [PR #826](https://github.com/sproates/panackelty/pull/826).
+- The existing bootstrap seed is retained: no compiler, VM or standard-library
   implementation changed. Self-review does not claim independent review.
 
 The pinned HTML design/profile and 198 upstream comment cases remain unchanged.
 The new tree/extraction cases are project regressions, not a claim that the
 upstream tree-construction corpus has passed. Document boundary whitespace was
-also checked against the HTML parsing insertion-mode rules.
+also checked against the [HTML parsing insertion-mode rules](https://html.spec.whatwg.org/multipage/parsing.html#the-after-body-insertion-mode).
 
 ## Remaining programme
 

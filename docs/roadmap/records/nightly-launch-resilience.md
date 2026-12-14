@@ -106,5 +106,8 @@ in the manual hosted diagnostic job and before published-installer acceptance.
 Successful launches add no syscalls or logging: the existing child error pipe
 only carries a larger record on failure. Failure tracing is opt-in. Installer
 success adds no requests; only a transient failure can add bounded attempts.
-The stress job is manual and has a 15-minute timeout. Full validation and
-integration results will be recorded before acceptance of these changes.
+The stress job is manual and has a 15-minute timeout. Full local validation and
+exact-head integration results are tracked in
+[PR #824](https://github.com/sproates/panackelty/pull/824). Those checks gate
+integration of the mitigation and diagnostics; they do not close the unresolved
+macOS launch investigation.

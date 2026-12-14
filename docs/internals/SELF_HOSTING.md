@@ -1,5 +1,9 @@
 # Self-hosting status and milestone history
 
+The [module cache](../roadmap/records/typed-module-cache.md) refreshes
+the v9 seed. Reuse applies to opt-in v10 output from either compiler.
+The default format and VM are unchanged.
+
 The [example compatibility work](../roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
 refreshes the v9 seed. Both compiler formats produced matching v10 output
 for all 61 example entry points. Default output remains v9.

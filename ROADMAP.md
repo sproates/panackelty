@@ -3,8 +3,10 @@
 The [merged comparison](docs/roadmap/records/merged-concurrency-performance.md)
 found that the default compiler built faster than on the pre-concurrency VM.
 The edited build took 5.44 seconds with the typed compiler writing v9 and
-16.03 seconds writing v10. Keep v10 opt-in. The proposed next experiment
-is to reuse unchanged modules. Performance acceptance remains open.
+16.03 seconds writing v10. The [incremental writer](docs/roadmap/records/typed-module-cache.md)
+now reuses unchanged modules after a local edit. Keep v10 opt-in while
+cold builds and changes to shared dependencies still cost more. Performance
+acceptance remains open.
 
 The native composite snapshot prerequisite now copies the admitted data whitelist
 with exact retained-allocation charging, shared-node preservation and escaped-alias

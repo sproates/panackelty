@@ -55,6 +55,66 @@ version_is "$work/edited.bc" 10
 contains "$work/stderr" 'compile cache: miss'
 capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$project/main.panack" -o "$work/fresh.bc"
 equal_files "$work/edited.bc" "$work/fresh.bc"
+# Keep one sibling reachable while editing a leaf behind a forwarding module.
+# A newly reachable function needs a fresh snapshot, even in a matching module.
+reuse=$work/reuse
+mkdir "$reuse"
+cat > "$reuse/main.panack" <<'SOURCE'
+import "left.panack" as left
+import "right.panack" as right
+main(): Void { print(left.value()); print(right.first()) }
+SOURCE
+printf 'import "leaf.panack" as leaf\npub pure value(): Nat { leaf.value() }\n' > "$reuse/left.panack"
+printf 'pub pure first(): Nat { 11 }\npub pure other(): Nat { 12 }\n' > "$reuse/right.panack"
+typed_edit() {
+    {
+        printf 'pub pure value(): Nat { %s }\n' "$1"
+        if [ "$#" -eq 2 ]; then printf 'pure items(): [Nat] { [%s] }\n' "$2"; fi
+    } > "$reuse/leaf.panack"
+    capture 0 30 "$panack" compile --incremental "$reuse/main.panack" -o "$work/reused.bc"
+    cp "$work/stderr" "$work/reuse.trace"
+    capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$reuse/main.panack" -o "$work/control.bc"
+    equal_files "$work/reused.bc" "$work/control.bc"
+}
+typed_edit 1
+contains "$work/reuse.trace" 'typed function hits 0'
+typed_edit 2
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+absent "$work/reuse.trace" 'typed replay discarded'
+sed 's/right.first()/right.other()/' "$reuse/main.panack" > "$work/change"
+mv "$work/change" "$reuse/main.panack"
+typed_edit 2
+contains "$work/reuse.trace" 'typed replay discarded'
+typed_edit 3
+contains "$work/reuse.trace" 'typed module hits 2'
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+for file in "$cache"/*.cache.typed; do
+    [ -f "$file" ] || fail 'missing typed module cache'
+    printf 'truncated' > "$file"
+done
+typed_edit 4
+contains "$work/reuse.trace" 'typed module hits 0'
+contains "$work/reuse.trace" 'typed function hits 0'
+typed_edit 5
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+# A type inserted before the saved instructions changes their absolute indices.
+typed_edit 'items()[0]' 6
+contains "$work/reuse.trace" 'typed replay discarded'
+typed_edit 'items()[0]' 7
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+# The rejecting caller must still be checked when its callee is unchanged.
+printf 'pub first(): Nat { print(11); 11 }\npub other(): Nat { print(12); 12 }\n' > "$reuse/right.panack"
+typed_edit 8
+cat > "$reuse/main.panack" <<'SOURCE'
+import "left.panack" as left
+import "right.panack" as right
+pure invalid(): Nat { right.other() }
+main(): Void { print(left.value()); print(invalid()) }
+SOURCE
+capture failure 30 "$panack" compile "$reuse/main.panack" -o "$work/invalid.bc"
+[ ! -e "$work/invalid.bc" ] || fail 'cached callee bypassed effect checking'
+contains "$work/stderr" 'effect'
+absent "$work/stderr" 'compile cache: stored'
 printf 'pub pure answer(): Nat { "wrong" }\n' > "$project/value.panack"
 capture failure 30 "$panack" compile "$project/main.panack" -o "$work/invalid.bc"
 [ ! -e "$work/invalid.bc" ] || fail 'invalid source published output'

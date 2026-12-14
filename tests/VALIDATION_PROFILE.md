@@ -6,6 +6,23 @@
 
 # Validation profiling baseline
 
+## GI#789 typed module cache
+
+The [incremental comparison](../docs/roadmap/records/typed-module-cache.md)
+records the cold cost and local and shared edits. Both compiler formats
+passed all six typed launcher groups and reproduced the same v10 output
+for all 61 example entry points. Three v10 generations and the rollback
+matched their pinned digests.
+
+Local make check passed in 1,053 seconds. Unit (664 s), bootstrap
+(90 s), functional (259 s) and overall time exceeded the historical
+15, 60, 75 and 120 second warning thresholds respectively. Release
+smoke took 10 seconds and quick start took one. The previous tree
+took 990 seconds in a separate run. These suites are not a paired
+performance measurement. Under GI#263 the validation maintainer should
+compare phase timings on the next integration run and investigate
+repeated increases before changing budgets or reducing coverage.
+
 ## GI#789 after PR #809
 
 The [merged comparison](../docs/roadmap/records/merged-concurrency-performance.md)

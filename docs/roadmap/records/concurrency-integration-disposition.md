@@ -3,8 +3,8 @@
 The [merged assessment](merged-concurrency-performance.md) covers the tree
 after PR #809. It supersedes the earlier estimates below for the measured
 workloads. Keep typed output opt-in pending a decision on edited-build
-costs and owner acceptance. The compiler maintainer owns the proposed
-module-reuse experiment.
+costs and owner acceptance. The [incremental writer](typed-module-cache.md)
+measures local and shared edits separately.
 
 [PR #808](https://github.com/sproates/panackelty/pull/808) merged into
 `next` after the hosted checks passed. This is an intermediate delivery for

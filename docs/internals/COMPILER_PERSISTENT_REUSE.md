@@ -18,6 +18,30 @@ project, standard-library and dependency trees. Missing, unavailable, damaged
 or incompatible state causes fresh compilation, not a source-program failure.
 Deleting the directory is safe; it only removes potential reuse.
 
+### Development v10 output
+
+With PANACKELTY_EXPERIMENTAL_TYPED=1, plain compilation first checks for
+a whole artifact. On a miss, the writer can read one private, bounded
+`.cache.typed` snapshot per application. The same dependency keys described
+below decide which modules still match. Setting PANACKELTY_COMPILE_CODE_CACHE=0
+bypasses this layer. Mapped compilation always rebuilds source origins.
+
+The snapshot records checked declarations, the type table, direct calls,
+dependency work and emitted code. The writer reconstructs the current
+signatures, guards, reachable functions and contracts. It rechecks changed
+modules and importers, including their effects. It never grants local State
+permissions from disk. Modules containing anonymous functions are checked
+again to reconstruct closure environments.
+
+Each reused body needs the same emitted name and ordered type prefix.
+The writer interns saved additions against current binders. It sends the
+assembled bytes to the VM for verification without executing them. Missing
+code, incompatible layouts or failed verification cause a fresh build.
+Only a successful build with unchanged inputs can replace the snapshot.
+See the [measurement and recovery cases](../roadmap/records/typed-module-cache.md).
+
+### Default v9 output
+
 The default incremental path stores independently encoded function records and
 compact effect facts in version-1 code-cache files (`.cache.code`). The older
 version-2 checked-body cache remains available as a comparison/fallback path;

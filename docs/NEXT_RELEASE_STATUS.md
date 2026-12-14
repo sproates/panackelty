@@ -13,10 +13,10 @@ brings typed compilation and verification from 44 to 61 of 61 entry points.
 The two compiler formats produced identical typed output for each example.
 [PR #809](https://github.com/sproates/panackelty/pull/809) passed hosted
 checks before and after merging into `next`. The [merged comparison](roadmap/records/merged-concurrency-performance.md)
-shows that the large VM slowdown has been recovered. After an edit, writing
-v10 still rebuilds unchanged modules. An offline check reused 96% of the
-function bytes for one edit. The production writer still uses whole-artifact
-caching. The next proposed experiment measures actual module reuse.
+shows that the large VM slowdown has been recovered. The
+[v10 module cache](roadmap/records/typed-module-cache.md) now reuses checked
+modules and their reachable instructions. Local edits benefit most.
+Changes to widely imported modules still invalidate much of the project.
 Performance acceptance and the default format decision remain open.
 
 ### Provisional progress after integration

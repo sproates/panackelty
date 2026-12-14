@@ -33,7 +33,10 @@ The development compiler accepts PANACKELTY_EXPERIMENTAL_TYPED=1 for opt-in v10
 standalone and resolved application check/compile/run commands. The default remains
 v9. Whole-artifact and standalone input caches include the selected format in their
 keys; typed compilation does not reuse v9 body, encoded-function or source-summary
-caches. Package resolution and confinement remain owned by the existing launcher
+caches. After a whole-artifact miss, a plain v10 build can reuse checked
+modules and their emitted instructions from a separate private cache.
+Mapped builds still reconstruct every body and source origin.
+Package resolution and confinement remain owned by the existing launcher
 and loader. Library-only checks retain their existing semantic-check route.
 The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
 v10 verifier and diagnostic renderer, without executing the inspected program.

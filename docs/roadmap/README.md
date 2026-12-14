@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Reusing unchanged modules in v10 builds](records/typed-module-cache.md)
 - [Language ergonomics implementation](records/language-ergonomics-implementation.md)
 - [Compiler and worker performance after PR #809](records/merged-concurrency-performance.md)
 - [Concurrency after development integration](records/concurrency-integration-acceptance.md)

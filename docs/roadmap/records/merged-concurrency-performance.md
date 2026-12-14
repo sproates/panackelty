@@ -2,7 +2,7 @@
 
 The merged VM has recovered the large compiler slowdown. The remaining
 developer cost is clearest when writing v10 after an edit. Keep v10 opt-in
-and test [module reuse](#reusing-unchanged-modules) before proposing it as
+and review the [module reuse results](typed-module-cache.md) before proposing it as
 the default. This is a recommendation for [GI#789](https://github.com/sproates/panackelty/issues/789)
 and [GI#263](https://github.com/sproates/panackelty/issues/263). Performance
 acceptance and the default format remain the owner's decisions.

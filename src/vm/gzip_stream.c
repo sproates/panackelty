@@ -192,7 +192,10 @@ void gzip_invalidate(VM *vm,const Value *value)
     VMSchemaOwner *schema=vm->program&&vm->program->verified_typed?vm->program->schema_owner:NULL;
     if(vm->gzip_streams->schema_owner!=schema||value_schema(value)!=gzip_value_contract(value))return;
     struct Decoder *decoder=&vm->gzip_streams->slots[slot];
-    if(decoder->live)inflateEnd(&decoder->stream);decoder->live=false;
+    if (decoder->live) {
+        inflateEnd(&decoder->stream);
+    }
+    decoder->live = false;
 #else
     (void)vm;(void)value;
 #endif

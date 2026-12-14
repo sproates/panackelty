@@ -706,9 +706,19 @@ for evidence and the remaining crawler/sink acceptance boundaries.
 Review regressions cover competing rejection delivery, teardown before first poll
 and with queued wakes, repeated/recursive generic resource restrictions, and fatal
 send-copy/result/completion allocation failures with balanced ownership.
-The internal worker wrapper is explicitly unmeasured in the published coverage
-manifest: these native embedding executions are outside its collection corpus.
-Existing measured modules and assertion sessions are unchanged.
+The byte and typed worker adapters are explicitly unmeasured in the
+[manifest](source_coverage/manifest.json). Native embedding executions
+are outside the collection corpus. The manifest regression checks the
+[stdlib inventory](../docs/STDLIB_COVERAGE_INVENTORY.json) against all
+73 tracked library modules.
+
+For PR #808 the measured inventory grew from 114 to 119 files.
+It includes format selection, typed writing, constants and map inspection.
+The bounded default-format corpus executed format selection but recorded
+no hits in the four typed-only files. Their focused tests remain separate.
+The local development report passed integrity checks with 80 sessions and
+123 executions. All 88 coverage regressions passed. This is inventory
+evidence only. No new report was published.
 
 Context-bound worker admission is covered by `worker_callable.c` and
 `worker_dispatch.sh`: captured async suspension, cancellation before/after queued

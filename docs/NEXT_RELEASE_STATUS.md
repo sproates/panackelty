@@ -76,7 +76,9 @@ cost 0.53–0.57 s on a shared parser edit. The
 [performance recommendation](roadmap/records/compiler-performance-recommendation.md)
 is to stop the trials and keep the cache separate from PR #808.
 The owner approved development integration subject to green hosted
-checks. Final performance acceptance remains open.
+checks. The [coverage inventory](../tests/COVERAGE.md) now accounts
+for the typed modules and both worker adapters. Final performance
+acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.

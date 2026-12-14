@@ -69,7 +69,15 @@ automatic cleanup is introduced.
 The integration-branch release summary remains authoritative for delivered work.
 This record does not expand alpha.17 scope.
 
-## Additional active design, 4 December 2026
+## Additional active design, updated 14 December 2026
+
+The [implementation-readiness checkpoint](roadmap/records/html-crawl-implementation-readiness.md)
+continues the HTML/crawl design against the accepted concurrency foundation on
+`next`. It proposes a typed two-handler API, consolidates lifecycle contracts
+and sequences delivery from an independently useful offline HTML toolkit through
+bounded crawling and comparative acceptance. Real HTTP owner integration remains
+work for the crawler. The proposals are not accepted implementation; the
+original HTML/crawl weights and 0/100 accepted delivery are unchanged.
 
 [RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
 tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is
@@ -82,8 +90,8 @@ not change alpha.17's scope or release progress denominator.
 Package names `html` and `crawl` are agreed. The combined page-handler proposal
 and its typed emission/follow-up interface have received design review, which
 supports the architecture. Bounded scheduling, errors, delivery semantics and
-handle lifetimes remain open. Supporting scheduler/queue work is permitted where
-needed; concrete requirements and capability probes must determine its scope.
+handle lifetimes remain proposed. Supporting native concurrency is accepted;
+the crawler adapter and its real HTTP acceptance remain outstanding.
 An admission/backpressure proposal now defines queued/skipped outcomes, explicit
 frontier limits and independent sink progress for discussion. No implementation
 or design-acceptance credit is added by this proposal.

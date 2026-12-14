@@ -10,6 +10,15 @@ the working design, open decisions and acceptance outline. This is active work,
 not an unselected idea. Implementation has not started. Release allocation is
 unagreed; starting design does not add it to alpha.17.
 
+**Current continuation, 14 December 2026:** the
+[implementation-readiness checkpoint](html-crawl-implementation-readiness.md)
+reconciles this draft with the accepted cooperative concurrency foundation,
+consolidates the recommended crawler contracts, supplies a complete proposed
+two-handler authoring example and defines the delivery sequence. The dated
+investigations below retain their original evidence and proposal status.
+Concurrency acceptance does not establish HTML/crawl implementation or approve
+the remaining public API proposals.
+
 ## Purpose and ambition
 
 Build a beautiful, useful Panackelty-native way to work with HTML and to crawl
@@ -1140,8 +1149,10 @@ consumer. It separates supervision and bounded communication from crawl policy,
 and keeps queue acceptance distinct from sink acknowledgement. It specifies
 worker failure, commitment/cancellation, endpoint ownership and implementation
 gates without prematurely committing to a general public task/channel API.
-This is a recommendation for design acceptance, not a selected implementation
-or a new source-language feature.
+This describes the proposal at the original checkpoint. The supporting native
+implementation has since been accepted; see the
+[14 December assessment](html-crawl-implementation-readiness.md#what-the-concurrency-work-changes).
+A general source task API and the crawler adapter have not been delivered.
 
 ### Wider crawler requirements
 
@@ -1211,7 +1222,7 @@ weights because of standards, malformed input and lifecycle behaviour.
 
 | Area | Weight | State | Accepted completion | Earned |
 | --- | ---: | --- | ---: | ---: |
-| Design and capability probes | 10 | In progress; this first draft records the discussion | 0% | 0 |
+| Design and capability probes | 10 | In progress; 14 December readiness checkpoint, proposed contracts and executable authoring gates outstanding | 0% | 0 |
 | Parsing, document model and diagnostics | 25 | Design scope; implementation not started | 0% | 0 |
 | Navigation, selectors and extraction | 20 | Design scope; implementation not started | 0% | 0 |
 | Crawl orchestration and item delivery | 25 | Design scope; implementation not started | 0% | 0 |

@@ -253,12 +253,15 @@ items and schedule follow-up requests. Callback registration, dependency directi
 and outstanding scheduling/error/lifetime contracts are now recorded. Design
 review supports the architecture; admission progress, item delivery/retries,
 stopping and request identity need explicit decisions and capability probes.
-The owner permits supporting scheduler/queue work where evidence establishes
-the need. No particular concurrency primitive has been selected.
+The owner accepted the supporting native-owned cooperative concurrency programme
+on 14 December. The [readiness checkpoint](docs/roadmap/records/html-crawl-implementation-readiness.md)
+records the remaining HTTP/crawler adapter boundary, typed two-handler API
+proposal and delivery sequence. HTML/crawl implementation has not started;
+the provisional programme weights and 0/100 accepted delivery remain unchanged.
 The next proposal separates finite request admission from sink backpressure:
 queued/skipped outcomes, explicit frontier-limit reporting and independently
 progressing output. It remains under discussion, with concrete progress probes
-defined before selecting supporting scheduler work.
+defined for crawler integration over the accepted runtime.
 Admission review requires normal queue pressure to complete successfully within
 the total budget, distinct from hard-limit stopping. Commitment/cancellation
 accounting, reserved control capacity and the stop/drain policy remain acceptance

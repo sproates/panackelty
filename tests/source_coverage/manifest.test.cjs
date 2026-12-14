@@ -48,6 +48,8 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/packages/tar_header.panack',
     'src/packages/tar_stream.panack',
     'src/packages/tree_digest.panack',
+    'src/html/comment.panack',
+    'src/html/comment_test.panack',
   ]);
 });
 
@@ -75,4 +77,11 @@ test('manifest rejects missing, duplicate, overlapping, and unexplained paths', 
     {...manifest, unmeasured: [{path: manifest.eligible[0], reason: 'overlap'}]},
     {...manifest, unmeasured: [{path: 'src/compiler/b.panack', reason: ' '}]}
   ]) assert.throws(() => validateManifest(invalid, ['src/compiler/a.panack', 'src/compiler/b.panack']));
+});
+
+test('HTML sources are accounted for without claiming collection support', () => {
+  const file = 'src/html/comment.panack';
+  const manifest = {schema: 1, eligible: [], unmeasured: [{path: file, reason: 'Assertions run outside collection'}]};
+  assert.doesNotThrow(() => validateManifest(manifest, [file]));
+  assert.throws(() => validateManifest({...manifest, eligible: [file], unmeasured: []}, [file]), /Invalid measured/);
 });

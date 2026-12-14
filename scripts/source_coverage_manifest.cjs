@@ -1,6 +1,7 @@
 'use strict';
 
-const sourcePath = /^src\/(?:bytecode|compiler|packages|project_model|stdlib)\/.+\.panack$/;
+const measuredPath = /^src\/(?:bytecode|compiler|packages|project_model|stdlib)\/.+\.panack$/;
+const sourcePath = /^src\/(?:bytecode|compiler|html|packages|project_model|stdlib)\/.+\.panack$/;
 
 function validateManifest(manifest, tracked) {
   if (manifest?.schema !== 1 || !Array.isArray(manifest.eligible) ||
@@ -9,7 +10,7 @@ function validateManifest(manifest, tracked) {
   }
   const eligible = manifest.eligible;
   const unmeasured = manifest.unmeasured.map(entry => entry?.path);
-  if (eligible.some(path => typeof path !== 'string' || !sourcePath.test(path)) ||
+  if (eligible.some(path => typeof path !== 'string' || !measuredPath.test(path)) ||
       unmeasured.some((path, index) => typeof path !== 'string' || !sourcePath.test(path) ||
         typeof manifest.unmeasured[index]?.reason !== 'string' || !manifest.unmeasured[index].reason.trim())) {
     throw new Error('Invalid measured or unmeasured source entry');

@@ -1,5 +1,15 @@
 # Specification coverage
 
+The internal [HTML tokenizer checks](html_tokenizer.sh) run 40 focused contracts
+and 198 pinned upstream comment cases through source and saved-v10 CLI execution.
+They cover comment recovery, original UTF-8/scalar positions, strict error order,
+diagnostic truncation, resource limits and oracle sensitivity. The
+[fixture record](fixtures/html_tokenizer/README.md) distinguishes the 183 cases
+with diagnostic expectations and the explicit coordinate conversion. This isn't
+full HTML tokenisation or tree-construction coverage. Full local `make check`
+passed in 1,149 seconds. The HTML sources are explicitly unmeasured in the source
+coverage manifest; all 81 report-integrity checks pass after that inventory update.
+
 The [installer transport regression](installer_retry.test.cjs) exercises the
 actual download function against a local HTTP/2 TLS peer with real curl. It
 checks transient recovery, permanent-error rejection, bounded exhaustion and

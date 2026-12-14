@@ -1,0 +1,151 @@
+import "comment.panack" as html
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure limits(): html.Limits { html.Limits(false, 65536, 65536, 1048576, 16) }
+pure text_is(source: Str, expected: Str, errors: Nat): Bool {
+  match html.scan(source, limits()) {
+    Ok(value) => value.text == expected && value.diagnostic_count == errors,
+    Error(problem) => false
+  }
+}
+pure failure_is(source: Str, options: html.Limits, expected: html.Failure): Bool {
+  match html.scan(source, options) { Ok(value) => false, Error(problem) => problem.kind == expected }
+}
+pure first_code(source: Str, expected: html.Code): Bool {
+  match html.scan(source, limits()) {
+    Ok(value) => value.diagnostics.len() > 0 && value.diagnostics[0].code == expected,
+    Error(problem) => false
+  }
+}
+pure positions(): Bool {
+  match html.scan("<!--é\r\n💡-->", limits()) {
+    Ok(value) => value.text == "é\n💡" && value.span.end == html.Position(15,2,5),
+    Error(problem) => false
+  }
+}
+pure strict_position(): Bool {
+  options = { ..limits(), strict: true }
+  match html.scan("<!--é\r\n", options) {
+    Ok(value) => false,
+    Error(problem) => {
+      html.Failure.Syntax(diagnostic) <- problem.kind {
+        return diagnostic.code == html.Code.EofInComment() &&
+          diagnostic.span == html.Span(html.Position(8,2,1),html.Position(8,2,1))
+      }
+      false
+    }
+  }
+}
+pure capped(): Bool {
+  options = { ..limits(), diagnostics: 0 }
+  match html.scan("<!--" + bytes().push(0).decode_utf8(), options) {
+    Ok(value) => value.diagnostic_count == 2 && value.diagnostics.len() == 0 && value.diagnostics_truncated,
+    Error(problem) => false
+  }
+}
+pure budget_boundary(): Bool {
+  source = "<!--abc-- >"
+  match html.scan(source, limits()) {
+    Error(problem) => false,
+    Ok(value) => {
+      exact = { ..limits(), work: value.work }
+      used = value.work
+      smaller = { ..limits(), work: if used > 0 { used - 1 } else { 0 } }
+      match html.scan(source, exact) {
+        Error(problem) => false,
+        Ok(again) => again == value && failure_is(source, smaller, html.Failure.WorkLimit())
+      }
+    }
+  }
+}
+pure remainder(): Bool {
+  match html.scan("<!--a-->tail", limits()) {
+    Ok(value) => value.text == "a" && value.span.end.offset == 8,
+    Error(problem) => false
+  }
+}
+pure strict_order(): Bool {
+  source = "<!--" + bytes().push(1).decode_utf8()
+  match html.scan(source, { ..limits(), strict: true }) {
+    Ok(value) => false,
+    Error(problem) => {
+      html.Failure.Syntax(diagnostic) <- problem.kind {
+        return diagnostic.code == html.Code.ControlCharacterInInputStream() &&
+          diagnostic.span.start == html.Position(4,1,5)
+      }
+      false
+    }
+  }
+}
+pure empty_zero(): Bool {
+  match html.scan("<!---->", { ..limits(), output_bytes: 0 }) {
+    Ok(value) => value.text == "",
+    Error(problem) => false
+  }
+}
+pure cap_one(): Bool {
+  match html.scan("<!--" + bytes().push(0).decode_utf8(), { ..limits(), diagnostics: 1 }) {
+    Ok(value) => value.diagnostic_count == 2 && value.diagnostics.len() == 1 &&
+      value.diagnostics_truncated && value.diagnostics[0].code == html.Code.UnexpectedNullCharacter(),
+    Error(problem) => false
+  }
+}
+pure large_comment(): Bool {
+  mut body = ""
+  mut count: Nat = 0
+  while count < 512 { body = body + "abcé💡"; count = count + 1 }
+  text_is("<!--" + body + "-->", body, 0)
+}
+pure repeated(): Bool {
+  html.scan("<!--a--!>", limits()) == html.scan("<!--a--!>", limits())
+}
+pure check(name: Str, value: Bool): testing.TestResult { testing.expect(name, value, "comment contract mismatch") }
+pub pure cases(): [testing.TestResult] {
+  [
+    check("empty comment", text_is("<!---->", "", 0)),
+    check("ordinary comment", text_is("<!--milk-->", "milk", 0)),
+    check("UTF8 and CRLF positions", positions()),
+    check("bare CR normalisation", text_is("<!--a\rb-->", "a\nb", 0)),
+    check("pending-spec comment", text_is("<!---- >", "-- >", 1)),
+    check("pending-spec diagnostic", first_code("<!---- >", html.Code.EofInComment())),
+    check("abrupt empty comment", text_is("<!-->", "", 1)),
+    check("abrupt dash comment", text_is("<!--->", "", 1)),
+    check("abrupt diagnostic", first_code("<!--->", html.Code.AbruptClosingOfEmptyComment())),
+    check("nested comment", text_is("<!--a<!--b-->", "a<!--b", 1)),
+    check("nested diagnostic", first_code("<!--a<!--b-->", html.Code.NestedComment())),
+    check("incorrect close", text_is("<!--a--!>", "a", 1)),
+    check("incorrect-close diagnostic", first_code("<!--a--!>", html.Code.IncorrectlyClosedComment())),
+    check("EOF at start", text_is("<!--", "", 1)),
+    check("EOF after dash", text_is("<!---", "", 1)),
+    check("EOF after end marker", text_is("<!--a--", "a", 1)),
+    check("EOF after bang", text_is("<!--a--!", "a", 1)),
+    check("reconsume dash", text_is("<!---x-->", "-x", 0)),
+    check("reconsume bang dash", text_is("<!--a<!-x-->", "a<!-x", 0)),
+    check("reconsume end bang", text_is("<!--a--!x-->", "a--!x", 0)),
+    check("reconsume end bang dash", text_is("<!--a--!-x-->", "a--!-x", 0)),
+    check("null replacement", text_is("<!--" + bytes().push(0).decode_utf8() + "-->", "�", 1)),
+    check("strict EOF position", strict_position()),
+    check("input error precedes EOF", strict_order()),
+    check("diagnostic cap keeps count", capped()),
+    check("work boundary", budget_boundary()),
+    check("input limit", failure_is("<!---->", { ..limits(), input_bytes: 6 }, html.Failure.InputLimit())),
+    check("output limit", failure_is("<!--milk-->", { ..limits(), output_bytes: 3 }, html.Failure.OutputLimit())),
+    check("zero output allows empty", empty_zero()),
+    check("invalid limits", failure_is("<!---->", { ..limits(), work: 0 }, html.Failure.InvalidLimits())),
+    check("non-comment rejected", failure_is("<p>", limits(), html.Failure.NotComment())),
+    check("trailing input remains", remainder()),
+    check("bounded diagnostic detail", cap_one()),
+    check("C1 input diagnostic", first_code("<!--" + bytes().push(194).push(128).decode_utf8() + "-->", html.Code.ControlCharacterInInputStream())),
+    check("noncharacter input diagnostic", first_code("<!--﷐-->", html.Code.NoncharacterInInputStream())),
+    check("replacement bytes count", failure_is("<!--" + bytes().push(0).decode_utf8() + "-->", { ..limits(), output_bytes: 2 }, html.Failure.OutputLimit())),
+    check("input bytes not scalars", failure_is("<!--é-->", { ..limits(), input_bytes: 8 }, html.Failure.InputLimit())),
+    check("opening work bound", failure_is("<!---->", { ..limits(), work: 3 }, html.Failure.WorkLimit())),
+    check("large Unicode assembly", large_comment()),
+    check("independent deterministic calls", repeated())
+  ]
+}
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}

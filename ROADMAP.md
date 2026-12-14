@@ -1,5 +1,13 @@
 # Roadmap
 
+RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789):
+the [first internal HTML tokenizer batch](docs/roadmap/records/html-tokenizer-foundation.md)
+implements comment states, original-source positions, recovery/strict diagnostics
+and deterministic resource limits. Forty focused cases and 198 pinned comment
+fixtures pass in source and v10; full local and hosted validation passed. This is an internal
+scanner subset, not a complete parser, package or crawler. No release allocation
+or whole-area acceptance is claimed.
+
 The [nightly reliability investigation](docs/roadmap/records/nightly-launch-resilience.md)
 records recurring macOS launch failures and a separate transient download failure.
 [PR #824](https://github.com/sproates/panackelty/pull/824) adds download retries,

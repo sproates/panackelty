@@ -189,6 +189,12 @@ the restored typed bodies. No VM capability or bytecode-format change is involve
 
 ## Repository layout
 
+`src/html/` contains internal pure HTML tokenizer work, starting with the bounded
+comment-state scanner. It uses ordinary Panackelty values and existing VM
+operations; it adds no native dispatch path or exported package. See its
+[component contract](../../src/html/README.md) and
+[implementation record](../roadmap/records/html-tokenizer-foundation.md).
+
 ```text
 panackelty/
 ├── CONTRIBUTING.md          contributor conventions and validation

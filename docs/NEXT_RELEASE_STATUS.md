@@ -1,5 +1,40 @@
 # Next release status
 
+## Current concurrency decision record
+
+[PR #808](https://github.com/sproates/panackelty/pull/808) is in `next`.
+Hosted checks passed before and after integration. The
+[post-merge checks](roadmap/records/concurrency-integration-acceptance.md)
+reproduced the v9 seed, three identical v10 builds and the original v9 seed
+again. The saved worker passed its application and file-backend checks.
+
+Keep v10 opt-in. Of 61 example entry points, 44 compile and verify with v10
+and all 61 do with v9. Start with async exit, the first failure in ten
+examples, including the stateful HTTP server. The
+[performance investigation](roadmap/records/compiler-performance-recommendation.md)
+has finished. Final acceptance of the measured costs remains open.
+
+### Provisional progress after integration
+
+Estimated engineering progress is **92%** for native-owned cooperative
+concurrency. The 11 December weights are unchanged. Public worker construction,
+multicore execution and the HTML/crawler work remain outside this estimate.
+
+| Area | Evidence or outstanding decision | Weight | Estimate | Points |
+| --- | --- | ---: | ---: | ---: |
+| Scheduler, queues, cancellation and ownership | Validated | 30% | 100% | 30 |
+| Typed v10 execution and composite transport | Worker path verified, typed coverage incomplete | 30% | 90% | 27 |
+| Application completion and file backend | Saved worker passed | 10% | 100% | 10 |
+| Performance analysis and acceptance | Investigation complete, costs await disposition | 20% | 80% | 16 |
+| Writer, seed and integration | Merged and rollback verified, default decision pending | 10% | 90% | 9 |
+| Total | | 100% | | 92 |
+
+Completing the assessment and deciding which optimisations to retain adds
+three points to the earlier 87% estimate. Hosted integration and the verified
+round trip add two. The example results inform the default decision. They
+aren't a measure of the percentage of worker functionality implemented.
+The dated assessments below preserve the evidence available at each checkpoint.
+
 ## Retained VM assessment, 13 December 2026
 
 The [retained VM assessment](roadmap/records/concurrency-retained-vm-assessment.md)
@@ -75,8 +110,8 @@ retained 1,231 hits on both insertion and removal. The prototype
 cost 0.53–0.57 s on a shared parser edit. The
 [performance recommendation](roadmap/records/compiler-performance-recommendation.md)
 is to stop the trials and keep the cache separate from PR #808.
-The owner approved development integration subject to green hosted
-checks. The [coverage inventory](../tests/COVERAGE.md) now accounts
+[Development integration](roadmap/records/concurrency-integration-acceptance.md)
+passed hosted checks and merged into `next`. The [coverage inventory](../tests/COVERAGE.md) now accounts
 for the typed modules and both worker adapters. Final performance
 acceptance remains open.
 

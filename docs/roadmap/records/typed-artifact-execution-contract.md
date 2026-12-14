@@ -8,7 +8,7 @@ It originated as a proposed semantic boundary. The current checkpoint below
 records the subsequently implemented opt-in v10 path; later proposal and historical
 slice sections preserve their original boundaries. They do not establish current
 missing work or a release allocation. The
-[current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+[current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
 consolidates retained performance evidence, unresolved costs and remaining gates.
 
 ## Current development execution checkpoint

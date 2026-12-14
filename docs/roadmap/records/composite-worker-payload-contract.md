@@ -14,7 +14,7 @@ capacities. It distinguishes sink commitment, acknowledgement observation,
 finalisation and explicit fake-host quiescence, including an escaped negative-Ack
 error snapshot. The selected synchronous file-backend extension is recorded in the application
 completion contract. Broader backend guarantees and performance acceptance remain
-open; the [current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record-11-december-2026)
+open; the [current decision record](../../NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
 owns the programme's remaining gates.
 
 ## Native development checkpoint, 9 December 2026

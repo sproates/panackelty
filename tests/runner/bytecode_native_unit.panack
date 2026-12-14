@@ -59,7 +59,7 @@ bytecode_native_disasm(name: Str, file: Str, expected: Str, target: Path): TestR
     Error(problem) => std_testing.expect(name, false, "fixture write failed"),
     Ok(done) => {
       outcome = std_process.run(bytecode_native_path("./bin/panack"), ["disasm", bytecode_native_text(target)],
-        byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576)
+        byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"], std_time.seconds(30), 1048576)
       mut valid = false
       match outcome {
         Error(problem) => {},
@@ -83,7 +83,7 @@ bytecode_native_legacy_tcp(target: Path, fixture: Str): TestResult {
       mut valid = true
       for operation in ["check", "run", "disasm"] {
         match std_process.run(bytecode_native_path("./bin/panack"), [operation, bytecode_native_text(target)],
-          byte_buffer.empty(), std_path.current(), [], std_time.seconds(30), 1048576) {
+          byte_buffer.empty(), std_path.current(), ["PANACKELTY_EXPERIMENTAL_TYPED=0"], std_time.seconds(30), 1048576) {
           Error(problem) => { valid = false },
           Ok(command) => {
             valid = valid && command.exit_code == 0 && command.signal == 0 && command.stderr == byte_buffer.empty()

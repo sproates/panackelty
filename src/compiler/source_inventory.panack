@@ -3,8 +3,9 @@ import project/src/compiler/path_support as path_support
 import stdlib/bytes as byte_buffer
 import stdlib/environment as std_environment
 pub import project/src/compiler/loader::{LoadedProject}
-import project/src/compiler/loader::{load_project_for_inventory, loaded_binding_graph, loaded_package_binding_graph}
-import project/src/compiler/project_frontend::{prepare_project_program}
+import project/src/compiler/loader::{load_coverage_project, loaded_binding_graph, loaded_package_binding_graph}
+pub import project/src/bytecode/typed_body_codec::{TypedMappedArtifact}
+import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules_with_sources}
 import project/src/compiler/module_bindings::{ModuleIdentity, source_module_identity}
 pub import project/src/compiler/module_bindings::{LoadedModule}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
@@ -28,11 +29,7 @@ import project/src/compiler/source_maps::{
   source_map_destination_available, source_map_join, source_map_matches,
   source_map_position, source_map_read, source_map_write, source_snapshots_unchanged
 }
-import project/src/bytecode/codec::{encode_u32, encode_text, serialize_bytecode}
-import project/src/compiler/emitter::{compile_program}
-
-// Describe executable source constructs with structural IDs independent of emitted
-// PCs. Exact snapshots and artifacts bind each observation to its source.
+import project/src/bytecode/codec::{encode_u32, encode_text}
 
 // IDs are structural paths within a source snapshot, never emitted PCs. The
 // exact snapshot/artifact/compiler envelope is part of every ID's identity.
@@ -294,7 +291,7 @@ pub pure serialize_source_inventory_checked(
   }
   // Keep each Bytes array below the typed call validation work limit.
   mut blocks: [Bytes] = []
-  mut chunks: [Bytes] = ["PANACKINV1\nlocal-replay-v9\n".encode_utf8(), source_map_blob(compiler),
+  mut chunks: [Bytes] = ["PANACKINV1\nlocal-replay-v10\n".encode_utf8(), source_map_blob(compiler),
     encode_text(source_identifier(
     entry,
     root,
@@ -388,6 +385,39 @@ pub pure inventory_arguments(values: [Str], checking: Bool): InventoryArguments 
 // Repeating roots deliberately creates distinct compilation contexts. Shared
 // source identities must be deduplicated by a future suite aggregator, never by
 // adding these counts. Sources are rechecked after *all* roots have been loaded.
+pub pure coverage_emission(project: LoadedProject, entry: Str, root: Str, stdlib: Str): Result[TypedMappedArtifact, Str] {
+  if project.diagnostics.len() != 0 { return Error(project.diagnostics[0].message) }
+  match project.preparation {
+    None() => compile_checked_typed_modules_with_sources(loaded_binding_graph(project.modules, root, stdlib),
+      project.modules, source_module_identity(entry, root, stdlib)),
+    Some(context) => compile_checked_typed_modules_with_sources(loaded_package_binding_graph(project.modules,
+      context.project_root, context.stdlib_root, context.package_confined, context.package_root_identity,
+      context.dependencies), project.modules, context.entry)
+  }
+}
+
+// Library roots have checked snapshots but no executable instruction space.
+pure inventory_artifact(project: LoadedProject, entry: Str, root: Str, stdlib: Str): Result[Bytes, Str] {
+  if project.diagnostics.len() != 0 { return Error(project.diagnostics[0].message) }
+  for module in project.modules {
+    if module.source_path != entry { continue }
+    for declaration in module.parsed.program.declarations {
+      match declaration {
+        FunctionDeclaration(name, parameters, result, pure_effect, async_effect, body, types) => {
+          if name == "main" {
+            emitted <- coverage_emission(project, entry, root, stdlib)
+            return Ok(emitted.bytes)
+          }
+        },
+        ImportDeclaration(path) => {}, TypeDeclaration(name, base, guard_name, guard) => {},
+        RecordDeclaration(name, types, fields) => {}, EnumDeclaration(name, types, variants) => {}
+      }
+    }
+    return Ok(byte_buffer.empty())
+  }
+  Error("missing inventory entry")
+}
+
 pub run_inventory_command(values: [Str], checking: Bool): Nat {
   args: InventoryArguments = inventory_arguments(values, checking)
 
@@ -422,16 +452,14 @@ pub run_inventory_command(values: [Str], checking: Bool): Nat {
           }
           paths = paths.add(entry)
           if valid {
-            project: LoadedProject = load_project_for_inventory(entry)
+            project: LoadedProject = load_coverage_project(entry)
             projects = projects.append(project)
             project_root: Str = path_support.parent(entry)
-            identity: ModuleIdentity = source_module_identity(entry, project_root, stdlib)
-            match prepare_project_program(project, project_root, stdlib, identity) {
+            match inventory_artifact(project, entry, project_root, stdlib) {
               Error(errors) => {
                 valid = false
               },
-              Ok(program) => {
-                artifact: Bytes = serialize_bytecode(compile_program(program))
+              Ok(artifact) => {
                 inventory: Bytes = serialize_source_inventory(
                   project,
                   artifact,

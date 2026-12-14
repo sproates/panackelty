@@ -81,17 +81,21 @@ test('static report escapes source, includes unknowns and cannot overwrite or in
   assert(!Object.hasOwn(JSON.parse(fs.readFileSync(path.join(output,'summary.json'))).files[0],'text'));
   assert.throws(()=>writeReport(output,report),/exists/);assert.throws(()=>writeReport(path.join(root,'bad'),{...report,commit:'<script>'}),/Invalid/);
 });
-function planFixture(t) {
-  const root=fixture(t),prefix=path.join(root,'plan'),compiler=Buffer.from('compiler'),artifact=Buffer.from('artifact'),entry='main.panack',text='main(): Void {}\n';
+function planFixture(t,version=10) {
+  const root=fixture(t),prefix=path.join(root,'plan'),compiler=Buffer.from('compiler'),artifact=Buffer.concat([Buffer.from('PANACKBC\0\0'),Buffer.from([version])]),entry='main.panack',text='main(): Void {}\n';
   fs.writeFileSync(path.join(root,entry),text);
   const identity=Buffer.concat([blob(Buffer.from('declaration/0')),blob(Buffer.from('function')),blob(Buffer.from('main')),...[0,1,1,15,1,16].map(u32)]);
-  const inner=Buffer.concat([Buffer.from('PANACKINV1\nlocal-replay-v9\n'),blob(compiler),blob(Buffer.from('project/main.panack')),blob(artifact),u32(1),blob(Buffer.from('project/main.panack')),blob(Buffer.from(text)),u32(1),identity]);
+  const inner=Buffer.concat([Buffer.from('PANACKINV1\nlocal-replay-v10\n'),blob(compiler),blob(Buffer.from('project/main.panack')),blob(artifact),u32(1),blob(Buffer.from('project/main.panack')),blob(Buffer.from(text)),u32(1),identity]);
   const inventory=Buffer.concat([Buffer.from('PANACKINVENTORY1\n'),u32(1),blob(inner)]);
   const header=Buffer.concat([Buffer.from('PANACKPLAN1\n'),blob(compiler),blob(artifact),blob(inventory),u32(1),blob(Buffer.from('main')),u32(1),Buffer.from([0]),u32(1),Buffer.from([1,1]),u32(1)]);
   const source=Buffer.concat([blob(Buffer.from('project/main.panack')),blob(Buffer.from(text)),u32(1),identity,u32(1),u32(0),u32(0),Buffer.from([0])]);
   for(const [suffix,data] of Object.entries({'.bc':artifact,'.inv':inventory,'.plan':header,'.source-0.plan':source})) fs.writeFileSync(prefix+suffix,data);
   return {root,prefix,compiler,entry,header,source};
 }
+test('a v9 program cannot be relabelled as a v10 plan',t=>{
+  const {root,prefix,compiler,entry}=planFixture(t,9);
+  assert.throws(()=>readPlan(prefix,entry,root,compiler),/v10 coverage artifact/);
+});
 test('local source plans bind compiler, artifact, exact inventory items and unchanged source',t=>{
   const {root,prefix,compiler,entry}=planFixture(t);
   assert.equal(readPlan(prefix,entry,root,compiler).sources[0].items[0].detail,'main');

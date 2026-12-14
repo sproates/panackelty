@@ -22,7 +22,9 @@ FunctionSources and emitted-name identities without changing artifact bytes.
 Child origins take precedence over enclosing constructs; generated function
 completion is labelled separately. A shared SourceMapView supports v9 and v10
 serialization and lookup, preserving v9 sidecar bytes. typed_source_maps.panack
-checks native listing coverage against the captured dense instruction sequences.
+checks native listings against the captured dense instruction sequences.
+Coverage joins typed expression ranges and branch positions to the verified
+v10 instruction layout. Ordinary compilation retains no coverage probes.
 
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload

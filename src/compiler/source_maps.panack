@@ -16,17 +16,20 @@ import project/src/compiler/parser::{TopLevel.ImportDeclaration,TopLevel.TypeDec
 // Serialize and replay bounded, local source maps. Foreign paths and lengths are
 // never instructions to open files or allocate unchecked buffers.
 
+// Validate instruction text one function at a time. A complete compiler
+// listing exceeds the per-value work bound for a flat map of arrays.
+pub record FunctionListing { rows: [Str] }
 pub record SourceMapView {
-  sources: [FunctionSources], instructions: Map[Str,[Str]],
+  sources: [FunctionSources], instructions: Map[Str,FunctionListing],
   names: Map[DeclarationIdentity,Str], profile: Str
 }
 pub pure legacy_source_map_view(mapped: SourceMappedProgram, describe: Bool): SourceMapView {
-  mut instructions: Map[Str,[Str]] = map()
+  mut instructions: Map[Str,FunctionListing] = map()
   if describe {
     for function in mapped.bytecode.functions {
       mut rows: [Str] = []
       for instruction in function.instructions { rows = rows.append(render_instruction(instruction)) }
-      instructions = instructions.put(function.name, rows)
+      instructions = instructions.put(function.name, FunctionListing(rows))
     }
   }
   SourceMapView(mapped.sources, instructions, map(), "local-replay-v9")
@@ -476,7 +479,7 @@ pub pure source_map_reverse_view(project: LoadedProject, mapped: SourceMapView, 
           if item.span == span {
             pc = item.index
             output = output + "\n" + source_map_escape(if names.has(function.name) { names.get(function.name) } else { function.name }) + (if shared.has(function.name) { " (shared generic body)" } else { "" }) + " instruction ${pc}: " +
-              source_map_escape(mapped.instructions.get(function.name)[pc]) +
+              source_map_escape(mapped.instructions.get(function.name).rows[pc]) +
               (if item.reason == "" { "" } else { " (" + item.reason + ")" })
           }
         }

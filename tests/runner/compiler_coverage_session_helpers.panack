@@ -12,11 +12,15 @@ pub pure session_path(text: Str): Path { std_path.from_text(text).value_or(std_p
 session_environment(base: [Str]): [Str] {
   mut values: [Str] = []
   for variable in base {
-    if !variable.starts_with_at("PANACKELTY_COMPILER_PATH=", 0) && !variable.starts_with_at("PANACKELTY_STDLIB_PATH=", 0) {
+    if !variable.starts_with_at("PANACKELTY_COMPILER_PATH=", 0) && !variable.starts_with_at("PANACKELTY_STDLIB_PATH=", 0) &&
+      !variable.starts_with_at("PANACKELTY_VM_PATH=", 0) && !variable.starts_with_at("PANACKELTY_EXPERIMENTAL_TYPED=", 0) {
       values = values.append(variable)
     } else {}
   }
-  values.append("PANACKELTY_COMPILER_PATH=" + std_environment.get("PANACK_TEST_COMPILER").value_or("")).append("PANACKELTY_STDLIB_PATH=" + std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
+  values = values.append("PANACKELTY_VM_PATH=" + path_support.resolve("./panack-vm"))
+  values = values.append("PANACKELTY_EXPERIMENTAL_TYPED=1")
+  values = values.append("PANACKELTY_COMPILER_PATH=" + std_environment.get("PANACK_TEST_COMPILER").value_or(""))
+  values.append("PANACKELTY_STDLIB_PATH=" + std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
 }
 pub session_read(path: Str): Bytes { std_filesystem.read(session_path(path), 16777216).value_or(bytes()) }
 pub session_write(path: Str, data: Bytes): Void {

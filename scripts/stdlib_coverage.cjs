@@ -71,7 +71,7 @@ async function collectBatch(output, compilerPath = 'bootstrap/compiler-v10.bc', 
   const options = (env={}) => ({
     cwd:checkout, encoding:'utf8', timeout:180000, maxBuffer:16*1024*1024,
     env:{...process.env, PANACKELTY_STDLIB_PATH:path.join(checkout,'src/stdlib'),
-      PANACKELTY_BOOTSTRAP_ROOT:checkout, PANACKELTY_COMPILER_PATH:path.resolve(checkout,compilerPath),
+      PANACKELTY_BOOTSTRAP_ROOT:checkout, PANACKELTY_VM_PATH:path.join(checkout,'panack-vm'),PANACKELTY_EXPERIMENTAL_TYPED:'1',PANACKELTY_COMPILER_PATH:path.resolve(checkout,compilerPath),
       PANACK_COVERAGE_TICKET:'', PANACK_TEST_RUNNER_REPORT:'', ...env}
   });
   const run = (args,env={}) => execFileSync(args[0],args.slice(1),options(env));

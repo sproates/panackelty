@@ -14,9 +14,9 @@ function fixture(t) {
   const directory=path.join(root,'cache'),logs=[];let builds=0,serial=0;
   function generate(prefix) {
     builds++;
-    const text=fs.readFileSync(source),artifact=Buffer.from('compiled:'+sha(text));
+    const text=fs.readFileSync(source),artifact=Buffer.from('PANACKBC\0\0\x0acompiled:'+sha(text));
     const identity=Buffer.concat([blob(Buffer.from('declaration/0')),blob(Buffer.from('function')),blob(Buffer.from('main')),...[0,1,1,15,1,16].map(u32)]);
-    const inner=Buffer.concat([Buffer.from('PANACKINV1\nlocal-replay-v9\n'),blob(compiler),blob(Buffer.from('project/main.panack')),blob(artifact),u32(1),blob(Buffer.from('project/main.panack')),blob(text),u32(1),identity]);
+    const inner=Buffer.concat([Buffer.from('PANACKINV1\nlocal-replay-v10\n'),blob(compiler),blob(Buffer.from('project/main.panack')),blob(artifact),u32(1),blob(Buffer.from('project/main.panack')),blob(text),u32(1),identity]);
     const inv=Buffer.concat([Buffer.from('PANACKINVENTORY1\n'),u32(1),blob(inner)]);
     const header=Buffer.concat([Buffer.from('PANACKPLAN1\n'),blob(compiler),blob(artifact),blob(inv),u32(1),blob(Buffer.from('main')),u32(1),Buffer.from([0]),u32(1),Buffer.from([1,1]),u32(1)]);
     const shard=Buffer.concat([blob(Buffer.from('project/main.panack')),blob(text),u32(1),identity,u32(1),u32(0),u32(0),Buffer.from([0])]);

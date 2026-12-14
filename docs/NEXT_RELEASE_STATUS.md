@@ -2,11 +2,10 @@
 
 ## Bytecode retirement
 
-The first step replaces the checked-in v9 compiler with a self-reproducing
-[v10 seed](../bootstrap/README.md). The package and bootstrap stages use
-v10. The VM still runs v9. The remaining work includes moving [instruction
-coverage](reference/SOURCE_COVERAGE.md) to v10 and retiring the legacy
-writer, test dependencies and VM reader. No release allocation has changed.
+The [bootstrap seed](../bootstrap/README.md), package builds and
+[instruction coverage](reference/SOURCE_COVERAGE.md) use v10. The VM
+still runs v9. The legacy writer, remaining test dependencies and VM
+reader are next for retirement. No release allocation has changed.
 
 ## Current concurrency decision record
 

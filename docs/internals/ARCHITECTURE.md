@@ -34,6 +34,8 @@ and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPE
 for the v9 writer. The bootstrap compiler runs as v10. Low-level tools can still write v9.
 The native VM runs saved artifacts of either version. The launcher uses native
 verification and disassembly for v10 and the compiler decoder for v9.
+Instruction coverage matches the v10 executable to its exact inventory and
+uses the verified listing to identify transfers between instruction positions.
 Library-only checks keep their existing semantic checks.
 
 Whole-artifact keys include the selected format. The typed writer uses its

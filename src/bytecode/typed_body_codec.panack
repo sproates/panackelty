@@ -23,16 +23,15 @@ import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIden
 import project/src/compiler/module_bodies::{check_typed_module_bodies_indexed, check_module_guards_indexed, body_anonymous_functions}
 import project/src/compiler/body_model::{BoundBody, BoundFunctionBody, BodyNode, BodyLocalIdentity,
   BodyTarget.BodyCore, BodyTarget.BodyDeclaration, BodyCheckStatus.BodyIdentityChecked}
-pub import project/src/compiler/emitter::{FunctionSources}
+pub import project/src/compiler/emitter::{FunctionSources, FunctionProbes, EmissionProbe}
 import project/src/compiler/emitter::{InstructionSource, emit_expression, Instruction, Instruction.ConstInstruction, ConstantValue.BoolConstant}
 import project/src/bytecode/codec::{encode_u16, encode_u32, encode_name, encode_instruction}
 import project/src/bytecode/typed_constants::{typed_constant_valid}
 import project/src/compiler/domain_guards::{domain_base, domain_rules, record_rules, DomainRequirement}
 
-// Standalone checked-body writer. Ordinary compiler output remains v9.
-record TypedOriginRange { start: Nat, end: Nat, span: SourceSpan }
-pub record TypedMappedArtifact { bytes: Bytes, sources: [FunctionSources], names: Map[DeclarationIdentity,Str] }
-record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat, depths: Map[SignatureType,Nat], origins: Option[[TypedOriginRange]] }
+// Mapping also records decision positions. Ordinary compilation retains no probes.
+pub record TypedMappedArtifact { bytes: Bytes, sources: [FunctionSources], names: Map[DeclarationIdentity,Str], probes: [FunctionProbes] }
+record TypeTable { types: [SignatureType], bytes: Bytes, arguments: Bytes, argument_count: Nat, depths: Map[SignatureType,Nat], origins: Option[[EmissionProbe]] }
 record TypeDepth { depths: Map[SignatureType,Nat], height: Nat, work: Nat }
 record TypeEntry { table: TypeTable, index: Nat }
 record Lowered { table: TypeTable, bytes: Bytes, count: Nat, pushes: Bool, terminal: Bool, breaks: [Nat] }
@@ -643,7 +642,7 @@ pure close_loop(part: Lowered, target: Nat): Lowered {
     part.count, part.pushes, part.terminal, [])
 }
 pure lower(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
-  lower_mode(context, function, table, body, depth, position, stack, false, false)
+  lower_mode(context, function, table, body, depth, position, stack, false, false, true)
 }
 // Only RETURN needs a physical completion for no-value control flow. Statements
 // keep their existing stack shape; calls already supply their own Void sentinel.
@@ -727,6 +726,18 @@ pure lower_collection_callback(context: Context, function: BoundFunctionBody, ta
   joined <- append_code(advanced, repeated)
   append_code(joined, instruction_sequence(joined.table, [Instruction.LoadInstruction(accumulator)], true))
 }
+pure record_origin(table: TypeTable, kind: Str, span: SourceSpan, start: Nat, end: Nat): TypeTable {
+  match table.origins {
+    None() => table,
+    Some(entries) => TypeTable(table.types, table.bytes, table.arguments, table.argument_count,
+      table.depths, Some(entries.append(EmissionProbe(kind, span, start, end))))
+  }
+}
+
+pure decision_origin(table: TypeTable, kind: Str, span: SourceSpan, pc: Nat): TypeTable {
+  record_origin(table, kind, span, pc, pc + 1)
+}
+
 // Preserve the lazy instruction layout while planning flat left-associated chains
 // iteratively. Mixed operators and right-nested expressions still use normal depth.
 pure lower_boolean_right(context: Context, function: BoundFunctionBody, left: Lowered,
@@ -755,12 +766,14 @@ pure lower_boolean_chain(context: Context, function: BoundFunctionBody, table: T
   body: BoundBody, operator: Str, depth: Nat, position: Nat, stack: Nat): Result[Lowered, Str] {
   mut head = body
   mut rights: [BoundBody] = []
+  mut left_spans: [SourceSpan] = []
   mut scanning = true
   while scanning {
     if head.node == BodyNode.BodyBinary(operator) {
       if head.children.len() != 2 { return Error("typed binary shape") }
       if rights.len() >= 4000000 { return Error("typed Boolean chain work limit") }
       rights = rights.append(head.children[1])
+      if table.origins != None() { left_spans = left_spans.append(head.children[0].span) }
       head = head.children[0]
     } else { scanning = false }
   }
@@ -771,10 +784,32 @@ pure lower_boolean_chain(context: Context, function: BoundFunctionBody, table: T
     if current.terminal { return Ok(current) }
     if !current.pushes { return Error("unsupported typed binary operand") }
     remaining = remaining - 1
+    if table.origins != None() {
+      // The first operand was lowered normally. Later left operands are
+      // intermediate expressions folded by this loop rather than by lower().
+      prior = if remaining + 1 == rights.len() { current.table } else {
+        record_origin(current.table, "expression", left_spans[remaining], position, position + current.count)
+      }
+      marked = decision_origin(prior, operator, left_spans[remaining], position + current.count)
+      current = Lowered(marked, current.bytes, current.count, current.pushes, current.terminal, current.breaks)
+    }
     next <- lower_boolean_right(context, function, current, rights[remaining], operator == "&&", depth, position, stack)
     current = next
   }
   Ok(current)
+}
+
+pure expression_origin(body: BoundBody): Bool {
+  match body.node {
+    BodyNode.BodyBinding(i,t,m,n,e) => false, BodyNode.BodyAssignment(i,e) => false,
+    BodyNode.BodyWhile() => false, BodyNode.BodyFor(i) => false, BodyNode.BodyEmpty() => false,
+    BodyNode.BodyCall(t,p,e) => true, BodyNode.BodyLiteral(v) => true,
+    BodyNode.BodyInterpolation(p) => true, BodyNode.BodyLocalUse(i,d) => true,
+    BodyNode.BodyFunction(b) => true, BodyNode.BodyAnonymousFunction(a) => true,
+    BodyNode.BodyArray() => true, BodyNode.BodyUnary(o) => true, BodyNode.BodyBinary(o) => true,
+    BodyNode.BodyField(f) => true, BodyNode.BodyIndex() => true, BodyNode.BodyIf(v) => true,
+    BodyNode.BodyMatch(t,l,s) => true, BodyNode.BodyBlock(v,s,o) => true
+  }
 }
 
 // The loop mode applies only to the immediate checked match under $pattern_loop.
@@ -784,7 +819,7 @@ pure lower_boolean_chain(context: Context, function: BoundFunctionBody, table: T
 // recorded before parents, so materialisation keeps the nearest source construct.
 // Unmapped emission retains None and does not visit instruction positions.
 pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable, body: BoundBody,
-  depth: Nat, position: Nat, stack: Nat, looping_match: Bool, awaiting: Bool): Result[Lowered, Str] {
+  depth: Nat, position: Nat, stack: Nat, looping_match: Bool, awaiting: Bool, expression: Bool): Result[Lowered, Str] {
   if table.origins == None() {
     return lower_body(context, function, table, body, depth, position, stack, looping_match, awaiting)
   }
@@ -794,9 +829,10 @@ pure lower_mode(context: Context, function: BoundFunctionBody, table: TypeTable,
     Some(origins) => {
       if part.count == 0 { return Ok(part) }
       if origins.len() >= 1000000 { return Error("typed source origin limit") }
-      current = part.table
-      updated = TypeTable(current.types, current.bytes, current.arguments, current.argument_count,
-        current.depths, Some(origins.append(TypedOriginRange(position, position + part.count, body.span))))
+      // Statements and implicit control blocks inherit nearby spans. Preserve their
+      // locations without treating them as additional evaluations of those expressions.
+      kind = if expression && expression_origin(body) { "expression" } else { "location" }
+      updated = record_origin(part.table, kind, body.span, position, position + part.count)
       Ok(Lowered(updated, part.bytes, part.count, part.pushes, part.terminal, part.breaks))
     }
   }
@@ -807,6 +843,7 @@ pure typed_function_sources(name: Str, part: Lowered, body_count: Nat, span: Sou
   match part.table.origins {
     None() => {},
     Some(origins) => { for origin in origins {
+      if origin.kind != "expression" && origin.kind != "location" { continue }
       if origin.start > origin.end || origin.end > part.count { return Error("typed source origin outside function") }
       for pc in origin.start..origin.end {
         work += 1
@@ -1192,7 +1229,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
     BodyNode.BodyUnary(operator) => {
       if operator == "$pattern_loop" {
         if body.children.len() != 1 { return Error("typed pattern loop shape") }
-        return lower_mode(context, function, table, body.children[0], depth + 1, position, stack, true, false)
+        return lower_mode(context, function, table, body.children[0], depth + 1, position, stack, true, false, true)
       }
       if operator == "$break" || operator == "$continue" {
         scope <- match context.loop { Some(value) => Ok(value), None() => Error("typed loop exit outside loop") }
@@ -1243,7 +1280,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
           BodyNode.BodyEmpty() => Error("typed await requires a direct call"),
           BodyNode.BodyBlock(v,s,o) => Error("typed await requires a direct call")
         }
-        return lower_mode(context, function, table, call, depth + 1, position, stack, false, true)
+        return lower_mode(context, function, table, call, depth + 1, position, stack, false, true, true)
       }
       if body.children.len() != 1 || (operator != "$return" && operator != "-" && operator != "!") {
         return Error("unsupported typed unary instruction")
@@ -1392,7 +1429,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
       if !condition.pushes { return Error("unsupported typed condition") }
       result <- body_type(body)
       value = other && result.identity != SignatureCore("Void")
-      yes <- lower(context, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
+      yes <- lower_mode(context, function, decision_origin(condition.table, "if", body.children[0].span, position + condition.count), body.children[1], depth + 1, position + condition.count + 1, stack, false, false, false)
       mut left = yes
       if !yes.terminal {
         if value {
@@ -1406,7 +1443,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
         }
       }
       alternate = position + condition.count + 1 + left.count + (if other && !left.terminal { 1 } else { 0 })
-      no <- if other { lower(context, function, left.table, body.children[2], depth + 1, alternate, stack) }
+      no <- if other { lower_mode(context, function, left.table, body.children[2], depth + 1, alternate, stack, false, false, false) }
         else { Ok(Lowered(left.table, buffers.empty(), 0, false, false, [])) }
       mut right = no
       if !no.terminal {
@@ -1466,7 +1503,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
         nested = if looping_match && index == 0 {
           Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(position, stack)))
         } else { context }
-        part <- lower(nested, function, current, child, depth + 1, position + count + 2 + stores.count, stack)
+        part <- lower(nested, function, decision_origin(current, "arm", child.span, position + count + 1), child, depth + 1, position + count + 2 + stores.count, stack)
         if value && !part.pushes && !part.terminal { return Error("unsupported typed match arm") }
         converted <- if part.terminal { Ok(part) } else if value {
           actual <- body_type(child)
@@ -1520,7 +1557,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
       if condition.terminal { return Ok(condition) }
       if !condition.pushes { return Error("unsupported typed while condition") }
       nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(position, stack)))
-      part <- lower(nested, function, condition.table, body.children[1], depth + 1, position + condition.count + 1, stack)
+      part <- lower_mode(nested, function, decision_origin(condition.table, "while", body.children[0].span, position + condition.count), body.children[1], depth + 1, position + condition.count + 1, stack, false, false, false)
       mut body_code = part
       if part.pushes {
         popped <- append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
@@ -1548,7 +1585,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
         encode_instruction(Instruction.IterInitInstruction(iterator)), false, false))
       head = position + initialized.count
       nested = Context(context.declarations, context.records, context.choices, context.intrinsics, context.names, Some(LoopScope(head, stack)))
-      part <- lower(nested, function, initialized.table, body.children[1], depth + 1, head + 1, stack)
+      part <- lower_mode(nested, function, decision_origin(initialized.table, "for", body.children[0].span, head), body.children[1], depth + 1, head + 1, stack, false, false, false)
       mut body_code = part
       if part.pushes {
         popped <- append_code(part, instruction(part.table, buffers.empty().push(3), false, false))
@@ -2043,6 +2080,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
   mut code = buffers.empty()
   mut has_main: Bool = false
   mut source_functions: [FunctionSources] = []
+  mut probes: [FunctionProbes] = []
   mut saved_parts: [TypedPart] = []
   mut hits: Nat = 0
   mut matched: Nat = 0
@@ -2128,6 +2166,11 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
         if mapping {
           sources <- typed_function_sources(name, lowered, body.count, function.body.span)
           source_functions = source_functions.append(sources)
+          mut entries: [EmissionProbe] = []
+          for probe in lowered.table.origins.value_or([]) {
+            if probe.kind != "location" { entries = entries.append(probe) }
+          }
+          probes = probes.append(FunctionProbes(name, entries))
         }
       }
     }
@@ -2165,6 +2208,6 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
     .join(encode_u32(function_schemas.length())).join(function_schemas)
     .join(encode_u32(variants.length())).join(variants).join(code)
   if output.length() > 16777216 { return Error("typed artifact limit") }
-  Ok(TypedBuild(TypedMappedArtifact(output, source_functions, names),
+  Ok(TypedBuild(TypedMappedArtifact(output, source_functions, names, probes),
     TypedCode(saved_modules, table.types, saved_parts), reused, hits))
 }

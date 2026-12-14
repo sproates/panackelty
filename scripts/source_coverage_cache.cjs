@@ -53,7 +53,7 @@ function createPlanCache({checkout,directory,trustDirectory,compiler,vm,log=cons
   checkout = fs.realpathSync(checkout);
   const snapshot = inputSnapshot(checkout);
   const context = {schema:SCHEMA,checkout,stdlib:path.join(checkout,'src/stdlib'),
-    compiler:sha(compiler),vm:sha(vm),snapshot,format:'PANACKPLAN1/local-replay-v9',
+    compiler:sha(compiler),vm:sha(vm),snapshot,format:'PANACKPLAN1/local-replay-v10',
     settings:{bootstrapRoot:checkout,sourceExecution:'native',platform:process.platform,arch:process.arch}};
   // Canonicalise the parent to accommodate macOS /var -> /private/var aliases.
   fs.mkdirSync(path.dirname(directory),{recursive:true});

@@ -4,20 +4,16 @@ set -eu
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-compiler-coverage.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
-# Inventory coordinates use the entry directory as the project root.
-# Put the compiler entry beside its project imports in a private copy.
-unset PANACKELTY_BOOTSTRAP_ROOT
-cp -R src "$work/src"
-cp src/compiler/main.panack "$work/main.panack"
-compiler="$work/main.panack"
+# Register the exact checked-in compiler against the same source root as bootstrap.
+export PANACKELTY_BOOTSTRAP_ROOT="$PWD"
+compiler=src/compiler/main.panack
+seed=bootstrap/compiler-v10.bc
 source=tests/fixtures/compiler_contracts/coverage_session/main.panack
-PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile "$source" -o "$work/main.bc"
+./bin/panack compile "$source" -o "$work/main.bc"
 ./bin/panack inventory "$source" -o "$work/main.inv"
-# The inventory still addresses v9 instructions. Produce that artifact locally.
-PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile "$compiler" -o "$work/compiler.bc"
 ./bin/panack inventory "$compiler" -o "$work/compiler.inv"
 ./bin/panack coverage-session "$work/session" "$work/main.bc" "$work/main.inv" \
-  "$work/compiler.bc" "$work/compiler.inv" -- "$work/compiler.bc" \
+  "$seed" "$work/compiler.inv" -- "$seed" \
   tests/functional/cases/hello_world/main.panack > "$work/stdout"
 printf 'ok\n' > "$work/expected"
 cmp "$work/stdout" "$work/expected"

@@ -66,7 +66,7 @@ item-to-probe associations; missing emitted code is not proof of a zero hit.
 
 ## Identity and validation
 
-The envelope contains exact compiler bytecode, each root's exact compiled artifact,
+The envelope contains exact compiler bytecode, each runnable root's exact compiled artifact,
 and all captured UTF-8 source text, including comments and unused files. IDs are
 structural paths such as `declaration/2/statement/0/value/decision/false`, scoped
 by source identity and compilation context. They are not stable across arbitrary
@@ -95,8 +95,8 @@ the configured standard library (`stdlib/`), as in [source maps](../guides/SOURC
 The outer format is `PANACKINVENTORY1\n`, a u32 root count, then one length-prefixed
 inner inventory per root, in the explicitly supplied order. Each inner format is:
 
-1. `PANACKINV1\nlocal-replay-v9\n`.
-2. Compiler byte blob, entry identifier, compiled bytecode blob (library roots need not be runnable).
+1. `PANACKINV1\nlocal-replay-v10\n`.
+2. Compiler byte blob, entry identifier, v10 bytecode blob (empty for checked libraries without `main`).
 3. Snapshot count; snapshots sorted by portable identifier.
 4. Per snapshot: identifier, full source text, item count.
 5. Per item: structural ID, kind, detail, then start and end positions, each with
@@ -113,7 +113,7 @@ Limits: 16 explicit roots, 16 MiB compiler, the source-map loader's 1 MiB per so
 inventory and 64 MiB overall, including the envelope. Compiler and artifact limits
 remain 16 MiB; the synchronous filesystem ceiling is independently 128 MiB. Serialization joins bounded chunks as a balanced
 tree. These are accepted input/output limits, not a CPU/memory sandbox for trusted
-source parsing or compilation. The ordinary compiler, bytecode v9, VM dispatcher,
+source parsing or compilation. The ordinary compiler, bytecode v10, VM dispatcher,
 release runtime and normal execution paths remain uninstrumented.
 
 ## Acceptance evidence

@@ -3,11 +3,11 @@
 The [seed refresh tests](seed_refresh.sh) reject a legacy stage even when
 the verifier accepts it. The [probe harness](unit/harness/probes.sh) checks
 that changing output format invalidates a cached compilation. The
-[nested compiler test](coverage_compiler_session.sh) builds a temporary
-v9 coverage target from the same compiler sources. It checks execution
+[nested compiler test](coverage_compiler_session.sh) registers the
+checked-in v10 compiler with its source inventory. It checks execution
 counts for both compiler entry points and the unused aggregation command.
 The [baseline collector](../scripts/source_coverage_baseline.cjs) checks
-the plan against a fresh v9 artifact and requires the instrumented compiler
+the plan against the v10 seed and requires the instrumented compiler
 to reproduce the checked-in v10 seed.
 
 The [launcher tests](unit/harness/typed_writer.sh) inspect the generated

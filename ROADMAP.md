@@ -1,5 +1,14 @@
 # Roadmap
 
+The [merged comparison](docs/roadmap/records/merged-concurrency-performance.md)
+found that the default compiler built faster than on the pre-concurrency VM.
+The edited build took 5.44 seconds with the typed compiler writing v9 and
+16.03 seconds writing v10. The [incremental writer](docs/roadmap/records/typed-module-cache.md)
+now reuses unchanged modules after a local edit. The development launcher
+defaults to v10 for standalone and package applications. The bootstrap
+seed stays on v9. Retiring v9 is separate work. Cold build costs and
+worker performance remain under review.
+
 The native composite snapshot prerequisite now copies the admitted data whitelist
 with exact retained-allocation charging, shared-node preservation and escaped-alias
 lifetime. Native fixed-schema queues now integrate those snapshots with existing
@@ -37,7 +46,7 @@ after checked publication. Modern SHA-256 and gzip resources now preserve checke
 opaque ownership and lost-acknowledgement cleanup; the one-shot hash remains pure.
 Modern filesystem staging now preserves DirectoryStage ownership across ordinary
 and async calls, checked publication and deferred cleanup.
-All 61 example entry points now compile and verify with opt-in v10, including
+All 61 example entry points now compile and verify with v10, including
 both stateful HTTP servers. The [compatibility checks](docs/roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
 cover async exit, UTF-8 decoding, native name collisions and decimal formatting.
 The original eleven invocation, time and environment operations preserve checked results,

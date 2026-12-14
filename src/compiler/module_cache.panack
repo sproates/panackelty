@@ -1,3 +1,5 @@
+pub import project/src/compiler/module_reuse::{TypedCode}
+import project/src/compiler/body_cache_codec::{encode_typed_code, decode_typed_code}
 import stdlib/environment as environment
 import project/src/project_model/utf8::{valid_utf8}
 import project/src/compiler/compilation_cache::{standalone_source_paths}
@@ -427,6 +429,49 @@ pub save_source_summaries(cache: CompilationCache, source: LoadedProjectSources)
               }
             }
           }
+        }
+      }
+    }
+  }
+}
+
+pub typed_keys(cache: ModuleCache): Map[ModuleIdentity,Bytes] {
+  mut keys: Map[ModuleIdentity,Bytes] = map()
+  for entry in cache.entries { keys = keys.put(entry.identity,entry.key) }
+  keys
+}
+
+pure typed_file(cache: ModuleCache): Option[Path] {
+  if cache.entries.len() == 0 { return None() }
+  match path.from_text(cache.entries[0].file.to_text().value_or("") + ".typed") {
+    Error(problem) => None(), Ok(file) => Some(file)
+  }
+}
+
+pub cached_typed(cache: ModuleCache): Option[TypedCode] {
+  match typed_file(cache) {
+    None() => None(),
+    Some(file) => match cache_file(file.to_text().value_or(""),16777216) {
+      None() => None(),
+      Some(data) => {
+        if data.length() <= 32 { return None() }
+        payload = byte_buffer.slice(data,32,data.length())
+        if cache_digest([payload]) != Some(byte_buffer.slice(data,0,32)) { return None() }
+        decode_typed_code(payload)
+      }
+    }
+  }
+}
+
+pub store_typed(cache: ModuleCache, code: TypedCode): Void {
+  match typed_file(cache) {
+    None() => {},
+    Some(file) => {
+      payload = encode_typed_code(code)
+      if payload.length() + 32 <= 16777216 {
+        match cache_digest([payload]) {
+          None() => {},
+          Some(hash) => { result = bounded.atomic_write(file,hash.join(payload)) }
         }
       }
     }

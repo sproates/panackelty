@@ -1,5 +1,13 @@
 # Specification coverage
 
+The [launcher tests](unit/harness/typed_writer.sh) inspect the generated
+version bytes, exercise v9 rollback, reject an invalid selection and check
+that a numeric digest handle cannot close a typed context. The HTTP
+listing test checks native v10 instructions for reachable operations
+and separately exercises v9 disassembly with the bootstrap compiler.
+The source and saved-program fixtures cover imported guard predicates,
+the async test reader and unqualified constructor names in v10 output.
+
 The [cached assembly tests](../docs/roadmap/records/balanced-cached-assembly.md)
 check the header without records, out-of-order inputs, transitive core
 dependencies and unused records. Unequal payload lengths exercise both
@@ -77,8 +85,10 @@ checks all 37 opcodes, each constant kind, control/NUL escaping and output failu
 All six launcher groups pass with both v9- and v10-hosted compilers. The renderer
 also passes ASan/UBSan; a deliberate constant-truncation mutation fails its test.
 Canonical make check passes in 1207 seconds for this disassembly change.
-Whole-artifact reuse and opt-in typed source maps are supported; typed module-code
-caching is not claimed. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+The edited-build group also covers transitive invalidation, reuse of one
+sibling, newly reachable code, shifted type indices, a truncated snapshot
+and rejection of an invalid pure caller. Each successful edited artifact
+must match a fresh build byte for byte. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
 for both fixed points, the refreshed v9 seed and full-suite validation (1158s).
 Indexed and typed compiler watchdog phases retain deadlines, with real-stall,
 recovery and phase-mapping mutation coverage. Anonymous interpolation lexing now

@@ -1,3 +1,5 @@
+// This experiment decodes the v9 instruction layout and its map.
+process.env.PANACKELTY_EXPERIMENTAL_TYPED = "0";
 // Bounded feasibility harness. Only locally reproduced maps are decoded. This
 // is not a production report reader, collection format or coverage percentage.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');

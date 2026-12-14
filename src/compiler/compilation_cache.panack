@@ -183,13 +183,17 @@ pub cached_compilation(cache: CompilationCache): Option[Bytes] {
   result
 }
 
-pub save_compilation(cache: CompilationCache, source: LoadedProjectSources, artifact: Bytes): Void {
+pub unchanged_inputs(cache: CompilationCache, source: LoadedProjectSources, artifact: Bytes): Bool {
   mut unchanged: Bool = artifact.length() + cache_magic().length() + 64 <= 16777216
   for name in source.loaded.source_paths {
     unchanged = unchanged && cache_file(name, 8388608) == Some(source.loaded.sources.get(name).encode_utf8())
   }
   unchanged = unchanged && cache_key(source, cache.descriptor, cache.compiler, cache.vm) == Some(cache.key)
-  if unchanged {
+  unchanged
+}
+
+pub save_compilation(cache: CompilationCache, source: LoadedProjectSources, artifact: Bytes): Void {
+  if unchanged_inputs(cache,source,artifact) {
     match cache_digest([artifact]) {
       None() => cache_trace("not stored"),
       Some(hash) => {

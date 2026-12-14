@@ -237,6 +237,7 @@ function collectBody(type) {
 
 emit('[BoundFunctionBody]');
 emit('CachedModuleCode');
+emit('TypedCode');
 emit('ModuleSummary');
 output += '\nrecord CachePool { text_indices: Map[Str,Nat], texts: [Str], type_indices: Map[SignatureType,Nat], types: [SignatureType] }\n' +
   'pure collect_Str(pool: CachePool, value: Str): CachePool {\n' +

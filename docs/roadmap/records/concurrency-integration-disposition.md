@@ -1,5 +1,10 @@
 # Concurrency integration and performance disposition
 
+The [merged assessment](merged-concurrency-performance.md) covers the tree
+after PR #809. It supersedes the earlier estimates below for the measured
+workloads. The owner selected v10 for development builds. The [incremental writer](typed-module-cache.md)
+measures local and shared edits separately.
+
 [PR #808](https://github.com/sproates/panackelty/pull/808) merged into
 `next` after the hosted checks passed. This is an intermediate delivery for
 [GI#789](https://github.com/sproates/panackelty/issues/789).

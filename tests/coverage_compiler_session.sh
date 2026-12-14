@@ -5,7 +5,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/panack-compiler-coverage.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 source=tests/fixtures/compiler_contracts/coverage_session/main.panack
-./bin/panack compile "$source" -o "$work/main.bc"
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile "$source" -o "$work/main.bc"
 ./bin/panack inventory "$source" -o "$work/main.inv"
 ./bin/panack inventory src/compiler/main.panack -o "$work/compiler.inv"
 ./bin/panack coverage-session "$work/session" "$work/main.bc" "$work/main.inv" \

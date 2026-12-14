@@ -69,7 +69,7 @@ equal_files "$work/files" "$work/expected"
 # but a malformed documented version must not be silently normalised away.
 case_name=quick-start-rejects-malformed-documented-version
 cp "$work/extracted/panackelty/docs/guides/INSTALLATION.md" "$work/readme-original"
-sed 's/^panack [0-9][^ ]* (bytecode 9)$/panack invalid (bytecode 9)/' "$work/readme-original" > "$work/extracted/panackelty/docs/guides/INSTALLATION.md"
+sed 's/^panack [0-9][^ ]* (bytecode 10)$/panack invalid (bytecode 10)/' "$work/readme-original" > "$work/extracted/panackelty/docs/guides/INSTALLATION.md"
 bad_archive=$work/malformed-transcript.tar.gz
 tar -czf "$bad_archive" -C "$work/extracted" panackelty
 if command -v sha256sum >/dev/null 2>&1; then
@@ -84,7 +84,7 @@ case_name=archive-members-and-relocation
 mkdir "$work/relocated"
 mv "$work/extracted/panackelty" "$work/relocated/toolchain"
 version=$(cat "$root/VERSION")
-printf 'panack %s (bytecode 9)\n' "$version" > "$work/version"
+printf 'panack %s (bytecode 10)\n' "$version" > "$work/version"
 cat > "$work/logical-import.panack" <<'PROGRAM'
 import stdlib/format as format
 import stdlib/time/async as time

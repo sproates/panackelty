@@ -712,6 +712,22 @@ release; existing publication correctness defects retain their separate treatmen
 
 ### Continuous scorecard
 
+**GI#789 incremental writer.** [Two paired rounds](typed-module-cache.md)
+reduced the local v10 edit from 16.69–16.70 to 6.81–6.90 seconds.
+Cold builds added 0.18–0.80 seconds and 6.31–26.39 MiB peak RSS.
+Shared parser edits stayed close to baseline. Repeat representative
+edit sequences with v10 as the development default. The compiler
+maintainer owns that follow-up under GI#263.
+
+**GI#789 after PR #809.** The [merged assessment](merged-concurrency-performance.md)
+found an uncached median of 12.38 seconds for the typed compiler emitting v9,
+down from 35.90 on the slow VM. After a small edit the same compiler took
+5.44 seconds writing v9 and 16.03 writing v10. Edited peak RSS increased
+from 227.23 to 600.39 MiB between formats. The cooperative worker batch cost
+1.74–1.95 times the serial interval. The [module cache comparison](typed-module-cache.md)
+covers cold builds, local edits and shared edits. Keep the worker cost visible for workload selection.
+The owner retains the performance decision.
+
 **7 November 2026, RM#28 persistent-cache candidate:**
 [one-shot incremental compilation](../../internals/COMPILER_PERSISTENT_REUSE.md) measures
 fresh, cold-cache, unchanged and edited builds separately. Cache construction

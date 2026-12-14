@@ -3,9 +3,13 @@
 SC3 / RM#138 adds opt-in observations for one native execution. It uses the
 [SC2 inventory](SOURCE_INVENTORY.md), unchanged bytecode v9 and the shared VM
 dispatcher. It does not establish a test-suite coverage percentage.
+The inventory currently identifies v9 instructions. Select v9 explicitly
+when building a program for coverage, including any nested programs.
+The default v10 writer produces a different instruction layout.
+
 
 ```sh
-./bin/panack compile example.panack -o example.bc
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile example.panack -o example.bc
 ./bin/panack inventory example.panack -o example.pinv
 ./bin/panack coverage-run example.bc example.pinv example.pcov
 ./bin/panack coverage-report example.panack --inventory example.pinv --coverage example.pcov
@@ -108,9 +112,9 @@ eligible artifact that nested VMs or subprocesses may execute. Every inventory
 is a single-root SC2 inventory. Generate them with the same installed compiler.
 
 ```sh
-./bin/panack compile parent.panack -o parent.bc
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile parent.panack -o parent.bc
 ./bin/panack inventory parent.panack -o parent.pinv
-./bin/panack compile child.panack -o child.bc
+PANACKELTY_EXPERIMENTAL_TYPED=0 ./bin/panack compile child.panack -o child.bc
 ./bin/panack inventory child.panack -o child.pinv
 ./bin/panack coverage-session run-1 parent.bc parent.pinv child.bc child.pinv -- child.bc
 ./bin/panack coverage-session run-2 parent.bc parent.pinv child.bc child.pinv -- child.bc

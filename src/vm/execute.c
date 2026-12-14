@@ -822,6 +822,25 @@ static Value *execution_state(VMExecution *execution, Value *cell, Value *transf
     return NULL;
 }
 
+/* Expose only numeric tables to the synchronous legacy adapters. In
+ * particular a guessed slot cannot publish or close an opaque stage. */
+static VM numeric_resources(VM *vm)
+{
+    return (VM){.filesystem_stages = vm->numeric_stages, .gzip_streams = vm->numeric_gzip,
+                .digests = vm->numeric_digests};
+}
+
+void vm_numeric_resources_destroy(VM *vm)
+{
+    VM numeric = numeric_resources(vm);
+    filesystem_stage_destroy(&numeric);
+    gzip_stream_destroy(&numeric);
+    digest_destroy(&numeric);
+    vm->numeric_stages = NULL;
+    vm->numeric_gzip = NULL;
+    vm->numeric_digests = NULL;
+}
+
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
                                 bool *called_function, VMSchemaHandle *await_result)
 {
@@ -1168,6 +1187,15 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (!execution->embedded || entry->pure || builtin_is_local_state(entry)) {
         int cpu=await_result?typed_host_native(entry->name):-1;
+        if (typed_host_numeric(cpu)) {
+            VM numeric = numeric_resources(vm);
+            Value *result = entry->call(&numeric, entry->name, arguments);
+            vm->numeric_stages = numeric.filesystem_stages;
+            vm->numeric_gzip = numeric.gzip_streams;
+            vm->numeric_digests = numeric.digests;
+            if (numeric.error) vm->error = numeric.error;
+            return result;
+        }
         if(await_result&&cpu>=38&&cpu<52)return cpu<46?digest_resource_checked(vm,entry->name,arguments,await_result):gzip_resource_checked(vm,entry->name,arguments,await_result);
         if(await_result&&cpu>=52&&cpu<66)return filesystem_stage_resource_checked(vm,entry->name,arguments);
         return entry->call(vm, entry->name, arguments);
@@ -1783,7 +1811,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     }
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
-                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && (typed_host_native(instruction->name) < 30 || (typed_host_native(instruction->name)>=52&&typed_host_native(instruction->name)<66)) && execution->embedded && !execution->filesystem_enabled) {
+                if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && typed_host_filesystem(typed_host_native(instruction->name)) && execution->embedded && !execution->filesystem_enabled) {
                     vm->error = "VM trap: filesystem service is unavailable in this execution";
                 } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
                            typed_host_native(instruction->name) == 30 && !execution->embedded) {
@@ -2184,6 +2212,7 @@ bool vm_execution_destroy(VMExecution *execution)
     gzip_stream_destroy(execution->vm);
     http_stream_destroy(execution->vm);
     digest_destroy(execution->vm);
+    vm_numeric_resources_destroy(execution->vm);
     frames_clear(execution);
     free(execution->frames);
     constants_clear(execution);
@@ -2292,6 +2321,7 @@ Value *execute(VM *vm, Function *function, Value **arguments)
     gzip_stream_destroy(vm);
     http_stream_destroy(vm);
     digest_destroy(vm);
+    vm_numeric_resources_destroy(vm);
     frames_clear(&execution);
     free(execution.frames);
     constants_clear(&execution);

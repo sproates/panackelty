@@ -3,9 +3,10 @@ pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule, 
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
 import project/src/compiler/parser::{lex, parse_module_complete, indexed_program, Expr, SourceSpan, unlocated_expression,
-  TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
+  BlockValue.TailBlockValue, BlockValue.NoBlockValue, TopLevel.RecordDeclaration, TopLevel.FunctionDeclaration, TopLevel.EnumDeclaration,
   TopLevel.TypeDeclaration, TopLevel.ImportDeclaration}
 import project/src/compiler/module_effects::{check_module_effects_indexed}
+pub import project/src/compiler/module_reuse::{TypedCode, TypedModule, TypedPart}
 import project/src/compiler/module_bindings::{
   ModulePackageIdentity.StandaloneModulePackage, ModulePackageIdentity.ManifestModulePackage,
   ModulePackageIdentity.ToolchainModulePackage, ModuleBodyAvailability.CompleteModuleBodies, builtin_owner_module,
@@ -156,6 +157,44 @@ pure append_guard_rule(code: GuardCode, leaf: Bytes): Result[GuardCode, Str] {
   else { Ok(GuardCode(code.bytes.join(leaf).join(guard_node(6,code.root,code.count,"")),count,code.count + 1)) }
 }
 
+// An exact local predicate call can use the same numeric guard encoding as
+// its expression. No arbitrary function is executed during schema validation.
+pure module_guard(context: Context, module: LoadedModule, base: SignatureType, text: Str,
+    expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
+  mut candidate = ""
+  match unlocated_expression(expression) {
+    Expr.CallExpr(name, values, types) => {
+      if types.len() == 0 && values.len() == 1 && unlocated_expression(values[0]) == Expr.NameExpr(binding) {
+        candidate = name
+      }
+    },
+    Expr.LocatedExpr(s,v,t) => {}, Expr.NatExpr(n) => {}, Expr.DecimalExpr(n) => {}, Expr.StringExpr(s) => {},
+    Expr.BoolExpr(b) => {}, Expr.NameExpr(n) => {}, Expr.FunctionExpr(n) => {}, Expr.AnonymousExpr(e,p,r,b) => {},
+    Expr.ArrayExpr(a) => {}, Expr.UnaryExpr(o,v) => {}, Expr.BinaryExpr(o,a,b) => {}, Expr.DotCallExpr(t,n,a,g) => {},
+    Expr.OwnedCallExpr(t,n,a,g) => {}, Expr.FieldExpr(t,n) => {}, Expr.IndexExpr(t,i) => {},
+    Expr.IfExpr(c,a,b,e) => {}, Expr.BlockExpr(b) => {}, Expr.MatchExpr(v,a) => {}
+  }
+  if candidate != "" && (text == "Nat" || text == "Int" || text == "Dec") {
+    for declaration in module.parsed.program.declarations {
+      match declaration {
+        FunctionDeclaration(name, inputs, result, is_pure, is_async, body, parameters) => {
+          if is_pure && !is_async && parameters.len() == 0 && inputs.len() == 1 &&
+              inputs[0].type_name == text && inputs[0].fields.len() == 0 && result == "Bool" &&
+              body.statements.len() == 0 && candidate == name {
+            match body.value {
+              TailBlockValue(value) => { return encode_guard(value, inputs[0].name, 0, 0) },
+              NoBlockValue() => {}
+            }
+          }
+        },
+        RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},
+        TypeDeclaration(n,b,g,e) => {}, ImportDeclaration(p) => {}
+      }
+    }
+  }
+  encode_value_guard(context, base, text, expression, binding, site)
+}
+
 pure encode_value_guard(context: Context, base: SignatureType, base_text: Str,
   expression: Expr, binding: Str, site: SourceSpan): Result[GuardCode, Str] {
   if base == SignatureType(SignatureCore("Nat"), []) || base == SignatureType(SignatureCore("Int"), []) ||
@@ -230,7 +269,10 @@ pure choice_type(choice: Choice): SignatureTypeIdentity {
 }
 
 pure typed_index_text(index: Nat): Str { "${index}" }
-record NamedFunction { name: Str, body: BoundFunctionBody }
+record TypedFunction { signature: ModuleSignature, fresh: Option[BoundFunctionBody] }
+record NamedFunction { name: Str, body: TypedFunction }
+record TypedDependencies { calls: [DeclarationIdentity], work: Nat }
+pub record TypedBuild { artifact: TypedMappedArtifact, code: TypedCode, modules: Nat, hits: Nat }
 
 pure function_name_less(left: NamedFunction, right: NamedFunction): Bool {
   left.name < right.name
@@ -285,7 +327,7 @@ pure typed_invocation_name(name: Str): Bool {
     name == "environment_get" || name == "environment_has" || name == "command_args"
 }
 pure typed_host_async(name: Str): Bool {
-  if typed_invocation_async(name) { return true }
+  if typed_invocation_async(name) || name == "async_fake_read" { return true }
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }
   false
 }
@@ -295,6 +337,23 @@ pure typed_compiler_host(name: Str): Bool {
     name == "run_bytecode" || name == "run_bytecode_args"
 }
 pure typed_host_name(name: Str): Bool {
+  if name == "read_line" ||
+      name == "write_file" ||
+      name == "async_fake_read" ||
+      name == "digest_sha256_open" ||
+      name == "digest_update" ||
+      name == "digest_finish" ||
+      name == "digest_close" ||
+      name == "gzip_open" ||
+      name == "gzip_step" ||
+      name == "gzip_close" ||
+      name == "fs_stage_begin" ||
+      name == "fs_stage_path" ||
+      name == "fs_stage_directory" ||
+      name == "fs_stage_write" ||
+      name == "fs_stage_symlink" ||
+      name == "fs_stage_publish" ||
+      name == "fs_stage_close" { return true }
   if typed_compiler_host(name) || name == "host_decode_utf8" { return true }
   if typed_invocation_name(name) { return true }
   for stem in typed_host_stems() { if name == stem || name == stem + "_async" { return true } }
@@ -1574,7 +1633,7 @@ pure typed_called_functions(root: BoundBody, prior_work: Nat): Result[FunctionDe
     scheduled += body.children.len()
     for child in body.children { pending = pending.append(child) }
   }
-  Ok(FunctionDependencies(calls, work))
+  Ok(FunctionDependencies(calls, cursor))
 }
 
 pub pure compile_checked_typed_source(source: Str): Result[Bytes, Str] {
@@ -1643,13 +1702,38 @@ pub pure compile_checked_typed_source_with_core(source: Str, core_source: Str): 
 // The existing loader supplies source modules and resolved import edges. This
 // writer checks all modules, then emits entry roots and their direct dependencies.
 pub pure compile_checked_typed_modules(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[Bytes, Str] {
-  artifact <- compile_typed_modules_mode(graph, modules, entry_module, false)
-  Ok(artifact.bytes)
+  build <- compile_typed_modules_mode(graph, modules, entry_module, false, map(), TypedCode([], [], []))
+  Ok(build.artifact.bytes)
 }
+
 pub pure compile_checked_typed_modules_with_sources(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity): Result[TypedMappedArtifact, Str] {
-  compile_typed_modules_mode(graph, modules, entry_module, true)
+  build <- compile_typed_modules_mode(graph, modules, entry_module, true, map(), TypedCode([], [], []))
+  Ok(build.artifact)
 }
-pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity, mapping: Bool): Result[TypedMappedArtifact, Str] {
+
+pub pure compile_typed_incremental(graph: ModuleBindingGraph, modules: [LoadedModule],
+    entry_module: ModuleIdentity, keys: Map[ModuleIdentity,Bytes], previous: TypedCode): Result[TypedBuild,Str] {
+  compile_typed_modules_mode(graph, modules, entry_module, false, keys, previous)
+}
+
+// Only complete modules with every named body checked can be reused.
+pure reusable_typed_module(module: LoadedModule, saved: TypedModule): Bool {
+  mut expected: Set[DeclarationIdentity] = set()
+  for binding in module.bindings.declarations {
+    if binding.kind == ModuleFunction() && binding.intrinsic == None() {
+      expected = expected.add(binding.identity)
+    }
+  }
+  mut seen: Set[DeclarationIdentity] = set()
+  for identity in saved.checked {
+    if !expected.has(identity) || seen.has(identity) { return false }
+    seen = seen.add(identity)
+  }
+  seen.len() == expected.len()
+}
+
+pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModule], entry_module: ModuleIdentity,
+    mapping: Bool, keys: Map[ModuleIdentity,Bytes], previous: TypedCode): Result[TypedBuild,Str] {
   if modules.len() == 0 || modules.len() > 256 || graph.modules.len() != modules.len() {
     return Error("typed module count")
   }
@@ -1707,44 +1791,114 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
       return Error("typed guard effect checking failed")
     }
   }
-  mut effect_functions: [BoundFunctionBody] = []
-  mut checked_functions: [BoundFunctionBody] = []
-  mut selected: [BoundFunctionBody] = []
-  for source_module in modules {
-    checked = check_typed_module_bodies_indexed(graph, modules, indexed_signatures, source_module)
-    if checked.diagnostics.len() != 0 {
-      return Error((if source_module.bindings.identity == builtin_owner_module() { "typed core body checking failed: " } else { "typed body checking failed: " }) + checked.diagnostics[0].message)
+  caching = keys.len() > 0 && !mapping
+  mut reuse: Map[ModuleIdentity,TypedModule] = map()
+  mut prior: Map[DeclarationIdentity,TypedPart] = map()
+  for item in previous.modules {
+    if keys.has(item.owner) && item.key.length() == 32 && keys.get(item.owner) == item.key {
+      if reuse.has(item.owner) { return Error("duplicate cached module") }
+      reuse = reuse.put(item.owner, item)
     }
-    effect_functions = effect_functions.concat(checked.functions)
-    checked_functions = checked_functions.concat(checked.functions)
-    for function in checked.functions {
-      for anonymous in body_anonymous_functions(function.body) {
-        checked_functions = checked_functions.append(anonymous)
-        names = names.put(anonymous.signature.binding.identity,
-          typed_function_name(function.signature.binding, names) + "$closure$" + anonymous.signature.binding.identity.name)
-      }
-    }
-    if source_module.bindings.identity == entry_module { selected = checked.functions }
   }
+  for item in previous.parts {
+    if reuse.has(item.owner.module) {
+      if prior.has(item.owner) { return Error("duplicate cached function") }
+      prior = prior.put(item.owner, item)
+    }
+  }
+  mut effect_functions: [BoundFunctionBody] = []
+  mut saved_modules: [TypedModule] = []
+  mut checked_functions: [TypedFunction] = []
+  mut selected: [TypedFunction] = []
+  mut reused: Nat = 0
+  for source_module in modules {
+    owner = source_module.bindings.identity
+    if reuse.has(owner) {
+      saved = reuse.get(owner)
+      if !reusable_typed_module(source_module, saved) { return Error("cached declarations changed") }
+      saved_modules = saved_modules.append(saved)
+      reused += 1
+      for signature in all_signatures {
+        if signature.binding.identity.module == owner && signature.binding.kind == ModuleFunction() &&
+            signature.binding.intrinsic == None() {
+          cached = TypedFunction(signature, None())
+          checked_functions = checked_functions.append(cached)
+          if owner == entry_module { selected = selected.append(cached) }
+        }
+      }
+    } else {
+      checked = check_typed_module_bodies_indexed(graph, modules, indexed_signatures, source_module)
+      if checked.diagnostics.len() != 0 {
+        return Error((if owner == builtin_owner_module() { "typed core body checking failed: " } else { "typed body checking failed: " }) + checked.diagnostics[0].message)
+      }
+      effect_functions = effect_functions.concat(checked.functions)
+      mut complete = caching && keys.has(owner)
+      mut identities: [DeclarationIdentity] = []
+      for function in checked.functions {
+        if function.status != BodyIdentityChecked() { complete = false }
+        if complete { identities = identities.append(function.signature.binding.identity) }
+        fresh = TypedFunction(function.signature, Some(function))
+        checked_functions = checked_functions.append(fresh)
+        if owner == entry_module { selected = selected.append(fresh) }
+      }
+      for function in checked.functions {
+        for anonymous in body_anonymous_functions(function.body) {
+          // Reconstruct closure environments from fresh enclosing bodies.
+          complete = false
+          checked_functions = checked_functions.append(TypedFunction(anonymous.signature, Some(anonymous)))
+          names = names.put(anonymous.signature.binding.identity,
+            typed_function_name(function.signature.binding, names) + "$closure$" + anonymous.signature.binding.identity.name)
+        }
+      }
+      if complete { saved_modules = saved_modules.append(TypedModule(owner, keys.get(owner), identities)) }
+    }
+  }
+  // Matching keys cover the entire import closure and implicit core. Cached
+  // bodies have already passed effects against exactly those inputs. Give
+  // fresh callers no local-State permissions from disk. If one needs proof
+  // from a cached callee, the driver retries with every body available.
   effects = check_module_effects_indexed(graph, modules, indexed_signatures, effect_functions, false)
   if effects.diagnostics.len() != 0 { return Error("typed effect checking failed: " + effects.diagnostics[0].message) }
   mut reached: Set[DeclarationIdentity] = set()
   for function in selected { reached = reached.add(function.signature.binding.identity) }
+  mut edges: Map[DeclarationIdentity,TypedDependencies] = map()
   mut cursor: Nat = 0
   mut dependency_work: Nat = 0
   while cursor < selected.len() {
     if selected.len() > 4096 { return Error("typed reached function limit: " + typed_index_text(selected.len()) + "/4096") }
-    dependencies <- typed_called_functions(selected[cursor].body, dependency_work) or problem {
-      return Error(problem + " in " + typed_function_name(selected[cursor].signature.binding, names) +
-        " (reached=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) + ")")
-    }
-    dependency_work = dependencies.work
-    for function in checked_functions {
-      called_identity = function.signature.binding.identity
-      if dependencies.calls.has(called_identity) && !reached.has(called_identity) {
-        selected = selected.append(function); reached = reached.add(called_identity)
+    target = selected[cursor]
+    identity = target.signature.binding.identity
+    mut visited: Nat = 0
+    mut calls: Set[DeclarationIdentity] = set()
+    match target.fresh {
+      Some(function) => {
+        dependencies <- typed_called_functions(function.body, dependency_work) or problem {
+          return Error(problem + " in " + typed_function_name(target.signature.binding, names) +
+            " (reached=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) + ")")
+        }
+        visited = dependencies.work; dependency_work += visited
+        calls = dependencies.calls
+      },
+      None() => {
+        // A newly reachable function has no saved code. Retry with fresh bodies.
+        if !prior.has(identity) { return Error("missing cached function") }
+        part = prior.get(identity)
+        visited = part.work; dependency_work += visited
+        if part.work == 0 || dependency_work > 4000000 { return Error("invalid cached dependency work") }
+        for call in part.calls { calls = calls.add(call) }
       }
     }
+    mut direct: [DeclarationIdentity] = []
+    for function in checked_functions {
+      called_identity = function.signature.binding.identity
+      if calls.has(called_identity) {
+        if caching { direct = direct.append(called_identity) }
+        if !reached.has(called_identity) {
+          selected = selected.append(function); reached = reached.add(called_identity)
+        }
+      }
+    }
+    if caching { edges = edges.put(identity, TypedDependencies(direct, visited)) }
     cursor += 1
   }
   counts = " (functions=" + typed_index_text(selected.len()) + ", nominals=" + typed_index_text(records.len()) +
@@ -1758,7 +1912,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
   for function in selected {
     named = named.append(NamedFunction(typed_function_name(function.signature.binding, names), function))
   }
-  mut functions: [BoundFunctionBody] = []
+  mut functions: [TypedFunction] = []
   for entry in named.sort_by(@function_name_less) { functions = functions.append(entry.body) }
   mut declarations = records
   for function in functions { declarations = declarations.append(function.signature) }
@@ -1836,7 +1990,7 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
           for declaration in source_module.parsed.program.declarations {
             match declaration {
               TypeDeclaration(n,b,g,e) => if n == name {
-                encoded <- encode_value_guard(context,record.slots[0].type,b,e,g,record.binding.span)
+                encoded <- module_guard(context,source_module,record.slots[0].type,b,e,g,record.binding.span)
                 predicate = Some(encoded)
               },
               RecordDeclaration(n,p,f) => {}, EnumDeclaration(n,p,v) => {},
@@ -1889,52 +2043,98 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
   mut code = buffers.empty()
   mut has_main: Bool = false
   mut source_functions: [FunctionSources] = []
+  mut saved_parts: [TypedPart] = []
+  mut hits: Nat = 0
+  mut matched: Nat = 0
   for index in 0..functions.len() {
-    function = functions[index]
-    signature = function.signature
+    plan = functions[index]
+    signature = plan.signature
+    owner = signature.binding.identity
     name = typed_function_name(signature.binding, names)
-    if function.parameters.len() > 64 || signature.parameters.len() > 64 ||
-       function.status != BodyIdentityChecked() ||
-       signature.slots.len() != function.parameters.len() + 1 { return Error("unsupported typed checked function: " + name) }
+    mut locals: [Str] = []
+    match plan.fresh {
+      Some(function) => {
+        if function.status != BodyIdentityChecked() { return Error("unsupported typed checked function: " + name) }
+        for parameter in function.parameters {
+          local <- local_name(parameter.identity, owner)
+          locals = locals.append(local)
+        }
+      },
+      None() => { locals = prior.get(owner).locals }
+    }
+    if locals.len() > 64 || signature.parameters.len() > 64 ||
+       signature.slots.len() != locals.len() + 1 { return Error("unsupported typed checked function: " + name) }
     if name.encode_utf8().length() > 1024 { return Error("typed function name limit") }
     if name == "main" {
-      if function.parameters.len() != 0 || signature.parameters.len() != 0 { return Error("typed main must have no parameters") }
+      if locals.len() != 0 || signature.parameters.len() != 0 { return Error("typed main must have no parameters") }
       has_main = true
     }
-    result_type = signature.slots[function.parameters.len()].type;
+    result_type = signature.slots[locals.len()].type;
     result <- intern_type(context, table, result_type, 0)
     table = result.table
     contracts = contracts.join(encode_u32(index)).join(encode_u32(records.len() + index))
-      .join(encode_u32(parameter_count)).join(encode_u32(function.parameters.len()))
+      .join(encode_u32(parameter_count)).join(encode_u32(locals.len()))
       .join(encode_u32(result.index)).push(if signature.effect == Some(SignatureAsync()) { 2 } else if signature.effect == Some(SignaturePure()) { 1 } else { 0 })
-    for parameter in 0..function.parameters.len() {
+    for parameter in 0..locals.len() {
       if parameter_count >= 16384 { return Error("typed parameter table limit") }
       entry <- intern_type(context, table, signature.slots[parameter].type, 0)
       table = entry.table; parameters = parameters.join(encode_u32(entry.index)); parameter_count += 1
     }
-    body <- lower(context, function, table, function.body, 0, 0, 0) or problem {
-      return Error(if problem == "typed body depth limit" || problem.starts_with("unsupported typed native call: ") { problem + " in " + name + counts } else { problem })
+    prefix = table.types.len()
+    mut lowered = Lowered(table, buffers.empty(), 0, false, false, [])
+    match plan.fresh {
+      None() => {
+        // Instructions contain absolute type indices. Compare each prefix
+        // entry once, then re-intern additions with the current binder map.
+        part = prior.get(owner)
+        if part.name != name || part.prefix != prefix || part.end < prefix ||
+            part.end > previous.types.len() || part.count == 0 || part.count > part.data.length() {
+          return Error("incompatible cached function")
+        }
+        while matched < prefix {
+          if table.types[matched] != previous.types[matched] { return Error("cached type order changed") }
+          matched += 1
+        }
+        for n in prefix..part.end {
+          restored <- intern_type(context, table, previous.types[n], 0)
+          if restored.index != n || restored.table.types.len() != n + 1 { return Error("invalid cached type") }
+          table = restored.table
+        }
+        matched = part.end
+        lowered = Lowered(table, part.data, part.count, false, true, [])
+        hits += 1
+      },
+      Some(function) => {
+        body <- lower(context, function, table, function.body, 0, 0, 0) or problem {
+          return Error(if problem == "typed body depth limit" || problem.starts_with("unsupported typed native call: ") { problem + " in " + name + counts } else { problem })
+        }
+        if body.breaks.len() != 0 { return Error("unresolved typed loop exits") }
+        lowered = body
+        if !body.terminal {
+          actual <- body_type(function.body)
+          completion <- return_completion(body, actual)
+          if !completion.pushes { return Error("unsupported typed return") }
+          converted <- convert(context, completion, actual, result_type)
+          returned <- append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
+          lowered = returned
+        }
+        // The wire verifier requires a RETURN even for functions proven to exit.
+        // This v9-compatible structural epilogue is unreachable: exit publishes no value.
+        if body.terminal && has_terminal_call(function.body, 0) {
+          completion <- append_code(lowered, instruction(lowered.table, buffers.empty().push(0).push(5), true, false))
+          returned <- append_code(completion, instruction(completion.table, buffers.empty().push(20), false, true))
+          lowered = returned
+        }
+        if mapping {
+          sources <- typed_function_sources(name, lowered, body.count, function.body.span)
+          source_functions = source_functions.append(sources)
+        }
+      }
     }
-    if body.breaks.len() != 0 { return Error("unresolved typed loop exits") }
-    mut lowered = body
-    if !body.terminal {
-      actual <- body_type(function.body)
-      completion <- return_completion(body, actual)
-      if !completion.pushes { return Error("unsupported typed return") }
-      converted <- convert(context, completion, actual, result_type)
-      returned <- append_code(converted, instruction(converted.table, buffers.empty().push(20), false, true))
-      lowered = returned
-    }
-    // The wire verifier requires a RETURN even for functions proven to exit.
-    // This v9-compatible structural epilogue is unreachable: exit publishes no value.
-    if body.terminal && has_terminal_call(function.body, 0) {
-      completion <- append_code(lowered, instruction(lowered.table, buffers.empty().push(0).push(5), true, false))
-      returned <- append_code(completion, instruction(completion.table, buffers.empty().push(20), false, true))
-      lowered = returned
-    }
-    if mapping {
-      sources <- typed_function_sources(name, lowered, body.count, function.body.span)
-      source_functions = source_functions.append(sources)
+    if caching {
+      dependencies = edges.get(owner)
+      saved_parts = saved_parts.append(TypedPart(owner, name, dependencies.calls, dependencies.work,
+        locals, prefix, lowered.table.types.len(), lowered.count, lowered.bytes))
     }
     current = lowered.table
     table = if mapping { TypeTable(current.types, current.bytes, current.arguments, current.argument_count,
@@ -1943,11 +2143,8 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
     instructions += lowered.count
     if instructions > 4000000 { return Error("typed instruction limit") }
     code = code.join(encode_name(name)).push(if signature.effect == Some(SignatureAsync()) { 2 } else if signature.effect == Some(SignaturePure()) { 1 } else { 0 })
-      .push(function.parameters.len())
-    for parameter in function.parameters {
-      local <- local_name(parameter.identity, function.signature.binding.identity)
-      code = code.join(encode_name(local))
-    }
+      .push(locals.len())
+    for local in locals { code = code.join(encode_name(local)) }
     code = code.join(encode_u32(lowered.count)).join(lowered.bytes)
     if code.length() > 16777216 { return Error("typed artifact limit") }
   }
@@ -1968,5 +2165,6 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
     .join(encode_u32(function_schemas.length())).join(function_schemas)
     .join(encode_u32(variants.length())).join(variants).join(code)
   if output.length() > 16777216 { return Error("typed artifact limit") }
-  Ok(TypedMappedArtifact(output, source_functions, names))
+  Ok(TypedBuild(TypedMappedArtifact(output, source_functions, names),
+    TypedCode(saved_modules, table.types, saved_parts), reused, hits))
 }

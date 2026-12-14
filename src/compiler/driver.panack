@@ -1,3 +1,8 @@
+import stdlib/process/legacy as process
+import stdlib/time as time
+import project/src/compiler/compilation_cache::{unchanged_inputs}
+import project/src/compiler/module_cache::{typed_keys, cached_typed, store_typed, TypedCode}
+import project/src/bytecode/typed_body_codec::{compile_typed_incremental}
 import project/src/bytecode/typed_body_codec::{compile_checked_typed_modules_with_sources}
 import project/src/compiler/typed_source_maps::{inspect_typed_source_map}
 import project/src/compiler/artifact_format::{typed_artifacts_enabled}
@@ -207,9 +212,19 @@ run_source_command(command: Str, path: Str, output: Str, program_arguments: [Str
   }
 }
 
+// Recheck every assembled stream before publication. Verification only
+// inspects the artifact and never executes the application.
+verified_replay(cache: CompilationCache, artifact: Bytes): Bool {
+  executable <- std_path.from_text(cache.vm) or problem { return false }
+  if !executable.is_absolute() { return false }
+  output <- process.run_isolated(executable, ["disasm", "-"], artifact, std_path.current(),
+    ["LC_ALL=C"], time.seconds(30), 16777216) or problem { return false }
+  output.exit_code == 0 && output.signal == 0 && output.stdout.length() > 0
+}
+
 // Typed emission consumes complete checked modules. It must never reuse v9
 // lowered bodies or encoded functions from the finer-grained caches.
-driver_compile_typed_source(source: LoadedProjectSources): Result[Bytes, Str] {
+driver_compile_typed_source(source: LoadedProjectSources, cache: Option[CompilationCache]): Result[Bytes, Str] {
   mut diagnostics: [Diagnostic] = []
   for diagnostic in source.loaded.diagnostics {
     if !namespace_gate_diagnostic(diagnostic) { diagnostics = diagnostics.append(diagnostic) }
@@ -218,6 +233,38 @@ driver_compile_typed_source(source: LoadedProjectSources): Result[Bytes, Str] {
   context = source.context
   graph = loaded_package_binding_graph(source.loaded.modules, context.project_root, context.stdlib_root,
     context.package_confined, context.package_root_identity, context.dependencies)
+  if std_environment.get("PANACKELTY_COMPILE_CODE_CACHE") != Some("0") {
+    match cache {
+      None() => {},
+      Some(selected) => match module_cache(source, selected) {
+        None() => {},
+        Some(index) => {
+          keys = typed_keys(index)
+          empty = TypedCode([], [], [])
+          prior = cached_typed(index).value_or(empty)
+          // On a layout or reachability miss, rebuild and replace the stale
+          // snapshot so the next edit can reuse the new layout.
+          candidates = if prior.modules.len() == 0 { [empty] } else { [prior, empty] }
+          for candidate in candidates {
+            match compile_typed_incremental(graph, source.loaded.modules, context.entry, keys, candidate) {
+              Error(problem) => if candidate.modules.len() == 0 { return Error(problem) },
+              Ok(build) => {
+                if build.hits == 0 || verified_replay(selected, build.artifact.bytes) {
+                  modules = build.modules
+                  hits = build.hits
+                  cache_trace("typed module hits ${modules}")
+                  cache_trace("typed function hits ${hits}")
+                  if unchanged_inputs(selected, source, build.artifact.bytes) { store_typed(index, build.code) }
+                  return Ok(build.artifact.bytes)
+                }
+              }
+            }
+            if candidate.modules.len() != 0 { cache_trace("typed replay discarded") }
+          }
+        }
+      }
+    }
+  }
   compile_checked_typed_modules(graph, source.loaded.modules, context.entry)
 }
 
@@ -239,8 +286,21 @@ driver_run_cached_source(
   compiled: Result[Bytes, Str] = match cached {
     Some(artifact) => Ok(artifact),
     None() => if typed_artifacts_enabled() {
-      match driver_compile_typed_source(source) {
-        Error(message) => Error(message),
+      match driver_compile_typed_source(source, cache) {
+        Error(message) => {
+          // Recover the full diagnostic with source spans on the error path.
+          // Never emit a different bytecode format on a lowering failure.
+          checked = check_project_sources_cached(source, [])
+          loaded = checked.snapshot.project
+          context = source.context
+          identity = driver_entry_identity(loaded, source.entry_path, context.entry)
+          match prepare_project_program_with_dependencies(loaded, context.project_root,
+              context.stdlib_root, identity, context.package_confined,
+              context.package_root_identity, context.dependencies) {
+            Error(diagnostics) => Error(diagnostic_messages(diagnostics, loaded.sources)),
+            Ok(program) => Error(message)
+          }
+        },
         Ok(artifact) => {
           match cache { None() => {}, Some(selected) => { save_compilation(selected, source, artifact) } }
           Ok(artifact)

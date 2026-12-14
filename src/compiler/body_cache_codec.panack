@@ -183,7 +183,10 @@ pub import project/src/bytecode/codec::{
   EncodedFunction
 }
 pub import project/src/compiler/module_reuse::{
-  CachedModuleCode
+  CachedModuleCode,
+  TypedModule,
+  TypedPart,
+  TypedCode
 }
 pub import project/src/compiler/module_summaries::{
   ModuleSummary
@@ -2016,6 +2019,126 @@ pure decode_CachedModuleCode(reader: CacheReader): CacheRead[CachedModuleCode] {
   CacheRead(cursor, CachedModuleCode(field_identity.value, field_facts.value, field_functions.value))
 }
 
+pure encode_Array_DeclarationIdentity(pool: CachePool, value: [DeclarationIdentity]): Bytes {
+  mut chunks: [Bytes] = [encode_u32(value.len())]
+  for item in value { chunks = chunks.append(encode_DeclarationIdentity(pool, item)) }
+  source_map_join(chunks, 0, chunks.len())
+}
+
+pure decode_Array_DeclarationIdentity(reader: CacheReader): CacheRead[[DeclarationIdentity]] {
+  count = read_count(reader)
+  mut cursor: CacheReader = count.reader
+  mut values: [DeclarationIdentity] = []
+  if count.value > 1000000 || count.value > reader.data.length() { cursor = failed(cursor) }
+  mut index: Nat = 0
+  while cursor.valid && index < count.value {
+    item = decode_DeclarationIdentity(cursor)
+    cursor = item.reader
+    values = values.append(item.value)
+    index = index + 1
+  }
+  CacheRead(cursor, values)
+}
+
+pure encode_TypedModule(pool: CachePool, value: TypedModule): Bytes {
+  byte_buffer.empty().join(encode_ModuleIdentity(pool, value.owner)).join(encode_Bytes(pool, value.key)).join(encode_Array_DeclarationIdentity(pool, value.checked))
+}
+
+pure decode_TypedModule(reader: CacheReader): CacheRead[TypedModule] {
+  mut cursor: CacheReader = reader
+  field_owner = decode_ModuleIdentity(cursor)
+  cursor = field_owner.reader
+  field_key = decode_Bytes(cursor)
+  cursor = field_key.reader
+  field_checked = decode_Array_DeclarationIdentity(cursor)
+  cursor = field_checked.reader
+  CacheRead(cursor, TypedModule(field_owner.value, field_key.value, field_checked.value))
+}
+
+pure encode_Array_TypedModule(pool: CachePool, value: [TypedModule]): Bytes {
+  mut chunks: [Bytes] = [encode_u32(value.len())]
+  for item in value { chunks = chunks.append(encode_TypedModule(pool, item)) }
+  source_map_join(chunks, 0, chunks.len())
+}
+
+pure decode_Array_TypedModule(reader: CacheReader): CacheRead[[TypedModule]] {
+  count = read_count(reader)
+  mut cursor: CacheReader = count.reader
+  mut values: [TypedModule] = []
+  if count.value > 1000000 || count.value > reader.data.length() { cursor = failed(cursor) }
+  mut index: Nat = 0
+  while cursor.valid && index < count.value {
+    item = decode_TypedModule(cursor)
+    cursor = item.reader
+    values = values.append(item.value)
+    index = index + 1
+  }
+  CacheRead(cursor, values)
+}
+
+pure encode_TypedPart(pool: CachePool, value: TypedPart): Bytes {
+  byte_buffer.empty().join(encode_DeclarationIdentity(pool, value.owner)).join(encode_Str(pool, value.name)).join(encode_Array_DeclarationIdentity(pool, value.calls)).join(encode_Nat(pool, value.work)).join(encode_Array_Str(pool, value.locals)).join(encode_Nat(pool, value.prefix)).join(encode_Nat(pool, value.end)).join(encode_Nat(pool, value.count)).join(encode_Bytes(pool, value.data))
+}
+
+pure decode_TypedPart(reader: CacheReader): CacheRead[TypedPart] {
+  mut cursor: CacheReader = reader
+  field_owner = decode_DeclarationIdentity(cursor)
+  cursor = field_owner.reader
+  field_name = decode_Str(cursor)
+  cursor = field_name.reader
+  field_calls = decode_Array_DeclarationIdentity(cursor)
+  cursor = field_calls.reader
+  field_work = decode_Nat(cursor)
+  cursor = field_work.reader
+  field_locals = decode_Array_Str(cursor)
+  cursor = field_locals.reader
+  field_prefix = decode_Nat(cursor)
+  cursor = field_prefix.reader
+  field_end = decode_Nat(cursor)
+  cursor = field_end.reader
+  field_count = decode_Nat(cursor)
+  cursor = field_count.reader
+  field_data = decode_Bytes(cursor)
+  cursor = field_data.reader
+  CacheRead(cursor, TypedPart(field_owner.value, field_name.value, field_calls.value, field_work.value, field_locals.value, field_prefix.value, field_end.value, field_count.value, field_data.value))
+}
+
+pure encode_Array_TypedPart(pool: CachePool, value: [TypedPart]): Bytes {
+  mut chunks: [Bytes] = [encode_u32(value.len())]
+  for item in value { chunks = chunks.append(encode_TypedPart(pool, item)) }
+  source_map_join(chunks, 0, chunks.len())
+}
+
+pure decode_Array_TypedPart(reader: CacheReader): CacheRead[[TypedPart]] {
+  count = read_count(reader)
+  mut cursor: CacheReader = count.reader
+  mut values: [TypedPart] = []
+  if count.value > 1000000 || count.value > reader.data.length() { cursor = failed(cursor) }
+  mut index: Nat = 0
+  while cursor.valid && index < count.value {
+    item = decode_TypedPart(cursor)
+    cursor = item.reader
+    values = values.append(item.value)
+    index = index + 1
+  }
+  CacheRead(cursor, values)
+}
+
+pure encode_TypedCode(pool: CachePool, value: TypedCode): Bytes {
+  byte_buffer.empty().join(encode_Array_TypedModule(pool, value.modules)).join(encode_Array_SignatureType(pool, value.types)).join(encode_Array_TypedPart(pool, value.parts))
+}
+
+pure decode_TypedCode(reader: CacheReader): CacheRead[TypedCode] {
+  mut cursor: CacheReader = reader
+  field_modules = decode_Array_TypedModule(cursor)
+  cursor = field_modules.reader
+  field_types = decode_Array_SignatureType(cursor)
+  cursor = field_types.reader
+  field_parts = decode_Array_TypedPart(cursor)
+  cursor = field_parts.reader
+  CacheRead(cursor, TypedCode(field_modules.value, field_types.value, field_parts.value))
+}
+
 pure encode_RecordField(pool: CachePool, value: RecordField): Bytes {
   byte_buffer.empty().join(encode_Str(pool, value.name)).join(encode_Str(pool, value.type_name))
 }
@@ -3235,6 +3358,54 @@ pure collect_EncodedFunction(pool: CachePool, value: EncodedFunction): CachePool
   result
 }
 
+pure collect_TypedCode(pool: CachePool, value: TypedCode): CachePool {
+  mut result: CachePool = pool
+  result = collect_Array_TypedModule(result, value.modules)
+  result = collect_Array_SignatureType(result, value.types)
+  result = collect_Array_TypedPart(result, value.parts)
+  result
+}
+
+pure collect_Array_TypedModule(pool: CachePool, value: [TypedModule]): CachePool {
+  mut result: CachePool = pool
+  for item in value { result = collect_TypedModule(result, item) }
+  result
+}
+
+pure collect_TypedModule(pool: CachePool, value: TypedModule): CachePool {
+  mut result: CachePool = pool
+  result = collect_ModuleIdentity(result, value.owner)
+  result = collect_Bytes(result, value.key)
+  result = collect_Array_DeclarationIdentity(result, value.checked)
+  result
+}
+
+pure collect_Array_DeclarationIdentity(pool: CachePool, value: [DeclarationIdentity]): CachePool {
+  mut result: CachePool = pool
+  for item in value { result = collect_DeclarationIdentity(result, item) }
+  result
+}
+
+pure collect_Array_TypedPart(pool: CachePool, value: [TypedPart]): CachePool {
+  mut result: CachePool = pool
+  for item in value { result = collect_TypedPart(result, item) }
+  result
+}
+
+pure collect_TypedPart(pool: CachePool, value: TypedPart): CachePool {
+  mut result: CachePool = pool
+  result = collect_DeclarationIdentity(result, value.owner)
+  result = collect_Str(result, value.name)
+  result = collect_Array_DeclarationIdentity(result, value.calls)
+  result = collect_Nat(result, value.work)
+  result = collect_Array_Str(result, value.locals)
+  result = collect_Nat(result, value.prefix)
+  result = collect_Nat(result, value.end)
+  result = collect_Nat(result, value.count)
+  result = collect_Bytes(result, value.data)
+  result
+}
+
 pure collect_ModuleSummary(pool: CachePool, value: ModuleSummary): CachePool {
   mut result: CachePool = pool
   result = collect_ParsedModule(result, value.declarations)
@@ -3563,6 +3734,41 @@ pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
     }
     table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_ModuleSummary(table)
+    if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
+    else { None() }
+  }
+}
+
+pub pure encode_typed_code(bodies: TypedCode): Bytes {
+  pool = collect_TypedCode(CachePool(map(), [], map(), []), bodies)
+  mut chunks: [Bytes] = ["PANACK-TYPED-MODULES-1\n".encode_utf8(), encode_u32(pool.texts.len())]
+  for text in pool.texts { chunks = chunks.append(encode_text(text)) }
+  chunks = chunks.append(encode_u32(pool.types.len()))
+  for type in pool.types {
+    chunks = chunks.append(encode_SignatureTypeIdentity(pool, type.identity))
+      .append(encode_Array_SignatureType(pool, type.arguments))
+  }
+  chunks = chunks.append(encode_TypedCode(pool, bodies))
+  source_map_join(chunks, 0, chunks.len())
+}
+
+pub pure decode_typed_code(data: Bytes): Option[TypedCode] {
+  magic = "PANACK-TYPED-MODULES-1\n".encode_utf8()
+  if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
+  else {
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
+    mut reader: CacheReader = count.reader
+    mut texts: [Str] = []
+    if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
+    mut index: Nat = 0
+    while reader.valid && index < count.value {
+      text = decode_raw_string(reader)
+      reader = text.reader
+      texts = texts.append(text.value)
+      index = index + 1
+    }
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
+    result = decode_TypedCode(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }
   }

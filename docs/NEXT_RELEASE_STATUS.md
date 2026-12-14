@@ -8,12 +8,17 @@ Hosted checks passed before and after integration. The
 reproduced the v9 seed, three identical v10 builds and the original v9 seed
 again. The saved worker passed its application and file-backend checks.
 
-Keep v10 opt-in. The [example follow-up](roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+The development launcher defaults to v10. The [example follow-up](roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
 brings typed compilation and verification from 44 to 61 of 61 entry points.
 The two compiler formats produced identical typed output for each example.
-The
-[performance investigation](roadmap/records/compiler-performance-recommendation.md)
-has finished. Final acceptance of the measured costs remains open.
+[PR #809](https://github.com/sproates/panackelty/pull/809) passed hosted
+checks before and after merging into `next`. The [merged comparison](roadmap/records/merged-concurrency-performance.md)
+shows that the large VM slowdown has been recovered. The
+[v10 module cache](roadmap/records/typed-module-cache.md) now reuses checked
+modules and their reachable instructions. Local edits benefit most.
+Changes to widely imported modules still invalidate much of the project.
+The VM still accepts v9 and the bootstrap seed stays on v9. Retiring v9
+is separate work. Broader performance acceptance remains open.
 
 ### Provisional progress after integration
 

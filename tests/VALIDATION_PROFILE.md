@@ -6,6 +6,48 @@
 
 # Validation profiling baseline
 
+## GI#789 development default
+
+The launcher produced v10 for all 61 examples with the format variable
+unset. All passed native verification. The source root audit passed
+104 of 104. The compiler regenerated itself as v10 and reproduced the
+refreshed v9 seed on rollback. These are the SHA-256 digests for this
+change, superseding the earlier module cache measurements for identity.
+
+- v10 `6cd1e814bc55d76f5c0eed72928774f56315160138bbf82834e0683353d368a6`
+- v9 `690d1dfa19f84b7709396076876b55546080ead469306e1abbce62a5a38feb04`
+
+The [paired measurements](../docs/roadmap/records/typed-module-cache.md)
+precede the default switch. They describe the local edit benefit and
+cold cost on the frozen compiler input. They do not measure this new seed.
+
+## GI#789 typed module cache
+
+The [incremental comparison](../docs/roadmap/records/typed-module-cache.md)
+records the cold cost and local and shared edits. Both compiler formats
+passed all six typed launcher groups and reproduced the same v10 output
+for all 61 example entry points. Three v10 generations and the rollback
+matched their pinned digests.
+
+Local make check passed in 1,053 seconds. Unit (664 s), bootstrap
+(90 s), functional (259 s) and overall time exceeded the historical
+15, 60, 75 and 120 second warning thresholds respectively. Release
+smoke took 10 seconds and quick start took one. The previous tree
+took 990 seconds in a separate run. These suites are not a paired
+performance measurement. Under GI#263 the validation maintainer should
+compare phase timings on the next integration run and investigate
+repeated increases before changing budgets or reducing coverage.
+
+## GI#789 after PR #809
+
+The [merged comparison](../docs/roadmap/records/merged-concurrency-performance.md)
+records three rounds across seven compiler configurations, saved-program
+checks and the cooperative worker comparison. The measured tree passed
+local make check in 990 seconds, the [PR checks](https://github.com/sproates/panackelty/actions/runs/49194213088)
+and post-merge [Check](https://github.com/sproates/panackelty/actions/runs/49194557907)
+and [bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/49194557895).
+The offline module experiment and measurements changed no product files.
+
 ## GI#789 retained VM assessment, 13 December 2026
 
 All 63 compiler/runtime cells, 20 cooperative cells, 36 independent

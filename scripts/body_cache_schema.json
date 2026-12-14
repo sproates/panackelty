@@ -561,6 +561,72 @@
         "span",
         "SourceSpan"
       ]
+    ],
+    "TypedModule": [
+      [
+        "owner",
+        "ModuleIdentity"
+      ],
+      [
+        "key",
+        "Bytes"
+      ],
+      [
+        "checked",
+        "[DeclarationIdentity]"
+      ]
+    ],
+    "TypedPart": [
+      [
+        "owner",
+        "DeclarationIdentity"
+      ],
+      [
+        "name",
+        "Str"
+      ],
+      [
+        "calls",
+        "[DeclarationIdentity]"
+      ],
+      [
+        "work",
+        "Nat"
+      ],
+      [
+        "locals",
+        "[Str]"
+      ],
+      [
+        "prefix",
+        "Nat"
+      ],
+      [
+        "end",
+        "Nat"
+      ],
+      [
+        "count",
+        "Nat"
+      ],
+      [
+        "data",
+        "Bytes"
+      ]
+    ],
+    "TypedCode": [
+      [
+        "modules",
+        "[TypedModule]"
+      ],
+      [
+        "types",
+        "[SignatureType]"
+      ],
+      [
+        "parts",
+        "[TypedPart]"
+      ]
     ]
   },
   "enums": {
@@ -1013,7 +1079,10 @@
       "EncodedFunction"
     ],
     "module_reuse": [
-      "CachedModuleCode"
+      "CachedModuleCode",
+      "TypedModule",
+      "TypedPart",
+      "TypedCode"
     ],
     "module_summaries": [
       "ModuleSummary"

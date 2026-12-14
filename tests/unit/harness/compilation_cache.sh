@@ -1,6 +1,8 @@
 #!/bin/sh
 . tests/unit/harness/common.sh
 unset PANACKELTY_BOOTSTRAP_ROOT
+# These fixtures exercise the v9 body and code caches.
+export PANACKELTY_EXPERIMENTAL_TYPED=0
 # Preserve the previous body-cache contract as the comparison/fallback route.
 export PANACKELTY_COMPILE_CODE_CACHE=0
 prefix=$work/toolchain

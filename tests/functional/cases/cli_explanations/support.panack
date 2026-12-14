@@ -29,7 +29,7 @@ pub explain_run(name: Str, arguments: [Str], status: Nat, required: [Str], forbi
   mut command_arguments: [Str] = arguments
   if (std_environment.get("PANACK_TEST_COMPILER") != None()) {
     command = "/usr/bin/env"
-    command_arguments = ["-u", "PANACKELTY_BOOTSTRAP_ROOT", "./panack-vm", "run", std_environment.get("PANACK_TEST_COMPILER").value_or("")]
+    command_arguments = ["-u", "PANACKELTY_BOOTSTRAP_ROOT", "PANACKELTY_EXPERIMENTAL_TYPED=0", "./panack-vm", "run", std_environment.get("PANACK_TEST_COMPILER").value_or("")]
     for argument in arguments { command_arguments = command_arguments.append(argument) }
   }
   match std_process.run(explain_path(command), command_arguments, byte_buffer.empty(), std_path.current(), [], std_time.seconds(15), 1048576) {

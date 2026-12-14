@@ -21,10 +21,14 @@ SOURCE
   "$command" compile --project "$work/app/panack.json" -o "$work/client.bc" > /dev/null
   "$command" check "$work/client.bc" > /dev/null
   "$command" run "$work/client.bc"
+  "$command" disasm "$work/client.bc" > "$work/disassembly"
+  grep -qx 'BYTECODE|10' "$work/disassembly"
   if [ -n "${PANACK_TEST_COMPILER:-}" ]; then
-    PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/client.bc" > "$work/disassembly"
-  else "$command" disasm "$work/client.bc" > "$work/disassembly"; fi
-  grep -q http_body "$work/disassembly"
+    PANACKELTY_EXPERIMENTAL_TYPED=0 "$command" compile --project "$work/app/panack.json" -o "$work/legacy.bc" >/dev/null
+    PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/legacy.bc" > "$work/legacy"
+    grep -q http_body "$work/legacy"
+  fi
+  grep -Eq 'TYPED_HTTP_CALL\|"(http_transport_exchange|http_stream_open_async)"' "$work/disassembly"
 done
 cat > "$work/app/src/main.panack" <<'SOURCE'
 import http/server as http
@@ -40,8 +44,12 @@ async main(): Unit {
 SOURCE
 "$command" compile --project "$work/app/panack.json" -o "$work/server.bc" > /dev/null
 "$command" check "$work/server.bc" > /dev/null
+"$command" disasm "$work/server.bc" > "$work/disassembly"
+grep -qx 'BYTECODE|10' "$work/disassembly"
 if [ -n "${PANACK_TEST_COMPILER:-}" ]; then
-  PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/server.bc" > "$work/disassembly"
-else "$command" disasm "$work/server.bc" > "$work/disassembly"; fi
+  PANACKELTY_EXPERIMENTAL_TYPED=0 "$command" compile --project "$work/app/panack.json" -o "$work/legacy.bc" >/dev/null
+  PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run "$PANACK_TEST_COMPILER" disasm "$work/legacy.bc" > "$work/legacy"
+  grep -q http_writer_commit "$work/legacy"
+fi
 grep -q http_writer_commit "$work/disassembly"
 printf '%s\n' 'HTTP legacy/diagnostic clients and routed server pass native verification and self-hosted disassembly.'

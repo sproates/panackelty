@@ -327,12 +327,12 @@ capture prefix. Each loop over a captured iterable creates a fresh cursor; raw
 internal iterator cursors remain ineligible. Bootstrap refresh and full local
 validation passed; CS2 integration acceptance remains pending.
 
-## Version 10: opt-in checked record profile
+## Version 10: checked record profile
 
-Version 10 is an in-development native execution profile. The normal compiler
-continues to emit v9; `bytecode/typed_codec.compile_typed_source` is the explicit
-standalone writer. The Panackelty bytecode interpreter/decoder remains v9-only and
-rejects v10. This is not yet the default writer/reader or bootstrap transition.
+The development panack command produces v10 by default. Select
+PANACKELTY_EXPERIMENTAL_TYPED=0 for v9. The bootstrap seed and the
+Panackelty artifact decoder still use v9. The native VM reads both
+formats and provides the v10 disassembler.
 
 The magic remains `PANACKBC` followed by NUL. After the big-endian u16 version (10)
 and u16 function count, three sections appear, each prefixed by its big-endian u32
@@ -906,7 +906,7 @@ instruction counts.
 Existing source rules still reject bare return, explicit Void type arguments and
 explicit async Void declarations. Native inferred generic async Void completion
 is checked; source await-disposition rules remain unchanged. This adds no opcode or artifact version and does
-not change default v9 output.
+not change v9 output.
 
 The native profile supports generic record, collection and core contracts,
 synchronous and async functions, constants including Void, LOAD, STORE, POP, FIELD_GET, UNARY, BINARY,
@@ -979,7 +979,7 @@ per part. The writer checks the encoded instruction size against its 16 MiB boun
 before assembly, in addition to cumulative code limits. Native verification rejects
 zero counts and missing part tables. Literal parts use C strings, so the typed
 writer and decoder reject embedded NUL there; length-bearing Str values and
-constants retain NUL bytes when rendered. The default v9 decoder is unchanged.
+constants retain NUL bytes when rendered. The v9 decoder is unchanged.
 
 Record parameter destructuring uses the canonical parser expansion into checked
 field extraction and local bindings. Renamed and generic fields, empty patterns
@@ -1013,7 +1013,7 @@ writer emits WorkerEndpoint[T] as tag 4 with target zero and exactly one payload
 argument T; nullary WorkerEndpoint retains its Bytes argument. The native owner
 must bind that descriptor to an exact typed queue and live token. A raw legacy
 endpoint is not implicitly upgraded. The generic source adapter is internal and
-requires opt-in v10 compilation; default output remains v9.
+requires v10 compilation, the development launcher default.
 
 The writer emits TYPED_NATIVE_AWAIT with the checked call's own Result contract:
 Result[Unit,Str] for send and Result[T,Str] for receive, matching endpoint payload T.

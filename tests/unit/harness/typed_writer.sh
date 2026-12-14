@@ -25,9 +25,14 @@ version_is() {
     [ "$actual" = "0 $2" ] || fail "unexpected artifact version: $actual"
 }
 case_name=typed-writer-cache-format-isolation
-capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
+capture 0 30 "$panack" --version
+contains "$work/stdout" "(bytecode 10)"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" --version
+contains "$work/stdout" "(bytecode 9)"
+capture 2 30 env PANACKELTY_EXPERIMENTAL_TYPED=bad "$panack" --version
+contains "$work/stderr" "must be 0 or 1"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/v9.bc"
 version_is "$work/v9.bc" 9
-export PANACKELTY_EXPERIMENTAL_TYPED=1
 capture 0 30 "$panack" compile "$project/main.panack" -o "$work/v10.bc"
 version_is "$work/v10.bc" 10
 contains "$work/stderr" 'compile cache: miss'
@@ -42,10 +47,35 @@ equal_files "$work/expected" "$work/stdout"
 capture 0 30 "$panack" run "$project/main.panack" first second
 printf '41\n2\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
-capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/default.bc"
-version_is "$work/default.bc" 9
-equal_files "$work/v9.bc" "$work/default.bc"
+capture 0 30 env PANACKELTY_EXPERIMENTAL_TYPED=0 "$panack" compile "$project/main.panack" -o "$work/rollback.bc"
+version_is "$work/rollback.bc" 9
+equal_files "$work/v9.bc" "$work/rollback.bc"
 contains "$work/stderr" 'compile cache: miss'
+# A numeric handle must never name a resource in the typed table.
+cat > "$project/handles.panack" <<'SOURCE'
+import stdlib/digest as legacy
+import stdlib/digest/sha256 as digest
+main(): Void {
+  match digest.create() {
+    Error(problem) => print(false),
+    Ok(context) => {
+      print(match legacy.close(1) { Error(problem) => true, Ok(done) => false })
+      match legacy.sha256_open() {
+        Error(problem) => print(false),
+        Ok(handle) => {
+          print(match legacy.close(handle) { Error(problem) => false, Ok(done) => true })
+          print(match digest.finish(context) { Error(problem) => false, Ok(bytes) => bytes.length() == 32 })
+        }
+      }
+    }
+  }
+}
+SOURCE
+capture 0 30 "$panack" compile "$project/handles.panack" -o "$work/handles.bc"
+version_is "$work/handles.bc" 10
+capture 0 30 "$panack" run "$work/handles.bc"
+printf 'true\ntrue\ntrue\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
 pass
 
 case_name=typed-writer-edited-and-invalid-inputs
@@ -55,6 +85,66 @@ version_is "$work/edited.bc" 10
 contains "$work/stderr" 'compile cache: miss'
 capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$project/main.panack" -o "$work/fresh.bc"
 equal_files "$work/edited.bc" "$work/fresh.bc"
+# Keep one sibling reachable while editing a leaf behind a forwarding module.
+# A newly reachable function needs a fresh snapshot, even in a matching module.
+reuse=$work/reuse
+mkdir "$reuse"
+cat > "$reuse/main.panack" <<'SOURCE'
+import "left.panack" as left
+import "right.panack" as right
+main(): Void { print(left.value()); print(right.first()) }
+SOURCE
+printf 'import "leaf.panack" as leaf\npub pure value(): Nat { leaf.value() }\n' > "$reuse/left.panack"
+printf 'pub pure first(): Nat { 11 }\npub pure other(): Nat { 12 }\n' > "$reuse/right.panack"
+typed_edit() {
+    {
+        printf 'pub pure value(): Nat { %s }\n' "$1"
+        if [ "$#" -eq 2 ]; then printf 'pure items(): [Nat] { [%s] }\n' "$2"; fi
+    } > "$reuse/leaf.panack"
+    capture 0 30 "$panack" compile --incremental "$reuse/main.panack" -o "$work/reused.bc"
+    cp "$work/stderr" "$work/reuse.trace"
+    capture 0 30 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$reuse/main.panack" -o "$work/control.bc"
+    equal_files "$work/reused.bc" "$work/control.bc"
+}
+typed_edit 1
+contains "$work/reuse.trace" 'typed function hits 0'
+typed_edit 2
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+absent "$work/reuse.trace" 'typed replay discarded'
+sed 's/right.first()/right.other()/' "$reuse/main.panack" > "$work/change"
+mv "$work/change" "$reuse/main.panack"
+typed_edit 2
+contains "$work/reuse.trace" 'typed replay discarded'
+typed_edit 3
+contains "$work/reuse.trace" 'typed module hits 2'
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+for file in "$cache"/*.cache.typed; do
+    [ -f "$file" ] || fail 'missing typed module cache'
+    printf 'truncated' > "$file"
+done
+typed_edit 4
+contains "$work/reuse.trace" 'typed module hits 0'
+contains "$work/reuse.trace" 'typed function hits 0'
+typed_edit 5
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+# A type inserted before the saved instructions changes their absolute indices.
+typed_edit 'items()[0]' 6
+contains "$work/reuse.trace" 'typed replay discarded'
+typed_edit 'items()[0]' 7
+grep -qx 'compile cache: typed function hits 1' "$work/reuse.trace" || fail 'expected one reused function'
+# The rejecting caller must still be checked when its callee is unchanged.
+printf 'pub first(): Nat { print(11); 11 }\npub other(): Nat { print(12); 12 }\n' > "$reuse/right.panack"
+typed_edit 8
+cat > "$reuse/main.panack" <<'SOURCE'
+import "left.panack" as left
+import "right.panack" as right
+pure invalid(): Nat { right.other() }
+main(): Void { print(left.value()); print(invalid()) }
+SOURCE
+capture failure 30 "$panack" compile "$reuse/main.panack" -o "$work/invalid.bc"
+[ ! -e "$work/invalid.bc" ] || fail 'cached callee bypassed effect checking'
+contains "$work/stderr" 'pure'
+absent "$work/stderr" 'compile cache: stored'
 printf 'pub pure answer(): Nat { "wrong" }\n' > "$project/value.panack"
 capture failure 30 "$panack" compile "$project/main.panack" -o "$work/invalid.bc"
 [ ! -e "$work/invalid.bc" ] || fail 'invalid source published output'
@@ -91,10 +181,10 @@ cp "$work/map.bin" "$work/stale-map.bin"
 printf 'changed' >> "$work/stale-map.bin"
 capture failure 30 "$panack" locate "$work/mapped.bc" --source "$project/main.panack" --source-map "$work/stale-map.bin" --function main --instruction 0
 contains "$work/stderr" 'cannot validate the source map'
-capture failure 30 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
+capture failure 30 env PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_VM_PATH=/usr/bin/false "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/rejected.bc" --source-map "$work/rejected-map.bin"
 contains "$work/stderr" 'native verification of typed source-map artifact failed'
 [ ! -e "$work/rejected.bc" ] && [ ! -e "$work/rejected-map.bin" ] || fail 'inspection failure published output'
-capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
+capture failure 30 env -u PANACKELTY_VM_PATH PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" compile "$project/main.panack" -o "$work/missing-vm.bc" --source-map "$work/missing-vm.map"
 contains "$work/stderr" 'require the native VM path'
 [ ! -e "$work/missing-vm.bc" ] && [ ! -e "$work/missing-vm.map" ] || fail 'missing inspector published output'
 cp "$work/mapped.bc" "$work/changed.bc"

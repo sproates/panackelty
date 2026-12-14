@@ -22,27 +22,26 @@ and preallocated rejection completions. Per-group cursors rotate delivery across
 destruction checks task-level pending requests, including those not yet polled.
 Its owner must poll and drain outcomes
 independently of worker completion. The
-[opt-in typed execution checkpoint](../roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint)
+[typed execution checkpoint](../roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint)
 extends this original byte-transport foundation with composite queue payloads.
 The [application completion fixture](../roadmap/records/worker-application-completion-acceptance.md)
 checks sink acknowledgement separately from handler completion, including a selected
 synchronous file backend. No component exposes a
 source task API or a completed crawler.
 
-The development compiler accepts PANACKELTY_EXPERIMENTAL_TYPED=1 for opt-in v10
-standalone and resolved application check/compile/run commands. The default remains
-v9. Whole-artifact and standalone input caches include the selected format in their
-keys; typed compilation does not reuse v9 body, encoded-function or source-summary
-caches. Package resolution and confinement remain owned by the existing launcher
-and loader. Library-only checks retain their existing semantic-check route.
-The launcher supports opt-in `disasm SOURCE.panack|ARTIFACT.bc` through the native
-v10 verifier and diagnostic renderer, without executing the inspected program.
-Opt-in source-map compilation and locate use a distinct local-replay-v10
-profile, retaining exact artifact/source/map replay and declaration identities.
-The compiler obtains verified instruction descriptions through bounded native
-inspection over stdin; the inspected program is never executed. Direct
-compiler-bytecode disassembly remains v9-only. This is development support,
-not default-v10 promotion.
+The development panack command checks, compiles and runs standalone sources
+and resolved applications using v10 by default. Set PANACKELTY_EXPERIMENTAL_TYPED=0
+for the v9 writer. The bootstrap compiler and low-level tooling retain v9.
+The native VM runs saved artifacts of either version. The launcher uses native
+verification and disassembly for v10 and the compiler decoder for v9.
+Library-only checks keep their existing semantic checks.
+
+Whole-artifact keys include the selected format. The typed writer uses its
+own module snapshot. It never reads v9 body, code or source-summary entries.
+Mapped builds regenerate source origins. Locate requires the same writer
+as the original build and checks exact artifact, source and map bytes.
+Typed inspection uses bounded native disassembly over standard input without
+executing the inspected program.
 
 Task owners maintain an exact count of READY roots, published only after successful
 admission and adjusted by the common status-transition helper. Descendants do not

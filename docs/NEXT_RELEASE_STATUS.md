@@ -87,6 +87,10 @@ recommendations for standards coverage, strict/recovery behaviour, diagnostics,
 document/fragment ownership and reproducible corpus inputs. The next bounded
 preparation is a representation/options probe and corpus inventory. Parser
 implementation has not started and accepted progress remains unchanged.
+Parser review findings are addressed in the draft: processing-instruction nodes
+and their query semantics, a pinned standards revision, and separate deterministic
+selector budgets/errors now have explicit acceptance cases. No runtime test or
+implementation completion is claimed by those corrections.
 
 [RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
 tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is

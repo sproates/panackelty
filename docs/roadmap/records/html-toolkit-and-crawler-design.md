@@ -183,8 +183,8 @@ browser layout. Decide treatment of script/style text and offer explicitly named
 cleaned-text operations if useful. Attribute extraction does not resolve a
 relative URL; URL resolution belongs to a separate operation with a base URL.
 
-The node model remains open: text, comments, document type, elements and fragment
-roots; parent/child/sibling traversal; identity and equality; document lifetime
+The node model remains open: text, comments, processing instructions, document
+type, elements and fragment roots; parent/child/sibling traversal; identity and equality; document lifetime
 when an element is retained; source locations; and whether element handles can
 be forged or confused across documents. Immutable public values must not force
 an entire tree copy per traversal. Benchmark representation choices.
@@ -215,6 +215,13 @@ an element's static attribute type: `attribute` still returns `Option[Str]`.
 String selectors are the convenient entry point; assess reusable compiled
 selectors for repeated queries. Unifying or explicitly mapping parse and selector
 errors in larger programs is still a design question, not an implicit coercion.
+
+The [current selector-limit proposal](html-parser-profile.md#selector-limits-and-pure-query-outcomes)
+adds independent input, complexity, compilation, matching and storage budgets.
+Limit exhaustion is a distinguishable `SelectorError`, never an empty or partial
+successful result. Each pure query receives fresh deterministic budgets; parser
+limits alone don't constrain arbitrary selector input. These contracts and their
+failure cases are required parts of the offline query implementation.
 
 ## Collections and Panackelty gaps
 

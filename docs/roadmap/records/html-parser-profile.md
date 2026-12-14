@@ -16,7 +16,12 @@ problem. If a representation or performance probe exposes a substantial gap,
 record that evidence and compare a targeted improvement with a parser dependency
 before changing the implementation approach.
 
-The standards reference is the [WHATWG HTML parsing model](https://html.spec.whatwg.org/multipage/parsing.html).
+The standards reference is the WHATWG HTML parsing model at
+[source revision `f63f8faa`](https://github.com/whatwg/html/blob/f63f8faa86838bae5fc2cc168a12023c89733354/source),
+verified on 14 December 2026. The [rendered parsing chapter](https://html.spec.whatwg.org/multipage/parsing.html)
+is useful for navigation but is a moving reference. This source revision and the
+corpus revisions below define the reproducible target; changes require an
+explicit profile/corpus update rather than silently following the living text.
 Its tokenizer and tree-construction rules cover malformed input as well as clean
 markup. HTML parsing is distinct from XML parsing, browser rendering and full
 authoring-conformance validation. This design adopts that separation.
@@ -26,7 +31,7 @@ authoring-conformance validation. This design adopts that separation.
 | Input | Already decoded `Str`; no fetching, encoding guessing or script execution |
 | Documents | Full document parsing, including implied document structure and document mode |
 | Recovery | Standard tokenisation and tree construction, including malformed nesting, tables and formatting reconstruction |
-| Content | Character references, comments, doctype, raw text, script text, templates and SVG/MathML integration |
+| Content | Character references, comments, processing instructions, doctype, raw text, script text, templates and SVG/MathML integration |
 | Fragments | Explicit context-sensitive fragment parsing; never treat a fragment as a full document accidentally |
 | Scripting flag | Disabled consistently, including `noscript` interpretation; no configurable active-browser behaviour in the first profile |
 | Queries | Navigation, tag searches, attributes/text and the declared initial CSS subset from the main draft |
@@ -115,11 +120,21 @@ arbitrarily many documents has bounded total memory.
 ## Document model and query semantics
 
 Recommend one immutable indexed node arena shared by its document and handles.
-Nodes represent document/fragment roots, elements, text, comments and doctype.
+Nodes represent document/fragment roots, elements, text, comments, processing
+instructions and doctype.
 Store parent/child/sibling relationships as validated internal indices, avoiding
 recursive copies or strong-reference cycles. An element handle retains the
 arena; dropping the original document must not invalidate it. Queries return
 handles into that arena rather than copies of entire subtrees.
+
+Processing instructions are leaf nodes exposing their parsed target and data.
+Node-level children, parent and sibling traversal includes them in tree order;
+element-only navigation, tag searches and CSS selection don't match them. They
+contribute no descendant text, and never trigger execution or fetching. Their
+target/data bytes and node allocation count towards parser limits. Strict mode
+uses the pinned parser's diagnostics; the mere presence of a processing
+instruction isn't an error. Keep their representation distinct from comments,
+including malformed sequences that the parser recovers as comments.
 
 Elements retain namespace and local name, with ordered attributes and their
 namespaces. Attribute lookup distinguishes absent from present-but-empty. The
@@ -147,9 +162,9 @@ document element.
 
 `text()` concatenates descendant text in tree order, including script/style text
 when those elements are in the selected subtree. It inserts no separators and
-doesn't collapse whitespace beyond parsing normalisation. Comments and doctype
-contribute no text. A later cleaned-text operation needs an explicit name and
-rules; it must not silently change this primitive.
+doesn't collapse whitespace beyond parsing normalisation. Comments, processing
+instructions and doctype contribute no text. A later cleaned-text operation
+needs an explicit name and rules; it must not silently change this primitive.
 
 Fragment parsing takes an explicit context element from a document, so namespace,
 document mode and relevant ancestor/form state are available. It returns an
@@ -157,6 +172,51 @@ independent fragment and leaves the context document unchanged. A convenience
 context constructor can follow once its defaults are specified; a tag name alone
 must not silently pretend to describe every context. Test `tbody`, `select`,
 `textarea`, template and foreign contexts, not only a neutral `div`.
+
+## Selector limits and pure query outcomes
+
+Parser limits bound the stored document, not a later selector supplied by the
+caller. Both `select` and `select_first` therefore take a separate immutable query
+options value, with conservative defaults. Proposed `html.query_options(...)`
+constructs it; exact numeric defaults remain subject to the existing measurement
+gate. Limits must be positive, with no implicit unlimited setting.
+
+| Limit | Work or storage bounded |
+| --- | --- |
+| Selector input bytes | UTF-8 source size, checked before selector parsing or allocation |
+| Selector complexity | Parsed selector nodes, groups, combinator-chain length and syntactic nesting |
+| Compilation work | Input scans, escape decoding, token processing and AST construction, charged before the operation |
+| Matching work | Candidate visits, ancestor/sibling traversal, predicate evaluations and string comparisons, including characters examined rather than only the number of comparisons |
+| Query storage and results | Temporary matcher/deduplication storage and retained result handles; returning an array can't bypass the query budget |
+
+Exhaustion returns a distinguishable `SelectorError` resource-limit variant with
+the limit kind and configured cap. It is not invalid syntax, unsupported syntax,
+no matches or a successful truncated result. Invalid options are a separate
+error. A matching-work error needn't invent a source span when no single selector
+token caused it. Partial internal results are discarded and temporary storage is
+released on every failure path.
+
+Validate the entire selector before matching, even for `select_first`. This
+prevents an early match from concealing an invalid or over-complex later group.
+`select_first` may stop matching at the first document-order match; it cannot
+return `None` if its budget expires before that conclusion is established.
+`select` preserves document order and deduplication or returns an error.
+
+Each call receives fresh budgets and leaves the document unchanged. Define a
+deterministic logical charging schedule in the selector implementation, so the
+same document, selector and options have the same result irrespective of earlier
+queries, cache warmth or concurrent use. Do not use wall-clock timeouts or a
+mutable document-wide fuel counter as pure query semantics. If compiled selectors
+are later exposed, validate them against the caller's complexity limits and keep
+fresh matching budgets; caching must not change whether the query succeeds.
+
+Acceptance needs a tiny document with oversized selector text, excessive groups
+and descendant chains, long attribute comparisons, and exact-boundary success
+and exhaustion cases for compilation, matching and results. Verify full-input
+validation in `select_first`, no partial result on exhaustion, independent repeated
+queries, and unchanged behaviour after an earlier failed query. Exercise source
+and saved-v10 execution. Before accepting the CSS semantics table, specify the
+charging units and defaults, including how any optimisation preserves outcomes.
 
 ## Offline authoring target
 
@@ -196,6 +256,7 @@ don't assume an old html5lib checkout remains the current tree corpus.
 
 | Corpus | Selected revision and scope |
 | --- | --- |
+| Standard | [WHATWG HTML `f63f8faa`](https://github.com/whatwg/html/blob/f63f8faa86838bae5fc2cc168a12023c89733354/source), with the profile boundaries above |
 | Tokenisation | [html5lib-tests `c5495c53`](https://github.com/html5lib/html5lib-tests/tree/c5495c539ca8a79c3c5107f5f14010bcff9a35d5/tokenizer), following its fixture format and input preprocessing requirements |
 | Tree construction | [WPT `914ed2a2`](https://github.com/web-platform-tests/wpt/tree/914ed2a2d461c65f1639db5cee112107ba6fffb3/html/syntax/parsing/resources), including document and context-fragment `.dat` cases applicable to the profile |
 | Application and limits | Repository-owned catalogue/link pages, recovery examples, Unicode positions, retained handles, deep/wide trees, oversized values and exhausted work budgets |
@@ -211,7 +272,14 @@ Unrepresentable Unicode fixture inputs must be accounted for at the `Str`
 boundary, not silently coerced or omitted.
 
 Compare expected trees, namespaces, attributes and template/fragment boundaries;
-compare tokenizer diagnostics where the corpus supplies them. Add local tests
+include processing-instruction target/data and placement from the pinned
+[`processing-instructions.dat`](https://github.com/web-platform-tests/wpt/blob/914ed2a2d461c65f1639db5cee112107ba6fffb3/html/syntax/parsing/resources/processing-instructions.dat).
+Add local assertions for node traversal, element-only searches, text exclusion
+and charged storage; don't exclude these cases merely because XML is outside
+scope. A fixture disagreement with the pinned standard must be recorded and
+resolved explicitly, not hidden by changing the expected tree.
+
+Compare tokenizer diagnostics where the corpus supplies them. Add local tests
 for tree-construction diagnostics, strict first-error behaviour and original
 source positions. Beautiful Soup comparisons must pin its parser backend too:
 [its documentation explains](https://www.crummy.com/software/BeautifulSoup/bs4/doc/#differences-between-parsers)
@@ -227,6 +295,13 @@ with repeated whole-tree copying; don't assume persistent arrays make building
 a large tree cheap. No crawler route, network grant or sink probe gates this work.
 
 ## Remaining decisions and status
+
+The review of `dc48408c` identified missing processing-instruction representation
+and unbounded selector work. Both are addressed in this revision, including the
+standards pin and explicit acceptance cases. The correction is documentation,
+not evidence that those cases have executed. The full offline toolkit remains a
+substantial implementation: use the internal stages and corpus/scaling evidence
+to assess effort, while keeping the immediate representation probe bounded.
 
 The next bounded implementation preparation is a representation/options authoring
 probe and corpus inventory. It must verify encapsulation, arena sharing and

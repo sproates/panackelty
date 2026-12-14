@@ -4,7 +4,8 @@
 
 The direct compiler now defaults to v10. The [bootstrap seed](../bootstrap/README.md), package builds and
 [instruction coverage](reference/SOURCE_COVERAGE.md) use v10. The VM
-still runs v9. The compatibility cache and rollback tests explicitly select v9. The legacy writer, remaining test dependencies and VM
+still runs v9. The compatibility cache, rollback tests and the native extension fixture
+without typed contracts explicitly select v9. The legacy writer, remaining test dependencies and VM
 reader are next for retirement. No release allocation has changed.
 
 ## Current concurrency decision record

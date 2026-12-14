@@ -30,9 +30,19 @@ not a complete tokenizer, document parser, exported package or crawler.
   also pass with an explicit UTF-16-to-scalar coordinate adaptation.
 - Source and saved-v10 executions agree. The verifier accepts both saved test
   artifacts. An incorrect expected token is required to fail the corpus harness.
-- Local full `make check` and hosted integration validation are pending at this
-  checkpoint. No compiler/VM/standard-library implementation changed, so the
-  existing bootstrap seed is retained; the full suite still checks integration.
+- Local full `make check` passed on 14 December in 1,149 seconds, including unit,
+  functional, bootstrap, release-smoke and quick-start checks. The scanner, compiler, runtime
+  and canonical test inputs are unchanged from `bb1fb7e2`. The coverage-inventory
+  correction at `41c370a7` separately passes all 81 report-integrity checks; it
+  adds the HTML sources as explicitly unmeasured without claiming collection
+  support or changing measured scope.
+- All applicable hosted integration checks passed at `41c370a7`, including
+  Linux smoke, coverage integrity, depth, fuzz and TLS. The final evidence-only
+  update changes informational Markdown; its current-head checks are required
+  before merge in [PR #825](https://github.com/sproates/panackelty/pull/825).
+- No compiler/VM/standard-library implementation changed, so the existing
+  bootstrap seed is retained. Self-review covered the scanner and test harness;
+  no independent implementation review is claimed.
 
 The scanner is new opt-in internal code and isn't loaded by existing compiler or
 VM workloads. No existing execution path changes. Work accounting and the
@@ -47,7 +57,7 @@ HTML implementation has started. The original provisional weights remain:
 | Area | Weight | State | Accepted completion | Earned |
 | --- | ---: | --- | ---: | ---: |
 | Design and capability probes | 10 | Design/probes recorded; public representation decision open | 0% | 0 |
-| Parsing, document model and diagnostics | 25 | Internal comment scanner implemented; integration pending | 0% | 0 |
+| Parsing, document model and diagnostics | 25 | Internal comment scanner validated; wider parser unfinished | 0% | 0 |
 | Navigation, selectors and extraction | 20 | Design scope | 0% | 0 |
 | Crawl orchestration and item delivery | 25 | Design scope; supporting concurrency accepted separately | 0% | 0 |
 | Applications, packaging and documentation | 10 | Design scope | 0% | 0 |

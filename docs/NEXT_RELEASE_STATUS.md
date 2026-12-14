@@ -4,8 +4,8 @@
 
 RM#191 / GI#789 now has an internal comment scanner on
 `feature/html-tokenizer-foundation`. Forty focused checks and 198 pinned upstream
-comment cases pass in source and saved v10. Full local and hosted integration
-validation are pending. The [implementation record](roadmap/records/html-tokenizer-foundation.md)
+comment cases pass in source and saved v10. Full local validation passed in 1,149
+seconds; hosted integration checks passed at `41c370a7`. The [implementation record](roadmap/records/html-tokenizer-foundation.md)
 defines exact coverage, limits and remaining work. This starts HTML implementation;
 it does not provide a general parser or public package. Original programme weights
 and 0/100 whole-area acceptance remain unchanged; no release allocation is implied.

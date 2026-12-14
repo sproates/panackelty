@@ -872,3 +872,8 @@ $(BUILD_DIR)/vm/test_disassemble: tests/unit/vm/disassemble.c $(VM_LIBRARY_OBJEC
 
 disassembly-check: $(BUILD_DIR)/vm/test_disassemble
 	$(BUILD_DIR)/vm/test_disassemble
+
+# Optional stage-specific process-launch diagnosis; never retries a failed launch.
+$(BUILD_DIR)/experiments/process-launch: tests/experiments/process_launch/probe.c src/vm/host_capabilities.c $(VM_LIBRARY_OBJECTS)
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(filter-out $(BUILD_DIR)/vm/host_capabilities.o,$(VM_LIBRARY_OBJECTS)) -o "$@" $(LDLIBS)

@@ -83,12 +83,12 @@ vm_fault(name: Str, file: Str, mode: Str, module: Bool, target: Path): TestResul
         }
       }
       if mode == "execute" || mode == "trap" {
-        match std_process.run(vm_executable("PANACK_NATIVE_BINARY", "./panack-vm"), ["run", "bootstrap/compiler-v10.bc", "disasm", vm_text(target)],
+        match std_process.run(vm_executable("PANACK_NATIVE_BINARY", "./panack-vm"), ["disasm", vm_text(target)],
           byte_buffer.empty(), std_path.current(), vm_environment(), std_time.seconds(30), 1048576) {
           Error(problem) => { valid = false },
           Ok(listing) => {
             valid = valid && listing.exit_code == 0 && listing.signal == 0 && listing.stderr == byte_buffer.empty()
-            for opcode in ["INTERPOLATE", "UNARY", "CALL_VALUE", "ITER_NEXT", "MAKE_RECORD", "MAKE_VARIANT"] {
+            for opcode in ["|INTERPOLATE|", "|UNARY|", "|CALL_VALUE|", "|ITER_NEXT|", "|TYPED_RECORD|", "|TYPED_VARIANT|"] {
               valid = valid && vm_contains(listing.stdout.decode_utf8(), opcode)
             }
           }

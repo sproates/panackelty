@@ -75,9 +75,9 @@ Decimal multiplication, calls, frames, branching, collections and Unicode.
   all five original commands and exact results run through the C arithmetic probe.
 - The three `NativeFaultTests` methods: unchanged C allocation/syscall sweeps,
   all-operand decoder/mutation corpus, and execute/trap ownership fixtures now
-  run from Panackelty with the original 30-second bounds. Ownership artifacts
-  still require INTERPOLATE, UNARY, CALL_VALUE, ITER_NEXT, MAKE_RECORD and
-  MAKE_VARIANT in their disassembly. Decode-only artifacts are never executed.
+  run from Panackelty with the original 30-second bounds. Typed ownership artifacts
+  require INTERPOLATE, UNARY, CALL_VALUE, ITER_NEXT, TYPED_RECORD and
+  TYPED_VARIANT in their native disassembly. Decode-only artifacts are never executed.
 
 `ownership_execute.panack` and `ownership_trap.panack` preserve the original
 source behind their reviewed bytecode fixtures. The operand corpus retains all

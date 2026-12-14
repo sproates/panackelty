@@ -75,7 +75,8 @@ retained 1,231 hits on both insertion and removal. The prototype
 cost 0.53–0.57 s on a shared parser edit. The
 [performance recommendation](roadmap/records/compiler-performance-recommendation.md)
 is to stop the trials and keep the cache separate from PR #808.
-Development integration and final performance acceptance remain open.
+The owner approved development integration subject to green hosted
+checks. Final performance acceptance remains open.
 
 The [compact base layout](roadmap/records/compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.

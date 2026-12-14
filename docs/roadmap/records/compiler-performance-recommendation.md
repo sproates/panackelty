@@ -1,11 +1,9 @@
 # Compiler performance recommendation for PR #808
 
-GI#789 and GI#263. Stop the current optimisation trials. I recommend
-taking the validated compiler and VM in [PR #808](https://github.com/sproates/panackelty/pull/808)
-to the development integration decision. Leave the additional function
-cache out of this PR. The owner still decides whether to proceed with
-hosted checks and integration into `next`. Release and final performance
-acceptance remain separate.
+GI#789 and GI#263. The owner approved development integration of
+[PR #808](https://github.com/sproates/panackelty/pull/808) subject to
+green hosted checks. The additional function cache stays outside
+this PR. Release and final performance acceptance remain separate.
 
 ## What the branch delivers
 
@@ -70,7 +68,7 @@ real edit patterns justify it. No further tuning is proposed as a
 condition of this development checkpoint.
 
 The [integration record](concurrency-integration-disposition.md#integration-evidence-and-sequence)
-covers the remaining owner decision and hosted checks. This closes
+covers the integration decision and hosted checks. This closes
 the investigation only. GI#789 remains open.
 
 ## Local evidence

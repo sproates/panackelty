@@ -1,16 +1,14 @@
 # Concurrency integration and performance disposition
 
-Proposed development integration, 12 December 2026, for the concurrency foundation
-supporting [GI#789](https://github.com/sproates/panackelty/issues/789).
-**Owner decision pending.** This record does not accept the previously rejected
-performance costs or allocate the work to a release.
-
-## Current recommendation
+The owner approved [PR #808](https://github.com/sproates/panackelty/pull/808)
+for development integration into `next` once the exact PR head passes
+hosted checks. This is an intermediate delivery for
+[GI#789](https://github.com/sproates/panackelty/issues/789).
 
 The [compiler investigation](compiler-performance-recommendation.md) is complete.
-Proceed to the owner decision on development integration with the
-validated product changes. Keep the cache prototypes separate.
-No hosted checks, merge or final acceptance are implied.
+The decision includes the validated compiler and VM changes and leaves
+the experimental function cache separate. Final performance acceptance
+and release allocation remain open.
 
 ## Owner clarification, 12 December 2026
 
@@ -95,7 +93,8 @@ retained 1,231 hits on both insertion and removal. The prototype
 cost 0.53–0.57 s on a shared parser edit. The
 [performance recommendation](compiler-performance-recommendation.md)
 is to stop the trials and keep the cache separate from PR #808.
-Development integration and final performance acceptance remain open.
+The owner approved development integration subject to green hosted
+checks. Final performance acceptance remains open.
 
 The [compact base layout](compact-base-values.md)
 reduced peak RSS in all 18 substantial paired compiler builds.
@@ -224,7 +223,7 @@ Memory and performance acceptance remain open.
 The delivery maintainer should repeat memory checks under controlled
 load before integration.
 
-## Proposed outcome
+## Development scope
 
 Integrate the validated feature branch into `next` as a development checkpoint,
 retaining default v9 compilation and the v9 bootstrap seed. Typed v10 execution,
@@ -234,10 +233,8 @@ selected concurrency boundary. Public worker construction, multicore execution,
 HTML parsing and crawling are not delivered by this PR.
 
 The common VM changes also affect ordinary v9 programs. Keeping the typed writer
-opt-in does **not** isolate the measured ordinary-runtime overhead. One possible
-disposition is to carry that unresolved cost on `next` for continued development,
-subject to the owner’s decision on the measured trade-offs. Release
-promotion and performance acceptance remain open.
+opt-in does **not** isolate the measured ordinary-runtime overhead. The owner approved carrying the measured costs into development.
+Release promotion and performance acceptance remain open.
 
 ## Evidence and proposed disposition
 
@@ -309,14 +306,10 @@ unchanged release/workflow configuration. The implementation has incremental
 component reviews and validation; this is not a new independent review of every
 line in the accumulated branch.
 
-1. Prepare a draft PR into `next` with this proposal and the retained evidence.
-   Preserve the existing no-CI development policy while the decision is pending.
-2. The reassessment and compiler investigation are complete. Obtain the
-   owner's decision on development integration and integration checks.
-3. Run the existing `next`-target hosted checks for the exact integration head.
+1. Run the existing `next`-target hosted checks for the exact integration head.
    Their bounded Linux smoke and shared gates are not the full release matrix.
    Address failures and revalidate changed behaviour before proceeding.
-4. If the owner accepts the development disposition and required checks pass,
+2. Once the required checks pass,
    merge through the PR, verify the resulting branch and record the decision.
    Leave GI#789 open: the wider HTML/crawler programme and final performance
    acceptance are not completed by this integration.

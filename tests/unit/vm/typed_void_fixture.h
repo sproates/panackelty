@@ -9,7 +9,9 @@ enum { VOID_COMPLETION,VOID_UNIT,VOID_BOOL,VOID_T,VOID_SINK_T,VOID_FIELD_T,VOID_
 typedef struct {Program program;Function functions[4];Instruction code[4][2];char *parameter[1];uint32_t invocation_type;VMSchemaBudget *budget;VMSchemaHandle *types[VOID_TYPE_COUNT];} TypedVoidFixture;
 static void typed_void_fixture_destroy(TypedVoidFixture *f)
 {
-    for(size_t i=0;i<VOID_TYPE_COUNT;i++)vm_schema_handle_release(f->types[i]);vm_schema_owner_release(f->program.schema_owner);vm_schema_budget_release(f->budget);
+    for(size_t i=0;i<VOID_TYPE_COUNT;i++)vm_schema_handle_release(f->types[i]);
+    vm_schema_owner_release(f->program.schema_owner);
+    vm_schema_budget_release(f->budget);
 }
 static bool typed_void_fixture_init_mode(TypedVoidFixture *f,size_t limit,bool async)
 {

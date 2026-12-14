@@ -212,7 +212,8 @@ static void collections(Fixture *f)
     release(copy);release(set);vm_snapshot_budget_release(b);
     Value *text=value_data(V_STR,(const uint8_t*)"x",1),*pairs[]={one,text};assert(text);
     Value *map=value_sequence(V_MAP,pairs,2);assert(map);equivalent(f->types[15],map);release(map);release(text);
-    for(size_t i=0;i<64;i++)release(items[i]);release(one);
+    for(size_t i=0;i<64;i++)release(items[i]);
+    release(one);
 }
 static void rejection(Fixture *f)
 {

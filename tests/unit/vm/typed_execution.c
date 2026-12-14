@@ -1779,7 +1779,8 @@ static void void_source(Program *program)
     assert(entry);vm=(VM){.program=program};const char *error=NULL;
     VMExecution *execution=entry->is_async?vm_execution_create_async(&vm,entry,NULL,NULL,NULL,&error):vm_execution_create(&vm,entry,NULL,NULL,NULL,&error);assert(execution);
     VMExecutionStatus state;size_t steps=0;do{state=vm_execution_advance(execution,1);assert(++steps<100000);}while(state==VM_YIELDED);
-    if(vm.error)fprintf(stderr,"Void source: %s\n",vm.error);assert(state==VM_COMPLETED&&!vm.error);
+    if(vm.error)fprintf(stderr,"Void source: %s\n",vm.error);
+    assert(state==VM_COMPLETED&&!vm.error);
     result=vm_execution_result(execution);size_t answer=0;assert(result&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result))&&value_index(result->as.named.values[0],&answer)&&answer==7);
     assert(vm_execution_destroy(execution));puts("Void source: completion slots and discarded calls passed");
 }
@@ -2689,13 +2690,18 @@ static void invocation_source(Program *program)
             if(state==VM_WAITING){assert(vm_execution_poll_network(execution,1));nanosleep(&delay,NULL);}
             state=vm_execution_advance(execution,1);
         }
-        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));assert(vm_execution_destroy(execution));
+        if(state==VM_COMPLETED)result=retain(vm_execution_result(execution));
+        assert(vm_execution_destroy(execution));
     }
-    struct timespec delay={0,1000000};for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&delay,NULL);assert(!console_write_active_count());
+    struct timespec delay={0,1000000};
+    for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&delay,NULL);
+    assert(!console_write_active_count());
     fflush(stdout);fflush(stderr);assert(dup2(saved[0],STDOUT_FILENO)>=0&&dup2(saved[1],STDERR_FILENO)>=0);close(saved[0]);close(saved[1]);
     if(vm.error)fprintf(stderr,"invocation source: %s\n",vm.error);
     assert(result&&!vm.error&&result->kind==V_RECORD&&(program->typed_version!=10||value_schema(result)));size_t code=0;assert(value_index(result->as.named.values[0],&code));
-    if(code!=7)fprintf(stderr,"invocation source returned Box[%zu]\n",code);assert(code==7);release(result);
+    if(code!=7)fprintf(stderr,"invocation source returned Box[%zu]\n",code);
+    assert(code==7);
+    release(result);
     char bytes[64];rewind(output);size_t n=fread(bytes,1,sizeof(bytes),output);assert(entry->is_async?(n==21&&!memcmp(bytes,"typed invocation out\n",21)):n==0);
     rewind(errors);n=fread(bytes,1,sizeof(bytes),errors);assert(entry->is_async?(n==21&&!memcmp(bytes,"typed invocation err\n",21)):n==0);
     assert(!fclose(output)&&!fclose(errors));puts("invocation source: time, environment, arguments and output parity passed");
@@ -2769,7 +2775,8 @@ static void console_process_contracts(void)
         VM vm={.program=&f.program};const char *error=NULL;VMExecution *execution=vm_execution_create_async(&vm,&f.functions[1],args,NULL,NULL,&error);assert(execution);
         assert(vm_execution_enable_filesystem(execution));if(kind==0)assert(vm_execution_enable_console(execution));else if(kind==1)assert(vm_execution_enable_process(execution));else assert(vm_execution_enable_console_input(execution));
         assert(vm_execution_advance(execution,16)==VM_TRAPPED&&vm.error);assert(vm_execution_destroy(execution));
-        for(size_t i=0;i<7;i++)release(args[i]);typed_filesystem_fixture_destroy(&f);
+        for(size_t i=0;i<7;i++)release(args[i]);
+        typed_filesystem_fixture_destroy(&f);
     }
     int saved=dup(STDIN_FILENO);assert(saved>=0);struct timespec delay={0,1000000};
     for(unsigned close_budget=0;close_budget<2;close_budget++) {
@@ -2785,7 +2792,8 @@ static void console_process_contracts(void)
             for(size_t i=0;i<5000&&state==VM_WAITING;i++){assert(vm_execution_poll_console_input(execution));state=vm_execution_advance(execution,1);nanosleep(&delay,NULL);}
             assert(state==VM_TRAPPED&&vm.error);assert(vm_execution_destroy(execution));
         }
-        for(size_t i=0;i<5000&&console_read_active_count();i++)nanosleep(&delay,NULL);assert(!console_read_active_count());
+        for(size_t i=0;i<5000&&console_read_active_count();i++)nanosleep(&delay,NULL);
+        assert(!console_read_active_count());
         VM retry={0};Value *retried=console_input_call(&retry,"console_input",&limit);assert(retried&&!retry.error);
         Value *some=retried->as.named.values[0];assert(!strcmp(some->as.named.name,"Some")&&some->as.named.values[0]->as.bytes.length==1&&some->as.named.values[0]->as.bytes.data[0]=='q');
         release(retried);release(limit);typed_filesystem_fixture_destroy(&f);
@@ -2802,7 +2810,9 @@ static void console_process_contracts(void)
     for(size_t i=0;i<5000&&!child;i++){FILE *file=fopen(marker,"r");if(file){int number=0;if(fscanf(file,"%d",&number)==1)child=(pid_t)number;fclose(file);}if(!child)nanosleep(&delay,NULL);}
     assert(child>0&&process_async_active_count());assert(vm_execution_destroy(execution));process_async_drain();
     assert(!process_async_active_count()&&kill(child,0)==-1&&errno==ESRCH);
-    for(size_t i=0;i<7;i++)release(args[i]);typed_filesystem_fixture_destroy(&f);assert(!unlink(marker)&&!rmdir(directory));
+    for(size_t i=0;i<7;i++)release(args[i]);
+    typed_filesystem_fixture_destroy(&f);
+    assert(!unlink(marker)&&!rmdir(directory));
     puts("typed console/process: exact results, independent capabilities, buffered retry and observed child cancellation passed");
 }
 

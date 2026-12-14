@@ -2978,7 +2978,10 @@ static void typed_void_allocations(void)
     }
     if(!fault_triggered()){assert(!vm.error&&!error);if(void_fault_mode<5)assert(result&&result->kind==V_VOID);else assert(record&&value_schema(record)&&closure->as.named.schema_call);}
  done:
-    if(execution)assert(vm_execution_destroy(execution));vm_schema_call_release(call);vm_schema_handle_release(type);typed_void_fixture_destroy(&f);
+    if(execution)assert(vm_execution_destroy(execution));
+    vm_schema_call_release(call);
+    vm_schema_handle_release(type);
+    typed_void_fixture_destroy(&f);
     release(result);release(record);release(closure);
 }
 
@@ -3379,7 +3382,8 @@ static void typed_console_process_allocations(void)
     if(state==VM_COMPLETED)assert(vm_execution_result(execution)&&value_schema(vm_execution_result(execution)));
     else assert(state==VM_TRAPPED&&fault_triggered());
  done:
-    if(execution)assert(vm_execution_destroy(execution));for(size_t i=0;i<7;i++)release(args[i]);
+    if(execution)assert(vm_execution_destroy(execution));
+    for(size_t i=0;i<7;i++)release(args[i]);
     typed_filesystem_fixture_destroy(&f);process_async_drain();
     struct timespec wait={0,1000000};for(size_t i=0;i<5000&&console_write_active_count();i++)nanosleep(&wait,NULL);
     assert(!console_write_active_count()&&!process_async_active_count());

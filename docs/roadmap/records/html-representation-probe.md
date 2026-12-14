@@ -32,6 +32,12 @@ case. Compare that with an explicit validated public-data API and a closure-back
 interface. The latter alternatives change the API or equality/transport properties;
 neither has been selected or proved by this probe. No compiler change is included.
 
+The subsequent [representation comparison](html-representation-choice.md)
+executes the closure alternative and recommends private representation for the
+eventual public value types, while allowing internal tokenizer work to proceed.
+It bounds the required visibility decisions without selecting syntax or changing
+the compiler.
+
 The [native value implementation](https://github.com/sproates/panackelty/blob/789aeb4877d81228f2fea69139c5ea16169247b9/src/vm/value.c#L728)
 retains record field values instead of recursively copying them. That inspection
 supports the shared-arena direction, but the source tests establish semantic

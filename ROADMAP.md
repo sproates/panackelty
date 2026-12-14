@@ -273,7 +273,11 @@ passes defaults, retention, immutable updates and value equality in source/saved
 v10, but exposes a public-record encapsulation gap. The
 [corpus inventory](docs/roadmap/records/html-parser-corpus-inventory.md) covers 76
 files, 6,824 tokenizer cases and 1,973 tree cases; 110 classifications remain open.
-Opaque-handle design and those classifications are the next bounded work.
+The [representation comparison](docs/roadmap/records/html-representation-choice.md)
+recommends private representation for exported value types, with source/saved-v10
+closure evidence and a bounded visibility contract still to settle. Internal
+tokenizer/diagnostic implementation can proceed independently of public handles.
+The reviewed pending-spec tokenizer case is applicable; counts remain unchanged.
 The next proposal separates finite request admission from sink backpressure:
 queued/skipped outcomes, explicit frontier-limit reporting and independently
 progressing output. It remains under discussion, with concrete progress probes

@@ -98,6 +98,12 @@ contract unchanged. The [corpus inventory](roadmap/records/html-parser-corpus-in
 records 76 verified files and 110 pending case classifications. No parser has
 been implemented or run against those cases; the programme denominator and
 accepted completion remain unchanged.
+The [representation comparison](roadmap/records/html-representation-choice.md)
+now records source/saved-v10 closure results and recommends module-private
+representation for the eventual exported value types. Exact visibility semantics
+and spelling remain design work; internal tokenizer/diagnostic implementation
+need not wait for that public API decision. The pending-spec tokenizer fixture is
+explicitly applicable against the pinned standard, without changing corpus counts.
 
 [RM#191: HTML toolkit and crawling framework](roadmap/records/html-toolkit-and-crawler-design.md),
 tracked by [GI#789](https://github.com/sproates/panackelty/issues/789), is

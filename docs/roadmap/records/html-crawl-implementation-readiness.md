@@ -326,8 +326,11 @@ nodes and deterministic per-query selector limits. The
 [first representation/options probe](html-representation-probe.md) passes the
 basic immutable-value operations but exposes the public-record encapsulation gap.
 The [corpus inventory](html-parser-corpus-inventory.md) is recorded, with 110
-case classifications still requiring inspection. Resolve the opaque-handle
-representation before claiming the parser design gate complete. The typed
+case classifications still requiring inspection. The
+[representation comparison](html-representation-choice.md) recommends private
+representation for public value types and bounds its language-design decisions.
+That contract gates the exported tree API; internal tokenizer and diagnostic
+implementation can proceed without it. The typed
 current-route shape belongs to the crawler gate. Numeric crawl defaults, HTTP status policy, encoding
 precedence, robots failure behaviour and package distribution also remain open;
 their relevant batches cannot be accepted without them. Browser execution,

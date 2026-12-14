@@ -27,6 +27,18 @@ acceptance work. The 14 script-on and four XML-infoset cases are excluded by the
 current profile; the case identities below make those exclusions auditable.
 No other upstream directories are claimed as part of this inventory.
 
+Explicit pending-spec disposition: `tokenizer/pendingSpecChanges.test#1` is
+**applicable, not executed**. Its input `<!---- >` reaches the comment-end state;
+the space causes the two pending hyphens to be appended and is reconsumed as
+comment data. The following `>` remains data, and EOF produces `eof-in-comment`
+at line 1, column 9. The resulting comment data is `-- >`, matching the
+[pinned fixture](https://github.com/html5lib/html5lib-tests/blob/c5495c539ca8a79c3c5107f5f14010bcff9a35d5/tokenizer/pendingSpecChanges.test)
+and the comment states in the
+[pinned standard](https://github.com/whatwg/html/blob/f63f8faa86838bae5fc2cc168a12023c89733354/source).
+The filename alone does not make its expectation pending against this revision.
+This resolves the review clarification without adding a review case or changing
+the mechanical totals. The four Unicode and 106 tree classifications remain open.
+
 ## Method and integrity
 
 Enumerate regular files in the pinned directories; sort by source/path. For JSON,

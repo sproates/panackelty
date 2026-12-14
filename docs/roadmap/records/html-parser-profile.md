@@ -318,6 +318,14 @@ tokenizer cases and 106 tree cases need further classification; none have been
 run through an HTML implementation. Numeric defaults and a CSS-subset semantics
 table remain acceptance work for the offline toolkit.
 
+The [representation comparison](html-representation-choice.md) now recommends
+module-private representation for eventual public handles. Source and saved-v10
+closure experiments make the alternatives' equality and construction trade-offs
+concrete. The public visibility contract remains a gate for the tree API;
+internal tokenizer/diagnostic implementation can proceed independently. The
+pending-spec tokenizer case is explicitly applicable against the pinned standard,
+so the inventory totals and 110 outstanding classifications are unchanged.
+
 This record advances design only. The original 10/25/20/25/10/10 programme weights
 and 0/100 accepted HTML/crawl delivery remain unchanged. No release allocation,
 website publication, runtime dependency or new language feature is authorised

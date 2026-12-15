@@ -156,7 +156,8 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 148 document checks, twenty attribute groups and functional examples cover source and saved-v10 execution,
+The 148 document checks, twenty attribute, six page-structure and ten end-tag
+groups plus functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
@@ -164,3 +165,11 @@ a general tree-construction conformance result. A separate [text-mode corpus](..
 records accepted, explicitly unsupported and inapplicable states. Broad recovery, tables,
 templates, foreign content,
 fragments, selectors, public handles and comparative acceptance remain outstanding.
+
+Structural end tags for the supported containers, pre/listing and ul/ol now
+search HTML scope. An absent target diagnoses without changing the stack; a
+present target closes intervening ordinary elements with the required diagnostic,
+including clean implied p/li endings. Popping active formatting remains explicitly
+unsupported because later content may require reconstruction. At EOF, retain the
+tree and diagnose once if non-optional elements remain open. See the
+[end-tag record](../../docs/roadmap/records/html-scoped-end-tags.md) for exact scope.

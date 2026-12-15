@@ -515,6 +515,49 @@ pure container(name: Str): Bool {
     name == "search" || name == "section" || name == "summary"
 }
 
+pure scoped_end(name: Str): Bool { container(name) || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
+
+pure formatting(name: Str): Bool {
+  name == "a" || name == "b" || name == "i" || name == "em" || name == "strong" || name == "code"
+}
+
+record Closed { open: Nat, work: Nat, diagnostic: Bool }
+
+pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat,
+  offset: Nat, options: Options): Result[Closed, ParseError] {
+  mut cursor = open
+  mut work = used
+  mut found: Option[Nat] = None()
+  while cursor > 1 {
+    cursor = cursor - 1
+    current = nodes[stack[cursor]].name
+    charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
+    work = charged
+    if current == name { found = Some(cursor); break }
+    // All other HTML scope boundaries require currently unsupported elements.
+    if current == "html" { break }
+  }
+  Some(target) <- found {
+    for slot in target + 1..open {
+      charged <- charge(work, 1, options, offset)
+      work = charged
+      if formatting(nodes[stack[slot]].name) {
+        return Error(fail(Unsupported(), offset, "end tag needs active-formatting reconstruction"))
+      }
+    }
+    mut implied = open
+    while implied > target + 1 {
+      current = nodes[stack[distance(implied, 1)]].name
+      if current != "p" && current != "li" { break }
+      charged <- charge(work, 1, options, offset)
+      work = charged
+      implied = distance(implied, 1)
+    }
+    return Ok(Closed(target, work, implied != target + 1))
+  }
+  Ok(Closed(open, work, true))
+}
+
 pure phrasing(name: Str): Bool {
   body_void(name) || name == "span" || name == "a" || name == "em" || name == "strong" ||
     name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style" || name == "script"
@@ -820,6 +863,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       opening = !token.eof && token.kind == Element() && !token.closing
       mut implied = ""
 
+      if phase != InBody() && token.closing && scoped_end(token.name) &&
+        (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
+        return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
+      }
+
       if text_name != "" {
         // Text mode retains the insertion phase to resume after closing/EOF.
         ready = true
@@ -925,11 +973,40 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           (token.closing && token.name != "p" && (container(token.name) || token.name == "pre" || token.name == "listing" || token.name == "li" || token.name == "ul" || token.name == "ol" || token.name == "body" || token.name == "html")))
         closes_li = parent_name == "li" && ((opening && token.name == "li") ||
           (token.closing && (token.name == "ul" || token.name == "ol")))
-        if closes_p || closes_li { open = distance(open, 1) } else if token.eof {
+        if token.closing && parent_name != token.name && scoped_end(token.name) {
+          closed <- close_scoped(nodes, stack, open, token.name, work, start, options)
+          open = closed.open
+          work = closed.work
+          needs_error = closed.diagnostic
+          if needs_error {
+            diagnostic_count += 1
+            if options.strict || diagnostics.len() < options.diagnostics {
+              charged <- charge(work, start + 1, options, start)
+              work = charged
+              problem = syntax(data, references.Issue(comments.Code.UnexpectedEndTag(), start))
+              if options.strict { return Error(problem) }
+              Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+            }
+          }
+          discard = true
+        } else if closes_p || closes_li { open = distance(open, 1) } else if token.eof {
+          mut needs_error = false
           for slot in 1..open {
+            charged <- charge(work, 1, options, start)
+            work = charged
             name = nodes[stack[slot]].name
             if name != "html" && name != "body" && name != "p" && name != "li" {
-              return Error(fail(Unsupported(), start, "open element needs EOF recovery"))
+              needs_error = true
+            }
+          }
+          if needs_error {
+            diagnostic_count += 1
+            if options.strict || diagnostics.len() < options.diagnostics {
+              charged <- charge(work, start + 1, options, start)
+              work = charged
+              problem = syntax(data, references.Issue(comments.Code.EofWithOpenElements(), start))
+              if options.strict { return Error(problem) }
+              Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
             }
           }
           discard = true

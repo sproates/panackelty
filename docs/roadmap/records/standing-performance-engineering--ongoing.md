@@ -19,6 +19,16 @@ establishment tranche below has its own stable denominator.
 
 ## Development default after PR #810
 
+### HTML structural endings — 15 December 2026
+
+The [end-tag comparison](html-scoped-end-tags.md#performance-disposition) records
+an observed 19.388 ms (5.8%) increase for 512 div/paragraph sections and 0.687 ms
+(7.3%) for 32 article sections. Independent review approved accepting these costs
+for the bounded recovery slice, with all samples retained. The parser implementation
+owner will profile representative depth/sibling mixtures and recovery frequency
+before offline-toolkit comparative acceptance. No causal explanation or general
+performance acceptance is claimed; existing tree-storage and lookup concerns remain.
+
 ### HTML attribute recovery — 15 December 2026
 
 The [attribute comparison](html-attribute-recovery.md#performance-and-review)

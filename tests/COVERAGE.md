@@ -1,5 +1,12 @@
 # Specification coverage
 
+The [end-tag suite](html_end_tags.sh) adds ten generated groups for scoped
+structural endings, ignored absent targets, implied p/li endings, original
+diagnostic order/positions, strict/capped recovery, EOF and resource boundaries.
+The pinned tree adapter now selects sixteen cases, including six original EOF
+trees; its wrong-oracle control remains required. A saved-page recovery fixture
+keeps two links and reports three diagnostics.
+
 The [page-structure matrix](html_page_structure.sh) adds six generated assertion
 groups covering eighteen semantic containers, nine body void names, horizontal
 rules, pre/listing initial tokens, exact tree parentage, independent resource
@@ -4049,19 +4056,19 @@ corrupted trees, generated sibling and nested trees, independent byte/node/depth
 and numeric-scanner work limits, complete list/attribute and late-head trees,
 truncated closing tags across five text modes, reference boundary matrices, NUL
 recovery and exact unsupported-input locations. Both source and verified saved
-v10 execution run the checks. The pinned upstream tree adapter selects ten of
+v10 execution run the checks. The pinned upstream tree adapter selects sixteen of
 112 original cases and rejects a deliberately changed expected tree. See the
 [fixture scope](fixtures/html_tree/README.md) for exclusions and limitations.
 
 `tests/html_source_coverage.sh NEW_OUTPUT_DIRECTORY` collects the focused
-comment/document/structure/attribute/page assertions using Panackelty's native inventory,
+comment/document/structure/attribute/page/end-tag assertions using Panackelty's native inventory,
 session and aggregate commands. It does not collect upstream corpus executions.
 The five production HTML modules have an assertion-backed local measurement,
-not coverage of the entire HTML suite: 63/64 functions and 1,182/1,252 branch
+not coverage of the entire HTML suite: 66/67 functions and 1,256/1,322 branch
 outcomes, with two unavailable lines. The unavailable function is the un-emitted
 compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
 are outside these production metrics. The published suite manifest remains
 unchanged because its existing disassembly session reports an observation gap;
-see the [current measurement](../docs/roadmap/records/html-page-coverage.json)
+see the [current measurement](../docs/roadmap/records/html-end-coverage.json)
 and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
 All existing coverage sessions and integrity gates are retained.

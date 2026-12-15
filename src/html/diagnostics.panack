@@ -12,6 +12,6 @@ pub enum Code {
   UnexpectedEqualsSignBeforeAttributeName, UnexpectedCharacterInAttributeName,
   DuplicateAttribute, MissingAttributeValue, UnexpectedCharacterInUnquotedAttributeValue,
   MissingWhitespaceBetweenAttributes, UnexpectedSolidusInTag,
-  EndTagWithAttributes, EndTagWithTrailingSolidus
+  EndTagWithAttributes, EndTagWithTrailingSolidus, UnexpectedEndTag, EofWithOpenElements
 }
 pub record Diagnostic { code: Code, span: Span }

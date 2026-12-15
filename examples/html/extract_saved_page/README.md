@@ -52,3 +52,7 @@ main/article/section, figure/caption, aside, footer/address and preformatted mar
 The complete-output check requires all five links in source order, including
 leading spaces in the preformatted link text. Input and embedded resources remain
 inert parsed nodes; this example does not fetch them.
+
+`recovered-endings.html` demonstrates structural end-tag and EOF recovery. It
+retains two link results while reporting three diagnostics: an intervening span,
+an unmatched structural end tag and elements still open at EOF.

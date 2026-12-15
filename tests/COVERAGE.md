@@ -1,8 +1,13 @@
 # Specification coverage
 
+Ordered-text tests cover arbitrary update order against an independent map oracle,
+explicit UTF-8 work charges and linear 8/16/32-document work growth. The old parser
+fails exactly the new scaling assertion. The structural suite now has 22 groups;
+the new internal text-edit module is included in focused production coverage.
+
 Deferred text tests cover multiple pending nodes, element barriers, late body
 coalescing across a root comment, exact node/output capacity, final work-budget
-failure and strict EOF precedence. The structural suite now has 19 groups.
+failure and strict EOF precedence. The earlier deferred-update slice added five groups.
 
 Indexed-attribute regressions check all 32 first-match positions, exact baseline
 work budgets, ordered first values, unequal-length Unicode names and complete
@@ -4067,7 +4072,7 @@ historical 15-second advisory. Final bootstrap/full integration remains pending.
 ## HTML structure and source coverage (15 December 2026)
 
 `tests/html_tree.sh` adds complete-tree acceptance to the existing HTML corpora.
-Its nineteen focused groups include a full node/provenance snapshot, deliberately
+Its twenty-two focused groups include a full node/provenance snapshot, deliberately
 corrupted trees, generated sibling and nested trees, independent byte/node/depth
 and numeric-scanner work limits, complete list/attribute and late-head trees,
 truncated closing tags across five text modes, reference boundary matrices, NUL
@@ -4079,12 +4084,12 @@ v10 execution run the checks. The pinned upstream tree adapter selects sixteen o
 `tests/html_source_coverage.sh NEW_OUTPUT_DIRECTORY` collects the focused
 comment/document/structure/attribute/page/end-tag assertions using Panackelty's native inventory,
 session and aggregate commands. It does not collect upstream corpus executions.
-The five production HTML modules have an assertion-backed local measurement,
-not coverage of the entire HTML suite: 66/67 functions and 1,261/1,328 branch
+The six production HTML modules have an assertion-backed local measurement,
+not coverage of the entire HTML suite: 68/69 functions and 1,285/1,352 branch
 outcomes, with two unavailable lines. The unavailable function is the un-emitted
 compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
 are outside these production metrics. The published suite manifest remains
 unchanged because its existing disassembly session reports an observation gap;
-see the [current measurement](../docs/roadmap/records/html-deferred-text-coverage.json)
+see the [current measurement](../docs/roadmap/records/html-ordered-text-coverage.json)
 and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
 All existing coverage sessions and integrity gates are retained.

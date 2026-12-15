@@ -120,3 +120,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Indexed HTML attribute detection](records/html-attribute-index.md) — early profiling, work accounting and measured controls.
 
 - [Deferred HTML text updates](records/html-deferred-text.md) — arena-copy reduction, resource accounting and open control regression.
+
+- [Ordered HTML text edits](records/html-ordered-text-edits.md) — bounded optimisation conclusion, work regression and retained controls.

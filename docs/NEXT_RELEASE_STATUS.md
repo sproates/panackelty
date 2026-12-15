@@ -1,5 +1,11 @@
 # Next release status
 
+The [HTML coverage batch](roadmap/records/html-coverage-depth.md), 15 December 2026,
+adds complete-tree oracles, generated boundary matrices and measured source
+coverage for the five production HTML modules. It strengthens evidence for the
+existing subset without changing parser behaviour or release allocation. Delivery
+takes effect on validated integration into `next`.
+
 The [HTML tag-opening recovery slice](roadmap/records/html-tag-open-recovery.md)
 adds malformed opening and bogus-comment recovery, strict diagnostic precedence
 and an upstream selection. The suite has 148 document checks; delivery takes

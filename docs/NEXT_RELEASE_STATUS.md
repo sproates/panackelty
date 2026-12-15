@@ -1,5 +1,11 @@
 # Next release status
 
+The [ordinary-page HTML batch](roadmap/records/html-references-structure.md) is in
+validation: full named references, numeric recovery, omitted document wrappers
+and simple omitted paragraph/list-item endings. Seventy-five focused document
+checks pass; the 2,231-name corpus passes in both text and attribute contexts,
+in source and saved v10. General HTML parsing and crawling remain unfinished.
+
 The [small-document HTML batch](roadmap/records/html-document-extraction.md) adds
 a runnable saved-page title/link extractor, bounded document parsing and 55 focused
 checks. The restricted grammar is explicit; this is not an installed package or

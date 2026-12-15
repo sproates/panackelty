@@ -1,4 +1,4 @@
-# Internal HTML tokenizer work
+# Internal HTML parsing
 
 This component is under development for RM#191 / GI#789. It isn't an installed
 `html` package, a general document parser or a stable public API. It has no crawler or
@@ -47,17 +47,25 @@ or `sh tests/html_document.sh`. This is a development subset, not the general
 HTML profile or the eventual public handle API. `Document`/`Node` are internal
 value records; they do not solve the public representation/opacity design gate.
 
-Accepted documents have an ASCII-case-insensitive `<!doctype html>` followed by
-explicit `html`, `head`, `body` and matching end tags. The head supports `title`,
+The canonical ASCII-case-insensitive `<!doctype html>` selects no-quirks mode.
+Missing doctypes produce a diagnostic and quirks mode; other doctype forms remain
+unsupported. Document wrappers (`html`, `head`, `body`) and their end tags may be
+omitted. The tree inserts wrappers with an `implied` flag and the triggering byte
+offset. Simple `p` and `li` endings may also be omitted when no intervening
+formatting elements need reconstruction. The head supports `title`,
 `meta` and `link`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, and
 phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br` and `img`.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Duplicate attributes remain unsupported recovery.
 
-Text and attributes decode `amp`, `lt`, `gt`, `quot`, `apos` with semicolons,
-and valid decimal/hexadecimal scalar references. Other names, missing semicolons
-and references requiring recovery are explicit unsupported errors. `title` uses
+Text and attributes decode all 2,231 entries in the pinned WHATWG named-reference
+table, with longest matching, legacy semicolonless names and the attribute
+alphanumeric/equals exception. Decimal and hexadecimal numeric references
+recover invalid scalars as U+FFFD, retain noncharacters and map legacy Windows-1252
+controls. Missing semicolons, unknown names and numeric errors have diagnostics;
+strict mode stops at the first error. Unknown names remain literal in permissive
+mode. Numeric accumulation saturates above Unicode range. `title` uses
 RCDATA, so markup-like text stays text until its matching end tag. CRLF and CR
 normalise to LF. The existing comment scanner supplies permissive recovery,
 strict failures and globally relocated byte/scalar diagnostics. Other unimplemented
@@ -76,7 +84,7 @@ Parser options explicitly bound input bytes, total nodes (including the document
 root), depth, total attributes, retained UTF-8 bytes, work and diagnostic detail.
 Zero input/nodes/depth/work is invalid; zero attributes/output/diagnostic detail
 is permitted. Output includes tag/attribute names, values, text and comment data.
-Work counts initial input bytes, reads, name comparisons, string copies, builder
+Work counts initial input bytes, the generated table cost (25,292 units), reads, name comparisons, string copies, builder
 slots, tree visits and stack/arena rebuilding. Text and attribute values use
 binary-carry assembly. The comment adapter currently copies the remaining suffix
 and scans the prefix for positions; that cost is charged. Numeric reference
@@ -84,8 +92,10 @@ arithmetic and VM allocation are not promises of constant-time operations.
 Input encoding and some temporary tokens precede final retention checks; these
 bounds do not promise validation before every allocation or bound process RSS.
 
-The 55 focused checks and functional example cover source and saved-v10 execution,
+The 75 focused checks and functional example cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
-They are not a general tree-construction conformance result. Full named references,
-omitted structure, broad recovery, tables, scripts, templates, foreign content,
+The reference corpus checks every table entry in text and attribute contexts
+through source and saved v10, with an intentionally wrong oracle. These are not
+a general tree-construction conformance result. Broad recovery, tables, scripts,
+templates, foreign content,
 fragments, selectors, public handles and comparative acceptance remain outstanding.

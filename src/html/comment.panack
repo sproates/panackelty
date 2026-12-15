@@ -1,12 +1,8 @@
 // Internal HTML tokenizer foundation. This scans one comment, not a document.
-pub record Position { offset: Nat, line: Nat, column: Nat }
-pub record Span { start: Position, end: Position }
-pub enum Code {
-  AbruptClosingOfEmptyComment, EofInComment, NestedComment,
-  IncorrectlyClosedComment, UnexpectedNullCharacter,
-  ControlCharacterInInputStream, NoncharacterInInputStream
-}
-pub record Diagnostic { code: Code, span: Span }
+pub import "diagnostics.panack"::{Position, Span, Code, Diagnostic,
+  Code.AbruptClosingOfEmptyComment, Code.EofInComment, Code.NestedComment,
+  Code.IncorrectlyClosedComment, Code.UnexpectedNullCharacter,
+  Code.ControlCharacterInInputStream, Code.NoncharacterInInputStream}
 pub enum Failure {
   InvalidLimits, InputLimit, OutputLimit, WorkLimit,
   NotComment, Syntax(Diagnostic)

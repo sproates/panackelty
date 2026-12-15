@@ -191,7 +191,11 @@ the restored typed bodies. No VM capability or bytecode-format change is involve
 
 `src/html/document.panack` adds a bounded development document subset with an
 indexed parent-linked tree and pure title/link extraction. A repository-only
-saved-page example exercises file decoding through extraction. Unsupported tree
+saved-page example exercises file decoding through extraction. Document insertion
+phases supply omitted wrappers and simple paragraph/list-item endings. A generated,
+pinned WHATWG entity table feeds a bounded reference decoder; comments and
+references share diagnostic types. Document mode and implied nodes are explicit.
+Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 
 `src/html/` contains internal pure HTML tokenizer work, starting with the bounded

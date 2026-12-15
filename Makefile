@@ -254,6 +254,7 @@ $(BUILD_DIR)/vm/http_fixture: tests/http_fixture.c
 
 functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPILER) $(BUILD_DIR)/vm/tcp_server $(BUILD_DIR)/vm/tcp_client $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/http_fixture
 	@$(PROFILE) functional/html-tokenizer sh tests/html_tokenizer.sh
+	@$(PROFILE) functional/html-references sh tests/html_references.sh
 	@$(PROFILE) functional/html-document sh tests/html_document.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh

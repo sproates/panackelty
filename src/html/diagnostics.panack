@@ -1,0 +1,10 @@
+pub record Position { offset: Nat, line: Nat, column: Nat }
+pub record Span { start: Position, end: Position }
+pub enum Code {
+  AbruptClosingOfEmptyComment, EofInComment, NestedComment,
+  IncorrectlyClosedComment, UnexpectedNullCharacter,
+  ControlCharacterInInputStream, NoncharacterInInputStream, MissingSemicolonAfterCharacterReference, UnknownNamedCharacterReference,
+  AbsenceOfDigitsInNumericCharacterReference, NullCharacterReference, CharacterReferenceOutsideUnicodeRange,
+  SurrogateCharacterReference, NoncharacterCharacterReference, ControlCharacterReference, MissingDoctype
+}
+pub record Diagnostic { code: Code, span: Span }

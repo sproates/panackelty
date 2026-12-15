@@ -11,7 +11,7 @@ grep -qx 'tests: 40, failures: 0' "$work/unit-source.out"
 "$vm" check "$work/unit.bc" > /dev/null
 "$panack" run "$work/unit.bc" > "$work/unit-bytecode.out"
 cmp "$work/unit-source.out" "$work/unit-bytecode.out"
-cp src/html/comment.panack "$work/comment.panack"
+cp src/html/comment.panack src/html/diagnostics.panack "$work/"
 node tests/html_tokenizer_generate.cjs tests/fixtures/html_tokenizer/comments.json > "$work/main.panack"
 "$panack" "$work/main.panack" > "$work/corpus-source.out"
 grep -qx 'HTML comment corpus: 198, failures: 0' "$work/corpus-source.out"

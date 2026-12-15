@@ -4088,7 +4088,7 @@ The six production HTML modules have an assertion-backed local measurement,
 not coverage of the entire HTML suite: 68/69 functions and 1,285/1,352 branch
 outcomes, with two unavailable lines. The unavailable function is the un-emitted
 compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
-are outside these production metrics. The published suite manifest remains
+are outside these production metrics. The published measured scope remains
 unchanged because its existing disassembly session reports an observation gap;
 see the [current measurement](../docs/roadmap/records/html-ordered-text-coverage.json)
 and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).

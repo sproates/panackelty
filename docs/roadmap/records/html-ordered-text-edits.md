@@ -77,3 +77,9 @@ Programme weights remain 10/25/20/25/10/10 and provisional completion
 it does not complete queries, crawling or comparative acceptance. No compiler/VM,
 bootstrap, stable public API, release allocation or website change is selected.
 GI#833 remains separate.
+
+Hosted integration caught a missing global manifest registration after the new
+module became tracked. The manifest/policy now explicitly account for it outside
+the published measured corpus, matching the other HTML modules. Local integrity
+checks were rerun with the file tracked. Measured scope, exclusions and assertion
+sessions remain unchanged; focused six-module evidence is separate.

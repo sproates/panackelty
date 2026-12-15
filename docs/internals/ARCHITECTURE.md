@@ -212,6 +212,9 @@ EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
 is applied before text-node allocation. Scripts have a separate bounded boundary
 scanner for data, escaped and double-escaped states, sharing text assembly and
 diagnostics. Scripts stay inert; parsing neither executes code nor fetches URLs.
+Data-mode tag-opening recovery preserves literal text or creates bounded comment
+nodes for malformed declarations/end openings. Ignored empty end tags do not
+change insertion state. Processing-instruction states remain unimplemented.
 Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 

@@ -11,10 +11,10 @@ run(): Result[Unit, Str] {
     mut expected = ""
     mut escaped = ""
     for index in 0..count { content += "a&amp;"; expected += "a&"; escaped += "<!--<script></script>-->" }
-    for context in ["body", "title", "textarea", "style", "xmp", "script", "script-escaped"] {
+    for context in ["body", "title", "textarea", "style", "xmp", "script", "script-escaped", "bogus-comment"] {
       name = if context == "script-escaped" { "script" } else { context }
       input = if context == "script-escaped" { escaped } else { content }
-      source = if context == "body" {
+      source = if context == "bogus-comment" { "<!doctype html><!" + input + ">" } else if context == "body" {
         "<!doctype html><a href=x>" + content + "</a>"
       } else { "<!doctype html><" + name + ">" + input + "</" + name + ">" }
       for sample in 0..3 {
@@ -28,8 +28,10 @@ run(): Result[Unit, Str] {
           if extracted != wanted { return Error("Extraction mismatch") }
         } else {
           mut actual = ""
-          for node in parsed.nodes { if node.kind == html.Kind.Text() { actual += node.text } }
-          wanted = if context == "textarea" { expected } else { input }
+          for node in parsed.nodes {
+            if node.kind == html.Kind.Text() || (context == "bogus-comment" && node.kind == html.Kind.CommentNode()) { actual += node.text }
+          }
+          wanted = if context == "bogus-comment" { input } else if context == "textarea" { expected } else { input }
           if actual != wanted { return Error("Text mismatch") }
         }
         elapsed = end.difference(start).as_nanoseconds()

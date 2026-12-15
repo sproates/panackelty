@@ -1,5 +1,10 @@
 # Specification coverage
 
+Tag-opening recovery adds invalid starts, EOF-before-name, ignored empty end tags
+and bogus comments with strict/capped diagnostics, original positions and bounded
+assembly. The [opening corpus](html_open.sh) checks four upstream cases and
+explicitly excludes 65 cases concerning other states, with a wrong-oracle control.
+
 Script-data coverage adds ordinary, escaped and double-escaped boundaries, inert
 content, tree contexts, strict/capped NUL and EOF diagnostics, positions and limits.
 The [script corpus](html_script.sh) accounts for 19 accepted, three explicitly
@@ -22,7 +27,7 @@ coverage, not acceptance of JSON encoding or typed decoding. The new module and
 HTML generator support remain unmeasured in the source-coverage collection;
 all 86 report-integrity checks pass after inventory updates.
 
-The [HTML document tests](html_document.sh) exercise 131 focused contracts plus
+The [HTML document tests](html_document.sh) exercise 148 focused contracts plus
 the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection
 of unfinished HTML constructions. The [reference corpus](html_references.sh) additionally checks all 2,231 pinned

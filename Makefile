@@ -261,6 +261,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/html-text sh tests/html_text.sh
 	@$(PROFILE) functional/html-script sh tests/html_script.sh
 	@$(PROFILE) functional/html-open sh tests/html_open.sh
+	@$(PROFILE) functional/html-tree sh tests/html_tree.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
@@ -889,3 +890,7 @@ disassembly-check: $(BUILD_DIR)/vm/test_disassemble
 $(BUILD_DIR)/experiments/process-launch: tests/experiments/process_launch/probe.c src/vm/host_capabilities.c $(VM_LIBRARY_OBJECTS)
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(filter-out $(BUILD_DIR)/vm/host_capabilities.o,$(VM_LIBRARY_OBJECTS)) -o "$@" $(LDLIBS)
+
+.PHONY: html-source-coverage
+html-source-coverage: native
+	sh tests/html_source_coverage.sh "$(BUILD_DIR)/html-focused-coverage"

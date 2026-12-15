@@ -1,0 +1,34 @@
+# Pinned tree-construction fixtures
+
+`tests1.dat` is unmodified from html5lib-tests revision
+[`9329e646`](https://github.com/html5lib/html5lib-tests/blob/9329e64694e7835d0dcff9811e22856ef6ad16f9/tree-construction/tests1.dat),
+the parent of the commit moving tree-construction tests to WPT. SHA-256:
+`8438d7948b366c77821cff1fc71826a8090759a78ac8a691a5c82a51fc7e5d57`.
+The upstream MIT licence is retained in `LICENSE`.
+
+The adapter selects the first ten of 112 cases, covering implied document
+structure, omitted paragraph ends and void-element siblings. The remaining 102
+cases are excluded, not conformance passes. These selected tree expectations do
+not involve processing instructions or other subsequently changed semantics.
+The historical upstream diagnostic vocabulary is not asserted by this adapter;
+focused document tests assert the current diagnostic contract separately.
+
+The adapter compares complete trees by traversing parent links, retaining sibling
+order and text. It does not assume arena creation order equals document order.
+The selected cases have no attributes; attribute ordering in this helper is not a
+claim about the upstream serializer's sorting convention. The launcher verifies
+the pinned file hash before source and saved-bytecode runs. Its negative control
+adds a node to one expected tree and must fail exactly one comparison.
+
+`html_structure.panack` additionally checks all node fields in a hand-written
+snapshot, mutation sensitivity, generated sibling trees with multibyte text,
+independently calculated node/output/input/depth limits, and every closing-tag
+prefix in title, textarea, style, xmp and script contexts. These are bounded
+acceptance tests for the implemented subset, not full HTML conformance.
+
+Additional local matrices cover list/attribute and late-head/trailing-body tree
+interactions; numeric Unicode and legacy-reference contextual boundaries; NUL
+recovery, exact diagnostic spans and unsupported input locations under both
+policies/caps; generated nested trees; and numeric scanner work limits derived
+from its documented entry/digit/output charges. The adapter preserves input line
+breaks when reading fixtures, including future multiline selections.

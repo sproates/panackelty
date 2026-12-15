@@ -4024,3 +4024,26 @@ A full v10 Program verifies before an unused endpoint descriptor is added, then
 rejects with verified_typed cleared. Native and sanitizer contracts pass, including
 2703 allocation failures; bytecode validation passed in 75 seconds with its
 historical 15-second advisory. Final bootstrap/full integration remains pending.
+
+## HTML structure and source coverage (15 December 2026)
+
+`tests/html_tree.sh` adds complete-tree acceptance to the existing HTML corpora.
+Its twelve focused groups include a full node/provenance snapshot, deliberately
+corrupted trees, generated sibling and nested trees, independent byte/node/depth
+and numeric-scanner work limits, complete list/attribute and late-head trees,
+truncated closing tags across five text modes, reference boundary matrices, NUL
+recovery and exact unsupported-input locations. Both source and verified saved
+v10 execution run the checks. The pinned upstream tree adapter selects ten of
+112 original cases and rejects a deliberately changed expected tree. See the
+[fixture scope](fixtures/html_tree/README.md) for exclusions and limitations.
+
+`tests/html_source_coverage.sh NEW_OUTPUT_DIRECTORY` collects the focused
+comment/document/structure assertions using Panackelty's native inventory,
+session and aggregate commands. It does not collect upstream corpus executions.
+The five production HTML modules have an assertion-backed local measurement,
+not coverage of the entire HTML suite: 59/59 functions and 1,026/1,100 branch
+outcomes, with one unavailable line. Test modules and entity-generation tooling
+are outside these production metrics. The published suite manifest remains
+unchanged because its existing disassembly session reports an observation gap;
+see the [measurement record](../docs/roadmap/records/html-coverage-depth.md).
+All existing coverage sessions and integrity gates are retained.

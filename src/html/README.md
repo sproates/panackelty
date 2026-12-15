@@ -147,6 +147,11 @@ before storing a text node, avoiding repeated prefix copying for each reference.
 Other insertion phases and list-parent text retain individual tokens to preserve
 tree decisions and diagnostic ordering. Their fallback coalescing can still copy
 accumulated text. See the [scaling record](../../docs/roadmap/records/html-text-assembly.md).
+When coalescing text, the sibling search stops just after the parent, because
+children are allocated later than their parent. This avoids scanning unrelated
+earlier sections for every first text child. Element barriers and late body text
+across outer comments retain their existing behaviour; actual scans and copies
+remain charged. See the [early optimisation record](../../docs/roadmap/records/html-early-optimisation.md).
 The comment adapter currently copies the remaining suffix
 and scans the prefix for positions; that cost is charged. Numeric reference
 arithmetic and VM allocation are not promises of constant-time operations.

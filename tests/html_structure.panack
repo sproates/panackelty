@@ -133,7 +133,9 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("list attributes and late-head tree interactions", tree_interactions(), "tree interaction mismatch"),
    testing.expect("NUL recovery diagnostics and caps", null_matrix(), "NUL recovery mismatch"),
    testing.expect("generated depth boundaries", generated_depth(), "depth boundary mismatch"),
-   testing.expect("independent numeric work bounds", numeric_work(), "numeric work mismatch")]
+   testing.expect("independent numeric work bounds", numeric_work(), "numeric work mismatch"),
+   testing.expect("text sibling scan respects parent boundary", text_parent_bounds(), "text parent mismatch"),
+   testing.expect("first-child text work scales linearly", text_work_scaling(), "text work scaling mismatch")]
 }
 
 pure numeric_work(): Bool {
@@ -313,4 +315,32 @@ pure truncated_endings(): Bool {
 main(): Unit {
   if testing.report(cases()) > 0 { host.exit(1) }
   ()
+}
+
+pure text_parent_bounds(): Bool {
+  source = "<!doctype html><body><div>one<span>two</span>three</div><div>four</div>tail</body></html><!--outer--> "
+  parsed <- html.parse(source, options()) or problem { return false }
+  tree(parsed.nodes) == "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n|     <div>\n|       \"one\"\n|       <span>\n|         \"two\"\n|       \"three\"\n|     <div>\n|       \"four\"\n|     \"tail \"\n| <!-- outer -->\n" && parsed.diagnostic_count == 0
+}
+
+pure text_work_scaling(): Bool {
+  mut observed: [Nat] = []
+  for count in [16, 32, 64] {
+    mut source = "<!doctype html><body>"
+    for index in 0..count { source += "<div><p>x</p></div>" }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if parsed.nodes.len() != 5 + count * 3 || parsed.diagnostic_count != 0 { return false }
+    for index in 0..count {
+      at = 5 + index * 3
+      if parsed.nodes[at].name != "div" || parsed.nodes[at].parent != Some(4) ||
+        parsed.nodes[at + 1].name != "p" || parsed.nodes[at + 1].parent != Some(at) ||
+        parsed.nodes[at + 2].text != "x" || parsed.nodes[at + 2].parent != Some(at + 1) { return false }
+    }
+    observed = observed.append(parsed.work)
+  }
+  a = observed[0]
+  b = observed[1]
+  c = observed[2]
+  // For sizes 16/32/64, equal per-section work gives c - b = 2 * (b - a).
+  b > a && c > b && c + 2 * a == 3 * b
 }

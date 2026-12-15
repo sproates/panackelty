@@ -477,8 +477,11 @@ pure store_node(nodes: [Node], node: Node, used: Nat, options: Options): Result[
   mut work = used
   if node.kind == Text() {
     mut index = nodes.len()
-    while index > 0 {
-      index = index - 1
+    // A child is always allocated after its parent. Earlier arena entries
+    // cannot be siblings, even when later body text follows outer comments.
+    first_child = match node.parent { Some(parent) => parent + 1, None() => 0 }
+    while index > first_child {
+      index = distance(index, 1)
       previous = nodes[index]
       next_work <- charge(work, 1, options, node.offset)
       work = next_work

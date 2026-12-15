@@ -56,6 +56,13 @@ formatting elements need reconstruction. The head supports `title`,
 `meta`, `link`, `style` and `script`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
 phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea`, `style` and `script`.
 Scripts are also accepted directly under list parents.
+The [page-structure slice](../../docs/roadmap/records/html-page-structure.md)
+adds address, article, aside, blockquote, center, details, dialog, fieldset,
+figcaption, figure, footer, header, hgroup, main, nav, search, section and summary
+as flow containers. Area, embed, input, param, source, track, wbr and hr are void
+nodes. Pre/listing ignore one initial LF token and otherwise preserve whitespace
+while parsing markup and references. Container and hr starts close a directly
+open paragraph; broader scope and formatting repair remain unsupported.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Non-ASCII name scalars and state-appropriate punctuation

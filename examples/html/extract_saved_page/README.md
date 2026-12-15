@@ -46,3 +46,9 @@ The example limits input to 64 KiB, 4,096 nodes, depth 64, 1,024 attributes,
 64 KiB of retained names/values/text, 16,777,216 parser work units and 16 retained
 diagnostics. Extraction gets 1,048,576 work units. These are explicit example
 settings, not measured public defaults or whole-process memory guarantees.
+
+`tests/fixtures/html_document/semantic-page.html` demonstrates header/navigation,
+main/article/section, figure/caption, aside, footer/address and preformatted markup.
+The complete-output check requires all five links in source order, including
+leading spaces in the preformatted link text. Input and embedded resources remain
+inert parsed nodes; this example does not fetch them.

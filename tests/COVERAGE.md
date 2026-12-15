@@ -1,5 +1,12 @@
 # Specification coverage
 
+The [page-structure matrix](html_page_structure.sh) adds six generated assertion
+groups covering eighteen semantic containers, nine body void names, horizontal
+rules, pre/listing initial tokens, exact tree parentage, independent resource
+limits and explicit unsupported repair. Source and verified saved bytecode must
+agree. The semantic saved-page fixture extracts five links through containers,
+void elements and preformatted markup.
+
 Attribute recovery adds twenty focused groups for complete ordered attributes,
 duplicate retention, malformed names/values, end-tag emission, strict/capped
 diagnostics, original positions and temporary/work/count limits. The
@@ -4047,14 +4054,14 @@ v10 execution run the checks. The pinned upstream tree adapter selects ten of
 [fixture scope](fixtures/html_tree/README.md) for exclusions and limitations.
 
 `tests/html_source_coverage.sh NEW_OUTPUT_DIRECTORY` collects the focused
-comment/document/structure/attribute assertions using Panackelty's native inventory,
+comment/document/structure/attribute/page assertions using Panackelty's native inventory,
 session and aggregate commands. It does not collect upstream corpus executions.
 The five production HTML modules have an assertion-backed local measurement,
-not coverage of the entire HTML suite: 61/62 functions and 1,110/1,184 branch
+not coverage of the entire HTML suite: 63/64 functions and 1,182/1,252 branch
 outcomes, with two unavailable lines. The unavailable function is the un-emitted
 compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
 are outside these production metrics. The published suite manifest remains
 unchanged because its existing disassembly session reports an observation gap;
-see the [current measurement](../docs/roadmap/records/html-attribute-coverage.json)
+see the [current measurement](../docs/roadmap/records/html-page-coverage.json)
 and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
 All existing coverage sessions and integrity gates are retained.

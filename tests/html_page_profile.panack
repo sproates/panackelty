@@ -1,0 +1,32 @@
+import project/src/html/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(): Result[Unit, Str] {
+  baseline = host.arguments().len() > 0
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16)
+  print("context,count,sample,parse_ns,work,nodes")
+  for count in [32, 128, 512] {
+    for name in ["div", "article"] {
+      if baseline && name == "article" { continue }
+      mut source = "<!doctype html><body>"
+      for index in 0..count { source += "<${name}><p>item</p></${name}>" }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        if parsed.nodes.len() != 5 + count * 3 || parsed.diagnostic_count != 0 { return Error("Result size mismatch") }
+        for index in 0..count {
+          at = 5 + index * 3
+          if parsed.nodes[at].name != name || parsed.nodes[at].parent != Some(4) ||
+            parsed.nodes[at + 1].name != "p" || parsed.nodes[at + 1].parent != Some(at) ||
+            parsed.nodes[at + 2].text != "item" || parsed.nodes[at + 2].parent != Some(at + 1) { return Error("Tree mismatch") }
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${name},${count},${sample},${elapsed},${parsed.work},${parsed.nodes.len()}")
+      }
+    }
+  }
+  Ok(())
+}
+main(): Unit { run() or problem { host.stderr(problem); host.exit(1) }; () }

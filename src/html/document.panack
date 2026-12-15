@@ -194,7 +194,8 @@ pure syntax(data: Bytes, issue: references.Issue): ParseError {
 }
 
 // Read normalised text up to an ASCII delimiter. Quoted values allow '<'.
-pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [references.entities.Entry], used: Nat, options: Options): Result[Part, ParseError] {
+pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [references.entities.Entry], used: Nat, options: Options,
+  decode_references: Bool = true, recover_null: Bool = false): Result[Part, ParseError] {
   mut index = start
   mut builder = Builder([], 0, used)
   mut work = used
@@ -204,7 +205,15 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [reference
     if value == stop || (stop == 256 && (space(value) || value == 62)) { break }
     mut piece = ""
     mut end = index + 1
-    if value == 38 {
+    if value == 0 && recover_null {
+      issue = references.Issue(comments.Code.UnexpectedNullCharacter(), index)
+      if options.strict {
+        charge(work, index + 1, options, index) or problem { return Error(problem) }
+        return Error(syntax(data, issue))
+      }
+      notes = combine(notes, Notes([issue], 1), options.diagnostics)
+      piece = "�"
+    } else if value == 38 && decode_references {
       decoded <- references.scan(data, index, stop != 60 && stop != 257, table, work, options.work) or problem {
         return Error(fail(WorkLimit(), problem.offset, "reference work limit"))
       }
@@ -352,16 +361,16 @@ pure is_void(name: Str): Bool { name == "br" || name == "img" || name == "meta" 
 
 pure phrasing(name: Str): Bool {
   name == "span" || name == "a" || name == "em" || name == "strong" ||
-    name == "b" || name == "i" || name == "code" || name == "br" || name == "img"
+    name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style"
 }
 
 pure flow(name: Str): Bool {
   phrasing(name) || name == "div" || name == "p" || name == "ul" || name == "ol" ||
-    name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6"
+    name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6" || name == "xmp"
 }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if parent == "head" { name == "title" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || parent == "div" || parent == "li" { flow(name) } else { phrasing(name) }
+  if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || parent == "div" || parent == "li" { flow(name) } else { phrasing(name) }
 }
 
 pure whitespace(text: Str): Bool {
@@ -379,10 +388,23 @@ record Token {
   closing: Bool, slash: Bool, eof: Bool, end: Nat, work: Nat, notes: Notes
 }
 
-pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool, group_text: Bool,
+pure text_element(name: Str): Bool { name == "title" || name == "textarea" || name == "style" || name == "xmp" }
+
+pure text_end(data: Bytes, offset: Nat, prefix: Str): Bool {
+  if at(data, offset) != 60 || !starts(data, offset, prefix) { return false }
+  next = at(data, offset + prefix.encode_utf8().length())
+  space(next) || next == 62 || next == 47
+}
+
+pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,
   table: [references.entities.Entry], used: Nat, options: Options): Result[Token, ParseError] {
   if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0))) }
-  if !title && starts(data, start, "<!--") {
+  if leading_lf && (at(data, start) == 10 || at(data, start) == 13) {
+    end = start + if at(data, start) == 13 && at(data, start + 1) == 10 { 2 } else { 1 }
+    work <- charge(used, distance(end, start) + 1, options, start)
+    return Ok(Token(Text(), "", "\n", [], false, false, false, end, work, Notes([], 0)))
+  }
+  if text_name == "" && starts(data, start, "<!--") {
     copy_work <- charge(used, data.length() + start, options, start)
     origin = position(data, start)
     available = distance(options.work, copy_work)
@@ -397,17 +419,17 @@ pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool, group_t
     return Ok(Token(CommentNode(), "", comment.text, [], false, false, false,
       start + comment.span.end.offset, copy_work + comment.work, Notes(issues, comment.diagnostic_count)))
   }
-  if !title && starts(data, start, "<!doctype html>") {
+  if text_name == "" && starts(data, start, "<!doctype html>") {
     return Ok(Token(Doctype(), "html", "", [], false, false, false, start + 15, used, Notes([], 0)))
   }
-  appropriate_end = title && starts(data, start, "</title") &&
-    (space(at(data, start + 7)) || at(data, start + 7) == 62 || at(data, start + 7) == 47)
-  if (!title && at(data, start) == 60) || appropriate_end {
+  end_prefix = "</" + text_name
+  appropriate_end = text_name != "" && text_end(data, start, end_prefix)
+  if (text_name == "" && at(data, start) == 60) || appropriate_end {
     value <- tag(data, start, table, used, options)
     return Ok(Token(Element(), value.name, "", value.attributes, value.closing, value.slash,
       false, value.end, value.work, value.notes))
   }
-  if !group_text && at(data, start) == 38 {
+  if (!group_text || leading_lf) && at(data, start) == 38 {
     value <- references.scan(data, start, false, table, used, options.work)
       or problem { return Error(fail(WorkLimit(), problem.offset, "reference work limit")) }
     return Ok(Token(Text(), "", value.text, [], false, false, false, value.end,
@@ -418,14 +440,14 @@ pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool, group_t
   while end < data.length() {
     value = data.at(end)
     if !group_text && value == 38 { break }
-    if !title && value == 60 { break }
-    if title && starts(data, end, "</title") &&
-      (space(at(data, end + 7)) || at(data, end + 7) == 62 || at(data, end + 7) == 47) { break }
+    if text_name == "" && value == 60 { break }
+    if text_name != "" && text_end(data, end, end_prefix) { break }
     if split_space && white != space(value) { break }
     end += 1
   }
   scanned_work <- charge(used, distance(end, start), options, start)
-  value <- text_part(data, start, 257, end, table, scanned_work, options)
+  value <- text_part(data, start, 257, end, table, scanned_work, options,
+    decode_references: text_name != "style" && text_name != "xmp", recover_null: text_name != "")
   Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes))
 }
 
@@ -462,18 +484,22 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut attribute_count: Nat = 0
   mut body_index: Nat = 0
   mut html_index: Nat = 0
+  mut head_index: Nat = 0
   mut diagnostics: [comments.Diagnostic] = []
   mut diagnostic_count: Nat = 0
+  mut ignore_leading_lf = false
 
   while true {
     start = index
     current_parent_name = nodes[stack[distance(open, 1)]].name
-    title = current_parent_name == "title"
+    text_name = if text_element(current_parent_name) { current_parent_name } else { "" }
     // Only group runs where text cannot change insertion phase or fail a parent
     // context check. Other phases retain token order and diagnostic precedence.
-    group_text = title || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol")
-    split_space = !title && phase != InBody() && phase != AfterBody() && phase != AfterHtml()
-    token <- read_token(data, index, title, split_space, group_text, table, work, options)
+    group_text = text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol")
+    split_space = text_name == "" && phase != InBody() && phase != AfterBody() && phase != AfterHtml()
+    drop_lf = ignore_leading_lf
+    ignore_leading_lf = false
+    token <- read_token(data, index, text_name, split_space, group_text, drop_lf, table, work, options)
     index = token.end
     work = token.work
     diagnostic_count += token.notes.total
@@ -485,6 +511,20 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         if options.strict { return Error(problem) }
         Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
       }
+    }
+    if drop_lf && token.kind == Text() && token.text == "\n" && !token.eof { continue }
+    if token.eof && text_name != "" {
+      issue = references.Issue(comments.Code.EofInTextElement(), start)
+      diagnostic_count += 1
+      if options.strict || diagnostics.len() < options.diagnostics {
+        charged <- charge(work, start + 1, options, start)
+        work = charged
+        problem = syntax(data, issue)
+        if options.strict { return Error(problem) }
+        Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+      }
+      open = distance(open, 1)
+      continue
     }
     mut discard = false
     mut ready = false
@@ -498,7 +538,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       opening = !token.eof && token.kind == Element() && !token.closing
       mut implied = ""
 
-      if phase == BeforeDoctype() {
+      if text_name != "" {
+        // Text mode retains the insertion phase to resume after closing/EOF.
+        ready = true
+      } else if phase == BeforeDoctype() {
         if white {
           discard = true
         } else if comment {
@@ -544,12 +587,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           phase = InHead()
         }
       } else if phase == InHead() {
-        if title {
-          if token.eof { return Error(fail(Unsupported(), start, "unfinished title")) }
+        if white || comment {
           ready = true
-        } else if white || comment {
-          ready = true
-        } else if opening && (token.name == "title" || token.name == "meta" || token.name == "link") {
+        } else if opening && (token.name == "title" || token.name == "style" || token.name == "meta" || token.name == "link") {
           ready = true
         } else if token.closing && token.name == "head" {
           open = distance(open, 1)
@@ -561,6 +601,20 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
       } else if phase == AfterHead() {
         if white || comment {
+          ready = true
+        } else if opening && token.name == "style" {
+          issue = references.Issue(comments.Code.UnexpectedHeadElementAfterHead(), start)
+          diagnostic_count += 1
+          if options.strict || diagnostics.len() < options.diagnostics {
+            charged <- charge(work, start + 1, options, start)
+            work = charged
+            problem = syntax(data, issue)
+            if options.strict { return Error(problem) }
+            Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+          }
+          // The head pointer determines the parent without keeping head on the
+          // open-element stack. Closing style therefore resumes AfterHead.
+          parent_index = head_index
           ready = true
         } else if opening && token.name == "body" {
           phase = InBody()
@@ -611,6 +665,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         output_bytes = created.output
         if implied == "body" { body_index = created.index }
         if implied == "html" { html_index = created.index }
+        if implied == "head" { head_index = created.index }
         stack_work <- charge(work, open + 1, options, start)
         work = stack_work
         mut active: [Nat] = []
@@ -653,7 +708,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     attribute_count = created.attributes
     if token.name == "body" { body_index = created.index }
     if token.name == "html" { html_index = created.index }
+    if token.name == "head" { head_index = created.index }
     if token.kind == Element() && !is_void(token.name) {
+      ignore_leading_lf = token.name == "textarea"
       stack_work <- charge(work, open + 1, options, start)
       work = stack_work
       mut active: [Nat] = []

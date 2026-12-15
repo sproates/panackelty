@@ -194,6 +194,106 @@ pure grouped_resource_precedence(limits: html.Options, expected: html.Problem): 
   }
 }
 
+pure element_text(source: Str, name: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  document <- html.parse(source, options()) or problem { return false }
+  mut parent: Option[Nat] = None()
+  for index in 0..document.nodes.len() {
+    node = document.nodes[index]
+    if node.kind == html.Kind.Element() && node.name == name { parent = Some(index) }
+  }
+  if parent == None() { return false }
+  mut text = ""
+  for node in document.nodes {
+    if node.parent == parent {
+      if node.kind != html.Kind.Text() { return false }
+      text += node.text
+    }
+  }
+  mut actual: [html.comments.Code] = []
+  for diagnostic in document.diagnostics { actual = actual.append(diagnostic.code) }
+  text == expected && actual == codes && document.diagnostic_count == codes.len()
+}
+
+pure text_eof(name: Str): Bool {
+  source = "<!doctype html><" + name + ">x"
+  element_text(source, name, "x", [html.comments.Code.EofInTextElement()]) &&
+    strict_syntax(source, html.comments.Code.EofInTextElement(), source.encode_utf8().length())
+}
+
+pure text_null(name: Str): Bool {
+  prefix = "<!doctype html><" + name + ">é"
+  source = prefix + bytes().push(0).decode_utf8() + "z</" + name + ">"
+  element_text(source, name, "é�z", [html.comments.Code.UnexpectedNullCharacter()]) &&
+    strict_syntax(source, html.comments.Code.UnexpectedNullCharacter(), prefix.encode_utf8().length())
+}
+
+pure textarea_newlines(): Bool {
+  prefix = "<!doctype html><textarea>"
+  for newline in ["\n", "\r", "\r\n", "&#10;", "&NewLine;"] {
+    source = prefix + newline + "&#10;X</textarea>"
+    document <- html.parse(source, options()) or problem { return false }
+    mut found = false
+    for node in document.nodes {
+      if node.kind == html.Kind.Text() {
+        if found || node.text != "\nX" || node.offset != (prefix + newline).encode_utf8().length() { return false }
+        found = true
+      }
+    }
+    if !found { return false }
+  }
+  true
+}
+
+pure text_diagnostic_cap(): Bool {
+  source = "<!doctype html><style>" + bytes().push(0).decode_utf8()
+  document <- html.parse(source, { ..options(), diagnostics: 0 }) or problem { return false }
+  document.diagnostic_count == 2 && document.diagnostics.len() == 0 && document.diagnostics_truncated
+}
+
+pure text_limits(): Bool {
+  for name in ["style", "textarea", "xmp"] {
+    source = "<!doctype html><" + name + ">é&amp;<x></" + name + ">"
+    document <- html.parse(source, options()) or problem { return false }
+    used = document.work
+    if html.parse(source, { ..options(), work: used, nodes: document.nodes.len() }) != Ok(document) { return false }
+    match html.parse(source, { ..options(), work: if used > 0 { used - 1 } else { 0 } }) {
+      Ok(value) => { return false },
+      Error(problem) => { if problem.kind != html.Problem.WorkLimit() { return false } }
+    }
+  }
+  true
+}
+
+pure late_styles(): Bool {
+  source = "<!doctype html><head></head> \n<!--a--><style>one</style>\n<style>two</style><!--b--><body><a href=x>real</a></body>"
+  document <- html.parse(source, options()) or problem { return false }
+  mut head: Option[Nat] = None()
+  mut styles: [Str] = []
+  mut explicit_body = false
+  for index in 0..document.nodes.len() {
+    node = document.nodes[index]
+    if node.kind == html.Kind.Element() && node.name == "head" { head = Some(index) }
+    if node.kind == html.Kind.Element() && node.name == "style" {
+      if node.parent != head || head == None() { return false }
+      styles = styles.append(document.nodes[index + 1].text)
+    }
+    if node.kind == html.Kind.Element() && node.name == "body" { explicit_body = !node.implied }
+  }
+  extracted <- html.extract(document, 1048576) or problem { return false }
+  if document.diagnostic_count != 2 || document.diagnostics.len() != 2 { return false }
+  for diagnostic in document.diagnostics {
+    if diagnostic.code != html.comments.Code.UnexpectedHeadElementAfterHead() { return false }
+  }
+  styles == ["one", "two"] && explicit_body && extracted.links == [html.Link("x", "real")]
+}
+
+pure late_style_errors(): Bool {
+  prefix = "<!doctype html><head></head>"
+  source = prefix + "<style>x"
+  element_text(source, "style", "x", [html.comments.Code.UnexpectedHeadElementAfterHead(), html.comments.Code.EofInTextElement()]) &&
+    strict_syntax(source, html.comments.Code.UnexpectedHeadElementAfterHead(), prefix.encode_utf8().length())
+}
+
 pure independent(): Bool {
   source = page("<a href='x'>x</a>")
   first = html.parse(source, options())
@@ -349,6 +449,36 @@ pub pure cases(): [testing.TestResult] {
     check("list context error precedes later reference error", list_error_precedence()),
     check("grouped title false end and reference", matches("<!doctype html><title>a&amp;</titlex> b</title>", Some("a&</titlex> b"), [])),
     check("grouped text preserves child boundaries", matches("<!doctype html><a href=x>a&amp;<b>b&amp;</b>c&amp;</a>", None(), [html.Link("x", "a&b&c&")])),
+    check("style keeps markup and references literal", element_text("<!doctype html><style>a<b>&amp;<!--x--></style>", "style", "a<b>&amp;<!--x-->", [])),
+    check("style end tag is case insensitive", element_text("<!doctype html><style>x</StYlE >", "style", "x", [])),
+    check("style false end tag stays literal", element_text("<!doctype html><style>x</stylex>y</style>", "style", "x</stylex>y", [])),
+    check("style wrong end tag stays literal", element_text("<!doctype html><style>x</title>y</style>", "style", "x</title>y", [])),
+    check("style in body", element_text("<!doctype html><body><style>x&copy;</style>", "style", "x&copy;", [])),
+    check("late styles attach to head and restore after-head mode", late_styles()),
+    check("late style strict and EOF diagnostics", late_style_errors()),
+    check("style CRLF normalisation", element_text("<!doctype html><style>a\r\nb\rc</style>", "style", "a\nb\nc", [])),
+    check("style does not create a link", matches("<!doctype html><style><a href=x>fake</a></style><a href=y>real</a>", None(), [html.Link("y", "real")])),
+    check("textarea decodes references but retains markup", element_text("<!doctype html><textarea>a&lt;&amp;<b><!--x--></textarea>", "textarea", "a<&<b><!--x-->", [])),
+    check("textarea end tag is case insensitive", element_text("<!doctype html><textarea>x</TEXTAREA\t>", "textarea", "x", [])),
+    check("textarea false end tag stays literal", element_text("<!doctype html><textarea>x</textareax>y</textarea>", "textarea", "x</textareax>y", [])),
+    check("textarea drops only first normalised LF", textarea_newlines()),
+    check("textarea keeps reference CR", element_text("<!doctype html><textarea>&#13;x</textarea>", "textarea", "\rx", [html.comments.Code.ControlCharacterReference()])),
+    check("textarea LF-only content is empty", element_text("<!doctype html><textarea>\n</textarea>", "textarea", "", [])),
+    check("textarea later LF is retained", element_text("<!doctype html><textarea>&amp;\nx</textarea>", "textarea", "&\nx", [])),
+    check("title retains its initial LF", element_text("<!doctype html><title>\nx</title>", "title", "\nx", [])),
+    check("style retains its initial LF", element_text("<!doctype html><style>\nx</style>", "style", "\nx", [])),
+    check("xmp keeps markup and references literal", element_text("<!doctype html><xmp>a<b>&amp;</xmp>", "xmp", "a<b>&amp;", [])),
+    check("xmp closes a preceding paragraph", body_text("<!doctype html><p>one<xmp>two</xmp>", "onetwo", [])),
+    check("title EOF recovery and strict error", text_eof("title")),
+    check("style EOF recovery and strict error", text_eof("style")),
+    check("textarea EOF recovery and strict error", text_eof("textarea")),
+    check("xmp EOF recovery and strict error", text_eof("xmp")),
+    check("title NUL recovery and original offset", text_null("title")),
+    check("style NUL recovery and original offset", text_null("style")),
+    check("textarea NUL recovery and original offset", text_null("textarea")),
+    check("xmp NUL recovery and original offset", text_null("xmp")),
+    check("text diagnostics count despite zero retention", text_diagnostic_cap()),
+    check("text element exact work and node budgets", text_limits()),
     check("fresh deterministic parses", independent()),
     check("strict and permissive agree on clean page", strict_clean()),
     check("strict original input coordinates", diagnostic_coordinates()),

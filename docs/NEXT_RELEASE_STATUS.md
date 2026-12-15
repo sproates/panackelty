@@ -1,5 +1,11 @@
 # Next release status
 
+The [HTML text-element slice](roadmap/records/html-text-elements.md) adds textarea,
+style and xmp text modes, NUL/EOF diagnostics and leading-newline handling. The
+document suite has 115 checks, with a pinned text-mode corpus and saved-page
+example. Delivery takes effect after review and validated integration into `next`;
+no release allocation or website publication is selected.
+
 The [HTML text-assembly follow-up](roadmap/records/html-text-assembly.md) improves
 reference-heavy body/title parsing while preserving tree boundaries, diagnostics
 and limits. It includes 85 document checks and before/after profiles; delivery

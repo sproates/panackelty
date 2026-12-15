@@ -118,3 +118,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Change Panackelty syntax — complete](records/change-panackelty-syntax--complete.md)
 
 - [Indexed HTML attribute detection](records/html-attribute-index.md) — early profiling, work accounting and measured controls.
+
+- [Deferred HTML text updates](records/html-deferred-text.md) — arena-copy reduction, resource accounting and open control regression.

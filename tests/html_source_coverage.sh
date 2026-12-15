@@ -14,6 +14,6 @@ entry=tests/runner/html_coverage_unit.panack
 "$vm" check "$output/html.bc" > "$output/verify.out"
 "$panack" inventory "$entry" -o "$output/html.inv" > "$output/inventory.out"
 "$panack" coverage-session "$output/session" "$output/html.bc" "$output/html.inv" -- > "$output/assertions.out"
-grep -qx 'tests: 240, failures: 0' "$output/assertions.out"
+grep -qx 'tests: 245, failures: 0' "$output/assertions.out"
 "$panack" coverage-aggregate --source "$entry" "$output/html.inv" --session "$output/session" > "$output/coverage.tsv"
 printf '%s\n' 'HTML focused coverage: verified session and source observations retained.'

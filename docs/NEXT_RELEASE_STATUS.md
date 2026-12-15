@@ -2,7 +2,7 @@
 
 The [HTML text-element slice](roadmap/records/html-text-elements.md) adds textarea,
 style and xmp text modes, NUL/EOF diagnostics and leading-newline handling. The
-document suite has 115 checks, with a pinned text-mode corpus and saved-page
+document suite has 125 checks, with a pinned text-mode corpus and saved-page
 example. Delivery takes effect after review and validated integration into `next`;
 no release allocation or website publication is selected.
 

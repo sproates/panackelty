@@ -76,10 +76,15 @@ strict failures and globally relocated byte/scalar diagnostics. Other unimplemen
 input diagnostics are unsupported errors in both modes. Strict mode is not
 an XML mode, and these development restrictions are not the eventual HTML rules.
 
-A style after a closed head reports a diagnostic and attaches to that retained
+A style between a closed head and the body reports a diagnostic and attaches to that retained
 head in permissive mode; strict mode rejects it. Closing the style or recovering
 at EOF restores the enclosing insertion phase. An explicit body can follow late
 styles without an earlier implied body being introduced.
+
+EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
+and discards the unfinished tag. If a text element remains open, its EOF diagnostic
+follows. Strict mode stops at the first diagnostic; other malformed tag states
+remain explicitly unsupported. No unfinished tag creates an element or attribute.
 
 Nodes record kind, ordered attributes, text, byte start, depth and parent index.
 Indices are document-local and parent links define the tree. Arena order records
@@ -109,7 +114,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 115 focused checks and functional examples cover source and saved-v10 execution,
+The 125 focused checks and functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not

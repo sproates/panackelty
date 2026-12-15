@@ -3,7 +3,7 @@
 The text-element slice adds title/textarea/style/xmp mode boundaries, leading-LF
 handling, NUL/EOF recovery, strict diagnostics, original offsets and exact limits.
 [Text-mode corpus checks](html_text.sh) use pinned upstream data and a Panackelty
-JSON adapter: nine accepted, three explicitly unsupported and twelve classified
+JSON adapter: eleven accepted, one explicitly unsupported and twelve classified
 inapplicable states, with a deliberate wrong expectation required to fail.
 
 The [JSON checks](json.sh) run 88 focused assertions, all 318 pinned JSONTestSuite
@@ -17,7 +17,7 @@ coverage, not acceptance of JSON encoding or typed decoding. The new module and
 HTML generator support remain unmeasured in the source-coverage collection;
 all 86 report-integrity checks pass after inventory updates.
 
-The [HTML document tests](html_document.sh) exercise 115 focused contracts plus
+The [HTML document tests](html_document.sh) exercise 125 focused contracts plus
 the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection
 of unfinished HTML constructions. The [reference corpus](html_references.sh) additionally checks all 2,231 pinned

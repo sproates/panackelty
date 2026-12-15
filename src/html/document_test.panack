@@ -294,6 +294,81 @@ pure late_style_errors(): Bool {
     strict_syntax(source, html.comments.Code.UnexpectedHeadElementAfterHead(), prefix.encode_utf8().length())
 }
 
+pure unfinished_start_tags(): Bool {
+  for suffix in ["<p", "<p ", "<p/", "<p x", "<p x ", "<p x=", "<p x= ", "<p x='", "<p x='é", "<p x=\"é", "<p x=é"] {
+    source = "<!doctype html><body>" + suffix
+    document <- html.parse(source, options()) or problem { return false }
+    if document.nodes.len() != 5 || document.diagnostic_count != 1 || document.diagnostics.len() != 1 { return false }
+    diagnostic = document.diagnostics[0]
+    eof = source.encode_utf8().length()
+    if diagnostic.code != html.comments.Code.EofInTag() || diagnostic.span.start.offset != eof ||
+      diagnostic.span.end.offset != eof || !strict_syntax(source, html.comments.Code.EofInTag(), eof) { return false }
+  }
+  true
+}
+
+pure unfinished_text_end(name: Str): Bool {
+  for tail in [" ", "\n", "\r\n", "/"] {
+    source = "<!doctype html><" + name + ">é</" + name + tail
+    if !element_text(source, name, "é", [html.comments.Code.EofInTag(), html.comments.Code.EofInTextElement()]) ||
+      !strict_syntax(source, html.comments.Code.EofInTag(), source.encode_utf8().length()) { return false }
+    document <- html.parse(source, options()) or problem { return false }
+    for diagnostic in document.diagnostics {
+      if diagnostic.span.start.offset != source.encode_utf8().length() ||
+        diagnostic.span.end.offset != source.encode_utf8().length() { return false }
+    }
+  }
+  true
+}
+
+pure unfinished_attribute(): Bool {
+  source = page("<a href='x>text</a>")
+  document <- html.parse(source, options()) or problem { return false }
+  extracted <- html.extract(document, 1048576) or problem { return false }
+  extracted == html.Extracted(Some("A & B"), []) && document.diagnostic_count == 1 &&
+    document.diagnostics[0].code == html.comments.Code.EofInTag() &&
+    strict_syntax(source, html.comments.Code.EofInTag(), source.encode_utf8().length())
+}
+
+pure unfinished_tag_cap(): Bool {
+  source = "<!doctype html><style>x</style "
+  for limit in [0, 1] {
+    document <- html.parse(source, { ..options(), diagnostics: limit }) or problem { return false }
+    if document.diagnostic_count != 2 || document.diagnostics.len() != limit || !document.diagnostics_truncated { return false }
+    if limit == 1 && document.diagnostics[0].code != html.comments.Code.EofInTag() { return false }
+  }
+  true
+}
+
+pure unfinished_tag_prior_error(): Bool {
+  prefix = "<!doctype html><body><a x='"
+  source = prefix + "&#0;"
+  document <- html.parse(source, options()) or problem { return false }
+  document.diagnostic_count == 2 && document.diagnostics[0].code == html.comments.Code.NullCharacterReference() &&
+    document.diagnostics[1].code == html.comments.Code.EofInTag() &&
+    strict_syntax(source, html.comments.Code.NullCharacterReference(), prefix.encode_utf8().length() + 3)
+}
+
+pure invalid_tag_starts(): Bool {
+  for suffix in ["<1", "<-", "<_", "<é", "</1", "</-", "</_", "</é"] {
+    for strict in [false, true] {
+      match html.parse("<!doctype html><body>" + suffix, { ..options(), strict }) {
+        Ok(value) => { return false },
+        Error(problem) => { if problem.kind != html.Problem.Unsupported() || problem.offset != 21 { return false } }
+      }
+    }
+  }
+  true
+}
+
+pure numeric_attribute_name(): Bool {
+  document <- html.parse("<!doctype html><p 1='v'>x", options()) or problem { return false }
+  for node in document.nodes {
+    if node.name == "p" { return html.attribute(node, "1") == Some("v") }
+  }
+  false
+}
+
 pure independent(): Bool {
   source = page("<a href='x'>x</a>")
   first = html.parse(source, options())
@@ -428,7 +503,7 @@ pub pure cases(): [testing.TestResult] {
     check("missing semicolon", body_text("<!doctype html>&amp", "&", [html.comments.Code.MissingSemicolonAfterCharacterReference()])),
     check("null numeric recovery", body_text("<!doctype html>&#0;", "�", [html.comments.Code.NullCharacterReference()])),
     check("duplicate attributes", rejected(page("<a href='x' HREF='y'>x</a>"), html.Problem.Unsupported())),
-    check("unterminated attribute", rejected(page("<a href='x>text</a>"), html.Problem.Unsupported())),
+    check("unterminated attribute discards unfinished tag", unfinished_attribute()),
     check("self closing nonvoid", rejected(page("<div/>"), html.Problem.Unsupported())),
     check("omitted document end tags", matches("<!doctype html><html><head></head><body>", None(), [])),
     check("input byte limit", limited({ ..options(), input_bytes: 1 }, html.Problem.InputLimit())),
@@ -479,6 +554,16 @@ pub pure cases(): [testing.TestResult] {
     check("xmp NUL recovery and original offset", text_null("xmp")),
     check("text diagnostics count despite zero retention", text_diagnostic_cap()),
     check("text element exact work and node budgets", text_limits()),
+    check("unfinished start tags diagnose EOF and are discarded", unfinished_start_tags()),
+    check("unfinished title end tags diagnose EOF", unfinished_text_end("title")),
+    check("unfinished style end tags diagnose EOF", unfinished_text_end("style")),
+    check("unfinished textarea end tags diagnose EOF", unfinished_text_end("textarea")),
+    check("unfinished xmp end tags diagnose EOF", unfinished_text_end("xmp")),
+    check("unfinished tag diagnostic retention", unfinished_tag_cap()),
+    check("unfinished tag preserves earlier reference error", unfinished_tag_prior_error()),
+    check("invalid tag starts remain explicit unsupported", invalid_tag_starts()),
+    check("tag guard does not restrict attribute names", numeric_attribute_name()),
+    check("partial raw end name remains literal", element_text("<!doctype html><xmp>x</xmp", "xmp", "x</xmp", [html.comments.Code.EofInTextElement()])),
     check("fresh deterministic parses", independent()),
     check("strict and permissive agree on clean page", strict_clean()),
     check("strict original input coordinates", diagnostic_coordinates()),

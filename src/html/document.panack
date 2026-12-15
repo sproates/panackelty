@@ -53,7 +53,7 @@ record Notes { issues: [references.Issue], total: Nat }
 
 record Part { text: Str, end: Nat, work: Nat, notes: Notes }
 
-record Tag { name: Str, attributes: [Attribute], closing: Bool, slash: Bool, end: Nat, work: Nat, notes: Notes }
+record Tag { name: Str, attributes: [Attribute], closing: Bool, slash: Bool, incomplete: Bool, end: Nat, work: Nat, notes: Notes }
 
 record Piece { text: Str, size: Nat }
 
@@ -275,8 +275,24 @@ pure name_part(data: Bytes, start: Nat, used: Nat, options: Options): Result[Par
   if index == start { Error(fail(Unsupported(), start, "unsupported or missing name")) } else { Ok(plain_part(text, index, work)) }
 }
 
+pure unfinished_tag(data: Bytes, name: Str, closing: Bool, used: Nat, notes: Notes,
+  options: Options): Result[Tag, ParseError] {
+  offset = data.length()
+  issue = references.Issue(comments.Code.EofInTag(), offset)
+  if options.strict {
+    charge(used, offset + 1, options, offset) or problem { return Error(problem) }
+    return Error(syntax(data, issue))
+  }
+  Ok(Tag(name, [], closing, false, true, offset, used,
+    combine(notes, Notes([issue], 1), options.diagnostics)))
+}
+
 pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat, options: Options): Result[Tag, ParseError] {
   closing = at(data, start + 1) == 47
+  first = lower(at(data, start + if closing { 2 } else { 1 }))
+  if first < 97 || first > 122 {
+    return Error(fail(Unsupported(), start, "tag-open recovery not implemented"))
+  }
   name <- name_part(data, start + if closing { 2 } else { 1 }, used, options)
   mut index = name.end
   mut work = name.work
@@ -289,10 +305,13 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
     spaced = index > before_space
     next_work <- charge(work, distance(index, before_space) + 1, options, index)
     work = next_work
-    if at(data, index) == 62 { return Ok(Tag(name.text, attributes, closing, slash, index + 1, work, notes)) }
+    if index == data.length() || (at(data, index) == 47 && index + 1 == data.length()) {
+      return unfinished_tag(data, name.text, closing, work, notes, options)
+    }
+    if at(data, index) == 62 { return Ok(Tag(name.text, attributes, closing, slash, false, index + 1, work, notes)) }
     if at(data, index) == 47 && at(data, index + 1) == 62 && !closing {
       slash = true
-      return Ok(Tag(name.text, attributes, closing, slash, index + 2, work, notes))
+      return Ok(Tag(name.text, attributes, closing, slash, false, index + 2, work, notes))
     }
     if closing || !spaced { return Error(fail(Unsupported(), index, "tag needs recovery")) }
     if attributes.len() >= options.attributes { return Error(fail(AttributeLimit(), index, "attribute limit")) }
@@ -310,6 +329,7 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
     if at(data, index) == 61 {
       index += 1
       while space(at(data, index)) { index += 1 }
+      if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
       quote = at(data, index)
       quoted = quote == 34 || quote == 39
       if quoted { index += 1 }
@@ -319,13 +339,14 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
       index = decoded.end
       work = decoded.work
       if quoted {
+        if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
         if at(data, index) != quote { return Error(fail(Unsupported(), index, "unfinished quoted attribute")) }
         index += 1
       } else if value == "" { return Error(fail(Unsupported(), index, "missing attribute value")) }
     } else { index = after_name }
     attributes = attributes.append(Attribute(attribute.text, value))
   }
-  Error(fail(Unsupported(), start, "unfinished tag"))
+  unfinished_tag(data, name.text, closing, work, notes, options)
 }
 
 record Stored { nodes: [Node], index: Nat, work: Nat }
@@ -426,6 +447,9 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   appropriate_end = text_name != "" && text_end(data, start, end_prefix)
   if (text_name == "" && at(data, start) == 60) || appropriate_end {
     value <- tag(data, start, table, used, options)
+    if value.incomplete {
+      return Ok(Token(Text(), "", "", [], false, false, true, value.end, value.work, value.notes))
+    }
     return Ok(Token(Element(), value.name, "", value.attributes, value.closing, value.slash,
       false, value.end, value.work, value.notes))
   }
@@ -490,7 +514,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut ignore_leading_lf = false
 
   while true {
-    start = index
+    input_start = index
     current_parent_name = nodes[stack[distance(open, 1)]].name
     text_name = if text_element(current_parent_name) { current_parent_name } else { "" }
     // Only group runs where text cannot change insertion phase or fail a parent
@@ -500,6 +524,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     drop_lf = ignore_leading_lf
     ignore_leading_lf = false
     token <- read_token(data, index, text_name, split_space, group_text, drop_lf, table, work, options)
+    start = if token.eof { token.end } else { input_start }
     index = token.end
     work = token.work
     diagnostic_count += token.notes.total

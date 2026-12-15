@@ -6,6 +6,6 @@ pub enum Code {
   ControlCharacterInInputStream, NoncharacterInInputStream, MissingSemicolonAfterCharacterReference, UnknownNamedCharacterReference,
   AbsenceOfDigitsInNumericCharacterReference, NullCharacterReference, CharacterReferenceOutsideUnicodeRange,
   SurrogateCharacterReference, NoncharacterCharacterReference, ControlCharacterReference, MissingDoctype,
-  EofInTextElement, UnexpectedHeadElementAfterHead
+  EofInTextElement, UnexpectedHeadElementAfterHead, EofInTag
 }
 pub record Diagnostic { code: Code, span: Span }

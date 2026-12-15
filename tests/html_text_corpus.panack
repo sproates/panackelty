@@ -69,8 +69,8 @@ run(wrong: Bool): Result[Nat, Str] {
       }
       parsed = html.parse("<!doctype html><" + name + ">" + input,
         html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16))
-      if index == 4 || index == 6 || index == 11 {
-        // Incomplete end-tag and unmatched body-end recovery are separate work.
+      if index == 11 {
+        // Unmatched body-end recovery is separate work.
         unsupported += 1
         match parsed {
           Ok(document) => { failures += 1 },
@@ -95,17 +95,23 @@ run(wrong: Bool): Result[Nat, Str] {
       Ok(document) <- parsed {
         mut actual = ""
         for node in document.nodes { if node.kind == html.Kind.Text() { actual += node.text } }
-        valid = actual == expected && document.diagnostic_count == if closed { 0 } else { 1 }
+        unfinished_tag = index == 4 || index == 6
+        expected_count = if closed { 0 } else if unfinished_tag { 2 } else { 1 }
+        valid = actual == expected && document.diagnostic_count == expected_count
         if !closed {
-          valid = valid && document.diagnostics.len() == 1 &&
-            document.diagnostics[0].code == html.comments.Code.EofInTextElement() &&
-            document.diagnostics[0].span.start.offset == ("<!doctype html><" + name + ">" + input).encode_utf8().length()
+          text_diagnostic = if unfinished_tag { 1 } else { 0 }
+          valid = valid && document.diagnostics.len() == expected_count &&
+            document.diagnostics[text_diagnostic].code == html.comments.Code.EofInTextElement()
+          if unfinished_tag { valid = valid && document.diagnostics[0].code == html.comments.Code.EofInTag() }
+          for diagnostic in document.diagnostics {
+            valid = valid && diagnostic.span.start.offset == ("<!doctype html><" + name + ">" + input).encode_utf8().length()
+          }
         }
       }
       if !valid { failures += 1; print("FAIL text corpus case ${index}, ${state}") }
     }
   }
-  if accepted != 9 || unsupported != 3 || excluded != 12 { return Error("Text corpus classification changed") }
+  if accepted != 11 || unsupported != 1 || excluded != 12 { return Error("Text corpus classification changed") }
   print("HTML text corpus: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} inapplicable states, failures: ${failures}")
   Ok(failures)
 }

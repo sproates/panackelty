@@ -2,7 +2,7 @@
 
 RM#191 / GI#789's [text-element slice](docs/roadmap/records/html-text-elements.md)
 adds textarea RCDATA and style/xmp RAWTEXT, leading-newline handling, NUL recovery
-and text-element EOF diagnostics. It has 115 document checks, a classified pinned
+and text-element EOF diagnostics. It has 125 document checks, a classified pinned
 text-mode corpus and a saved-page example with literal markup. Delivery takes
 effect after review, applicable validation and integration into `next`. General
 HTML parsing, public queries and crawling remain unfinished.

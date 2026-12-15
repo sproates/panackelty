@@ -10,7 +10,9 @@ attribute exceptions, quirks mode and strict diagnostic order have focused tests
 The project fixtures are not upstream tree-corpus
 conformance. The new sources remain explicitly unmeasured in coverage collection.
 The preceding 55-test batch passed full local validation in 1,137 seconds at
-`5b4fc884`. Full local and hosted validation of the expanded batch is pending.
+`5b4fc884`. The expanded batch passes focused local validation and all applicable hosted
+checks at `b1f630df`, with 86 coverage-integrity tests passing. Its broad local
+run was stopped; no full-suite result is claimed.
 
 The internal [HTML tokenizer checks](html_tokenizer.sh) run 40 focused contracts
 and 198 pinned upstream comment cases through source and saved-v10 CLI execution.

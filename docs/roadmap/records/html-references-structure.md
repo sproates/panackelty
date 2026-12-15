@@ -34,8 +34,13 @@ selectors and public opaque handles remain outside this batch.
   attribute contexts, in source and verified saved v10: 4,462 assertions per mode.
   A deliberately incorrect expected value fails exactly its two context checks.
 - Both saved-page fixtures pass exact complete-output checks in both execution modes.
-- The existing 40 comment tests and 198 pinned upstream cases remain required.
-- Full local `make check`, coverage-integrity checks and hosted acceptance are pending.
+- The existing 40 comment tests and 198 pinned upstream cases pass unchanged.
+- All 86 coverage-integrity checks pass. Applicable hosted checks passed at
+  `b1f630df`; the product tree is identical to `a108ccbe`.
+- Scoped local validation covers this isolated component and its mechanical
+  registrations. A broad local run was stopped after bootstrap passed; no
+  successful whole-project result is claimed. Final documentation checks and
+  exact-head hosted checks remain required before merging PR #827.
 - The implementation is self-reviewed; no independent review is claimed.
 
 The parser builds its immutable entity table once per call and charges its 25,292

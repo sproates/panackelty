@@ -1,10 +1,11 @@
 # Roadmap
 
-The [ordinary-page HTML batch](docs/roadmap/records/html-references-structure.md) is in
-validation: full named references, numeric recovery, omitted document wrappers
+The [ordinary-page HTML batch](docs/roadmap/records/html-references-structure.md) is ready for integration: full named references, numeric recovery, omitted document wrappers
 and simple omitted paragraph/list-item endings. Seventy-five focused document
 checks pass; the 2,231-name corpus passes in both text and attribute contexts,
-in source and saved v10. General HTML parsing and crawling remain unfinished.
+in source and saved v10. Focused local validation and hosted checks at `b1f630df`
+passed. The broad local run was stopped; no full-suite result is claimed.
+General HTML parsing and crawling remain unfinished.
 
 RM#191 / GI#789 now has a [small-document extraction batch](docs/roadmap/records/html-document-extraction.md):
 read a saved HTML page and extract its title and links through an explicit supported

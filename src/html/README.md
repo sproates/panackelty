@@ -86,13 +86,18 @@ Zero input/nodes/depth/work is invalid; zero attributes/output/diagnostic detail
 is permitted. Output includes tag/attribute names, values, text and comment data.
 Work counts initial input bytes, the generated table cost (25,292 units), reads, name comparisons, string copies, builder
 slots, tree visits and stack/arena rebuilding. Text and attribute values use
-binary-carry assembly. The comment adapter currently copies the remaining suffix
+binary-carry assembly. Normal body/title runs include references in that builder
+before storing a text node, avoiding repeated prefix copying for each reference.
+Other insertion phases and list-parent text retain individual tokens to preserve
+tree decisions and diagnostic ordering. Their fallback coalescing can still copy
+accumulated text. See the [scaling record](../../docs/roadmap/records/html-text-assembly.md).
+The comment adapter currently copies the remaining suffix
 and scans the prefix for positions; that cost is charged. Numeric reference
 arithmetic and VM allocation are not promises of constant-time operations.
 Input encoding and some temporary tokens precede final retention checks; these
 bounds do not promise validation before every allocation or bound process RSS.
 
-The 75 focused checks and functional example cover source and saved-v10 execution,
+The 82 focused checks and functional example cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not

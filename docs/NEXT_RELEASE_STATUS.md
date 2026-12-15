@@ -1,5 +1,11 @@
 # Next release status
 
+The [HTML text-assembly follow-up](roadmap/records/html-text-assembly.md) improves
+reference-heavy body/title parsing while preserving tree boundaries, diagnostics
+and limits. It includes 82 document checks and before/after profiles; delivery
+takes effect on integration into `next`. This is internal development work, with
+no release allocation or website publication selected.
+
 The [JSON standard-library batch](roadmap/records/json-stdlib-parsing.md) was reviewed
 alongside the HTML changes in PR #827. It provides exact numeric
 values, Unicode, ordered objects, diagnostics and limits, and replaces the two

@@ -98,7 +98,9 @@ Arrays at those widths measured 11.86 / 45.21 / 190.98 / 755.17 ms. A 98,306-byt
 escaped string took 110.38 ms; a 4,096-digit number with exponent -4096 took
 16.58 ms. These workloads complete under the existing defaults; this does not
 establish a comparative performance target. Reference-dense HTML text coalescing
-remains work-bounded but quadratic and needs measurement before comparative acceptance.
+was a work-bounded quadratic path at this checkpoint. The
+[HTML follow-up](html-text-assembly.md) measures and improves body/title runs;
+remaining contexts still need broader comparative acceptance.
 
 Follow-up review found no remaining blockers within this batch. The HTML review
 found no correctness blocker within its documented subset.

@@ -41,13 +41,17 @@ selectors and public opaque handles remain outside this batch.
   registrations. A broad local run was stopped after bootstrap passed; no
   successful whole-project result is claimed. Final documentation checks and
   exact-head hosted checks remain required before merging PR #827.
-- The implementation is self-reviewed; no independent review is claimed.
+- That initial checkpoint was self-reviewed. The combined HTML/JSON batch then
+  received independent review before PR #827 merged; the
+  [JSON delivery record](json-stdlib-parsing.md) records findings and corrections.
 
 The parser builds its immutable entity table once per call and charges its 25,292
 units before construction. Lookup uses bounded prefixes and binary search;
 numeric accumulation saturates above Unicode range. The existing large-Unicode
 assembly regression and exact-work-limit test still pass. Reference-heavy text
-can incur repeated coalescing, which is charged against the work budget; broader
+can incur repeated coalescing, which is charged against the work budget. The
+[text-assembly follow-up](html-text-assembly.md) addresses normal body/title runs;
+broader
 throughput/default-limit acceptance remains open. No compiler, VM, seed, bytecode
 or installed standard-library implementation changes, so the seed is retained.
 

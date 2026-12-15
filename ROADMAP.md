@@ -1,5 +1,12 @@
 # Roadmap
 
+RM#191 / GI#789's [text-assembly follow-up](docs/roadmap/records/html-text-assembly.md)
+groups body/title references before storing text nodes. It removes repeated
+prefix copying on those paths, with deterministic scaling checks and retained
+before/after measurements. The document suite now has 82 checks. Delivery takes
+effect on integration into `next`; broad conformance and comparative acceptance
+remain open.
+
 RM#73 has a [public JSON parsing implementation](docs/roadmap/records/json-stdlib-parsing.md)
 reviewed alongside RM#191 / GI#789 in PR #827. Exact values, Unicode,
 duplicate-key rejection and bounds pass 88 focused and 318 pinned corpus checks

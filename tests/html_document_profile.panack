@@ -1,0 +1,36 @@
+// Optional saved-bytecode profile; input construction and extraction are untimed.
+import project/src/html/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 64, 1024, 1048576, 1000000000, 16)
+  print("context,references,sample,parse_ns,work,nodes")
+  for count in [512, 2048, 8192] {
+    mut content = ""
+    mut expected = ""
+    for index in 0..count { content += "a&amp;"; expected += "a&" }
+    for context in ["body", "title"] {
+      source = if context == "body" {
+        "<!doctype html><a href=x>" + content + "</a>"
+      } else { "<!doctype html><title>" + content + "</title>" }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        extracted <- html.extract(parsed, 10000000) or problem { return Error(problem.detail) }
+        wanted = if context == "body" { html.Extracted(None(), [html.Link("x", expected)]) }
+          else { html.Extracted(Some(expected), []) }
+        if extracted != wanted { return Error("Extraction mismatch") }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${context},${count},${sample},${elapsed},${parsed.work},${parsed.nodes.len()}")
+      }
+    }
+  }
+  Ok(())
+}
+
+main(): Unit {
+  run() or problem { host.stderr(problem); host.exit(1) }
+  ()
+}

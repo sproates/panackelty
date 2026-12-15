@@ -93,7 +93,43 @@ body_profile(): Result[Unit, Str] {
   Ok(())
 }
 
+family_profile(): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0)
+  print("context,count,sample,parse_ns,work,nodes")
+  for depth in [8, 32, 128] {
+    for name in ["h1", "dt", "dd"] {
+      mut source = "<!doctype html><body><${name}>"
+      for level in 0..depth { source += "<span>" }
+      ending = if name == "h1" { "h2" } else { name }
+      source += "x</${ending}>y"
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        if parsed.nodes.len() != 8 + depth || parsed.diagnostic_count != 1 ||
+          parsed.nodes[5].name != name || parsed.nodes[5].parent != Some(4) {
+          return Error("Family recovery size mismatch")
+        }
+        for level in 0..depth {
+          node = parsed.nodes[6 + level]
+          if node.name != "span" || node.parent != Some(5 + level) || node.depth != 4 + level {
+            return Error("Family recovery ancestor mismatch")
+          }
+        }
+        if parsed.nodes[6 + depth].text != "x" || parsed.nodes[6 + depth].parent != Some(5 + depth) ||
+          parsed.nodes[7 + depth].text != "y" || parsed.nodes[7 + depth].parent != Some(4) {
+          return Error("Family recovery text mismatch")
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${name},${depth},${sample},${elapsed},${parsed.work},${parsed.nodes.len()}")
+      }
+    }
+  }
+  Ok(())
+}
+
 run(): Result[Unit, Str] {
+  if host.arguments().first() == Some("--family-scope") { return family_profile() }
   if host.arguments().first() == Some("--body-scope") { return body_profile() }
   if host.arguments().first() == Some("--scope") { return scope_profile() }
   baseline = host.arguments().len() > 0

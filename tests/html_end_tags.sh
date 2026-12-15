@@ -12,5 +12,5 @@ vm=${PANACK_VM:-./panack-vm}
 "$vm" check "$work/end.bc" > /dev/null
 "$panack" run "$work/end.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-grep -qx 'tests: 37, failures: 0' "$work/source.out"
+grep -qx 'tests: 52, failures: 0' "$work/source.out"
 printf '%s\n' 'HTML end tags: scoped recovery and EOF checks passed in source and saved v10.'

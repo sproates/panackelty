@@ -56,3 +56,7 @@ inert parsed nodes; this example does not fetch them.
 `recovered-endings.html` demonstrates structural end-tag and EOF recovery. It
 retains two link results while reporting three diagnostics: an intervening span,
 an unmatched structural end tag and elements still open at EOF.
+
+`definition-list.html` extracts links from a glossary with omitted dt/dd endings
+and a recovered consecutive heading. The output retains both guide links and
+reports the single heading-start diagnostic.

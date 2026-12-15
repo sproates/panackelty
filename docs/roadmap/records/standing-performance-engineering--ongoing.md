@@ -1257,3 +1257,15 @@ or settling general performance. Review the ordinary/merge/depth controls during
 the next element/recovery slice and investigate repeatable worsening before
 integrated comparative acceptance. Source, raw samples and reproduction limits
 remain in the linked record.
+
+### HTML heading and definition-list recovery: 15 December 2026
+
+The [heading/definition slice](html-heading-definition-recovery.md) retains early
+ordinary, merge and depth controls. Ordinary512 changes are 0.0%, +0.9% and -1.1%.
+The initial merge512 list result is +9.0%; a second ABBA cohort is retained rather
+than replacing it. Its list result is +2.9%, while late-body moves from -1.4% to
++6.1% and many-edits from -3.1% to +1.5%. The repeat many-edits128 result is +8.9%.
+Independent review supports the bounded feature trade-off. These mixed observations do not demonstrate no overhead or establish noise as a
+cause. Scope remains bounded; comparative performance acceptance is still open.
+The parser implementation owner will rerun these controls during the next
+recovery slice and investigate repeatable worsening before comparative acceptance.

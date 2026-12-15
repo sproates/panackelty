@@ -161,7 +161,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 148 document checks, twenty attribute, six page-structure and 37 end-tag
+The 148 document checks, twenty attribute, six page-structure and 52 end-tag
 groups plus functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
@@ -212,3 +212,14 @@ Ordinary end recovery is limited to span/head/text-element names, respecting
 special-element barriers. Formatting reconstruction, other end-tag families and
 unsupported pre-body/late-wrapper contexts remain explicit limits. Repeated end
 tokens can produce both phase-transition and tree diagnostics; caps preserve totals.
+
+The [heading and definition-list slice](../../docs/roadmap/records/html-heading-definition-recovery.md)
+adds dl/dt/dd and heading-family recovery. A heading start closes a current
+heading; a heading end closes the nearest heading in scope, diagnosing a rank
+mismatch. Definition starts implicitly end the nearest dd/dt unless a special
+element intervenes (except address, div and p). Explicit dd/dt ends require the
+same name and use HTML scope, so they can cross dl. Optional dd/dt endings are
+generated alongside p/li endings and need no EOF/body-end diagnostic by themselves.
+Definition elements also form barriers for new li and ordinary end searches.
+Formatting reconstruction and unsupported pre-body or parent contexts still fail
+explicitly. This does not add arbitrary block insertion beneath phrasing elements.

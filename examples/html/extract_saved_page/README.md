@@ -26,11 +26,12 @@ Diagnostics: 0
 ```
 
 The [component contract](../../../src/html/README.md) lists the supported subset
-and development restrictions. In particular, this example requires explicit
-`doctype`, `html`, `head` and `body` structure. Tables, scripts, templates,
-foreign content, omitted/mismatched end tags and most named character references
-currently produce a clear unsupported error. These remain requirements for the
-planned general HTML toolkit.
+and development restrictions. The parser accepts omitted document wrappers,
+simple omitted paragraph/list-item endings and the full named-reference table.
+Try `tests/fixtures/html_document/ordinary.html` for these cases. A missing
+doctype selects quirks mode with a diagnostic. Tables, scripts, templates,
+foreign content and more complex tree repairs still produce an unsupported
+error; they remain requirements for the planned general HTML toolkit.
 
 The example limits input to 64 KiB, 4,096 nodes, depth 64, 1,024 attributes,
 64 KiB of retained names/values/text, 16,777,216 parser work units and 16 retained

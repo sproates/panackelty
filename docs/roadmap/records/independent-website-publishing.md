@@ -83,6 +83,15 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **JSON standard library, 15 December 2026.** After release allocation and
+  acceptance, the website maintainer should add the [JSON reference](../../reference/json.md)
+  to the versioned standard-library index, with exact numeric semantics,
+  duplicate-key policy, Unicode rules, limits and a complete example. The
+  [delivery record](json-stdlib-parsing.md) tracks prerequisites. This is promotion
+  pending for a new API, not a defect in the site’s existing release claims.
+  The core delivery owner retains the handover until the website maintainer
+  takes it up. No article edit or publication is authorised here.
+
 - **Language ergonomics, 3 December 2026.** The [implementation register](language-ergonomics-implementation.md)
   tracks Result/control flow, lazy Option defaults, contextual records, direct
   and named calls, destructuring, interpolation, multiline text and local updates.

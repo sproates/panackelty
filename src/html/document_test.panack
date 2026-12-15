@@ -141,6 +141,78 @@ pure diagnostic_coordinates(): Bool {
   }
 }
 
+pure body_text(source: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  document <- html.parse(source, options()) or problem { return false }
+  mut text = ""
+  for node in document.nodes {
+    if node.kind == html.Kind.Text() { text += node.text }
+  }
+  mut actual: [html.comments.Code] = []
+  for diagnostic in document.diagnostics { actual = actual.append(diagnostic.code) }
+  text == expected && actual == codes && document.diagnostic_count == codes.len()
+}
+
+pure wrappers(): Bool {
+  document <- html.parse("<!doctype html><title>Title</title><p>First<p>Second", options()) or problem { return false }
+  mut names: [Str] = []
+  mut implied: [Str] = []
+  for node in document.nodes {
+    if node.kind == html.Kind.Element() { names = names.append(node.name) }
+    if node.implied { implied = implied.append(node.name) }
+  }
+  names == ["html", "head", "title", "body", "p", "p"] &&
+    implied == ["html", "head", "body"] && document.mode == html.DocumentMode.NoQuirks() && document.diagnostic_count == 0
+}
+
+pure quirks(): Bool {
+  document <- html.parse("<p>Hello", options()) or problem { return false }
+  document.mode == html.DocumentMode.Quirks() && document.diagnostic_count == 1 &&
+    document.diagnostics[0].code == html.comments.Code.MissingDoctype()
+}
+
+pure strict_syntax(source: Str, code: html.comments.Code, offset: Nat): Bool {
+  match html.parse(source, { ..options(), strict: true, diagnostics: 0 }) {
+    Ok(document) => false,
+    Error(problem) => {
+      html.Problem.Syntax(diagnostic) <- problem.kind {
+        return diagnostic.code == code && problem.offset == offset
+      }
+      false
+    }
+  }
+}
+
+pure outside_comments(): Bool {
+  document <- html.parse("<!--before--><!doctype html><body>x</body><!--after body--></html><!--after html-->", options()) or problem { return false }
+  mut parents: [Str] = []
+  for node in document.nodes {
+    if node.kind == html.Kind.CommentNode() {
+      Some(index) <- node.parent { parents = parents.append(document.nodes[index].name) } or { return false }
+    }
+  }
+  parents == ["", "html", ""]
+}
+
+pure reference_cap(): Bool {
+  document <- html.parse("&#0;&#xD800;&bogus;", { ..options(), diagnostics: 1 }) or problem { return false }
+  document.diagnostic_count == 4 && document.diagnostics.len() == 1 && document.diagnostics_truncated &&
+    document.diagnostics[0].code == html.comments.Code.NullCharacterReference()
+}
+
+pure implied_limit(): Bool {
+  match html.parse("<!doctype html>", { ..options(), nodes: 4 }) {
+    Ok(document) => false,
+    Error(problem) => problem.kind == html.Problem.NodeLimit()
+  }
+}
+
+pure unicode_span(): Bool {
+  document <- html.parse("<!doctype html><!--﷐-->", options()) or problem { return false }
+  if document.diagnostics.len() != 1 { return false }
+  span = document.diagnostics[0].span
+  span.start.offset == 19 && span.end.offset == 22 && span.end.column == span.start.column + 1
+}
+
 pure check(name: Str, passed: Bool): testing.TestResult { testing.expect(name, passed, "document contract mismatch") }
 
 pub pure cases(): [testing.TestResult] {
@@ -164,23 +236,23 @@ pub pure cases(): [testing.TestResult] {
     check("original comment position", positions()),
     check("exact deterministic work", exact_budget()),
     check("bounded extraction", extraction_limit()),
-    check("missing explicit structure", rejected("<p>Hello</p>", html.Problem.Unsupported())),
-    check("missing doctype", rejected("<html><head></head><body></body></html>", html.Problem.Unsupported())),
+    check("implied document structure", wrappers()),
+    check("missing doctype sets quirks", quirks()),
     check("mismatched nesting", rejected(page("<div><span>x</div>"), html.Problem.Unsupported())),
-    check("omitted li end", rejected(page("<ul><li>a<li>b</ul>"), html.Problem.Unsupported())),
+    check("omitted li end", matches(page("<ul><li><a href=a>A</a><li><a href=b>B</a></ul>"), Some("A & B"), [html.Link("a", "A"), html.Link("b", "B")])),
     check("block inside paragraph", rejected(page("<p><div>x</div></p>"), html.Problem.Unsupported())),
     check("nested anchors", rejected(page("<a><span><a>x</a></span></a>"), html.Problem.Unsupported())),
     check("tables explicit unsupported", rejected(page("<table><tr><td>x</td></tr></table>"), html.Problem.Unsupported())),
     check("scripts explicit unsupported", rejected(page("<script>x</script>"), html.Problem.Unsupported())),
     check("foreign content unsupported", rejected(page("<svg></svg>"), html.Problem.Unsupported())),
     check("template unsupported", rejected(page("<template></template>"), html.Problem.Unsupported())),
-    check("unknown named reference", rejected(page("&copy;"), html.Problem.Unsupported())),
-    check("missing semicolon", rejected(page("&amp"), html.Problem.Unsupported())),
-    check("invalid numeric scalar", rejected(page("&#0;"), html.Problem.Unsupported())),
+    check("full named reference", body_text("<!doctype html>&copy;&NotEqualTilde;", "©≂̸", [])),
+    check("missing semicolon", body_text("<!doctype html>&amp", "&", [html.comments.Code.MissingSemicolonAfterCharacterReference()])),
+    check("null numeric recovery", body_text("<!doctype html>&#0;", "�", [html.comments.Code.NullCharacterReference()])),
     check("duplicate attributes", rejected(page("<a href='x' HREF='y'>x</a>"), html.Problem.Unsupported())),
     check("unterminated attribute", rejected(page("<a href='x>text</a>"), html.Problem.Unsupported())),
     check("self closing nonvoid", rejected(page("<div/>"), html.Problem.Unsupported())),
-    check("unclosed document", rejected("<!doctype html><html><head></head><body>", html.Problem.Unsupported())),
+    check("omitted document end tags", matches("<!doctype html><html><head></head><body>", None(), [])),
     check("input byte limit", limited({ ..options(), input_bytes: 1 }, html.Problem.InputLimit())),
     check("node limit", limited({ ..options(), nodes: 1 }, html.Problem.NodeLimit())),
     check("depth limit", limited({ ..options(), depth: 1 }, html.Problem.DepthLimit())),
@@ -195,10 +267,30 @@ pub pure cases(): [testing.TestResult] {
     check("title false end tag remains text", matches("<!doctype html><html><head><title>x</titlex>y</title></head><body></body></html>", Some("x</titlex>y"), [])),
     check("doctype after root rejected", rejected(page("<!doctype html>"), html.Problem.Unsupported())),
     check("body content after closing body rejected", rejected("<!doctype html><html><head></head><body></body>x</html>", html.Problem.Unsupported())),
-    check("numeric carriage return recovery rejected", rejected(page("&#13;"), html.Problem.Unsupported())),
-    check("astral null boundary rejected", rejected(page("&#xD800;"), html.Problem.Unsupported())),
+    check("numeric carriage return retained", body_text("<!doctype html><body>&#13;", "\r", [html.comments.Code.ControlCharacterReference()])),
+    check("surrogate numeric recovery", body_text("<!doctype html>&#xD800;", "�", [html.comments.Code.SurrogateCharacterReference()])),
     check("noncharacter rejected", rejected(page("﷐"), html.Problem.Unsupported())),
     check("literal NUL rejected", rejected(page(bytes().push(0).decode_utf8()), html.Problem.Unsupported())),
+    check("strict missing doctype", strict_syntax("<p>x", html.comments.Code.MissingDoctype(), 0)),
+    check("strict reference before tree diagnostic", strict_syntax("&#0;", html.comments.Code.NullCharacterReference(), 3)),
+    check("strict tree error before later reference", strict_syntax("x&#0;", html.comments.Code.MissingDoctype(), 0)),
+    check("reference diagnostic cap", reference_cap()),
+    check("implied nodes count against limit", implied_limit()),
+    check("comments have correct outer parents", outside_comments()),
+    check("Unicode diagnostic span", unicode_span()),
+    check("empty document implied wrappers", body_text("", "", [html.comments.Code.MissingDoctype()])),
+    check("head whitespace reference", matches("<!doctype html>&#32;<title>T</title><a href=x>X</a>", Some("T"), [html.Link("x", "X")])),
+    check("omitted paragraph end before block", body_text("<!doctype html><p>one<div>two</div>", "onetwo", [])),
+    check("omitted paragraph and list item ends", body_text("<!doctype html><ul><li><p>one<li>two</ul>", "onetwo", [])),
+    check("unclosed div still unsupported", rejected("<!doctype html><div>x", html.Problem.Unsupported())),
+    check("unknown named reference stays literal", body_text("<!doctype html>&bogus;", "&bogus;", [html.comments.Code.UnknownNamedCharacterReference()])),
+    check("longest named match", body_text("<!doctype html>&notit;&notin;", "¬it;∉", [html.comments.Code.MissingSemicolonAfterCharacterReference()])),
+    check("legacy attribute exception", matches("<!doctype html><a href='&notit;&amp=1&copy;'>X</a>", None(), [html.Link("&notit;&amp=1©", "X")])),
+    check("numeric overflow recovery", body_text("<!doctype html>&#999999999999999999999999999999;", "�", [html.comments.Code.CharacterReferenceOutsideUnicodeRange()])),
+    check("Windows 1252 numeric recovery", body_text("<!doctype html>&#128;", "€", [html.comments.Code.ControlCharacterReference()])),
+    check("numeric noncharacter retained", body_text("<!doctype html>&#xFDD0;", "﷐", [html.comments.Code.NoncharacterCharacterReference()])),
+    check("missing numeric digits", body_text("<!doctype html>&#x;", "&#x;", [html.comments.Code.AbsenceOfDigitsInNumericCharacterReference()])),
+    check("bare ampersand", body_text("<!doctype html>A & B", "A & B", [])),
     check("invalid options", limited({ ..options(), depth: 0 }, html.Problem.InvalidOptions()))
   ]
 }

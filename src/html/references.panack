@@ -1,0 +1,174 @@
+pub import "diagnostics.panack" as diagnostics
+pub import "entities.panack" as entities
+
+pub record Issue { code: diagnostics.Code, offset: Nat }
+pub record Scanned { text: Str, end: Nat, work: Nat, issues: [Issue] }
+pub record Limit { offset: Nat }
+record Lookup { text: Option[Str], work: Nat }
+
+pure at(data: Bytes, index: Nat): Nat {
+  if index < data.length() { data.at(index) } else { 256 }
+}
+
+pure alphanumeric(value: Nat): Bool {
+  (value >= 48 && value <= 57) || (value >= 65 && value <= 90) || (value >= 97 && value <= 122)
+}
+
+pure charge(used: Nat, amount: Nat, limit: Nat, offset: Nat): Result[Nat, Limit] {
+  if used + amount > limit { Error(Limit(offset)) } else { Ok(used + amount) }
+}
+
+pure compare(left: Bytes, right: Bytes): Int {
+  mut index: Nat = 0
+  while index < left.length() && index < right.length() {
+    if left.at(index) < right.at(index) { return -1 }
+    if left.at(index) > right.at(index) { return 1 }
+    index += 1
+  }
+  if left.length() < right.length() { -1 }
+  else if left.length() > right.length() { 1 } else { 0 }
+}
+
+pure lookup(table: [entities.Entry], name: Str, used: Nat, limit: Nat, offset: Nat): Result[Lookup, Limit] {
+  mut low: Nat = 0
+  mut high = table.len()
+  mut work = used
+  key = name.encode_utf8()
+  while low < high {
+    middle = (low + high).divide(2)
+    entry = table[middle]
+    other = entry.name.encode_utf8()
+    next <- charge(work, 1 + key.length() + other.length(), limit, offset)
+    work = next
+    order = compare(key, other)
+    if order == 0 { return Ok(Lookup(Some(entry.text), work)) }
+    if order < 0 { high = middle } else { low = middle + 1 }
+  }
+  Ok(Lookup(None(), work))
+}
+
+pure scalar_text(value: Nat): Str {
+  if value < 128 { bytes().push(value).decode_utf8() }
+  else if value < 2048 {
+    bytes().push(192 + value.divide(64)).push(128 + value % 64).decode_utf8()
+  } else if value < 65536 {
+    bytes().push(224 + value.divide(4096)).push(128 + value.divide(64) % 64)
+      .push(128 + value % 64).decode_utf8()
+  } else {
+    bytes().push(240 + value.divide(262144)).push(128 + value.divide(4096) % 64)
+      .push(128 + value.divide(64) % 64).push(128 + value % 64).decode_utf8()
+  }
+}
+
+pure legacy_control(value: Nat): Nat {
+  replacements = [8364, 129, 8218, 402, 8222, 8230, 8224, 8225,
+    710, 8240, 352, 8249, 338, 141, 381, 143,
+    144, 8216, 8217, 8220, 8221, 8226, 8211, 8212,
+    732, 8482, 353, 8250, 339, 157, 382, 376]
+  if value >= 128 && value <= 159 { replacements[value - 128] } else { value }
+}
+
+pure digit(value: Nat, radix: Nat): Nat {
+  if value >= 48 && value <= 57 { value - 48 }
+  else if radix == 16 && value >= 65 && value <= 70 { value - 55 }
+  else if radix == 16 && value >= 97 && value <= 102 { value - 87 }
+  else { 16 }
+}
+
+pure numeric(data: Bytes, start: Nat, used: Nat, limit: Nat): Result[Scanned, Limit] {
+  mut index = start + 2
+  mut radix: Nat = 10
+  if at(data, index) == 120 || at(data, index) == 88 {
+    radix = 16
+    index += 1
+  }
+  first = index
+  mut work = used
+  mut value: Nat = 0
+  while digit(at(data, index), radix) < radix {
+    next <- charge(work, 1, limit, index)
+    work = next
+    // Saturate above Unicode range: arbitrarily long digits never grow a bigint.
+    if value <= 1114111 { value = value * radix + digit(data.at(index), radix) }
+    index += 1
+  }
+  if index == first {
+    return Ok(Scanned(data.slice(start, index).decode_utf8(), index, work,
+      [Issue(diagnostics.Code.AbsenceOfDigitsInNumericCharacterReference(), index)]))
+  }
+  error_offset = index
+  mut issues: [Issue] = []
+  if at(data, index) == 59 { index += 1 }
+  else { issues = issues.append(Issue(diagnostics.Code.MissingSemicolonAfterCharacterReference(), index)) }
+  if value == 0 {
+    issues = issues.append(Issue(diagnostics.Code.NullCharacterReference(), error_offset))
+    value = 65533
+  } else if value > 1114111 {
+    issues = issues.append(Issue(diagnostics.Code.CharacterReferenceOutsideUnicodeRange(), error_offset))
+    value = 65533
+  } else if value >= 55296 && value <= 57343 {
+    issues = issues.append(Issue(diagnostics.Code.SurrogateCharacterReference(), error_offset))
+    value = 65533
+  } else if (value >= 64976 && value <= 65007) || value % 65536 == 65534 || value % 65536 == 65535 {
+    issues = issues.append(Issue(diagnostics.Code.NoncharacterCharacterReference(), error_offset))
+  } else if value == 13 || (value >= 1 && value <= 8) || value == 11 ||
+    (value >= 14 && value <= 31) || (value >= 127 && value <= 159) {
+    issues = issues.append(Issue(diagnostics.Code.ControlCharacterReference(), error_offset))
+    value = legacy_control(value)
+  }
+  final_work <- charge(work, 4, limit, error_offset)
+  Ok(Scanned(scalar_text(value), index, final_work, issues))
+}
+
+// Entry requires an ampersand at start. Results leave following input unconsumed.
+// The supplied table is the fixed, sorted WHATWG table, shared for one parse.
+pub pure scan(data: Bytes, start: Nat, attribute: Bool, table: [entities.Entry],
+  used: Nat, limit: Nat): Result[Scanned, Limit] {
+  initial <- charge(used, 1, limit, start)
+  if at(data, start) != 38 { return Ok(Scanned("", start, initial, [])) }
+  if at(data, start + 1) == 35 { return numeric(data, start, initial, limit) }
+  mut index = start + 1
+  mut work = initial
+  mut name = ""
+  mut matched: Option[Str] = None()
+  mut matched_end = start + 1
+  mut semicolon = false
+  // The longest current name is 32 bytes including its semicolon.
+  while index < data.length() && name.encode_utf8().length() < 32 {
+    value = data.at(index)
+    if !alphanumeric(value) && value != 59 { break }
+    step <- charge(work, 1 + name.encode_utf8().length(), limit, index)
+    work = step
+    name += bytes().push(value).decode_utf8()
+    found <- lookup(table, name, work, limit, index)
+    work = found.work
+    Some(text) <- found.text {
+      matched = Some(text)
+      matched_end = index + 1
+      semicolon = value == 59
+    }
+    index += 1
+    if value == 59 { break }
+  }
+  Some(text) <- matched {
+    following = at(data, matched_end)
+    if !semicolon && attribute && (alphanumeric(following) || following == 61) {
+      return Ok(Scanned("&", start + 1, work, []))
+    }
+    issues = if semicolon { [] } else {
+      [Issue(diagnostics.Code.MissingSemicolonAfterCharacterReference(), matched_end)]
+    }
+    return Ok(Scanned(text, matched_end, work, issues))
+  }
+  // Unknown names remain literal, but a terminating semicolon is a parse error.
+  index = start + 1
+  while alphanumeric(at(data, index)) {
+    step <- charge(work, 1, limit, index)
+    work = step
+    index += 1
+  }
+  issues = if at(data, index) == 59 {
+    [Issue(diagnostics.Code.UnknownNamedCharacterReference(), index)]
+  } else { [] }
+  Ok(Scanned("&", start + 1, work, issues))
+}

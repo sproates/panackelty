@@ -1,0 +1,83 @@
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+import stdlib/host as host
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    value = data.at(index)
+    output += alphabet[value.divide(16)] + alphabet[value % 16]
+  }
+  output
+}
+
+pure expected(name: Str): Bool {
+  if name == "y_object_duplicated_key.json" || name == "y_object_duplicated_key_and_value.json" {
+    return false
+  }
+  if name.starts_with_at("y_", 0) { return true }
+  if name.starts_with_at("n_", 0) { return false }
+  // Explicit policy for every implementation-defined fixture: exact numbers
+  // within our limits pass; invalid Unicode, BOM and excessive limits fail.
+  name == "i_number_double_huge_neg_exp.json" || name == "i_number_too_big_neg_int.json" ||
+    name == "i_number_too_big_pos_int.json" || name == "i_number_very_big_negative_int.json"
+}
+
+run(inventory: Bool, wrong: Bool): Result[Nat, Str] {
+  root <- paths.from_text("tests/fixtures/json/corpus") or problem { return Error("Invalid corpus path") }
+  names <- files.list_directory(root) or problem { return Error(problem.render()) }
+  if names.len() != 318 { return Error("Unexpected JSON corpus count") }
+  mut failures: Nat = 0
+  mut count: Nat = 0
+  mut hashes = ""
+  for name_path in names {
+    name <- name_path.to_text() or problem { return Error("Invalid fixture name") }
+    if !name.ends_with(".json") || !(name.starts_with_at("y_", 0) ||
+      name.starts_with_at("n_", 0) || name.starts_with_at("i_", 0)) {
+      return Error("Unexpected corpus entry: " + name)
+    }
+    path <- root.join(name_path) or problem { return Error("Invalid corpus child") }
+    data <- files.read(path, 2097152) or problem { return Error(problem.render()) }
+    if hashes != "" { hashes += "\n" }
+    hashes += hex(sha256.hash(data)) + "  " + name
+    if inventory { continue }
+    mut accepted = false
+    Ok(source) <- utf8.decode(data) {
+      Ok(value) <- json.parse(source) { accepted = true }
+    }
+    want = if wrong && name == "y_array_empty.json" { false } else { expected(name) }
+    if accepted != want {
+      failures += 1
+      print("FAIL ${name}: accepted=${accepted}, expected=${want}")
+    }
+    count += 1
+  }
+  if inventory { host.stdout(hashes) }
+  else {
+    manifest_path <- paths.from_text("tests/fixtures/json/SHA256SUMS")
+      or problem { return Error("Invalid manifest path") }
+    manifest <- files.read(manifest_path, 65536) or problem { return Error(problem.render()) }
+    if manifest != (hashes + "\n").encode_utf8() { return Error("JSON fixture inventory/hash mismatch") }
+    print("JSON corpus: ${count}, failures: ${failures}")
+  }
+  Ok(failures)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--inventory" && arguments[0] != "--wrong") {
+    host.stderr("Usage: json_corpus [--inventory|--wrong]")
+    host.exit(2)
+  }
+  mode = arguments.first() ?? ""
+  failures <- run(mode == "--inventory", mode == "--wrong") or problem {
+    host.stderr(problem)
+    host.exit(1)
+  }
+  if failures > 0 { host.exit(1) }
+  ()
+}

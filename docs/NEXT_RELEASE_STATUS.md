@@ -1,5 +1,22 @@
 # Next release status
 
+The [JSON standard-library batch](roadmap/records/json-stdlib-parsing.md) was reviewed
+alongside the HTML changes in PR #827. It provides exact numeric
+values, Unicode, ordered objects, diagnostics and limits, and replaces the two
+new Node generators with Panackelty tools. All 88 JSON checks, 318 corpus cases,
+source/saved-v10 examples and relocated-installation checks pass. Review findings
+are addressed; delivery takes effect when current-head hosted acceptance passes
+and PR #827 merges. No release allocation is selected.
+
+The [ordinary-page HTML batch](roadmap/records/html-references-structure.md) adds
+full named references, numeric recovery, omitted document wrappers
+and simple omitted paragraph/list-item endings. Seventy-five focused document
+checks pass; the 2,231-name corpus passes in both text and attribute contexts,
+in source and saved v10. Focused local validation and hosted checks at `b1f630df`
+passed. The broad local run was stopped; no full-suite result is claimed.
+Delivery is through [PR #827](https://github.com/sproates/panackelty/pull/827);
+this status takes effect on merge. General HTML parsing and crawling remain unfinished.
+
 The [small-document HTML batch](roadmap/records/html-document-extraction.md) adds
 a runnable saved-page title/link extractor, bounded document parsing and 55 focused
 checks. The restricted grammar is explicit; this is not an installed package or

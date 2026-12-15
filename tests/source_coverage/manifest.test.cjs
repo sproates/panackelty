@@ -52,6 +52,11 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/html/comment_test.panack',
     'src/html/document.panack',
     'src/html/document_test.panack',
+    'src/html/diagnostics.panack',
+    'src/html/entities.panack',
+    'src/html/references.panack',
+    'src/html/tools/entity_data.panack',
+    'src/stdlib/json.panack',
   ]);
 });
 

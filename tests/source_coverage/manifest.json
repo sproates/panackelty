@@ -266,6 +266,26 @@
     {
       "path": "src/html/document_test.panack",
       "reason": "Development document parser test support runs through the unit and functional suites; source coverage is not collected."
+    },
+    {
+      "path": "src/html/diagnostics.panack",
+      "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
+    },
+    {
+      "path": "src/html/entities.panack",
+      "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
+    },
+    {
+      "path": "src/html/references.panack",
+      "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
+    },
+    {
+      "path": "src/html/tools/entity_data.panack",
+      "reason": "Panackelty entity generation uses pinned data and source/bytecode oracle checks outside the measured corpus."
+    },
+    {
+      "path": "src/stdlib/json.panack",
+      "reason": "Public JSON parsing has focused source/bytecode, pinned corpus and installed-tool assertions outside the current measured corpus; no coverage percentage is claimed."
     }
   ],
   "units": [

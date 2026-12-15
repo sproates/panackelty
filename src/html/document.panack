@@ -1,6 +1,7 @@
-// Development document parser: explicit structure and a bounded HTML subset.
+// Development document parser with bounded document-structure recovery.
 // Unsupported tree-construction rules fail rather than returning a misleading tree.
 pub import "comment.panack" as comments
+pub import "references.panack" as references
 
 pub record Options {
   strict: Bool,
@@ -14,7 +15,7 @@ pub record Options {
 }
 
 pub enum Problem { InvalidOptions, InputLimit, NodeLimit, DepthLimit, AttributeLimit,
-  OutputLimit, WorkLimit, Unsupported, CommentError(comments.ScanError) }
+  OutputLimit, WorkLimit, Unsupported, Syntax(comments.Diagnostic), CommentError(comments.ScanError) }
 
 pub record ParseError { kind: Problem, offset: Nat, detail: Str }
 
@@ -29,24 +30,30 @@ pub record Node {
   attributes: [Attribute],
   parent: Option[Nat],
   depth: Nat,
-  offset: Nat
+  offset: Nat,
+  implied: Bool
 }
+
+pub enum DocumentMode { NoQuirks, Quirks }
 
 pub record Document {
   nodes: [Node],
   diagnostics: [comments.Diagnostic],
   diagnostic_count: Nat,
   diagnostics_truncated: Bool,
-  work: Nat
+  work: Nat,
+  mode: DocumentMode
 }
 
 pub record Link { href: Str, text: Str }
 
 pub record Extracted { title: Option[Str], links: [Link] }
 
-record Part { text: Str, end: Nat, work: Nat }
+record Notes { issues: [references.Issue], total: Nat }
 
-record Tag { name: Str, attributes: [Attribute], closing: Bool, slash: Bool, end: Nat, work: Nat }
+record Part { text: Str, end: Nat, work: Nat, notes: Notes }
+
+record Tag { name: Str, attributes: [Attribute], closing: Bool, slash: Bool, end: Nat, work: Nat, notes: Notes }
 
 record Piece { text: Str, size: Nat }
 
@@ -63,8 +70,7 @@ pure append_text(builder: Builder, text: Str, options: Options, offset: Nat): Re
   for previous in builder.slots {
     next_work <- charge(work, 1, options, offset)
     work = next_work
-    if carry.size == 0 { slots = slots.append(previous) }
-    else if previous.size == 0 {
+    if carry.size == 0 { slots = slots.append(previous) } else if previous.size == 0 {
       slots = slots.append(carry)
       carry = Piece("", 0)
     } else {
@@ -91,7 +97,7 @@ pure finish_text(builder: Builder, options: Options, offset: Nat): Result[Part, 
     text += piece.text
     size += piece.size
   }
-  Ok(Part(text, offset, work))
+  Ok(plain_part(text, offset, work))
 }
 
 pure fail(kind: Problem, offset: Nat, detail: Str): ParseError {
@@ -99,8 +105,7 @@ pure fail(kind: Problem, offset: Nat, detail: Str): ParseError {
 }
 
 pure charge(used: Nat, amount: Nat, options: Options, offset: Nat): Result[Nat, ParseError] {
-  if used + amount > options.work { Error(fail(WorkLimit(), offset, "parser work limit")) }
-  else { Ok(used + amount) }
+  if used + amount > options.work { Error(fail(WorkLimit(), offset, "parser work limit")) } else { Ok(used + amount) }
 }
 
 pure space(value: Nat): Bool { value == 9 || value == 10 || value == 12 || value == 13 || value == 32 }
@@ -170,84 +175,46 @@ pure comment_failure(problem: comments.ScanError, origin: comments.Position): Pa
   fail(kind, offset, "comment parsing failed")
 }
 
-pure scalar_text(value: Nat): Str {
-  if value < 128 { ascii(value) }
-  else if value < 2048 {
-    bytes().push(192 + value.divide(64)).push(128 + value % 64).decode_utf8()
-  } else if value < 65536 {
-    bytes().push(224 + value.divide(4096)).push(128 + value.divide(64) % 64)
-      .push(128 + value % 64).decode_utf8()
-  } else {
-    bytes().push(240 + value.divide(262144)).push(128 + value.divide(4096) % 64)
-      .push(128 + value.divide(64) % 64).push(128 + value % 64).decode_utf8()
+pure plain_part(text: Str, end: Nat, work: Nat): Part { Part(text, end, work, Notes([], 0)) }
+
+pure combine(left: Notes, right: Notes, limit: Nat): Notes {
+  mut issues = left.issues
+  for issue in right.issues {
+    if issues.len() < limit { issues = issues.append(issue) }
   }
+  Notes(issues, left.total + right.total)
 }
 
-// The initial subset accepts these five named references and valid numeric ones.
-// Other reference syntax is explicit unsupported work, never literalised silently.
-pure reference(data: Bytes, start: Nat, used: Nat, options: Options): Result[Part, ParseError] {
-  mut index = start + 1
-  mut work = used
-  mut name = ""
-  while index < data.length() && data.at(index) != 59 {
-    value = data.at(index)
-    next_work <- charge(work, 1 + name.encode_utf8().length(), options, index)
-    work = next_work
-    if !letter(value) && !(value >= 48 && value <= 57) && value != 35 {
-      return Error(fail(Unsupported(), start, "reference without supported semicolon form"))
-    }
-    name += ascii(value)
-    index += 1
-  }
-  if index == data.length() { return Error(fail(Unsupported(), start, "unfinished reference")) }
-  mut text = ""
-  if name == "amp" { text = "&" }
-  else if name == "lt" { text = "<" }
-  else if name == "gt" { text = ">" }
-  else if name == "quot" { text = "\"" }
-  else if name == "apos" { text = "'" }
-  else if name.starts_with("#") {
-    mut digit_index: Nat = 1
-    mut radix: Nat = 10
-    if name.starts_with("#x") || name.starts_with("#X") {
-      digit_index = 2
-      radix = 16
-    }
-    if digit_index == name.len() { return Error(fail(Unsupported(), start, "empty numeric reference")) }
-    mut value: Nat = 0
-    while digit_index < name.len() {
-      ch = name[digit_index].encode_utf8().at(0)
-      digit = if ch >= 48 && ch <= 57 { ch - 48 }
-        else if lower(ch) >= 97 && lower(ch) <= 102 { distance(lower(ch), 87) } else { 16 }
-      if digit >= radix || value > 1114111 {
-        return Error(fail(Unsupported(), start, "invalid numeric reference"))
-      }
-      value = value * radix + digit
-      digit_index += 1
-    }
-    if value == 0 || value == 13 || value > 1114111 || (value >= 55296 && value <= 57343) ||
-      (value >= 127 && value <= 159) || (value < 32 && !space(value)) ||
-      (value >= 64976 && value <= 65007) || value % 65536 == 65534 || value % 65536 == 65535 {
-      return Error(fail(Unsupported(), start, "numeric reference needs recovery"))
-    }
-    text = scalar_text(value)
-  } else { return Error(fail(Unsupported(), start, "named reference not implemented")) }
-  final_work <- charge(work, name.encode_utf8().length() + text.encode_utf8().length() + 1, options, start)
-  Ok(Part(text, index + 1, final_work))
+pure syntax(data: Bytes, issue: references.Issue): ParseError {
+  start = position(data, issue.offset)
+  value = at(data, issue.offset)
+  width = if value == 256 { 0 } else if value < 128 { 1 } else if value < 224 { 2 } else if value < 240 { 3 } else { 4 }
+  end = position(data, issue.offset + width)
+  fail(Syntax(comments.Diagnostic(issue.code, comments.Span(start, end))), issue.offset, "HTML parse error")
 }
 
 // Read normalised text up to an ASCII delimiter. Quoted values allow '<'.
-pure text_part(data: Bytes, start: Nat, stop: Nat, used: Nat, options: Options): Result[Part, ParseError] {
+pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [references.entities.Entry], used: Nat, options: Options): Result[Part, ParseError] {
   mut index = start
   mut builder = Builder([], 0, used)
   mut work = used
-  while index < data.length() {
+  mut notes = Notes([], 0)
+  while index < until {
     value = data.at(index)
     if value == stop || (stop == 256 && (space(value) || value == 62)) { break }
     mut piece = ""
     mut end = index + 1
     if value == 38 {
-      decoded <- reference(data, index, work, options)
+      decoded <- references.scan(data, index, stop != 60 && stop != 257, table, work, options.work) or problem {
+        return Error(fail(WorkLimit(), problem.offset, "reference work limit"))
+      }
+      if options.strict && decoded.issues.len() > 0 {
+        issue = decoded.issues[0]
+        charge(decoded.work, issue.offset + 1, options, issue.offset)
+          or problem { return Error(problem) }
+        return Error(syntax(data, issue))
+      }
+      notes = combine(notes, Notes(decoded.issues, decoded.issues.len()), options.diagnostics)
       piece = decoded.text
       end = decoded.end
       work = decoded.work
@@ -280,7 +247,8 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, used: Nat, options: Options):
     work = updated.work
     index = end
   }
-  finish_text({ ..builder, work }, options, index)
+  finished <- finish_text({ ..builder, work }, options, index)
+  Ok({ ..finished, notes })
 }
 
 pure name_part(data: Bytes, start: Nat, used: Nat, options: Options): Result[Part, ParseError] {
@@ -295,16 +263,16 @@ pure name_part(data: Bytes, start: Nat, used: Nat, options: Options): Result[Par
     text += ascii(lower(value))
     index += 1
   }
-  if index == start { Error(fail(Unsupported(), start, "unsupported or missing name")) }
-  else { Ok(Part(text, index, work)) }
+  if index == start { Error(fail(Unsupported(), start, "unsupported or missing name")) } else { Ok(plain_part(text, index, work)) }
 }
 
-pure tag(data: Bytes, start: Nat, used: Nat, options: Options): Result[Tag, ParseError] {
+pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat, options: Options): Result[Tag, ParseError] {
   closing = at(data, start + 1) == 47
   name <- name_part(data, start + if closing { 2 } else { 1 }, used, options)
   mut index = name.end
   mut work = name.work
   mut attributes: [Attribute] = []
+  mut notes = Notes([], 0)
   mut slash = false
   while index < data.length() {
     before_space = index
@@ -312,10 +280,10 @@ pure tag(data: Bytes, start: Nat, used: Nat, options: Options): Result[Tag, Pars
     spaced = index > before_space
     next_work <- charge(work, distance(index, before_space) + 1, options, index)
     work = next_work
-    if at(data, index) == 62 { return Ok(Tag(name.text, attributes, closing, slash, index + 1, work)) }
+    if at(data, index) == 62 { return Ok(Tag(name.text, attributes, closing, slash, index + 1, work, notes)) }
     if at(data, index) == 47 && at(data, index + 1) == 62 && !closing {
       slash = true
-      return Ok(Tag(name.text, attributes, closing, slash, index + 2, work))
+      return Ok(Tag(name.text, attributes, closing, slash, index + 2, work, notes))
     }
     if closing || !spaced { return Error(fail(Unsupported(), index, "tag needs recovery")) }
     if attributes.len() >= options.attributes { return Error(fail(AttributeLimit(), index, "attribute limit")) }
@@ -336,7 +304,8 @@ pure tag(data: Bytes, start: Nat, used: Nat, options: Options): Result[Tag, Pars
       quote = at(data, index)
       quoted = quote == 34 || quote == 39
       if quoted { index += 1 }
-      decoded <- text_part(data, index, if quoted { quote } else { 256 }, work, options)
+      decoded <- text_part(data, index, if quoted { quote } else { 256 }, data.length(), table, work, options)
+      notes = combine(notes, decoded.notes, options.diagnostics)
       value = decoded.text
       index = decoded.end
       work = decoded.work
@@ -344,8 +313,7 @@ pure tag(data: Bytes, start: Nat, used: Nat, options: Options): Result[Tag, Pars
         if at(data, index) != quote { return Error(fail(Unsupported(), index, "unfinished quoted attribute")) }
         index += 1
       } else if value == "" { return Error(fail(Unsupported(), index, "missing attribute value")) }
-    }
-    else { index = after_name }
+    } else { index = after_name }
     attributes = attributes.append(Attribute(attribute.text, value))
   }
   Error(fail(Unsupported(), start, "unfinished tag"))
@@ -393,10 +361,7 @@ pure flow(name: Str): Bool {
 }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if parent == "head" { name == "title" || name == "meta" || name == "link" }
-  else if parent == "ul" || parent == "ol" { name == "li" }
-  else if parent == "body" || parent == "div" || parent == "li" { flow(name) }
-  else { phrasing(name) }
+  if parent == "head" { name == "title" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || parent == "div" || parent == "li" { flow(name) } else { phrasing(name) }
 }
 
 pure whitespace(text: Str): Bool {
@@ -409,185 +374,292 @@ pure whitespace(text: Str): Bool {
 
 enum DocumentPhase { BeforeDoctype, BeforeHtml, BeforeHead, InHead, AfterHead, InBody, AfterBody, AfterHtml }
 
+record Token {
+  kind: Kind, name: Str, text: Str, attributes: [Attribute],
+  closing: Bool, slash: Bool, eof: Bool, end: Nat, work: Nat, notes: Notes
+}
+
+pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool,
+  table: [references.entities.Entry], used: Nat, options: Options): Result[Token, ParseError] {
+  if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0))) }
+  if !title && starts(data, start, "<!--") {
+    copy_work <- charge(used, data.length() + start, options, start)
+    origin = position(data, start)
+    available = distance(options.work, copy_work)
+    if available == 0 { return Error(fail(WorkLimit(), start, "comment work limit")) }
+    comment <- comments.scan(data.slice(start, data.length()).decode_utf8(),
+      comments.Limits(options.strict, options.input_bytes, options.output_bytes, available, options.diagnostics))
+      or problem { return Error(comment_failure(problem, origin)) }
+    mut issues: [references.Issue] = []
+    for diagnostic in comment.diagnostics {
+      issues = issues.append(references.Issue(diagnostic.code, start + diagnostic.span.start.offset))
+    }
+    return Ok(Token(CommentNode(), "", comment.text, [], false, false, false,
+      start + comment.span.end.offset, copy_work + comment.work, Notes(issues, comment.diagnostic_count)))
+  }
+  if !title && starts(data, start, "<!doctype html>") {
+    return Ok(Token(Doctype(), "html", "", [], false, false, false, start + 15, used, Notes([], 0)))
+  }
+  appropriate_end = title && starts(data, start, "</title") &&
+    (space(at(data, start + 7)) || at(data, start + 7) == 62 || at(data, start + 7) == 47)
+  if (!title && at(data, start) == 60) || appropriate_end {
+    value <- tag(data, start, table, used, options)
+    return Ok(Token(Element(), value.name, "", value.attributes, value.closing, value.slash,
+      false, value.end, value.work, value.notes))
+  }
+  if at(data, start) == 38 {
+    value <- references.scan(data, start, false, table, used, options.work)
+      or problem { return Error(fail(WorkLimit(), problem.offset, "reference work limit")) }
+    return Ok(Token(Text(), "", value.text, [], false, false, false, value.end,
+      value.work, Notes(value.issues, value.issues.len())))
+  }
+  mut end = start
+  white = space(at(data, start))
+  while end < data.length() {
+    value = data.at(end)
+    if value == 38 { break }
+    if !title && value == 60 { break }
+    if title && starts(data, end, "</title") &&
+      (space(at(data, end + 7)) || at(data, end + 7) == 62 || at(data, end + 7) == 47) { break }
+    if split_space && white != space(value) { break }
+    end += 1
+  }
+  scanned_work <- charge(used, distance(end, start), options, start)
+  value <- text_part(data, start, 257, end, table, scanned_work, options)
+  Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes))
+}
+
+record Allocated { nodes: [Node], index: Nat, work: Nat, output: Nat, attributes: Nat }
+
+pure allocate(nodes: [Node], node: Node, used: Nat, output: Nat, attributes: Nat,
+  options: Options): Result[Allocated, ParseError] {
+  if node.depth > options.depth { return Error(fail(DepthLimit(), node.offset, "tree depth limit")) }
+  total_attributes = attributes + node.attributes.len()
+  if total_attributes > options.attributes { return Error(fail(AttributeLimit(), node.offset, "document attribute limit")) }
+  mut total = output + node.name.encode_utf8().length() + node.text.encode_utf8().length()
+  for attribute in node.attributes { total += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
+  if total > options.output_bytes { return Error(fail(OutputLimit(), node.offset, "retained document byte limit")) }
+  stored <- store_node(nodes, node, used, options)
+  Ok(Allocated(stored.nodes, stored.index, stored.work, total, total_attributes))
+}
+
 pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   if options.input_bytes == 0 || options.nodes == 0 || options.depth == 0 || options.work == 0 {
     return Error(fail(InvalidOptions(), 0, "input, node, depth and work limits must be positive"))
   }
   data = source.encode_utf8()
   if data.length() > options.input_bytes { return Error(fail(InputLimit(), 0, "input byte limit")) }
-  initial_work <- charge(0, data.length(), options, 0)
+  initial_work <- charge(0, data.length() + references.entities.work_cost(), options, 0)
+  table = references.entities.entries()
   mut work = initial_work
-  mut nodes = [Node(DocumentRoot(), "", "", [], None(), 0, 0)]
+  mut nodes = [Node(DocumentRoot(), "", "", [], None(), 0, 0, false)]
   mut stack: [Nat] = [0]
   mut open: Nat = 1
   mut index: Nat = 0
   mut phase: DocumentPhase = BeforeDoctype()
+  mut mode: DocumentMode = NoQuirks()
   mut output_bytes: Nat = 0
   mut attribute_count: Nat = 0
   mut body_index: Nat = 0
+  mut html_index: Nat = 0
   mut diagnostics: [comments.Diagnostic] = []
   mut diagnostic_count: Nat = 0
 
-  while index < data.length() {
-    next_work <- charge(work, 1, options, index)
-    work = next_work
-    mut parent_index = stack[distance(open, 1)]
-    mut parent = nodes[parent_index]
+  while true {
     start = index
-    mut kind: Kind = Text()
-    mut name = ""
-    mut text = ""
-    mut attributes: [Attribute] = []
-    mut push = false
+    title = nodes[stack[distance(open, 1)]].name == "title"
+    token <- read_token(data, index, title, phase != InBody() && phase != AfterBody() && phase != AfterHtml(), table, work, options)
+    index = token.end
+    work = token.work
+    diagnostic_count += token.notes.total
+    for issue in token.notes.issues {
+      if options.strict || diagnostics.len() < options.diagnostics {
+        location_work <- charge(work, issue.offset + 1, options, issue.offset)
+        work = location_work
+        problem = syntax(data, issue)
+        if options.strict { return Error(problem) }
+        Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+      }
+    }
+    mut discard = false
+    mut ready = false
+    mut parent_index = stack[distance(open, 1)]
+    while !ready && !discard {
+      step_work <- charge(work, 1 + token.text.encode_utf8().length(), options, start)
+      work = step_work
+      parent_index = stack[distance(open, 1)]
+      white = !token.eof && token.kind == Text() && whitespace(token.text)
+      comment = !token.eof && token.kind == CommentNode()
+      opening = !token.eof && token.kind == Element() && !token.closing
+      mut implied = ""
 
-    if starts(data, index, "<!--") {
-      // Copy and coordinate scans are explicitly charged until the comment
-      // scanner shares the document cursor. This path has no hidden free work.
-      copy_work <- charge(work, data.length() + index, options, index)
-      work = copy_work
-      origin = position(data, index)
-      remaining_work = options.work
-      available_work = if remaining_work >= work { distance(remaining_work, work) } else { 0 }
-      if available_work == 0 { return Error(fail(WorkLimit(), index, "comment work limit")) }
-      remaining_diagnostics = options.diagnostics
-      available_diagnostics = if remaining_diagnostics >= diagnostics.len() {
-        distance(remaining_diagnostics, diagnostics.len())
-      } else { 0 }
-      comment <- comments.scan(data.slice(index, data.length()).decode_utf8(),
-        comments.Limits(options.strict, options.input_bytes, options.output_bytes,
-          available_work, available_diagnostics)) or problem {
-        return Error(comment_failure(problem, origin))
-      }
-      work += comment.work
-      for diagnostic in comment.diagnostics {
-        diagnostics = diagnostics.append(comments.Diagnostic(diagnostic.code,
-          comments.Span(relocated(diagnostic.span.start, origin), relocated(diagnostic.span.end, origin))))
-      }
-      diagnostic_count += comment.diagnostic_count
-      kind = CommentNode()
-      text = comment.text
-      index += comment.span.end.offset
-    } else if starts(data, index, "<!doctype html>") {
-      if phase != BeforeDoctype() || open != 1 { return Error(fail(Unsupported(), index, "doctype outside initial position")) }
-      phase = BeforeHtml()
-      kind = Doctype()
-      name = "html"
-      index += 15
-    } else if at(data, index) == 60 {
-      token <- tag(data, index, work, options)
-      work = token.work
-      index = token.end
-      if token.closing {
-        if open == 1 || parent.name != token.name {
-          return Error(fail(Unsupported(), start, "omitted or mismatched end tag needs tree recovery"))
-        }
-        if token.name == "head" { phase = AfterHead() }
-        else if token.name == "body" { phase = AfterBody() }
-        else if token.name == "html" {
-          if phase != AfterBody() { return Error(fail(Unsupported(), start, "document requires head and body")) }
-          phase = AfterHtml()
-        }
-        open = distance(open, 1)
-        continue
-      }
-      name = token.name
-      attributes = token.attributes
-      kind = Element()
-      if token.slash && !is_void(name) {
-        return Error(fail(Unsupported(), start, "self-closing non-void element needs recovery"))
-      }
-      if name == "html" {
-        if phase != BeforeHtml() || open != 1 { return Error(fail(Unsupported(), start, "explicit html structure required")) }
-        phase = BeforeHead()
-      } else if name == "head" {
-        if phase != BeforeHead() || parent.name != "html" { return Error(fail(Unsupported(), start, "explicit head structure required")) }
-        phase = InHead()
-      } else if name == "body" {
-        if phase != AfterHead() || parent.name != "html" { return Error(fail(Unsupported(), start, "explicit body after head required")) }
-        phase = InBody()
-      } else {
-        if (phase != InBody() && phase != InHead()) || !allowed(parent.name, name) {
-          return Error(fail(Unsupported(), start, "element or parent context not implemented"))
-        }
-        for ancestor_index in 0..open {
-          ancestor = nodes[stack[ancestor_index]]
-          ancestor_work <- charge(work, 1, options, start)
-          work = ancestor_work
-          if name == "a" && ancestor.name == "a" {
-            return Error(fail(Unsupported(), start, "nested anchors need formatting recovery"))
+      if phase == BeforeDoctype() {
+        if white {
+          discard = true
+        } else if comment {
+          ready = true
+        } else if token.kind == Doctype() && !token.eof {
+          phase = BeforeHtml()
+          ready = true
+        } else {
+          issue = references.Issue(comments.Code.MissingDoctype(), start)
+          diagnostic_count += 1
+          if options.strict || diagnostics.len() < options.diagnostics {
+            location_work <- charge(work, start + 1, options, start)
+            work = location_work
+            problem = syntax(data, issue)
+            if options.strict { return Error(problem) }
+            Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
           }
+          mode = Quirks()
+          phase = BeforeHtml()
+        }
+      } else if phase == BeforeHtml() {
+        if white {
+          discard = true
+        } else if comment {
+          ready = true
+        } else if opening && token.name == "html" {
+          phase = BeforeHead()
+          ready = true
+        } else {
+          implied = "html"
+          phase = BeforeHead()
+        }
+      } else if phase == BeforeHead() {
+        if white {
+          discard = true
+        } else if comment {
+          ready = true
+        } else if opening && token.name == "head" {
+          phase = InHead()
+          ready = true
+        } else {
+          implied = "head"
+          phase = InHead()
+        }
+      } else if phase == InHead() {
+        if title {
+          if token.eof { return Error(fail(Unsupported(), start, "unfinished title")) }
+          ready = true
+        } else if white || comment {
+          ready = true
+        } else if opening && (token.name == "title" || token.name == "meta" || token.name == "link") {
+          ready = true
+        } else if token.closing && token.name == "head" {
+          open = distance(open, 1)
+          phase = AfterHead()
+          discard = true
+        } else {
+          open = distance(open, 1)
+          phase = AfterHead()
+        }
+      } else if phase == AfterHead() {
+        if white || comment {
+          ready = true
+        } else if opening && token.name == "body" {
+          phase = InBody()
+          ready = true
+        } else {
+          implied = "body"
+          phase = InBody()
+        }
+      } else if phase == AfterBody() || phase == AfterHtml() {
+        if token.eof {
+          discard = true
+        } else if white {
+          parent_index = body_index
+          ready = true
+        } else if comment {
+          parent_index = if phase == AfterBody() { html_index } else { 0 }
+          ready = true
+        } else if token.closing && token.name == "html" && phase == AfterBody() {
+          phase = AfterHtml()
+          discard = true
+        } else { return Error(fail(Unsupported(), start, "content after body needs recovery")) }
+      } else {
+        // The bounded optional-end-tag subset never reconstructs active formatting.
+        parent_name = nodes[parent_index].name
+        closes_p = parent_name == "p" && ((opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")) ||
+          (token.closing && token.name != "p" && (token.name == "div" || token.name == "li" || token.name == "ul" || token.name == "ol" || token.name == "body" || token.name == "html")))
+        closes_li = parent_name == "li" && ((opening && token.name == "li") ||
+          (token.closing && (token.name == "ul" || token.name == "ol")))
+        if closes_p || closes_li { open = distance(open, 1) } else if token.eof {
+          for slot in 1..open {
+            name = nodes[stack[slot]].name
+            if name != "html" && name != "body" && name != "p" && name != "li" {
+              return Error(fail(Unsupported(), start, "open element needs EOF recovery"))
+            }
+          }
+          discard = true
+        } else if token.closing && (token.name == "body" || token.name == "html") {
+          if parent_name != "body" { return Error(fail(Unsupported(), start, "body end needs recovery")) }
+          phase = AfterBody()
+          if token.name == "body" { discard = true }
+        } else { ready = true }
+      }
+      if implied != "" {
+        parent = nodes[parent_index]
+        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), work, output_bytes, attribute_count, options)
+        nodes = created.nodes
+        work = created.work
+        output_bytes = created.output
+        if implied == "body" { body_index = created.index }
+        if implied == "html" { html_index = created.index }
+        stack_work <- charge(work, open + 1, options, start)
+        work = stack_work
+        mut active: [Nat] = []
+        for slot in 0..open { active = active.append(stack[slot]) }
+        stack = active.append(created.index)
+        open += 1
+      }
+    }
+    if token.eof { break }
+    if discard { continue }
+    parent = nodes[parent_index]
+    if token.kind == Doctype() && phase != BeforeHtml() { return Error(fail(Unsupported(), start, "doctype outside initial position")) }
+    if token.closing {
+      if parent.name != token.name { return Error(fail(Unsupported(), start, "mismatched end tag needs recovery")) }
+      open = distance(open, 1)
+      continue
+    }
+    if token.kind == Element() {
+      if token.slash && !is_void(token.name) { return Error(fail(Unsupported(), start, "self-closing non-void element needs recovery")) }
+      wrapper = (token.name == "html" && parent.kind == DocumentRoot()) ||
+        (token.name == "head" && phase == InHead() && parent.name == "html") ||
+        (token.name == "body" && phase == InBody() && parent.name == "html")
+      if !wrapper && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
+      for slot in 0..open {
+        ancestor_work <- charge(work, 1, options, start)
+        work = ancestor_work
+        if token.name == "a" && nodes[stack[slot]].name == "a" {
+          return Error(fail(Unsupported(), start, "nested anchors need formatting recovery"))
         }
       }
-      push = !is_void(name)
-    } else {
-      part <- text_part(data, index, 60, work, options)
-      index = part.end
-      text = part.text
-      work = part.work
-      if phase == AfterBody() || phase == AfterHtml() {
-        if !whitespace(text) { return Error(fail(Unsupported(), start, "text after body needs recovery")) }
-        parent_index = body_index
-        parent = nodes[parent_index]
-      }
-      if phase == BeforeHead() && whitespace(text) { continue }
-      if parent.kind == DocumentRoot() {
-        if !whitespace(text) { return Error(fail(Unsupported(), start, "text outside explicit document structure")) }
-        continue
-      }
-      if (parent.name == "html" || parent.name == "head" || parent.name == "ul" || parent.name == "ol") && !whitespace(text) {
-        return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
-      }
     }
-
-    if parent.depth + 1 > options.depth { return Error(fail(DepthLimit(), start, "tree depth limit")) }
-    attribute_count += attributes.len()
-    if attribute_count > options.attributes { return Error(fail(AttributeLimit(), start, "document attribute limit")) }
-    output_bytes += name.encode_utf8().length() + text.encode_utf8().length()
-    for attribute in attributes {
-      output_bytes += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length()
+    if token.kind == Text() && (parent.name == "ul" || parent.name == "ol") && !whitespace(token.text) {
+      return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
     }
-    if output_bytes > options.output_bytes { return Error(fail(OutputLimit(), start, "retained document byte limit")) }
-    stored <- store_node(nodes, Node(kind, name, text, attributes, Some(parent_index), parent.depth + 1, start), work, options)
-    node_index = stored.index
-    nodes = stored.nodes
-    work = stored.work
-    if name == "body" { body_index = node_index }
-    if push {
-      mut next_stack: [Nat] = []
-      for slot in 0..open { next_stack = next_stack.append(stack[slot]) }
+    created <- allocate(nodes, Node(token.kind, token.name, token.text, token.attributes,
+      Some(parent_index), parent.depth + 1, start, false), work, output_bytes, attribute_count, options)
+    nodes = created.nodes
+    work = created.work
+    output_bytes = created.output
+    attribute_count = created.attributes
+    if token.name == "body" { body_index = created.index }
+    if token.name == "html" { html_index = created.index }
+    if token.kind == Element() && !is_void(token.name) {
       stack_work <- charge(work, open + 1, options, start)
       work = stack_work
-      stack = next_stack.append(node_index)
+      mut active: [Nat] = []
+      for slot in 0..open { active = active.append(stack[slot]) }
+      stack = active.append(created.index)
       open += 1
     }
-    if name == "title" {
-      // RCDATA: tags inside a title are text except the appropriate end tag.
-      title_start = index
-      mut end = index
-      while end < data.length() {
-        if starts(data, end, "</title") && (space(at(data, end + 7)) || at(data, end + 7) == 62) { break }
-        end += 1
-      }
-      if end == data.length() { return Error(fail(Unsupported(), title_start, "unfinished title")) }
-      title_work <- charge(work, distance(end, title_start), options, title_start)
-      part <- text_part(data.slice(title_start, end), 0, 257, title_work, options) or problem {
-        return Error({ ..problem, offset: title_start + problem.offset })
-      }
-      work = part.work
-      output_bytes += part.text.encode_utf8().length()
-      if output_bytes > options.output_bytes { return Error(fail(OutputLimit(), title_start, "title output limit")) }
-      if part.text != "" {
-        if parent.depth + 2 > options.depth { return Error(fail(DepthLimit(), title_start, "title text depth")) }
-        stored_title <- store_node(nodes, Node(Text(), "", part.text, [], Some(node_index), parent.depth + 2, title_start), work, options)
-        nodes = stored_title.nodes
-        work = stored_title.work
-      }
-      index = end
-    }
   }
-  if open != 1 || phase != AfterHtml() { return Error(fail(Unsupported(), index, "explicit closed document required")) }
-  Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work))
+  Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work, mode))
 }
+
 
 pub pure attribute(node: Node, name: Str): Option[Str] {
   for item in node.attributes {

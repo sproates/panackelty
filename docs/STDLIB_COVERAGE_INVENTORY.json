@@ -1740,6 +1740,20 @@
       "focusedBatch": "outside current development batch"
     },
     {
+      "path": "src/stdlib/json.panack",
+      "module": "stdlib/json",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        { "name": "render", "line": 21 },
+        { "name": "defaults", "line": 33 },
+        { "name": "parse", "line": 409 }
+      ],
+      "imports": [],
+      "directTestConsumers": ["tests/runner/json_unit.panack", "tests/json_corpus.panack", "tests/fixtures/json/inspect.panack"],
+      "assertionReview": "Exact numeric values, Unicode, duplicate keys, diagnostics and resource limits are exercised through source and verified bytecode, with 318 pinned corpus cases and installation checks.",
+      "focusedBatch": "outside current measured development batch"
+    },
+    {
       "path": "src/stdlib/network/http_stream.panack",
       "module": "stdlib/network/http_stream",
       "measurement": "unmeasured",

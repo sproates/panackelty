@@ -1,12 +1,29 @@
 # Specification coverage
 
-The [HTML document tests](html_document.sh) exercise 55 focused contracts plus
-the saved-page extractor in source and verified v10. They cover explicit structure,
+The [JSON checks](json.sh) run 88 focused assertions, all 318 pinned JSONTestSuite
+cases and a file-inspection program in source and verified v10. They assert exact
+values, Unicode, duplicates, source offsets, limits and independent calls. The
+[corpus policy](fixtures/json/README.md) records every implementation-defined
+outcome and the stricter duplicate-key policy. An intentionally wrong expectation
+must fail exactly once. [Relocated installation checks](json_installed.sh) pass
+the same focused tests and example outside the source checkout. This is parsing
+coverage, not acceptance of JSON encoding or typed decoding. The new module and
+HTML generator support remain unmeasured in the source-coverage collection;
+all 86 report-integrity checks pass after inventory updates.
+
+The [HTML document tests](html_document.sh) exercise 75 focused contracts plus
+the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection
-of unfinished HTML constructions. The project fixture is not upstream tree-corpus
+of unfinished HTML constructions. The [reference corpus](html_references.sh) additionally checks all 2,231 pinned
+names in text and attribute contexts (4,462 assertions per execution mode) and
+requires a deliberately wrong expected value to fail. Numeric recovery, legacy
+attribute exceptions, quirks mode and strict diagnostic order have focused tests.
+The project fixtures are not upstream tree-corpus
 conformance. The new sources remain explicitly unmeasured in coverage collection.
-Full local `make check` passed in 1,137 seconds at the unchanged implementation
-tree `5b4fc884`; all 81 coverage-integrity checks and hosted integration passed.
+The preceding 55-test batch passed full local validation in 1,137 seconds at
+`5b4fc884`. The expanded batch passes focused local validation and all applicable hosted
+checks at `b1f630df`, with 86 coverage-integrity tests passing. Its broad local
+run was stopped; no full-suite result is claimed.
 
 The internal [HTML tokenizer checks](html_tokenizer.sh) run 40 focused contracts
 and 198 pinned upstream comment cases through source and saved-v10 CLI execution.

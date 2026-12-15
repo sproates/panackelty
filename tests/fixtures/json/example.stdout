@@ -1,0 +1,6 @@
+city: Jerez
+port: 8082/1
+rate: 1/80
+enabled: true
+optional: null
+pages: array with 2 values

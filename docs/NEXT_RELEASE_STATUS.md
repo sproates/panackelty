@@ -2,7 +2,7 @@
 
 The [HTML text-assembly follow-up](roadmap/records/html-text-assembly.md) improves
 reference-heavy body/title parsing while preserving tree boundaries, diagnostics
-and limits. It includes 82 document checks and before/after profiles; delivery
+and limits. It includes 85 document checks and before/after profiles; delivery
 takes effect on integration into `next`. This is internal development work, with
 no release allocation or website publication selected.
 

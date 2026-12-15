@@ -174,6 +174,26 @@ pure list_error_precedence(): Bool {
   }
 }
 
+pure grouped_resource_precedence(limits: html.Options, expected: html.Problem): Bool {
+  source = "<!doctype html><p>x&#0;"
+  // Strict decoding fails before the grouped text reaches node allocation.
+  match html.parse(source, { ..limits, strict: true }) {
+    Ok(value) => { return false },
+    Error(problem) => {
+      html.Problem.Syntax(diagnostic) <- problem.kind {
+        if diagnostic.code != html.comments.Code.NullCharacterReference() || problem.offset != 22 {
+          return false
+        }
+      } or { return false }
+    }
+  }
+  // Recovery reaches allocation, where the same resource limit must still hold.
+  match html.parse(source, { ..limits, strict: false }) {
+    Ok(value) => false,
+    Error(problem) => problem.kind == expected && problem.offset == 18
+  }
+}
+
 pure independent(): Bool {
   source = page("<a href='x'>x</a>")
   first = html.parse(source, options())
@@ -323,6 +343,9 @@ pub pure cases(): [testing.TestResult] {
     check("dense title references and exact budgets", dense_references(true)),
     check("reference text work scales below quadratic", reference_scaling()),
     check("grouped diagnostics preserve counts and UTF-8 offsets", grouped_notes()),
+    check("grouped syntax before node limit", grouped_resource_precedence({ ..options(), nodes: 6 }, html.Problem.NodeLimit())),
+    check("grouped syntax before depth limit", grouped_resource_precedence({ ..options(), depth: 3 }, html.Problem.DepthLimit())),
+    check("grouped syntax before output limit", grouped_resource_precedence({ ..options(), output_bytes: 17 }, html.Problem.OutputLimit())),
     check("list context error precedes later reference error", list_error_precedence()),
     check("grouped title false end and reference", matches("<!doctype html><title>a&amp;</titlex> b</title>", Some("a&</titlex> b"), [])),
     check("grouped text preserves child boundaries", matches("<!doctype html><a href=x>a&amp;<b>b&amp;</b>c&amp;</a>", None(), [html.Link("x", "a&b&c&")])),

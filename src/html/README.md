@@ -96,8 +96,11 @@ and scans the prefix for positions; that cost is charged. Numeric reference
 arithmetic and VM allocation are not promises of constant-time operations.
 Input encoding and some temporary tokens precede final retention checks; these
 bounds do not promise validation before every allocation or bound process RSS.
+Grouped text is decoded before node allocation. With insufficient resources, a
+strict syntax error can therefore precede a node/depth/retained-output limit error;
+permissive recovery still fails at allocation when that limit is exceeded.
 
-The 82 focused checks and functional example cover source and saved-v10 execution,
+The 85 focused checks and functional example cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not

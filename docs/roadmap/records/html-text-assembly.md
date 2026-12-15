@@ -13,8 +13,15 @@ Normal body and title text now pass complete runs through that builder, decoding
 references before storing one text node. Grouping is restricted to contexts where
 text cannot change insertion phase or fail the existing parent-context check.
 Before/after document phases and list parents keep their original token ordering.
-This preserves first-error precedence, whitespace insertion rules, original source
-offsets and text-node boundaries. Title runs still stop only at an appropriate
+With sufficient resource budgets, this preserves semantic diagnostic ordering,
+whitespace insertion rules, original source offsets and text-node boundaries.
+Resource-error precedence and offsets can differ: decoding a grouped run precedes
+its allocation checks. For example, strict parsing of `<!doctype html><p>x&#0;`
+reports the null-reference error at byte 22 before a node limit of 6, depth limit
+of 3 or retained-output limit of 17 is checked. Permissive decoding recovers the
+reference, then reports the respective resource failure at byte 18. Both modes
+reject the input; grouping does not relax the limits. Work accounting also changes.
+Title runs still stop only at an appropriate
 title end tag; markup-like text remains RCDATA.
 
 ## Evidence
@@ -29,8 +36,16 @@ example outputs remain part of focused acceptance in source and saved v10.
 All 82 document checks, 40 comment checks, 198 pinned comment cases and 4,462
 reference-context assertions passed in both modes, including deliberately wrong
 oracle checks and complete example/error paths. All 86 coverage-integrity tests
-and documentation checks passed. The change is self-reviewed; it needs exact-head
-hosted acceptance before integration, not a whole-project local validation run.
+and documentation checks passed. The initial delivery was self-reviewed and
+merged through PR #828 after exact-head hosted acceptance, using focused local
+validation rather than a whole-project run.
+
+The subsequent independent review of merged PR #828 found no blocking correctness
+issue. Its 1,152 differential cases matched the previous implementation with
+generous budgets. The review identified the unqualified error-ordering claim above;
+the corrected wording and three strict/permissive resource-precedence regressions
+address that finding. The document suite now has 85 checks. Parser behaviour is
+unchanged by this follow-up; prior corpus and performance evidence remains valid.
 
 `tests/html_document_profile.panack` constructs input before timing, measures only
 parsing, then verifies complete extracted output outside the timed interval.

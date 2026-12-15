@@ -1,10 +1,11 @@
 import project/src/html/comment_test as comments
 import project/src/html/document_test as documents
 import project/tests/html_structure as structure
+import project/tests/html_attributes as attributes
 import stdlib/testing as testing
 import stdlib/host as host
 
 main(): Unit {
-  if testing.report(comments.cases().concat(documents.cases()).concat(structure.cases())) > 0 { host.exit(1) }
+  if testing.report(comments.cases().concat(documents.cases()).concat(structure.cases()).concat(attributes.cases())) > 0 { host.exit(1) }
   ()
 }

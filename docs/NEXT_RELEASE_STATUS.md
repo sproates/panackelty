@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [tag and attribute recovery](roadmap/records/html-attribute-recovery.md) adds first-value duplicate retention, malformed-value recovery and end-tag diagnostics while keeping unsupported tree rules explicit. All eight focused HTML suites pass, including 266 accepted upstream attribute cases and 24 explicit unsupported cases. Independent review approved the code, plan and recorded performance disposition. Delivery takes effect on validated integration into `next`; no release allocation changes.
+
 The [HTML coverage batch](roadmap/records/html-coverage-depth.md), 15 December 2026,
 adds complete-tree oracles, generated boundary matrices and measured source
 coverage for the five production HTML modules. It strengthens evidence for the

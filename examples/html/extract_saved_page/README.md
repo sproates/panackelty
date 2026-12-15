@@ -37,8 +37,10 @@ error; they remain requirements for the planned general HTML toolkit.
 
 The `malformed-openings.html` fixture demonstrates recoverable invalid openings
 and declaration comments, preserving real link extraction and diagnostic counts.
-Processing instructions, malformed attribute states and general tree repair
-remain explicitly unsupported.
+The `attributes.html` fixture recovers malformed attributes and preserves the first
+`href` when a duplicate follows. Its four diagnostics cover duplication, missing
+whitespace, a misplaced solidus and a missing value. Processing instructions and
+general tree repair remain explicitly unsupported.
 
 The example limits input to 64 KiB, 4,096 nodes, depth 64, 1,024 attributes,
 64 KiB of retained names/values/text, 16,777,216 parser work units and 16 retained

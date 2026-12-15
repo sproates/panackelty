@@ -58,7 +58,21 @@ phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `t
 Scripts are also accepted directly under list parents.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
-ASCII-lowercase names. Duplicate attributes remain unsupported recovery.
+ASCII-lowercase names. Non-ASCII name scalars and state-appropriate punctuation
+are retained. Duplicate attributes diagnose and preserve the first value;
+discarded values still decode references and consume work/temporary limits.
+Missing whitespace, missing values, unexpected attribute characters and misplaced
+solidus characters follow their tokenizer recovery states with diagnostics.
+NUL in names and values becomes U+FFFD. End-tag attributes and trailing solidus
+flags diagnose at emission and are ignored by supported tree-closing rules.
+Self-closing non-void start tags still need unsupported tree recovery.
+
+The per-tag attribute limit counts encountered attributes, including duplicates;
+the document-wide count covers retained attributes. The temporary tag byte budget
+includes retained names/values and the current attribute, even when that attribute
+will be discarded. The [attribute matrix](../../tests/fixtures/html_attributes/README.md)
+and `sh tests/html_attributes.sh` cover these states, strict/capped ordering and
+original positions in source and verified saved bytecode.
 
 Text and attributes decode all 2,231 entries in the pinned WHATWG named-reference
 table, with longest matching, legacy semicolonless names and the attribute
@@ -104,8 +118,8 @@ the consumed tag-name character precede opening syntax errors in both modes.
 
 EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
 and discards the unfinished tag. If a text element remains open, its EOF diagnostic
-follows. Strict mode stops at the first diagnostic; other malformed tag states
-remain explicitly unsupported. No unfinished tag creates an element or attribute.
+follows. Strict mode stops at the first diagnostic. No unfinished tag creates an
+element or attribute.
 
 Nodes record kind, ordered attributes, text, byte start, depth and parent index.
 Indices are document-local and parent links define the tree. Arena order records
@@ -135,7 +149,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 148 focused checks and functional examples cover source and saved-v10 execution,
+The 148 document checks, twenty attribute groups and functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not

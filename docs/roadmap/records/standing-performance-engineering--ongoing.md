@@ -19,6 +19,18 @@ establishment tranche below has its own stable denominator.
 
 ## Development default after PR #810
 
+### HTML attribute recovery — 15 December 2026
+
+The [attribute comparison](html-attribute-recovery.md#performance-and-review)
+records six samples per size against `56b76784`. Long names and the largest
+unique-attribute case improve, while 32/128 unique attributes add 0.393/0.839 ms
+(22.6/8.3%). Independent review approved accepting these measured costs for the
+bounded recovery slice. The parser implementation owner retains quadratic name
+lookup as an open item: profile realistic attribute distributions and evaluate
+indexed lookup before offline-toolkit comparative acceptance. No cause is claimed
+for the small-list overhead without profiling, and programme performance remains
+open. The raw samples and repeatable Panackelty profile are retained.
+
 The [v10 assessment](v10-default-performance.md) supports retaining module
 reuse. The compiler maintainer should check shared invalidation on a real
 project before spending more time on cache policy. A shared edit took

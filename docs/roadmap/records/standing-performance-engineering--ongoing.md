@@ -1202,3 +1202,13 @@ Full EQ4 validation passed in 842 seconds while source-coverage collection ran
 concurrently. That observation is not an isolated before/after timing claim.
 The delivery owner retains GI#106's existing validation-cost review and its
 next paired measurement; no timing target or required coverage was changed.
+
+## Indexed HTML attribute detection, 15 December 2026
+
+The [early attribute optimisation](html-attribute-index.md) reduces measured
+512-attribute parse medians by 45.7–73.2% with unchanged conservative work totals.
+Small controls are mixed; the first ordinary-page article512 regression did not
+repeat. Independent review approved integration with those limits disclosed.
+The primary implementer retains ordinary-page controls in upcoming slices.
+Native map insertion still scans/copies and text-copy rebuilding remains open;
+this is not final parser/crawler performance acceptance.

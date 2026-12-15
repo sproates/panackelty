@@ -14,7 +14,7 @@ for entry in html_attributes html_attribute_corpus; do
   "$panack" run "$work/$entry.bc" > "$work/bytecode.out"
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
-    html_attributes) grep -qx 'tests: 20, failures: 0' "$work/source.out" ;;
+    html_attributes) grep -qx 'tests: 22, failures: 0' "$work/source.out" ;;
     html_attribute_corpus) grep -qx 'HTML attributes: 266 accepted, 24 explicit unsupported, 1316 outside scope, failures: 0' "$work/source.out" ;;
   esac
 done

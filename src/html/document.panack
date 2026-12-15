@@ -54,6 +54,8 @@ record Noted { notes: Notes, work: Nat }
 
 record Part { text: Str, end: Nat, work: Nat, notes: Notes }
 
+record AttributePrefix { count: Nat, size: Nat }
+
 record Tag { name: Str, attributes: [Attribute], closing: Bool, slash: Bool, incomplete: Bool, end: Nat, work: Nat, notes: Notes }
 
 record Piece { text: Str, size: Nat }
@@ -377,6 +379,8 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
   mut index = name.end
   mut work = name.work
   mut attributes: [Attribute] = []
+  mut attribute_index: Map[Str, AttributePrefix] = map()
+  mut names_size: Nat = 0
   mut notes = name.notes
   mut encountered: Nat = 0
   mut retained = name.text.encode_utf8().length()
@@ -419,12 +423,12 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
     work = attribute.work
     notes = combine(notes, attribute.notes, options.diagnostics)
     attribute_size = attribute.text.encode_utf8().length()
-    mut duplicate = false
-    for existing in attributes {
-      compare_work <- charge(work, existing.name.encode_utf8().length() + attribute_size, options, index)
-      work = compare_work
-      if existing.name == attribute.text { duplicate = true; break }
-    }
+    duplicate = attribute_index.has(attribute.text)
+    prefix = if duplicate { attribute_index.get(attribute.text) } else { AttributePrefix(attributes.len(), names_size) }
+    // Retain the conservative scan budget, including every name up to the first
+    // duplicate. Native index lookup avoids repeated interpreter comparisons.
+    compare_work <- charge(work, prefix.size + prefix.count * attribute_size, options, index)
+    work = compare_work
     if duplicate {
       added <- notice(data, comments.Code.DuplicateAttribute(), index, work, notes, options)
       notes = added.notes
@@ -463,6 +467,8 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
     }
     if !duplicate {
       retained += attribute_size + value.encode_utf8().length()
+      names_size += attribute_size
+      attribute_index = attribute_index.put(attribute.text, AttributePrefix(attributes.len() + 1, names_size))
       attributes = attributes.append(Attribute(attribute.text, value))
     }
   }

@@ -64,3 +64,7 @@ reports the single heading-start diagnostic.
 `inline-elements.html` extracts a highlighted guide link and a keyboard-shortcut
 link from trip notes containing time, abbreviation and inserted/deleted text.
 Nested inline text is retained in link order, with no diagnostics.
+
+`tree-order.html` retains text added to an earlier anchor after an early body end
+and an outer comment. Complete-output checks require `ABCD`, then the independent
+`E` link, and both recovery diagnostics.

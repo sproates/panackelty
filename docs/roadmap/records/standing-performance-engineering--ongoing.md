@@ -1284,3 +1284,15 @@ Independent review supports the bounded feature trade-off; general performance
 acceptance remains open. The parser implementation owner will retain ordinary,
 inline, merge and depth controls through the next recovery slice and investigate
 repeatable worsening before comparative acceptance.
+
+### HTML extraction order, 16 December 2026
+
+The [extraction checkpoint](html-extraction-tree-order.md) records early comparison
+of a repeated-scan fallback and indexed traversal. The candidate reduces the
+1,034-node late-content case from about 242 ms to 9 ms, while conservatively
+accounting for persistent-map costs. A guarded Nat decrement then reduces ordinary
+extraction by 64–74% against the earlier correct candidate. End-to-end cohorts
+remain mixed and index construction remains potentially quadratic. Independent
+review supports the bounded correction; general comparative acceptance remains
+open. The parser implementation owner will revisit these controls during F0
+topology selection and if representative inputs exhaust work limits.

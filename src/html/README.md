@@ -232,3 +232,12 @@ and item recovery can close through them, but active-formatting repair remains
 unsupported. Dialog retains its container start/end rules while no longer acting
 as a special search barrier for new li/dd/dt. A separate block-start predicate
 avoids repeated inline-family classification on block starts.
+
+Extraction validates parent/depth metadata and follows tree order even when late
+content follows an outer comment in creation order. Its reordered node view is
+private to extraction. Fallback indexes have conservative work charges for
+persistent-map copies and lookups; sufficiently large non-contiguous documents
+can exhaust extraction work even when parsing succeeds. See the
+[extraction checkpoint](../../docs/roadmap/records/html-extraction-tree-order.md)
+for retained performance evidence and limits. A guarded Nat decrement avoids
+general numeric conversion in the validation loop; topology and work checks remain.

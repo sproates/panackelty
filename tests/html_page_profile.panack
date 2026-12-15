@@ -128,7 +128,78 @@ family_profile(): Result[Unit, Str] {
   Ok(())
 }
 
+extraction_profile(late: Bool, selected_context: Str, selected_count: Str, pipeline: Bool): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 1024, 4096, 1048576, 1000000000, 0)
+  print(if pipeline { "context,count,sample,pipeline_ns,nodes,million_work,parse_ns" }
+    else { "context,count,sample,extract_ns,nodes,million_work" })
+  for count in [32, 128, 512] {
+    if selected_count != "" && selected_count != "${count}" { continue }
+    for context in ["flat", "many", "deep", "late", "late-many"] {
+      if (context == "late" || context == "late-many") != late { continue }
+      if selected_context != "" && selected_context != context { continue }
+      mut source = "<!doctype html><body>"
+      mut expected = ""
+      many = context == "many" || context == "late-many"
+      if !many { source += "<a href=/x>" }
+      if context == "late" { source += "x</body><!--outside-->"; expected = "x" }
+      if context == "late-many" { source += "<a href=/x>x</body><!--outside--><span>y</span></a>" }
+      for index in 0..count {
+        source += if many { "<a href=/x>x</a>" }
+          else if context == "deep" { "<span>" } else { "<span>x</span>" }
+        if context != "deep" { expected += "x" }
+      }
+      if context == "deep" {
+        source += "x"
+        expected = "x"
+        for index in 0..count { source += "</span>" }
+      }
+      if !many { source += "</a>" }
+      parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+      million_work = match html.extract(parsed, 1000000) {
+        Ok(value) => true,
+        Error(problem) => {
+          if problem.kind != html.Problem.WorkLimit() { return Error(problem.detail) }
+          false
+        }
+      }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        measured = if pipeline {
+          fresh <- html.parse(source, options) or problem { return Error(problem.detail) }
+          fresh
+        } else { parsed }
+        parsed_at = if pipeline {
+          at <- time.now() or problem { return Error("Clock unavailable") }
+          at
+        } else { start }
+        result <- html.extract(measured, 1000000000) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        size = if context == "late-many" { count + 1 } else if many { count } else { 1 }
+        if result.links.len() != size || result.title != None() { return Error("Extraction size mismatch") }
+        for index in 0..result.links.len() {
+          link = result.links[index]
+          text = if context == "late-many" && index == 0 { "xy" } else if many { "x" } else { expected }
+          if link.href != "/x" || link.text != text {
+            return Error("Extraction content mismatch")
+          }
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        parse_elapsed = parsed_at.difference(start).as_nanoseconds()
+        if pipeline { print("${context},${count},${sample},${elapsed},${parsed.nodes.len()},${million_work},${parse_elapsed}") }
+        else { print("${context},${count},${sample},${elapsed},${parsed.nodes.len()},${million_work}") }
+      }
+    }
+  }
+  Ok(())
+}
+
 run(): Result[Unit, Str] {
+  if host.arguments().first() == Some("--extract") { return extraction_profile(false, "", "", false) }
+  if host.arguments().first() == Some("--extract-late") { return extraction_profile(true, "", "", false) }
+  if host.arguments().first() == Some("--extract-pipeline") { return extraction_profile(false, "", "", true) }
+  if host.arguments().first() == Some("--extract-case") && host.arguments().len() == 3 {
+    return extraction_profile(false, host.arguments()[1], host.arguments()[2], false)
+  }
   if host.arguments().first() == Some("--family-scope") { return family_profile() }
   if host.arguments().first() == Some("--body-scope") { return body_profile() }
   if host.arguments().first() == Some("--scope") { return scope_profile() }

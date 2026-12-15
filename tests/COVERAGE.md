@@ -4151,3 +4151,13 @@ definitions, for 54 samples through depth 128.
 298 native assertions, 75/76 functions (one unavailable generated wrapper),
 1,448/1,520 branch outcomes and 3,364/3,385 lines (19 zero, two unavailable).
 This collection does not update published coverage or close GI#833.
+
+### Extraction tree-order correction checkpoint
+
+The structural suite adds non-contiguous late-content trees with complete-tree
+and complete-extraction expectations, exact/lower extraction budgets, a wide
+fallback case that must reject a small linear work allowance, invalid parent and
+depth metadata, and empty extraction. The example corpus adds `tree-order.html`
+with a complete transcript. There are 25 structural groups and 301 native HTML
+assertions; final acceptance evidence is recorded in the
+[checkpoint](../docs/roadmap/records/html-extraction-tree-order.md).

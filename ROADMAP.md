@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [structural end tags and EOF recovery](docs/roadmap/records/html-scoped-end-tags.md) adds scoped structural endings and retained EOF trees. Independent review approved the pre-body boundary correction; all ten HTML suites and 236 coverage assertions pass. Delivery takes effect on validated integration into `next`. The provisional overall estimate becomes 21%, with parser completion 40% and unchanged scope weights. No release allocation changes.
+
 RM#191 / GI#789: [ordinary page structure](docs/roadmap/records/html-page-structure.md) adds semantic containers, void elements and preformatted content. Independent review approved the correction for ignored syntax before the initial newline. All nine HTML suites and 226 focused coverage assertions pass; delivery takes effect on validated integration into `next`. No release allocation changes.
 
 RM#191 / GI#789: [tag and attribute recovery](docs/roadmap/records/html-attribute-recovery.md) adds first-value duplicate retention, malformed-value recovery and end-tag diagnostics while keeping unsupported tree rules explicit. All eight focused HTML suites pass, including 266 accepted upstream attribute cases and 24 explicit unsupported cases. Independent review approved the code, plan and recorded performance disposition. Delivery takes effect on validated integration into `next`; no release allocation changes.

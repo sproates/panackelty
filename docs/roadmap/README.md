@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [HTML structural end tags and EOF](records/html-scoped-end-tags.md)
 - [HTML ordinary page structure](records/html-page-structure.md)
 - [HTML tag and attribute recovery](records/html-attribute-recovery.md)
 - [HTML structural acceptance and measured coverage](records/html-coverage-depth.md)

@@ -89,6 +89,19 @@ The [script corpus](../../tests/fixtures/html_script/README.md) records its subs
 and oracle checks. Script boundary scanning has a bounded charge per step and
 precedes decoding; an exhausted scan budget can precede a text syntax diagnostic.
 
+Malformed tag openings now recover with diagnostics: invalid start characters
+retain literal text, stray `<`/`</` at EOF remain text, and `</>` is ignored.
+Invalid end-tag openings and unknown declarations become
+comment nodes ending at the first `>` or EOF. References stay literal; newlines
+normalise and NUL is replaced. EOF adds no ordinary-comment EOF diagnostic. HTML
+CDATA is case-sensitive and becomes a comment with a distinct diagnostic. Strict
+mode reports the opening error before scanning comment data, even with no retained
+diagnostics. The [opening corpus](../../tests/fixtures/html_open/README.md) records
+the selected upstream cases. Text-element modes bypass this recovery path.
+Processing instructions (`<?...>`) require the pinned specification's separate
+states and remain explicitly unsupported. Unimplemented input-stream errors at
+the consumed tag-name character precede opening syntax errors in both modes.
+
 EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
 and discards the unfinished tag. If a text element remains open, its EOF diagnostic
 follows. Strict mode stops at the first diagnostic; other malformed tag states
@@ -122,7 +135,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 131 focused checks and functional examples cover source and saved-v10 execution,
+The 148 focused checks and functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not

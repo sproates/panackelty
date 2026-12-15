@@ -1,5 +1,10 @@
 # Next release status
 
+The [HTML tag-opening recovery slice](roadmap/records/html-tag-open-recovery.md)
+adds malformed opening and bogus-comment recovery, strict diagnostic precedence
+and an upstream selection. The suite has 148 document checks; delivery takes
+effect on validated integration into `next`, without release allocation.
+
 The [HTML script-text slice](roadmap/records/html-script-text.md) retains scripts
 as inert text, including HTML's escaped and double-escaped states. It adds a
 pinned script corpus and complete extraction fixture. Delivery takes effect on

@@ -1,5 +1,10 @@
 # Roadmap
 
+RM#191 / GI#789's [tag-opening recovery](docs/roadmap/records/html-tag-open-recovery.md)
+adds literal recovery, ignored empty end tags and malformed-declaration/end-opening
+comments, with 148 document checks. Processing instructions, malformed attributes
+and general tree repair remain explicit development gaps.
+
 RM#191 / GI#789's [script-text slice](docs/roadmap/records/html-script-text.md)
 adds inert script data, escaped/double-escaped boundaries and strict/capped EOF
 diagnostics. Its 131 document checks, upstream script corpus and complete saved-page

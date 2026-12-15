@@ -6,6 +6,8 @@ pub enum Code {
   ControlCharacterInInputStream, NoncharacterInInputStream, MissingSemicolonAfterCharacterReference, UnknownNamedCharacterReference,
   AbsenceOfDigitsInNumericCharacterReference, NullCharacterReference, CharacterReferenceOutsideUnicodeRange,
   SurrogateCharacterReference, NoncharacterCharacterReference, ControlCharacterReference, MissingDoctype,
-  EofInTextElement, UnexpectedHeadElementAfterHead, EofInTag, EofInScriptHtmlCommentLikeText
+  EofInTextElement, UnexpectedHeadElementAfterHead, EofInTag, EofInScriptHtmlCommentLikeText,
+  EofBeforeTagName, InvalidFirstCharacterOfTagName, MissingEndTagName,
+  IncorrectlyOpenedComment, CdataInHtmlContent
 }
 pub record Diagnostic { code: Code, span: Span }

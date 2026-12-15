@@ -35,6 +35,11 @@ are retained without execution or external fetching. Tables, templates,
 foreign content and more complex tree repairs still produce an unsupported
 error; they remain requirements for the planned general HTML toolkit.
 
+The `malformed-openings.html` fixture demonstrates recoverable invalid openings
+and declaration comments, preserving real link extraction and diagnostic counts.
+Processing instructions, malformed attribute states and general tree repair
+remain explicitly unsupported.
+
 The example limits input to 64 KiB, 4,096 nodes, depth 64, 1,024 attributes,
 64 KiB of retained names/values/text, 16,777,216 parser work units and 16 retained
 diagnostics. Extraction gets 1,048,576 work units. These are explicit example

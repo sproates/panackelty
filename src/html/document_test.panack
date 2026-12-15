@@ -412,11 +412,96 @@ pure unfinished_tag_prior_error(): Bool {
 }
 
 pure invalid_tag_starts(): Bool {
-  for suffix in ["<1", "<-", "<_", "<é", "</1", "</-", "</_", "</é"] {
+  for name in ["1", "-", "_", "é"] {
+    if !recovered_open("<" + name, "<" + name, [], html.comments.Code.InvalidFirstCharacterOfTagName(), 1) ||
+      !recovered_open("</" + name, "", [name], html.comments.Code.InvalidFirstCharacterOfTagName(), 2) { return false }
+  }
+  true
+}
+
+pure recovered_open(input: Str, text: Str, comments: [Str], code: html.comments.Code, offset: Nat): Bool {
+  prefix = "<!doctype html><body>"
+  source = prefix + input
+  document <- html.parse(source, options()) or problem { return false }
+  mut actual = ""
+  mut notes: [Str] = []
+  for node in document.nodes {
+    if node.kind == html.Kind.Text() {
+      if node.text == "" { return false }
+      actual += node.text
+    }
+    if node.kind == html.Kind.CommentNode() { notes = notes.append(node.text) }
+  }
+  if document.diagnostic_count != 1 || document.diagnostics.len() != 1 { return false }
+  diagnostic = document.diagnostics[0]
+  actual == text && notes == comments && diagnostic.code == code &&
+    diagnostic.span.start.offset == prefix.encode_utf8().length() + offset &&
+    strict_syntax(source, code, prefix.encode_utf8().length() + offset)
+}
+
+pure bogus_positions_and_caps(): Bool {
+  null = bytes().push(0).decode_utf8()
+  source = "<!doctype html><body>é\r\n<!a" + null + ">"
+  for cap in [0, 1, 2] {
+    document <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+    if document.diagnostic_count != 2 || document.diagnostics.len() != cap || document.diagnostics_truncated != (cap < 2) { return false }
+    if cap > 0 && document.diagnostics[0].span.start != html.comments.Position(27, 2, 3) { return false }
+    if cap > 1 && (document.diagnostics[1].code != html.comments.Code.UnexpectedNullCharacter() ||
+      document.diagnostics[1].span.start != html.comments.Position(28, 2, 4)) { return false }
+    mut found = false
+    for node in document.nodes { if node.kind == html.Kind.CommentNode() { found = node.text == "a�" } }
+    if !found { return false }
+  }
+  strict_syntax(source, html.comments.Code.IncorrectlyOpenedComment(), 27)
+}
+
+pure bogus_parents(): Bool {
+  source = "<!before><!doctype html><head><!head></head><!after><body><!body></body><!outer></html><!last>"
+  document <- html.parse(source, options()) or problem { return false }
+  mut parents: [Str] = []
+  for node in document.nodes {
+    if node.kind == html.Kind.CommentNode() {
+      Some(parent) <- node.parent { parents = parents.append(document.nodes[parent].name) } or { return false }
+    }
+  }
+  parents == ["", "head", "html", "body", "html", ""] && document.diagnostic_count == 6
+}
+
+pure malformed_limits(): Bool {
+  for input in ["<!é&amp;>", "<![CDATA[x]]>", "<1<2<3", "</>", "</"] {
+    source = "<!doctype html><body>" + input
+    document <- html.parse(source, options()) or problem { return false }
+    used = document.work
+    if html.parse(source, { ..options(), work: used, nodes: document.nodes.len() }) != Ok(document) { return false }
+    match html.parse(source, { ..options(), work: if used > 0 { used - 1 } else { 0 } }) {
+      Ok(value) => { return false },
+      Error(problem) => { if problem.kind != html.Problem.WorkLimit() { return false } }
+    }
+  }
+  true
+}
+
+pure processing_instructions(): Bool {
+  for input in ["<?", "<?foo>", "<?xml?>", "<?foo a='b'?>"] {
     for strict in [false, true] {
-      match html.parse("<!doctype html><body>" + suffix, { ..options(), strict }) {
-        Ok(value) => { return false },
-        Error(problem) => { if problem.kind != html.Problem.Unsupported() || problem.offset != 21 { return false } }
+      match html.parse("<!doctype html>" + input, { ..options(), strict }) {
+        Ok(document) => { return false },
+        Error(problem) => { if problem.kind != html.Problem.Unsupported() || problem.offset != 15 { return false } }
+      }
+    }
+  }
+  true
+}
+
+pure opening_input_errors(): Bool {
+  for scalar in [bytes().push(1).decode_utf8(), bytes().push(127).decode_utf8(), "﷐", bytes().push(194).push(128).decode_utf8()] {
+    for opening in ["<", "</"] {
+      prefix = "<!doctype html><body>" + opening
+      for strict in [false, true] {
+        match html.parse(prefix + scalar, { ..options(), strict }) {
+          Ok(document) => { return false },
+          Error(problem) => { if problem.kind != html.Problem.Unsupported() || problem.offset != prefix.encode_utf8().length() { return false } }
+        }
       }
     }
   }
@@ -629,7 +714,24 @@ pub pure cases(): [testing.TestResult] {
     check("unfinished xmp end tags diagnose EOF", unfinished_text_end("xmp")),
     check("unfinished tag diagnostic retention", unfinished_tag_cap()),
     check("unfinished tag preserves earlier reference error", unfinished_tag_prior_error()),
-    check("invalid tag starts remain explicit unsupported", invalid_tag_starts()),
+    check("invalid tag starts recover with diagnostics", invalid_tag_starts()),
+    check("stray less-than at EOF", recovered_open("<", "<", [], html.comments.Code.EofBeforeTagName(), 1)),
+    check("stray end-tag opener at EOF", recovered_open("</", "</", [], html.comments.Code.EofBeforeTagName(), 2)),
+    check("empty end tag is ignored", recovered_open("</>", "", [], html.comments.Code.MissingEndTagName(), 2)),
+    check("empty start tag stays text", recovered_open("<>", "<>", [], html.comments.Code.InvalidFirstCharacterOfTagName(), 1)),
+    check("processing instructions explicit unsupported", processing_instructions()),
+    check("bogus comment retains references", recovered_open("<!a&amp;>", "", ["a&amp;"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
+    check("truncated declaration becomes comment", recovered_open("<!DOC>", "", ["DOC"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
+    check("declaration EOF has no comment EOF error", recovered_open("<!", "", [""], html.comments.Code.IncorrectlyOpenedComment(), 2)),
+    check("partial comment opener", recovered_open("<!-", "", ["-"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
+    check("CDATA in HTML becomes comment", recovered_open("<![CDATA[x]]>", "", ["[CDATA[x]]"], html.comments.Code.CdataInHtmlContent(), 8)),
+    check("CDATA keyword is case sensitive", recovered_open("<![cdata[x]]>", "", ["[cdata[x]]"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
+    check("bogus comment closes at first greater-than", recovered_open("</ x>tail", "tail", [" x"], html.comments.Code.InvalidFirstCharacterOfTagName(), 2)),
+    check("bogus comment normalises newlines", recovered_open("<!a\r\nb\rc>", "", ["a\nb\nc"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
+    check("bogus comment positions and caps", bogus_positions_and_caps()),
+    check("bogus comments retain insertion contexts", bogus_parents()),
+    check("malformed opening exact budgets", malformed_limits()),
+    check("opening input errors precede tag errors", opening_input_errors()),
     check("tag guard does not restrict attribute names", numeric_attribute_name()),
     check("partial raw end name remains literal", element_text("<!doctype html><xmp>x</xmp", "xmp", "x</xmp", [html.comments.Code.EofInTextElement()])),
     check("fresh deterministic parses", independent()),

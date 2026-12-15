@@ -178,3 +178,8 @@ including clean implied p/li endings. Popping active formatting remains explicit
 unsupported because later content may require reconstruction. At EOF, retain the
 tree and diagnose once if non-optional elements remain open. See the
 [end-tag record](../../docs/roadmap/records/html-scoped-end-tags.md) for exact scope.
+
+Attribute duplicate detection uses a private normalised-name index while retaining
+source-order values separately. Prefix name-byte totals preserve the prior
+conservative work charge through the first matching name. Native map insertion
+still scans/copies; this does not promise linear-time attribute construction.

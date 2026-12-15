@@ -116,3 +116,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Make imports independent of repository paths — complete](records/make-imports-independent-of-repository-paths--complete.md)
 - [Self-hosted development toolchain — complete](records/self-hosted-development-toolchain--complete.md)
 - [Change Panackelty syntax — complete](records/change-panackelty-syntax--complete.md)
+
+- [Indexed HTML attribute detection](records/html-attribute-index.md) — early profiling, work accounting and measured controls.

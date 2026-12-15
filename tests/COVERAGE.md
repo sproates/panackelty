@@ -1,5 +1,11 @@
 # Specification coverage
 
+Indexed-attribute regressions check all 32 first-match positions, exact baseline
+work budgets, ordered first values, unequal-length Unicode names and complete
+work-limit errors during duplicate comparison in strict and permissive modes.
+The attribute suite now has 22 groups; the optional scaling profile verifies
+long-name attributes and split whitespace outside the timer.
+
 The structural suite adds an exact text-parent/coalescing tree and a deterministic
 16/32/64-section work-scaling check. All fourteen structural groups pass after
 bounding sibling scans at the parent; the same suite against the baseline fails
@@ -4070,11 +4076,11 @@ v10 execution run the checks. The pinned upstream tree adapter selects sixteen o
 comment/document/structure/attribute/page/end-tag assertions using Panackelty's native inventory,
 session and aggregate commands. It does not collect upstream corpus executions.
 The five production HTML modules have an assertion-backed local measurement,
-not coverage of the entire HTML suite: 66/67 functions and 1,257/1,324 branch
+not coverage of the entire HTML suite: 66/67 functions and 1,255/1,322 branch
 outcomes, with two unavailable lines. The unavailable function is the un-emitted
 compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
 are outside these production metrics. The published suite manifest remains
 unchanged because its existing disassembly session reports an observation gap;
-see the [current measurement](../docs/roadmap/records/html-text-scan-coverage.json)
+see the [current measurement](../docs/roadmap/records/html-attribute-index-coverage.json)
 and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
 All existing coverage sessions and integrity gates are retained.

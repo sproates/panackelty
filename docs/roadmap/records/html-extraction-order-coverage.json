@@ -6,13 +6,13 @@
   "vm": "7d83d83e2958cfd63f450e2a70b7a3641c5c120e06eeb35e2bbabf7b36bc679c",
   "metrics": {
     "lines": {
-      "total": 3440,
-      "covered": 3418,
+      "total": 3441,
+      "covered": 3419,
       "unavailable": 2,
       "zero": 20,
       "percent": null,
-      "lower": 99.36046511627907,
-      "upper": 99.4186046511628
+      "lower": 99.3606509735542,
+      "upper": 99.418773612322
     },
     "functions": {
       "total": 78,
@@ -24,21 +24,21 @@
       "upper": 100
     },
     "branches": {
-      "total": 1569,
-      "covered": 1497,
+      "total": 1571,
+      "covered": 1498,
       "unavailable": 0,
-      "zero": 72,
-      "percent": 95.41108986615679,
-      "lower": 95.41108986615679,
-      "upper": 95.41108986615679
+      "zero": 73,
+      "percent": 95.35327816677275,
+      "lower": 95.35327816677275,
+      "upper": 95.35327816677275
     }
   },
   "artifacts": {
-    "html.bc": "82cde74a9d1a619f2c2ca6eefdf98bc47684b50b983de3f9fa50ead7fbfa58f2",
-    "html.inv": "fc76be4fab74c28496d20c4efcc3f5aea6bc1ac4e3affd00fba36843166e454c",
-    "coverage.tsv": "f8f6f367ed7ffa65251718566940fdb3f2ef1c32c94050344e34636b372bfbc4",
-    "session/raw-0": "cce6b0948a266c2944fc01cb766b9f0fe88ced423b93414b6469d25412738b75",
-    "session/registry": "98eea0d66edde8c92add4e5b68b1c42de6c69692e33e439153710a828203f2f8"
+    "html.bc": "4dd0211a0ac17c61bf16c4423f76b24206db264798682e0d010d064f17ba9f32",
+    "html.inv": "e03ffdebb7a2d805ce6f78ce5d00db4fcbab1e7c3ecc9f3f318338569696d7f7",
+    "coverage.tsv": "b9d913a75e9be28fb6bddda9cbf46ed307db15d23fd192bb89a0f9dc6eb22833",
+    "session/raw-0": "7b30644c1d774dd6b230c4a3e565ad404894ca156a7be57ef361d56623be8e63",
+    "session/registry": "72d3b04bfe9366bda11ac659940cf7a11386d4d8328307d2033c426065251391"
   },
   "files": [
     {
@@ -109,16 +109,16 @@
     },
     {
       "path": "src/html/document.panack",
-      "hash": "6d53d3cfb22526a150735774da5826334760b649f9c62eff2d8c8acd6ee3dcf3",
+      "hash": "2e8f30ac0e7a23c4a427420e874ca1ad151d1223be76aa3951f3d0b59f55372d",
       "metrics": {
         "lines": {
-          "total": 926,
-          "covered": 908,
+          "total": 927,
+          "covered": 909,
           "unavailable": 2,
           "zero": 16,
           "percent": null,
-          "lower": 98.0561555075594,
-          "upper": 98.27213822894169
+          "lower": 98.05825242718447,
+          "upper": 98.2740021574973
         },
         "functions": {
           "total": 56,
@@ -130,13 +130,13 @@
           "upper": 100
         },
         "branches": {
-          "total": 1271,
-          "covered": 1214,
+          "total": 1273,
+          "covered": 1215,
           "unavailable": 0,
-          "zero": 57,
-          "percent": 95.5153422501967,
-          "lower": 95.5153422501967,
-          "upper": 95.5153422501967
+          "zero": 58,
+          "percent": 95.44383346425766,
+          "lower": 95.44383346425766,
+          "upper": 95.44383346425766
         }
       }
     },

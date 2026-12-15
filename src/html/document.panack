@@ -1257,7 +1257,8 @@ pure extraction_order(nodes: [Node], limit: Nat): Result[Ordered, ParseError] {
       return Error(fail(Unsupported(), item.offset, "invalid extraction parent or depth"))
     }
     if natural {
-      mut previous = distance(index, 1)
+      mut previous = index
+      if previous > 0 { previous -= 1 }
       while nodes[previous].depth >= item.depth {
         work += 1
         if work > limit { return Error(fail(WorkLimit(), item.offset, "extraction traversal limit")) }

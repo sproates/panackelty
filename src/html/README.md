@@ -239,4 +239,5 @@ private to extraction. Fallback indexes have conservative work charges for
 persistent-map copies and lookups; sufficiently large non-contiguous documents
 can exhaust extraction work even when parsing succeeds. See the
 [extraction checkpoint](../../docs/roadmap/records/html-extraction-tree-order.md)
-for current performance limits and pending acceptance.
+for retained performance evidence and limits. A guarded Nat decrement avoids
+general numeric conversion in the validation loop; topology and work checks remain.

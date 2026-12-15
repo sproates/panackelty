@@ -128,9 +128,10 @@ family_profile(): Result[Unit, Str] {
   Ok(())
 }
 
-extraction_profile(late: Bool, selected_context: Str, selected_count: Str): Result[Unit, Str] {
+extraction_profile(late: Bool, selected_context: Str, selected_count: Str, pipeline: Bool): Result[Unit, Str] {
   options = html.Options(false, 1048576, 4096, 1024, 4096, 1048576, 1000000000, 0)
-  print("context,count,sample,extract_ns,nodes,million_work")
+  print(if pipeline { "context,count,sample,pipeline_ns,nodes,million_work,parse_ns" }
+    else { "context,count,sample,extract_ns,nodes,million_work" })
   for count in [32, 128, 512] {
     if selected_count != "" && selected_count != "${count}" { continue }
     for context in ["flat", "many", "deep", "late", "late-many"] {
@@ -163,7 +164,15 @@ extraction_profile(late: Bool, selected_context: Str, selected_count: Str): Resu
       }
       for sample in 0..3 {
         start <- time.now() or problem { return Error("Clock unavailable") }
-        result <- html.extract(parsed, 1000000000) or problem { return Error(problem.detail) }
+        measured = if pipeline {
+          fresh <- html.parse(source, options) or problem { return Error(problem.detail) }
+          fresh
+        } else { parsed }
+        parsed_at = if pipeline {
+          at <- time.now() or problem { return Error("Clock unavailable") }
+          at
+        } else { start }
+        result <- html.extract(measured, 1000000000) or problem { return Error(problem.detail) }
         end <- time.now() or problem { return Error("Clock unavailable") }
         size = if context == "late-many" { count + 1 } else if many { count } else { 1 }
         if result.links.len() != size || result.title != None() { return Error("Extraction size mismatch") }
@@ -175,7 +184,9 @@ extraction_profile(late: Bool, selected_context: Str, selected_count: Str): Resu
           }
         }
         elapsed = end.difference(start).as_nanoseconds()
-        print("${context},${count},${sample},${elapsed},${parsed.nodes.len()},${million_work}")
+        parse_elapsed = parsed_at.difference(start).as_nanoseconds()
+        if pipeline { print("${context},${count},${sample},${elapsed},${parsed.nodes.len()},${million_work},${parse_elapsed}") }
+        else { print("${context},${count},${sample},${elapsed},${parsed.nodes.len()},${million_work}") }
       }
     }
   }
@@ -183,10 +194,11 @@ extraction_profile(late: Bool, selected_context: Str, selected_count: Str): Resu
 }
 
 run(): Result[Unit, Str] {
-  if host.arguments().first() == Some("--extract") { return extraction_profile(false, "", "") }
-  if host.arguments().first() == Some("--extract-late") { return extraction_profile(true, "", "") }
+  if host.arguments().first() == Some("--extract") { return extraction_profile(false, "", "", false) }
+  if host.arguments().first() == Some("--extract-late") { return extraction_profile(true, "", "", false) }
+  if host.arguments().first() == Some("--extract-pipeline") { return extraction_profile(false, "", "", true) }
   if host.arguments().first() == Some("--extract-case") && host.arguments().len() == 3 {
-    return extraction_profile(false, host.arguments()[1], host.arguments()[2])
+    return extraction_profile(false, host.arguments()[1], host.arguments()[2], false)
   }
   if host.arguments().first() == Some("--family-scope") { return family_profile() }
   if host.arguments().first() == Some("--body-scope") { return body_profile() }

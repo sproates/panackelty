@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [early parser optimisation](roadmap/records/html-early-optimisation.md) is active now, ahead of further syntax-recovery features. The first change bounds text-sibling scans at their parent, reducing 512-section profile medians by 61.8–65.0%. Independent review, all ten HTML suites, 238 native assertions and 90 coverage-integrity tests pass; delivery takes effect on validated integration into `next`. Performance investigation continues alongside implementation; it is not deferred to final comparative acceptance. The provisional overall estimate remains 21%.
+
 RM#191 / GI#789: [structural end tags and EOF recovery](roadmap/records/html-scoped-end-tags.md) adds scoped structural endings and retained EOF trees. Independent review approved the pre-body boundary correction; all ten HTML suites and 236 coverage assertions pass. Delivery takes effect on validated integration into `next`. The provisional overall estimate becomes 21%, with parser completion 40% and unchanged scope weights. No release allocation changes.
 
 RM#191 / GI#789: [ordinary page structure](roadmap/records/html-page-structure.md) adds semantic containers, void elements and preformatted content. Independent review approved the correction for ignored syntax before the initial newline. All nine HTML suites and 226 focused coverage assertions pass; delivery takes effect on validated integration into `next`. No release allocation changes.

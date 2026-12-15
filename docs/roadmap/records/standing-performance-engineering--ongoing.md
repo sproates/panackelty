@@ -19,6 +19,17 @@ establishment tranche below has its own stable denominator.
 
 ## Development default after PR #810
 
+### Early HTML optimisation — 15 December 2026
+
+Owner direction moves optimisation into active implementation work now. The
+[text-parent scan](html-early-optimisation.md) removes 396,032 unnecessary visits
+on each 512-section profile. Paired medians improve 61.8% for div pages, 62.4%
+for article pages and 65.0% for recovery pages; smaller cases also improve.
+This is a pre-existing scaling issue found during regression investigation, not
+a proven explanation for the incremental PR #837 slowdown below. The parser
+implementation owner continues early profiling of text-merge rebuilding and
+attribute lookup; final comparative acceptance is not the start of optimisation.
+
 ### HTML structural endings — 15 December 2026
 
 The [end-tag comparison](html-scoped-end-tags.md#performance-disposition) records

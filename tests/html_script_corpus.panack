@@ -1,0 +1,155 @@
+import project/src/html/document as html
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+import stdlib/host as host
+
+pure field(value: json.Value, name: Str): Result[json.Value, Str] {
+  json.Value.Object(members) <- value {
+    for member in members { if member.name == name { return Ok(member.value) } }
+  }
+  Error("Missing corpus field: " + name)
+}
+
+pure string(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value { return Ok(text) }
+  Error("Expected corpus string")
+}
+
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  Error("Expected corpus array")
+}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    value = data.at(index)
+    output += alphabet[value.divide(16)] + alphabet[value % 16]
+  }
+  output
+}
+
+pure unpack(text: Str, escaped: Bool): Result[Str, Str] {
+  if !escaped { return Ok(text) }
+  value <- json.parse("\"" + text + "\"") or problem { return Error(problem.render()) }
+  string(value)
+}
+
+pure number(value: json.Value): Result[Nat, Str] {
+  json.Value.Number(numeric) <- value { return Ok(numeric.nat()) }
+  Error("Expected corpus number")
+}
+
+pure code(name: Str): Result[html.comments.Code, Str] {
+  if name == "unexpected-null-character" { return Ok(html.comments.Code.UnexpectedNullCharacter()) }
+  if name == "eof-in-script-html-comment-like-text" { return Ok(html.comments.Code.EofInScriptHtmlCommentLikeText()) }
+  Error("Unexpected script diagnostic: " + name)
+}
+
+run(wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_script/domjs.test") or problem { return Error("Invalid corpus path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  if hex(sha256.hash(data)) != "b8c18aed0ca2e9eb089c3f1b17edf0143f5379622d19b27500649c528723a48e" {
+    return Error("Script corpus hash mismatch")
+  }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  root <- json.parse(source) or problem { return Error(problem.render()) }
+  entries <- field(root, "tests")
+  cases <- array(entries)
+  if cases.len() != 40 { return Error("Script corpus case count changed") }
+  mut accepted: Nat = 0
+  mut unsupported: Nat = 0
+  mut excluded: Nat = 0
+  mut failures: Nat = 0
+  for index in 0..cases.len() {
+    item = cases[index]
+    mut script = false
+    Ok(initial) <- field(item, "initialStates") {
+      states <- array(initial)
+      for state in states { if state == json.Value.String("Script data state") { script = true } }
+    }
+    mut applicable = script
+    Ok(last) <- field(item, "lastStartTag") { if last != json.Value.String("script") { applicable = false } }
+    if !applicable { excluded += 1; continue }
+    mut escaped = false
+    Ok(flag) <- field(item, "doubleEscaped") { escaped = flag == json.Value.Boolean(true) }
+    input_value <- field(item, "input")
+    raw <- string(input_value)
+    input <- unpack(raw, escaped)
+    prefix = "<!doctype html><script>"
+    options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+    parsed = html.parse(prefix + input, options)
+    if index == 13 || index == 15 || index == 16 {
+      // A second unmatched script end tag needs general body recovery.
+      unsupported += 1
+      match parsed {
+        Ok(document) => { failures += 1 },
+        Error(problem) => { if problem.kind != html.Problem.Unsupported() { failures += 1 } }
+      }
+      continue
+    }
+    output_value <- field(item, "output")
+    output <- array(output_value)
+    mut expected = ""
+    mut closed = false
+    for token_value in output {
+      token <- array(token_value)
+      if token.len() != 2 { return Error("Unexpected script token shape") }
+      kind <- string(token[0])
+      text <- string(token[1])
+      if kind == "Character" { decoded <- unpack(text, escaped); expected += decoded }
+      else if kind == "EndTag" && text == "script" { closed = true }
+      else { return Error("Unexpected script token") }
+    }
+    if wrong && index == 4 { expected += "wrong" }
+    mut codes: [html.comments.Code] = []
+    mut columns: [Nat] = []
+    Ok(errors_value) <- field(item, "errors") {
+      errors <- array(errors_value)
+      for error in errors {
+        name_value <- field(error, "code")
+        name <- string(name_value)
+        diagnostic <- code(name)
+        line_value <- field(error, "line")
+        line <- number(line_value)
+        if line != 1 { return Error("Unexpected multiline script oracle") }
+        column_value <- field(error, "col")
+        column <- number(column_value)
+        codes = codes.append(diagnostic)
+        columns = columns.append(column + prefix.len())
+      }
+    }
+    if !closed {
+      codes = codes.append(html.comments.Code.EofInTextElement())
+      columns = columns.append(prefix.len() + input.len() + 1)
+    }
+    accepted += 1
+    mut valid = false
+    Ok(document) <- parsed {
+      mut actual = ""
+      for node in document.nodes { if node.kind == html.Kind.Text() { actual += node.text } }
+      valid = actual == expected && document.diagnostic_count == codes.len() && document.diagnostics.len() == codes.len()
+      if valid {
+        for slot in 0..codes.len() {
+          diagnostic = document.diagnostics[slot]
+          valid = valid && diagnostic.code == codes[slot] && diagnostic.span.start.line == 1 && diagnostic.span.start.column == columns[slot]
+        }
+      }
+    }
+    if !valid { failures += 1; print("FAIL script corpus case ${index}") }
+  }
+  if accepted != 19 || unsupported != 3 || excluded != 18 { return Error("Script corpus classification changed") }
+  print("HTML script corpus: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} inapplicable cases, failures: ${failures}")
+  Ok(failures)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  failures <- run(arguments.len() > 0 && arguments[0] == "--wrong") or problem { host.stderr(problem); host.exit(1) }
+  if failures > 0 { host.exit(1) }
+  ()
+}

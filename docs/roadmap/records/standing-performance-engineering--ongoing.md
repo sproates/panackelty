@@ -1245,3 +1245,15 @@ The parser implementation owner proposes accepting this bounded feature trade-of
 independent review supports it. Retain the ordinary and deep-scope controls and
 review changes during the next body/generic-end recovery slice, before integrated
 comparative acceptance. No general performance threshold or acceptance is implied.
+
+### HTML body-ending recovery: 15 December 2026
+
+The [body-ending slice](html-body-end-recovery.md) retains both ordinary-page
+ABBA cohorts. Slower cases move between cohorts: first article128 +7.7%, then
+repeat div512 +7.5% and recovery512 +8.0%. Merge512 changes are +0.4–2.2%.
+The parser implementation owner accepts this bounded recovery trade-off with
+independent review support, without classifying the observed slowdowns as noise
+or settling general performance. Review the ordinary/merge/depth controls during
+the next element/recovery slice and investigate repeatable worsening before
+integrated comparative acceptance. Source, raw samples and reproduction limits
+remain in the linked record.

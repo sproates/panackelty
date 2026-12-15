@@ -739,7 +739,7 @@ pub pure cases(): [testing.TestResult] {
     check("strict original input coordinates", diagnostic_coordinates()),
     check("title false end tag remains text", matches("<!doctype html><html><head><title>x</titlex>y</title></head><body></body></html>", Some("x</titlex>y"), [])),
     check("doctype after root rejected", rejected(page("<!doctype html>"), html.Problem.Unsupported())),
-    check("body content after closing body rejected", rejected("<!doctype html><html><head></head><body></body>x</html>", html.Problem.Unsupported())),
+    check("body content after closing body recovers", body_text("<!doctype html><html><head></head><body></body>x</html>", "x", [html.comments.Code.UnexpectedContentAfterBody()])),
     check("numeric carriage return retained", body_text("<!doctype html><body>&#13;", "\r", [html.comments.Code.ControlCharacterReference()])),
     check("surrogate numeric recovery", body_text("<!doctype html>&#xD800;", "�", [html.comments.Code.SurrogateCharacterReference()])),
     check("noncharacter rejected", rejected(page("﷐"), html.Problem.Unsupported())),

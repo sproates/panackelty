@@ -4107,3 +4107,17 @@ un-emitted generated wrapper), 1,319/1,388 branch outcomes and 3,320/3,340 lines
 (18 zero, two unavailable). This focused collection is separate from published
 overall coverage and does not close GI#833. Deep-scope profiles additionally
 verify complete parent/text outcomes outside the timer in source and saved v10.
+
+### Body-ending and admitted ordinary-end recovery
+
+RM#191 / GI#789 adds retained body/html stacks, trailing-mode text/reference/comment
+checks, repeated diagnostic ordering, ordinary special barriers and the reviewed
+AfterHead rejection. All 37 end groups pass in source and saved v10. Three script
+corpus cases move from explicit unsupported to asserted recovery: 22 accepted,
+18 inapplicable; the wrong oracle still fails exactly once. The new saved-page
+fixture extracts two links across a misplaced body ending.
+[Focused evidence](../docs/roadmap/records/html-body-end-coverage.json) records
+275 native assertions, 71/72 functions (one unavailable generated wrapper),
+1,375/1,448 branch outcomes and 3,337/3,359 lines (20 zero, two unavailable).
+This does not change published whole-project coverage or close GI#833. Source and
+saved-bytecode depth controls agree on all 27 new samples through depth 128.

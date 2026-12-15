@@ -42,7 +42,7 @@ pure boundaries(): Bool {
       } or { return false }
     }
   }
-  for source in ["<div><b>x</div>", "<div><a href=x>x</div>", "<section><code>x</section>", "<p><b>x</p>", "<div></body>", "<p><b>x<p>", "<ul><li><em>x<li>"] {
+  for source in ["<div><b>x</div>", "<div><a href=x>x</div>", "<section><code>x</section>", "<p><b>x</p>", "<p><b>x<p>", "<ul><li><em>x<li>", "<span><b>x</span>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
@@ -157,6 +157,62 @@ pure eof_matrix(): Bool {
   true
 }
 
+pure ordinary_end_matrix(): Bool {
+  for name in ["span", "head", "title", "textarea", "style", "xmp", "script"] {
+    if !checked("<p>x</${name}>y", "|     <p>\n|       \"xy\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [4]) { return false }
+  }
+  for name in ["div", "article", "section", "li", "h1", "h6", "pre", "listing"] {
+    if !checked("<${name}>x</span></${name}>",
+      "|     <${name}>\n|       \"x\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [name.len() + 3]) { return false }
+  }
+  for before in ["<!doctype html>", "<!doctype html><html>",
+    "<!doctype html><head>", "<!doctype html><head></head>"] {
+    for name in ["span", "textarea"] {
+      for strict in [false, true] {
+        Error(problem) <- html.parse(before + "</${name}><style>x</style>", { ..structure.options(), strict }) {
+          if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false }
+        } or { return false }
+      }
+    }
+  }
+  for strict in [false, true] {
+    source = "<!doctype html><head></head></head><style>x</style>"
+    Error(problem) <- html.parse(source, { ..structure.options(), strict }) {
+      if problem.kind != html.Problem.Unsupported() || problem.offset != 28 { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure late_limits(): Bool {
+  source = prefix() + "<p>é</body>\r\n y</p>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if parsed.nodes[6].text != "é\n y" || parsed.diagnostic_count != 1 ||
+    parsed.diagnostics[0].span.start != html.comments.Position(prefix().len() + 15, 2, 2) { return false }
+  for cap in [0, 1, 16] {
+    limited <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if limited.nodes != parsed.nodes || limited.diagnostic_count != 1 { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind {
+        if issue.code != html.comments.Code.UnexpectedContentAfterBody() ||
+          issue.span.start != html.comments.Position(prefix().len() + 15, 2, 2) { return false }
+      } or { return false }
+    } or { return false }
+  }
+  for input in [source, prefix() + "<b>x</span>y</b>", prefix() + "<div>x</body>"] {
+    value <- html.parse(input, structure.options()) or problem { return false }
+    used = value.work
+    exact <- html.parse(input, { ..structure.options(), work: used }) or problem { return false }
+    if exact != value { return false }
+    Error(problem) <- html.parse(input, { ..structure.options(), work: if used > 0 { used - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false }
+  }
+  true
+}
+
 pub pure cases(): [testing.TestResult] {
   [testing.expect("structural end closes intervening ordinary nodes", containers(), "container recovery mismatch"),
    testing.expect("unmatched end preserves paragraph", checked("<p>a</section>b", "|     <p>\n|       \"ab\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "unmatched recovery mismatch"),
@@ -195,6 +251,34 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("synthetic paragraph depth and output bounds", synthetic_limits(), "synthetic limit mismatch"),
    testing.expect("token errors precede start-tag recovery", checked("<p><span>x<div a=1 a=2>y</div>",
      "|     <p>\n|       <span>\n|         \"x\"\n|     <div>\n|       a=\"1\"\n|       \"y\"\n",
-     [html.comments.Code.DuplicateAttribute(), html.comments.Code.UnexpectedStartTag()], [20, 10]), "start diagnostic order mismatch")]
+     [html.comments.Code.DuplicateAttribute(), html.comments.Code.UnexpectedStartTag()], [20, 10]), "start diagnostic order mismatch"),
+   testing.expect("body and html ends retain an optional paragraph", checked("<p>x</body> \n</html>\t",
+     "|     <p>\n|       \"x \n\t\"\n", [], []), "optional body stack mismatch"),
+   testing.expect("body end diagnoses open container without EOF duplication", checked("<div>x</body>",
+     "|     <div>\n|       \"x\"\n", [html.comments.Code.UnexpectedEndTag()], [6]), "body end mismatch"),
+   testing.expect("trailing text resumes the open paragraph", checked("<p>x</body>y</p>",
+     "|     <p>\n|       \"xy\"\n", [html.comments.Code.UnexpectedContentAfterBody()], [11]), "resumed paragraph mismatch"),
+   testing.expect("after html splits whitespace before reporting content", checked("<p>x</html> y</p>",
+     "|     <p>\n|       \"x y\"\n", [html.comments.Code.UnexpectedContentAfterBody()], [12]), "after html text mismatch"),
+   testing.expect("body end retains live formatting without reconstruction", checked("<b>x</body>y</b>",
+     "|     <b>\n|       \"xy\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedContentAfterBody()], [4, 11]), "live formatting mismatch"),
+   testing.expect("comments retain phase-specific parents", checked("<p>x</body><!--a--></html><!--b--> y</p>",
+     "|     <p>\n|       \"x y\"\n|   <!-- a -->\n| <!-- b -->\n",
+     [html.comments.Code.UnexpectedContentAfterBody()], [35]), "late comment parent mismatch"),
+   testing.expect("ordinary end does not cross a paragraph", checked("<p>x</span>y",
+     "|     <p>\n|       \"xy\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "ordinary boundary mismatch"),
+   testing.expect("ordinary end cannot close through a list item", checked("<span><li>x</span></li></span>",
+     "|     <span>\n|       <li>\n|         \"x\"\n", [html.comments.Code.UnexpectedEndTag()], [11]), "item barrier mismatch"),
+   testing.expect("absent ordinary target leaves formatting live", checked("<b>x</span>y</b>",
+     "|     <b>\n|       \"xy\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "absent ordinary target mismatch"),
+   testing.expect("body end diagnostics follow token errors", checked("<div>x</body a=v>",
+     "|     <div>\n|       \"x\"\n", [html.comments.Code.EndTagWithAttributes(), html.comments.Code.UnexpectedEndTag()], [16, 6]), "body diagnostic ordering mismatch"),
+   testing.expect("ordinary end families and structural barriers", ordinary_end_matrix(), "ordinary end matrix mismatch"),
+   testing.expect("late content keeps original positions and resource bounds", late_limits(), "late content bounds mismatch"),
+   testing.expect("references preserve after-body whitespace and comment phases", checked("<p>x</body>&Tab;<!--a-->&nbsp;</p>",
+     "|     <p>\n|       \"x\t \"\n|   <!-- a -->\n",
+     [html.comments.Code.UnexpectedContentAfterBody()], [24]), "late reference phase mismatch"),
+   testing.expect("repeated body endings retain both transition and tree diagnostics", checked("<div>x</body></body>",
+     "|     <div>\n|       \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedContentAfterBody(), html.comments.Code.UnexpectedEndTag()], [6, 13, 13]), "repeated body diagnostics mismatch")]
 }
 main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

@@ -14,10 +14,13 @@ Double-escaped Unicode strings are decoded through `stdlib/json`.
 
 | Cases (zero-based) | Disposition |
 | --- | --- |
-| 0, 2–12, 14, 17–21, 39 | 19 accepted script executions |
-| 13, 15, 16 | Three explicit Unsupported results: a second unmatched script end tag needs general body recovery |
+| 0, 2–21, 39 | 22 accepted script executions |
 | 24–28 | Five inapplicable script states whose last start tag is `xmp` |
 | 1, 22, 23, 29–38 | Thirteen cases without a Script data initial state |
+
+Cases 13, 15 and 16 now recover the second unmatched script end. The document
+layer adds UnexpectedEndTag at the final nine-byte end tag; the upstream
+character output remains unchanged.
 
 For an unclosed script the document layer adds `EofInTextElement`, separately
 from the upstream tokenizer diagnostics. This adapter compares all text in

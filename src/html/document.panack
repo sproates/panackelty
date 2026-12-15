@@ -498,20 +498,35 @@ pure store_node(nodes: [Node], node: Node, used: Nat, options: Options): Result[
   Ok(Stored(nodes.append(node), nodes.len(), final_work))
 }
 
-pure is_void(name: Str): Bool { name == "br" || name == "img" || name == "meta" || name == "link" }
+pure body_void(name: Str): Bool {
+  name == "area" || name == "br" || name == "embed" || name == "img" ||
+    name == "input" || name == "param" || name == "source" || name == "track" || name == "wbr"
+}
+
+pure is_void(name: Str): Bool { body_void(name) || name == "hr" || name == "meta" || name == "link" }
+
+// These in-body containers share insertion and paragraph-closing rules. This
+// does not implement arbitrary end-tag scope or active-formatting repair.
+pure container(name: Str): Bool {
+  name == "div" || name == "address" || name == "article" || name == "aside" ||
+    name == "blockquote" || name == "center" || name == "details" || name == "dialog" ||
+    name == "fieldset" || name == "figcaption" || name == "figure" || name == "footer" ||
+    name == "header" || name == "hgroup" || name == "main" || name == "nav" ||
+    name == "search" || name == "section" || name == "summary"
+}
 
 pure phrasing(name: Str): Bool {
-  name == "span" || name == "a" || name == "em" || name == "strong" ||
+  body_void(name) || name == "span" || name == "a" || name == "em" || name == "strong" ||
     name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style" || name == "script"
 }
 
 pure flow(name: Str): Bool {
-  phrasing(name) || name == "div" || name == "p" || name == "ul" || name == "ol" ||
+  phrasing(name) || container(name) || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
     name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6" || name == "xmp"
 }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || parent == "div" || parent == "li" { flow(name) } else { phrasing(name) }
+  if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" { flow(name) } else { phrasing(name) }
 }
 
 pure whitespace(text: Str): Bool {
@@ -773,7 +788,12 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
       }
     }
-    if token.kind == Text() && token.text == "" && !token.eof { continue }
+    if token.kind == Text() && token.text == "" && !token.eof {
+      // Ignored syntax such as </> emits no token, so the next emitted LF
+      // remains eligible for the pre/listing initial-newline rule.
+      ignore_leading_lf = drop_lf
+      continue
+    }
     if drop_lf && token.kind == Text() && token.text == "\n" && !token.eof { continue }
     if token.eof && text_name != "" {
       issue = references.Issue(comments.Code.EofInTextElement(), start)
@@ -902,7 +922,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         // The bounded optional-end-tag subset never reconstructs active formatting.
         parent_name = nodes[parent_index].name
         closes_p = parent_name == "p" && ((opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")) ||
-          (token.closing && token.name != "p" && (token.name == "div" || token.name == "li" || token.name == "ul" || token.name == "ol" || token.name == "body" || token.name == "html")))
+          (token.closing && token.name != "p" && (container(token.name) || token.name == "pre" || token.name == "listing" || token.name == "li" || token.name == "ul" || token.name == "ol" || token.name == "body" || token.name == "html")))
         closes_li = parent_name == "li" && ((opening && token.name == "li") ||
           (token.closing && (token.name == "ul" || token.name == "ol")))
         if closes_p || closes_li { open = distance(open, 1) } else if token.eof {
@@ -972,7 +992,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }
     if token.kind == Element() && !is_void(token.name) {
-      ignore_leading_lf = token.name == "textarea"
+      ignore_leading_lf = token.name == "textarea" || token.name == "pre" || token.name == "listing"
       stack_work <- charge(work, open + 1, options, start)
       work = stack_work
       mut active: [Nat] = []

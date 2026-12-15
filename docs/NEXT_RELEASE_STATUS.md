@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [ordinary page structure](roadmap/records/html-page-structure.md) adds semantic containers, void elements and preformatted content. Independent review approved the correction for ignored syntax before the initial newline. All nine HTML suites and 226 focused coverage assertions pass; delivery takes effect on validated integration into `next`. No release allocation changes.
+
 RM#191 / GI#789: [tag and attribute recovery](roadmap/records/html-attribute-recovery.md) adds first-value duplicate retention, malformed-value recovery and end-tag diagnostics while keeping unsupported tree rules explicit. All eight focused HTML suites pass, including 266 accepted upstream attribute cases and 24 explicit unsupported cases. Independent review approved the code, plan and recorded performance disposition. Delivery takes effect on validated integration into `next`; no release allocation changes.
 
 The [HTML coverage batch](roadmap/records/html-coverage-depth.md), 15 December 2026,

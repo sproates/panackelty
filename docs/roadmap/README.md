@@ -126,3 +126,4 @@ Dated plans describe the decision at that time; they do not override published r
 - [Paragraph and list recovery](records/html-paragraph-list-recovery.md): scoped endings, synthetic paragraphs and retained performance controls.
 
 - [Body endings and ordinary end recovery](records/html-body-end-recovery.md): retained stacks, trailing-content phases and explicit subset boundaries.
+- [Heading and definition-list recovery](records/html-heading-definition-recovery.md): nearest heading families, omitted definition endings and distinct start/end scope.

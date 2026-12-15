@@ -4121,3 +4121,18 @@ fixture extracts two links across a misplaced body ending.
 1,375/1,448 branch outcomes and 3,337/3,359 lines (20 zero, two unavailable).
 This does not change published whole-project coverage or close GI#833. Source and
 saved-bytecode depth controls agree on all 27 new samples through depth 128.
+
+### Heading and definition-list recovery
+
+RM#191 / GI#789 extends the end-tag matrix to 52 groups, including every heading
+pair, dd/dt transitions, different start/end barriers, cross-family implied
+endings, strict/capped diagnostics and exact work/node limits. The pinned tree
+corpus now selects 20 of 112 cases; its two added heading cases retain the
+upstream complete-tree oracle. The glossary example checks links after heading
+recovery and omitted definition endings. Source/saved family depth controls agree
+on all 27 samples through depth 128.
+[Focused evidence](../docs/roadmap/records/html-heading-definition-coverage.json)
+records 290 native assertions, 73/74 functions (one unavailable generated wrapper),
+1,399/1,472 branch outcomes and 3,345/3,367 lines (20 zero, two unavailable).
+This focused collection does not update published whole-project coverage or
+close GI#833.

@@ -520,8 +520,14 @@ pure container(name: Str): Bool {
     name == "blockquote" || name == "center" || name == "details" || name == "dialog" ||
     name == "fieldset" || name == "figcaption" || name == "figure" || name == "footer" ||
     name == "header" || name == "hgroup" || name == "main" || name == "nav" ||
-    name == "search" || name == "section" || name == "summary"
+    name == "search" || name == "section" || name == "summary" || name == "dl"
 }
+
+pure heading(name: Str): Bool {
+  name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6"
+}
+
+pure definition(name: Str): Bool { name == "dd" || name == "dt" }
 
 pure scoped_end(name: Str): Bool { container(name) || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
 
@@ -534,8 +540,7 @@ pure formatting(name: Str): Bool {
 pure special(name: Str): Bool {
   container(name) || name == "html" || name == "head" || name == "body" ||
     name == "p" || name == "li" || name == "ul" || name == "ol" ||
-    name == "pre" || name == "listing" || text_element(name) ||
-    name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6"
+    name == "pre" || name == "listing" || text_element(name) || heading(name) || definition(name)
 }
 
 pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || text_element(name) }
@@ -569,22 +574,26 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
   mut cursor = open
   mut work = used
   mut found: Option[Nat] = None()
+  heading_end = !starting && heading(name)
+  definition_start = starting && definition(name)
   while cursor > 1 {
     cursor = cursor - 1
     current = nodes[stack[cursor]].name
     charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
     work = charged
-    if current == name { found = Some(cursor); break }
+    if current == name || (heading_end && heading(current)) ||
+      (definition_start && definition(current)) {
+      found = Some(cursor)
+      break
+    }
     // All other HTML scope boundaries require currently unsupported elements.
     if current == "html" { break }
-    if name == "li" {
-      if current == "ul" || current == "ol" { break }
-      // A new item stops at special elements except address, div and p.
-      // An explicit item end instead uses list-item scope.
-      if starting && ((container(current) && current != "address" && current != "div") ||
-        current == "body" || current == "pre" || current == "listing" ||
-        current == "h1" || current == "h2" || current == "h3" ||
-        current == "h4" || current == "h5" || current == "h6") { break }
+    if name == "li" && (current == "ul" || current == "ol") { break }
+    // New li/dd/dt searches stop at special nodes except address, div and p.
+    // Explicit dd/dt ends use HTML scope; explicit li ends use list-item scope.
+    if starting && (name == "li" || definition_start) && special(current) &&
+      current != "address" && current != "div" && current != "p" {
+      break
     }
   }
   Some(target) <- found {
@@ -598,12 +607,13 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
     mut implied = open
     while implied > target + 1 {
       current = nodes[stack[distance(implied, 1)]].name
-      if current == name || (current != "p" && current != "li") { break }
+      if current == name || (current != "p" && current != "li" && !definition(current)) { break }
       charged <- charge(work, 1, options, offset)
       work = charged
       implied = distance(implied, 1)
     }
-    return Ok(Closed(target, work, implied != target + 1))
+    return Ok(Closed(target, work, implied != target + 1 ||
+      (heading_end && nodes[stack[target]].name != name)))
   }
   Ok(Closed(open, work, !starting))
 }
@@ -615,12 +625,12 @@ pure phrasing(name: Str): Bool {
 
 pure flow(name: Str): Bool {
   phrasing(name) || container(name) || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
-    name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6" || name == "xmp"
+    heading(name) || definition(name) || name == "xmp"
 }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if name == "li" && parent != "head" { return true }
-  if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" { flow(name) } else { phrasing(name) }
+  if (name == "li" || definition(name)) && parent != "head" { return true }
+  if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" || definition(parent) { flow(name) } else { phrasing(name) }
 }
 
 pure whitespace(text: Str): Bool {
@@ -915,7 +925,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       mut implied = ""
       mut tree_issue: Option[comments.Code] = None()
 
-      if phase != InBody() && token.closing && (scoped_end(token.name) || token.name == "p" || token.name == "li") &&
+      if phase != InBody() && token.closing && (scoped_end(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
       }
@@ -1034,8 +1044,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         parent_name = nodes[parent_index].name
         starts_block = opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")
         if starts_block {
-          if token.name == "li" {
-            item <- close_scoped(nodes, stack, open, "li", true, work, start, options)
+          if token.name == "li" || definition(token.name) {
+            item <- close_scoped(nodes, stack, open, token.name, true, work, start, options)
             open = item.open
             work = item.work
             if item.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
@@ -1050,10 +1060,14 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             work = paragraph.work
             if paragraph.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
           }
+          if heading(token.name) && heading(nodes[stack[distance(open, 1)]].name) {
+            open = distance(open, 1)
+            tree_issue = Some(comments.Code.UnexpectedStartTag())
+          }
           parent_index = stack[distance(open, 1)]
           ready = true
         } else if token.closing && parent_name != token.name &&
-          (token.name == "p" || token.name == "li" || scoped_end(token.name)) {
+          (token.name == "p" || token.name == "li" || scoped_end(token.name) || heading(token.name) || definition(token.name)) {
           closed <- close_scoped(nodes, stack, open, token.name, false, work, start, options)
           absent_paragraph = token.name == "p" && closed.open == open
           open = closed.open
@@ -1072,7 +1086,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             charged <- charge(work, 1, options, start)
             work = charged
             name = nodes[stack[slot]].name
-            if name != "html" && name != "body" && name != "p" && name != "li" {
+            if name != "html" && name != "body" && name != "p" && name != "li" && !definition(name) {
               needs_error = true
             }
           }

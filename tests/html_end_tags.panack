@@ -213,6 +213,96 @@ pure late_limits(): Bool {
   true
 }
 
+pure heading_matrix(): Bool {
+  for first in ["h1", "h2", "h3", "h4", "h5", "h6"] {
+    for second in ["h1", "h2", "h3", "h4", "h5", "h6"] {
+      if !checked("<${first}>x<${second}>y</${second}>",
+        "|     <${first}>\n|       \"x\"\n|     <${second}>\n|       \"y\"\n",
+        [html.comments.Code.UnexpectedStartTag()], [5]) { return false }
+      codes = if first == second { [] } else { [html.comments.Code.UnexpectedEndTag()] }
+      offsets = if first == second { [] } else { [5] }
+      if !checked("<${first}>x</${second}>y", "|     <${first}>\n|       \"x\"\n|     \"y\"\n",
+        codes, offsets) { return false }
+      if !checked("<${first}><span>x</${second}>y",
+        "|     <${first}>\n|       <span>\n|         \"x\"\n|     \"y\"\n",
+        [html.comments.Code.UnexpectedEndTag()], [11]) { return false }
+    }
+  }
+  true
+}
+
+pure definition_matrix(): Bool {
+  for first in ["dt", "dd"] {
+    for second in ["dt", "dd"] {
+      if !checked("<dl><${first}>x<${second}>y</dl>",
+        "|     <dl>\n|       <${first}>\n|         \"x\"\n|       <${second}>\n|         \"y\"\n", [], []) { return false }
+      if !checked("<dl><${first}><p>x<${second}>y</dl>",
+        "|     <dl>\n|       <${first}>\n|         <p>\n|           \"x\"\n|       <${second}>\n|         \"y\"\n", [], []) { return false }
+      if !checked("<dl><${first}><span>x<${second}>y</dl>",
+        "|     <dl>\n|       <${first}>\n|         <span>\n|           \"x\"\n|       <${second}>\n|         \"y\"\n",
+        [html.comments.Code.UnexpectedStartTag()], [15]) { return false }
+    }
+    for ending in ["", "</body>", "</html>"] {
+      if !checked("<${first}>x" + ending, "|     <${first}>\n|       \"x\"\n", [], []) { return false }
+    }
+  }
+  true
+}
+
+pure definition_barriers(): Bool {
+  for container in ["div", "address", "section", "dl", "ul", "h1"] {
+    traversed = container == "div" || container == "address"
+    input = if traversed { "<dl><dt><${container}>x<dd>y</dl>" }
+      else { "<dl><dt><${container}><dd>y</dd></${container}></dt></dl>" }
+    expected = if traversed {
+      "|     <dl>\n|       <dt>\n|         <${container}>\n|           \"x\"\n|       <dd>\n|         \"y\"\n"
+    } else {
+      "|     <dl>\n|       <dt>\n|         <${container}>\n|           <dd>\n|             \"y\"\n"
+    }
+    codes = if traversed { [html.comments.Code.UnexpectedStartTag()] } else { [] }
+    offsets = if traversed { [container.len() + 11] } else { [] }
+    if !checked(input, expected, codes, offsets) { return false }
+  }
+  true
+}
+
+pure family_boundaries(): Bool {
+  for before in ["<!doctype html>", "<!doctype html><html>",
+    "<!doctype html><head>", "<!doctype html><head></head>"] {
+    for ending in ["h2", "dd", "dt", "dl"] {
+      for strict in [false, true] {
+        Error(problem) <- html.parse(before + "</${ending}><style>x</style>", { ..structure.options(), strict }) {
+          if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false }
+        } or { return false }
+      }
+    }
+  }
+  for source in ["<h1><b>x</h2>", "<dl><dt><b>x<dd>", "<dl><dd><i>x</dd>", "<h1><span><h2>"] {
+    Error(problem) <- html.parse(prefix() + source, structure.options()) {
+      if problem.kind != html.Problem.Unsupported() { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure family_limits(): Bool {
+  for input in ["<h1><span>x</h2>y", "<dl><dt><span>x<dd>y</dl>", "<dt><p>x</dt>"] {
+    source = prefix() + input
+    value <- html.parse(source, structure.options()) or problem { return false }
+    used = value.work
+    count = value.nodes.len()
+    exact <- html.parse(source, { ..structure.options(), work: used, nodes: count }) or problem { return false }
+    if exact != value { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), work: if used > 0 { used - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), nodes: if count > 0 { count - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.NodeLimit() { return false }
+    } or { return false }
+  }
+  true
+}
+
 pub pure cases(): [testing.TestResult] {
   [testing.expect("structural end closes intervening ordinary nodes", containers(), "container recovery mismatch"),
    testing.expect("unmatched end preserves paragraph", checked("<p>a</section>b", "|     <p>\n|       \"ab\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "unmatched recovery mismatch"),
@@ -279,6 +369,33 @@ pub pure cases(): [testing.TestResult] {
      "|     <p>\n|       \"x\t \"\n|   <!-- a -->\n",
      [html.comments.Code.UnexpectedContentAfterBody()], [24]), "late reference phase mismatch"),
    testing.expect("repeated body endings retain both transition and tree diagnostics", checked("<div>x</body></body>",
-     "|     <div>\n|       \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedContentAfterBody(), html.comments.Code.UnexpectedEndTag()], [6, 13, 13]), "repeated body diagnostics mismatch")]
+     "|     <div>\n|       \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedContentAfterBody(), html.comments.Code.UnexpectedEndTag()], [6, 13, 13]), "repeated body diagnostics mismatch"),
+   testing.expect("all heading start and end pairs", heading_matrix(), "heading family mismatch"),
+   testing.expect("definition starts and optional endings", definition_matrix(), "definition family mismatch"),
+   testing.expect("definition starts respect special barriers", definition_barriers(), "definition barrier mismatch"),
+   testing.expect("heading end closes nearest heading family member", checked("<h1><dd><h2>x</h1>y</dd></h1>",
+     "|     <h1>\n|       <dd>\n|         <h2>\n|           \"x\"\n|         \"y\"\n",
+     [html.comments.Code.UnexpectedEndTag()], [13]), "nearest heading mismatch"),
+   testing.expect("definition end requires exact name", checked("<dl><dt>x</dd>y</dl>",
+     "|     <dl>\n|       <dt>\n|         \"xy\"\n", [html.comments.Code.UnexpectedEndTag()], [9]), "definition name mismatch"),
+   testing.expect("definition explicit end crosses ordinary container", checked("<dl><dt><section>x</dt></dl>",
+     "|     <dl>\n|       <dt>\n|         <section>\n|           \"x\"\n", [html.comments.Code.UnexpectedEndTag()], [18]), "definition end scope mismatch"),
+   testing.expect("definition list closes preceding paragraph", checked("<p>x<dl><dt>term<dd>meaning</dl>",
+     "|     <p>\n|       \"x\"\n|     <dl>\n|       <dt>\n|         \"term\"\n|       <dd>\n|         \"meaning\"\n", [], []), "definition paragraph mismatch"),
+   testing.expect("definition elements stop ordinary end search", checked("<span><dd>x</span></dd></span>",
+     "|     <span>\n|       <dd>\n|         \"x\"\n", [html.comments.Code.UnexpectedEndTag()], [11]), "definition special mismatch"),
+   testing.expect("new list item stops at definition element", checked("<li><dd><li>x</li></dd></li>",
+     "|     <li>\n|       <dd>\n|         <li>\n|           \"x\"\n", [], []), "list definition barrier mismatch"),
+   testing.expect("absent heading end preserves paragraph", checked("<p>x</h6>y",
+     "|     <p>\n|       \"xy\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "absent heading mismatch"),
+   testing.expect("family pre-body and formatting boundaries", family_boundaries(), "family boundary mismatch"),
+   testing.expect("family work and node limits", family_limits(), "family resource mismatch"),
+   testing.expect("list end implies definition ending", checked("<ul><li><dd>x</li></ul>",
+     "|     <ul>\n|       <li>\n|         <dd>\n|           \"x\"\n", [], []), "list implied definition mismatch"),
+   testing.expect("heading end implies definition ending", checked("<h1><dd>x</h1>y",
+     "|     <h1>\n|       <dd>\n|         \"x\"\n|     \"y\"\n", [], []), "heading implied definition mismatch"),
+   testing.expect("definition end crosses definition list", checked("<dt><dl><dd>x</dt>y",
+     "|     <dt>\n|       <dl>\n|         <dd>\n|           \"x\"\n|     \"y\"\n",
+     [html.comments.Code.UnexpectedEndTag()], [13]), "definition list end scope mismatch")]
 }
 main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

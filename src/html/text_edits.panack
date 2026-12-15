@@ -1,0 +1,50 @@
+// Private parser support: ordered completed edits and a separately cached current
+// edit. Index order is maintained even if a caller revisits an earlier node.
+// Callers start with Empty and retain only states returned by merge.
+pub record Entry { index: Nat, text: Str }
+pub enum Edits { Empty, Pending([Entry], Entry) }
+pub record Changed { edits: Edits, work: Nat }
+
+pure charge(used: Nat, amount: Nat, limit: Nat): Result[Nat, Unit] {
+  if used + amount > limit { Error(()) } else { Ok(used + amount) }
+}
+
+pub pure merge(edits: Edits, index: Nat, original: Str, fragment: Str,
+  used: Nat, limit: Nat): Result[Changed, Unit] {
+  match edits {
+    Empty() => {
+      work <- charge(used, 1 + original.encode_utf8().length() + fragment.encode_utf8().length(), limit)
+      return Ok(Changed(Pending([], Entry(index, original + fragment)), work))
+    },
+    Pending(prior, current) => {
+      if index == current.index {
+        work <- charge(used, 1 + current.text.encode_utf8().length() + fragment.encode_utf8().length(), limit)
+        return Ok(Changed(Pending(prior, Entry(index, current.text + fragment)), work))
+      }
+      if index > current.index {
+        work <- charge(used, 2 + original.encode_utf8().length() + fragment.encode_utf8().length(), limit)
+        return Ok(Changed(Pending(prior.append(current), Entry(index, original + fragment)), work))
+      }
+      mut low: Nat = 0
+      mut high = prior.len()
+      mut work = used
+      while low < high {
+        next <- charge(work, 1, limit)
+        work = next
+        middle = (low + high).divide(2)
+        if prior[middle].index < index { low = middle + 1 } else { high = middle }
+      }
+      present = low < prior.len() && prior[low].index == index
+      previous = if present { prior[low].text } else { original }
+      final_work <- charge(work, prior.len() + 2 + previous.encode_utf8().length() + fragment.encode_utf8().length(), limit)
+      replacement = Entry(index, previous + fragment)
+      mut updated: [Entry] = []
+      for slot in 0..prior.len() {
+        if slot == low { updated = updated.append(replacement) }
+        if slot != low || !present { updated = updated.append(prior[slot]) }
+      }
+      if low == prior.len() { updated = updated.append(replacement) }
+      return Ok(Changed(Pending(updated, current), final_work))
+    }
+  }
+}

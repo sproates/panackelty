@@ -184,7 +184,9 @@ source-order values separately. Prefix name-byte totals preserve the prior
 conservative work charge through the first matching name. Native map insertion
 still scans/copies; this does not promise linear-time attribute construction.
 
-Coalesced text is held in a private pending-update map until the final arena pass.
-Internal text readers must consult pending updates; metadata remains current.
-The returned document is fully materialised. Work charges include conservative
-map visits and final copying; finalisation can fail its work budget at EOF.
+Coalesced text uses internal `text_edits` support: sorted earlier edits plus a
+cached current edit. Internal text readers consult those updates; metadata
+remains current. Edit state stays in the parse loop, outside ordinary allocation
+helpers. A forward final pass materialises the document with linear work charges;
+finalisation can fail its work budget at EOF. Earlier-index updates remain
+supported through charged binary search and reconstruction.

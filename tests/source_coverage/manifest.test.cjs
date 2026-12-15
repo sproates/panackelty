@@ -55,6 +55,7 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/html/diagnostics.panack',
     'src/html/entities.panack',
     'src/html/references.panack',
+    'src/html/text_edits.panack',
     'src/html/tools/entity_data.panack',
     'src/stdlib/json.panack',
   ]);

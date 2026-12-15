@@ -77,3 +77,10 @@ This is an intermediate optimisation, not general parser/crawler acceptance.
 Programme weights remain 10/25/20/25/10/10, with provisional completion
 70/40/10/0/10/10%, or 21 points overall. No public API, compiler/VM/bootstrap,
 release allocation or website change is selected. GI#833 remains separate.
+
+## Follow-up, 15 December 2026
+
+[Ordered text edits](html-ordered-text-edits.md) replace the pending map, remove
+the inflated many-edit budget and relocate edit state out of ordinary allocation.
+That record gives current measurements and the decision to resume parser features.
+The figures above remain evidence for this earlier slice.

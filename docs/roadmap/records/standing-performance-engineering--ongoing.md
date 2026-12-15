@@ -1224,3 +1224,13 @@ Many-edits512 logical work rises from 323,845 to 1,506,826 under conservative
 map/finalisation charges; previously sufficient work limits can fail. Reducing
 that budget cost is also open. No new passing threshold or final parser
 performance acceptance is claimed.
+
+## Ordered HTML text edits, 15 December 2026
+
+[Ordered edits](html-ordered-text-edits.md) reduce many-edits512 work from
+1,506,826 to 62,740. Edit state stays outside ordinary allocation helpers. Two
+merge controls cost 6–8% more than PR #840, while ordinary results are mixed;
+the fresh pre-deferred article512 comparison does not show the earlier recurring
+slowdown. Independent review supports ending this bounded pass and resuming
+paragraph/list recovery. The primary implementer retains these controls during
+feature work; overall parser performance and comparative acceptance remain open.

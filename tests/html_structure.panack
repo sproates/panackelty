@@ -1,6 +1,7 @@
 pub import project/src/html/document as html
 pub import stdlib/testing as testing
 import stdlib/host as host
+import project/src/html/text_edits as text_edits
 
 pub pure options(): html.Options {
   html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
@@ -122,7 +123,10 @@ pure generated_siblings(): Bool {
 }
 
 pub pure cases(): [testing.TestResult] {
-  [testing.expect("deferred text preserves output byte limits", deferred_output_limits(), "deferred output mismatch"),
+  [testing.expect("independent text edits have linear work growth", ordered_edit_scaling(), "ordered scaling mismatch"),
+   testing.expect("ordered edit work counts UTF-8 bytes independently", ordered_edit_work(), "ordered UTF-8 work mismatch"),
+   testing.expect("ordered edits handle arbitrary revisits and exact budgets", ordered_edit_matrix(), "ordered edit mismatch"),
+   testing.expect("deferred text preserves output byte limits", deferred_output_limits(), "deferred output mismatch"),
    testing.expect("strict EOF errors precede deferred finalisation", deferred_strict_eof(), "deferred EOF mismatch"),
    testing.expect("many deferred text nodes retain independent values", deferred_many_nodes(), "many deferred nodes mismatch"),
    testing.expect("deferred text edits retain distinct nodes and barriers", deferred_text_updates(), "deferred text mismatch"),
@@ -411,4 +415,77 @@ pure deferred_strict_eof(): Bool {
     }
   }
   false
+}
+
+pure ordered_edit_matrix(): Bool {
+  for indices in [[0, 9, 7], [7, 2, 9, 7, 0, 5, 2, 9], [0, 1, 2, 3, 4, 5], [9, 8, 7, 6, 5, 4], [3, 3, 3]] {
+    mut edits = text_edits.Edits.Empty()
+    mut wanted: Map[Nat, Str] = map()
+    mut count: Nat = 0
+    mut work: Nat = 0
+    for index in indices {
+      before = edits
+      changed <- text_edits.merge(before, index, "x", "y", work, 65536) or problem { return false }
+      exact <- text_edits.merge(before, index, "x", "y", work, changed.work) or problem { return false }
+      if exact != changed { return false }
+      total = changed.work
+      below = if total > 0 { total - 1 } else { 0 }
+      if text_edits.merge(before, index, "x", "y", work, below) != Error(()) { return false }
+      if wanted.has(index) { wanted = wanted.put(index, wanted.get(index) + "y") }
+      else { wanted = wanted.put(index, "xy"); count += 1 }
+      edits = changed.edits
+      work = changed.work
+      text_edits.Edits.Pending(prior, current) <- edits {
+        entries = prior.append(current)
+        if entries.len() != count { return false }
+        mut previous: Option[Nat] = None()
+        for entry in entries {
+          Some(last) <- previous { if entry.index <= last { return false } }
+          if !wanted.has(entry.index) || wanted.get(entry.index) != entry.text { return false }
+          previous = Some(entry.index)
+        }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure ordered_edit_work(): Bool {
+  // Independent charges: first edit 1+2+4; repeat 1+6+2; new maximum
+  // 2+1+2; middle insertion 1+(1+2+4+2); prior update 2+(2+2+8+2).
+  first <- text_edits.merge(text_edits.Edits.Empty(), 5, "é", "🙂", 0, 7) or problem { return false }
+  if first.work != 7 { return false }
+  second <- text_edits.merge(first.edits, 5, "ignored", "é", 7, 16) or problem { return false }
+  if second.work != 16 { return false }
+  third <- text_edits.merge(second.edits, 9, "x", "é", 16, 21) or problem { return false }
+  if third.work != 21 { return false }
+  fourth <- text_edits.merge(third.edits, 7, "🙂", "é", 21, 31) or problem { return false }
+  if fourth.work != 31 { return false }
+  fifth <- text_edits.merge(fourth.edits, 5, "ignored", "é", 31, 47) or problem { return false }
+  if fifth.work != 47 { return false }
+  if text_edits.merge(fourth.edits, 5, "ignored", "é", 31, 46) != Error(()) { return false }
+  text_edits.Edits.Pending(prior, current) <- fifth.edits {
+    return prior == [text_edits.Entry(5, "é🙂éé"), text_edits.Entry(7, "🙂é")] && current == text_edits.Entry(9, "xé")
+  }
+  false
+}
+
+pure ordered_edit_scaling(): Bool {
+  mut observed: [Nat] = []
+  for count in [8, 16, 32] {
+    mut source = "<!doctype html><body>"
+    for index in 0..count { source += "<ul>&#32;&#9;</ul>" }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if parsed.nodes.len() != 5 + 2 * count || parsed.diagnostic_count != 0 { return false }
+    for index in 0..count {
+      at = 5 + 2 * index
+      if parsed.nodes[at].name != "ul" || parsed.nodes[at].parent != Some(4) ||
+        parsed.nodes[at + 1].text != " \t" || parsed.nodes[at + 1].parent != Some(at) { return false }
+    }
+    observed = observed.append(parsed.work)
+  }
+  a = observed[0]
+  b = observed[1]
+  c = observed[2]
+  b > a && c > b && c + 2 * a == 3 * b
 }

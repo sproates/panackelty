@@ -1,0 +1,27 @@
+import "references.panack" as references
+import "cases.panack" as corpus
+import stdlib/host as host
+
+main(): Unit {
+  table = references.entities.entries()
+  mut failures: Nat = 0
+  mut count: Nat = 0
+  for item in corpus.cases() {
+    for attribute in [false, true] {
+      count += 1
+      match references.scan(item.input.encode_utf8(), 0, attribute, table, 0, 100000) {
+        Error(problem) => { failures += 1 },
+        Ok(value) => {
+          if value.text != item.text || value.end != item.input.encode_utf8().length() ||
+            value.issues.len() != item.issues {
+            failures += 1
+            print("FAIL " + item.input)
+          }
+        }
+      }
+    }
+  }
+  print("HTML reference corpus: ${count}, failures: ${failures}")
+  if failures > 0 { host.exit(1) }
+  ()
+}

@@ -5,9 +5,17 @@ trap 'rm -r "$work"' 0
 trap 'exit 1' HUP INT TERM
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
-node scripts/generate_html_entities.cjs --check
+PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" scripts/generate_html_entities.panack --check
+PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" compile scripts/generate_html_entities.panack -o "$work/generate.bc" > /dev/null
+"$vm" check "$work/generate.bc" > /dev/null
+"$panack" run "$work/generate.bc" --check
 cp src/html/references.panack src/html/entities.panack src/html/diagnostics.panack "$work/"
-node tests/html_references_generate.cjs tests/fixtures/html_references/entities.json > "$work/main.panack"
+cp tests/fixtures/html_references/runner.panack "$work/main.panack"
+PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" tests/html_references_generate.panack > "$work/cases.panack"
+PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" compile tests/html_references_generate.panack -o "$work/oracle.bc" > /dev/null
+"$vm" check "$work/oracle.bc" > /dev/null
+"$panack" run "$work/oracle.bc" > "$work/cases-bytecode.out"
+cmp "$work/cases.panack" "$work/cases-bytecode.out"
 "$panack" "$work/main.panack" > "$work/source.out"
 grep -qx 'HTML reference corpus: 4462, failures: 0' "$work/source.out"
 "$panack" compile "$work/main.panack" -o "$work/corpus.bc" > /dev/null
@@ -15,14 +23,8 @@ grep -qx 'HTML reference corpus: 4462, failures: 0' "$work/source.out"
 "$panack" run "$work/corpus.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
 # Expected characters derive from codepoints, independently of the generated table.
-node - "$work/wrong.json" <<'JS'
-const fs = require('node:fs');
-const data = JSON.parse(fs.readFileSync('tests/fixtures/html_references/entities.json', 'utf8'));
-data['&amp;'].codepoints = [88];
-fs.writeFileSync(process.argv[2], JSON.stringify(data));
-JS
-node tests/html_references_generate.cjs "$work/wrong.json" > "$work/wrong.panack"
-if "$panack" "$work/wrong.panack" > "$work/wrong.out"; then
+"$panack" run "$work/oracle.bc" --wrong > "$work/cases.panack"
+if "$panack" "$work/main.panack" > "$work/wrong.out"; then
   echo 'Reference oracle accepted a deliberately wrong expected value' >&2
   exit 1
 fi

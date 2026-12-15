@@ -189,6 +189,14 @@ the restored typed bodies. No VM capability or bytecode-format change is involve
 
 ## Repository layout
 
+`src/stdlib/json.panack` is a standalone pure JSON parser. It returns ordered
+tagged values with exact rational numbers and structured errors, with explicit
+input, nesting, value, string and numeric bounds. It imports no project-model or
+HTML code. The compiler's existing manifest parser remains a frozen bootstrap
+dependency pending a separate migration. HTML build/test data generators consume
+the public JSON module, filesystem and SHA-256 APIs; the runtime HTML parser
+does not depend on those generator helpers.
+
 `src/html/document.panack` adds a bounded development document subset with an
 indexed parent-linked tree and pure title/link extraction. A repository-only
 saved-page example exercises file decoding through extraction. Document insertion

@@ -1,5 +1,10 @@
 # Panackelty standard library
 
+`stdlib/json` provides pure JSON parsing with exact rational numbers, ordered
+object members, Unicode handling, structured errors and explicit limits. See
+the [development JSON reference](../../docs/reference/json.md). JSON encoding and
+typed record decoding remain separate work; no published release is implied.
+
 The development-only `internal/worker/async` module exposes byte send/receive
 operations for native-owned workers. `WorkerEndpoint` values can only be supplied
 by the native owner; ordinary source programs cannot construct an owner or start

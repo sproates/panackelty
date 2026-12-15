@@ -1,0 +1,109 @@
+import stdlib/json as json
+import stdlib/testing as testing
+import stdlib/host as host
+
+pure accepted(source: Str, expected: json.Value): Bool { json.parse(source) == Ok(expected) }
+
+pure rejected(source: Str, kind: json.ErrorKind, options: json.Options = json.defaults()): Bool {
+  match json.parse(source, options) {
+    Ok(value) => false,
+    Error(problem) => problem.kind == kind && problem.offset <= source.encode_utf8().length()
+  }
+}
+
+pure check(name: Str, passed: Bool): testing.TestResult {
+  testing.expect(name, passed, "JSON contract mismatch")
+}
+
+pure nesting_boundary(): Bool {
+  mut source = "0"
+  for level in 0..128 { source = "[" + source + "]" }
+  Ok(value) <- json.parse(source, { ..json.defaults(), depth: 128 }) {
+    return rejected("[" + source + "]", json.ErrorKind.NestingLimit(),
+      { ..json.defaults(), depth: 128 })
+  }
+  false
+}
+
+pure original_offset(): Bool {
+  Error(problem) <- json.parse("{\"é\":0,\"é\":1}") {
+    return problem.kind == json.ErrorKind.DuplicateKey() && problem.offset == 8 &&
+      problem.render() == "JSON at byte 8: duplicate object key"
+  }
+  false
+}
+
+pure escaped_segments(): Bool {
+  mut source = "\""
+  mut expected = ""
+  for index in 0..1024 {
+    source += "ab\\né"
+    expected += "ab\né"
+  }
+  source += "\""
+  accepted(source, json.Value.String(expected)) &&
+    rejected(source, json.ErrorKind.StringLimit(), { ..json.defaults(), string_bytes: 5119 })
+}
+
+main(): Unit {
+  mut cases = [
+    check("null", accepted("null", json.Value.Null())),
+    check("boolean true", accepted("true", json.Value.Boolean(true))),
+    check("boolean false", accepted("false", json.Value.Boolean(false))),
+    check("JSON whitespace", accepted(" \t\r\nfalse\r\n", json.Value.Boolean(false))),
+    check("integer beyond binary float precision", accepted("9007199254740993", json.Value.Number(9007199254740993 / 1))),
+    check("negative integer", accepted("-123", json.Value.Number(-123 / 1))),
+    check("exact decimal", accepted("0.1", json.Value.Number(1 / 10))),
+    check("exact negative decimal", accepted("-0.125", json.Value.Number(-1 / 8))),
+    check("positive exponent", accepted("1.25e+3", json.Value.Number(1250 / 1))),
+    check("negative exponent", accepted("125E-3", json.Value.Number(1 / 8))),
+    check("negative zero normalises", accepted("-0.0e2", json.Value.Number(0 / 1))),
+    check("empty string", accepted("\"\"", json.Value.String(""))),
+    check("Unicode string", accepted("\"Jerez é 💡\"", json.Value.String("Jerez é 💡"))),
+    check("Unicode escape", accepted("\"\\u00e9\"", json.Value.String("é"))),
+    check("surrogate pair", accepted("\"\\uD83D\\uDCA1\"", json.Value.String("💡"))),
+    check("escaped controls", accepted("\"\\b\\f\\n\\r\\t\"", json.Value.String(bytes().push(8).push(12).push(10).push(13).push(9).decode_utf8()))),
+    check("escaped punctuation", accepted("\"\\\"\\\\\\/\"", json.Value.String("\"\\/"))),
+    check("escaped NUL", accepted("\"\\u0000\"", json.Value.String(bytes().push(0).decode_utf8()))),
+    check("empty array", accepted("[]", json.Value.Array([]))),
+    check("nested values", accepted("[null,[true,0.5]]", json.Value.Array([json.Value.Null(), json.Value.Array([json.Value.Boolean(true), json.Value.Number(1 / 2)])]))),
+    check("empty object", accepted("{}", json.Value.Object([]))),
+    check("object order and explicit null", accepted("{\"z\":null,\"a\":1}", json.Value.Object([json.Member("z", json.Value.Null()), json.Member("a", json.Value.Number(1 / 1))]))),
+    check("duplicate key", rejected("{\"x\":1,\"x\":2}", json.ErrorKind.DuplicateKey())),
+    check("escaped duplicate key", rejected("{\"x\":1,\"\\u0078\":2}", json.ErrorKind.DuplicateKey())),
+    check("input byte limit", rejected("null", json.ErrorKind.InputLimit(), { ..json.defaults(), input_bytes: 3 })),
+    check("input exact limit", json.parse("null", { ..json.defaults(), input_bytes: 4 }) == Ok(json.Value.Null())),
+    check("scalar at depth zero", json.parse("0", { ..json.defaults(), depth: 0 }) == Ok(json.Value.Number(0 / 1))),
+    check("depth limit", rejected("[[0]]", json.ErrorKind.NestingLimit(), { ..json.defaults(), depth: 1 })),
+    check("value count limit", rejected("[0,1]", json.ErrorKind.ValueLimit(), { ..json.defaults(), values: 2 })),
+    check("object value count limit", rejected("{\"a\":0}", json.ErrorKind.ValueLimit(), { ..json.defaults(), values: 1 })),
+    check("exact value count", json.parse("[0]", { ..json.defaults(), values: 2 }) == Ok(json.Value.Array([json.Value.Number(0 / 1)]))),
+    check("decoded string limit", rejected("\"é\"", json.ErrorKind.StringLimit(), { ..json.defaults(), string_bytes: 1 })),
+    check("escaped string limit", rejected("\"\\uD83D\\uDCA1\"", json.ErrorKind.StringLimit(), { ..json.defaults(), string_bytes: 3 })),
+    check("empty string with zero limit", json.parse("\"\"", { ..json.defaults(), string_bytes: 0 }) == Ok(json.Value.String(""))),
+    check("key string limit", rejected("{\"ab\":0}", json.ErrorKind.StringLimit(), { ..json.defaults(), string_bytes: 1 })),
+    check("number digit limit", rejected("12.34", json.ErrorKind.NumberLimit(), { ..json.defaults(), number_digits: 3 })),
+    check("exponent limit", rejected("1e11", json.ErrorKind.NumberLimit(), { ..json.defaults(), exponent: 10 })),
+    check("negative exponent limit", rejected("1e-11", json.ErrorKind.NumberLimit(), { ..json.defaults(), exponent: 10 })),
+    check("huge exponent bounded", rejected("1e9999999999999999999999999999999", json.ErrorKind.NumberLimit())),
+    check("invalid input option", rejected("null", json.ErrorKind.InvalidOptions(), { ..json.defaults(), input_bytes: 0 })),
+    check("invalid value option", rejected("null", json.ErrorKind.InvalidOptions(), { ..json.defaults(), values: 0 })),
+    check("invalid digit option", rejected("null", json.ErrorKind.InvalidOptions(), { ..json.defaults(), number_digits: 0 })),
+    check("invalid depth option", rejected("null", json.ErrorKind.InvalidOptions(), { ..json.defaults(), depth: 129 })),
+    check("maximum supported nesting", nesting_boundary()),
+    check("original UTF-8 byte offset", original_offset()),
+    check("exact exponent boundary", json.parse("1e3", { ..json.defaults(), exponent: 3 }) == Ok(json.Value.Number(1000 / 1))),
+    check("decoded Unicode byte boundary", json.parse("\"\\u00e9\"", { ..json.defaults(), string_bytes: 2 }) == Ok(json.Value.String("é"))),
+    check("independent parse calls", json.parse("[1,2]") == json.parse("[1,2]")),
+    check("long escaped text assembly and limit", escaped_segments())
+  ]
+  for source in ["", " ", "undefined", "NaN", "Infinity", "+1", "01", "-01", "-", ".1", "1.",
+    "1e", "1e+", "1e-", "true false", "nullx", "[1,]", "{\"a\":1,}", "[", "{", "[1 2]",
+    "{a:1}", "{\"a\" 1}", "{\"a\":}", "\"unfinished", "\"\\x20\"", "\"\\u00xz\"",
+    "\"\\uD800\"", "\"\\uDC00\"", "\"\\uD800\\u0041\"", "\"line\nbreak\"", "\"\\u00\"",
+    "/*comment*/null", "﻿null"] {
+    cases = cases.append(check("reject malformed " + source, rejected(source, json.ErrorKind.Syntax())))
+  }
+  if testing.report(cases) > 0 { host.exit(1) }
+  ()
+}

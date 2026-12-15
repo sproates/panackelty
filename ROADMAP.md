@@ -1,5 +1,12 @@
 # Roadmap
 
+RM#73 has a [public JSON parsing implementation](docs/roadmap/records/json-stdlib-parsing.md)
+ready for review alongside RM#191 / GI#789 in PR #827. Exact values, Unicode,
+duplicate-key rejection and bounds pass 83 focused and 318 pinned corpus checks
+in source and v10, including relocated-installation acceptance. The HTML data
+generators now use Panackelty and the public JSON module. Encoding, typed decoding,
+broader comparative acceptance and release allocation remain open.
+
 The [ordinary-page HTML batch](docs/roadmap/records/html-references-structure.md) adds
 full named references, numeric recovery, omitted document wrappers
 and simple omitted paragraph/list-item endings. Seventy-five focused document

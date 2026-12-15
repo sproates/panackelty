@@ -1,0 +1,47 @@
+// Optional saved-bytecode measurement; no wall-clock threshold gates correctness.
+import stdlib/json as json
+import stdlib/time as time
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+measure(name: Str, source: Str, repeats: Nat): Result[Unit, Str] {
+  expected <- json.parse(source) or problem { return Error(problem.render()) }
+  for sample in 0..5 {
+    start <- time.now() or problem { return Error("Clock unavailable") }
+    for iteration in 0..repeats {
+      value <- json.parse(source) or problem { return Error(problem.render()) }
+      if value != expected { return Error("Non-deterministic JSON result") }
+    }
+    end <- time.now() or problem { return Error("Clock unavailable") }
+    elapsed = end.difference(start).as_nanoseconds()
+    print("${name},${source.encode_utf8().length()},${repeats},${sample},${elapsed}")
+  }
+  Ok(())
+}
+
+run(): Result[Unit, Str] {
+  mut text = "a"
+  for doubling in 0..16 {
+    text += text
+    if doubling == 11 || doubling == 13 || doubling == 15 {
+      measure("string", "\"" + text + "\"", 20)
+        or problem { return Error(problem) }
+    }
+  }
+  path <- paths.from_text("tests/fixtures/html_references/entities.json")
+    or problem { return Error("Invalid fixture path") }
+  data <- files.read(path, 200000) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  measure("entities", source, 5)
+}
+
+main(): Unit {
+  print("workload,bytes,repeats,sample,parse_and_compare_ns")
+  run() or problem {
+    host.stderr(problem)
+    host.exit(1)
+  }
+  ()
+}

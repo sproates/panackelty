@@ -1,5 +1,16 @@
 # Specification coverage
 
+The [JSON checks](json.sh) run 83 focused assertions, all 318 pinned JSONTestSuite
+cases and a file-inspection program in source and verified v10. They assert exact
+values, Unicode, duplicates, source offsets, limits and independent calls. The
+[corpus policy](fixtures/json/README.md) records every implementation-defined
+outcome and the stricter duplicate-key policy. An intentionally wrong expectation
+must fail exactly once. [Relocated installation checks](json_installed.sh) pass
+the same focused tests and example outside the source checkout. This is parsing
+coverage, not acceptance of JSON encoding or typed decoding. The new module and
+HTML generator support remain unmeasured in the source-coverage collection;
+all 86 report-integrity checks pass after inventory updates.
+
 The [HTML document tests](html_document.sh) exercise 75 focused contracts plus
 the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection

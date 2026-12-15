@@ -45,6 +45,52 @@ pure escaped_segments(): Bool {
     rejected(source, json.ErrorKind.StringLimit(), { ..json.defaults(), string_bytes: 5119 })
 }
 
+pure wide_object(order: Nat): Bool {
+  mut source = "{"
+  mut expected: [json.Member] = []
+  for index in 0..4096 {
+    number = if order == 0 { index } else if order == 1 { (4095 / 1 - index).nat() }
+      else { (index * 2053) % 4096 }
+    padding = if number < 10 { "000" } else if number < 100 { "00" }
+      else if number < 1000 { "0" } else { "" }
+    name = "key${padding}${number}"
+    if index > 0 { source += "," }
+    source += "\"${name}\":null"
+    expected = expected.append(json.Member(name, json.Value.Null()))
+  }
+  if !accepted(source + "}", json.Value.Object(expected)) { return false }
+  // The duplicate must win over the missing colon/value and retain its byte offset.
+  duplicate = source + ",\"key0000\""
+  Error(problem) <- json.parse(duplicate) {
+    return problem.kind == json.ErrorKind.DuplicateKey() &&
+      problem.offset == source.encode_utf8().length() + 1
+  }
+  false
+}
+
+pure rotated_duplicates(): Bool {
+  for keys in [["c", "b", "a"], ["a", "b", "c"], ["c", "a", "b"], ["a", "c", "b"]] {
+    prefix = "{\"${keys[0]}\":0,\"${keys[1]}\":0,\"${keys[2]}\":0"
+    for name in keys {
+      if !rejected(prefix + ",\"${name}\":0}", json.ErrorKind.DuplicateKey()) { return false }
+    }
+  }
+  true
+}
+
+pure unfinished_offsets(): Bool {
+  for source in ["\"abc", "\"é", "\"ab\\n", "[\"é", "\"abc\\", "\"\\uD800", "\"\\uD800\\", "\"\\u00"] {
+    match json.parse(source) {
+      Ok(value) => { return false },
+      Error(problem) => {
+        if problem.kind != json.ErrorKind.Syntax() ||
+          problem.offset != source.encode_utf8().length() { return false }
+      }
+    }
+  }
+  true
+}
+
 main(): Unit {
   mut cases = [
     check("null", accepted("null", json.Value.Null())),
@@ -95,7 +141,12 @@ main(): Unit {
     check("exact exponent boundary", json.parse("1e3", { ..json.defaults(), exponent: 3 }) == Ok(json.Value.Number(1000 / 1))),
     check("decoded Unicode byte boundary", json.parse("\"\\u00e9\"", { ..json.defaults(), string_bytes: 2 }) == Ok(json.Value.String("é"))),
     check("independent parse calls", json.parse("[1,2]") == json.parse("[1,2]")),
-    check("long escaped text assembly and limit", escaped_segments())
+    check("long escaped text assembly and limit", escaped_segments()),
+    check("wide ordered object", wide_object(0)),
+    check("wide reverse object", wide_object(1)),
+    check("wide permuted object", wide_object(2)),
+    check("duplicate keys after all rotations", rotated_duplicates()),
+    check("unfinished strings point to EOF", unfinished_offsets())
   ]
   for source in ["", " ", "undefined", "NaN", "Infinity", "+1", "01", "-01", "-", ".1", "1.",
     "1e", "1e+", "1e-", "true false", "nullx", "[1,]", "{\"a\":1,}", "[", "{", "[1 2]",

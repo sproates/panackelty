@@ -1,11 +1,12 @@
 # Next release status
 
-The [JSON standard-library batch](roadmap/records/json-stdlib-parsing.md) is ready
-for review alongside the HTML changes in PR #827. It provides exact numeric
+The [JSON standard-library batch](roadmap/records/json-stdlib-parsing.md) was reviewed
+alongside the HTML changes in PR #827. It provides exact numeric
 values, Unicode, ordered objects, diagnostics and limits, and replaces the two
-new Node generators with Panackelty tools. All 83 JSON checks, 318 corpus cases,
-source/saved-v10 examples and relocated-installation checks pass. Review and
-updated hosted acceptance remain pending; no release allocation is selected.
+new Node generators with Panackelty tools. All 88 JSON checks, 318 corpus cases,
+source/saved-v10 examples and relocated-installation checks pass. Review findings
+are addressed; delivery takes effect when current-head hosted acceptance passes
+and PR #827 merges. No release allocation is selected.
 
 The [ordinary-page HTML batch](roadmap/records/html-references-structure.md) adds
 full named references, numeric recovery, omitted document wrappers

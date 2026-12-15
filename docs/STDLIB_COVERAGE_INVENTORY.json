@@ -1746,7 +1746,7 @@
       "publicFunctionDeclarations": [
         { "name": "render", "line": 21 },
         { "name": "defaults", "line": 33 },
-        { "name": "parse", "line": 351 }
+        { "name": "parse", "line": 409 }
       ],
       "imports": [],
       "directTestConsumers": ["tests/runner/json_unit.panack", "tests/json_corpus.panack", "tests/fixtures/json/inspect.panack"],

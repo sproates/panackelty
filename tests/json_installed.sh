@@ -13,7 +13,7 @@ vm=$prefix/libexec/panackelty/panack-vm
 unset PANACKELTY_BOOTSTRAP_ROOT PANACKELTY_STDLIB_PATH PANACKELTY_COMPILE_CACHE_DIR
 cd "$work"
 "$panack" unit.panack > source.out
-grep -qx 'tests: 83, failures: 0' source.out
+grep -qx 'tests: 88, failures: 0' source.out
 "$panack" compile unit.panack -o unit.bc > /dev/null
 "$vm" check unit.bc > /dev/null
 "$panack" run unit.bc > bytecode.out
@@ -24,4 +24,4 @@ cmp example.stdout inspect-source.out
 "$vm" check inspect.bc > /dev/null
 "$panack" run inspect.bc example.json > inspect-bytecode.out
 cmp example.stdout inspect-bytecode.out
-printf '%s\n' 'JSON relocated installation: 83 checks and file inspection passed in source and saved v10.'
+printf '%s\n' 'JSON relocated installation: 88 checks and file inspection passed in source and saved v10.'

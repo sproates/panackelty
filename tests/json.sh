@@ -6,7 +6,7 @@ trap 'exit 1' HUP INT TERM
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 "$panack" tests/runner/json_unit.panack > "$work/unit-source.out"
-grep -qx 'tests: 83, failures: 0' "$work/unit-source.out"
+grep -qx 'tests: 88, failures: 0' "$work/unit-source.out"
 "$panack" compile tests/runner/json_unit.panack -o "$work/unit.bc" > /dev/null
 "$vm" check "$work/unit.bc" > /dev/null
 "$panack" run "$work/unit.bc" > "$work/unit-bytecode.out"
@@ -40,4 +40,4 @@ for mode in source bytecode; do
     test -s "$work/error.err"
   done
 done
-printf '%s\n' 'JSON: 83 focused checks, 318 pinned corpus cases and file inspection passed in source and saved v10.'
+printf '%s\n' 'JSON: 88 focused checks, 318 pinned corpus cases and file inspection passed in source and saved v10.'

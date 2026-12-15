@@ -1,6 +1,6 @@
 # Specification coverage
 
-The [JSON checks](json.sh) run 83 focused assertions, all 318 pinned JSONTestSuite
+The [JSON checks](json.sh) run 88 focused assertions, all 318 pinned JSONTestSuite
 cases and a file-inspection program in source and verified v10. They assert exact
 values, Unicode, duplicates, source offsets, limits and independent calls. The
 [corpus policy](fixtures/json/README.md) records every implementation-defined

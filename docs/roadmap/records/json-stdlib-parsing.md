@@ -30,7 +30,7 @@ The deliberately incorrect oracle still fails exactly two context assertions.
 
 ## Validation and review
 
-All 83 focused checks and 318 pinned JSONTestSuite cases pass in source and
+All 88 focused checks and 318 pinned JSONTestSuite cases pass in source and
 verified v10, as do complete file-inspection output and error paths. The
 [corpus policy](../../../tests/fixtures/json/README.md) explicitly classifies all
 implementation-defined cases and the two duplicate-key policy differences.
@@ -38,12 +38,15 @@ The wrong-expectation mutation produces exactly one failure. All 86 coverage
 integrity tests pass; the new sources are explicitly unmeasured in that corpus.
 
 A temporary installation was built with `make install`, relocated, and tested
-outside the checkout with source and saved-v10 execution: all 83 checks and the
+outside the checkout with source and saved-v10 execution: all 88 checks and the
 file-inspection output passed. The latest published stable installation is still
 alpha.16 and was left unchanged. No compiler or bootstrap input changed.
 
-Independent review of both HTML and JSON is pending before integration. Address
-the findings and rerun affected checks. The wider parser
+Independent review covered both HTML and JSON. It identified quadratic object-key
+detection and inconsistent EOF offsets. Duplicate detection now uses a private AVL
+tree; tests cover ordered, reversed and permuted keys, duplicate error precedence,
+all rotation shapes, and truncated strings/escapes at original UTF-8 EOF offsets.
+The wider parser
 project aims to compare favourably with Beautiful Soup and Scrapy: standards and
 malformed-input coverage, usable extraction APIs, predictable errors and limits,
 and measured throughput/memory are acceptance dimensions. These are goals to
@@ -77,5 +80,29 @@ and the HTML comparative-acceptance area; review them before claiming competitiv
 performance or replacing existing compiler JSON consumers. No numeric acceptance
 budget has been invented for this first implementation.
 
-Status: implementation and focused validation complete, review/integration pending.
+### Review-driven scaling correction
+
+The initial duplicate-key Map scanned and copied its accumulated entries on each
+insertion. Review measured 25.770 seconds to parse 65,535 unique members within
+the defaults (709,776 bytes). The replacement AVL set keeps logarithmic height
+and preserves immediate duplicate detection and input member order. Independent
+invariant probes confirmed ordering, stored heights and balance on 4,096 sorted,
+reversed and permuted keys, including duplicate detection for every key.
+
+The expanded [five-sample profile](json-parser-reviewed-profile.csv) uses the same
+saved-bytecode method above, including equality and excluding construction. Median
+times for 1,024 / 4,096 / 16,384 / 65,535-member objects were 34.85 / 161.94 /
+688.77 / 3,021.26 ms. The earlier review numbers were single parse-only samples,
+so this is evidence of the scaling correction, not a controlled speedup ratio.
+Arrays at those widths measured 11.86 / 45.21 / 190.98 / 755.17 ms. A 98,306-byte
+escaped string took 110.38 ms; a 4,096-digit number with exponent -4096 took
+16.58 ms. These workloads complete under the existing defaults; this does not
+establish a comparative performance target. Reference-dense HTML text coalescing
+remains work-bounded but quadratic and needs measurement before comparative acceptance.
+
+Follow-up review found no remaining blockers within this batch. The HTML review
+found no correctness blocker within its documented subset.
+
+Status: implementation, review and focused validation complete. Delivery takes
+effect on PR #827 merging after current-head hosted acceptance.
 The wider RM#73 remains open. No release allocation or website publication is selected.

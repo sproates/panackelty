@@ -34,7 +34,24 @@ run(): Result[Unit, Str] {
     or problem { return Error("Invalid fixture path") }
   data <- files.read(path, 200000) or problem { return Error(problem.render()) }
   source <- utf8.decode(data) or problem { return Error(problem.render()) }
-  measure("entities", source, 5)
+  measure("entities", source, 5) or problem { return Error(problem) }
+  for count in [1024, 4096, 16384, 65535] {
+    mut object = "{"
+    mut array = "["
+    for index in 0..count {
+      if index > 0 { object += ","; array += "," }
+      object += "\"k${index}\":0"
+      array += "0"
+    }
+    measure("object", object + "}", 1) or problem { return Error(problem) }
+    measure("array", array + "]", 1) or problem { return Error(problem) }
+  }
+  mut escaped = ""
+  for index in 0..16384 { escaped += "\\u0061" }
+  measure("escaped", "\"" + escaped + "\"", 1) or problem { return Error(problem) }
+  mut digits = ""
+  for index in 0..4096 { digits += "9" }
+  measure("number", digits + "e-4096", 1)
 }
 
 main(): Unit {

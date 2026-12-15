@@ -152,6 +152,7 @@ pure read_string(data: Bytes, start: Nat, options: Options): Result[TextPart, Js
     } else {
       escape_start = index
       escaped = at(data, index + 1)
+      if escaped == 256 { return Error(bad(data.length(), "unfinished string escape")) }
       mut output = bytes()
       if escaped == 34 || escaped == 92 || escaped == 47 {
         output = output.push(escaped)
@@ -167,6 +168,9 @@ pure read_string(data: Bytes, start: Nat, options: Options): Result[TextPart, Js
         index = first.end
         mut scalar = first.value
         if scalar >= 55296 && scalar <= 56319 {
+          if at(data, index) == 256 || (at(data, index) == 92 && at(data, index + 1) == 256) {
+            return Error(bad(data.length(), "unfinished surrogate pair"))
+          }
           if at(data, index) != 92 || at(data, index + 1) != 117 {
             return Error(bad(escape_start, "unpaired high surrogate"))
           }
@@ -193,7 +197,7 @@ pure read_string(data: Bytes, start: Nat, options: Options): Result[TextPart, Js
       builder = updated
     }
   }
-  Error(bad(start, "unfinished string"))
+  Error(bad(data.length(), "unfinished string"))
 }
 
 pure read_digits(data: Bytes, start: Nat, initial: Nat, count: Nat,
@@ -300,25 +304,79 @@ pure read_array(data: Bytes, start: Nat, depth: Nat, remaining: Nat,
   Error(bad(index, "unfinished array"))
 }
 
+// Persistent AVL set: bounded tree height keeps duplicate detection logarithmic
+// even for ordered keys. Member order remains in the separate output array.
+enum Keys { NoKeys, Key(Str, Nat, Keys, Keys) }
+
+pure key_height(tree: Keys): Nat {
+  match tree { NoKeys() => 0, Key(name, height, left, right) => height }
+}
+
+pure key_node(name: Str, left: Keys, right: Keys): Keys {
+  a = key_height(left)
+  b = key_height(right)
+  Key(name, 1 + if a > b { a } else { b }, left, right)
+}
+
+pure balance_keys(name: Str, left: Keys, right: Keys): Keys {
+  if key_height(left) > key_height(right) + 1 {
+    Key(lname, height, ll, lr) <- left {
+      if key_height(ll) >= key_height(lr) {
+        return key_node(lname, ll, key_node(name, lr, right))
+      }
+      Key(mname, middle_height, ml, mr) <- lr {
+        return key_node(mname, key_node(lname, ll, ml), key_node(name, mr, right))
+      }
+    }
+  }
+  if key_height(right) > key_height(left) + 1 {
+    Key(rname, height, rl, rr) <- right {
+      if key_height(rr) >= key_height(rl) {
+        return key_node(rname, key_node(name, left, rl), rr)
+      }
+      Key(mname, middle_height, ml, mr) <- rl {
+        return key_node(mname, key_node(name, left, ml), key_node(rname, mr, rr))
+      }
+    }
+  }
+  key_node(name, left, right)
+}
+
+pure insert_key(tree: Keys, name: Str): Result[Keys, Unit] {
+  match tree {
+    NoKeys() => Ok(key_node(name, NoKeys(), NoKeys())),
+    Key(previous, height, left, right) => {
+      if name == previous { return Error(()) }
+      if name < previous {
+        updated <- insert_key(left, name)
+        Ok(balance_keys(previous, updated, right))
+      } else {
+        updated <- insert_key(right, name)
+        Ok(balance_keys(previous, left, updated))
+      }
+    }
+  }
+}
+
 pure read_object(data: Bytes, start: Nat, depth: Nat, remaining: Nat,
   options: Options): Result[Parsed, JsonError] {
   mut index = skip_space(data, start + 1)
   mut members: [Member] = []
-  mut seen: Map[Str, Bool] = map()
+  mut seen = NoKeys()
   mut nodes: Nat = 1
   if at(data, index) == 125 { return Ok(Parsed(Object(members), index + 1, nodes)) }
   while true {
     key_start = index
     key <- read_string(data, index, options)
-    if seen.has(key.value) {
+    updated <- insert_key(seen, key.value) or problem {
       return Error(JsonError(DuplicateKey(), key_start, "duplicate object key"))
     }
+    seen = updated
     index = skip_space(data, key.end)
     if at(data, index) != 58 { return Error(bad(index, "expected colon after object key")) }
     available = if remaining >= nodes { (remaining / 1 - nodes).nat() } else { 0 }
     child <- read_value(data, index + 1, depth + 1, available, options)
     members = members.append(Member(key.value, child.value))
-    seen = seen.put(key.value, true)
     nodes += child.nodes
     index = skip_space(data, child.end)
     if at(data, index) == 125 { return Ok(Parsed(Object(members), index + 1, nodes)) }

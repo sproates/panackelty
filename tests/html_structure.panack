@@ -122,7 +122,12 @@ pure generated_siblings(): Bool {
 }
 
 pub pure cases(): [testing.TestResult] {
-  [testing.expect("complete nodes including provenance", full_snapshot(), "complete node mismatch"),
+  [testing.expect("deferred text preserves output byte limits", deferred_output_limits(), "deferred output mismatch"),
+   testing.expect("strict EOF errors precede deferred finalisation", deferred_strict_eof(), "deferred EOF mismatch"),
+   testing.expect("many deferred text nodes retain independent values", deferred_many_nodes(), "many deferred nodes mismatch"),
+   testing.expect("deferred text edits retain distinct nodes and barriers", deferred_text_updates(), "deferred text mismatch"),
+   testing.expect("deferred text finalisation respects work and node limits", deferred_text_limits(), "deferred limit mismatch"),
+   testing.expect("complete nodes including provenance", full_snapshot(), "complete node mismatch"),
    testing.expect("tree oracle detects mutations", mutation_controls(), "mutation escaped comparison"),
    testing.expect("independent UTF-8 resource boundaries", independent_limits(), "boundary mismatch"),
    testing.expect("generated sibling trees and bounds", generated_siblings(), "generated tree mismatch"),
@@ -343,4 +348,67 @@ pure text_work_scaling(): Bool {
   c = observed[2]
   // For sizes 16/32/64, equal per-section work gives c - b = 2 * (b - a).
   b > a && c > b && c + 2 * a == 3 * b
+}
+
+pure deferred_text_updates(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;<li>x</li>&#32;&#32;</ul><ol>&#32;&#32;</ol>tail</body></html><!--outer--> &#32;"
+  parsed <- html.parse(source, options()) or problem { return false }
+  if parsed.nodes.len() != 14 || parsed.diagnostic_count != 0 { return false }
+  for index in [6, 9, 11] {
+    item = parsed.nodes[index]
+    expected_parent = if index == 11 { 10 } else { 5 }
+    if item.kind != html.Kind.Text() || item.text != "  " || item.parent != Some(expected_parent) { return false }
+  }
+  parsed.nodes[7].name == "li" && parsed.nodes[8].text == "x" && parsed.nodes[8].parent == Some(7) &&
+    parsed.nodes[12].text == "tail  " && parsed.nodes[12].parent == Some(4) &&
+    parsed.nodes[13].text == "outer" && parsed.nodes[13].parent == Some(0)
+}
+
+pure deferred_text_limits(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;</ul><ol>&#32;&#32;</ol>"
+  parsed <- html.parse(source, { ..options(), nodes: 9 }) or problem { return false }
+  if parsed.nodes.len() != 9 || parsed.nodes[6].text != "  " || parsed.nodes[8].text != "  " { return false }
+  total = parsed.work
+  below = if total > 0 { total - 1 } else { 0 }
+  exact <- html.parse(source, { ..options(), nodes: 9, work: total }) or problem { return false }
+  if exact != parsed { return false }
+  limited = html.parse(source, { ..options(), work: below })
+  if limited != Error(html.ParseError(html.Problem.WorkLimit(), source.encode_utf8().length(), "parser work limit")) { return false }
+  Error(problem) <- html.parse(source, { ..options(), nodes: 8 }) { return problem.kind == html.Problem.NodeLimit() }
+  false
+}
+
+pure deferred_many_nodes(): Bool {
+  for count in [1, 2, 40] {
+    mut source = "<!doctype html><body>"
+    for index in 0..count { source += "<ul>&#32;&#9;</ul>" }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if parsed.nodes.len() != 5 + 2 * count || parsed.diagnostic_count != 0 { return false }
+    for index in 0..count {
+      at = 5 + 2 * index
+      if parsed.nodes[at].name != "ul" || parsed.nodes[at].parent != Some(4) ||
+        parsed.nodes[at + 1].text != " \t" || parsed.nodes[at + 1].parent != Some(at) { return false }
+    }
+  }
+  true
+}
+
+pure deferred_output_limits(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;</ul><ol>&#32;&#32;</ol>"
+  // Four "html/head/body" names including the doctype (16 bytes), ul/ol (4),
+  // and four retained spaces. Pending text storage is not additional output.
+  parsed <- html.parse(source, { ..options(), output_bytes: 24 }) or problem { return false }
+  if parsed.nodes[6].text != "  " || parsed.nodes[8].text != "  " { return false }
+  Error(problem) <- html.parse(source, { ..options(), output_bytes: 23 }) { return problem.kind == html.Problem.OutputLimit() }
+  false
+}
+
+pure deferred_strict_eof(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;</ul><ol>&#32;&#32;</ol><div"
+  Error(problem) <- html.parse(source, { ..options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind {
+      return issue.code == html.comments.Code.EofInTag() && problem.offset == source.encode_utf8().length() && issue.span.start.offset == problem.offset
+    }
+  }
+  false
 }

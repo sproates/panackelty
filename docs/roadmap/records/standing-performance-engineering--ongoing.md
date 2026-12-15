@@ -1212,3 +1212,15 @@ repeat. Independent review approved integration with those limits disclosed.
 The primary implementer retains ordinary-page controls in upcoming slices.
 Native map insertion still scans/copies and text-copy rebuilding remains open;
 this is not final parser/crawler performance acceptance.
+
+## Deferred HTML text updates, 15 December 2026
+
+[Deferred updates](html-deferred-text.md) improve measured size-512 merge cases
+by 23.9–40.9%. Ordinary article512 is repeatedly about 4% (5 ms) slower; this
+regression remains open. Independent review supports the targeted gains with
+that trade-off disclosed. The primary implementer will profile edit-state
+plumbing on non-merging pages and measure a fast path; causality is unproven.
+Many-edits512 logical work rises from 323,845 to 1,506,826 under conservative
+map/finalisation charges; previously sufficient work limits can fail. Reducing
+that budget cost is also open. No new passing threshold or final parser
+performance acceptance is claimed.

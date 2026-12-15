@@ -475,11 +475,15 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
   unfinished_tag(data, name.text, closing, work, notes, options)
 }
 
-record Stored { nodes: [Node], index: Nat, work: Nat }
+// Arena text may be stale until finalisation; merge readers must consult edits.
+// Metadata and indices remain authoritative throughout parsing.
+record TextEdits { values: Map[Nat, Str], count: Nat }
+
+record Stored { nodes: [Node], index: Nat, work: Nat, edits: TextEdits }
 
 // Arena order is creation order; parent indices are authoritative. Later text
 // after </body> can extend an earlier body text node across outer comments.
-pure store_node(nodes: [Node], node: Node, used: Nat, options: Options): Result[Stored, ParseError] {
+pure store_node(nodes: [Node], node: Node, used: Nat, options: Options, edits: TextEdits): Result[Stored, ParseError] {
   mut work = used
   if node.kind == Text() {
     mut index = nodes.len()
@@ -493,18 +497,18 @@ pure store_node(nodes: [Node], node: Node, used: Nat, options: Options): Result[
       work = next_work
       if previous.parent == node.parent {
         if previous.kind != Text() { break }
-        copy_work <- charge(work, nodes.len() + previous.text.encode_utf8().length() + node.text.encode_utf8().length(), options, node.offset)
-        mut updated: [Node] = []
-        for slot in 0..nodes.len() {
-          updated = updated.append(if slot == index { { ..previous, text: previous.text + node.text } } else { nodes[slot] })
-        }
-        return Ok(Stored(updated, index, copy_work))
+        lookup_work <- charge(work, 2 * edits.count + 1, options, node.offset)
+        present = edits.values.has(index)
+        text = if present { edits.values.get(index) } else { previous.text }
+        copy_work <- charge(lookup_work, edits.count + 1 + text.encode_utf8().length() + node.text.encode_utf8().length(), options, node.offset)
+        updated = TextEdits(edits.values.put(index, text + node.text), edits.count + if present { 0 } else { 1 })
+        return Ok(Stored(nodes, index, copy_work, updated))
       }
     }
   }
   if nodes.len() >= options.nodes { return Error(fail(NodeLimit(), node.offset, "node limit")) }
   final_work <- charge(work, 1, options, node.offset)
-  Ok(Stored(nodes.append(node), nodes.len(), final_work))
+  Ok(Stored(nodes.append(node), nodes.len(), final_work, edits))
 }
 
 pure body_void(name: Str): Bool {
@@ -778,18 +782,18 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes))
 }
 
-record Allocated { nodes: [Node], index: Nat, work: Nat, output: Nat, attributes: Nat }
+record Allocated { nodes: [Node], index: Nat, work: Nat, output: Nat, attributes: Nat, edits: TextEdits }
 
 pure allocate(nodes: [Node], node: Node, used: Nat, output: Nat, attributes: Nat,
-  options: Options): Result[Allocated, ParseError] {
+  options: Options, edits: TextEdits): Result[Allocated, ParseError] {
   if node.depth > options.depth { return Error(fail(DepthLimit(), node.offset, "tree depth limit")) }
   total_attributes = attributes + node.attributes.len()
   if total_attributes > options.attributes { return Error(fail(AttributeLimit(), node.offset, "document attribute limit")) }
   mut total = output + node.name.encode_utf8().length() + node.text.encode_utf8().length()
   for attribute in node.attributes { total += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
   if total > options.output_bytes { return Error(fail(OutputLimit(), node.offset, "retained document byte limit")) }
-  stored <- store_node(nodes, node, used, options)
-  Ok(Allocated(stored.nodes, stored.index, stored.work, total, total_attributes))
+  stored <- store_node(nodes, node, used, options, edits)
+  Ok(Allocated(stored.nodes, stored.index, stored.work, total, total_attributes, stored.edits))
 }
 
 pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
@@ -802,6 +806,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   table = references.entities.entries()
   mut work = initial_work
   mut nodes = [Node(DocumentRoot(), "", "", [], None(), 0, 0, false)]
+  mut edits = TextEdits(map(), 0)
   mut stack: [Nat] = [0]
   mut open: Nat = 1
   mut index: Nat = 0
@@ -1027,8 +1032,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       }
       if implied != "" {
         parent = nodes[parent_index]
-        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), work, output_bytes, attribute_count, options)
+        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), work, output_bytes, attribute_count, options, edits)
         nodes = created.nodes
+        edits = created.edits
         work = created.work
         output_bytes = created.output
         if implied == "body" { body_index = created.index }
@@ -1069,8 +1075,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
     }
     created <- allocate(nodes, Node(token.kind, token.name, token.text, token.attributes,
-      Some(parent_index), parent.depth + 1, start, false), work, output_bytes, attribute_count, options)
+      Some(parent_index), parent.depth + 1, start, false), work, output_bytes, attribute_count, options, edits)
     nodes = created.nodes
+    edits = created.edits
     work = created.work
     output_bytes = created.output
     attribute_count = created.attributes
@@ -1086,6 +1093,17 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       stack = active.append(created.index)
       open += 1
     }
+  }
+  if edits.count > 0 {
+    // Charge the final copy and conservative worst-case index lookup work.
+    finished_work <- charge(work, nodes.len() * (2 * edits.count + 1), options, data.length())
+    mut finished: [Node] = []
+    for slot in 0..nodes.len() {
+      item = nodes[slot]
+      finished = finished.append(if edits.values.has(slot) { { ..item, text: edits.values.get(slot) } } else { item })
+    }
+    nodes = finished
+    work = finished_work
   }
   Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work, mode))
 }

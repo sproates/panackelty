@@ -61,8 +61,8 @@ adds address, article, aside, blockquote, center, details, dialog, fieldset,
 figcaption, figure, footer, header, hgroup, main, nav, search, section and summary
 as flow containers. Area, embed, input, param, source, track, wbr and hr are void
 nodes. Pre/listing ignore one initial LF token and otherwise preserve whitespace
-while parsing markup and references. Container and hr starts close a directly
-open paragraph; broader scope and formatting repair remain unsupported.
+while parsing markup and references. Container and hr starts close an open paragraph through ordinary descendants;
+formatting reconstruction remains unsupported.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Non-ASCII name scalars and state-appropriate punctuation
@@ -161,7 +161,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 148 document checks, twenty attribute, six page-structure and ten end-tag
+The 148 document checks, twenty attribute, six page-structure and 23 end-tag
 groups plus functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
@@ -190,3 +190,16 @@ remains current. Edit state stays in the parse loop, outside ordinary allocation
 helpers. A forward final pass materialises the document with linear work charges;
 finalisation can fail its work budget at EOF. Earlier-index updates remain
 supported through charged binary search and reconstruction.
+
+The [paragraph/list recovery slice](../../docs/roadmap/records/html-paragraph-list-recovery.md)
+adds scoped p/li endings and implied endings on block/item starts. A stray `</p>`
+diagnoses and inserts an empty paragraph at the current parent; its attributes
+are empty, `implied` is true and its offset identifies the end tag. An unmatched
+`</li>` diagnoses and leaves the stack unchanged. Item end tags stop at ul/ol
+boundaries; new-item searches also stop at intervening special elements except
+address, div and p. Items outside lists are retained. UnexpectedStartTag reports
+intervening ordinary descendants on implicit closure. All scans and allocations
+consume the existing limits, with strict errors preceding synthetic allocation.
+The no-paragraph shortcut relies on the current admitted child types and must be
+revisited when those types expand. Pre-body p/li end recovery, formatting repair
+and general body-end recovery remain outside this slice.

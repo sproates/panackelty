@@ -1234,3 +1234,14 @@ the fresh pre-deferred article512 comparison does not show the earlier recurring
 slowdown. Independent review supports ending this bounded pass and resuming
 paragraph/list recovery. The primary implementer retains these controls during
 feature work; overall parser performance and comparative acceptance remain open.
+
+### Paragraph/list recovery: 15 December 2026
+
+The [recovery slice](html-paragraph-list-recovery.md) initially added 11.9–14.5%
+to large ordinary div/article medians. Removing a redundant insertion pass and
+skipping impossible paragraph searches reduces the final size-512 cost to
+4.4–5.2%; size-128 controls retain 7.1–10.4%, and small controls are mixed.
+The parser implementation owner proposes accepting this bounded feature trade-off;
+independent review supports it. Retain the ordinary and deep-scope controls and
+review changes during the next body/generic-end recovery slice, before integrated
+comparative acceptance. No general performance threshold or acceptance is implied.

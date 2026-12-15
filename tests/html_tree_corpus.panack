@@ -32,7 +32,7 @@ run(wrong: Bool): Result[Nat, Str] {
   // A sentinel finishes the final case without changing the pinned fixture.
   for line in lines(source).append("#data") {
     if line == "#data" {
-      if (index > 0 && index <= 10) || (index >= 63 && index <= 68) {
+      if (index > 0 && index <= 10) || (index >= 63 && index <= 68) || index == 29 || index == 104 {
         parsed <- html.parse(input, structure.options()) or problem { return Error(problem.detail) }
         oracle = if wrong && index == 2 { expected + "|     <unexpected>\n" } else { expected }
         if structure.tree(parsed.nodes) != oracle { failed += 1 }
@@ -52,7 +52,7 @@ run(wrong: Bool): Result[Nat, Str] {
     }
     else if state == "document" && line != "" { expected += line + "\n" }
   }
-  if selected != 16 || index != 113 { return Error("Pinned tree inventory changed") }
+  if selected != 18 || index != 113 { return Error("Pinned tree inventory changed") }
   if failed > 0 { return Error("Tree oracle mismatches: ${failed}") }
   Ok(selected)
 }
@@ -60,7 +60,7 @@ run(wrong: Bool): Result[Nat, Str] {
 main(): Unit {
   result = run(host.arguments().len() > 0)
   match result {
-    Ok(count) => print("HTML trees: ${count} selected, 96 excluded"),
+    Ok(count) => print("HTML trees: ${count} selected, 94 excluded"),
     Error(problem) => { host.stderr(problem); host.exit(1) }
   }
   ()

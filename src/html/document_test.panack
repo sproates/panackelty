@@ -640,7 +640,7 @@ pub pure cases(): [testing.TestResult] {
     check("missing doctype sets quirks", quirks()),
     check("ordinary mismatched nesting recovers", body_text("<!doctype html><div><span>x</div>", "x", [html.comments.Code.UnexpectedEndTag()])),
     check("omitted li end", matches(page("<ul><li><a href=a>A</a><li><a href=b>B</a></ul>"), Some("A & B"), [html.Link("a", "A"), html.Link("b", "B")])),
-    check("block inside paragraph", rejected(page("<p><div>x</div></p>"), html.Problem.Unsupported())),
+    check("block closes paragraph and stray end recovers", body_text(page("<p><div>x</div></p>"), "A & Bx", [html.comments.Code.UnexpectedEndTag()])),
     check("nested anchors", rejected(page("<a><span><a>x</a></span></a>"), html.Problem.Unsupported())),
     check("tables explicit unsupported", rejected(page("<table><tr><td>x</td></tr></table>"), html.Problem.Unsupported())),
     check("script data keeps markup inert", element_text(page("<script>x &amp; <a href=x>fake</a></script>"), "script", "x &amp; <a href=x>fake</a>", [])),

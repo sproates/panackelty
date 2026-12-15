@@ -42,9 +42,96 @@ pure boundaries(): Bool {
       } or { return false }
     }
   }
-  for source in ["<div><b>x</div>", "<div><a href=x>x</div>", "<section><code>x</section>", "<p><span>x</p>", "<div></body>"] {
+  for source in ["<div><b>x</div>", "<div><a href=x>x</div>", "<section><code>x</section>", "<p><b>x</p>", "<div></body>", "<p><b>x<p>", "<ul><li><em>x<li>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure paragraph_starts(): Bool {
+  for name in ["p", "div", "address", "article", "aside", "blockquote", "center",
+    "details", "dialog", "fieldset", "figcaption", "figure", "footer", "header",
+    "hgroup", "main", "nav", "search", "section", "summary", "ul", "ol",
+    "h1", "h2", "h3", "h4", "h5", "h6", "pre", "listing", "xmp"] {
+    if !checked("<p><span>x<${name}>y</${name}>",
+      "|     <p>\n|       <span>\n|         \"x\"\n|     <${name}>\n|       \"y\"\n",
+      [html.comments.Code.UnexpectedStartTag()], [10]) {
+      // Lists cannot contain non-whitespace text in the current subset.
+      if name != "ul" && name != "ol" { return false }
+      if !checked("<p><span>x<${name}></${name}>",
+        "|     <p>\n|       <span>\n|         \"x\"\n|     <${name}>\n",
+        [html.comments.Code.UnexpectedStartTag()], [10]) { return false }
+    }
+  }
+  checked("<p><span>x<hr>y", "|     <p>\n|       <span>\n|         \"x\"\n|     <hr>\n|     \"y\"\n",
+    [html.comments.Code.UnexpectedStartTag()], [10])
+}
+
+pure item_barriers(): Bool {
+  for name in ["article", "section", "blockquote", "pre", "listing", "h1"] {
+    // Start-tag search stops at this special node; the second li remains nested.
+    if !checked("<ul><li><${name}><li>x</li></${name}></li></ul>",
+      "|     <ul>\n|       <li>\n|         <${name}>\n|           <li>\n|             \"x\"\n",
+      [], []) { return false }
+    // An end tag uses list-item scope, so it can close across the same node.
+    if !checked("<ul><li><${name}>x</li></ul>",
+      "|     <ul>\n|       <li>\n|         <${name}>\n|           \"x\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [name.len() + 11]) { return false }
+  }
+  for name in ["div", "address"] {
+    if !checked("<ul><li><${name}>x<li>y</ul>",
+      "|     <ul>\n|       <li>\n|         <${name}>\n|           \"x\"\n|       <li>\n|         \"y\"\n",
+      [html.comments.Code.UnexpectedStartTag()], [name.len() + 11]) { return false }
+  }
+  true
+}
+
+pure paragraph_provenance(): Bool {
+  provenance_source = prefix() + "é</p a=x/>z"
+  parsed <- html.parse(provenance_source, structure.options()) or problem { return false }
+  node = parsed.nodes[6]
+  if node.name != "p" || !node.implied || node.offset != prefix().len() + 2 ||
+    node.parent != Some(4) || node.depth != 3 || node.attributes.len() != 0 ||
+    node.text != "" || parsed.nodes[7].text != "z" || parsed.nodes[7].parent != Some(4) {
+    return false
+  }
+  // Synthetic nodes still consume exactly the normal node/depth/output limits.
+  for source in [prefix() + "</p>", prefix() + "<p><span>x</p>",
+    prefix() + "<ul><li><span>x<li>y</ul>"] {
+    value <- html.parse(source, structure.options()) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), work: value.work, nodes: value.nodes.len() }) or problem { return false }
+    if exact.nodes != value.nodes { return false }
+    used = value.work
+    count = value.nodes.len()
+    if used == 0 || count == 0 { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), work: if used > 0 { used - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), nodes: if count > 0 { count - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.NodeLimit() { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure synthetic_limits(): Bool {
+  source = prefix() + "<span></p></span>"
+  // Retained names: doctype html + html/head/body + span + synthetic p.
+  exact <- html.parse(source, { ..structure.options(), depth: 4, output_bytes: 21 }) or problem { return false }
+  if exact.nodes.len() != 7 || exact.nodes[6].name != "p" { return false }
+  for depth_limit in [false, true] {
+    config = if depth_limit { { ..structure.options(), depth: 3 } }
+      else { { ..structure.options(), output_bytes: 20 } }
+    expected = if depth_limit { html.Problem.DepthLimit() } else { html.Problem.OutputLimit() }
+    Error(problem) <- html.parse(source, config) {
+      if problem.kind != expected || problem.offset != prefix().len() + 6 { return false }
+    } or { return false }
+    Error(problem) <- html.parse(source, { ..config, strict: true, diagnostics: 0 }) {
+      html.Problem.Syntax(issue) <- problem.kind {
+        if issue.code != html.comments.Code.UnexpectedEndTag() || problem.offset != prefix().len() + 6 { return false }
+      } or { return false }
     } or { return false }
   }
   true
@@ -80,6 +167,34 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("EOF retains open element tree", eof_matrix(), "EOF tree mismatch"),
    testing.expect("EOF emits one error for multiple open nodes", checked("<div><span>x", "|     <div>\n|       <span>\n|         \"x\"\n", [html.comments.Code.EofWithOpenElements()], [12]), "EOF count mismatch"),
    testing.expect("recovery resource boundaries", limits(), "recovery limit mismatch"),
-   testing.expect("formatting reconstruction remains unsupported", boundaries(), "unsupported boundary mismatch")]
+   testing.expect("formatting reconstruction remains unsupported", boundaries(), "unsupported boundary mismatch"),
+   testing.expect("paragraph closes through ordinary descendants", checked("<p><span>x</p>y",
+     "|     <p>\n|       <span>\n|         \"x\"\n|     \"y\"\n",
+     [html.comments.Code.UnexpectedEndTag()], [10]), "paragraph ending mismatch"),
+   testing.expect("block starts close paragraphs in scope", paragraph_starts(), "paragraph start mismatch"),
+   testing.expect("stray paragraph end creates empty paragraph", checked("a</p>b</p>",
+     "|     \"a\"\n|     <p>\n|     \"b\"\n|     <p>\n",
+     [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()], [1, 6]), "stray paragraph mismatch"),
+   testing.expect("paragraph insertion retains current parent", checked("<span>x</p>y</span>",
+     "|     <span>\n|       \"x\"\n|       <p>\n|       \"y\"\n",
+     [html.comments.Code.UnexpectedEndTag()], [7]), "paragraph parent mismatch"),
+   testing.expect("new list item closes ordinary descendants", checked("<ul><li><span>x<li>y</ul>",
+     "|     <ul>\n|       <li>\n|         <span>\n|           \"x\"\n|       <li>\n|         \"y\"\n",
+     [html.comments.Code.UnexpectedStartTag()], [15]), "item start mismatch"),
+   testing.expect("item end generates implied paragraph ending", checked("<ul><li><p>x</li></ul>",
+     "|     <ul>\n|       <li>\n|         <p>\n|           \"x\"\n", [], []), "item end mismatch"),
+   testing.expect("item search respects start and end boundaries", item_barriers(), "item barrier mismatch"),
+   testing.expect("nested list protects outer item", checked("<ul><li><ol></li><li>x</ol></li></ul>",
+     "|     <ul>\n|       <li>\n|         <ol>\n|           <li>\n|             \"x\"\n",
+     [html.comments.Code.UnexpectedEndTag()], [12]), "nested list mismatch"),
+   testing.expect("unmatched item end preserves text parent", checked("<p>a</li>b",
+     "|     <p>\n|       \"ab\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "unmatched item mismatch"),
+   testing.expect("items outside lists use ordinary insertion", checked("<li>a<li>b",
+     "|     <li>\n|       \"a\"\n|     <li>\n|       \"b\"\n", [], []), "standalone item mismatch"),
+   testing.expect("recovered paragraphs retain provenance and limits", paragraph_provenance(), "paragraph provenance mismatch"),
+   testing.expect("synthetic paragraph depth and output bounds", synthetic_limits(), "synthetic limit mismatch"),
+   testing.expect("token errors precede start-tag recovery", checked("<p><span>x<div a=1 a=2>y</div>",
+     "|     <p>\n|       <span>\n|         \"x\"\n|     <div>\n|       a=\"1\"\n|       \"y\"\n",
+     [html.comments.Code.DuplicateAttribute(), html.comments.Code.UnexpectedStartTag()], [20, 10]), "start diagnostic order mismatch")]
 }
 main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

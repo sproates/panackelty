@@ -531,7 +531,7 @@ pure formatting(name: Str): Bool {
 
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
 
-pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat,
+pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: Bool, used: Nat,
   offset: Nat, options: Options): Result[Closed, ParseError] {
   mut cursor = open
   mut work = used
@@ -544,6 +544,15 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat,
     if current == name { found = Some(cursor); break }
     // All other HTML scope boundaries require currently unsupported elements.
     if current == "html" { break }
+    if name == "li" {
+      if current == "ul" || current == "ol" { break }
+      // A new item stops at special elements except address, div and p.
+      // An explicit item end instead uses list-item scope.
+      if starting && ((container(current) && current != "address" && current != "div") ||
+        current == "body" || current == "pre" || current == "listing" ||
+        current == "h1" || current == "h2" || current == "h3" ||
+        current == "h4" || current == "h5" || current == "h6") { break }
+    }
   }
   Some(target) <- found {
     for slot in target + 1..open {
@@ -556,14 +565,14 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat,
     mut implied = open
     while implied > target + 1 {
       current = nodes[stack[distance(implied, 1)]].name
-      if current != "p" && current != "li" { break }
+      if current == name || (current != "p" && current != "li") { break }
       charged <- charge(work, 1, options, offset)
       work = charged
       implied = distance(implied, 1)
     }
     return Ok(Closed(target, work, implied != target + 1))
   }
-  Ok(Closed(open, work, true))
+  Ok(Closed(open, work, !starting))
 }
 
 pure phrasing(name: Str): Bool {
@@ -577,6 +586,7 @@ pure flow(name: Str): Bool {
 }
 
 pure allowed(parent: Str, name: Str): Bool {
+  if name == "li" && parent != "head" { return true }
   if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" { flow(name) } else { phrasing(name) }
 }
 
@@ -871,8 +881,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       comment = !token.eof && token.kind == CommentNode()
       opening = !token.eof && token.kind == Element() && !token.closing
       mut implied = ""
+      mut tree_issue: Option[comments.Code] = None()
 
-      if phase != InBody() && token.closing && scoped_end(token.name) &&
+      if phase != InBody() && token.closing && (scoped_end(token.name) || token.name == "p" || token.name == "li") &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
       }
@@ -978,27 +989,37 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else {
         // The bounded optional-end-tag subset never reconstructs active formatting.
         parent_name = nodes[parent_index].name
-        closes_p = parent_name == "p" && ((opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")) ||
-          (token.closing && token.name != "p" && (container(token.name) || token.name == "pre" || token.name == "listing" || token.name == "li" || token.name == "ul" || token.name == "ol" || token.name == "body" || token.name == "html")))
-        closes_li = parent_name == "li" && ((opening && token.name == "li") ||
-          (token.closing && (token.name == "ul" || token.name == "ol")))
-        if token.closing && parent_name != token.name && scoped_end(token.name) {
-          closed <- close_scoped(nodes, stack, open, token.name, work, start, options)
+        starts_block = opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")
+        closes_p = parent_name == "p" && token.closing &&
+          (token.name == "body" || token.name == "html")
+        if starts_block {
+          if token.name == "li" {
+            item <- close_scoped(nodes, stack, open, "li", true, work, start, options)
+            open = item.open
+            work = item.work
+            if item.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
+          }
+          paragraph_parent = nodes[stack[distance(open, 1)]].name
+          // In this subset, an open paragraph can only contain span/formatting
+          // stack entries. Every supported block start closes it, void nodes
+          // never enter the stack, and text modes bypass this branch.
+          if paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) {
+            paragraph <- close_scoped(nodes, stack, open, "p", true, work, start, options)
+            open = paragraph.open
+            work = paragraph.work
+            if paragraph.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
+          }
+          parent_index = stack[distance(open, 1)]
+          ready = true
+        } else if token.closing && parent_name != token.name &&
+          (token.name == "p" || token.name == "li" || scoped_end(token.name)) {
+          closed <- close_scoped(nodes, stack, open, token.name, false, work, start, options)
+          absent_paragraph = token.name == "p" && closed.open == open
           open = closed.open
           work = closed.work
-          needs_error = closed.diagnostic
-          if needs_error {
-            diagnostic_count += 1
-            if options.strict || diagnostics.len() < options.diagnostics {
-              charged <- charge(work, start + 1, options, start)
-              work = charged
-              problem = syntax(data, references.Issue(comments.Code.UnexpectedEndTag(), start))
-              if options.strict { return Error(problem) }
-              Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
-            }
-          }
-          discard = true
-        } else if closes_p || closes_li { open = distance(open, 1) } else if token.eof {
+          if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          if absent_paragraph { implied = "p" } else { discard = true }
+        } else if closes_p { open = distance(open, 1) } else if token.eof {
           mut needs_error = false
           for slot in 1..open {
             charged <- charge(work, 1, options, start)
@@ -1024,6 +1045,16 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           phase = AfterBody()
           if token.name == "body" { discard = true }
         } else { ready = true }
+      }
+      Some(code) <- tree_issue {
+        diagnostic_count += 1
+        if options.strict || diagnostics.len() < options.diagnostics {
+          charged <- charge(work, start + 1, options, start)
+          work = charged
+          problem = syntax(data, references.Issue(code, start))
+          if options.strict { return Error(problem) }
+          Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+        }
       }
       if implied != "" {
         parent = nodes[parent_index]

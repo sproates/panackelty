@@ -203,6 +203,9 @@ saved-page example exercises file decoding through extraction. Document insertio
 phases supply omitted wrappers and simple paragraph/list-item endings. A generated,
 pinned WHATWG entity table feeds a bounded reference decoder; comments and
 references share diagnostic types. Document mode and implied nodes are explicit.
+Body/title text runs decode references through bounded binary-carry assembly
+before node insertion. Other insertion phases retain token boundaries where tree
+decisions or diagnostic ordering depend on them.
 Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 

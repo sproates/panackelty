@@ -11,7 +11,7 @@ coverage, not acceptance of JSON encoding or typed decoding. The new module and
 HTML generator support remain unmeasured in the source-coverage collection;
 all 86 report-integrity checks pass after inventory updates.
 
-The [HTML document tests](html_document.sh) exercise 75 focused contracts plus
+The [HTML document tests](html_document.sh) exercise 82 focused contracts plus
 the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection
 of unfinished HTML constructions. The [reference corpus](html_references.sh) additionally checks all 2,231 pinned

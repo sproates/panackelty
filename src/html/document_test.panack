@@ -116,6 +116,64 @@ pure large_text(): Bool {
   result.links == [html.Link("x", text)] && document.work < 250000
 }
 
+pure dense_references(title: Bool): Bool {
+  mut encoded = ""
+  mut decoded = ""
+  for index in 0..4096 { encoded += "a&amp;"; decoded += "a&" }
+  prefix = if title { "<!doctype html><title>" } else { "<!doctype html><a href=x>" }
+  source = prefix + encoded + if title { "</title>" } else { "</a>" }
+  document <- html.parse(source, { ..options(), nodes: 7 }) or problem { return false }
+  result <- html.extract(document, 1048576) or problem { return false }
+  expected = if title { html.Extracted(Some(decoded), []) }
+    else { html.Extracted(None(), [html.Link("x", decoded)]) }
+  if result != expected || document.nodes.len() != 7 { return false }
+  mut texts: [html.Node] = []
+  mut retained: Nat = 0
+  for node in document.nodes {
+    retained += node.name.encode_utf8().length() + node.text.encode_utf8().length()
+    for attribute in node.attributes {
+      retained += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length()
+    }
+    if node.kind == html.Kind.Text() { texts = texts.append(node) }
+  }
+  if texts.len() != 1 || texts[0].offset != prefix.encode_utf8().length() { return false }
+  exact = { ..options(), nodes: 7, work: document.work, output_bytes: retained }
+  if html.parse(source, exact) != Ok(document) { return false }
+  used = document.work
+  match html.parse(source, { ..exact, work: if used > 0 { used - 1 } else { 0 } }) {
+    Ok(value) => false,
+    Error(problem) => problem.kind == html.Problem.WorkLimit()
+  }
+}
+
+pure reference_scaling(): Bool {
+  mut content = "a&amp;"
+  for doubling in 0..10 { content += content }
+  small <- html.parse("<!doctype html><p>" + content, options()) or problem { return false }
+  content += content
+  content += content
+  large <- html.parse("<!doctype html><p>" + content, options()) or problem { return false }
+  // Four times the fragments must not restore repeated whole-prefix copying.
+  large.work < small.work * 6 && large.nodes.len() == small.nodes.len()
+}
+
+pure grouped_notes(): Bool {
+  prefix = "<!doctype html><p>é"
+  document <- html.parse(prefix + "&#0;&#xD800;&bogus;", { ..options(), diagnostics: 1 })
+    or problem { return false }
+  document.diagnostic_count == 3 && document.diagnostics.len() == 1 &&
+    document.diagnostics_truncated && document.diagnostics[0].code == html.comments.Code.NullCharacterReference() &&
+    document.diagnostics[0].span.start.offset == prefix.encode_utf8().length() + 3 &&
+    strict_syntax(prefix + "&#0;&#xD800;", html.comments.Code.NullCharacterReference(), prefix.encode_utf8().length() + 3)
+}
+
+pure list_error_precedence(): Bool {
+  match html.parse("<!doctype html><ul>x&#0;</ul>", { ..options(), strict: true }) {
+    Ok(value) => false,
+    Error(problem) => problem.kind == html.Problem.Unsupported() && problem.offset == 19
+  }
+}
+
 pure independent(): Bool {
   source = page("<a href='x'>x</a>")
   first = html.parse(source, options())
@@ -261,6 +319,13 @@ pub pure cases(): [testing.TestResult] {
     check("work limit", limited({ ..options(), work: 1 }, html.Problem.WorkLimit())),
     check("trailing body text merges across outer comment", trailing_text()),
     check("large Unicode text assembly", large_text()),
+    check("dense body references and exact budgets", dense_references(false)),
+    check("dense title references and exact budgets", dense_references(true)),
+    check("reference text work scales below quadratic", reference_scaling()),
+    check("grouped diagnostics preserve counts and UTF-8 offsets", grouped_notes()),
+    check("list context error precedes later reference error", list_error_precedence()),
+    check("grouped title false end and reference", matches("<!doctype html><title>a&amp;</titlex> b</title>", Some("a&</titlex> b"), [])),
+    check("grouped text preserves child boundaries", matches("<!doctype html><a href=x>a&amp;<b>b&amp;</b>c&amp;</a>", None(), [html.Link("x", "a&b&c&")])),
     check("fresh deterministic parses", independent()),
     check("strict and permissive agree on clean page", strict_clean()),
     check("strict original input coordinates", diagnostic_coordinates()),

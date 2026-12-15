@@ -379,7 +379,7 @@ record Token {
   closing: Bool, slash: Bool, eof: Bool, end: Nat, work: Nat, notes: Notes
 }
 
-pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool,
+pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool, group_text: Bool,
   table: [references.entities.Entry], used: Nat, options: Options): Result[Token, ParseError] {
   if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0))) }
   if !title && starts(data, start, "<!--") {
@@ -407,7 +407,7 @@ pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool,
     return Ok(Token(Element(), value.name, "", value.attributes, value.closing, value.slash,
       false, value.end, value.work, value.notes))
   }
-  if at(data, start) == 38 {
+  if !group_text && at(data, start) == 38 {
     value <- references.scan(data, start, false, table, used, options.work)
       or problem { return Error(fail(WorkLimit(), problem.offset, "reference work limit")) }
     return Ok(Token(Text(), "", value.text, [], false, false, false, value.end,
@@ -417,7 +417,7 @@ pure read_token(data: Bytes, start: Nat, title: Bool, split_space: Bool,
   white = space(at(data, start))
   while end < data.length() {
     value = data.at(end)
-    if value == 38 { break }
+    if !group_text && value == 38 { break }
     if !title && value == 60 { break }
     if title && starts(data, end, "</title") &&
       (space(at(data, end + 7)) || at(data, end + 7) == 62 || at(data, end + 7) == 47) { break }
@@ -467,8 +467,13 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
 
   while true {
     start = index
-    title = nodes[stack[distance(open, 1)]].name == "title"
-    token <- read_token(data, index, title, phase != InBody() && phase != AfterBody() && phase != AfterHtml(), table, work, options)
+    current_parent_name = nodes[stack[distance(open, 1)]].name
+    title = current_parent_name == "title"
+    // Only group runs where text cannot change insertion phase or fail a parent
+    // context check. Other phases retain token order and diagnostic precedence.
+    group_text = title || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol")
+    split_space = !title && phase != InBody() && phase != AfterBody() && phase != AfterHtml()
+    token <- read_token(data, index, title, split_space, group_text, table, work, options)
     index = token.end
     work = token.work
     diagnostic_count += token.notes.total

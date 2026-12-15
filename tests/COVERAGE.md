@@ -1,5 +1,14 @@
 # Specification coverage
 
+Attribute recovery adds twenty focused groups for complete ordered attributes,
+duplicate retention, malformed names/values, end-tag emission, strict/capped
+diagnostics, original positions and temporary/work/count limits. The
+[attribute corpus](html_attributes.sh) checks 266 accepted and 24 explicitly
+unsupported upstream cases, accounts for 1,316 excluded cases, and requires a
+wrong oracle to fail in source and verified saved v10. Saved-page extraction
+keeps the first duplicate href and reports all four fixture diagnostics.
+See the [delivery record](../docs/roadmap/records/html-attribute-recovery.md).
+
 Tag-opening recovery adds invalid starts, EOF-before-name, ignored empty end tags
 and bogus comments with strict/capped diagnostics, original positions and bounded
 assembly. The [opening corpus](html_open.sh) checks four upstream cases and
@@ -4038,12 +4047,14 @@ v10 execution run the checks. The pinned upstream tree adapter selects ten of
 [fixture scope](fixtures/html_tree/README.md) for exclusions and limitations.
 
 `tests/html_source_coverage.sh NEW_OUTPUT_DIRECTORY` collects the focused
-comment/document/structure assertions using Panackelty's native inventory,
+comment/document/structure/attribute assertions using Panackelty's native inventory,
 session and aggregate commands. It does not collect upstream corpus executions.
 The five production HTML modules have an assertion-backed local measurement,
-not coverage of the entire HTML suite: 59/59 functions and 1,026/1,100 branch
-outcomes, with one unavailable line. Test modules and entity-generation tooling
+not coverage of the entire HTML suite: 61/62 functions and 1,110/1,184 branch
+outcomes, with two unavailable lines. The unavailable function is the un-emitted
+compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
 are outside these production metrics. The published suite manifest remains
 unchanged because its existing disassembly session reports an observation gap;
-see the [measurement record](../docs/roadmap/records/html-coverage-depth.md).
+see the [current measurement](../docs/roadmap/records/html-attribute-coverage.json)
+and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
 All existing coverage sessions and integrity gates are retained.

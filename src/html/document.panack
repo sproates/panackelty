@@ -50,6 +50,7 @@ pub record Link { href: Str, text: Str }
 pub record Extracted { title: Option[Str], links: [Link] }
 
 record Notes { issues: [references.Issue], total: Nat }
+record Noted { notes: Notes, work: Nat }
 
 record Part { text: Str, end: Nat, work: Nat, notes: Notes }
 
@@ -246,7 +247,9 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [reference
         return Error(fail(Unsupported(), index, "input character needs recovery"))
       }
       if stop == 256 && (value == 34 || value == 39 || value == 60 || value == 61 || value == 96) {
-        return Error(fail(Unsupported(), index, "unquoted attribute needs recovery"))
+        added <- notice(data, comments.Code.UnexpectedCharacterInUnquotedAttributeValue(), index, work, notes, options)
+        work = added.work
+        notes = added.notes
       }
       width = if value < 128 { 1 } else if value < 224 { 2 } else if value < 240 { 3 } else { 4 }
       end = index + width
@@ -262,19 +265,77 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [reference
   Ok({ ..finished, notes })
 }
 
-pure name_part(data: Bytes, start: Nat, used: Nat, options: Options): Result[Part, ParseError] {
+pure notice(data: Bytes, code: comments.Code, offset: Nat, used: Nat, notes: Notes,
+  options: Options): Result[Noted, ParseError] {
+  work <- charge(used, 1, options, offset)
+  issue = references.Issue(code, offset)
+  if options.strict {
+    charge(work, offset + 1, options, offset) or problem { return Error(problem) }
+    return Error(syntax(data, issue))
+  }
+  Ok(Noted(combine(notes, Notes([issue], 1), options.diagnostics), work))
+}
+
+pure name_part(data: Bytes, start: Nat, used: Nat, options: Options,
+  attribute: Bool = false): Result[Part, ParseError] {
+  // A common ASCII name can be copied directly without per-character builder
+  // objects. Probe only characters that need neither folding nor diagnostics.
+  mut probe = start
+  while probe < data.length() {
+    value = data.at(probe)
+    if !((value >= 97 && value <= 122) || (value >= 48 && value <= 57) ||
+      value == 45 || value == 95 || value == 58 || value == 46) { break }
+    probe += 1
+  }
+  size = distance(probe, start)
+  delimiter = at(data, probe)
+  if size > 0 && (delimiter == 256 || space(delimiter) || delimiter == 47 || delimiter == 62 || (attribute && delimiter == 61)) {
+    if size > options.output_bytes { return Error(fail(OutputLimit(), start, "name output limit")) }
+    // Scan, byte copy and UTF-8 conversion are charged before materialising.
+    work <- charge(used, size * 3 + 1, options, start)
+    return Ok(plain_part(data.slice(start, probe).decode_utf8(), probe, work))
+  }
+  probe_work <- charge(used, size, options, start)
   mut index = start
-  mut text = ""
-  mut work = used
+  mut builder = Builder([], 0, probe_work)
+  mut work = probe_work
+  mut notes = Notes([], 0)
+  mut run_start = start
   while index < data.length() {
     value = data.at(index)
-    if !letter(value) && !(value >= 48 && value <= 57) && value != 45 && value != 95 { break }
-    next_work <- charge(work, 1 + text.encode_utf8().length(), options, index)
+    if space(value) || value == 47 || value == 62 || (attribute && value == 61 && index != start) { break }
+    if value != 0 && (value < 32 || value >= 127) && unsupported_input(data, index) {
+      return Error(fail(Unsupported(), index, "input character needs recovery"))
+    }
+    width = if value < 128 { 1 } else if value < 224 { 2 } else if value < 240 { 3 } else { 4 }
+    code: Option[comments.Code] = if value == 0 { Some(comments.Code.UnexpectedNullCharacter()) }
+      else if attribute && (value == 34 || value == 39 || value == 60) { Some(comments.Code.UnexpectedCharacterInAttributeName()) }
+      else { None() }
+    Some(problem) <- code {
+      added <- notice(data, problem, index, work, notes, options)
+      notes = added.notes
+      work = added.work
+    }
+    next_work <- charge(work, width, options, index)
     work = next_work
-    text += ascii(lower(value))
-    index += 1
+    // Most names need no substitution. Copy their unchanged runs once rather
+    // than allocating a string/builder entry for every ASCII character.
+    if value == 0 || (value >= 65 && value <= 90) {
+      prior <- append_text({ ..builder, work }, data.slice(run_start, index).decode_utf8(), options, index)
+      piece = if value == 0 { "�" } else { ascii(lower(value)) }
+      updated <- append_text(prior, piece, options, index)
+      builder = updated
+      work = updated.work
+      run_start = index + width
+    } else if builder.size + distance(index + width, run_start) > options.output_bytes {
+      return Error(fail(OutputLimit(), index, "name output limit"))
+    }
+    index += width
   }
-  if index == start { Error(fail(Unsupported(), start, "unsupported or missing name")) } else { Ok(plain_part(text, index, work)) }
+  if index == start { return Error(fail(Unsupported(), start, "unsupported or missing name")) }
+  tail <- append_text({ ..builder, work }, data.slice(run_start, index).decode_utf8(), options, index)
+  finished <- finish_text(tail, options, index)
+  Ok({ ..finished, notes })
 }
 
 pure unfinished_tag(data: Bytes, name: Str, closing: Bool, used: Nat, notes: Notes,
@@ -289,6 +350,23 @@ pure unfinished_tag(data: Bytes, name: Str, closing: Bool, used: Nat, notes: Not
     combine(notes, Notes([issue], 1), options.diagnostics)))
 }
 
+pure completed_tag(data: Bytes, name: Str, attributes: [Attribute], closing: Bool,
+  slash: Bool, end: Nat, used: Nat, notes: Notes, options: Options): Result[Tag, ParseError] {
+  mut work = used
+  mut combined = notes
+  if closing && attributes.len() > 0 {
+    added <- notice(data, comments.Code.EndTagWithAttributes(), end, work, combined, options)
+    combined = added.notes
+    work = added.work
+  }
+  if closing && slash {
+    added <- notice(data, comments.Code.EndTagWithTrailingSolidus(), end, work, combined, options)
+    combined = added.notes
+    work = added.work
+  }
+  Ok(Tag(name, attributes, closing, slash, false, end + 1, work, combined))
+}
+
 pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat, options: Options): Result[Tag, ParseError] {
   closing = at(data, start + 1) == 47
   first = lower(at(data, start + if closing { 2 } else { 1 }))
@@ -299,54 +377,94 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
   mut index = name.end
   mut work = name.work
   mut attributes: [Attribute] = []
-  mut notes = Notes([], 0)
-  mut slash = false
+  mut notes = name.notes
+  mut encountered: Nat = 0
+  mut retained = name.text.encode_utf8().length()
+  mut after_quoted = false
   while index < data.length() {
     before_space = index
     while space(at(data, index)) { index += 1 }
     spaced = index > before_space
     next_work <- charge(work, distance(index, before_space) + 1, options, index)
     work = next_work
-    if index == data.length() || (at(data, index) == 47 && index + 1 == data.length()) {
-      return unfinished_tag(data, name.text, closing, work, notes, options)
+    if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
+    if unsupported_input(data, index) { return Error(fail(Unsupported(), index, "input character needs recovery")) }
+    if at(data, index) == 62 { return completed_tag(data, name.text, attributes, closing, false, index, work, notes, options) }
+    if at(data, index) == 47 {
+      index += 1
+      if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
+      if unsupported_input(data, index) { return Error(fail(Unsupported(), index, "input character needs recovery")) }
+      if at(data, index) == 62 { return completed_tag(data, name.text, attributes, closing, true, index, work, notes, options) }
+      added <- notice(data, comments.Code.UnexpectedSolidusInTag(), index, work, notes, options)
+      notes = added.notes
+      work = added.work
+      after_quoted = false
+      continue
     }
-    if at(data, index) == 62 { return Ok(Tag(name.text, attributes, closing, slash, false, index + 1, work, notes)) }
-    if at(data, index) == 47 && at(data, index + 1) == 62 && !closing {
-      slash = true
-      return Ok(Tag(name.text, attributes, closing, slash, false, index + 2, work, notes))
+    if after_quoted && !spaced {
+      added <- notice(data, comments.Code.MissingWhitespaceBetweenAttributes(), index, work, notes, options)
+      notes = added.notes
+      work = added.work
     }
-    if closing || !spaced { return Error(fail(Unsupported(), index, "tag needs recovery")) }
-    if attributes.len() >= options.attributes { return Error(fail(AttributeLimit(), index, "attribute limit")) }
-    attribute <- name_part(data, index, work, options)
+    after_quoted = false
+    if encountered >= options.attributes { return Error(fail(AttributeLimit(), index, "attribute limit")) }
+    encountered += 1
+    if at(data, index) == 61 {
+      added <- notice(data, comments.Code.UnexpectedEqualsSignBeforeAttributeName(), index, work, notes, options)
+      notes = added.notes
+      work = added.work
+    }
+    attribute <- name_part(data, index, work, { ..options, output_bytes: distance(options.output_bytes, retained) }, attribute: true)
     index = attribute.end
     work = attribute.work
+    notes = combine(notes, attribute.notes, options.diagnostics)
+    attribute_size = attribute.text.encode_utf8().length()
+    mut duplicate = false
     for existing in attributes {
-      compare_work <- charge(work, existing.name.encode_utf8().length() + attribute.text.encode_utf8().length(), options, index)
+      compare_work <- charge(work, existing.name.encode_utf8().length() + attribute_size, options, index)
       work = compare_work
-      if existing.name == attribute.text { return Error(fail(Unsupported(), index, "duplicate attribute recovery")) }
+      if existing.name == attribute.text { duplicate = true; break }
+    }
+    if duplicate {
+      added <- notice(data, comments.Code.DuplicateAttribute(), index, work, notes, options)
+      notes = added.notes
+      work = added.work
     }
     after_name = index
     while space(at(data, index)) { index += 1 }
+    name_space_work <- charge(work, distance(index, after_name), options, index)
+    work = name_space_work
     mut value = ""
     if at(data, index) == 61 {
       index += 1
+      value_start = index
       while space(at(data, index)) { index += 1 }
+      value_space_work <- charge(work, distance(index, value_start) + 1, options, index)
+      work = value_space_work
       if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
-      quote = at(data, index)
-      quoted = quote == 34 || quote == 39
-      if quoted { index += 1 }
-      decoded <- text_part(data, index, if quoted { quote } else { 256 }, data.length(), table, work, options)
-      notes = combine(notes, decoded.notes, options.diagnostics)
-      value = decoded.text
-      index = decoded.end
-      work = decoded.work
-      if quoted {
+      if at(data, index) == 62 {
+        added <- notice(data, comments.Code.MissingAttributeValue(), index, work, notes, options)
+        notes = added.notes
+        work = added.work
+      } else {
+        quote = at(data, index)
+        quoted = quote == 34 || quote == 39
+        if quoted { index += 1 }
+        temporary = retained + attribute_size
+        decoded <- text_part(data, index, if quoted { quote } else { 256 }, data.length(), table, work,
+          { ..options, output_bytes: distance(options.output_bytes, temporary) }, recover_null: true)
+        notes = combine(notes, decoded.notes, options.diagnostics)
+        value = decoded.text
+        index = decoded.end
+        work = decoded.work
         if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
-        if at(data, index) != quote { return Error(fail(Unsupported(), index, "unfinished quoted attribute")) }
-        index += 1
-      } else if value == "" { return Error(fail(Unsupported(), index, "missing attribute value")) }
-    } else { index = after_name }
-    attributes = attributes.append(Attribute(attribute.text, value))
+        if quoted { index += 1; after_quoted = true }
+      }
+    }
+    if !duplicate {
+      retained += attribute_size + value.encode_utf8().length()
+      attributes = attributes.append(Attribute(attribute.text, value))
+    }
   }
   unfinished_tag(data, name.text, closing, work, notes, options)
 }

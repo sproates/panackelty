@@ -1,0 +1,50 @@
+// Optional saved-bytecode profile. Construction and full attribute verification
+// are outside the parse timer. Pass --baseline to omit newly supported duplicates.
+import project/src/html/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(): Result[Unit, Str] {
+  baseline = host.arguments().len() > 0
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16)
+  print("context,count,sample,parse_ns,work,attributes")
+  for count in [32, 128, 512] {
+    for context in ["name", "value", "many", "duplicate"] {
+      if baseline && context == "duplicate" { continue }
+      mut repeated = ""
+      for index in 0..count { repeated += "x" }
+      mut source = "<!doctype html><p"
+      mut wanted: [html.Attribute] = []
+      if context == "name" {
+        source += " data-" + repeated + "=v"
+        wanted = [html.Attribute("data-" + repeated, "v")]
+      } else if context == "value" {
+        source += " a='" + repeated + "'"
+        wanted = [html.Attribute("a", repeated)]
+      } else {
+        for index in 0..count {
+          name = if context == "duplicate" { "a" } else { "a${index}" }
+          source += " " + name + "=x"
+          if context == "many" || index == 0 { wanted = wanted.append(html.Attribute(name, "x")) }
+        }
+      }
+      source += ">"
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        if parsed.nodes.len() != 6 || parsed.nodes[5].attributes != wanted { return Error("Attribute verification failed") }
+        expected_errors = if context == "duplicate" && count > 0 { count - 1 } else { 0 }
+        if parsed.diagnostic_count != expected_errors { return Error("Diagnostic verification failed") }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${context},${count},${sample},${elapsed},${parsed.work},${wanted.len()}")
+      }
+    }
+  }
+  Ok(())
+}
+
+main(): Unit {
+  run() or problem { host.stderr(problem); host.exit(1) }
+  ()
+}

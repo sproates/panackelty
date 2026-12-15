@@ -655,7 +655,7 @@ pub pure cases(): [testing.TestResult] {
     check("full named reference", body_text("<!doctype html>&copy;&NotEqualTilde;", "©≂̸", [])),
     check("missing semicolon", body_text("<!doctype html>&amp", "&", [html.comments.Code.MissingSemicolonAfterCharacterReference()])),
     check("null numeric recovery", body_text("<!doctype html>&#0;", "�", [html.comments.Code.NullCharacterReference()])),
-    check("duplicate attributes", rejected(page("<a href='x' HREF='y'>x</a>"), html.Problem.Unsupported())),
+    check("duplicate attributes preserve first value", matches(page("<a href='x' HREF='y'>x</a>"), Some("A & B"), [html.Link("x", "x")])),
     check("unterminated attribute discards unfinished tag", unfinished_attribute()),
     check("self closing nonvoid", rejected(page("<div/>"), html.Problem.Unsupported())),
     check("omitted document end tags", matches("<!doctype html><html><head></head><body>", None(), [])),

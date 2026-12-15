@@ -1,0 +1,187 @@
+import project/src/html/document as html
+import project/tests/html_structure as structure
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+import stdlib/host as host
+
+pure field(value: json.Value, name: Str): Result[json.Value, Str] {
+  json.Value.Object(members) <- value {
+    for member in members { if member.name == name { return Ok(member.value) } }
+  }
+  Error("Missing corpus field: " + name)
+}
+pure string(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value { return Ok(text) }
+  Error("Expected corpus string")
+}
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  Error("Expected corpus array")
+}
+pure number(value: json.Value): Result[Nat, Str] {
+  json.Value.Number(numeric) <- value { return Ok(numeric.nat()) }
+  Error("Expected corpus coordinate")
+}
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut result = ""
+  for index in 0..data.length() {
+    value = data.at(index)
+    result += alphabet[value.divide(16)] + alphabet[value % 16]
+  }
+  result
+}
+pure code(value: Str): Result[html.comments.Code, Str] {
+  if value == "unexpected-null-character" { return Ok(html.comments.Code.UnexpectedNullCharacter()) }
+  if value == "unexpected-character-in-attribute-name" { return Ok(html.comments.Code.UnexpectedCharacterInAttributeName()) }
+  if value == "unexpected-equals-sign-before-attribute-name" { return Ok(html.comments.Code.UnexpectedEqualsSignBeforeAttributeName()) }
+  if value == "missing-attribute-value" { return Ok(html.comments.Code.MissingAttributeValue()) }
+  if value == "duplicate-attribute" { return Ok(html.comments.Code.DuplicateAttribute()) }
+  if value == "missing-whitespace-between-attributes" { return Ok(html.comments.Code.MissingWhitespaceBetweenAttributes()) }
+  if value == "unexpected-character-in-unquoted-attribute-value" { return Ok(html.comments.Code.UnexpectedCharacterInUnquotedAttributeValue()) }
+  Error("Unexpected corpus code: " + value)
+}
+
+// Map the upstream one-based scalar coordinate to the original UTF-8 input.
+pure offset(source: Str, line: Nat, column: Nat): Result[Nat, Str] {
+  mut row: Nat = 1
+  mut col: Nat = 1
+  mut byte: Nat = 0
+  mut index: Nat = 0
+  while index < source.len() {
+    if row == line && col == column { return Ok(byte) }
+    value = source[index]
+    byte += value.encode_utf8().length()
+    index += 1
+    if value == "\r" {
+      if index < source.len() && source[index] == "\n" { index += 1; byte += 1 }
+      row += 1
+      col = 1
+    } else if value == "\n" { row += 1; col = 1 }
+    else { col += 1 }
+  }
+  if row == line && col == column { Ok(byte) } else { Error("Invalid upstream coordinate") }
+}
+
+pure expected_position(input: Str, error: json.Value): Result[html.comments.Position, Str] {
+  line_value <- field(error, "line")
+  column_value <- field(error, "col")
+  line <- number(line_value)
+  column <- number(column_value)
+  original <- offset(input, line, column)
+  prefix = "<!doctype html><body>"
+  Ok(html.comments.Position(prefix.len() + original, line, column + if line == 1 { prefix.len() } else { 0 }))
+}
+
+pure attributes_match(node: html.Node, expected: json.Value): Bool {
+  json.Value.Object(members) <- expected {
+    if node.attributes.len() != members.len() { return false }
+    for member in members {
+      json.Value.String(value) <- member.value {
+        if html.attribute(node, member.name) != Some(value) { return false }
+      } or { return false }
+    }
+    return true
+  }
+  false
+}
+
+run(wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_attributes/test3.test") or problem { return Error("Invalid corpus path") }
+  bytes <- files.read(path, 2097152) or problem { return Error(problem.render()) }
+  if hex(sha256.hash(bytes)) != "8353ddf5dcdf41586af14863904ff6c11082e63ff5c6d71e890deb6fdf795605" { return Error("Attribute corpus hash mismatch") }
+  source <- utf8.decode(bytes) or problem { return Error(problem.render()) }
+  root <- json.parse(source) or problem { return Error(problem.render()) }
+  values <- field(root, "tests")
+  entries <- array(values)
+  if entries.len() != 1606 { return Error("Attribute corpus inventory changed") }
+  mut accepted: Nat = 0
+  mut unsupported: Nat = 0
+  mut excluded: Nat = 0
+  mut failures: Nat = 0
+  for index in 0..entries.len() {
+    item = entries[index]
+    input_value <- field(item, "input")
+    input <- string(input_value)
+    if input.len() < 3 || input.slice(0, 3) != "<a " { excluded += 1; continue }
+    errors_value = match field(item, "errors") {
+      Ok(value) => value,
+      Error(problem) => json.Value.Array([])
+    }
+    errors <- array(errors_value)
+    mut unimplemented = false
+    for error in errors {
+      code_value <- field(error, "code")
+      name <- string(code_value)
+      if name == "control-character-in-input-stream" || name == "noncharacter-in-input-stream" { unimplemented = true }
+    }
+    actual_source = "<!doctype html><body>" + input + "</a>"
+    if unimplemented {
+      position <- expected_position(input, errors[0])
+      for strict in [false, true] {
+        Error(problem) <- html.parse(actual_source, { ..structure.options(), strict: strict }) {
+          if problem.kind != html.Problem.Unsupported() || problem.offset != position.offset || problem.detail != "input character needs recovery" { return Error("Unsupported boundary changed") }
+        } or { return Error("Unsupported input unexpectedly accepted") }
+      }
+      unsupported += 1
+      continue
+    }
+    output_value <- field(item, "output")
+    output <- array(output_value)
+    if output.len() != 1 { return Error("Expected one upstream start tag") }
+    token <- array(output[0])
+    if token.len() == 4 && token[3] == json.Value.Boolean(true) {
+      for strict in [false, true] {
+        Error(problem) <- html.parse(actual_source, { ..structure.options(), strict: strict }) {
+          if problem.kind != html.Problem.Unsupported() || problem.offset != "<!doctype html><body>".len() || problem.detail != "self-closing non-void element needs recovery" { return Error("Self-closing boundary changed") }
+        } or { return Error("Self-closing non-void input unexpectedly accepted") }
+      }
+      unsupported += 1
+      continue
+    }
+    if token.len() != 3 || token[0] != json.Value.String("StartTag") || token[1] != json.Value.String("a") { return Error("Unexpected token kind") }
+    oracle = if wrong && accepted == 0 { json.Value.Object([json.Member("WRONG", json.Value.String("value"))]) } else { token[2] }
+    mut valid = true
+    for cap in [0, 1, 16] {
+      parsed <- html.parse(actual_source, { ..structure.options(), diagnostics: cap }) or problem { return Error("Case ${index}: " + problem.detail) }
+      kept = if errors.len() < cap { errors.len() } else { cap }
+      valid = valid && parsed.nodes.len() == 6 && parsed.nodes[5].name == "a" && parsed.nodes[5].parent == Some(4) &&
+        parsed.nodes[5].depth == 3 && parsed.nodes[5].offset == "<!doctype html><body>".len() && !parsed.nodes[5].implied && attributes_match(parsed.nodes[5], oracle) &&
+        parsed.diagnostic_count == errors.len() && parsed.diagnostics.len() == kept && parsed.diagnostics_truncated == (errors.len() > cap)
+      for e in 0..kept {
+        code_value <- field(errors[e], "code")
+        name <- string(code_value)
+        wanted <- code(name)
+        position <- expected_position(input, errors[e])
+        valid = valid && parsed.diagnostics[e].code == wanted && parsed.diagnostics[e].span.start == position
+      }
+      strict_result = html.parse(actual_source, { ..structure.options(), strict: true, diagnostics: cap })
+      if errors.len() == 0 { Ok(document) <- strict_result { valid = valid && document == parsed } or { valid = false } }
+      else {
+        code_value <- field(errors[0], "code")
+        name <- string(code_value)
+        wanted <- code(name)
+        position <- expected_position(input, errors[0])
+        Error(problem) <- strict_result {
+          html.Problem.Syntax(issue) <- problem.kind { valid = valid && issue.code == wanted && issue.span.start == position } or { valid = false }
+        } or { valid = false }
+      }
+    }
+    accepted += 1
+    if !valid { failures += 1; print("FAIL attribute corpus case ${index}") }
+  }
+  if accepted != 266 || unsupported != 24 || excluded != 1316 { return Error("Attribute corpus classification changed") }
+  print("HTML attributes: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} outside scope, failures: ${failures}")
+  Ok(failures)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--wrong") { host.exit(2) }
+  failures <- run(arguments.len() == 1) or problem { host.stderr(problem); host.exit(1) }
+  if failures > 0 { host.exit(1) }
+  ()
+}

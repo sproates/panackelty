@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [tag and attribute recovery](docs/roadmap/records/html-attribute-recovery.md) adds first-value duplicate retention, malformed-value recovery and end-tag diagnostics while keeping unsupported tree rules explicit. All eight focused HTML suites pass, including 266 accepted upstream attribute cases and 24 explicit unsupported cases. Independent review approved the code, plan and recorded performance disposition. Delivery takes effect on validated integration into `next`; no release allocation changes.
+
 RM#191 / GI#789's [tag-opening recovery](docs/roadmap/records/html-tag-open-recovery.md)
 adds literal recovery, ignored empty end tags and malformed-declaration/end-opening
 comments, with 148 document checks. Processing instructions, malformed attributes

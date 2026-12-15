@@ -15,7 +15,7 @@ for entry in html_structure html_tree_corpus; do
   "$panack" run "$work/$entry.bc" > "$work/bytecode.out"
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
-    html_structure) grep -qx 'tests: 22, failures: 0' "$work/source.out" ;;
+    html_structure) grep -qx 'tests: 25, failures: 0' "$work/source.out" ;;
     html_tree_corpus) grep -qx 'HTML trees: 20 selected, 92 excluded' "$work/source.out" ;;
   esac
 done

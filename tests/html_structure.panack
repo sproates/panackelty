@@ -122,6 +122,67 @@ pure generated_siblings(): Bool {
   true
 }
 
+pure extraction_tree_order(): Bool {
+  for suffix in ["</body><!--outside-->", "</html><!--outside-->"] {
+    source = "<!doctype html><title>T</title><body><a href=/x>A" + suffix +
+      "<span>B<mark>C</mark></span>D</a><a href=/y>E</a>"
+    parsed <- html.parse(source, options()) or problem { return false }
+    result <- html.extract(parsed, 1000000) or problem { return false }
+    if result != html.Extracted(Some("T"), [html.Link("/x", "ABCD"), html.Link("/y", "E")]) { return false }
+    expected_tree = "| <!DOCTYPE html>\n| <html>\n|   <head>\n|     <title>\n|       \"T\"\n|   <body>\n|     <a>\n|       href=\"/x\"\n|       \"A\"\n|       <span>\n|         \"B\"\n|         <mark>\n|           \"C\"\n|       \"D\"\n|     <a>\n|       href=\"/y\"\n|       \"E\"\n" +
+      if suffix == "</body><!--outside-->" { "|   <!-- outside -->\n" } else { "| <!-- outside -->\n" }
+    if tree(parsed.nodes) != expected_tree || parsed.diagnostic_count != 2 { return false }
+  }
+  true
+}
+
+pure extraction_budget(): Bool {
+  for source in ["<!doctype html><a href=x>AB</a>",
+    "<!doctype html><a href=x>A</body><!--outer--><span>B</span></a>"] {
+    parsed <- html.parse(source, options()) or problem { return false }
+    mut first: Option[Nat] = None()
+    for limit in 1..1024 {
+      match html.extract(parsed, limit) {
+        Ok(result) => {
+          if result.links != [html.Link("x", "AB")] { return false }
+          first = Some(limit)
+          break
+        },
+        Error(problem) => { if problem.kind != html.Problem.WorkLimit() { return false } }
+      }
+    }
+    None() <- first { return false }
+  }
+  mut wide = "<!doctype html><body><a href=x>A</body><!--outer--><span>B</span></a>"
+  for index in 0..32 { wide += "<a href=y>C</a>" }
+  parsed <- html.parse(wide, options()) or problem { return false }
+  // A merely linear allowance must not hide persistent index-copy work.
+  Error(limited) <- html.extract(parsed, parsed.nodes.len() * 20) {
+    if limited.kind != html.Problem.WorkLimit() { return false }
+  } or { return false }
+  extracted <- html.extract(parsed, 1000000) or problem { return false }
+  if extracted.links.len() != 33 || extracted.links[0] != html.Link("x", "AB") { return false }
+  for index in 1..33 { if extracted.links[index] != html.Link("y", "C") { return false } }
+  true
+}
+
+pure extraction_invalid_tree(): Bool {
+  parsed <- html.parse("<!doctype html><a href=x>x</a>", options()) or problem { return false }
+  for bad in [html.Node(html.Kind.Element(), "a", "", [], Some(999), 1, 7, false),
+    html.Node(html.Kind.Element(), "a", "", [], Some(0), 9, 7, false),
+    html.Node(html.Kind.Element(), "a", "", [], None(), 1, 7, false)] {
+    Error(problem) <- html.extract({ ..parsed, nodes: parsed.nodes.append(bad) }, 1000000) {
+      if problem.kind != html.Problem.Unsupported() || problem.offset != 7 { return false }
+    } or { return false }
+  }
+  empty <- html.extract({ ..parsed, nodes: [] }, 1) or problem { return false }
+  if empty != html.Extracted(None(), []) { return false }
+  Error(problem) <- html.extract({ ..parsed, nodes: [node(html.Kind.Text(), "", "x", None(), 0, 9, false)] }, 1000) {
+    return problem.kind == html.Problem.Unsupported() && problem.offset == 9
+  }
+  false
+}
+
 pub pure cases(): [testing.TestResult] {
   [testing.expect("independent text edits have linear work growth", ordered_edit_scaling(), "ordered scaling mismatch"),
    testing.expect("ordered edit work counts UTF-8 bytes independently", ordered_edit_work(), "ordered UTF-8 work mismatch"),
@@ -144,7 +205,10 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("generated depth boundaries", generated_depth(), "depth boundary mismatch"),
    testing.expect("independent numeric work bounds", numeric_work(), "numeric work mismatch"),
    testing.expect("text sibling scan respects parent boundary", text_parent_bounds(), "text parent mismatch"),
-   testing.expect("first-child text work scales linearly", text_work_scaling(), "text work scaling mismatch")]
+   testing.expect("first-child text work scales linearly", text_work_scaling(), "text work scaling mismatch"),
+   testing.expect("extraction follows non-contiguous parent-link trees", extraction_tree_order(), "extraction order mismatch"),
+   testing.expect("extraction exact and lower work limits", extraction_budget(), "extraction budget mismatch"),
+   testing.expect("extraction rejects invalid parent and depth metadata", extraction_invalid_tree(), "extraction topology mismatch")]
 }
 
 pure numeric_work(): Bool {

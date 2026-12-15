@@ -1228,21 +1228,101 @@ pub pure attribute(node: Node, name: Str): Option[Str] {
   None()
 }
 
-// A bounded extraction pass; source attribute values are not resolved as URLs.
+// Extraction-only view: parent indices still refer to the original arena.
+// This is not a canonical Document and must not escape into tree navigation.
+record Ordered { nodes: [Node], work: Nat }
+
+pure extraction_charge(used: Nat, amount: Nat, limit: Nat, offset: Nat): Result[Nat, ParseError] {
+  if used + amount > limit { Error(fail(WorkLimit(), offset, "extraction traversal limit")) }
+  else { Ok(used + amount) }
+}
+
+// Current parser results have earlier parents and accurate depths, but creation
+// order need not be preorder. Validate the fast path before relying on it.
+pure extraction_order(nodes: [Node], limit: Nat): Result[Ordered, ParseError] {
+  if nodes.len() == 0 { return Ok(Ordered(nodes, 0)) }
+  initial <- extraction_charge(0, 1, limit, nodes[0].offset)
+  mut work = initial
+  if nodes[0].kind != DocumentRoot() || nodes[0].parent != None() || nodes[0].depth != 0 {
+    return Error(fail(Unsupported(), nodes[0].offset, "invalid extraction root"))
+  }
+  mut natural = true
+  for index in 1..nodes.len() {
+    item = nodes[index]
+    work += 1
+    if work > limit { return Error(fail(WorkLimit(), item.offset, "extraction traversal limit")) }
+    parent = match item.parent { Some(value) => value,
+      None() => { return Error(fail(Unsupported(), item.offset, "missing extraction parent")) } }
+    if parent >= index || item.depth != nodes[parent].depth + 1 {
+      return Error(fail(Unsupported(), item.offset, "invalid extraction parent or depth"))
+    }
+    if natural {
+      mut previous = distance(index, 1)
+      while nodes[previous].depth >= item.depth {
+        work += 1
+        if work > limit { return Error(fail(WorkLimit(), item.offset, "extraction traversal limit")) }
+        previous = nodes[previous].parent ?? 0
+      }
+      if previous != parent { natural = false }
+    }
+  }
+  if natural { return Ok(Ordered(nodes, work)) }
+
+  // Index children once rather than scanning the arena at every tree step.
+  // Reverse insertion preserves creation order among siblings.
+  mut first: Map[Nat, Nat] = map()
+  mut sibling: Map[Nat, Nat] = map()
+  mut remaining = nodes.len()
+  while remaining > 1 {
+    remaining -= 1
+    parent = nodes[remaining].parent ?? 0
+    // Map.put rebuilds its persistent sequence. Bound comparisons, retained
+    // slots and lookups before either index can be copied.
+    indexed <- extraction_charge(work, 10 * (first.len() + sibling.len() + 1), limit, nodes[remaining].offset)
+    work = indexed
+    if first.has(parent) { sibling = sibling.put(remaining, first.get(parent)) }
+    first = first.put(parent, remaining)
+  }
+  mut order: [Node] = [nodes[0]]
+  mut current: Nat = 0
+  while order.len() < nodes.len() {
+    visited <- extraction_charge(work, 1 + 2 * first.len(), limit, nodes[current].offset)
+    work = visited
+    mut next: Option[Nat] = if first.has(current) { Some(first.get(current)) } else { None() }
+    mut ancestor = current
+    while next == None() && ancestor > 0 {
+      step <- extraction_charge(work, 1 + 2 * sibling.len(), limit, nodes[ancestor].offset)
+      work = step
+      parent = nodes[ancestor].parent ?? 0
+      next = if sibling.has(ancestor) { Some(sibling.get(ancestor)) } else { None() }
+      ancestor = parent
+    }
+    child = match next { Some(value) => value,
+      None() => { return Error(fail(Unsupported(), 0, "incomplete extraction tree")) } }
+    appended <- extraction_charge(work, 1, limit, nodes[child].offset)
+    work = appended
+    order = order.append(nodes[child])
+    current = child
+  }
+  Ok(Ordered(order, work))
+}
+
+// A bounded extraction pass in tree order; targets are not resolved as URLs.
 pub pure extract(document: Document, max_work: Nat): Result[Extracted, ParseError] {
   if max_work == 0 { return Error(fail(InvalidOptions(), 0, "extraction work must be positive")) }
-  mut work: Nat = 0
+  ordered <- extraction_order(document.nodes, max_work)
+  mut work = ordered.work
   mut title: Option[Str] = None()
   mut links: [Link] = []
-  for index in 0..document.nodes.len() {
-    node = document.nodes[index]
+  for position in 0..ordered.nodes.len() {
+    node = ordered.nodes[position]
     work += 1 + node.name.encode_utf8().length()
     if work > max_work { return Error(fail(WorkLimit(), node.offset, "extraction work limit")) }
     if node.kind != Element() || (node.name != "title" && node.name != "a") { continue }
     mut text = ""
-    mut child = index + 1
-    while child < document.nodes.len() && document.nodes[child].depth > node.depth {
-      item = document.nodes[child]
+    mut child = position + 1
+    while child < ordered.nodes.len() && ordered.nodes[child].depth > node.depth {
+      item = ordered.nodes[child]
       work += 1
       if work > max_work { return Error(fail(WorkLimit(), item.offset, "extraction traversal limit")) }
       if item.kind == Text() {

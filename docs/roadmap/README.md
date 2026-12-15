@@ -4,6 +4,8 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [HTML extraction tree-order checkpoint](records/html-extraction-tree-order.md)
+- [HTML formatting recovery design](records/html-formatting-recovery-design.md)
 - [Early HTML parser optimisation](records/html-early-optimisation.md)
 - [HTML structural end tags and EOF](records/html-scoped-end-tags.md)
 - [HTML ordinary page structure](records/html-page-structure.md)

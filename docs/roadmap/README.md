@@ -122,3 +122,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Deferred HTML text updates](records/html-deferred-text.md) — arena-copy reduction, resource accounting and open control regression.
 
 - [Ordered HTML text edits](records/html-ordered-text-edits.md) — bounded optimisation conclusion, work regression and retained controls.
+
+- [Paragraph and list recovery](records/html-paragraph-list-recovery.md): scoped endings, synthetic paragraphs and retained performance controls.

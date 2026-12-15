@@ -4093,3 +4093,17 @@ unchanged because its existing disassembly session reports an observation gap;
 see the [current measurement](../docs/roadmap/records/html-ordered-text-coverage.json)
 and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
 All existing coverage sessions and integrity gates are retained.
+
+### Paragraph and list recovery
+
+RM#191 / GI#789 adds 23 end-tag groups, including ordinary-descendant closure,
+new-item special-element boundaries, nested list scope, stray paragraph insertion,
+source provenance, diagnostic caps/order, exact work/node bounds and synthetic
+depth/output limits with strict precedence. The retained tree corpus now selects
+18 cases and explicitly excludes 94; its mutated oracle must still fail.
+The [delivery record](../docs/roadmap/records/html-paragraph-list-recovery.md)
+links fresh six-module native evidence: 261 assertions, 68/69 functions (one
+un-emitted generated wrapper), 1,319/1,388 branch outcomes and 3,320/3,340 lines
+(18 zero, two unavailable). This focused collection is separate from published
+overall coverage and does not close GI#833. Deep-scope profiles additionally
+verify complete parent/text outcomes outside the timer in source and saved v10.

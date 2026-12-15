@@ -1,5 +1,10 @@
 # Roadmap
 
+RM#191 / GI#789's [script-text slice](docs/roadmap/records/html-script-text.md)
+adds inert script data, escaped/double-escaped boundaries and strict/capped EOF
+diagnostics. Its 131 document checks, upstream script corpus and complete saved-page
+example extend the internal parser; public queries and crawling remain ahead.
+
 RM#191 / GI#789's [text-element slice](docs/roadmap/records/html-text-elements.md)
 adds textarea RCDATA and style/xmp RAWTEXT, leading-newline handling, NUL recovery
 and text-element EOF diagnostics. It has 125 document checks, a classified pinned

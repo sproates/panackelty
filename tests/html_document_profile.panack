@@ -5,15 +5,18 @@ import stdlib/host as host
 
 run(): Result[Unit, Str] {
   options = html.Options(false, 1048576, 4096, 64, 1024, 1048576, 1000000000, 16)
-  print("context,references,sample,parse_ns,work,nodes")
+  print("context,fragments,sample,parse_ns,work,nodes")
   for count in [512, 2048, 8192] {
     mut content = ""
     mut expected = ""
-    for index in 0..count { content += "a&amp;"; expected += "a&" }
-    for context in ["body", "title", "textarea", "style", "xmp"] {
+    mut escaped = ""
+    for index in 0..count { content += "a&amp;"; expected += "a&"; escaped += "<!--<script></script>-->" }
+    for context in ["body", "title", "textarea", "style", "xmp", "script", "script-escaped"] {
+      name = if context == "script-escaped" { "script" } else { context }
+      input = if context == "script-escaped" { escaped } else { content }
       source = if context == "body" {
         "<!doctype html><a href=x>" + content + "</a>"
-      } else { "<!doctype html><" + context + ">" + content + "</" + context + ">" }
+      } else { "<!doctype html><" + name + ">" + input + "</" + name + ">" }
       for sample in 0..3 {
         start <- time.now() or problem { return Error("Clock unavailable") }
         parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
@@ -26,7 +29,7 @@ run(): Result[Unit, Str] {
         } else {
           mut actual = ""
           for node in parsed.nodes { if node.kind == html.Kind.Text() { actual += node.text } }
-          wanted = if context == "textarea" { expected } else { content }
+          wanted = if context == "textarea" { expected } else { input }
           if actual != wanted { return Error("Text mismatch") }
         }
         elapsed = end.difference(start).as_nanoseconds()

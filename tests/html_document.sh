@@ -8,7 +8,7 @@ trap 'exit 1' HUP INT TERM
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 "$panack" src/html/document_test.panack > "$work/unit-source.out"
-grep -qx 'tests: 125, failures: 0' "$work/unit-source.out"
+grep -qx 'tests: 131, failures: 0' "$work/unit-source.out"
 "$panack" compile src/html/document_test.panack -o "$work/unit.bc" > /dev/null
 "$vm" check "$work/unit.bc" > /dev/null
 "$panack" run "$work/unit.bc" > "$work/unit-bytecode.out"
@@ -20,7 +20,7 @@ cmp tests/fixtures/html_document/page.stdout "$work/source.out"
 "$vm" check "$work/extract.bc" > /dev/null
 "$panack" run "$work/extract.bc" tests/fixtures/html_document/page.html > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-for fixture in ordinary text-elements; do
+for fixture in ordinary text-elements scripts; do
   "$panack" "$example" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-source.out"
   "$panack" run "$work/extract.bc" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-bytecode.out"
   cmp "tests/fixtures/html_document/$fixture.stdout" "$work/ordinary-source.out"

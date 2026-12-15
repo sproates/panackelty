@@ -53,8 +53,9 @@ unsupported. Document wrappers (`html`, `head`, `body`) and their end tags may b
 omitted. The tree inserts wrappers with an `implied` flag and the triggering byte
 offset. Simple `p` and `li` endings may also be omitted when no intervening
 formatting elements need reconstruction. The head supports `title`,
-`meta`, `link` and `style`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
-phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea` and `style`.
+`meta`, `link`, `style` and `script`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
+phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea`, `style` and `script`.
+Scripts are also accepted directly under list parents.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Duplicate attributes remain unsupported recovery.
@@ -76,10 +77,17 @@ strict failures and globally relocated byte/scalar diagnostics. Other unimplemen
 input diagnostics are unsupported errors in both modes. Strict mode is not
 an XML mode, and these development restrictions are not the eventual HTML rules.
 
-A style between a closed head and the body reports a diagnostic and attaches to that retained
-head in permissive mode; strict mode rejects it. Closing the style or recovering
+A style or script between a closed head and the body reports a diagnostic and attaches to that retained
+head in permissive mode; strict mode rejects it. Closing the text element or recovering
 at EOF restores the enclosing insertion phase. An explicit body can follow late
-styles without an earlier implied body being introduced.
+text elements without an earlier implied body being introduced.
+
+Scripts use their own data/escaped/double-escaped states and retain references
+literally. They are inert text: neither inline code nor external sources execute.
+Escaped EOF adds `EofInScriptHtmlCommentLikeText` before the tree EOF diagnostic.
+The [script corpus](../../tests/fixtures/html_script/README.md) records its subset
+and oracle checks. Script boundary scanning has a bounded charge per step and
+precedes decoding; an exhausted scan budget can precede a text syntax diagnostic.
 
 EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
 and discards the unfinished tag. If a text element remains open, its EOF diagnostic
@@ -114,11 +122,11 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 125 focused checks and functional examples cover source and saved-v10 execution,
+The 131 focused checks and functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
-records accepted, explicitly unsupported and inapplicable states. Broad recovery, tables, scripts,
+records accepted, explicitly unsupported and inapplicable states. Broad recovery, tables,
 templates, foreign content,
 fragments, selectors, public handles and comparative acceptance remain outstanding.

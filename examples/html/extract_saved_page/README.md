@@ -29,7 +29,9 @@ The [component contract](../../../src/html/README.md) lists the supported subset
 and development restrictions. The parser accepts omitted document wrappers,
 simple omitted paragraph/list-item endings and the full named-reference table.
 Try `tests/fixtures/html_document/ordinary.html` for these cases. A missing
-doctype selects quirks mode with a diagnostic. Tables, scripts, templates,
+doctype selects quirks mode with a diagnostic. The `scripts.html` fixture shows
+inert script text, including apparent links and embedded JSON. Script contents
+are retained without execution or external fetching. Tables, templates,
 foreign content and more complex tree repairs still produce an unsupported
 error; they remain requirements for the planned general HTML toolkit.
 

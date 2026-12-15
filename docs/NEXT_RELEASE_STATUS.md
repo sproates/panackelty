@@ -1,5 +1,10 @@
 # Next release status
 
+The [HTML script-text slice](roadmap/records/html-script-text.md) retains scripts
+as inert text, including HTML's escaped and double-escaped states. It adds a
+pinned script corpus and complete extraction fixture. Delivery takes effect on
+validated integration into `next`; no release allocation or publication is selected.
+
 The [HTML text-element slice](roadmap/records/html-text-elements.md) adds textarea,
 style and xmp text modes, NUL/EOF diagnostics and leading-newline handling. The
 document suite has 125 checks, with a pinned text-mode corpus and saved-page

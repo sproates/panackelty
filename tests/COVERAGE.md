@@ -1,5 +1,10 @@
 # Specification coverage
 
+Script-data coverage adds ordinary, escaped and double-escaped boundaries, inert
+content, tree contexts, strict/capped NUL and EOF diagnostics, positions and limits.
+The [script corpus](html_script.sh) accounts for 19 accepted, three explicitly
+unsupported and 18 inapplicable cases, in source and saved v10 with a wrong oracle.
+
 The text-element slice adds title/textarea/style/xmp mode boundaries, leading-LF
 handling, NUL/EOF recovery, strict diagnostics, original offsets and exact limits.
 [Text-mode corpus checks](html_text.sh) use pinned upstream data and a Panackelty
@@ -17,7 +22,7 @@ coverage, not acceptance of JSON encoding or typed decoding. The new module and
 HTML generator support remain unmeasured in the source-coverage collection;
 all 86 report-integrity checks pass after inventory updates.
 
-The [HTML document tests](html_document.sh) exercise 125 focused contracts plus
+The [HTML document tests](html_document.sh) exercise 131 focused contracts plus
 the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
 attributes, references, RCDATA, tree relationships, limits, extraction and rejection
 of unfinished HTML constructions. The [reference corpus](html_references.sh) additionally checks all 2,231 pinned

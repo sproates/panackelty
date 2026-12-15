@@ -251,7 +251,7 @@ pure text_diagnostic_cap(): Bool {
 }
 
 pure text_limits(): Bool {
-  for name in ["style", "textarea", "xmp"] {
+  for name in ["style", "textarea", "xmp", "script"] {
     source = "<!doctype html><" + name + ">é&amp;<x></" + name + ">"
     document <- html.parse(source, options()) or problem { return false }
     used = document.work
@@ -260,6 +260,68 @@ pure text_limits(): Bool {
       Ok(value) => { return false },
       Error(problem) => { if problem.kind != html.Problem.WorkLimit() { return false } }
     }
+  }
+  true
+}
+
+pure script_eof_states(): Bool {
+  for content in ["<!--", "<!--x", "<!--x-", "<!--x--", "<!--<", "<!--</", "<!--<script>", "<!--<script>-", "<!--<script>--", "<!--<script><", "<!--<script></script", "<!--<script></script>"] {
+    source = "<!doctype html><script>" + content
+    codes = [html.comments.Code.EofInScriptHtmlCommentLikeText(), html.comments.Code.EofInTextElement()]
+    if !element_text(source, "script", content, codes) ||
+      !strict_syntax(source, codes[0], source.encode_utf8().length()) { return false }
+    for cap in [0, 1] {
+      document <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+      if document.diagnostic_count != 2 || document.diagnostics.len() != cap || !document.diagnostics_truncated { return false }
+    }
+  }
+  true
+}
+
+pure script_contexts(): Bool {
+  for context in ["head", "body", "p", "ul", "ol", "li"] {
+    source = "<!doctype html>" + if context == "head" { "<head><script>x</script></head>" }
+      else if context == "li" { "<ul><li><script>x</script></li></ul>" }
+      else { "<" + context + "><script>x</script></" + context + ">" }
+    document <- html.parse(source, options()) or problem { return false }
+    mut found = false
+    for node in document.nodes {
+      if node.name == "script" {
+        Some(parent) <- node.parent {
+          if document.nodes[parent].name != context { return false }
+        } or { return false }
+        found = true
+      }
+    }
+    if !found || document.diagnostic_count != 0 { return false }
+  }
+  source = "<!doctype html><head></head><script>x</script><script>y</script><body></body>"
+  document <- html.parse(source, options()) or problem { return false }
+  mut found: Nat = 0
+  for node in document.nodes {
+    if node.name == "script" {
+      Some(parent) <- node.parent { if document.nodes[parent].name != "head" { return false } } or { return false }
+      found += 1
+    }
+  }
+  found == 2 && document.diagnostic_count == 2 && strict_syntax(source, html.comments.Code.UnexpectedHeadElementAfterHead(), 28)
+}
+
+pure script_boundaries(): Bool {
+  for content in ["x &amp; <b>fake</b>", "<!--<script></script>-->", "<!--<script>-->", "<!--<scrip>", "<!--<scriptx>", "<!--<script</scriptx>", "<!--<ScRiPt/>x</ScRiPt/>", "<!---<script>-->", "<!--<script>--<x>-->"] {
+    source = "<!doctype html><script>" + content + "</script><a href=x>real</a>"
+    if !element_text(source, "script", content, []) || !matches(source, None(), [html.Link("x", "real")]) { return false }
+  }
+  true
+}
+
+pure script_null_states(): Bool {
+  for content in ["", "<!--", "<!--x-", "<!--x--", "<!--<script>", "<!--<script>-", "<!--<script>--"] {
+    prefix = "<!doctype html><script>" + content + "é\r\n"
+    null = bytes().push(0).decode_utf8()
+    source = prefix + null + "--></script>"
+    if !element_text(source, "script", content + "é\n�-->", [html.comments.Code.UnexpectedNullCharacter()]) ||
+      !strict_syntax(source, html.comments.Code.UnexpectedNullCharacter(), prefix.encode_utf8().length()) { return false }
   }
   true
 }
@@ -496,7 +558,13 @@ pub pure cases(): [testing.TestResult] {
     check("block inside paragraph", rejected(page("<p><div>x</div></p>"), html.Problem.Unsupported())),
     check("nested anchors", rejected(page("<a><span><a>x</a></span></a>"), html.Problem.Unsupported())),
     check("tables explicit unsupported", rejected(page("<table><tr><td>x</td></tr></table>"), html.Problem.Unsupported())),
-    check("scripts explicit unsupported", rejected(page("<script>x</script>"), html.Problem.Unsupported())),
+    check("script data keeps markup inert", element_text(page("<script>x &amp; <a href=x>fake</a></script>"), "script", "x &amp; <a href=x>fake</a>", [])),
+    check("script escape boundaries", script_boundaries()),
+    check("script EOF states and capped diagnostics", script_eof_states()),
+    check("script parent and late-head contexts", script_contexts()),
+    check("script NUL states and original positions", script_null_states()),
+    check("script data EOF", text_eof("script")),
+    check("unfinished script end tags", unfinished_text_end("script")),
     check("foreign content unsupported", rejected(page("<svg></svg>"), html.Problem.Unsupported())),
     check("template unsupported", rejected(page("<template></template>"), html.Problem.Unsupported())),
     check("full named reference", body_text("<!doctype html>&copy;&NotEqualTilde;", "©≂̸", [])),

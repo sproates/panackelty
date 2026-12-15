@@ -382,7 +382,7 @@ pure is_void(name: Str): Bool { name == "br" || name == "img" || name == "meta" 
 
 pure phrasing(name: Str): Bool {
   name == "span" || name == "a" || name == "em" || name == "strong" ||
-    name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style"
+    name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style" || name == "script"
 }
 
 pure flow(name: Str): Bool {
@@ -391,7 +391,7 @@ pure flow(name: Str): Bool {
 }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || parent == "div" || parent == "li" { flow(name) } else { phrasing(name) }
+  if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || parent == "div" || parent == "li" { flow(name) } else { phrasing(name) }
 }
 
 pure whitespace(text: Str): Bool {
@@ -409,12 +409,53 @@ record Token {
   closing: Bool, slash: Bool, eof: Bool, end: Nat, work: Nat, notes: Notes
 }
 
-pure text_element(name: Str): Bool { name == "title" || name == "textarea" || name == "style" || name == "xmp" }
+pure text_element(name: Str): Bool { name == "title" || name == "textarea" || name == "style" || name == "xmp" || name == "script" }
 
 pure text_end(data: Bytes, offset: Nat, prefix: Str): Bool {
   if at(data, offset) != 60 || !starts(data, offset, prefix) { return false }
   next = at(data, offset + prefix.encode_utf8().length())
   space(next) || next == 62 || next == 47
+}
+
+enum ScriptMode { Data, Escaped, DoubleEscaped }
+record ScriptRange { end: Nat, work: Nat, escaped_eof: Bool }
+
+// Locate the text boundary without interpreting JavaScript. Fixed-size lookahead
+// folds the transient less-than/name states; dash counts retain the --> rules.
+// Every skipped delimiter is consumed here, as required by double escape states.
+pure script_range(data: Bytes, start: Nat, used: Nat, options: Options): Result[ScriptRange, ParseError] {
+  mut index = start
+  mut work = used
+  mut mode: ScriptMode = Data()
+  mut dashes: Nat = 0
+  while index < data.length() {
+    charged <- charge(work, 10, options, index)
+    work = charged
+    value = data.at(index)
+    if mode != DoubleEscaped() && text_end(data, index, "</script") { break }
+    if mode == Data() {
+      if value == 60 && starts(data, index, "<!--") {
+        mode = Escaped()
+        dashes = 2
+        index += 4
+      } else { index += 1 }
+    } else if value == 60 {
+      prefix = if mode == Escaped() { "<script" } else { "</script" }
+      if text_end(data, index, prefix) {
+        index += prefix.encode_utf8().length() + 1
+        mode = if mode == Escaped() { DoubleEscaped() } else { Escaped() }
+      } else { index += 1 }
+      dashes = 0
+    } else {
+      if value == 45 { dashes = if dashes < 2 { dashes + 1 } else { 2 } }
+      else {
+        if value == 62 && dashes == 2 { mode = Data() }
+        dashes = 0
+      }
+      index += 1
+    }
+  }
+  Ok(ScriptRange(index, work, index == data.length() && mode != Data()))
 }
 
 pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,
@@ -452,6 +493,21 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
     }
     return Ok(Token(Element(), value.name, "", value.attributes, value.closing, value.slash,
       false, value.end, value.work, value.notes))
+  }
+  if text_name == "script" {
+    range <- script_range(data, start, used, options)
+    value <- text_part(data, start, 257, range.end, table, range.work, options,
+      decode_references: false, recover_null: true)
+    mut notes = value.notes
+    if range.escaped_eof {
+      issue = references.Issue(comments.Code.EofInScriptHtmlCommentLikeText(), range.end)
+      if options.strict {
+        charge(value.work, range.end + 1, options, range.end) or problem { return Error(problem) }
+        return Error(syntax(data, issue))
+      }
+      notes = combine(notes, Notes([issue], 1), options.diagnostics)
+    }
+    return Ok(Token(Text(), "", value.text, [], false, false, false, range.end, value.work, notes))
   }
   if (!group_text || leading_lf) && at(data, start) == 38 {
     value <- references.scan(data, start, false, table, used, options.work)
@@ -614,7 +670,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else if phase == InHead() {
         if white || comment {
           ready = true
-        } else if opening && (token.name == "title" || token.name == "style" || token.name == "meta" || token.name == "link") {
+        } else if opening && (token.name == "title" || token.name == "style" || token.name == "script" || token.name == "meta" || token.name == "link") {
           ready = true
         } else if token.closing && token.name == "head" {
           open = distance(open, 1)
@@ -627,7 +683,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else if phase == AfterHead() {
         if white || comment {
           ready = true
-        } else if opening && token.name == "style" {
+        } else if opening && (token.name == "style" || token.name == "script") {
           issue = references.Issue(comments.Code.UnexpectedHeadElementAfterHead(), start)
           diagnostic_count += 1
           if options.strict || diagnostics.len() < options.diagnostics {
@@ -638,7 +694,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
           }
           // The head pointer determines the parent without keeping head on the
-          // open-element stack. Closing style therefore resumes AfterHead.
+          // open-element stack. Closing the text element resumes AfterHead.
           parent_index = head_index
           ready = true
         } else if opening && token.name == "body" {

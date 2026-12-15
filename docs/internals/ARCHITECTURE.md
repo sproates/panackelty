@@ -209,7 +209,9 @@ decisions or diagnostic ordering depend on them.
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
-is applied before text-node allocation. Scripts remain a separate unimplemented mode.
+is applied before text-node allocation. Scripts have a separate bounded boundary
+scanner for data, escaped and double-escaped states, sharing text assembly and
+diagnostics. Scripts stay inert; parsing neither executes code nor fetches URLs.
 Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 

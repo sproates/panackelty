@@ -1,0 +1,125 @@
+import project/src/html/document as html
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+import stdlib/host as host
+
+pure field(value: json.Value, name: Str): Result[json.Value, Str] {
+  json.Value.Object(members) <- value {
+    for member in members { if member.name == name { return Ok(member.value) } }
+  }
+  Error("Missing corpus field: " + name)
+}
+
+pure string(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value { return Ok(text) }
+  Error("Expected corpus string")
+}
+
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  Error("Expected corpus array")
+}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    value = data.at(index)
+    output += alphabet[value.divide(16)] + alphabet[value % 16]
+  }
+  output
+}
+
+run(wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_text/contentModelFlags.test")
+    or problem { return Error("Invalid corpus path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  if hex(sha256.hash(data)) != "77784a505a528950761cfb3c76617afade28b27c3be2a8c37dce3c3d8988391d" {
+    return Error("Text corpus hash mismatch")
+  }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  root <- json.parse(source) or problem { return Error(problem.render()) }
+  entries <- field(root, "tests")
+  cases <- array(entries)
+  if cases.len() != 14 { return Error("Text corpus case count changed") }
+  mut accepted: Nat = 0
+  mut unsupported: Nat = 0
+  mut excluded: Nat = 0
+  mut failures: Nat = 0
+  for index in 0..cases.len() {
+    item = cases[index]
+    initial <- field(item, "initialStates")
+    states <- array(initial)
+    tag_value <- field(item, "lastStartTag")
+    name <- string(tag_value)
+    input_value <- field(item, "input")
+    input <- string(input_value)
+    output_value <- field(item, "output")
+    output <- array(output_value)
+    for state_value in states {
+      state <- string(state_value)
+      if !((state == "RAWTEXT state" && name == "xmp") ||
+        (state == "RCDATA state" && name == "textarea")) {
+        // The document API cannot start xmp in RCDATA; PLAINTEXT is not implemented.
+        excluded += 1
+        continue
+      }
+      parsed = html.parse("<!doctype html><" + name + ">" + input,
+        html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16))
+      if index == 11 {
+        // Unmatched body-end recovery is separate work.
+        unsupported += 1
+        match parsed {
+          Ok(document) => { failures += 1 },
+          Error(problem) => { if problem.kind != html.Problem.Unsupported() { failures += 1 } }
+        }
+        continue
+      }
+      mut expected = ""
+      mut closed = false
+      for token_value in output {
+        token <- array(token_value)
+        if token.len() != 2 { return Error("Unexpected text corpus token shape") }
+        kind <- string(token[0])
+        text <- string(token[1])
+        if kind == "Character" { expected += text }
+        else if kind == "EndTag" && text == name { closed = true }
+        else { return Error("Unexpected text corpus token") }
+      }
+      if wrong && index == 2 { expected += "wrong" }
+      accepted += 1
+      mut valid = false
+      Ok(document) <- parsed {
+        mut actual = ""
+        for node in document.nodes { if node.kind == html.Kind.Text() { actual += node.text } }
+        unfinished_tag = index == 4 || index == 6
+        expected_count = if closed { 0 } else if unfinished_tag { 2 } else { 1 }
+        valid = actual == expected && document.diagnostic_count == expected_count
+        if !closed {
+          text_diagnostic = if unfinished_tag { 1 } else { 0 }
+          valid = valid && document.diagnostics.len() == expected_count &&
+            document.diagnostics[text_diagnostic].code == html.comments.Code.EofInTextElement()
+          if unfinished_tag { valid = valid && document.diagnostics[0].code == html.comments.Code.EofInTag() }
+          for diagnostic in document.diagnostics {
+            valid = valid && diagnostic.span.start.offset == ("<!doctype html><" + name + ">" + input).encode_utf8().length()
+          }
+        }
+      }
+      if !valid { failures += 1; print("FAIL text corpus case ${index}, ${state}") }
+    }
+  }
+  if accepted != 11 || unsupported != 1 || excluded != 12 { return Error("Text corpus classification changed") }
+  print("HTML text corpus: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} inapplicable states, failures: ${failures}")
+  Ok(failures)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--wrong") { host.exit(2) }
+  failures <- run(arguments.len() == 1) or problem { host.stderr(problem); host.exit(1) }
+  if failures > 0 { host.exit(1) }
+  ()
+}

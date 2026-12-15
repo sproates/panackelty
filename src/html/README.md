@@ -53,8 +53,8 @@ unsupported. Document wrappers (`html`, `head`, `body`) and their end tags may b
 omitted. The tree inserts wrappers with an `implied` flag and the triggering byte
 offset. Simple `p` and `li` endings may also be omitted when no intervening
 formatting elements need reconstruction. The head supports `title`,
-`meta` and `link`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, and
-phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br` and `img`.
+`meta`, `link` and `style`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
+phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea` and `style`.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Duplicate attributes remain unsupported recovery.
@@ -65,12 +65,26 @@ alphanumeric/equals exception. Decimal and hexadecimal numeric references
 recover invalid scalars as U+FFFD, retain noncharacters and map legacy Windows-1252
 controls. Missing semicolons, unknown names and numeric errors have diagnostics;
 strict mode stops at the first error. Unknown names remain literal in permissive
-mode. Numeric accumulation saturates above Unicode range. `title` uses
-RCDATA, so markup-like text stays text until its matching end tag. CRLF and CR
+mode. Numeric accumulation saturates above Unicode range. `title` and `textarea` use
+RCDATA; `style` and `xmp` use RAWTEXT, retaining references literally. Markup-like
+text stays text until the appropriate end tag. Textarea drops one initial LF
+token; the other text elements retain it. NUL recovers to U+FFFD with a diagnostic;
+EOF in a text element diagnoses and closes it in permissive mode, while strict
+mode fails. CRLF and CR
 normalise to LF. The existing comment scanner supplies permissive recovery,
 strict failures and globally relocated byte/scalar diagnostics. Other unimplemented
 input diagnostics are unsupported errors in both modes. Strict mode is not
 an XML mode, and these development restrictions are not the eventual HTML rules.
+
+A style between a closed head and the body reports a diagnostic and attaches to that retained
+head in permissive mode; strict mode rejects it. Closing the style or recovering
+at EOF restores the enclosing insertion phase. An explicit body can follow late
+styles without an earlier implied body being introduced.
+
+EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
+and discards the unfinished tag. If a text element remains open, its EOF diagnostic
+follows. Strict mode stops at the first diagnostic; other malformed tag states
+remain explicitly unsupported. No unfinished tag creates an element or attribute.
 
 Nodes record kind, ordered attributes, text, byte start, depth and parent index.
 Indices are document-local and parent links define the tree. Arena order records
@@ -100,10 +114,11 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 85 focused checks and functional example cover source and saved-v10 execution,
+The 125 focused checks and functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
-a general tree-construction conformance result. Broad recovery, tables, scripts,
+a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
+records accepted, explicitly unsupported and inapplicable states. Broad recovery, tables, scripts,
 templates, foreign content,
 fragments, selectors, public handles and comparative acceptance remain outstanding.

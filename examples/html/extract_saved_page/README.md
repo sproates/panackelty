@@ -60,3 +60,7 @@ an unmatched structural end tag and elements still open at EOF.
 `definition-list.html` extracts links from a glossary with omitted dt/dd endings
 and a recovered consecutive heading. The output retains both guide links and
 reports the single heading-start diagnostic.
+
+`inline-elements.html` extracts a highlighted guide link and a keyboard-shortcut
+link from trip notes containing time, abbreviation and inserted/deleted text.
+Nested inline text is retained in link order, with no diagnostics.

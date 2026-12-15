@@ -4136,3 +4136,18 @@ records 290 native assertions, 73/74 functions (one unavailable generated wrappe
 1,399/1,472 branch outcomes and 3,345/3,367 lines (20 zero, two unavailable).
 This focused collection does not update published whole-project coverage or
 close GI#833.
+
+### Ordinary inline elements and dialog search recovery
+
+RM#191 / GI#789 expands the end-tag suite to 60 groups. Five generated groups
+cover all twenty ordinary-inline names, attributes/text, nesting, recovery,
+strict/capped diagnostics, resource bounds and explicit unsupported contexts.
+Three dialog regressions distinguish special search barriers from container
+start/end rules. Existing paragraph and structural dialog matrices remain.
+The trip-notes fixture checks complete extraction through nested inline nodes.
+Family depth controls now include abbr/time/progress alongside headings and
+definitions, for 54 samples through depth 128.
+[Focused evidence](../docs/roadmap/records/html-inline-coverage.json) records
+298 native assertions, 75/76 functions (one unavailable generated wrapper),
+1,448/1,520 branch outcomes and 3,364/3,385 lines (19 zero, two unavailable).
+This collection does not update published coverage or close GI#833.

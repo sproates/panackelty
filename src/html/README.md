@@ -161,7 +161,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 148 document checks, twenty attribute, six page-structure and 52 end-tag
+The 148 document checks, twenty attribute, six page-structure and 60 end-tag
 groups plus functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
@@ -223,3 +223,12 @@ generated alongside p/li endings and need no EOF/body-end diagnostic by themselv
 Definition elements also form barriers for new li and ordinary end searches.
 Formatting reconstruction and unsupported pre-body or parent contexts still fail
 explicitly. This does not add arbitrary block insertion beneath phrasing elements.
+
+The [ordinary-inline slice](../../docs/roadmap/records/html-inline-elements.md)
+adds abbr, bdi, bdo, cite, data, dfn, kbd, mark, q, samp, sub, sup, time, var,
+ins, del, label, output, meter and progress. These names use generic insertion
+and ordinary end recovery, retaining attributes and nested content. Paragraph
+and item recovery can close through them, but active-formatting repair remains
+unsupported. Dialog retains its container start/end rules while no longer acting
+as a special search barrier for new li/dd/dt. A separate block-start predicate
+avoids repeated inline-family classification on block starts.

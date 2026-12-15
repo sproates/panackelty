@@ -97,7 +97,7 @@ family_profile(): Result[Unit, Str] {
   options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0)
   print("context,count,sample,parse_ns,work,nodes")
   for depth in [8, 32, 128] {
-    for name in ["h1", "dt", "dd"] {
+    for name in ["h1", "dt", "dd", "abbr", "time", "progress"] {
       mut source = "<!doctype html><body><${name}>"
       for level in 0..depth { source += "<span>" }
       ending = if name == "h1" { "h2" } else { name }
@@ -136,11 +136,13 @@ run(): Result[Unit, Str] {
   options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16)
   print("context,count,sample,parse_ns,work,nodes")
   for count in [32, 128, 512] {
-    for name in ["div", "article", "recovery"] {
+    for name in ["div", "article", "recovery", "inline"] {
       if baseline && name != "div" { continue }
       mut source = "<!doctype html><body>"
       for index in 0..count {
-        source += if name == "recovery" { "<div><span>item</div>" } else { "<${name}><p>item</p></${name}>" }
+        source += if name == "recovery" { "<div><span>item</div>" }
+          else if name == "inline" { "<span><a href=/x>item</a></span>" }
+          else { "<${name}><p>item</p></${name}>" }
       }
       for sample in 0..3 {
         start <- time.now() or problem { return Error("Clock unavailable") }
@@ -150,11 +152,15 @@ run(): Result[Unit, Str] {
         if parsed.nodes.len() != 5 + count * 3 || parsed.diagnostic_count != expected_errors { return Error("Result size mismatch") }
         for index in 0..count {
           at = 5 + index * 3
-          container = if name == "recovery" { "div" } else { name }
-          child = if name == "recovery" { "span" } else { "p" }
+          container = if name == "recovery" { "div" } else if name == "inline" { "span" } else { name }
+          child = if name == "recovery" { "span" } else if name == "inline" { "a" } else { "p" }
           if parsed.nodes[at].name != container || parsed.nodes[at].parent != Some(4) ||
             parsed.nodes[at + 1].name != child || parsed.nodes[at + 1].parent != Some(at) ||
             parsed.nodes[at + 2].text != "item" || parsed.nodes[at + 2].parent != Some(at + 1) { return Error("Tree mismatch") }
+          if name == "inline" && (parsed.nodes[at + 1].attributes.len() != 1 ||
+            parsed.nodes[at + 1].attributes[0].name != "href" || parsed.nodes[at + 1].attributes[0].value != "/x") {
+            return Error("Inline attribute mismatch")
+          }
         }
         elapsed = end.difference(start).as_nanoseconds()
         print("${name},${count},${sample},${elapsed},${parsed.work},${parsed.nodes.len()}")

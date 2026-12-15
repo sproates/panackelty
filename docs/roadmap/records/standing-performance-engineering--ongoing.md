@@ -1269,3 +1269,18 @@ Independent review supports the bounded feature trade-off. These mixed observati
 cause. Scope remains bounded; comparative performance acceptance is still open.
 The parser implementation owner will rerun these controls during the next
 recovery slice and investigate repeatable worsening before comparative acceptance.
+
+### HTML ordinary-inline classification: 15 December 2026
+
+The [ordinary-inline slice](html-inline-elements.md) profiles during implementation.
+The initial linear name family costs 6.5–9.0% on merge512; grouped names and a
+separate block-start predicate reduce redundant classification. All trial and
+final-candidate samples are retained. Two final-candidate cohorts disagree
+substantially; a confirmation cohort adds existing span/anchor pages and rebuilds
+identical drivers. Confirmation ordinary/inline512 changes -1.4% to +1.7%, and
+merge512 changes -5.9% to -1.5%. Earlier list512 +10.4% and article32 +16.9%
+observations remain explicit; the confirmation does not prove they are noise.
+Independent review supports the bounded feature trade-off; general performance
+acceptance remains open. The parser implementation owner will retain ordinary,
+inline, merge and depth controls through the next recovery slice and investigate
+repeatable worsening before comparative acceptance.

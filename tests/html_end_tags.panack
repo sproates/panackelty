@@ -303,6 +303,94 @@ pure family_limits(): Bool {
   true
 }
 
+pure inline_names(): [Str] {
+  ["abbr", "bdi", "bdo", "cite", "data", "dfn", "kbd", "mark", "q", "samp",
+   "sub", "sup", "time", "var", "ins", "del", "label", "output", "meter", "progress"]
+}
+
+pure inline_content(): Bool {
+  for name in inline_names() {
+    if !checked("<p><${name} title='a&amp;b'>ñ&amp;<span>x</span></${name}></p>",
+      "|     <p>\n|       <${name}>\n|         title=\"a&b\"\n|         \"ñ&\"\n|         <span>\n|           \"x\"\n", [], []) { return false }
+    if !checked("<${name}><${name}>x</${name}>y</${name}>",
+      "|     <${name}>\n|       <${name}>\n|         \"x\"\n|       \"y\"\n", [], []) { return false }
+  }
+  true
+}
+
+pure inline_endings(): Bool {
+  for name in inline_names() {
+    if !checked("<${name}><span>x</${name}>y",
+      "|     <${name}>\n|       <span>\n|         \"x\"\n|     \"y\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [name.len() + 9]) { return false }
+    if !checked("<span><${name}>x</span>y",
+      "|     <span>\n|       <${name}>\n|         \"x\"\n|     \"y\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [name.len() + 9]) { return false }
+    if !checked("<${name}><li>x</${name}></li></${name}>",
+      "|     <${name}>\n|       <li>\n|         \"x\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [name.len() + 7]) { return false }
+    if !checked("<b>x</${name}>y</b>", "|     <b>\n|       \"xy\"\n",
+      [html.comments.Code.UnexpectedEndTag()], [4]) { return false }
+  }
+  true
+}
+
+pure inline_paragraphs_items(): Bool {
+  for name in inline_names() {
+    if !checked("<p><${name}>x<div>y</div>",
+      "|     <p>\n|       <${name}>\n|         \"x\"\n|     <div>\n|       \"y\"\n",
+      [html.comments.Code.UnexpectedStartTag()], [name.len() + 6]) { return false }
+    if !checked("<ul><li><${name}>x<li>y</ul>",
+      "|     <ul>\n|       <li>\n|         <${name}>\n|           \"x\"\n|       <li>\n|         \"y\"\n",
+      [html.comments.Code.UnexpectedStartTag()], [name.len() + 11]) { return false }
+    if !checked("<dl><dt><${name}>x<dd>y</dl>",
+      "|     <dl>\n|       <dt>\n|         <${name}>\n|           \"x\"\n|       <dd>\n|         \"y\"\n",
+      [html.comments.Code.UnexpectedStartTag()], [name.len() + 11]) { return false }
+  }
+  true
+}
+
+pure inline_boundaries(): Bool {
+  for name in inline_names() {
+    for before in ["<!doctype html>", "<!doctype html><html>",
+      "<!doctype html><head>", "<!doctype html><head></head>"] {
+      for strict in [false, true] {
+        Error(problem) <- html.parse(before + "</${name}><style>x</style>", { ..structure.options(), strict }) {
+          if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false }
+        } or { return false }
+      }
+    }
+    for source in ["<${name}><b>x</${name}>", "<p><b><${name}>x<div>",
+      "<${name}/>", "<${name}><div>"] {
+      Error(problem) <- html.parse(prefix() + source, structure.options()) {
+        if problem.kind != html.Problem.Unsupported() { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure inline_limits(): Bool {
+  for name in inline_names() {
+    source = prefix() + "<p><${name}>x</p>"
+    value <- html.parse(source, structure.options()) or problem { return false }
+    if value.nodes.len() != 8 || value.nodes[7].depth != 5 || value.nodes[7].offset != prefix().len() + name.len() + 5 { return false }
+    used = value.work
+    exact <- html.parse(source, { ..structure.options(), work: used, nodes: 8, depth: 5 }) or problem { return false }
+    if exact != value { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), work: if used > 0 { used - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), nodes: 7 }) {
+      if problem.kind != html.Problem.NodeLimit() { return false }
+    } or { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), depth: 4 }) {
+      if problem.kind != html.Problem.DepthLimit() { return false }
+    } or { return false }
+  }
+  true
+}
+
 pub pure cases(): [testing.TestResult] {
   [testing.expect("structural end closes intervening ordinary nodes", containers(), "container recovery mismatch"),
    testing.expect("unmatched end preserves paragraph", checked("<p>a</section>b", "|     <p>\n|       \"ab\"\n", [html.comments.Code.UnexpectedEndTag()], [4]), "unmatched recovery mismatch"),
@@ -396,6 +484,20 @@ pub pure cases(): [testing.TestResult] {
      "|     <h1>\n|       <dd>\n|         \"x\"\n|     \"y\"\n", [], []), "heading implied definition mismatch"),
    testing.expect("definition end crosses definition list", checked("<dt><dl><dd>x</dt>y",
      "|     <dt>\n|       <dl>\n|         <dd>\n|           \"x\"\n|     \"y\"\n",
-     [html.comments.Code.UnexpectedEndTag()], [13]), "definition list end scope mismatch")]
+     [html.comments.Code.UnexpectedEndTag()], [13]), "definition list end scope mismatch"),
+   testing.expect("ordinary inline content and attributes", inline_content(), "inline content mismatch"),
+   testing.expect("ordinary inline endings and barriers", inline_endings(), "inline end mismatch"),
+   testing.expect("ordinary inline paragraph and item recovery", inline_paragraphs_items(), "inline recovery mismatch"),
+   testing.expect("ordinary inline unsupported boundaries", inline_boundaries(), "inline boundary mismatch"),
+   testing.expect("ordinary inline resource bounds and offsets", inline_limits(), "inline limits mismatch"),
+   testing.expect("dialog is not a list-item search barrier", checked("<ul><li><dialog>x<li>y</ul>",
+     "|     <ul>\n|       <li>\n|         <dialog>\n|           \"x\"\n|       <li>\n|         \"y\"\n",
+     [html.comments.Code.UnexpectedStartTag()], [17]), "dialog list barrier mismatch"),
+   testing.expect("dialog is not a definition search barrier", checked("<dl><dt><dialog>x<dd>y</dl>",
+     "|     <dl>\n|       <dt>\n|         <dialog>\n|           \"x\"\n|       <dd>\n|         \"y\"\n",
+     [html.comments.Code.UnexpectedStartTag()], [17]), "dialog definition barrier mismatch"),
+   testing.expect("dialog does not stop a new definition term", checked("<dl><dd><dialog>x<dt>y</dl>",
+     "|     <dl>\n|       <dd>\n|         <dialog>\n|           \"x\"\n|       <dt>\n|         \"y\"\n",
+     [html.comments.Code.UnexpectedStartTag()], [17]), "dialog term barrier mismatch")]
 }
 main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

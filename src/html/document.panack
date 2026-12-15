@@ -537,13 +537,37 @@ pure formatting(name: Str): Bool {
 
 // Special stack entries currently admitted by this parser. Ordinary end tags
 // must not search through these; adding element families must extend this set.
+// Dialog has container start/end rules but is not in HTML's special category.
 pure special(name: Str): Bool {
-  container(name) || name == "html" || name == "head" || name == "body" ||
+  (container(name) && name != "dialog") || name == "html" || name == "head" || name == "body" ||
     name == "p" || name == "li" || name == "ul" || name == "ol" ||
     name == "pre" || name == "listing" || text_element(name) || heading(name) || definition(name)
 }
 
-pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || text_element(name) }
+// Ordinary inline elements use the generic in-body insertion/end rules. They
+// are neither active-formatting entries nor special scope barriers.
+pure inline_element(name: Str): Bool {
+  if name.len() == 0 { return false }
+  // Keep ordinary existing tags from walking the whole expanded name family.
+  first = name[0]
+  if first == "a" { name == "abbr" }
+  else if first == "b" { name == "bdi" || name == "bdo" }
+  else if first == "c" { name == "cite" }
+  else if first == "d" { name == "data" || name == "dfn" || name == "del" }
+  else if first == "i" { name == "ins" }
+  else if first == "k" { name == "kbd" }
+  else if first == "l" { name == "label" }
+  else if first == "m" { name == "mark" || name == "meter" }
+  else if first == "o" { name == "output" }
+  else if first == "p" { name == "progress" }
+  else if first == "q" { name == "q" }
+  else if first == "s" { name == "samp" || name == "sub" || name == "sup" }
+  else if first == "t" { name == "time" }
+  else if first == "v" { name == "var" }
+  else { false }
+}
+
+pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || text_element(name) || inline_element(name) }
 
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
 
@@ -620,13 +644,15 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
 
 pure phrasing(name: Str): Bool {
   body_void(name) || name == "span" || name == "a" || name == "em" || name == "strong" ||
-    name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style" || name == "script"
+    name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
 }
 
-pure flow(name: Str): Bool {
-  phrasing(name) || container(name) || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
-    heading(name) || definition(name) || name == "xmp"
+pure block_start(name: Str): Bool {
+  container(name) || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
+    heading(name) || definition(name) || name == "xmp" || name == "li"
 }
+
+pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
   if (name == "li" || definition(name)) && parent != "head" { return true }
@@ -1042,7 +1068,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else {
         // The bounded optional-end-tag subset never reconstructs active formatting.
         parent_name = nodes[parent_index].name
-        starts_block = opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")
+        starts_block = opening && block_start(token.name)
         if starts_block {
           if token.name == "li" || definition(token.name) {
             item <- close_scoped(nodes, stack, open, token.name, true, work, start, options)
@@ -1051,10 +1077,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             if item.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
           }
           paragraph_parent = nodes[stack[distance(open, 1)]].name
-          // In this subset, an open paragraph can only contain span/formatting
+          // In this subset, an open paragraph can only contain inline/formatting
           // stack entries. Every supported block start closes it, void nodes
           // never enter the stack, and text modes bypass this branch.
-          if paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) {
+          if paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) || inline_element(paragraph_parent) {
             paragraph <- close_scoped(nodes, stack, open, "p", true, work, start, options)
             open = paragraph.open
             work = paragraph.work

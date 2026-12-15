@@ -124,3 +124,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Ordered HTML text edits](records/html-ordered-text-edits.md) — bounded optimisation conclusion, work regression and retained controls.
 
 - [Paragraph and list recovery](records/html-paragraph-list-recovery.md): scoped endings, synthetic paragraphs and retained performance controls.
+
+- [Body endings and ordinary end recovery](records/html-body-end-recovery.md): retained stacks, trailing-content phases and explicit subset boundaries.

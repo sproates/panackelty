@@ -62,7 +62,6 @@ run(wrong: Bool): Result[Nat, Str] {
   cases <- array(entries)
   if cases.len() != 40 { return Error("Script corpus case count changed") }
   mut accepted: Nat = 0
-  mut unsupported: Nat = 0
   mut excluded: Nat = 0
   mut failures: Nat = 0
   for index in 0..cases.len() {
@@ -83,15 +82,6 @@ run(wrong: Bool): Result[Nat, Str] {
     prefix = "<!doctype html><script>"
     options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
     parsed = html.parse(prefix + input, options)
-    if index == 13 || index == 15 || index == 16 {
-      // A second unmatched script end tag needs general body recovery.
-      unsupported += 1
-      match parsed {
-        Ok(document) => { failures += 1 },
-        Error(problem) => { if problem.kind != html.Problem.Unsupported() { failures += 1 } }
-      }
-      continue
-    }
     output_value <- field(item, "output")
     output <- array(output_value)
     mut expected = ""
@@ -123,6 +113,15 @@ run(wrong: Bool): Result[Nat, Str] {
         columns = columns.append(column + prefix.len())
       }
     }
+    if index == 13 || index == 15 || index == 16 {
+      // The final nine ASCII bytes are a second </script>. Tokenization emits
+      // it normally; the document's ordinary-end rule diagnoses and ignores it.
+      length = input.len()
+      if length > 8 {
+        codes = codes.append(html.comments.Code.UnexpectedEndTag())
+        columns = columns.append(prefix.len() + (length - 8))
+      } else { return Error("Repeated script ending fixture changed") }
+    }
     if !closed {
       codes = codes.append(html.comments.Code.EofInTextElement())
       columns = columns.append(prefix.len() + input.len() + 1)
@@ -142,8 +141,8 @@ run(wrong: Bool): Result[Nat, Str] {
     }
     if !valid { failures += 1; print("FAIL script corpus case ${index}") }
   }
-  if accepted != 19 || unsupported != 3 || excluded != 18 { return Error("Script corpus classification changed") }
-  print("HTML script corpus: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} inapplicable cases, failures: ${failures}")
+  if accepted != 22 || excluded != 18 { return Error("Script corpus classification changed") }
+  print("HTML script corpus: ${accepted} accepted, 0 explicit unsupported, ${excluded} inapplicable cases, failures: ${failures}")
   Ok(failures)
 }
 

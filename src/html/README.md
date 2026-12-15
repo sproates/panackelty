@@ -161,7 +161,7 @@ Grouped text is decoded before node allocation. With insufficient resources, a
 strict syntax error can therefore precede a node/depth/retained-output limit error;
 permissive recovery still fails at allocation when that limit is exceeded.
 
-The 148 document checks, twenty attribute, six page-structure and 23 end-tag
+The 148 document checks, twenty attribute, six page-structure and 37 end-tag
 groups plus functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
@@ -175,7 +175,7 @@ Structural end tags for the supported containers, pre/listing and ul/ol now
 search HTML scope. An absent target diagnoses without changing the stack; a
 present target closes intervening ordinary elements with the required diagnostic,
 including clean implied p/li endings. Popping active formatting remains explicitly
-unsupported because later content may require reconstruction. At EOF, retain the
+unsupported because later content may require reconstruction. At EOF during in-body processing, retain the
 tree and diagnose once if non-optional elements remain open. See the
 [end-tag record](../../docs/roadmap/records/html-scoped-end-tags.md) for exact scope.
 
@@ -201,5 +201,14 @@ address, div and p. Items outside lists are retained. UnexpectedStartTag reports
 intervening ordinary descendants on implicit closure. All scans and allocations
 consume the existing limits, with strict errors preceding synthetic allocation.
 The no-paragraph shortcut relies on the current admitted child types and must be
-revisited when those types expand. Pre-body p/li end recovery, formatting repair
-and general body-end recovery remain outside this slice.
+revisited when those types expand. Pre-body p/li end recovery and formatting repair remain outside that slice;
+body-ending support follows below.
+
+The [body-ending slice](../../docs/roadmap/records/html-body-end-recovery.md)
+retains open elements across body/html ends. Whitespace stays under the current
+node; substantive trailing content diagnoses and resumes in-body processing.
+Comments remain under html after body, and under the document after html.
+Ordinary end recovery is limited to span/head/text-element names, respecting
+special-element barriers. Formatting reconstruction, other end-tag families and
+unsupported pre-body/late-wrapper contexts remain explicit limits. Repeated end
+tokens can produce both phase-transition and tree diagnostics; caps preserve totals.

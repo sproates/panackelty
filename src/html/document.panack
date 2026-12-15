@@ -529,7 +529,40 @@ pure formatting(name: Str): Bool {
   name == "a" || name == "b" || name == "i" || name == "em" || name == "strong" || name == "code"
 }
 
+// Special stack entries currently admitted by this parser. Ordinary end tags
+// must not search through these; adding element families must extend this set.
+pure special(name: Str): Bool {
+  container(name) || name == "html" || name == "head" || name == "body" ||
+    name == "p" || name == "li" || name == "ul" || name == "ol" ||
+    name == "pre" || name == "listing" || text_element(name) ||
+    name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6"
+}
+
+pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || text_element(name) }
+
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
+
+pure close_ordinary(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat,
+  offset: Nat, options: Options): Result[Closed, ParseError] {
+  mut cursor = open
+  mut work = used
+  mut crosses_formatting = false
+  while cursor > 1 {
+    cursor = cursor - 1
+    current = nodes[stack[cursor]].name
+    charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
+    work = charged
+    if current == name {
+      if crosses_formatting {
+        return Error(fail(Unsupported(), offset, "end tag needs active-formatting reconstruction"))
+      }
+      return Ok(Closed(cursor, work, cursor + 1 != open))
+    }
+    if special(current) { break }
+    if formatting(current) { crosses_formatting = true }
+  }
+  Ok(Closed(open, work, true))
+}
 
 pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: Bool, used: Nat,
   offset: Nat, options: Options): Result[Closed, ParseError] {
@@ -819,7 +852,6 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut mode: DocumentMode = NoQuirks()
   mut output_bytes: Nat = 0
   mut attribute_count: Nat = 0
-  mut body_index: Nat = 0
   mut html_index: Nat = 0
   mut head_index: Nat = 0
   mut diagnostics: [comments.Diagnostic] = []
@@ -833,7 +865,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     // Only group runs where text cannot change insertion phase or fail a parent
     // context check. Other phases retain token order and diagnostic precedence.
     group_text = text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol")
-    split_space = text_name == "" && phase != InBody() && phase != AfterBody() && phase != AfterHtml()
+    split_space = text_name == "" && phase != InBody()
     drop_lf = ignore_leading_lf
     ignore_leading_lf = false
     token <- read_token(data, index, text_name, split_space, group_text, drop_lf, table, work, options)
@@ -886,6 +918,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       if phase != InBody() && token.closing && (scoped_end(token.name) || token.name == "p" || token.name == "li") &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
+      }
+      if phase != InBody() && text_name == "" && token.closing && ordinary_end(token.name) &&
+        (token.name != "head" || phase == AfterHead()) &&
+        (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
+        return Error(fail(Unsupported(), start, "ordinary end tag before body needs insertion-mode recovery"))
       }
 
       if text_name != "" {
@@ -974,10 +1011,13 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           phase = InBody()
         }
       } else if phase == AfterBody() || phase == AfterHtml() {
-        if token.eof {
+        if token.kind == Doctype() || (opening && token.name == "html") {
+          return Error(fail(Unsupported(), start, "late document wrapper needs recovery"))
+        } else if token.eof {
           discard = true
         } else if white {
-          parent_index = body_index
+          // Body/html end tags change insertion mode, not the open stack.
+          // Whitespace still belongs to the current in-body node.
           ready = true
         } else if comment {
           parent_index = if phase == AfterBody() { html_index } else { 0 }
@@ -985,13 +1025,14 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         } else if token.closing && token.name == "html" && phase == AfterBody() {
           phase = AfterHtml()
           discard = true
-        } else { return Error(fail(Unsupported(), start, "content after body needs recovery")) }
+        } else {
+          tree_issue = Some(comments.Code.UnexpectedContentAfterBody())
+          phase = InBody()
+        }
       } else {
         // The bounded optional-end-tag subset never reconstructs active formatting.
         parent_name = nodes[parent_index].name
         starts_block = opening && ((flow(token.name) && !phrasing(token.name)) || token.name == "li")
-        closes_p = parent_name == "p" && token.closing &&
-          (token.name == "body" || token.name == "html")
         if starts_block {
           if token.name == "li" {
             item <- close_scoped(nodes, stack, open, "li", true, work, start, options)
@@ -1019,7 +1060,13 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           work = closed.work
           if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
           if absent_paragraph { implied = "p" } else { discard = true }
-        } else if closes_p { open = distance(open, 1) } else if token.eof {
+        } else if token.closing && parent_name != token.name && ordinary_end(token.name) {
+          closed <- close_ordinary(nodes, stack, open, token.name, work, start, options)
+          open = closed.open
+          work = closed.work
+          if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          discard = true
+        } else if token.eof || (token.closing && (token.name == "body" || token.name == "html")) {
           mut needs_error = false
           for slot in 1..open {
             charged <- charge(work, 1, options, start)
@@ -1030,20 +1077,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             }
           }
           if needs_error {
-            diagnostic_count += 1
-            if options.strict || diagnostics.len() < options.diagnostics {
-              charged <- charge(work, start + 1, options, start)
-              work = charged
-              problem = syntax(data, references.Issue(comments.Code.EofWithOpenElements(), start))
-              if options.strict { return Error(problem) }
-              Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
-            }
+            tree_issue = Some(if token.eof { comments.Code.EofWithOpenElements() }
+              else { comments.Code.UnexpectedEndTag() })
           }
-          discard = true
-        } else if token.closing && (token.name == "body" || token.name == "html") {
-          if parent_name != "body" { return Error(fail(Unsupported(), start, "body end needs recovery")) }
-          phase = AfterBody()
-          if token.name == "body" { discard = true }
+          if !token.eof { phase = AfterBody() }
+          discard = token.eof || token.name == "body"
         } else { ready = true }
       }
       Some(code) <- tree_issue {
@@ -1062,7 +1100,6 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         nodes = created.nodes
         work = created.work
         output_bytes = created.output
-        if implied == "body" { body_index = created.index }
         if implied == "html" { html_index = created.index }
         if implied == "head" { head_index = created.index }
         stack_work <- charge(work, open + 1, options, start)
@@ -1112,7 +1149,6 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     nodes = created.nodes
     output_bytes = created.output
     attribute_count = created.attributes
-    if token.name == "body" { body_index = created.index }
     if token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }
     if token.kind == Element() && !is_void(token.name) {

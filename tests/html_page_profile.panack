@@ -58,7 +58,43 @@ scope_profile(): Result[Unit, Str] {
   Ok(())
 }
 
+body_profile(): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0)
+  print("context,count,sample,parse_ns,work,nodes")
+  for depth in [8, 32, 128] {
+    for ending in ["body", "html", "span"] {
+      mut source = "<!doctype html><body>"
+      for level in 0..depth { source += "<div>" }
+      source += "x</${ending}>y"
+      for level in 0..depth { source += "</div>" }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        expected_errors = if ending == "span" { 1 } else { 2 }
+        if parsed.nodes.len() != 6 + depth || parsed.diagnostic_count != expected_errors {
+          return Error("Body recovery size mismatch")
+        }
+        for level in 0..depth {
+          node = parsed.nodes[5 + level]
+          if node.name != "div" || node.parent != Some(4 + level) || node.depth != 3 + level {
+            return Error("Body recovery ancestor mismatch")
+          }
+        }
+        text_node = parsed.nodes[5 + depth]
+        if text_node.text != "xy" || text_node.parent != Some(4 + depth) || text_node.depth != 3 + depth {
+          return Error("Body recovery text mismatch")
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${ending},${depth},${sample},${elapsed},${parsed.work},${parsed.nodes.len()}")
+      }
+    }
+  }
+  Ok(())
+}
+
 run(): Result[Unit, Str] {
+  if host.arguments().first() == Some("--body-scope") { return body_profile() }
   if host.arguments().first() == Some("--scope") { return scope_profile() }
   baseline = host.arguments().len() > 0
   options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16)

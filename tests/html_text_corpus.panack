@@ -70,7 +70,7 @@ run(wrong: Bool): Result[Nat, Str] {
       parsed = html.parse("<!doctype html><" + name + ">" + input,
         html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16))
       if index == 11 {
-        // Unmatched body-end recovery is separate work.
+        // Unknown end-tag families remain outside the admitted ordinary subset.
         unsupported += 1
         match parsed {
           Ok(document) => { failures += 1 },

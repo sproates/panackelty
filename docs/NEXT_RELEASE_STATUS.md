@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [HTML validation reuse](roadmap/records/html-validation-reuse.md) enables disposable validated compilation caches and one parallel focused cycle, preserving all assertions and source/bytecode coverage. This reduces development overhead without changing parser scope. Delivery takes effect on validated integration into `next`.
+
 RM#191 / GI#789 uses [delivered and remaining milestones](roadmap/records/html-crawl-milestones.md), superseding historical percentage estimates below. The current [template batch](roadmap/records/html-template-content.md) adds separately owned contents, nested/table recovery and extraction isolation. Delivery takes effect on validated merge of [PR #864](https://github.com/sproates/panackelty/pull/864) into `next`. SVG/MathML support is already integrated through [PR #863](https://github.com/sproates/panackelty/pull/863). Public queries and crawling remain undelivered.
 
 RM#191 / GI#789: [processing instructions](roadmap/records/html-processing-instructions.md) add distinct inert nodes, malformed-target recovery and placement throughout supported document contexts. Independent review corrected combined transient-output accounting. All 437 native assertions and 122 pinned trees pass, with two checked template exclusions. The performance follow-up did not reproduce the earlier large-foster slowdown; mixed costs and comparative acceptance remain explicit. Delivery takes effect on validated integration into `next`; fixed weights and the provisional 24.75-point estimate remain unchanged.

@@ -4316,3 +4316,13 @@ checks the complete visible title/link output despite nested hidden contents.
 Source and verified saved-v10 execution, wrong-oracle controls and the retained
 HTML suites are integration gates. See the
 [delivery record](../docs/roadmap/records/html-template-content.md) for evidence.
+
+### HTML validation compilation reuse
+
+The 16 HTML suite launchers retain their complete assertion and invocation sets
+while enabling fresh private compilation caches. `tests/html_check.mk` runs each
+parent suite once in a parallel focused cycle, including native coverage. The
+runner contract checks unique groups, failure propagation, output isolation and
+paths containing spaces. Source/import mutations and wrong-oracle executions
+remain in the existing suites; only compilation work may be reused. See the
+[validation record](../docs/roadmap/records/html-validation-reuse.md).

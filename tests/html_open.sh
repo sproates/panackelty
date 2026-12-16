@@ -3,6 +3,10 @@ set -eu
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-html-open.XXXXXX")
 trap 'rm -r "$work"' 0
 trap 'exit 1' HUP INT TERM
+# Reuse verified compilation, never assertion results. This cache dies with the suite.
+mkdir -m 700 "$work/compile-cache"
+PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
+export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 export PANACKELTY_BOOTSTRAP_ROOT=$PWD

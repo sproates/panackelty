@@ -5,6 +5,10 @@ export PANACKELTY_BOOTSTRAP_ROOT
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-html-foreign.XXXXXX")
 trap 'rm -r "$work"' 0
 trap 'exit 1' HUP INT TERM
+# Reuse verified compilation, never assertion results. This cache dies with the suite.
+mkdir -m 700 "$work/compile-cache"
+PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
+export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 printf '%s\n' '2d2624a819c323661e396d864ac23440053127b5ea7adb44a5904f5ceee5fa64  tests/fixtures/html_tree/tests10.dat' '276190e2a7b97e8fcf3bd863a4b4b5346b555a8336c00143cb1d0e8956b94a07  tests/fixtures/html_tree/tests11.dat' '318fbc9926eddf5863524f1503c711ddaea93b55bcbd1eaab71b7e354ddfeb09  tests/fixtures/html_tree/namespace-sensitivity.dat' | shasum -a 256 -c - > /dev/null

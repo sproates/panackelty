@@ -5,6 +5,10 @@ export PANACKELTY_BOOTSTRAP_ROOT
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-html-instructions.XXXXXX")
 trap 'rm -r "$work"' 0
 trap 'exit 1' HUP INT TERM
+# Reuse verified compilation, never assertion results. This cache dies with the suite.
+mkdir -m 700 "$work/compile-cache"
+PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
+export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 printf '%s\n' '3d4c6e67b59fda8fa0eb798106a42d244c69a84d7e3a385f9845bfc40071b4f1  tests/fixtures/html_tree/processing-instructions.dat' | shasum -a 256 -c - > /dev/null

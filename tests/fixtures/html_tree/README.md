@@ -130,3 +130,18 @@ The foreign corpus now includes its two formerly excluded frameset cases (68
 trees total). The template corpus includes its former frameset exclusion (111
 trees), retaining only the fragment exclusion. Earlier counts above describe
 the original delivery slices.
+
+## Context-aware fragment corpus
+
+`tests_innerHTML_1.dat` and `foreign-fragment.dat` are unmodified from the same
+pinned revision `9329e64694e7835d0dcff9811e22856ef6ad16f9`. SHA-256:
+
+- `tests_innerHTML_1.dat`: `acb9f835119e302d33204f437d54637a84ae26608ccb7bc961c6f7f44202a44c`
+- `foreign-fragment.dat`: `73e1785753c66420c067e5b29f89b17e7ebe1079687a512040ef19c6d42ac2c2`
+
+The fragment adapter selects all 81 and 66 cases respectively, plus fragment
+case 109 from the existing 112-case `template.dat`. Its other 111 document cases
+belong to the document template adapter. All 148 selected fragment trees are
+compared in full; historical diagnostic vocabulary is not used as an oracle.
+The launcher verifies hashes and source/saved-v10 equality. A deliberately
+changed first expected tree must produce exactly one mismatch in each mode.

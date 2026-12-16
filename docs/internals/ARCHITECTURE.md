@@ -3066,3 +3066,19 @@ its descendants and remaps surviving parent indices. Discarded allocations
 continue to consume the cumulative budgets. Ordinary documents do not run this
 pass. Frame URLs and noframes fallback remain inert; see the
 [frameset record](../roadmap/records/html-frameset-documents.md).
+
+### HTML fragment context
+
+Document and fragment entry points share the internal HTML tree builder. Fragment
+initialisation keeps context metadata separate from the synthetic open HTML root.
+The adjusted current node supplies foreign integration and tokenizer context;
+virtual table/template modes do not pretend the context is an open stack element.
+An external form pointer uses a sentinel outside the stack. Template table forms
+are retained without replacing that pointer. Foster insertion without an actual
+table falls back to the first open element.
+
+Final projection removes the synthetic HTML root, remaps parents/depths and emits
+`FragmentRoot`. Source offsets remain relative to the snippet. Context metadata,
+internal allocation and projection consume existing resource budgets. Extraction
+shares the document walker and skips owned template contents. See the
+[fragment record](../roadmap/records/html-context-fragments.md).

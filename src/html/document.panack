@@ -540,7 +540,7 @@ pure head_content(name: Str): Bool {
   head_void(name) || name == "title" || name == "style" || name == "script" || name == "noframes"
 }
 
-pure is_void(name: Str): Bool { body_void(name) || name == "col" || name == "hr" || head_void(name) }
+pure is_void(name: Str): Bool { body_void(name) || name == "col" || name == "hr" || name == "frame" || head_void(name) }
 
 // These in-body containers share insertion and paragraph-closing rules.
 // End-tag scope and active-formatting recovery have separate dispatch below.
@@ -1025,7 +1025,28 @@ pure whitespace(text: Str): Bool {
   true
 }
 
-enum DocumentPhase { BeforeDoctype, BeforeHtml, BeforeHead, InHead, InHeadNoscript, AfterHead, InBody, AfterBody, AfterHtml }
+enum DocumentPhase { BeforeDoctype, BeforeHtml, BeforeHead, InHead, InHeadNoscript, AfterHead, InBody, AfterBody, AfterHtml, InFrameset, AfterFrameset, AfterFramesetHtml }
+
+record FramesetText { eligible: Bool, work: Nat }
+
+// Foreign literal NUL inserts U+FFFD without clearing frameset eligibility.
+// Grouped text must distinguish those replacements from literal U+FFFD and
+// references such as &#0;, even when diagnostic retention is disabled.
+pure foreign_frameset_text(data: Bytes, start: Nat, end: Nat, text: Str, used: Nat, options: Options): Result[FramesetText, ParseError] {
+  decoded = text.encode_utf8()
+  work <- charge(used, distance(end, start) + decoded.length(), options, start)
+  mut nulls: Nat = 0
+  for index in start..end { if data.at(index) == 0 { nulls += 1 } }
+  mut replacements: Nat = 0
+  mut cursor: Nat = 0
+  while cursor < decoded.length() {
+    if space(decoded.at(cursor)) { cursor += 1 }
+    else if cursor + 3 <= decoded.length() && decoded.at(cursor) == 239 && decoded.at(cursor + 1) == 191 && decoded.at(cursor + 2) == 189 {
+      replacements += 1; cursor += 3
+    } else { return Ok(FramesetText(false, work)) }
+  }
+  Ok(FramesetText(nulls == replacements, work))
+}
 
 enum TemplateMode { Initial, Body, Table, ColumnGroup, TableBody, Row }
 record TemplateFrame { element: Nat, mode: TemplateMode, phase: DocumentPhase, tables: Nat }
@@ -2195,6 +2216,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut html_index: Nat = 0
   mut head_index: Nat = 0
   mut body_index: Nat = 0
+  mut frameset_ok = true
+  // Retain arena identities during parsing. Remove the replaced body only
+  // after ordered-tree projection; discarded allocations still consume quotas.
+  mut removed_body: Option[Nat] = None()
   mut diagnostics: [comments.Diagnostic] = []
   mut diagnostic_count: Nat = 0
   mut ignore_leading_lf = false
@@ -2347,6 +2372,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
         foreign_rules = routed_foreign.handled
         if foreign_rules {
+          if frameset_ok && token.kind == Text() && !white && !token.eof {
+            eligibility <- foreign_frameset_text(data, start, token.end, token.text, work, options)
+            frameset_ok = eligibility.eligible; work = eligibility.work
+          }
           ready = !routed_foreign.discard
           discard = routed_foreign.discard
           namespace = nodes[parent_index].namespace
@@ -2393,6 +2422,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             discard = true; table_handled = true
           }
         } else if opening && token.name == "template" {
+          frameset_ok = false
           if phase == AfterHead() && options.strict {
             charge(work, start + 1, options, start) or problem { return Error(problem) }
             return Error(syntax(data, references.Issue(comments.Code.UnexpectedHeadElementAfterHead(), start)))
@@ -2458,6 +2488,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         if opening && ((token.name == "html" && html_index != 0) || (token.name == "body" && phase == InBody())) {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           if templates.len() == 0 { merge_target = Some(if token.name == "html" { html_index } else { body_index }) }
+          if token.name == "body" && templates.len() == 0 { frameset_ok = false }
           discard = true
         } else if token.kind == Doctype() && phase != BeforeDoctype() {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
@@ -2591,11 +2622,59 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           parent_index = head_index
           ready = true
         } else if opening && token.name == "body" {
+          frameset_ok = false
           phase = InBody()
+          ready = true
+        } else if opening && token.name == "frameset" {
+          phase = InFrameset()
           ready = true
         } else {
           implied = "body"
+          frameset_ok = true
           phase = InBody()
+        }
+      } else if phase == InFrameset() || phase == AfterFrameset() || phase == AfterFramesetHtml() {
+        if white || comment {
+          if comment && phase == AfterFramesetHtml() { parent_index = 0 }
+          ready = true
+        } else if opening && (token.name == "noframes" ||
+          (phase == InFrameset() && (token.name == "frameset" || token.name == "frame"))) {
+          ready = true
+        } else if token.closing && token.name == "frameset" && phase == InFrameset() {
+          open = distance(open, 1)
+          if nodes[stack[distance(open, 1)]].name != "frameset" { phase = AfterFrameset() }
+          discard = true
+        } else if token.closing && token.name == "html" && phase == AfterFrameset() {
+          phase = AfterFramesetHtml(); discard = true
+        } else if token.eof {
+          if phase == InFrameset() { tree_issue = Some(comments.Code.EofWithOpenElements()) }
+          discard = true
+        } else if token.kind == Text() {
+          // Frameset runs are split at whitespace and reference boundaries.
+          // Every rejected scalar is an error; a multi-scalar reference shares
+          // its source ampersand, while literal text advances by UTF-8 bytes.
+          rejected = token.text.encode_utf8()
+          counted <- charge(work, rejected.length(), options, start)
+          work = counted
+          reference = at(data, start) == 38 && token.text != "&#" && token.text != "&#x" && token.text != "&#X"
+          mut cursor: Nat = 0
+          while cursor < rejected.length() {
+            diagnostic_count += 1
+            offset = if reference { start } else { start + cursor }
+            if options.strict || diagnostics.len() < options.diagnostics {
+              located <- charge(work, offset + 1, options, offset)
+              work = located
+              problem = syntax(data, references.Issue(comments.Code.UnexpectedFramesetContent(), offset))
+              if options.strict { return Error(problem) }
+              Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+            }
+            byte = rejected.at(cursor)
+            cursor += if byte < 128 { 1 } else if byte < 224 { 2 } else if byte < 240 { 3 } else { 4 }
+          }
+          discard = true
+        } else {
+          tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
+          discard = true
         }
       } else if phase == AfterBody() || phase == AfterHtml() {
         if token.eof {
@@ -2618,7 +2697,16 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         // Structural closures leave formatting entries pending for later reconstruction.
         parent_name = nodes[parent_index].name
         starts_block = opening && block_start(token.name)
-        if opening && token.name == "image" {
+        if token.kind == Text() && !white && !token.eof { frameset_ok = false }
+        if opening && token.name == "frameset" {
+          tree_issue = Some(comments.Code.UnexpectedStartTag())
+          if !frameset_ok || templates.len() > 0 || open < 3 || stack[2] != body_index {
+            discard = true
+          } else {
+            removed_body = Some(body_index)
+            open = 2; parent_index = html_index; phase = InFrameset(); ready = true
+          }
+        } else if opening && token.name == "image" {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           token = { ..token, name: "img" }
           ready = true
@@ -2627,7 +2715,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           token = { ..token, closing: false, attributes: [] }
           ready = true
         } else if (opening && (token.name == "head" || token.name == "frame" || (token.name == "frameset" && templates.len() > 0))) ||
-          (token.closing && (is_void(token.name) || token.name == "template" || ((token.name == "frameset" || token.name == "frame") && templates.len() > 0))) {
+          (token.closing && (is_void(token.name) || token.name == "template" || token.name == "frameset")) {
           // Void nodes never enter the stack; stray template ends are ignored.
           tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
           discard = true
@@ -2841,7 +2929,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       }
     }
     if !foreign_rules && !table_insertion && formats.len() > 0 && text_name == "" &&
-      (phase == InBody() || phase == AfterBody() || phase == AfterHtml()) &&
+      (phase == InBody() || phase == AfterBody() || phase == AfterHtml() || phase == AfterFramesetHtml()) &&
       (token.kind == Text() || (token.kind == Element() && !token.closing && (namespace != Html() || reconstruct_start(token.name) || (token.name == "noscript" && !options.scripting)))) {
       rebuilt <- reconstruct(nodes, stack, open, formats, tree, work, output_bytes, attribute_count, start, options, foster)
       nodes = rebuilt.nodes; stack = rebuilt.stack; open = rebuilt.open
@@ -2863,6 +2951,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     if token.kind == Element() {
       wrapper = (token.name == "html" && parent.kind == DocumentRoot()) ||
+        (phase == InFrameset() && (token.name == "frameset" || token.name == "frame")) ||
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
       if namespace == Html() && !wrapper && !table_insertion && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
@@ -2914,6 +3003,20 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if namespace == Html() && token.kind == Element() && token.name == "html" { html_index = created.index }
     if namespace == Html() && token.kind == Element() && token.name == "head" { head_index = created.index }
     if namespace == Html() && token.kind == Element() && token.name == "body" { body_index = created.index }
+    if frameset_ok && namespace == Html() && token.kind == Element() && phase == InBody() &&
+      (token.name == "pre" || token.name == "listing" || token.name == "li" || definition(token.name) ||
+       token.name == "button" || token.name == "applet" || token.name == "marquee" || token.name == "object" ||
+       token.name == "table" || token.name == "area" || token.name == "br" || token.name == "embed" || token.name == "img" ||
+       token.name == "keygen" || token.name == "wbr" || token.name == "hr" || token.name == "textarea" ||
+       token.name == "xmp" || token.name == "iframe" || token.name == "select") { frameset_ok = false }
+    if frameset_ok && namespace == Html() && token.kind == Element() && token.name == "input" {
+      input_scan <- charge(work, 5 * token.attributes.len(), options, start)
+      work = input_scan
+      input_type = attribute(nodes[created.index], "type") ?? ""
+      checked <- charge(work, 1 + input_type.encode_utf8().length(), options, start)
+      work = checked
+      if input_type.len() != 6 || !starts(input_type.encode_utf8(), 0, "hidden") { frameset_ok = false }
+    }
     if token.slash && token.kind == Element() && (namespace != Html() || is_void(token.name)) { solidus = None() }
     if namespace == Html() && token.kind == Element() && token.name == "form" && templates.len() == 0 { form = Some(created.index) }
     if namespace == Html() && token.kind == Element() && token.name == "template" {
@@ -2955,10 +3058,29 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     ordered <- topology.materialise(final_tree, work, options.work, options.depth) or problem { return Error(tree_error(problem, data.length())) }
     charged <- charge(ordered.work, 3 * ordered.nodes.len(), options, data.length())
     mut projected: [Node] = []
+    removed_arena = removed_body
     for visit in ordered.nodes {
+      if removed_arena == Some(visit.id) { removed_body = Some(projected.len()) }
       projected = projected.append({ ..nodes[visit.id], parent: visit.parent, depth: visit.depth })
     }
     nodes = projected; work = charged
+  }
+  Some(removed) <- removed_body {
+    charged <- charge(work, 6 * nodes.len(), options, data.length())
+    mut mapping: [Option[Nat]] = []
+    mut retained: [Node] = []
+    absent: Option[Nat] = None()
+    for slot in 0..nodes.len() {
+      node = nodes[slot]
+      parent = match node.parent { Some(value) => mapping[value], None() => None() }
+      if slot == removed || (node.parent != None() && parent == None()) {
+        mapping = mapping.append(absent)
+      } else {
+        mapping = mapping.append(Some(retained.len()))
+        retained = retained.append({ ..node, parent })
+      }
+    }
+    nodes = retained; work = charged
   }
   Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work, mode, declaration))
 }

@@ -4326,3 +4326,20 @@ runner contract checks unique groups, failure propagation, output isolation and
 paths containing spaces. Source/import mutations and wrong-oracle executions
 remain in the existing suites; only compilation work may be reused. See the
 [validation record](../docs/roadmap/records/html-validation-reuse.md).
+
+## Frameset documents
+
+Twelve focused groups in `tests/html_framesets.panack` cover nested framesets,
+void frames, inert fallback, implied-body replacement and its disqualifiers,
+trailing placement/reconstruction, extraction, strict recovery and diagnostics,
+foreign NUL provenance, per-scalar source offsets and cumulative allocation
+bounds. The native HTML collection registers 477 assertions.
+
+`tests/html_framesets.sh` verifies all pinned fixture hashes and checks 82 full
+trees in source and verified saved v10, including deliberately wrong oracles.
+The existing foreign and template corpora expand to 68 and 111 trees respectively.
+The complete extraction example adds `framesets.html`. The combined HTML runner
+includes this suite through its document parent; it must not be invoked again
+as a separate final-cycle dependency. These are bounded component checks, not
+whole-project or full HTML conformance acceptance. See the
+[delivery record](../docs/roadmap/records/html-frameset-documents.md).

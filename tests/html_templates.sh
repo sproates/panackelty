@@ -20,7 +20,7 @@ for entry in html_templates html_template_corpus; do
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
     html_templates) grep -qx 'tests: 13, failures: 0' "$work/source.out" ;;
-    html_template_corpus) grep -qx 'HTML template trees: 110 selected, 1 fragment and 1 frameset exclusion' "$work/source.out" ;;
+    html_template_corpus) grep -qx 'HTML template trees: 111 selected, 1 fragment exclusion' "$work/source.out" ;;
   esac
 done
 for mode in source bytecode; do

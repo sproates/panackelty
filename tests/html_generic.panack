@@ -101,7 +101,7 @@ pure positions_and_limits(): Bool {
 }
 
 pure explicit_gates(): Bool {
-  for tag in ["frameset", "template for=target"] {
+  for tag in ["template for=target"] {
     Error(problem) <- html.parse("<!doctype html><body><" + tag + ">", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   for name in ["my-card", "iframe", "plaintext"] {

@@ -103,3 +103,30 @@ represents a template-owned fragment. Historical error lists are not asserted;
 focused native tests check diagnostics and resource boundaries. The launcher
 verifies the pinned hash and rejects a deliberately wrong tree in source and
 saved-bytecode execution.
+
+## Frameset selection
+
+`html_frameset_corpus.panack` selects complete-document cases whose input contains
+`<frameset` from these unmodified files at the same pinned html5lib revision.
+It verifies each full-file case count and compares all 82 selected trees.
+Other cases, including fragment cases and end-tag-only sweeps, are excluded,
+not counted as passing conformance. Historical upstream diagnostics are not
+asserted; focused tests assert current counts, offsets and strict precedence.
+
+| File | Cases | Selected | SHA-256 |
+| --- | ---: | ---: | --- |
+| `tests1.dat` | 112 | 2 | `8438d7948b366c77821cff1fc71826a8090759a78ac8a691a5c82a51fc7e5d57` |
+| `tests2.dat` | 63 | 4 | `9cf76b5f4890065c04fc82ae828379a55b85cbe76f584fb1ef23dcef0a77b86b` |
+| `tests6.dat` | 52 | 13 | `be16c74d2a9862283262968439c95b9bfce6182ea61055a3c886c28d14f3e01a` |
+| `tests9.dat` | 27 | 2 | `857820f088506a6d20ea6acefbf19c0a6c4de87a39b24988878066397516b36f` |
+| `tests10.dat` | 54 | 2 | `2d2624a819c323661e396d864ac23440053127b5ea7adb44a5904f5ceee5fa64` |
+| `tests15.dat` | 14 | 1 | `ef784ece74cbd760da3a6947aaf4478810246b73c753f25a04be4d11dd806b2d` |
+| `tests18.dat` | 36 | 7 | `5d0019ae43bb4e0b0da9f2e1d57ac0618a607bd8a1324b163ec7a23a1dc120f3` |
+| `tests19.dat` | 103 | 45 | `a9316b1eb4d2821a18e2c840394c6218bfcdb598857b92631490d9c3c1840ce4` |
+| `template.dat` | 112 | 3 | `74bc8308e673589d81b63eb71411a6f8ecea6fd6af649b5802c22615b7102a03` |
+| `webkit01.dat` | 52 | 3 | `063ca232535a792fa238ae769eeb0ddcc9bd2ee961d3da327ca134612d35d93c` |
+
+The foreign corpus now includes its two formerly excluded frameset cases (68
+trees total). The template corpus includes its former frameset exclusion (111
+trees), retaining only the fragment exclusion. Earlier counts above describe
+the original delivery slices.

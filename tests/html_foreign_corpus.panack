@@ -29,20 +29,14 @@ run(file: Str, count: Nat, wrong: Bool): Result[Nat, Str] {
   mut expected = ""
   mut failed: Nat = 0
   mut selected: Nat = 0
-  mut excluded: Nat = 0
   // A sentinel finishes the final case without changing the pinned fixture.
   for line in lines(source).append("#data") {
     if line == "#data" {
       if (index > 0) {
-        if file == "tests10" && (index == 21 || index == 22) {
-          Error(problem) <- html.parse(input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return Error("Frameset gate changed") } } or { return Error("Frameset unexpectedly accepted") }
-          excluded += 1
-        } else {
-          parsed <- html.parse(input, structure.options()) or problem { print(input); return Error("Case ${index}: " + problem.detail) }
-          oracle = if wrong && index == 1 { expected + "|     <unexpected>\n" } else { expected }
-          if structure.tree(parsed.nodes, sorted: true) != oracle { failed += 1; print("Tree mismatch: ${index}\n" + input + "\nEXPECTED\n" + oracle + "GOT\n" + structure.tree(parsed.nodes, sorted: true)) }
-          selected += 1
-        }
+        parsed <- html.parse(input, structure.options()) or problem { print(input); return Error("Case ${index}: " + problem.detail) }
+        oracle = if wrong && index == 1 { expected + "|     <unexpected>\n" } else { expected }
+        if structure.tree(parsed.nodes, sorted: true) != oracle { failed += 1; print("Tree mismatch: ${index}\n" + input + "\nEXPECTED\n" + oracle + "GOT\n" + structure.tree(parsed.nodes, sorted: true)) }
+        selected += 1
       }
       index += 1
       input = ""
@@ -59,7 +53,7 @@ run(file: Str, count: Nat, wrong: Bool): Result[Nat, Str] {
     }
     else if state == "document" && line != "" { expected += line + "\n" }
   }
-  if selected + excluded != count || index != count + 1 { return Error("Pinned tree inventory changed") }
+  if selected != count || index != count + 1 { return Error("Pinned tree inventory changed") }
   if failed > 0 { return Error("Tree oracle mismatches: ${failed}") }
   Ok(selected)
 }
@@ -74,6 +68,6 @@ main(): Unit {
       Error(problem) => { host.stderr(file + ": " + problem); host.exit(1) }
     }
   }
-  print("HTML foreign trees: ${total} selected, 2 frameset exclusions")
+  print("HTML foreign trees: ${total} selected")
   ()
 }

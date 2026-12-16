@@ -20,7 +20,7 @@ for entry in html_foreign html_foreign_corpus; do
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
     html_foreign) grep -qx 'tests: 15, failures: 0' "$work/source.out" ;;
-    html_foreign_corpus) grep -qx 'HTML foreign trees: 66 selected, 2 frameset exclusions' "$work/source.out" ;;
+    html_foreign_corpus) grep -qx 'HTML foreign trees: 68 selected' "$work/source.out" ;;
   esac
 done
 for mode in source bytecode; do

@@ -69,3 +69,15 @@ requires that marker, preserves input and expected trees, and checks one deliber
 wrong tree as a failure. Historical diagnostic text is not asserted; focused tests
 cover the current diagnostic contract and the scripting-enabled policy separately.
 The licence already retained here applies to this additional fixture too.
+
+`processing-instructions.dat` is unmodified from web-platform-tests revision
+`37cfee8549b687f1cb0bc8cf772a81ab86de657d`.
+[Upstream source](https://github.com/web-platform-tests/wpt/blob/37cfee8549b687f1cb0bc8cf772a81ab86de657d/html/syntax/parsing/resources/processing-instructions.dat).
+SHA-256: `3d4c6e67b59fda8fa0eb798106a42d244c69a84d7e3a385f9845bfc40071b4f1`.
+The upstream BSD licence is retained in `WPT-LICENSE.md`. The adapter selects
+122 of 124 complete trees and explicitly checks the unsupported boundary for
+the two template cases. Input and expected tree bytes are preserved, including
+literal CR, LF and form feed. The script-off case uses the existing disabled
+default. Historical error lists are not asserted; focused tests check current
+diagnostics. One deliberately wrong expected tree must fail in both execution
+modes. This is document parsing, not browser DOM or fragment acceptance.

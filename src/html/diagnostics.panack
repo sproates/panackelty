@@ -21,6 +21,8 @@ pub enum Code {
   AbruptDoctypePublicIdentifier, MissingWhitespaceBetweenDoctypePublicAndSystemIdentifiers,
   MissingWhitespaceAfterDoctypeSystemKeyword, MissingDoctypeSystemIdentifier,
   MissingQuoteBeforeDoctypeSystemIdentifier, AbruptDoctypeSystemIdentifier,
-  UnexpectedCharacterAfterDoctypeSystemIdentifier, UnexpectedContentInHeadNoscript
+  UnexpectedCharacterAfterDoctypeSystemIdentifier, UnexpectedContentInHeadNoscript,
+  EofInProcessingInstruction, InvalidFirstCharacterOfProcessingInstructionTarget,
+  InvalidProcessingInstructionTarget, DisallowedProcessingInstructionTarget
 }
 pub record Diagnostic { code: Code, span: Span }

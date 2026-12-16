@@ -24,7 +24,7 @@ pub record ParseError { kind: Problem, offset: Nat, detail: Str }
 
 pub record Attribute { name: Str, value: Str }
 
-pub enum Kind { DocumentRoot, Doctype, Element, Text, CommentNode }
+pub enum Kind { DocumentRoot, Doctype, Element, Text, CommentNode, ProcessingInstruction }
 
 pub record Node {
   kind: Kind,
@@ -986,6 +986,73 @@ pure text_end(data: Bytes, offset: Nat, prefix: Str): Bool {
 enum ScriptMode { Data, Escaped, DoubleEscaped }
 record ScriptRange { end: Nat, work: Nat, escaped_eof: Bool }
 
+pure instruction_eof(data: Bytes, used: Nat, options: Options): Result[Token, ParseError] {
+  noted <- notice(data, comments.Code.EofInProcessingInstruction(), data.length(), used, Notes([], 0), options)
+  Ok(Token(Text(), "", "", [], false, false, true, data.length(), noted.work, noted.notes, None()))
+}
+
+pure instruction_comment(data: Bytes, start: Nat, offset: Nat, code: comments.Code,
+  table: [references.entities.Entry], used: Nat, options: Options): Result[Token, ParseError] {
+  noted <- notice(data, code, offset, used, Notes([], 0), options)
+  // Re-read the original question mark and target, preserving their case.
+  decoded <- text_part(data, start + 1, 62, data.length(), table, noted.work, options,
+    decode_references: false, recover_null: true)
+  end = decoded.end + if decoded.end < data.length() { 1 } else { 0 }
+  work <- charge(decoded.work, 1, options, decoded.end)
+  Ok(Token(CommentNode(), "", decoded.text, [], false, false, false, end, work,
+    combine(noted.notes, decoded.notes, options.diagnostics), None()))
+}
+
+pure read_instruction(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
+  options: Options): Result[Token, ParseError] {
+  initial <- charge(used, 3, options, start)
+  mut work = initial
+  mut index = start + 2
+  first = at(data, index)
+  if first == 256 { return instruction_eof(data, work, options) }
+  if !letter(first) && first != 95 {
+    return instruction_comment(data, start, index, comments.Code.InvalidFirstCharacterOfProcessingInstructionTarget(), table, work, options)
+  }
+  while index < data.length() {
+    value = data.at(index)
+    scanned <- charge(work, 1, options, index)
+    work = scanned
+    if space(value) || value == 63 || value == 62 { break }
+    if !letter(value) && !(value >= 48 && value <= 57) && value != 45 && value != 95 {
+      return instruction_comment(data, start, index, comments.Code.InvalidProcessingInstructionTarget(), table, work, options)
+    }
+    if distance(index + 1, start + 2) > options.output_bytes { return Error(fail(OutputLimit(), index, "instruction target output limit")) }
+    index += 1
+  }
+  if index == data.length() { return instruction_eof(data, work, options) }
+  size = distance(index, start + 2)
+  if (size == 3 && starts(data, start + 2, "xml")) || (size == 14 && starts(data, start + 2, "xml-stylesheet")) {
+    return instruction_comment(data, start, index, comments.Code.DisallowedProcessingInstructionTarget(), table, work, options)
+  }
+  copied <- charge(work, size * 2, options, start)
+  work = copied
+  target = data.slice(start + 2, index).decode_utf8()
+  while space(at(data, index)) {
+    skipped <- charge(work, 1, options, index)
+    work = skipped
+    index += 1
+  }
+  content = index
+  while index < data.length() && data.at(index) != 62 {
+    scanned <- charge(work, 1, options, index)
+    work = scanned
+    index += 1
+  }
+  // Only the final question mark before '>' is a delimiter. Earlier ones and
+  // apparent markup/references remain literal data; EOF discards the token.
+  end = if index < data.length() && index > content && at(data, distance(index, 1)) == 63 { distance(index, 1) } else { index }
+  decoded <- text_part(data, content, 257, end, table, work,
+    { ..options, output_bytes: distance(options.output_bytes, size) }, decode_references: false)
+  if index == data.length() { return instruction_eof(data, decoded.work, options) }
+  finished <- charge(decoded.work, 1, options, index)
+  Ok(Token(ProcessingInstruction(), target, decoded.text, [], false, false, false, index + 1, finished, decoded.notes, None()))
+}
+
 // Recovery entered from tag-open/end-tag-open/markup-declaration states. An
 // empty text token represents an ignored </>; it must not affect the tree.
 pure malformed_open(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
@@ -1107,8 +1174,7 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
     return Ok(Token(Doctype(), "html", "", [], false, false, false, start + 15, used, Notes([], 0), Some(Declaration("html", None(), None(), false))))
   }
   if text_name == "" && at(data, start) == 60 {
-    // The pinned specification has processing-instruction states for <?.
-    if at(data, start + 1) == 63 { return Error(fail(Unsupported(), start, "processing instructions not implemented")) }
+    if at(data, start + 1) == 63 { return read_instruction(data, start, table, used, options) }
     first = at(data, start + if at(data, start + 1) == 47 { 2 } else { 1 })
     if !letter(first) {
       if starts(data, start, "<!doctype") { return read_doctype(data, start, used, options) }
@@ -1755,7 +1821,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
   }
   if name == "colgroup" {
     if opening && token.name == "html" { return Ok({ ..result, body: true }) }
-    if (token.kind == Text() && whitespace(token.text)) || token.kind == CommentNode() || (opening && token.name == "col") {
+    if (token.kind == Text() && whitespace(token.text)) || token.kind == CommentNode() || token.kind == ProcessingInstruction() || (opening && token.name == "col") {
       return Ok({ ..result, ready: true })
     }
     if ending && token.name == "col" { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
@@ -1793,7 +1859,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
   }
   // Row and section fallback follows the table rules. Whitespace uses direct
   // insertion only at table targets; fostered descendants use body processing.
-  if token.kind == CommentNode() || (token.kind == Text() && whitespace(token.text) && table_target(nodes[stack[distance(open, 1)]].name)) ||
+  if token.kind == CommentNode() || token.kind == ProcessingInstruction() || (token.kind == Text() && whitespace(token.text) && table_target(nodes[stack[distance(open, 1)]].name)) ||
     (opening && (token.name == "style" || token.name == "script")) {
     return Ok({ ..result, ready: true })
   }
@@ -1983,7 +2049,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       work = step_work
       parent_index = stack[distance(open, 1)]
       white = !token.eof && token.kind == Text() && whitespace(token.text)
-      comment = !token.eof && token.kind == CommentNode()
+      comment = !token.eof && (token.kind == CommentNode() || token.kind == ProcessingInstruction())
       opening = !token.eof && token.kind == Element() && !token.closing
       mut implied = ""
       mut tree_issue: Option[comments.Code] = None()

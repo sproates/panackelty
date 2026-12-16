@@ -4,3 +4,5 @@ tests/functional/cases/string_updates/main.panack -whitespace
 tests/functional/cases/string_updates/multiline.panack -text -whitespace
 # Invalid encodings and literal whitespace are JSON conformance input data.
 tests/fixtures/json/corpus/*.json -text -whitespace
+# Pinned HTML corpus bytes include literal CR/form feed and trailing whitespace.
+tests/fixtures/html_tree/processing-instructions.dat -text -whitespace

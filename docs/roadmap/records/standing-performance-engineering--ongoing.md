@@ -1426,3 +1426,17 @@ allocation mechanism on the control paths. The implementation owner will repeat
 the fixed controls at the next substantive slice and investigate before further
 integration if this slowdown persists or grows. Comparative acceptance and the
 27,811,095/16,777,216 foster work-budget breach remain open; no limits change.
+
+The [processing-instruction batch](html-processing-instructions.md) retains 252
+fixed-control samples against `d12f8fd6`, with unchanged work/node counts. Large
+ordinary pages improve 2.63–5.90%, while explicit/omitted tables add 2.62%/2.35%
+and large foster adds 1.19% (+5.363 ms). A separate isolated 54-sample follow-up
+compares pre-noscript `1d28890a`, merged noscript `d12f8fd6` and the candidate.
+It does not reproduce the earlier large-foster regression: noscript adds 0.17%
+and the candidate is 1.34% faster than pre-noscript. Candidate small/medium foster
+still cost 4.48%/3.18% more in that cohort. Independent review considers the
+requested investigation satisfied and finds no basis for a targeted code change.
+Earlier observations remain recorded without claiming a cause or resolution.
+Comparative acceptance and the 27,811,095/16,777,216 foster budget breach remain
+open. The implementation owner retains the fixed controls for subsequent slices;
+no limits or acceptance thresholds change.

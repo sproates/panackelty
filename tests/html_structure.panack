@@ -17,6 +17,7 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str): Str {
         html.Kind.Element() => "<" + node.name + ">",
         html.Kind.Text() => "\"" + node.text + "\"",
         html.Kind.CommentNode() => "<!-- " + node.text + " -->",
+        html.Kind.ProcessingInstruction() => "<?" + node.name + " " + node.text + "?>",
         html.Kind.Doctype() => "<!DOCTYPE " + node.name + ">",
         html.Kind.DocumentRoot() => "INVALID ROOT"
       }

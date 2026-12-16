@@ -479,11 +479,11 @@ pure malformed_limits(): Bool {
 }
 
 pure processing_instructions(): Bool {
-  for input in ["<?", "<?foo>", "<?xml?>", "<?foo a='b'?>"] {
+  for input in ["<?foo>", "<?foo a='b'?>"] {
     for strict in [false, true] {
       match html.parse("<!doctype html>" + input, { ..options(), strict }) {
-        Ok(document) => { return false },
-        Error(problem) => { if problem.kind != html.Problem.Unsupported() || problem.offset != 15 { return false } }
+        Ok(document) => { if document.nodes[2].kind != html.Kind.ProcessingInstruction() || document.nodes[2].name != "foo" { return false } },
+        Error(problem) => { return false }
       }
     }
   }
@@ -716,7 +716,7 @@ pub pure cases(): [testing.TestResult] {
     check("stray end-tag opener at EOF", recovered_open("</", "</", [], html.comments.Code.EofBeforeTagName(), 2)),
     check("empty end tag is ignored", recovered_open("</>", "", [], html.comments.Code.MissingEndTagName(), 2)),
     check("empty start tag stays text", recovered_open("<>", "<>", [], html.comments.Code.InvalidFirstCharacterOfTagName(), 1)),
-    check("processing instructions explicit unsupported", processing_instructions()),
+    check("processing instructions retain inert nodes", processing_instructions()),
     check("bogus comment retains references", recovered_open("<!a&amp;>", "", ["a&amp;"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
     check("truncated declaration becomes comment", recovered_open("<!DOC>", "", ["DOC"], html.comments.Code.IncorrectlyOpenedComment(), 2)),
     check("declaration EOF has no comment EOF error", recovered_open("<!", "", [""], html.comments.Code.IncorrectlyOpenedComment(), 2)),

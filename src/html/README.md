@@ -126,8 +126,8 @@ CDATA is case-sensitive and becomes a comment with a distinct diagnostic. Strict
 mode reports the opening error before scanning comment data, even with no retained
 diagnostics. The [opening corpus](../../tests/fixtures/html_open/README.md) records
 the selected upstream cases. Text-element modes bypass this recovery path.
-Processing instructions (`<?...>`) require the pinned specification's separate
-states and remain explicitly unsupported. Unimplemented input-stream errors at
+Processing instructions (`<?...>`) use the separate states described below.
+Unimplemented input-stream errors at
 the consumed tag-name character precede opening syntax errors in both modes.
 
 EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
@@ -413,3 +413,12 @@ resources. Strictness remains the independent `strict` option. Both policies
 retain the existing input-character boundaries, resource budgets and original
 positions. Disabled data-state nulls remain explicitly unsupported; enabled raw
 text recovers nulls with diagnostics. See the [noscript record](../../docs/roadmap/records/html-noscript-recovery.md).
+
+Processing instructions have a distinct `Kind.ProcessingInstruction`: `name`
+retains the case-sensitive target and `text` retains literal data. Malformed or
+disallowed targets recover as comments; unfinished instructions at EOF diagnose
+and emit no node. Nodes follow the supported document/table placement rules and
+do not contribute link or title text. They do not execute, load resources or
+interpret pseudo-attributes. Valid instruction data retains the general explicit
+unsupported null/control/noncharacter boundary; malformed-comment nulls use
+existing comment recovery. See the [processing-instruction record](../../docs/roadmap/records/html-processing-instructions.md).

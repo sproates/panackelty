@@ -207,11 +207,14 @@ Body/title text runs decode references through bounded binary-carry assembly
 before node insertion. Other insertion phases retain token boundaries where tree
 decisions or diagnostic ordering depend on them.
 An active-formatting list retains current and original node identities for the
-six admitted formatting names. Token-specific reconstruction clones pending
+fourteen admitted formatting names. Token-specific reconstruction clones pending
 entries and their attributes with new implied-node provenance. Formatting ends
-handle absent, no-longer-open and no-furthest-block cases; full adoption moves
-remain Unsupported. This append-only F1 path uses stored formatting depth for
-stack membership. Adoption must replace that shortcut when nodes can move.
+handle absent, no-longer-open and no-furthest-block cases, then activate ordered
+topology when adoption needs subtree moves. Stable IDs survive stack/list changes
+and pending text edits; final output remaps parents and depths in canonical
+preorder. Stored depth is only a positive stack-position hint after activation.
+Nested anchors and nobr use their distinct start rules; marker contexts remain
+unsupported. Strict parsing stops before repair on the first syntax diagnostic.
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
@@ -224,15 +227,15 @@ change insertion state. Processing-instruction states remain unimplemented.
 Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 
-`src/html/topology_slots.panack` is a separately tested storage candidate for
-future ordered tree repair. It retains stable logical IDs in persistent 32-entry
-pages and branches, charging path reads and copies before they occur. Existing
-parser execution does not use it. `src/html/topology.panack` supplies ordered
+`src/html/topology_slots.panack` stores ordered tree repair state. It retains
+stable logical IDs in persistent 32-entry pages and branches, charging path reads
+and copies before they occur. The parser activates it only when adoption requires
+moves. `src/html/topology.panack` supplies ordered
 attachment, subtree moves, detachment and moving all children, preserving stable
 IDs and immutable failure semantics. It activates creation-order parent links,
 checks all forest components and produces canonical preorder IDs with remapped
-parents and recomputed depths. Payload projection remains with the caller;
-adoption recovery has not yet activated this layer in the parser. Arbitrary
+parents and recomputed depths. The parser projects payloads after applying
+pending text edits. Arbitrary
 link values in the storage layer are not validated as a tree. See the
 [backend measurements](../roadmap/records/html-topology-backend.md).
 

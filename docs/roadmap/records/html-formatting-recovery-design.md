@@ -5,19 +5,13 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [F1 reconstruction](html-formatting-reconstruction.md)
-implements the admitted six-name family, token-specific cloning, equivalent-entry
-handling and no-furthest-block endings. Marker-creating contexts remain outside
-the admitted subset; full adoption and nested anchors are next. The detailed
-design below retains the complete programme scope, not a claim that all of it
-has been implemented.
-
-16 December checkpoint: extraction is corrected and the
-[ordered repair layer](html-tree-repair.md) implements activation, transactional
-graph edits, whole-subtree depth checks and canonical preorder identities. Parser
-activation/payload projection and F1 formatting recovery are next. Functional
-delivery now takes priority over further backend experiments; retain regression
-controls and investigate material regressions or practical usability failures.
+Current delivery checkpoint: [F2 adoption](html-adoption-recovery.md) adds
+ordered subtree moves, production activation/payload projection, all fourteen
+formatting names and special anchor/nobr starts. It builds on delivered F0 tree
+repair and F1 reconstruction. Marker contexts, tables, templates and foreign
+content remain explicit gates. The detailed design below retains the original
+programme rationale; its original estimates are historical. Functional delivery
+takes priority over further backend experiments, with regression controls retained.
 
 ## Confirmed prerequisite
 

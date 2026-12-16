@@ -1,5 +1,12 @@
 # Specification coverage
 
+Adoption recovery adds six groups for complete subtree moves, fourteen formatting
+names, nested-anchor/nobr ordering, inner-loop eviction, bookmarks, repeated and
+eight-pass recovery, text edits, source provenance and resource limits. The pinned
+tree selection grows to 41/112, with 71 exclusions. The focused native runner
+contains 333 assertions. See the [adoption record](../docs/roadmap/records/html-adoption-recovery.md)
+for final validation and scope; marker contexts remain open.
+
 Formatting reconstruction adds ten groups covering the supported-name pair
 matrix, all ordinary inline closure families, structural recovery, clone resource
 limits, equivalent attribute sets, original provenance and extraction. Complete

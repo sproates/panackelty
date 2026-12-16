@@ -5,7 +5,7 @@ import stdlib/host as host
 
 pure prefix(): Str { "<!doctype html><body>" }
 pure tree_prefix(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
-pure names(): [Str] { ["a", "b", "i", "em", "strong", "code"] }
+pure names(): [Str] { ["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"] }
 
 pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
   source = prefix() + input
@@ -27,7 +27,7 @@ pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
 pure pairs(): Bool {
   for outer in names() {
     for inner in names() {
-      if outer == "a" && inner == "a" { continue }
+      if (outer == "a" || outer == "nobr") && inner == outer { continue }
       if !checked("<${outer}><${inner}>x</${inner}>y</${outer}>",
         "|     <${outer}>\n|       <${inner}>\n|         \"x\"\n|       \"y\"\n", []) { return false }
       if outer != inner {
@@ -188,7 +188,7 @@ pure limits(): Bool {
 }
 
 pure boundaries(): Bool {
-  for input in ["<b><li>x</b>", "<a><a>", "<p><a>x</p><a>", "<b><table>", "<button>", "<object>", "<marquee>", "<template>", "<svg>"] {
+  for input in ["<b><table>", "<button>", "<object>", "<marquee>", "<template>", "<svg>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   for input in ["<!doctype html></b><style>x</style>", "<!doctype html><head></i>"] {
@@ -223,7 +223,7 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("formatting clones preserve attributes provenance and extraction", attributes(), "attribute mismatch"),
    testing.expect("formatting keeps three equivalent entries independent of attribute order", equivalent_entries(), "equivalence mismatch"),
    testing.expect("formatting clones obey exact resource budgets", limits(), "limit mismatch"),
-   testing.expect("formatting retains adoption marker and pre-body gates", boundaries(), "boundary mismatch"),
+   testing.expect("formatting retains marker and pre-body gates", boundaries(), "boundary mismatch"),
    testing.expect("formatting preserves token diagnostic precedence and live prefixes", precedence(), "precedence mismatch")]
 }
 main(): Unit {

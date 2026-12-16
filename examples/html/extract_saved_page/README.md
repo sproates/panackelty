@@ -74,3 +74,9 @@ An anchor closed implicitly by a paragraph end is reconstructed for later text,
 so extraction returns two links with the same target and their respective text.
 The fixture also crosses bold/italic end tags and reports two syntax diagnostics.
 This covers reconstruction, not full adoption-agency tree moves or nested anchors.
+
+`adoption.html` demonstrates both subtree repair and nested-anchor recovery.
+An anchor crossing a div yields separate `First` and `Second` links to `/one`;
+a later nested anchor yields `Last` and `Next` with their own targets. The complete
+output includes all four links and two diagnostics. Tables, marker contexts and
+foreign content still require further parser work.

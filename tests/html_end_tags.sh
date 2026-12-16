@@ -19,6 +19,12 @@ grep -qx 'tests: 60, failures: 0' "$work/source.out"
 "$panack" run "$work/format.bc" > "$work/format-saved.out"
 cmp "$work/format-source.out" "$work/format-saved.out"
 grep -qx 'tests: 10, failures: 0' "$work/format-source.out"
+"$panack" tests/html_adoption.panack > "$work/adoption-source.out"
+"$panack" compile tests/html_adoption.panack -o "$work/adoption.bc" > /dev/null
+"$vm" check "$work/adoption.bc" > /dev/null
+"$panack" run "$work/adoption.bc" > "$work/adoption-saved.out"
+cmp "$work/adoption-source.out" "$work/adoption-saved.out"
+grep -qx 'tests: 6, failures: 0' "$work/adoption-source.out"
 "$panack" compile tests/html_formatting_profile.panack -o "$work/profile.bc" > /dev/null
 "$vm" check "$work/profile.bc" > /dev/null
 "$panack" tests/html_formatting_profile.panack > "$work/profile-source.csv"

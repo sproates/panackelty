@@ -243,8 +243,9 @@ can exhaust extraction work even when parsing succeeds. See the
 for retained performance evidence and limits. A guarded Nat decrement avoids
 general numeric conversion in the validation loop; topology and work checks remain.
 
-`topology_slots.panack` is a candidate store for later ordered tree repair, not
-part of current parsing or extraction. It assigns dense stable IDs, retains old
+`topology_slots.panack` stores ordered repair state after adoption activation.
+Ordinary parsing avoids it; extraction reads the final projected nodes.
+It assigns dense stable IDs, retains old
 snapshots and copies bounded 32-entry pages/branches on updates. Its node limit
 counts logical slots; its work limit charges traversal and structural copies.
 Tables must originate from its constructors and successful operations. It does
@@ -276,13 +277,14 @@ Work charges precede traversal, record-array copies and map updates. Empty
 activation is invalid; an exhausted incoming work budget takes precedence there.
 Other invalid-input checks can precede resource checks, as the tests specify.
 Traversal arrays and the final position map retain potentially quadratic work.
-These operations are tested with real parser payloads and extraction, but the
-parser does not yet call them. Formatting recovery will activate them on demand;
-the ordinary append-only parser remains unchanged. See the
+The parser activates these operations on the first adoption subtree move.
+Ordinary pages retain the append-only arena. After activation, ordered links
+govern insertion and text coalescing; final output projects unchanged payloads
+into canonical preorder after applying pending text edits. See the
 [ordered repair record](../../docs/roadmap/records/html-tree-repair.md).
 
-Active formatting now supports `a`, `b`, `i`, `em`, `strong` and `code` through
-reconstruction and formatting ends that do not require adoption subtree moves.
+Active formatting supports `a`, `b`, `big`, `code`, `em`, `font`, `i`, `nobr`,
+`s`, `small`, `strike`, `strong`, `tt` and `u`, including adoption subtree moves.
 An ordinary/structural closure can leave entries pending; text, ordinary inline
 starts, formatting starts, area/br/embed/img/input/wbr and xmp reconstruct them.
 Comments, EOF, param/source/track/hr and textarea/style/script starts do not.
@@ -292,10 +294,15 @@ byte offset with `implied=true`, and consume node, attribute, output and work
 budgets. At most three equivalent active entries remain per name/attribute set;
 attribute order does not affect equivalence. The original nodes remain allocated.
 
-Nested anchors, actual marker-creating contexts, additional formatting names and
-furthest-block adoption remain explicit unsupported boundaries. The internal list
+Adoption uses up to eight outer iterations, removes inner active entries after
+the third intervening node, and updates the stack, list and bookmark by stable
+identity. Nested anchors search the active list before reconstruction; nobr
+reconstructs and then checks stack scope. Blocks beneath formatting and ordinary
+inline elements reach their applicable body rules. Actual marker-creating
+contexts, tables, templates and foreign content remain explicit gates. The internal list
 can represent markers, but no supported input currently creates one; this is not
 marker-context conformance. All supported formats are HTML elements, so namespace
-equivalence is implicit. No existing node moves in F1: canonical materialisation
-and the separate topology layer remain for the adoption integration. See the
-[formatting delivery record](../../docs/roadmap/records/html-formatting-reconstruction.md).
+equivalence is implicit. Stored arena depth is only a positive stack-position
+hint after adoption; actual ordered paths govern depth limits. Moves preserve
+text identities, and later character insertion alone coalesces with a last text
+child. See the [adoption delivery record](../../docs/roadmap/records/html-adoption-recovery.md).

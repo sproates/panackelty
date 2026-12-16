@@ -24,7 +24,7 @@ cmp tests/fixtures/html_document/page.stdout "$work/source.out"
 "$vm" check "$work/extract.bc" > /dev/null
 "$panack" run "$work/extract.bc" tests/fixtures/html_document/page.html > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables foster forms select body-families generic-text head-recovery wrapper-recovery legacy-doctype noscript instructions foreign templates; do
+for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables foster forms select body-families generic-text head-recovery wrapper-recovery legacy-doctype noscript instructions foreign templates framesets; do
   "$panack" "$example" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-source.out"
   "$panack" run "$work/extract.bc" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-bytecode.out"
   cmp "tests/fixtures/html_document/$fixture.stdout" "$work/ordinary-source.out"
@@ -60,3 +60,4 @@ sh tests/html_instructions.sh
 
 sh tests/html_foreign.sh
 sh tests/html_templates.sh
+sh tests/html_framesets.sh

@@ -202,7 +202,7 @@ limits, diagnostics, Unicode, document structure, extraction and explicit failur
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
-records accepted, explicitly unsupported and inapplicable states. Fragments, framesets,
+records accepted, explicitly unsupported and inapplicable states. Fragments,
 remaining input-character recovery, selectors, public handles and comparative acceptance remain outstanding.
 
 Structural end tags for the supported containers, pre/listing and ul/ol now
@@ -468,7 +468,7 @@ attribute prefixes. Source positions and all existing limits still apply.
 
 Extraction selects HTML titles and anchors only, including HTML descendants inside
 foreign content. Run `sh tests/html_foreign.sh` or the saved-page example with
-`tests/fixtures/html_document/foreign.html`. Fragments, framesets and
+`tests/fixtures/html_document/foreign.html`. Fragments and
 remaining input-character recovery stay unfinished. See the
 [delivery record](../../docs/roadmap/records/html-foreign-content.md) for evidence.
 
@@ -494,3 +494,27 @@ parser does not create declarative shadow roots. The newer `template for` DOM
 patching feature returns `Unsupported` explicitly. Standalone fragment parsing
 is still unfinished. Run `sh tests/html_templates.sh`; see the
 [delivery record](../../docs/roadmap/records/html-template-content.md).
+
+## Frameset documents
+
+Full-document parsing supports nested `frameset` elements, void `frame` nodes,
+raw-text `noframes` fallback and the three frameset insertion modes. Frame URLs
+are retained as attributes; parsing never fetches them or executes fallback code.
+An eligible implied body is removed when replaced by a frameset. Explicit bodies
+and body content that clears the frameset-ok flag prevent that replacement.
+Hidden inputs, empty foreign elements and pending formatting follow the HTML rules.
+
+Removed bodies retain stable internal arena identities until final tree projection,
+then disappear with their descendants. Remaining parent indices are remapped.
+Discarded allocations still consume node, attribute, retained-byte and work budgets;
+limits describe cumulative parsing effort rather than only the final visible tree.
+The filtering pass is charged before allocation and is skipped for ordinary pages.
+
+Strict mode rejects malformed frameset content; permissive mode diagnoses and
+ignores disallowed tokens. Non-whitespace text uses `UnexpectedFramesetContent`;
+EOF with an open frameset uses `EofWithOpenElements`. Trailing comments and
+processing instructions retain document-versus-element placement.
+
+Run `sh tests/html_framesets.sh` for the focused checks, or use the combined
+HTML validation command above. The [delivery record](../../docs/roadmap/records/html-frameset-documents.md)
+records the corpus selection, review and acceptance limits.

@@ -3054,3 +3054,15 @@ fragment unless HTML integration rules actually create an HTML template.
 Shadow-root creation and script execution are disabled. Template DOM patching
 with the `for` attribute is an explicit unsupported boundary. See the
 [template record](../roadmap/records/html-template-content.md).
+
+### HTML frameset replacement
+
+Frameset document phases share the tokenizer, bounded arena and diagnostics.
+Frameset eligibility distinguishes an explicit/populated body from an eligible
+implied body, including foreign literal NUL provenance. Replacing that body pops
+the open stack to html but preserves arena identities and pending formatting.
+After ordered topology projection, one charged pass removes the old body and
+its descendants and remaps surviving parent indices. Discarded allocations
+continue to consume the cumulative budgets. Ordinary documents do not run this
+pass. Frame URLs and noframes fallback remain inert; see the
+[frameset record](../roadmap/records/html-frameset-documents.md).

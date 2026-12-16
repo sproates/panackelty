@@ -1,0 +1,178 @@
+pub import project/src/html/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure checked(input: Str, suffix: Str): Bool {
+  parsed <- html.parse("<!doctype html>" + input, structure.options()) or problem { return false }
+  structure.tree(parsed.nodes) == "| <!DOCTYPE html>\n| <html>\n|   <head>\n" + suffix
+}
+
+pure nested(): Bool {
+  checked("<frameset rows=one><frame src=a/><frameset><frame src=b></frameset><frame src=c></frameset>", "|   <frameset>\n|     rows=\"one\"\n|     <frame>\n|       src=\"a/\"\n|     <frameset>\n|       <frame>\n|         src=\"b\"\n|     <frame>\n|       src=\"c\"\n")
+}
+
+pure fallback(): Bool {
+  checked("<frameset><noframes><body><a href=x>&amp;</a></body></noframes></frameset><noframes>after</noframes>", "|   <frameset>\n|     <noframes>\n|       \"<body><a href=x>&amp;</a></body>\"\n|   <noframes>\n|     \"after\"\n")
+}
+
+pure replacement(): Bool {
+  for prefix in ["<p>", "<div><b> ", "<input type=HiDdEn>", "<form><div></form>", "<svg> </svg>", "<math></math>", "<b><p></b>"] {
+    if !checked(prefix + "<frameset><frame></frameset>", "|   <frameset>\n|     <frame>\n") { return false }
+  }
+  true
+}
+
+pure protected_body(): Bool {
+  for prefix in ["<body>", "<p>x", "<div><body>", "<input>", "<input type=' hidden'>", "<svg>x</svg>", "<template></template><body>", "<pre>", "<button>", "<table>"] {
+    parsed <- html.parse("<!doctype html>" + prefix + "<frameset><frame></frameset>", structure.options()) or problem { return false }
+    mut body = false
+    for node in parsed.nodes {
+      if node.name == "frameset" || node.name == "frame" { return false }
+      if node.name == "body" { body = true }
+    }
+    if !body { return false }
+  }
+  true
+}
+
+pure trailing(): Bool {
+  checked("<frameset></frameset> \n<!--inside--></html>\t<!--outside--><?done yes?>", "|   <frameset>\n|   \" \n\"\n|   <!-- inside -->\n|   \"\t\"\n| <!-- outside -->\n| <?done yes?>\n") &&
+  checked("<b><frameset></frameset></html> ", "|   <frameset>\n|   <b>\n|     \" \"\n")
+}
+
+pure strict_and_caps(): Bool {
+  for suffix in ["<frameset><div>", "<frameset></frameset><p>", "<frameset></frameset></html><p>"] {
+    for cap in [0, 1, 16] {
+      source = "<!doctype html>" + suffix
+      parsed <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if parsed.diagnostic_count == 0 || parsed.diagnostics_truncated != (parsed.diagnostic_count > cap) { return false }
+      Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind {
+          if issue.code != html.comments.Code.UnexpectedStartTag() || problem.offset + (if suffix == "<frameset><div>" { 5 } else { 3 }) != source.len() { return false }
+        } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure resources(): Bool {
+  for source in ["<!doctype html><frameset><frame src=x /></frameset>", "<!doctype html><p><frameset></frameset>", "<!doctype html><b><p></b><frameset></frameset></html> "] {
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), work: parsed.work }) or problem { return false }
+    if exact != parsed { return false }
+    used = parsed.work
+    if used > 0 { Error(problem) <- html.parse(source, { ..structure.options(), work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+    Error(problem) <- html.parse(source, { ..structure.options(), nodes: 4 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false }
+  }
+  true
+}
+
+pure extraction(): Bool {
+  parsed <- html.parse("<!doctype html><title>Frames</title><a href=removed><frameset><frame src=inert><noframes><a href=hidden>hidden</a></noframes></frameset>", structure.options()) or problem { return false }
+  result <- html.extract(parsed, 100000) or problem { return false }
+  result.title == Some("Frames") && result.links == []
+}
+
+pure foreign_nulls(): Bool {
+  nul = bytes().push(0).decode_utf8()
+  for cap in [0, 1, 16] {
+    for content in [nul, " " + nul + "&#32;" + nul, "<![CDATA[ " + nul + " ]]>"] {
+      source = "<!doctype html><svg>" + content + "</svg><frameset></frameset>"
+      parsed <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if structure.tree(parsed.nodes) != "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <frameset>\n" { return false }
+      html.parse(source, { ..structure.options(), diagnostics: cap, work: parsed.work }) or problem { return false }
+      used = parsed.work
+      if used > 0 { Error(problem) <- html.parse(source, { ..structure.options(), diagnostics: cap, work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+    }
+    for content in ["�", "&#0;", nul + "�", nul + "&#0;", nul + "x", "<![CDATA[" + nul + "�]]>"] {
+      parsed <- html.parse("<!doctype html><svg>" + content + "</svg><frameset></frameset>", { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if parsed.nodes[4].name != "body" { return false }
+      for node in parsed.nodes { if node.name == "frameset" { return false } }
+    }
+  }
+  true
+}
+
+pure character_diagnostics(): Bool {
+  for prefix in ["<!doctype html><frameset>", "<!doctype html><frameset></frameset>", "<!doctype html><frameset></frameset></html>"] {
+    source = prefix + "aé&NotEqualTilde;z" + (if prefix == "<!doctype html><frameset>" { "</frameset>" } else { "" })
+    base = prefix.encode_utf8().length()
+    offsets = [base, base + 1, base + 3, base + 3, (prefix + "aé&NotEqualTilde;").encode_utf8().length()]
+    for cap in [0, 1, 16] {
+      parsed <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if parsed.diagnostic_count != 5 || parsed.diagnostics.len() != (if cap == 0 { 0 } else if cap == 1 { 1 } else { 5 }) { return false }
+      for index in 0..parsed.diagnostics.len() {
+        issue = parsed.diagnostics[index]
+        if issue.code != html.comments.Code.UnexpectedFramesetContent() || issue.span.start.offset != offsets[index] { return false }
+      }
+      html.parse(source, { ..structure.options(), diagnostics: cap, work: parsed.work }) or problem { return false }
+      used = parsed.work
+      if used > 0 { Error(problem) <- html.parse(source, { ..structure.options(), diagnostics: cap, work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+      Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.UnexpectedFramesetContent() || problem.offset != base { return false } } or { return false }
+      } or { return false }
+    }
+  }
+  for malformed in ["&#;", "&#x;", "&#X;"] {
+    malformed_prefix = "<!doctype html><frameset>"
+    for cap in [0, 1, 16] {
+      repaired <- html.parse(malformed_prefix + malformed + "</frameset>", { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if repaired.diagnostic_count != malformed.len() + 1 { return false }
+      for index in 0..repaired.diagnostics.len() {
+        issue = repaired.diagnostics[index]
+        if index == 0 {
+          if issue.code != html.comments.Code.AbsenceOfDigitsInNumericCharacterReference() || issue.span.start.offset != malformed_prefix.len() + (if malformed == "&#;" { 2 } else { 3 }) { return false }
+        } else {
+          if issue.code != html.comments.Code.UnexpectedFramesetContent() || issue.span.start.offset + 1 != malformed_prefix.len() + index { return false }
+        }
+      }
+    }
+  }
+  parsed <- html.parse("<!doctype html><frameset><p/>", structure.options()) or problem { return false }
+  mut codes: [html.comments.Code] = []
+  for issue in parsed.diagnostics { codes = codes.append(issue.code) }
+  codes == [html.comments.Code.UnexpectedStartTag(), html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus(), html.comments.Code.EofWithOpenElements()]
+}
+
+pure discarded_budgets(): Bool {
+  source = "<!doctype html><p id=x><frameset id=y></frameset>"
+  // Root, doctype, html, head, body, p, frameset were allocated, although
+  // only five nodes survive. Names and both id values consume 31 bytes.
+  parsed <- html.parse(source, { ..structure.options(), nodes: 7, attributes: 2, output_bytes: 31, depth: 3 }) or problem { return false }
+  if parsed.nodes.len() != 5 { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), nodes: 6 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), attributes: 1 }) { if problem.kind != html.Problem.AttributeLimit() { return false } } or { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), output_bytes: 30 }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), depth: 2 }) { if problem.kind != html.Problem.DepthLimit() { return false } } or { return false }
+  true
+}
+
+pure slash_and_eof(): Bool {
+  good <- html.parse("<!doctype html><frameset><frame /></frameset>", { ..structure.options(), strict: true }) or problem { return false }
+  if good.diagnostic_count != 0 { return false }
+  Error(problem) <- html.parse("<!doctype html><frameset/>", { ..structure.options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() { return false } } or { return false }
+  } or { return false }
+  Error(problem) <- html.parse("<!doctype html><frameset><frameset>", { ..structure.options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind { return issue.code == html.comments.Code.EofWithOpenElements() }
+  }
+  false
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("framesets nest and frames are void", nested(), "nested tree"),
+   testing.expect("noframes remains inert raw text", fallback(), "fallback tree"),
+   testing.expect("framesets replace an eligible implied body", replacement(), "replacement tree"),
+   testing.expect("body content prevents frameset replacement", protected_body(), "body lost"),
+   testing.expect("trailing placement and formatting reconstruction", trailing(), "trailing tree"),
+   testing.expect("strict frameset errors and diagnostic caps", strict_and_caps(), "diagnostic mismatch"),
+   testing.expect("frameset projection and allocation obey limits", resources(), "limit mismatch"),
+   testing.expect("discarded body and fallback do not leak extraction", extraction(), "extraction mismatch"),
+   testing.expect("foreign NUL provenance preserves frameset eligibility", foreign_nulls(), "foreign NUL mismatch"),
+   testing.expect("rejected text retains scalar counts and source offsets", character_diagnostics(), "character diagnostics"),
+   testing.expect("discarded body allocations still consume quotas", discarded_budgets(), "discarded quotas"),
+   testing.expect("frameset EOF and self-closing diagnostics", slash_and_eof(), "EOF mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

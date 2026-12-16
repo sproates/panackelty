@@ -23,6 +23,7 @@ pub enum Code {
   MissingQuoteBeforeDoctypeSystemIdentifier, AbruptDoctypeSystemIdentifier,
   UnexpectedCharacterAfterDoctypeSystemIdentifier, UnexpectedContentInHeadNoscript,
   EofInProcessingInstruction, InvalidFirstCharacterOfProcessingInstructionTarget,
-  InvalidProcessingInstructionTarget, DisallowedProcessingInstructionTarget, InvalidNamespaceDeclaration
+  InvalidProcessingInstructionTarget, DisallowedProcessingInstructionTarget, InvalidNamespaceDeclaration,
+  UnexpectedFramesetContent
 }
 pub record Diagnostic { code: Code, span: Span }

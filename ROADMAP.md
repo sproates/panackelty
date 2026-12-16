@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [frameset documents](docs/roadmap/records/html-frameset-documents.md) adds nested framesets, inert fallback text and recovery that replaces an eligible implied body while preserving ordinary body content. Delivery takes effect on validated integration into `next`. Fragment parsing, remaining input-character recovery, public queries and crawling remain open.
+
 RM#191 / GI#789: [HTML validation reuse](docs/roadmap/records/html-validation-reuse.md) enables disposable validated compilation caches and one parallel focused cycle, preserving all assertions and source/bytecode coverage. This reduces development overhead without changing parser scope. Delivery takes effect on validated integration into `next`.
 
 RM#191 / GI#789 uses [delivered and remaining milestones](docs/roadmap/records/html-crawl-milestones.md), superseding historical percentage estimates below. The current [template batch](docs/roadmap/records/html-template-content.md) adds separately owned contents, nested/table recovery and extraction isolation. Delivery takes effect on validated merge of [PR #864](https://github.com/sproates/panackelty/pull/864) into `next`. SVG/MathML support is already integrated through [PR #863](https://github.com/sproates/panackelty/pull/863). Public queries and crawling remain undelivered.

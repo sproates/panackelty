@@ -1,0 +1,30 @@
+// Matched reference API for the topology-storage benchmark, not production code.
+pub record Links {
+  parent: Option[Nat], first: Option[Nat], last: Option[Nat],
+  previous: Option[Nat], next: Option[Nat]
+}
+pub record Table { items: Map[Nat, Links], count: Nat }
+pub enum Problem { Invalid, WorkLimit, NodeLimit }
+pub record Read { links: Links, work: Nat }
+pub record Written { table: Table, work: Nat }
+pub pure empty(): Table { Table(map(), 0) }
+pure charge(used: Nat, amount: Nat, limit: Nat): Result[Nat, Problem] {
+  if used + amount > limit { Error(WorkLimit()) } else { Ok(used + amount) }
+}
+pub pure read(table: Table, index: Nat, used: Nat, limit: Nat): Result[Read, Problem] {
+  initial <- charge(used, 1, limit)
+  if index >= table.count { return Error(Invalid()) }
+  work <- charge(initial, 1 + 2 * table.items.len(), limit)
+  if !table.items.has(index) { return Error(Invalid()) }
+  Ok(Read(table.items.get(index), work))
+}
+pub pure write(table: Table, index: Nat, links: Links, used: Nat, limit: Nat): Result[Written, Problem] {
+  observed <- read(table, index, used, limit)
+  work <- charge(observed.work, 2 + 10 * (table.items.len() + 1), limit)
+  Ok(Written(Table(table.items.put(index, links), table.count), work))
+}
+pub pure append(table: Table, links: Links, used: Nat, limit: Nat, max_nodes: Nat): Result[Written, Problem] {
+  if table.count >= max_nodes { return Error(NodeLimit()) }
+  work <- charge(used, 3 + 10 * (table.items.len() + 1), limit)
+  Ok(Written(Table(table.items.put(table.count, links), table.count + 1), work))
+}

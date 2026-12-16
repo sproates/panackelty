@@ -241,3 +241,13 @@ can exhaust extraction work even when parsing succeeds. See the
 [extraction checkpoint](../../docs/roadmap/records/html-extraction-tree-order.md)
 for retained performance evidence and limits. A guarded Nat decrement avoids
 general numeric conversion in the validation loop; topology and work checks remain.
+
+`topology_slots.panack` is a candidate store for later ordered tree repair, not
+part of current parsing or extraction. It assigns dense stable IDs, retains old
+snapshots and copies bounded 32-entry pages/branches on updates. Its node limit
+counts logical slots; its work limit charges traversal and structural copies.
+Tables must originate from its constructors and successful operations. It does
+not validate the Links payload as a tree. Activation, transactional moves,
+cycle/depth checks and canonical output remain separate gates. The
+[backend record](../../docs/roadmap/records/html-topology-backend.md) retains the
+large-update advantage, slower reads and small-workload regressions.

@@ -4161,3 +4161,16 @@ depth metadata, and empty extraction. The example corpus adds `tree-order.html`
 with a complete transcript. There are 25 structural groups and 301 native HTML
 assertions; final acceptance evidence is recorded in the
 [checkpoint](../docs/roadmap/records/html-extraction-tree-order.md).
+
+### Ordered topology storage candidate
+
+Six additional groups cover persistent slot snapshots, both sides of 32/1,024
+capacity boundaries, exact/one-short work budgets with independent totals,
+invalid lookup paths and logical allocation limits. `tests/html_topology.sh`
+checks source/verified saved-bytecode parity, complete benchmark-result oracles,
+mutated checksums and invalid counts. The HTML native entry now has 307 assertions.
+The [seven-module report](../docs/roadmap/records/html-topology-coverage.json) records
+84/85 functions (one unavailable), 1,531/1,613 branches and 3,480/3,503 lines
+(21 zero, two unavailable). This remains separate from published measured scope.
+The ten existing HTML suites reuse the unchanged `2d5fe0b3` evidence; the new
+storage candidate is not imported by existing parser production code.

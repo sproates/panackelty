@@ -59,3 +59,13 @@ fixture bytes and historical diagnostic exclusions remain unchanged.
 
 Wrapper-attribute recovery adds case 88 for repeated body starts and body metadata:
 90 selected, 22 excluded. No pinned fixture bytes or tree expectations change.
+
+`noscript01.dat` is also unmodified from revision `9329e64694e7835d0dcff9811e22856ef6ad16f9`.
+[Upstream source](https://github.com/html5lib/html5lib-tests/blob/9329e64694e7835d0dcff9811e22856ef6ad16f9/tree-construction/noscript01.dat).
+SHA-256: `e82449304a6371c14ed490384b6d814b7b1eeb1022dbc5caa2045fc8400655d7`.
+Its 18 complete document trees are all selected by `tests/html_noscript_corpus.panack`;
+none are excluded. Every case explicitly marks scripting disabled. The adapter
+requires that marker, preserves input and expected trees, and checks one deliberately
+wrong tree as a failure. Historical diagnostic text is not asserted; focused tests
+cover the current diagnostic contract and the scripting-enabled policy separately.
+The licence already retained here applies to this additional fixture too.

@@ -1414,3 +1414,15 @@ continuing the bounded functional delivery with this regression visible. The
 implementation owner will compare small foster again at the next substantive
 HTML slice. Prior table cohorts and the foster512 work-budget breach remain
 recorded; comparative acceptance remains open and no limits are raised.
+
+The subsequent [noscript batch](html-noscript-recovery.md) retains 252 samples
+against `1d28890a`, again with unchanged work/node counts. Large foster adds
+7.63% (+33.448 ms); both candidate cohort medians exceed both baseline medians.
+Small and medium foster add 3.03% and 0.40%, so these results do not establish a
+consistent scaling change or resolve the earlier small-foster observation.
+Independent review supports retaining this explicit functional cost: inspection
+found additional fixed policy checks, without a new traversal, copying loop or
+allocation mechanism on the control paths. The implementation owner will repeat
+the fixed controls at the next substantive slice and investigate before further
+integration if this slowdown persists or grows. Comparative acceptance and the
+27,811,095/16,777,216 foster work-budget breach remain open; no limits change.

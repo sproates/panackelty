@@ -3,7 +3,7 @@ pub import stdlib/testing as testing
 import stdlib/host as host
 
 pure options(): html.Options {
-  html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+  html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
 }
 
 pure page(body: Str): Str {

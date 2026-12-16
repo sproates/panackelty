@@ -3011,3 +3011,10 @@ missing/empty distinctions; mode selection distinguishes no-quirks, limited-quir
 and quirks. Later declarations cannot change mode. Retained identifier bytes are
 charged once, alongside the node-name charge; strict initial-mode diagnosis
 precedes retained allocation. See the [doctype record](../roadmap/records/html-doctype-recovery.md).
+
+The internal HTML `Options.scripting` field selects noscript tokenisation and tree
+construction independently of strictness. Disabled parsing uses a dedicated
+head-noscript insertion phase and normal body markup; enabled parsing reuses
+RAWTEXT. Both preserve scope/adoption classification and table routing. Existing
+callers explicitly select disabled parsing. This is a tree-construction policy,
+not script execution. See the [noscript record](../roadmap/records/html-noscript-recovery.md).

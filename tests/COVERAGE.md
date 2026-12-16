@@ -4272,3 +4272,11 @@ identifiers, recovery/EOF states, current document-mode boundaries, strict/cappe
 diagnostics, table placement, provenance and independent resource boundaries.
 Source/saved execution, an extraction fixture and a one-case wrong oracle are
 registered through `tests/html_document.sh`. See the [doctype record](../docs/roadmap/records/html-doctype-recovery.md).
+
+HTML noscript adds eleven focused groups (426 total native registrations), all
+18 pinned scripting-disabled document trees, a wrong-tree sensitivity control and
+a complete fallback-link extraction fixture. Focused assertions cover both
+policies, head fallback, body reconstruction/scope, table continuation, raw-text
+end diagnostics, original positions and independent resource bounds. Existing
+options constructors explicitly select scripting disabled. See the [noscript
+record](../docs/roadmap/records/html-noscript-recovery.md).

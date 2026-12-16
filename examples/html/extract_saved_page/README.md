@@ -108,3 +108,8 @@ The `body-families.html` fixture demonstrates menu navigation, media fallback,
 ruby pronunciation text and a link directly inside a list. Extraction retains
 all descendant text, including ruby fallback parentheses; it does not fetch media
 or imitate browser visual presentation. See the [body-element record](../../../docs/roadmap/records/html-body-element-recovery.md).
+
+The `generic-text.html` fixture finds a link inside a custom element and excludes
+apparent links inside iframe/noembed/noframes raw text and plaintext. No custom
+constructors execute and no embedded resource is fetched. Plaintext retains its
+ordinary EOF diagnostic because it has no closing-tag syntax.

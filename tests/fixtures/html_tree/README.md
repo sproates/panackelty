@@ -49,3 +49,6 @@ breaks when reading fixtures, including future multiline selections.
 
 Body-element recovery additionally selects cases 34 and 103 for list-parent text
 and nested body elements: 68 selected, 44 excluded. The pinned bytes are unchanged.
+
+Generic-element recovery adds cases 77 and 83 for an unknown name with a long
+attribute and the ordinary obsolete spacer name: 70 selected, 42 excluded.

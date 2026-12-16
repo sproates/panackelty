@@ -152,7 +152,7 @@ pure boundaries(): Bool {
       } or { return false }
     }
   }
-  for body in ["<video><svg>", "<ruby><template>", "<menu><iframe>", "<custom-tag>", "<video/>"] {
+  for body in ["<video><svg>", "<ruby><template>", "<menu><noscript>", "<frameset>", "<video/>"] {
     Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }

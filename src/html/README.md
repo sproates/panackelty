@@ -64,8 +64,8 @@ nodes. Pre/listing ignore one initial LF token and otherwise preserve whitespace
 while parsing markup and references. Container and hr starts close an open paragraph
 through ordinary and formatting descendants; later eligible tokens reconstruct
 pending formatting.
-Parent contexts are checked; unsupported recovery never silently returns a
-plausible tree. Quoted/unquoted/boolean attributes retain source order, with
+Implemented body rules accept content independently of authoring content models;
+unimplemented element families still fail explicitly. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Non-ASCII name scalars and state-appropriate punctuation
 are retained. Duplicate attributes diagnose and preserve the first value;
 discarded values still decode references and consume work/temporary limits.
@@ -145,8 +145,8 @@ Work counts initial input bytes, the generated table cost (25,292 units), reads,
 slots, tree visits and stack/arena rebuilding. Text and attribute values use
 binary-carry assembly. Normal body/title runs include references in that builder
 before storing a text node, avoiding repeated prefix copying for each reference.
-Other insertion phases and list-parent text retain individual tokens to preserve
-tree decisions and diagnostic ordering. Their fallback coalescing can still copy
+Other insertion phases and list-parent text retain their existing individual-token
+boundaries and diagnostic ordering. Their fallback coalescing can still copy
 accumulated text. See the [scaling record](../../docs/roadmap/records/html-text-assembly.md).
 When coalescing text, the sibling search stops just after the parent, because
 children are allocated later than their parent. This avoids scanning unrelated
@@ -209,9 +209,9 @@ The [body-ending slice](../../docs/roadmap/records/html-body-end-recovery.md)
 retains open elements across body/html ends. Whitespace stays under the current
 node; substantive trailing content diagnoses and resumes in-body processing.
 Comments remain under html after body, and under the document after html.
-Ordinary end recovery is limited to span/head/text-element names, respecting
-special-element barriers. Formatting reconstruction, other end-tag families and
-unsupported pre-body/late-wrapper contexts remain explicit limits. Repeated end
+Ordinary end recovery respects special-element barriers; subsequent slices below
+extend its element families and add formatting reconstruction. Unsupported
+pre-body/late-wrapper contexts remain explicit limits. Repeated end
 tokens can produce both phase-transition and tree diagnostics; caps preserve totals.
 
 The [heading and definition-list slice](../../docs/roadmap/records/html-heading-definition-recovery.md)
@@ -222,8 +222,9 @@ element intervenes (except address, div and p). Explicit dd/dt ends require the
 same name and use HTML scope, so they can cross dl. Optional dd/dt endings are
 generated alongside p/li endings and need no EOF/body-end diagnostic by themselves.
 Definition elements also form barriers for new li and ordinary end searches.
-Unsupported pre-body or parent contexts still fail explicitly. This does not add
-arbitrary block insertion beneath phrasing elements.
+Unsupported pre-body contexts still fail explicitly. Later body-element recovery
+below removes content-model restrictions for supported names, including block
+insertion beneath ordinary phrasing elements.
 
 The [ordinary-inline slice](../../docs/roadmap/records/html-inline-elements.md)
 adds abbr, bdi, bdo, cite, data, dfn, kbd, mark, q, samp, sub, sup, time, var,
@@ -356,3 +357,12 @@ set. Table fallback still fosters content, with hidden inputs using the direct
 table rule. Early end tags, templates and foreign content retain explicit gates.
 See the [select/option record](../../docs/roadmap/records/html-select-option-recovery.md)
 for current-versus-historical semantics, complete-tree tests and measured controls.
+
+The [body-element batch](../../docs/roadmap/records/html-body-element-recovery.md)
+adds audio, video, canvas, picture, datalist, legend, slot and ruby as ordinary
+body elements, plus menu/dir container recovery. Ruby annotation children
+rb/rp/rt/rtc use scope-dependent implied endings without reconstructing formatting
+on their starts. All admitted body parents accept supported body elements and
+text under tree-construction rules, including lists, headings and pre/listing.
+Unknown/custom names and additional text modes remain explicit gates. Media
+fallback and pronunciation text are retained; no media is fetched or played.

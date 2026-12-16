@@ -534,7 +534,7 @@ pure container(name: Str): Bool {
     name == "blockquote" || name == "center" || name == "details" || name == "dialog" ||
     name == "fieldset" || name == "figcaption" || name == "figure" || name == "footer" ||
     name == "header" || name == "hgroup" || name == "main" || name == "nav" ||
-    name == "search" || name == "section" || name == "summary" || name == "dl"
+    name == "search" || name == "section" || name == "summary" || name == "dl" || name == "menu" || name == "dir"
 }
 
 pure heading(name: Str): Bool {
@@ -543,7 +543,8 @@ pure heading(name: Str): Bool {
 
 pure definition(name: Str): Bool { name == "dd" || name == "dt" }
 pure option_element(name: Str): Bool { name == "option" || name == "optgroup" }
-pure implied_end(name: Str): Bool { name == "p" || name == "li" || definition(name) || option_element(name) }
+pure annotation(name: Str): Bool { name == "rb" || name == "rp" || name == "rt" || name == "rtc" }
+pure implied_end(name: Str): Bool { name == "p" || name == "li" || definition(name) || option_element(name) || annotation(name) }
 
 pure marker_element(name: Str): Bool { name == "applet" || name == "marquee" || name == "object" }
 pure cell(name: Str): Bool { name == "td" || name == "th" }
@@ -568,32 +569,52 @@ pure special(name: Str): Bool {
     name == "pre" || name == "listing" || text_element(name) || heading(name) || definition(name)
 }
 
-// Ordinary inline elements use the generic in-body insertion/end rules. They
+// Admitted ordinary elements use the generic in-body insertion/end rules. They
 // are neither active-formatting entries nor special scope barriers.
 pure inline_element(name: Str): Bool {
   if name.len() == 0 { return false }
   // Keep ordinary existing tags from walking the whole expanded name family.
   first = name[0]
-  if first == "a" { name == "abbr" }
+  if first == "a" { name == "abbr" || name == "audio" }
   else if first == "b" { name == "bdi" || name == "bdo" }
-  else if first == "c" { name == "cite" }
-  else if first == "d" { name == "data" || name == "dfn" || name == "del" }
+  else if first == "c" { name == "cite" || name == "canvas" }
+  else if first == "d" { name == "data" || name == "dfn" || name == "del" || name == "datalist" }
   else if first == "i" { name == "ins" }
   else if first == "k" { name == "kbd" }
-  else if first == "l" { name == "label" }
+  else if first == "l" { name == "label" || name == "legend" }
   else if first == "m" { name == "mark" || name == "meter" }
   else if first == "o" { name == "output" }
-  else if first == "p" { name == "progress" }
+  else if first == "p" { name == "progress" || name == "picture" }
   else if first == "q" { name == "q" }
-  else if first == "s" { name == "samp" || name == "sub" || name == "sup" }
+  else if first == "r" { name == "ruby" }
+  else if first == "s" { name == "samp" || name == "sub" || name == "sup" || name == "slot" }
   else if first == "t" { name == "time" }
-  else if first == "v" { name == "var" }
+  else if first == "v" { name == "var" || name == "video" }
   else { false }
 }
 
-pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || option_element(name) || text_element(name) || inline_element(name) }
+pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || option_element(name) || annotation(name) || text_element(name) || inline_element(name) }
 
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
+
+// Ruby annotations generate implied endings only when a ruby is in scope.
+// Unlike ruby itself, their starts do not reconstruct active formatting.
+pure prepare_annotation(nodes: [Node], stack: [Nat], open: Nat, name: Str,
+  used: Nat, offset: Nat, options: Options): Result[Closed, ParseError] {
+  scoped <- scope_position(nodes, stack, open, "ruby", used, offset, options)
+  mut remaining = open
+  mut work = scoped.work
+  if scoped.index == None() { return Ok(Closed(open, work, false)) }
+  retain_group = name == "rp" || name == "rt"
+  while remaining > 1 {
+    current = nodes[stack[distance(remaining, 1)]].name
+    if !implied_end(current) || (retain_group && current == "rtc") { break }
+    charged <- charge(work, 1, options, offset)
+    work = charged; remaining = distance(remaining, 1)
+  }
+  current = nodes[stack[distance(remaining, 1)]].name
+  Ok(Closed(remaining, work, current != "ruby" && !(retain_group && current == "rtc")))
+}
 
 // Current HTML uses body rules for options, including ordinary element children.
 // A select bounds scope, while option/optgroup are implied-end, ordinary nodes.
@@ -727,7 +748,7 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
 }
 
 pure phrasing(name: Str): Bool {
-  body_void(name) || name == "select" || option_element(name) || name == "span" || formatting(name) || marker_element(name) || name == "button" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
+  body_void(name) || name == "select" || option_element(name) || annotation(name) || name == "span" || formatting(name) || marker_element(name) || name == "button" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
 }
 
 pure block_start(name: Str): Bool {
@@ -738,16 +759,8 @@ pure block_start(name: Str): Bool {
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if parent == "select" || option_element(parent) { return flow(name) }
-  if option_element(name) && parent != "head" { return true }
-  if parent == "form" { return flow(name) }
-  if name == "form" && parent != "head" { return true }
-  if name == "table" && parent != "head" { return true }
-  if cell(parent) || parent == "caption" { return flow(name) }
-  if formatting(parent) || parent == "span" || inline_element(parent) || marker_element(parent) || parent == "button" { return flow(name) }
-  if name == "xmp" && parent != "head" { return true }
-  if (name == "li" || definition(name)) && parent != "head" { return true }
-  if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" || definition(parent) { flow(name) } else { phrasing(name) }
+  if parent == "head" { name == "title" || name == "style" || name == "script" || name == "meta" || name == "link" }
+  else { flow(name) }
 }
 
 pure whitespace(text: Str): Bool {
@@ -1615,8 +1628,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     input_start = index
     current_parent_name = nodes[stack[distance(open, 1)]].name
     text_name = if text_element(current_parent_name) { current_parent_name } else { "" }
-    // Only group runs where text cannot change insertion phase or fail a parent
-    // context check. Other phases retain token order and diagnostic precedence.
+    // Group ordinary body runs, retaining established list token boundaries
+    // and the separate phase/table rules for diagnostic and work ordering.
     group_text = text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol" && current_parent_name != "colgroup")
     split_space = text_name == "" && (phase != InBody() || current_parent_name == "colgroup")
     drop_lf = ignore_leading_lf
@@ -1880,6 +1893,12 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           if prepared.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
           parent_index = stack[distance(open, 1)]
           ready = true
+        } else if opening && annotation(token.name) {
+          prepared <- prepare_annotation(nodes, stack, open, token.name, work, start, options)
+          open = prepared.open; work = prepared.work
+          if prepared.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
+          parent_index = stack[distance(open, 1)]
+          ready = true
         } else if opening && token.name == "form" && form != None() {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           discard = true
@@ -1924,7 +1943,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           // descendants here. Marker/button barriers can retain an outer p,
           // but stop its scope search; blocks beyond them do not expose it.
           // Void nodes never enter the stack, and text modes bypass this branch.
-          if (token.name != "table" || mode != Quirks()) && (paragraph_parent == "p" || paragraph_parent == "span" || option_element(paragraph_parent) || formatting(paragraph_parent) || inline_element(paragraph_parent)) {
+          if (token.name != "table" || mode != Quirks()) && (paragraph_parent == "p" || paragraph_parent == "span" || option_element(paragraph_parent) || annotation(paragraph_parent) || formatting(paragraph_parent) || inline_element(paragraph_parent)) {
             paragraph <- close_scoped(nodes, stack, open, "p", true, work, start, options)
             open = paragraph.open
             work = paragraph.work
@@ -2076,9 +2095,6 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
       if !wrapper && !table_insertion && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
-    }
-    if token.kind == Text() && (parent.name == "ul" || parent.name == "ol") && !whitespace(token.text) {
-      return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
     }
     created <- allocate(nodes, Node(token.kind, token.name, token.text, token.attributes,
       Some(parent_index), parent.depth + 1, start, false), tree, work, output_bytes, attribute_count, options, before)

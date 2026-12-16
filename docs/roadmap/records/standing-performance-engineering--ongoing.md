@@ -5,6 +5,14 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+The [body-element controls](html-body-element-recovery.md#retained-performance-controls)
+compare against PR#855 with unchanged compiler/VM and B/C/C/B cohorts. At size
+512, ordinary-page controls are 0.6–4.0% lower, fostered rows 1.9% lower, omitted
+tables 1.7% higher and explicit tables 7.8% higher (about 18 ms). Independent
+review supports this bounded functional disposition with retained controls and
+the existing foster work-budget breach open. This is not overall comparative
+acceptance or a change to example limits.
+
 <a id="rm-123"></a>
 
 **RM#123: Standing performance engineering** ·

@@ -242,6 +242,11 @@ option/group/hr starts use select-scope preparation. Nested selects and in-body
 inputs pop an in-scope select. Strict separator errors stop before further scope
 work; permissive mode can retain two errors at one separator. See the
 [select/option record](../roadmap/records/html-select-option-recovery.md).
+HTML body recovery shares implied-end handling with ruby annotations and admits
+media/fallback containers, menu/dir and supported body content inside lists and
+headings. Annotation starts have their own scope preparation and do not trigger
+formatting reconstruction; ordinary media/ruby starts do. This adds no network
+or rendering dependency. See the [body-element record](../roadmap/records/html-body-element-recovery.md).
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule

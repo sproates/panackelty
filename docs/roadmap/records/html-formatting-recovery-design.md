@@ -5,7 +5,11 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [select/option recovery](html-select-option-recovery.md)
+Current delivery checkpoint: [body-element recovery](html-body-element-recovery.md)
+adds ordinary media/fallback elements, menu/dir and ruby annotation preparation.
+Annotation starts do not reconstruct formatting; ruby itself does. Shared implied
+endings cover annotations through form, select, cell and caption recovery.
+The preceding [select/option recovery](html-select-option-recovery.md)
 adds current body-based select rules, shared implied endings and a scope boundary
 that deliberately creates no formatting marker. [Form/input recovery](html-form-input-recovery.md)
 adds form pointers, retained open descendants and special table insertion.

@@ -16,7 +16,7 @@ for entry in html_structure html_tree_corpus; do
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
     html_structure) grep -qx 'tests: 25, failures: 0' "$work/source.out" ;;
-    html_tree_corpus) grep -qx 'HTML trees: 66 selected, 46 excluded' "$work/source.out" ;;
+    html_tree_corpus) grep -qx 'HTML trees: 68 selected, 44 excluded' "$work/source.out" ;;
   esac
 done
 for mode in source bytecode; do

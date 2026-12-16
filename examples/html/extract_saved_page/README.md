@@ -103,3 +103,8 @@ This demonstrates tree recovery; the example does not submit forms.
 from a table context. Its transcript checks `Red`, `Blue` and `Green` in tree
 order and six table-content diagnostics. Select content follows the current
 body-based HTML rules; ordinary child elements are retained.
+
+The `body-families.html` fixture demonstrates menu navigation, media fallback,
+ruby pronunciation text and a link directly inside a list. Extraction retains
+all descendant text, including ruby fallback parentheses; it does not fetch media
+or imitate browser visual presentation. See the [body-element record](../../../docs/roadmap/records/html-body-element-recovery.md).

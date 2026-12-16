@@ -4234,3 +4234,9 @@ The [seven-module report](../docs/roadmap/records/html-topology-coverage.json) r
 (21 zero, two unavailable). This remains separate from published measured scope.
 The ten existing HTML suites reuse the unchanged `2d5fe0b3` evidence; the new
 storage candidate is not imported by existing parser production code.
+
+The HTML body-element suite adds ten groups for media/fallback containers,
+menu/dir scope, ruby annotations, implied closures, parent contexts and resource
+limits. Pinned tree coverage selects 68/112 cases, with 44 exclusions. Complete
+extraction includes `body-families.html`; the source/saved runner and focused
+native registration include the new groups. See the [delivery record](../docs/roadmap/records/html-body-element-recovery.md).

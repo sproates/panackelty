@@ -46,3 +46,6 @@ recovery, exact diagnostic spans and unsupported input locations under both
 policies/caps; generated nested trees; and numeric scanner work limits derived
 from its documented entry/digit/output charges. The adapter preserves input line
 breaks when reading fixtures, including future multiline selections.
+
+Body-element recovery additionally selects cases 34 and 103 for list-parent text
+and nested body elements: 68 selected, 44 excluded. The pinned bytes are unchanged.

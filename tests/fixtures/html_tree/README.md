@@ -52,3 +52,7 @@ and nested body elements: 68 selected, 44 excluded. The pinned bytes are unchang
 
 Generic-element recovery adds cases 77 and 83 for an unknown name with a long
 attribute and the ordinary obsolete spacer name: 70 selected, 42 excluded.
+
+Head/document recovery adds cases 11–19, 27, 84–86, 89, 90, 92, 93, 99 and 101
+for early ends, head metadata and image recovery: 89 selected, 23 excluded. The
+fixture bytes and historical diagnostic exclusions remain unchanged.

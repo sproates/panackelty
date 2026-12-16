@@ -5,7 +5,11 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [generic elements and text modes](html-generic-elements-text-modes.md)
+Current delivery checkpoint: [head, document and special-tag recovery](html-head-special-tag-recovery.md)
+adds early-end insertion-mode handling, inert void metadata and image/br aliases.
+Late metadata uses the retained head pointer without reconstructing formatting.
+Stray template ends preserve table context; starts remain unsupported.
+The preceding [generic elements and text modes](html-generic-elements-text-modes.md)
 extends ordinary recovery to unknown names while preserving specialised starts.
 Dialog is non-special but must not reconstruct before insertion. Plaintext retains
 body formatting processing while its tokenizer state persists independently of

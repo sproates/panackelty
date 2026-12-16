@@ -191,9 +191,7 @@ pure boundaries(): Bool {
   for input in ["<b><table><template>", "<template>", "<svg>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
-  for input in ["<!doctype html></b><style>x</style>", "<!doctype html><head></i>"] {
-    Error(problem) <- html.parse(input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
-  }
+  if !structure.early_end("<!doctype html>", "b") || !structure.early_end("<!doctype html><head>", "i", "") { return false }
   Error(problem) <- html.parse(prefix() + "<b><li>x</b>", { ..structure.options(), strict: true }) {
     html.Problem.Syntax(issue) <- problem.kind { return issue.code == html.comments.Code.UnexpectedEndTag() }
   }
@@ -223,7 +221,7 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("formatting clones preserve attributes provenance and extraction", attributes(), "attribute mismatch"),
    testing.expect("formatting keeps three equivalent entries independent of attribute order", equivalent_entries(), "equivalence mismatch"),
    testing.expect("formatting clones obey exact resource budgets", limits(), "limit mismatch"),
-   testing.expect("formatting retains marker and pre-body gates", boundaries(), "boundary mismatch"),
+   testing.expect("formatting retains gates and recovers early ends", boundaries(), "boundary mismatch"),
    testing.expect("formatting preserves token diagnostic precedence and live prefixes", precedence(), "precedence mismatch")]
 }
 main(): Unit {

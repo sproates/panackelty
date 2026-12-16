@@ -147,9 +147,7 @@ pure resources(): Bool {
 pure boundaries(): Bool {
   for tag in ["ruby", "rt", "menu", "video"] {
     for prefix in ["<!doctype html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
-      Error(problem) <- html.parse(prefix + "</${tag}>", structure.options()) {
-        if problem.kind != html.Problem.Unsupported() || problem.offset != prefix.len() { return false }
-      } or { return false }
+      if !structure.early_end(prefix, tag, "") { return false }
     }
   }
   for body in ["<video><svg>", "<ruby><template>", "<menu><noscript>", "<frameset>", "<video/>"] {

@@ -130,9 +130,7 @@ pure limits_and_provenance(): Bool {
   }
   for name in markers().append("button") {
     for before in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
-      for strict in [false, true] {
-        Error(problem) <- html.parse(before + "</${name}>", { ..structure.options(), strict }) { if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false } } or { return false }
-      }
+      if !structure.early_end(before, name, "") { return false }
     }
     Error(problem) <- html.parse(prefix() + "<${name}/>", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
@@ -169,6 +167,6 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("buttons recover without creating formatting markers", buttons(), "button mismatch"),
    testing.expect("markers isolate anchor matching and nobr scope", anchor_scope(), "anchor scope mismatch"),
    testing.expect("equivalent formatting entries respect marker boundaries", marker_equivalence(), "equivalence mismatch"),
-   testing.expect("marker operations preserve limits provenance and pre-body gates", limits_and_provenance(), "limit mismatch")]
+   testing.expect("marker operations preserve limits provenance and early recovery", limits_and_provenance(), "limit mismatch")]
 }
 main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

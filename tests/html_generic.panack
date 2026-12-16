@@ -101,14 +101,14 @@ pure positions_and_limits(): Bool {
 }
 
 pure explicit_gates(): Bool {
-  for tag in ["base", "basefont", "bgsound", "frame", "frameset", "image", "keygen", "math", "noscript", "svg", "template"] {
+  for tag in ["frameset", "math", "noscript", "svg", "template"] {
     Error(problem) <- html.parse("<!doctype html><body><" + tag + ">", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   for body in ["<my-card/>", "<iframe/>", "<plaintext/>"] {
     Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   for name in ["widget", "iframe", "noembed", "noframes"] {
-    Error(problem) <- html.parse("<!doctype html></${name}>", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+    if !structure.early_end("<!doctype html>", name, "") { return false }
   }
   true
 }

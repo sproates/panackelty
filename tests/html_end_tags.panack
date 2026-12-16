@@ -32,15 +32,8 @@ pure containers(): Bool {
   true
 }
 pure boundaries(): Bool {
-  for source in ["<!doctype html></div><style>x</style>",
-    "<!doctype html><html></div><style>x</style>",
-    "<!doctype html><head></div><style>x</style>",
-    "<!doctype html><head></head></div><style>x</style>"] {
-    for strict in [false, true] {
-      Error(problem) <- html.parse(source, { ..structure.options(), strict }) {
-        if problem.kind != html.Problem.Unsupported() || problem.detail != "structural end tag before body needs insertion-mode recovery" { return false }
-      } or { return false }
-    }
+  for before in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
+    if !structure.early_end(before, "div") { return false }
   }
   for source in ["<b><table><template>", "<a><template>", "<nobr><template>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
@@ -170,19 +163,10 @@ pure ordinary_end_matrix(): Bool {
   for before in ["<!doctype html>", "<!doctype html><html>",
     "<!doctype html><head>", "<!doctype html><head></head>"] {
     for name in ["span", "textarea"] {
-      for strict in [false, true] {
-        Error(problem) <- html.parse(before + "</${name}><style>x</style>", { ..structure.options(), strict }) {
-          if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false }
-        } or { return false }
-      }
+      if !structure.early_end(before, name) { return false }
     }
   }
-  for strict in [false, true] {
-    source = "<!doctype html><head></head></head><style>x</style>"
-    Error(problem) <- html.parse(source, { ..structure.options(), strict }) {
-      if problem.kind != html.Problem.Unsupported() || problem.offset != 28 { return false }
-    } or { return false }
-  }
+  if !structure.early_end("<!doctype html><head></head>", "head") { return false }
   true
 }
 
@@ -270,11 +254,7 @@ pure family_boundaries(): Bool {
   for before in ["<!doctype html>", "<!doctype html><html>",
     "<!doctype html><head>", "<!doctype html><head></head>"] {
     for ending in ["h2", "dd", "dt", "dl"] {
-      for strict in [false, true] {
-        Error(problem) <- html.parse(before + "</${ending}><style>x</style>", { ..structure.options(), strict }) {
-          if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false }
-        } or { return false }
-      }
+      if !structure.early_end(before, ending) { return false }
     }
   }
   checked("<h1><span><h2>x</h2></span></h1>",
@@ -350,11 +330,7 @@ pure inline_boundaries(): Bool {
   for name in inline_names() {
     for before in ["<!doctype html>", "<!doctype html><html>",
       "<!doctype html><head>", "<!doctype html><head></head>"] {
-      for strict in [false, true] {
-        Error(problem) <- html.parse(before + "</${name}><style>x</style>", { ..structure.options(), strict }) {
-          if problem.kind != html.Problem.Unsupported() || problem.offset != before.len() { return false }
-        } or { return false }
-      }
+      if !structure.early_end(before, name) { return false }
     }
     if !checked("<${name}><div>x</div></${name}>",
       "|     <${name}>\n|       <div>\n|         \"x\"\n", [], []) { return false }

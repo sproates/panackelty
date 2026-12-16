@@ -131,9 +131,7 @@ pure limits(): Bool {
   }
   for early_prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><html><head>", "<!doctype html><html><head></head>"] {
     for name in ["form", "input"] {
-      Error(problem) <- html.parse(early_prefix + "</${name}><!--c-->x", structure.options()) {
-        if problem.kind != html.Problem.Unsupported() || problem.offset != early_prefix.len() { return false }
-      } or { return false }
+      if !structure.early_end(early_prefix, name, "<!--c-->x") { return false }
     }
   }
   true

@@ -17,15 +17,15 @@ run(): Result[Unit, Str] {
       mut wanted: [html.Attribute] = []
       if context == "name" {
         source += " data-" + repeated + "=v"
-        wanted = [html.Attribute("data-" + repeated, "v")]
+        wanted = [html.Attribute(html.Namespace.NoNamespace(), "", "data-" + repeated, "v")]
       } else if context == "value" {
         source += " a='" + repeated + "'"
-        wanted = [html.Attribute("a", repeated)]
+        wanted = [html.Attribute(html.Namespace.NoNamespace(), "", "a", repeated)]
       } else {
         for index in 0..count {
           name = if context == "duplicate" { "a" } else { "a${index}" }
           source += " " + name + "=x"
-          if context == "many" || index == 0 { wanted = wanted.append(html.Attribute(name, "x")) }
+          if context == "many" || index == 0 { wanted = wanted.append(html.Attribute(html.Namespace.NoNamespace(), "", name, "x")) }
         }
       }
       source += ">"

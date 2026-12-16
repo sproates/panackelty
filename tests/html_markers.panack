@@ -125,7 +125,7 @@ pure limits_and_provenance(): Bool {
   for node in parsed.nodes {
     if node.name == "object" && (node.implied || node.offset != (prefix() + "<p><a href='/é'>x</p>").encode_utf8().length()) { return false }
     if node.name == "a" && node.implied {
-      if node.offset != (prefix() + "<p><a href='/é'>x</p>").encode_utf8().length() || node.attributes != [html.Attribute("href", "/é")] { return false }
+      if node.offset != (prefix() + "<p><a href='/é'>x</p>").encode_utf8().length() || node.attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "href", "/é")] { return false }
     }
   }
   for name in markers().append("button") {

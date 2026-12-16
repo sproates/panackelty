@@ -8,13 +8,19 @@ pub pure options(): html.Options {
 }
 
 // Traverse parent links: arena creation order is not necessarily tree order.
-pure children(nodes: [html.Node], parent: Nat, indent: Str): Str {
+pure lexical_before(first: Str, second: Str): Bool {
+  a = first.encode_utf8(); b = second.encode_utf8()
+  length = if a.length() < b.length() { a.length() } else { b.length() }
+  for index in 0..length { if a.at(index) != b.at(index) { return a.at(index) < b.at(index) } }
+  a.length() < b.length()
+}
+pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
   mut result = ""
   for index in 1..nodes.len() {
     node = nodes[index]
     if node.parent == Some(parent) {
       label = match node.kind {
-        html.Kind.Element() => "<" + node.name + ">",
+        html.Kind.Element() => "<" + (if node.namespace == html.Namespace.Svg() { "svg " } else if node.namespace == html.Namespace.MathMl() { "math " } else { "" }) + node.name + ">",
         html.Kind.Text() => "\"" + node.text + "\"",
         html.Kind.CommentNode() => "<!-- " + node.text + " -->",
         html.Kind.ProcessingInstruction() => "<?" + node.name + " " + node.text + "?>",
@@ -22,23 +28,34 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str): Str {
         html.Kind.DocumentRoot() => "INVALID ROOT"
       }
       result += "| " + indent + label + "\n"
+      mut attributes: [Str] = []
       for attribute in node.attributes {
-        result += "| " + indent + "  " + attribute.name + "=\"" + attribute.value + "\"\n"
+        attribute_label = (if attribute.namespace == html.Namespace.NoNamespace() { "" } else if attribute.namespace == html.Namespace.XLink() { "xlink " } else if attribute.namespace == html.Namespace.Xml() { "xml " } else { "xmlns " }) + attribute.name + "=\"" + attribute.value + "\"\n"
+        if sorted {
+          mut inserted = false
+          mut ordered: [Str] = []
+          for prior in attributes {
+            if !inserted && lexical_before(attribute_label, prior) { ordered = ordered.append(attribute_label); inserted = true }
+            ordered = ordered.append(prior)
+          }
+          attributes = if inserted { ordered } else { ordered.append(attribute_label) }
+        } else { attributes = attributes.append(attribute_label) }
       }
-      result += children(nodes, index, indent + "  ")
+      for attribute in attributes { result += "| " + indent + "  " + attribute }
+      result += children(nodes, index, indent + "  ", sorted)
     }
   }
   result
 }
 
-pub pure tree(nodes: [html.Node]): Str {
+pub pure tree(nodes: [html.Node], sorted: Bool = false): Str {
   if nodes.len() == 0 || nodes[0].kind != html.Kind.DocumentRoot() { return "INVALID ROOT" }
   for index in 1..nodes.len() {
     Some(parent) <- nodes[index].parent {
       if parent >= index || nodes[index].depth != nodes[parent].depth + 1 { return "INVALID PARENT" }
     } or { return "MISSING PARENT" }
   }
-  children(nodes, 0, "")
+  children(nodes, 0, "", sorted)
 }
 
 // An ignored early end must leave the insertion mode unchanged. In particular,
@@ -82,7 +99,7 @@ pub pure self_closed(name: Str): Bool {
 
 pure node(kind: html.Kind, name: Str, text: Str, parent: Option[Nat], depth: Nat,
   offset: Nat, implied: Bool): html.Node {
-  html.Node(kind, name, text, [], parent, depth, offset, implied)
+  html.Node(if kind == html.Kind.Element() { html.Namespace.Html() } else { html.Namespace.NoNamespace() }, kind, name, text, [], parent, depth, offset, implied)
 }
 
 pure expected(): [html.Node] {
@@ -208,9 +225,9 @@ pure extraction_budget(): Bool {
 
 pure extraction_invalid_tree(): Bool {
   parsed <- html.parse("<!doctype html><a href=x>x</a>", options()) or problem { return false }
-  for bad in [html.Node(html.Kind.Element(), "a", "", [], Some(999), 1, 7, false),
-    html.Node(html.Kind.Element(), "a", "", [], Some(0), 9, 7, false),
-    html.Node(html.Kind.Element(), "a", "", [], None(), 1, 7, false)] {
+  for bad in [html.Node(html.Namespace.Html(), html.Kind.Element(), "a", "", [], Some(999), 1, 7, false),
+    html.Node(html.Namespace.Html(), html.Kind.Element(), "a", "", [], Some(0), 9, 7, false),
+    html.Node(html.Namespace.Html(), html.Kind.Element(), "a", "", [], None(), 1, 7, false)] {
     Error(problem) <- html.extract({ ..parsed, nodes: parsed.nodes.append(bad) }, 1000000) {
       if problem.kind != html.Problem.Unsupported() || problem.offset != 7 { return false }
     } or { return false }

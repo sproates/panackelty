@@ -116,7 +116,7 @@ pure attributes(): Bool {
   mut clones: [html.Node] = []
   for node in parsed.nodes { if node.implied && (node.name == "a" || node.name == "i") { clones = clones.append(node) } }
   if clones.len() != 2 || clones[0].name != "a" || clones[1].name != "i" { return false }
-  if clones[0].attributes != [html.Attribute("href", "/é"), html.Attribute("title", "x")] || clones[1].attributes != [] { return false }
+  if clones[0].attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "href", "/é"), html.Attribute(html.Namespace.NoNamespace(), "", "title", "x")] || clones[1].attributes != [] { return false }
   for clone in clones { if clone.offset != before.encode_utf8().length() { return false } }
   if parsed.diagnostics.len() != 1 || parsed.diagnostics[0].span.start.offset != (prefix() + "<p><a href='/é' title=x><i>é\r\n").encode_utf8().length() { return false }
   extracted <- html.extract(parsed, 1000000) or problem { return false }
@@ -136,7 +136,7 @@ pure equivalent_entries(): Bool {
   mut count = 0
   for node in parsed.nodes { if node.name == "b" && node.implied {
     count += 1
-    if node.attributes != [html.Attribute("a", "${count}")] { return false }
+    if node.attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "a", "${count}")] { return false }
   } }
   count == 4
 }
@@ -188,7 +188,7 @@ pure limits(): Bool {
 }
 
 pure boundaries(): Bool {
-  for input in ["<b><table><template>", "<template>", "<svg>"] {
+  for input in ["<b><table><template>", "<template>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   if !structure.early_end("<!doctype html>", "b") || !structure.early_end("<!doctype html><head>", "i", "") { return false }

@@ -22,11 +22,14 @@ pub enum Problem { InvalidOptions, InputLimit, NodeLimit, DepthLimit, AttributeL
 
 pub record ParseError { kind: Problem, offset: Nat, detail: Str }
 
-pub record Attribute { name: Str, value: Str }
+pub enum Namespace { NoNamespace, Html, Svg, MathMl, XLink, Xml, Xmlns }
+
+pub record Attribute { namespace: Namespace, prefix: Str, name: Str, value: Str }
 
 pub enum Kind { DocumentRoot, Doctype, Element, Text, CommentNode, ProcessingInstruction }
 
 pub record Node {
+  namespace: Namespace,
   kind: Kind,
   name: Str,
   text: Str,
@@ -215,7 +218,7 @@ pure syntax(data: Bytes, issue: references.Issue): ParseError {
 
 // Read normalised text up to an ASCII delimiter. Quoted values allow '<'.
 pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [references.entities.Entry], used: Nat, options: Options,
-  decode_references: Bool = true, recover_null: Bool = false): Result[Part, ParseError] {
+  decode_references: Bool = true, recover_null: Bool = false, ignore_null: Bool = false): Result[Part, ParseError] {
   mut index = start
   mut builder = Builder([], 0, used)
   mut work = used
@@ -232,7 +235,7 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [reference
         return Error(syntax(data, issue))
       }
       notes = combine(notes, Notes([issue], 1), options.diagnostics)
-      piece = "�"
+      piece = if ignore_null { "" } else { "�" }
     } else if value == 38 && decode_references {
       decoded <- references.scan(data, index, stop != 60 && stop != 257, table, work, options.work) or problem {
         return Error(fail(WorkLimit(), problem.offset, "reference work limit"))
@@ -475,7 +478,7 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
       retained += attribute_size + value.encode_utf8().length()
       names_size += attribute_size
       attribute_index = attribute_index.put(attribute.text, AttributePrefix(attributes.len() + 1, names_size))
-      attributes = attributes.append(Attribute(attribute.text, value))
+      attributes = attributes.append(Attribute(NoNamespace(), "", attribute.text, value))
     }
   }
   unfinished_tag(data, name.text, closing, work, notes, options)
@@ -618,6 +621,233 @@ pure ordinary_element(name: Str): Bool {
 
 pure ordinary_end(name: Str): Bool { name == "noscript" || name == "span" || name == "head" || option_element(name) || annotation(name) || text_element(name) || ordinary_element(name) }
 
+// Namespaces are semantic data, independent of a tag's spelling. Only the
+// specified integration points switch foreign descendants back to HTML rules.
+pure math_text(node: Node): Bool {
+  node.namespace == MathMl() && (node.name == "mi" || node.name == "mo" ||
+    node.name == "mn" || node.name == "ms" || node.name == "mtext")
+}
+pure html_integration(node: Node): Bool {
+  if node.namespace == Svg() { return node.name == "foreignObject" || node.name == "desc" || node.name == "title" }
+  if node.namespace != MathMl() || node.name != "annotation-xml" { return false }
+  Some(value) <- attribute(node, "encoding") {
+    data = value.encode_utf8()
+    return (data.length() == 9 && starts(data, 0, "text/html")) ||
+      (data.length() == 21 && starts(data, 0, "application/xhtml+xml"))
+  }
+  false
+}
+pure foreign_special(node: Node): Bool {
+  math_text(node) || (node.namespace == MathMl() && node.name == "annotation-xml") ||
+    (node.namespace == Svg() && (node.name == "foreignObject" || node.name == "desc" || node.name == "title"))
+}
+pure node_scope(node: Node): Bool {
+  if node.namespace == Html() { scope_boundary(node.name) } else { foreign_special(node) }
+}
+pure node_special(node: Node): Bool {
+  if node.namespace == Html() { special(node.name) } else { foreign_special(node) }
+}
+pure node_implied(node: Node): Bool { node.namespace == Html() && implied_end(node.name) }
+
+pure foreign_breakout(token: Token): Bool {
+  name = token.name
+  if token.closing { return name == "br" || name == "p" }
+  if name == "font" {
+    for item in token.attributes { if item.name == "color" || item.name == "face" || item.name == "size" { return true } }
+    return false
+  }
+  name == "b" || name == "big" || name == "blockquote" || name == "body" || name == "br" ||
+    name == "center" || name == "code" || name == "dd" || name == "div" || name == "dl" ||
+    name == "dt" || name == "em" || name == "embed" || heading(name) || name == "head" ||
+    name == "hr" || name == "i" || name == "img" || name == "li" || name == "listing" ||
+    name == "menu" || name == "meta" || name == "nobr" || name == "ol" || name == "p" ||
+    name == "pre" || name == "ruby" || name == "s" || name == "small" || name == "span" ||
+    name == "strong" || name == "strike" || name == "sub" || name == "sup" || name == "table" ||
+    name == "tt" || name == "u" || name == "ul" || name == "var"
+}
+
+record ForeignStep { open: Nat, work: Nat, handled: Bool, discard: Bool, issue: Option[comments.Code] }
+// The caller charges names and attributes before integration tests. Stack walks
+// charge each inspected node, including annotation encoding values.
+pure foreign_cost(node: Node): Nat {
+  mut cost = 1 + node.name.encode_utf8().length()
+  for item in node.attributes { cost += 1 + item.name.encode_utf8().length() + item.value.encode_utf8().length() }
+  cost
+}
+pure foreign_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
+  used: Nat, offset: Nat, options: Options): Result[ForeignStep, ParseError] {
+  current = nodes[stack[distance(open, 1)]]
+  if current.namespace == Html() || current.kind == DocumentRoot() || token.eof { return Ok(ForeignStep(open, used, false, false, None())) }
+  charged <- charge(used, foreign_cost(current) + token.name.encode_utf8().length() + token.attributes.len(), options, offset)
+  mut work = charged
+  opening = token.kind == Element() && !token.closing
+  character = token.kind == Text()
+  if (math_text(current) && (character || (opening && token.name != "mglyph" && token.name != "malignmark"))) ||
+    (current.namespace == MathMl() && current.name == "annotation-xml" && opening && token.name == "svg") ||
+    (html_integration(current) && (character || opening)) { return Ok(ForeignStep(open, work, false, false, None())) }
+  if token.kind == Doctype() { return Ok(ForeignStep(open, work, true, true, Some(comments.Code.UnexpectedStartTag()))) }
+  if token.kind != Element() { return Ok(ForeignStep(open, work, true, false, None())) }
+  if foreign_breakout(token) {
+    mut remaining = open
+    while remaining > 1 {
+      remaining -= 1
+      node = nodes[stack[distance(remaining, 1)]]
+      next <- charge(work, foreign_cost(node), options, offset)
+      work = next
+      if node.namespace == Html() || math_text(node) || html_integration(node) { break }
+    }
+    return Ok(ForeignStep(remaining, work, false, false,
+      Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })))
+  }
+  if !token.closing { return Ok(ForeignStep(open, work, true, false, None())) }
+  mut issue: Option[comments.Code] = None()
+  if current.name.encode_utf8().length() != token.name.encode_utf8().length() || !starts(current.name.encode_utf8(), 0, token.name) { issue = Some(comments.Code.UnexpectedEndTag()) }
+  mut cursor = open
+  while cursor > 1 {
+    cursor -= 1
+    node = nodes[stack[cursor]]
+    if node.namespace == Html() { return Ok(ForeignStep(open, work, false, false, issue)) }
+    next <- charge(work, 1 + node.name.encode_utf8().length() + token.name.encode_utf8().length(), options, offset)
+    work = next
+    if node.name.encode_utf8().length() == token.name.encode_utf8().length() && starts(node.name.encode_utf8(), 0, token.name) {
+      return Ok(ForeignStep(cursor, work, true, true, issue))
+    }
+  }
+  Ok(ForeignStep(open, work, false, false, issue))
+}
+
+pure svg_name(name: Str): Str {
+  if name == "altglyph" { return "altGlyph" }
+  if name == "altglyphdef" { return "altGlyphDef" }
+  if name == "altglyphitem" { return "altGlyphItem" }
+  if name == "animatecolor" { return "animateColor" }
+  if name == "animatemotion" { return "animateMotion" }
+  if name == "animatetransform" { return "animateTransform" }
+  if name == "clippath" { return "clipPath" }
+  if name == "feblend" { return "feBlend" }
+  if name == "fecolormatrix" { return "feColorMatrix" }
+  if name == "fecomponenttransfer" { return "feComponentTransfer" }
+  if name == "fecomposite" { return "feComposite" }
+  if name == "feconvolvematrix" { return "feConvolveMatrix" }
+  if name == "fediffuselighting" { return "feDiffuseLighting" }
+  if name == "fedisplacementmap" { return "feDisplacementMap" }
+  if name == "fedistantlight" { return "feDistantLight" }
+  if name == "fedropshadow" { return "feDropShadow" }
+  if name == "feflood" { return "feFlood" }
+  if name == "fefunca" { return "feFuncA" }
+  if name == "fefuncb" { return "feFuncB" }
+  if name == "fefuncg" { return "feFuncG" }
+  if name == "fefuncr" { return "feFuncR" }
+  if name == "fegaussianblur" { return "feGaussianBlur" }
+  if name == "feimage" { return "feImage" }
+  if name == "femerge" { return "feMerge" }
+  if name == "femergenode" { return "feMergeNode" }
+  if name == "femorphology" { return "feMorphology" }
+  if name == "feoffset" { return "feOffset" }
+  if name == "fepointlight" { return "fePointLight" }
+  if name == "fespecularlighting" { return "feSpecularLighting" }
+  if name == "fespotlight" { return "feSpotLight" }
+  if name == "fetile" { return "feTile" }
+  if name == "feturbulence" { return "feTurbulence" }
+  if name == "foreignobject" { return "foreignObject" }
+  if name == "glyphref" { return "glyphRef" }
+  if name == "lineargradient" { return "linearGradient" }
+  if name == "radialgradient" { return "radialGradient" }
+  if name == "textpath" { return "textPath" }
+  name
+}
+
+pure svg_attribute(name: Str): Str {
+  if name == "attributename" { return "attributeName" }
+  if name == "attributetype" { return "attributeType" }
+  if name == "basefrequency" { return "baseFrequency" }
+  if name == "baseprofile" { return "baseProfile" }
+  if name == "calcmode" { return "calcMode" }
+  if name == "clippathunits" { return "clipPathUnits" }
+  if name == "diffuseconstant" { return "diffuseConstant" }
+  if name == "edgemode" { return "edgeMode" }
+  if name == "filterunits" { return "filterUnits" }
+  if name == "glyphref" { return "glyphRef" }
+  if name == "gradienttransform" { return "gradientTransform" }
+  if name == "gradientunits" { return "gradientUnits" }
+  if name == "kernelmatrix" { return "kernelMatrix" }
+  if name == "kernelunitlength" { return "kernelUnitLength" }
+  if name == "keypoints" { return "keyPoints" }
+  if name == "keysplines" { return "keySplines" }
+  if name == "keytimes" { return "keyTimes" }
+  if name == "lengthadjust" { return "lengthAdjust" }
+  if name == "limitingconeangle" { return "limitingConeAngle" }
+  if name == "markerheight" { return "markerHeight" }
+  if name == "markerunits" { return "markerUnits" }
+  if name == "markerwidth" { return "markerWidth" }
+  if name == "maskcontentunits" { return "maskContentUnits" }
+  if name == "maskunits" { return "maskUnits" }
+  if name == "numoctaves" { return "numOctaves" }
+  if name == "pathlength" { return "pathLength" }
+  if name == "patterncontentunits" { return "patternContentUnits" }
+  if name == "patterntransform" { return "patternTransform" }
+  if name == "patternunits" { return "patternUnits" }
+  if name == "pointsatx" { return "pointsAtX" }
+  if name == "pointsaty" { return "pointsAtY" }
+  if name == "pointsatz" { return "pointsAtZ" }
+  if name == "preservealpha" { return "preserveAlpha" }
+  if name == "preserveaspectratio" { return "preserveAspectRatio" }
+  if name == "primitiveunits" { return "primitiveUnits" }
+  if name == "refx" { return "refX" }
+  if name == "refy" { return "refY" }
+  if name == "repeatcount" { return "repeatCount" }
+  if name == "repeatdur" { return "repeatDur" }
+  if name == "requiredextensions" { return "requiredExtensions" }
+  if name == "requiredfeatures" { return "requiredFeatures" }
+  if name == "specularconstant" { return "specularConstant" }
+  if name == "specularexponent" { return "specularExponent" }
+  if name == "spreadmethod" { return "spreadMethod" }
+  if name == "startoffset" { return "startOffset" }
+  if name == "stddeviation" { return "stdDeviation" }
+  if name == "stitchtiles" { return "stitchTiles" }
+  if name == "surfacescale" { return "surfaceScale" }
+  if name == "systemlanguage" { return "systemLanguage" }
+  if name == "tablevalues" { return "tableValues" }
+  if name == "targetx" { return "targetX" }
+  if name == "targety" { return "targetY" }
+  if name == "textlength" { return "textLength" }
+  if name == "viewbox" { return "viewBox" }
+  if name == "viewtarget" { return "viewTarget" }
+  if name == "xchannelselector" { return "xChannelSelector" }
+  if name == "ychannelselector" { return "yChannelSelector" }
+  if name == "zoomandpan" { return "zoomAndPan" }
+  name
+}
+
+pure foreign_attribute(item: Attribute, namespace: Namespace): Attribute {
+  name = item.name
+  if name == "xlink:actuate" { return Attribute(XLink(), "xlink", "actuate", item.value) }
+  if name == "xlink:arcrole" { return Attribute(XLink(), "xlink", "arcrole", item.value) }
+  if name == "xlink:href" { return Attribute(XLink(), "xlink", "href", item.value) }
+  if name == "xlink:role" { return Attribute(XLink(), "xlink", "role", item.value) }
+  if name == "xlink:show" { return Attribute(XLink(), "xlink", "show", item.value) }
+  if name == "xlink:title" { return Attribute(XLink(), "xlink", "title", item.value) }
+  if name == "xlink:type" { return Attribute(XLink(), "xlink", "type", item.value) }
+  if name == "xml:lang" { return Attribute(Xml(), "xml", "lang", item.value) }
+  if name == "xml:space" { return Attribute(Xml(), "xml", "space", item.value) }
+  if name == "xmlns" { return Attribute(Xmlns(), "", "xmlns", item.value) }
+  if name == "xmlns:xlink" { return Attribute(Xmlns(), "xmlns", "xlink", item.value) }
+  return { ..item, name: if namespace == Svg() { svg_attribute(name) } else if namespace == MathMl() && name == "definitionurl" { "definitionURL" } else { name } }
+}
+record AdjustedForeign { token: Token, work: Nat }
+pure adjust_foreign(token: Token, namespace: Namespace, used: Nat, offset: Nat,
+  options: Options): Result[AdjustedForeign, ParseError] {
+  initial <- charge(used, 1 + token.name.encode_utf8().length(), options, offset)
+  mut work = initial
+  mut attributes: [Attribute] = []
+  for item in token.attributes {
+    next <- charge(work, 2 * (attributes.len() + 1) + item.name.encode_utf8().length(), options, offset)
+    work = next
+    attributes = attributes.append(foreign_attribute(item, namespace))
+  }
+  Ok(AdjustedForeign({ ..token, name: if namespace == Svg() { svg_name(token.name) } else { token.name }, attributes }, work))
+}
+
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
 
 // Ruby annotations generate implied endings only when a ruby is in scope.
@@ -631,7 +861,7 @@ pure prepare_annotation(nodes: [Node], stack: [Nat], open: Nat, name: Str,
   retain_group = name == "rp" || name == "rt"
   while remaining > 1 {
     current = nodes[stack[distance(remaining, 1)]].name
-    if !implied_end(current) || (retain_group && current == "rtc") { break }
+    if !node_implied(nodes[stack[distance(remaining, 1)]]) || (retain_group && current == "rtc") { break }
     charged <- charge(work, 1, options, offset)
     work = charged; remaining = distance(remaining, 1)
   }
@@ -649,7 +879,7 @@ pure prepare_options(nodes: [Node], stack: [Nat], open: Nat, name: Str,
   if selected.index != None() {
     while remaining > 1 {
       current = nodes[stack[distance(remaining, 1)]].name
-      if !implied_end(current) || (name == "option" && current == "optgroup") { break }
+      if !node_implied(nodes[stack[distance(remaining, 1)]]) || (name == "option" && current == "optgroup") { break }
       charged <- charge(work, 1, options, offset)
       work = charged; remaining = distance(remaining, 1)
     }
@@ -685,7 +915,7 @@ pure close_form(nodes: [Node], stack: [Nat], open: Nat, pointer: Option[Nat],
         mut remaining = open
         while remaining > cursor + 1 {
           name = nodes[stack[distance(remaining, 1)]].name
-          if !implied_end(name) { break }
+          if !node_implied(nodes[stack[distance(remaining, 1)]] ) { break }
           implied <- charge(work, 1, options, offset)
           work = implied
           remaining = distance(remaining, 1)
@@ -698,7 +928,7 @@ pure close_form(nodes: [Node], stack: [Nat], open: Nat, pointer: Option[Nat],
         for slot in 0..remaining { if slot != cursor { active = active.append(stack[slot]) } }
         return Ok(FormClosed(active, active.len(), copied, unexpected))
       }
-      if scope_boundary(nodes[stack[cursor]].name) { break }
+      if node_scope(nodes[stack[cursor]]) { break }
     }
   }
   Ok(FormClosed(stack, open, work, true))
@@ -713,17 +943,17 @@ pure close_ordinary(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat
     current = nodes[stack[cursor]].name
     charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
     work = charged
-    if current == name {
+    if nodes[stack[cursor]].namespace == Html() && current == name {
       mut remaining = open
       while remaining > cursor + 1 {
         child = nodes[stack[distance(remaining, 1)]].name
-        if child == name || !implied_end(child) { break }
+        if child == name || !node_implied(nodes[stack[distance(remaining, 1)]]) { break }
         implied <- charge(work, 1, options, offset)
         work = implied; remaining = distance(remaining, 1)
       }
       return Ok(Closed(cursor, work, cursor + 1 != remaining))
     }
-    if special(current) { break }
+    if node_special(nodes[stack[cursor]]) { break }
   }
   Ok(Closed(open, work, true))
 }
@@ -740,17 +970,17 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
     current = nodes[stack[cursor]].name
     charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
     work = charged
-    if current == name || (heading_end && heading(current)) ||
-      (definition_start && definition(current)) {
+    if nodes[stack[cursor]].namespace == Html() && (current == name || (heading_end && heading(current)) ||
+      (definition_start && definition(current))) {
       found = Some(cursor)
       break
     }
-    if scope_boundary(current) { break }
+    if node_scope(nodes[stack[cursor]]) { break }
     if name == "p" && current == "button" { break }
     if name == "li" && (current == "ul" || current == "ol") { break }
     // New li/dd/dt searches stop at special nodes except address, div and p.
     // Explicit dd/dt ends use HTML scope; explicit li ends use list-item scope.
-    if starting && (name == "li" || definition_start) && special(current) &&
+    if starting && (name == "li" || definition_start) && node_special(nodes[stack[cursor]]) &&
       current != "address" && current != "div" && current != "p" {
       break
     }
@@ -759,7 +989,7 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
     mut implied = open
     while implied > target + 1 {
       current = nodes[stack[distance(implied, 1)]].name
-      if current == name || !implied_end(current) { break }
+      if current == name || !node_implied(nodes[stack[distance(implied, 1)]]) { break }
       charged <- charge(work, 1, options, offset)
       work = charged
       implied = distance(implied, 1)
@@ -1142,8 +1372,25 @@ pure script_range(data: Bytes, start: Nat, used: Nat, options: Options): Result[
 }
 
 pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,
-  table: [references.entities.Entry], used: Nat, options: Options): Result[Token, ParseError] {
+  table: [references.entities.Entry], used: Nat, options: Options, foreign: Bool = false, ignore_null: Bool = false): Result[Token, ParseError] {
   if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0), None())) }
+  if foreign && start + 9 <= data.length() && data.slice(start, start + 9).decode_utf8() == "<![CDATA[" {
+    mut end = start + 9
+    mut work = used
+    while end < data.length() {
+      next <- charge(work, 1, options, end)
+      work = next
+      if at(data, end) == 93 && at(data, end + 1) == 93 && at(data, end + 2) == 62 { break }
+      end += 1
+    }
+    value <- text_part(data, start + 9, 257, end, table, work, options,
+      decode_references: false, recover_null: true, ignore_null: ignore_null)
+    if end == data.length() {
+      noted <- notice(data, comments.Code.EofInCdata(), end, value.work, value.notes, options)
+      return Ok(Token(Text(), "", value.text, [], false, false, false, end, noted.work, noted.notes, None()))
+    }
+    return Ok(Token(Text(), "", value.text, [], false, false, false, end + 3, value.work, value.notes, None()))
+  }
   if text_name == "plaintext" {
     scanned <- charge(used, distance(data.length(), start), options, start)
     value <- text_part(data, start, 257, data.length(), table, scanned, options,
@@ -1224,7 +1471,7 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   }
   scanned_work <- charge(used, distance(end, start), options, start)
   value <- text_part(data, start, 257, end, table, scanned_work, options,
-    decode_references: text_name == "" || text_name == "title" || text_name == "textarea", recover_null: text_name != "")
+    decode_references: text_name == "" || text_name == "title" || text_name == "textarea", recover_null: text_name != "" || foreign, ignore_null: ignore_null)
   Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes, None()))
 }
 
@@ -1286,7 +1533,7 @@ pure allocate(nodes: [Node], node: Node, tree: Option[topology.slots.Table], use
   total_attributes = attributes + node.attributes.len()
   if total_attributes > options.attributes { return Error(fail(AttributeLimit(), node.offset, "document attribute limit")) }
   mut total = output + node.name.encode_utf8().length() + node.text.encode_utf8().length()
-  for attribute in node.attributes { total += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
+  for attribute in node.attributes { total += attribute.prefix.encode_utf8().length() + attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
   if total > options.output_bytes { return Error(fail(OutputLimit(), node.offset, "retained document byte limit")) }
   stored <- store_node(nodes, node, tree, used, options, before)
   Some(table) <- tree {
@@ -1312,7 +1559,7 @@ pure table_target(name: Str): Bool { name == "table" || name == "tr" || table_se
 pure insertion(nodes: [Node], stack: [Nat], open: Nat, target: Nat,
   ordered: Option[topology.slots.Table], foster: Bool, used: Nat, offset: Nat,
   options: Options): Result[Insertion, ParseError] {
-  if !foster || !table_target(nodes[target].name) { return Ok(Insertion(target, None(), ordered, used)) }
+  if !foster || nodes[target].namespace != Html() || !table_target(nodes[target].name) { return Ok(Insertion(target, None(), ordered, used)) }
   mut work = used
   mut cursor = open
   mut found: Option[Nat] = None()
@@ -1320,7 +1567,7 @@ pure insertion(nodes: [Node], stack: [Nat], open: Nat, target: Nat,
     cursor -= 1
     charged <- charge(work, 1, options, offset)
     work = charged
-    if nodes[stack[cursor]].name == "table" { found = Some(stack[cursor]); break }
+    if nodes[stack[cursor]].namespace == Html() && nodes[stack[cursor]].name == "table" { found = Some(stack[cursor]); break }
   }
   id = match found { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "foster insertion without an open table")) } }
   tree = match ordered {
@@ -1352,8 +1599,8 @@ pure scope_position(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat
     charged <- charge(work, 1 + name.encode_utf8().length() + nodes[stack[cursor]].name.encode_utf8().length(), options, offset)
     work = charged
     current = nodes[stack[cursor]].name
-    if current == name { return Ok(Position(Some(cursor), work)) }
-    if scope_boundary(current) { break }
+    if nodes[stack[cursor]].namespace == Html() && current == name { return Ok(Position(Some(cursor), work)) }
+    if node_scope(nodes[stack[cursor]]) { break }
   }
   Ok(Position(None(), work))
 }
@@ -1482,7 +1729,7 @@ pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format
     work = charged
     place <- insertion(arena, current_stack, current_stack.len(), current_stack[distance(current_stack.len(), 1)], ordered, foster, work, offset, options)
     parent_id = place.parent
-    created <- allocate(arena, Node(Element(), original.name, "", original.attributes,
+    created <- allocate(arena, Node(Html(), Element(), original.name, "", original.attributes,
       Some(parent_id), arena[parent_id].depth + 1, offset, true), place.tree, place.work, total_output, total_attributes, options, place.before)
     arena = created.nodes; ordered = created.tree; work = created.work
     total_output = created.output; total_attributes = created.attributes
@@ -1540,10 +1787,10 @@ pure end_format_step(state: Reconstructed, name: Str, offset: Nat, data: Bytes, 
     for slot in target + 1..open {
       scoped_work <- charge(work, 1, options, offset)
       work = scoped_work
-      if scope_boundary(nodes[stack[slot]].name) {
+      if node_scope(nodes[stack[slot]]) {
         return Ok(Adopted({ ..state, work: work }, false, true))
       }
-      if furthest == None() && special(nodes[stack[slot]].name) { furthest = Some(slot) }
+      if furthest == None() && node_special(nodes[stack[slot]]) { furthest = Some(slot) }
     }
     Some(slot) <- furthest {
       repaired <- adopt({ ..state, work: work }, at, target, slot, offset, options)
@@ -1625,7 +1872,7 @@ pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
       mut bytes = source.name.encode_utf8().length()
       for attribute in source.attributes { bytes += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
       charged <- charge(work, 1 + bytes + source.attributes.len() + 2 * (entries.len() + stack.len()), options, offset)
-      clone <- allocate(arena, Node(Element(), source.name, "", source.attributes, None(), 0, offset, true), Some(tree), charged, output, attributes, options)
+      clone <- allocate(arena, Node(Html(), Element(), source.name, "", source.attributes, None(), 0, offset, true), Some(tree), charged, output, attributes, options)
       arena = clone.nodes; work = clone.work; output = clone.output; attributes = clone.attributes
       tree = clone.tree ?? tree
       mut replaced: [Option[Format]] = []
@@ -1652,7 +1899,7 @@ pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
   mut bytes = source.name.encode_utf8().length()
   for attribute in source.attributes { bytes += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
   clone_work <- charge(work, 1 + bytes + source.attributes.len(), options, offset)
-  clone <- allocate(arena, Node(Element(), source.name, "", source.attributes, None(), 0, offset, true), Some(tree), clone_work, output, attributes, options)
+  clone <- allocate(arena, Node(Html(), Element(), source.name, "", source.attributes, None(), 0, offset, true), Some(tree), clone_work, output, attributes, options)
   arena = clone.nodes; tree = clone.tree ?? tree; output = clone.output; attributes = clone.attributes
   children <- topology.move_children(tree, block, clone.index, clone.work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
   attached <- topology.insert(children.table, clone.index, block, None(), children.work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
@@ -1765,8 +2012,8 @@ pure table_position(nodes: [Node], stack: [Nat], open: Nat, name: Str,
     charged <- charge(work, 1, options, offset)
     work = charged
     current = nodes[stack[cursor]].name
-    if current == name { return Ok(Position(Some(cursor), work)) }
-    if current == "table" || current == "html" { break }
+    if nodes[stack[cursor]].namespace == Html() && current == name { return Ok(Position(Some(cursor), work)) }
+    if nodes[stack[cursor]].namespace == Html() && (current == "table" || current == "html") { break }
   }
   Ok(Position(None(), work))
 }
@@ -1779,7 +2026,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
     charged <- charge(result.work, 1, options, offset)
     result = { ..result, work: charged }
     name = nodes[stack[context]].name
-    if name == "table" || table_part(name) { break }
+    if nodes[stack[context]].namespace == Html() && (name == "table" || table_part(name)) { break }
     context -= 1
   }
   name = nodes[stack[context]].name
@@ -1912,7 +2159,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   initial_work <- charge(0, data.length() + references.entities.work_cost(), options, 0)
   table = references.entities.entries()
   mut work = initial_work
-  mut nodes = [Node(DocumentRoot(), "", "", [], None(), 0, 0, false)]
+  mut nodes = [Node(NoNamespace(), DocumentRoot(), "", "", [], None(), 0, 0, false)]
   mut edits = text_edits.Edits.Empty()
   mut formats: [Option[Format]] = []
   mut tree: Option[topology.slots.Table] = None()
@@ -1955,8 +2202,16 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       solidus = None()
     }
     input_start = index
-    current_parent_name = nodes[stack[distance(open, 1)]].name
-    text_name = if text_element(current_parent_name) || (options.scripting && current_parent_name == "noscript") { current_parent_name } else { "" }
+    current_node = nodes[stack[distance(open, 1)]]
+    current_parent_name = current_node.name
+    current_foreign = current_node.namespace == Svg() || current_node.namespace == MathMl()
+    mut ignore_foreign_null = false
+    if current_foreign {
+      integration_work <- charge(work, foreign_cost(current_node), options, index)
+      work = integration_work
+      ignore_foreign_null = math_text(current_node) || html_integration(current_node)
+    }
+    text_name = if !current_foreign && (text_element(current_parent_name) || (options.scripting && current_parent_name == "noscript")) { current_parent_name } else { "" }
     // Group ordinary body runs, retaining established list token boundaries
     // and the separate phase/table rules for diagnostic and work ordering.
     group_text = plaintext || text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol" && current_parent_name != "colgroup")
@@ -1965,7 +2220,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     ignore_leading_lf = false
     scanned <- match pending {
       Some(saved) => Ok({ ..saved, work }),
-      None() => read_token(data, index, if plaintext { "plaintext" } else { text_name }, split_space, group_text, drop_lf, table, work, options)
+      None() => read_token(data, index, if plaintext { "plaintext" } else { text_name }, split_space, group_text, drop_lf, table, work, options, foreign: current_foreign, ignore_null: ignore_foreign_null)
     }
     pending = None()
     mut token = scanned
@@ -1977,7 +2232,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     // Table text is one pending character run, even across malformed openings
     // and ignored tokens. A non-character token ends the run, even if ignored
     // later by tree construction. Tokenizer diagnostics precede its flush.
-    if phase == InBody() && token.kind == Text() && token.text != "" && !token.eof &&
+    if !current_foreign && phase == InBody() && token.kind == Text() && token.text != "" && !token.eof &&
       (table_target(current_parent_name) || (current_parent_name == "colgroup" && !whitespace(token.text))) {
       initial <- append_text(Builder([], 0, token.work), token.text, options, input_start)
       mut builder = initial
@@ -2043,6 +2298,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     mut table_insertion = false
     mut foster = false
     mut body_reprocess = false
+    mut foreign_rules = false
+    mut namespace = Html()
     mut parent_index = stack[distance(open, 1)]
     while !ready && !discard {
       step_work <- charge(work, 1 + token.text.encode_utf8().length(), options, start)
@@ -2054,8 +2311,31 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       mut implied = ""
       mut tree_issue: Option[comments.Code] = None()
       mut tree_issue_count = 1
-      mut table_handled = false
-      if !body_reprocess && tables > 0 && phase == InBody() && text_name == "" {
+      foreign_rules = false
+      if nodes[parent_index].namespace == Svg() || nodes[parent_index].namespace == MathMl() {
+        routed_foreign <- foreign_step(nodes, stack, open, token, work, start, options)
+        work = routed_foreign.work
+        open = routed_foreign.open
+        parent_index = stack[distance(open, 1)]
+        Some(code) <- routed_foreign.issue {
+          diagnostic_count += 1
+          if options.strict || diagnostics.len() < options.diagnostics {
+            charged <- charge(work, start + 1, options, start)
+            work = charged
+            problem = syntax(data, references.Issue(code, start))
+            if options.strict { return Error(problem) }
+            Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+          }
+        }
+        foreign_rules = routed_foreign.handled
+        if foreign_rules {
+          ready = !routed_foreign.discard
+          discard = routed_foreign.discard
+          namespace = nodes[parent_index].namespace
+        }
+      }
+      mut table_handled = foreign_rules
+      if !foreign_rules && !body_reprocess && tables > 0 && phase == InBody() && text_name == "" {
         routed <- table_step(nodes, stack, open, token, form, work, start, options)
         work = routed.work
         table_handled = !routed.body
@@ -2263,6 +2543,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
           discard = true
         }
+        if opening && (token.name == "svg" || token.name == "math") {
+          namespace = if token.name == "svg" { Svg() } else { MathMl() }
+          ready = true
+        }
         if ready || discard {
           // Aliases use the shared insertion/reconstruction path below.
         } else if (opening && table_part(token.name)) || (token.closing && (table_part(token.name) || token.name == "table")) {
@@ -2359,7 +2643,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           output_bytes = changed.output; attribute_count = changed.attributes
           if closed.diagnostics > 0 { tree_issue = Some(comments.Code.UnexpectedEndTag()); tree_issue_count = closed.diagnostics }
           discard = true
-        } else if token.closing && parent_name != token.name &&
+        } else if token.closing && (nodes[parent_index].namespace != Html() || parent_name != token.name) &&
           (token.name == "p" || token.name == "li" || scoped_end(token.name) || heading(token.name) || definition(token.name)) {
           closed <- close_scoped(nodes, stack, open, token.name, false, work, start, options)
           absent_paragraph = token.name == "p" && closed.open == open
@@ -2367,7 +2651,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           work = closed.work
           if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
           if absent_paragraph { implied = "p" } else { discard = true }
-        } else if token.closing && parent_name != token.name && ordinary_end(token.name) {
+        } else if token.closing && (nodes[parent_index].namespace != Html() || parent_name != token.name) && ordinary_end(token.name) {
           closed <- close_ordinary(nodes, stack, open, token.name, work, start, options)
           open = closed.open
           work = closed.work
@@ -2389,7 +2673,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             charged <- charge(work, 1, options, start)
             work = charged
             name = nodes[stack[slot]].name
-            if name != "html" && name != "body" && !implied_end(name) {
+            if nodes[stack[slot]].namespace != Html() || (name != "html" && name != "body" && !implied_end(name)) {
               needs_error = true
             }
           }
@@ -2423,7 +2707,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           parent_index = place.parent; tree = place.tree; work = place.work; before = place.before
         }
         parent = nodes[parent_index]
-        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), tree, work, output_bytes, attribute_count, options, before)
+        created <- allocate(nodes, Node(Html(), Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), tree, work, output_bytes, attribute_count, options, before)
         nodes = created.nodes
         tree = created.tree
         work = created.work
@@ -2441,7 +2725,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     if token.eof { break }
     if discard { continue }
-    if text_name == "" && phase == InBody() && token.kind == Element() && !token.closing &&
+    if !foreign_rules && namespace == Html() && text_name == "" && phase == InBody() && token.kind == Element() && !token.closing &&
       (token.name == "a" || token.name == "nobr") {
       prepared <- start_format(Reconstructed(nodes, stack, open, formats, tree, work, output_bytes, attribute_count), token.name, start, data, options, foster)
       changed = prepared.state
@@ -2461,9 +2745,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
       }
     }
-    if !table_insertion && formats.len() > 0 && text_name == "" &&
+    if !foreign_rules && !table_insertion && formats.len() > 0 && text_name == "" &&
       (phase == InBody() || phase == AfterBody() || phase == AfterHtml()) &&
-      (token.kind == Text() || (token.kind == Element() && !token.closing && (reconstruct_start(token.name) || (token.name == "noscript" && !options.scripting)))) {
+      (token.kind == Text() || (token.kind == Element() && !token.closing && (namespace != Html() || reconstruct_start(token.name) || (token.name == "noscript" && !options.scripting)))) {
       rebuilt <- reconstruct(nodes, stack, open, formats, tree, work, output_bytes, attribute_count, start, options, foster)
       nodes = rebuilt.nodes; stack = rebuilt.stack; open = rebuilt.open
       formats = rebuilt.entries; tree = rebuilt.tree; work = rebuilt.work
@@ -2486,9 +2770,30 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       wrapper = (token.name == "html" && parent.kind == DocumentRoot()) ||
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
-      if !wrapper && !table_insertion && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
+      if namespace == Html() && !wrapper && !table_insertion && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
     }
-    created <- allocate(nodes, Node(token.kind, token.name, token.text, token.attributes,
+    if token.kind == Element() && namespace != Html() {
+      adjusted <- adjust_foreign(token, namespace, work, start, options)
+      token = adjusted.token; work = adjusted.work
+      for item in token.attributes {
+        if item.namespace == Xmlns() {
+          expected = if item.name == "xlink" { "http://www.w3.org/1999/xlink" } else if namespace == Svg() { "http://www.w3.org/2000/svg" } else { "http://www.w3.org/1998/Math/MathML" }
+          compared <- charge(work, 1 + item.value.encode_utf8().length(), options, start)
+          work = compared
+          if item.value != expected {
+            diagnostic_count += 1
+            if options.strict || diagnostics.len() < options.diagnostics {
+              located <- charge(work, start + 1, options, start)
+              work = located
+              problem = syntax(data, references.Issue(comments.Code.InvalidNamespaceDeclaration(), start))
+              if options.strict { return Error(problem) }
+              Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+            }
+          }
+        }
+      }
+    }
+    created <- allocate(nodes, Node(if token.kind == Element() { namespace } else { NoNamespace() }, token.kind, token.name, token.text, token.attributes,
       Some(parent_index), parent.depth + 1, start, false), tree, work, output_bytes, attribute_count, options, before)
     work = created.work
     if created.index < nodes.len() {
@@ -2502,24 +2807,24 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     tree = created.tree
     output_bytes = created.output
     attribute_count = created.attributes
-    if token.kind == Element() && formatting(token.name) {
+    if namespace == Html() && token.kind == Element() && formatting(token.name) {
       added <- add_format(nodes, formats, created.index, work, start, options)
       formats = added.entries; work = added.work
     }
-    if token.kind == Element() && format_marker(token.name) {
+    if namespace == Html() && token.kind == Element() && format_marker(token.name) {
       copied <- charge(work, 2 * (formats.len() + 1), options, start)
       marker: Option[Format] = None()
       formats = formats.append(marker); work = copied
     }
-    if token.kind == Element() && token.name == "html" { html_index = created.index }
-    if token.kind == Element() && token.name == "head" { head_index = created.index }
-    if token.kind == Element() && token.name == "body" { body_index = created.index }
-    if token.slash && token.kind == Element() && is_void(token.name) { solidus = None() }
-    if token.kind == Element() && token.name == "form" { form = Some(created.index) }
-    if token.kind == Element() && !is_void(token.name) && !(token.name == "form" && table_insertion) {
-      if token.name == "plaintext" { plaintext = true }
-      if token.name == "table" { tables += 1 }
-      ignore_leading_lf = token.name == "textarea" || token.name == "pre" || token.name == "listing"
+    if namespace == Html() && token.kind == Element() && token.name == "html" { html_index = created.index }
+    if namespace == Html() && token.kind == Element() && token.name == "head" { head_index = created.index }
+    if namespace == Html() && token.kind == Element() && token.name == "body" { body_index = created.index }
+    if token.slash && token.kind == Element() && (namespace != Html() || is_void(token.name)) { solidus = None() }
+    if namespace == Html() && token.kind == Element() && token.name == "form" { form = Some(created.index) }
+    if token.kind == Element() && (if namespace == Html() { !is_void(token.name) && !(token.name == "form" && table_insertion) } else { !token.slash }) {
+      if namespace == Html() && token.name == "plaintext" { plaintext = true }
+      if namespace == Html() && token.name == "table" { tables += 1 }
+      ignore_leading_lf = namespace == Html() && (token.name == "textarea" || token.name == "pre" || token.name == "listing")
       stack_work <- charge(work, open + 1, options, start)
       work = stack_work
       mut active: [Nat] = []
@@ -2559,7 +2864,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
 
 pub pure attribute(node: Node, name: Str): Option[Str] {
   for item in node.attributes {
-    if item.name == name { return Some(item.value) }
+    if item.namespace == NoNamespace() && item.name == name { return Some(item.value) }
   }
   None()
 }
@@ -2655,7 +2960,7 @@ pub pure extract(document: Document, max_work: Nat): Result[Extracted, ParseErro
     node = ordered.nodes[position]
     work += 1 + node.name.encode_utf8().length()
     if work > max_work { return Error(fail(WorkLimit(), node.offset, "extraction work limit")) }
-    if node.kind != Element() || (node.name != "title" && node.name != "a") { continue }
+    if node.namespace != Html() || node.kind != Element() || (node.name != "title" && node.name != "a") { continue }
     mut text = ""
     mut child = position + 1
     while child < ordered.nodes.len() && ordered.nodes[child].depth > node.depth {

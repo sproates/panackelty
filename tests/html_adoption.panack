@@ -74,7 +74,7 @@ pure projection(): Bool {
   for node in parsed.nodes {
     if node.name == "a" && node.implied {
       clones += 1
-      if node.offset != before.encode_utf8().length() || node.attributes != [html.Attribute("href", "/é"), html.Attribute("title", "x")] { return false }
+      if node.offset != before.encode_utf8().length() || node.attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "href", "/é"), html.Attribute(html.Namespace.NoNamespace(), "", "title", "x")] { return false }
     }
     if node.text == "AB" || node.text == "CD" { merged += 1 }
   }

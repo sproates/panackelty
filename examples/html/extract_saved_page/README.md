@@ -31,16 +31,15 @@ simple omitted paragraph/list-item endings and the full named-reference table.
 Try `tests/fixtures/html_document/ordinary.html` for these cases. A missing
 doctype selects quirks mode with a diagnostic. The `scripts.html` fixture shows
 inert script text, including apparent links and embedded JSON. Script contents
-are retained without execution or external fetching. Tables, templates,
-foreign content and more complex tree repairs still produce an unsupported
-error; they remain requirements for the planned general HTML toolkit.
+are retained without execution or external fetching. Tables, formatting recovery and embedded SVG/MathML are now supported. Templates,
+fragments, framesets and remaining input-character recovery are still unfinished.
 
 The `malformed-openings.html` fixture demonstrates recoverable invalid openings
 and declaration comments, preserving real link extraction and diagnostic counts.
 The `attributes.html` fixture recovers malformed attributes and preserves the first
 `href` when a duplicate follows. Its four diagnostics cover duplication, missing
-whitespace, a misplaced solidus and a missing value. Processing instructions and
-general tree repair remain explicitly unsupported.
+whitespace, a misplaced solidus and a missing value. Processing instructions are inert distinct nodes; formatting and table tree
+repair are supported within the documented subset.
 
 The example limits input to 64 KiB, 4,096 nodes, depth 64, 1,024 attributes,
 64 KiB of retained names/values/text, 16,777,216 parser work units and 16 retained
@@ -113,3 +112,9 @@ The `generic-text.html` fixture finds a link inside a custom element and exclude
 apparent links inside iframe/noembed/noframes raw text and plaintext. No custom
 constructors execute and no embedded resource is fetched. Plaintext retains its
 ordinary EOF diagnostic because it has no closing-tag syntax.
+
+The `foreign.html` fixture mixes an SVG diagram and a MathML formula with HTML.
+Their HTML integration points contain normal links, so the output includes
+`/diagram`, `/formula` and the ordinary `/next` link. The SVG title and anchor
+remain in the parsed tree but are not mistaken for the document title or HTML
+links. No diagram, script or external resource is executed or fetched.

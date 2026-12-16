@@ -22,19 +22,19 @@ run(wrong: Bool): Result[Unit, Str] {
         parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
         end <- time.now() or problem { return Error("Clock unavailable") }
         if parsed.nodes.len() != 7 + count * 5 || parsed.diagnostic_count != 0 { return Error("Table size mismatch") }
-        if parsed.nodes[5] != html.Node(html.Kind.Element(), "table", "", [], Some(4), 3, 21, false) ||
-          parsed.nodes[6] != html.Node(html.Kind.Element(), "tbody", "", [], Some(5), 4, prefix.len(), context == "omitted") {
+        if parsed.nodes[5] != html.Node(html.Namespace.Html(), html.Kind.Element(), "table", "", [], Some(4), 3, 21, false) ||
+          parsed.nodes[6] != html.Node(html.Namespace.Html(), html.Kind.Element(), "tbody", "", [], Some(5), 4, prefix.len(), context == "omitted") {
           return Error("Table wrapper mismatch")
         }
         for row in 0..count {
           at = 7 + row * 5
           offset = offsets[row]
           second = offset + if context == "explicit" { 14 } else { 9 }
-          expected = [html.Node(html.Kind.Element(), "tr", "", [], Some(6), 5, offset, false),
-            html.Node(html.Kind.Element(), "td", "", [], Some(at), 6, offset + 4, false),
-            html.Node(html.Kind.Text(), "", if wrong { "bad" } else { "x" }, [], Some(at + 1), 7, offset + 8, false),
-            html.Node(html.Kind.Element(), "th", "", [], Some(at), 6, second, false),
-            html.Node(html.Kind.Text(), "", "y", [], Some(at + 3), 7, second + 4, false)]
+          expected = [html.Node(html.Namespace.Html(), html.Kind.Element(), "tr", "", [], Some(6), 5, offset, false),
+            html.Node(html.Namespace.Html(), html.Kind.Element(), "td", "", [], Some(at), 6, offset + 4, false),
+            html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", if wrong { "bad" } else { "x" }, [], Some(at + 1), 7, offset + 8, false),
+            html.Node(html.Namespace.Html(), html.Kind.Element(), "th", "", [], Some(at), 6, second, false),
+            html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", "y", [], Some(at + 3), 7, second + 4, false)]
           for field in 0..5 { if parsed.nodes[at + field] != expected[field] { return Error("Table tree oracle mismatch") } }
         }
         print("${context},${count},${sample},${end.difference(start).as_nanoseconds()},${parsed.work},${parsed.nodes.len()}")

@@ -16,15 +16,15 @@ run(wrong: Bool): Result[Unit, Str] {
       parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
       end <- time.now() or problem { return Error("Clock unavailable") }
       if parsed.nodes.len() != 8 + count * 3 || parsed.diagnostic_count != count { return Error("Foster size mismatch") }
-      if parsed.nodes[5] != html.Node(html.Kind.Text(), "", if wrong { "bad" } else { text }, [], Some(4), 3, prefix.len() + 4, false) ||
-        parsed.nodes[6] != html.Node(html.Kind.Element(), "table", "", [], Some(4), 3, 21, false) ||
-        parsed.nodes[7] != html.Node(html.Kind.Element(), "tbody", "", [], Some(6), 4, prefix.len(), true) { return Error("Foster tree oracle mismatch") }
+      if parsed.nodes[5] != html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", if wrong { "bad" } else { text }, [], Some(4), 3, prefix.len() + 4, false) ||
+        parsed.nodes[6] != html.Node(html.Namespace.Html(), html.Kind.Element(), "table", "", [], Some(4), 3, 21, false) ||
+        parsed.nodes[7] != html.Node(html.Namespace.Html(), html.Kind.Element(), "tbody", "", [], Some(6), 4, prefix.len(), true) { return Error("Foster tree oracle mismatch") }
       for row in 0..count {
         at = 8 + row * 3
         offset = prefix.len() + row * 10
-        expected = [html.Node(html.Kind.Element(), "tr", "", [], Some(7), 5, offset, false),
-          html.Node(html.Kind.Element(), "td", "", [], Some(at), 6, offset + 5, false),
-          html.Node(html.Kind.Text(), "", "y", [], Some(at + 1), 7, offset + 9, false)]
+        expected = [html.Node(html.Namespace.Html(), html.Kind.Element(), "tr", "", [], Some(7), 5, offset, false),
+          html.Node(html.Namespace.Html(), html.Kind.Element(), "td", "", [], Some(at), 6, offset + 5, false),
+          html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", "y", [], Some(at + 1), 7, offset + 9, false)]
         for field in 0..3 { if parsed.nodes[at + field] != expected[field] { return Error("Foster tree oracle mismatch") } }
       }
       print("foster,${count},${sample},${end.difference(start).as_nanoseconds()},${parsed.work},${parsed.nodes.len()}")

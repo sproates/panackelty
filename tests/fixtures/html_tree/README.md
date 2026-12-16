@@ -81,3 +81,14 @@ literal CR, LF and form feed. The script-off case uses the existing disabled
 default. Historical error lists are not asserted; focused tests check current
 diagnostics. One deliberately wrong expected tree must fail in both execution
 modes. This is document parsing, not browser DOM or fragment acceptance.
+
+`tests10.dat`, `tests11.dat` and `namespace-sensitivity.dat` are unmodified from
+html5lib-tests revision `9329e64694e7835d0dcff9811e22856ef6ad16f9`, under the retained
+MIT licence. The foreign-content adapter selects 66 complete document trees,
+covering SVG/MathML adjustment, integration, foreign recovery and namespace-sensitive
+table behaviour. Cases 21 and 22 of `tests10.dat` require frameset parsing and
+are explicitly checked as unsupported, not counted as passing trees. Historical
+diagnostic lists are not asserted; focused cases assert current diagnostics.
+The serializer sorts attributes for these upstream comparisons only; local
+snapshots and production nodes retain source order. A deliberately wrong expected
+tree must fail in both execution modes. The launcher verifies all three hashes.

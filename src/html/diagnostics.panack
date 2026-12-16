@@ -8,7 +8,7 @@ pub enum Code {
   SurrogateCharacterReference, NoncharacterCharacterReference, ControlCharacterReference, MissingDoctype,
   EofInTextElement, UnexpectedHeadElementAfterHead, EofInTag, EofInScriptHtmlCommentLikeText,
   EofBeforeTagName, InvalidFirstCharacterOfTagName, MissingEndTagName,
-  IncorrectlyOpenedComment, CdataInHtmlContent,
+  IncorrectlyOpenedComment, CdataInHtmlContent, EofInCdata,
   UnexpectedEqualsSignBeforeAttributeName, UnexpectedCharacterInAttributeName,
   DuplicateAttribute, MissingAttributeValue, UnexpectedCharacterInUnquotedAttributeValue,
   MissingWhitespaceBetweenAttributes, UnexpectedSolidusInTag,
@@ -23,6 +23,6 @@ pub enum Code {
   MissingQuoteBeforeDoctypeSystemIdentifier, AbruptDoctypeSystemIdentifier,
   UnexpectedCharacterAfterDoctypeSystemIdentifier, UnexpectedContentInHeadNoscript,
   EofInProcessingInstruction, InvalidFirstCharacterOfProcessingInstructionTarget,
-  InvalidProcessingInstructionTarget, DisallowedProcessingInstructionTarget
+  InvalidProcessingInstructionTarget, DisallowedProcessingInstructionTarget, InvalidNamespaceDeclaration
 }
 pub record Diagnostic { code: Code, span: Span }

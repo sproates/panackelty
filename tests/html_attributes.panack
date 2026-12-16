@@ -52,7 +52,7 @@ pure budgets(): Bool {
   prefix = "<!doctype html><body>"
   source = prefix + "<p a=x A='discard'>"
   parsed <- html.parse(source, { ..structure.options(), attributes: 2 }) or problem { return false }
-  if parsed.nodes[5].attributes != [html.Attribute("a", "x")] { return false }
+  if parsed.nodes[5].attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")] { return false }
   Error(problem) <- html.parse(source, { ..structure.options(), attributes: 1 }) {
     if problem.kind != html.Problem.AttributeLimit() { return false }
   } or { return false }
@@ -81,21 +81,21 @@ pure budgets(): Bool {
 pub pure cases(): [testing.TestResult] {
   [testing.expect("Unicode indexed comparison preserves failure precedence", indexed_unicode_boundary(), "indexed Unicode boundary mismatch"),
    testing.expect("indexed attributes preserve ordered values and work budgets", indexed_work(), "indexed work mismatch"),
-   testing.expect("quoted unquoted and boolean attributes", checked("<p a='x' b=\"y\" c=z hidden>", [html.Attribute("a", "x"), html.Attribute("b", "y"), html.Attribute("c", "z"), html.Attribute("hidden", "")], [], []), "attribute mismatch"),
-   testing.expect("attribute punctuation and Unicode names", checked("<p xml:lang=en data.kind=x É=😀>", [html.Attribute("xml:lang", "en"), html.Attribute("data.kind", "x"), html.Attribute("É", "😀")], [], []), "name mismatch"),
-   testing.expect("duplicate first value retained", checked("<p a=x A=y>", [html.Attribute("a", "x")], [html.comments.Code.DuplicateAttribute()], [8]), "duplicate mismatch"),
-   testing.expect("discarded duplicate still decodes", checked("<p a=x a=&#0;>", [html.Attribute("a", "x")], [html.comments.Code.DuplicateAttribute(), html.comments.Code.NullCharacterReference()], [8, 12]), "discarded diagnostics mismatch"),
-   testing.expect("adjacent quoted attributes", checked("<p a='x'b=y>", [html.Attribute("a", "x"), html.Attribute("b", "y")], [html.comments.Code.MissingWhitespaceBetweenAttributes()], [8]), "spacing mismatch"),
-   testing.expect("leading equals becomes attribute name", checked("<p =x=y>", [html.Attribute("=x", "y")], [html.comments.Code.UnexpectedEqualsSignBeforeAttributeName()], [3]), "equals mismatch"),
-   testing.expect("unexpected name characters retained", checked("<p a\"b=x>", [html.Attribute("a\"b", "x")], [html.comments.Code.UnexpectedCharacterInAttributeName()], [4]), "name recovery mismatch"),
-   testing.expect("missing value is empty", checked("<p a=>", [html.Attribute("a", "")], [html.comments.Code.MissingAttributeValue()], [5]), "empty mismatch"),
-   testing.expect("unquoted punctuation recovered", checked("<p a=x=y>", [html.Attribute("a", "x=y")], [html.comments.Code.UnexpectedCharacterInUnquotedAttributeValue()], [6]), "value mismatch"),
-   testing.expect("unexpected solidus reconsumes", checked("<p /a=x>", [html.Attribute("a", "x")], [html.comments.Code.UnexpectedSolidusInTag()], [4]), "solidus mismatch"),
+   testing.expect("quoted unquoted and boolean attributes", checked("<p a='x' b=\"y\" c=z hidden>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "b", "y"), html.Attribute(html.Namespace.NoNamespace(), "", "c", "z"), html.Attribute(html.Namespace.NoNamespace(), "", "hidden", "")], [], []), "attribute mismatch"),
+   testing.expect("attribute punctuation and Unicode names", checked("<p xml:lang=en data.kind=x É=😀>", [html.Attribute(html.Namespace.NoNamespace(), "", "xml:lang", "en"), html.Attribute(html.Namespace.NoNamespace(), "", "data.kind", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "É", "😀")], [], []), "name mismatch"),
+   testing.expect("duplicate first value retained", checked("<p a=x A=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [html.comments.Code.DuplicateAttribute()], [8]), "duplicate mismatch"),
+   testing.expect("discarded duplicate still decodes", checked("<p a=x a=&#0;>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [html.comments.Code.DuplicateAttribute(), html.comments.Code.NullCharacterReference()], [8, 12]), "discarded diagnostics mismatch"),
+   testing.expect("adjacent quoted attributes", checked("<p a='x'b=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "b", "y")], [html.comments.Code.MissingWhitespaceBetweenAttributes()], [8]), "spacing mismatch"),
+   testing.expect("leading equals becomes attribute name", checked("<p =x=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "=x", "y")], [html.comments.Code.UnexpectedEqualsSignBeforeAttributeName()], [3]), "equals mismatch"),
+   testing.expect("unexpected name characters retained", checked("<p a\"b=x>", [html.Attribute(html.Namespace.NoNamespace(), "", "a\"b", "x")], [html.comments.Code.UnexpectedCharacterInAttributeName()], [4]), "name recovery mismatch"),
+   testing.expect("missing value is empty", checked("<p a=>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "")], [html.comments.Code.MissingAttributeValue()], [5]), "empty mismatch"),
+   testing.expect("unquoted punctuation recovered", checked("<p a=x=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x=y")], [html.comments.Code.UnexpectedCharacterInUnquotedAttributeValue()], [6]), "value mismatch"),
+   testing.expect("unexpected solidus reconsumes", checked("<p /a=x>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [html.comments.Code.UnexpectedSolidusInTag()], [4]), "solidus mismatch"),
    testing.expect("end tag attributes discarded", checked("<p></p a=x>", [], [html.comments.Code.EndTagWithAttributes()], [10]), "end attribute mismatch"),
    testing.expect("end tag attributes precede solidus", checked("<p></p a=x />", [], [html.comments.Code.EndTagWithAttributes(), html.comments.Code.EndTagWithTrailingSolidus()], [12, 12]), "end diagnostics mismatch"),
    testing.expect("attribute EOF states discard unfinished tag", eof_matrix(), "EOF mismatch"),
    testing.expect("discarded attributes consume budgets", budgets(), "resource mismatch"),
-   testing.expect("self-closing void attribute token", checked("<br a=x />", [html.Attribute("a", "x")], [], [], name: "br"), "void mismatch"),
+   testing.expect("self-closing void attribute token", checked("<br a=x />", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [], [], name: "br"), "void mismatch"),
    testing.expect("duplicate end attributes precede emission errors", checked("<p></p a a/>", [], [html.comments.Code.DuplicateAttribute(), html.comments.Code.EndTagWithAttributes(), html.comments.Code.EndTagWithTrailingSolidus()], [10, 11, 11]), "end ordering mismatch"),
    testing.expect("attribute diagnostics use original Unicode positions", unicode_positions(), "position mismatch"),
    testing.expect("duplicate error precedes unfinished tag EOF", duplicate_eof(), "EOF ordering mismatch"),
@@ -106,7 +106,7 @@ pub pure cases(): [testing.TestResult] {
 pure unicode_positions(): Bool {
   nul = bytes().push(0).decode_utf8()
   mixed = "<p aBéC" + nul + "dE" + nul + "F=v>"
-  if !checked(mixed, [html.Attribute("abéc�de�f", "v")],
+  if !checked(mixed, [html.Attribute(html.Namespace.NoNamespace(), "", "abéc�de�f", "v")],
     [html.comments.Code.UnexpectedNullCharacter(), html.comments.Code.UnexpectedNullCharacter()], [8, 11]) { return false }
   // Four retained wrapper/doctype names = 16 bytes, p = 1, normalised name
   // = 14 and value = 1. This bound is calculated independently of parse output.
@@ -120,7 +120,7 @@ pure unicode_positions(): Bool {
   wanted = html.comments.Diagnostic(html.comments.Code.UnexpectedNullCharacter(),
     html.comments.Span(html.comments.Position(prefix.encode_utf8().length() + 3, 3, 4), html.comments.Position(prefix.encode_utf8().length() + 4, 3, 5)))
   parsed <- html.parse(source, structure.options()) or problem { return false }
-  if parsed.nodes[5].attributes != [html.Attribute("é", "😀"), html.Attribute("a", "�")] || parsed.diagnostics != [wanted] { return false }
+  if parsed.nodes[5].attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "é", "😀"), html.Attribute(html.Namespace.NoNamespace(), "", "a", "�")] || parsed.diagnostics != [wanted] { return false }
   Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: 0 }) {
     return problem.kind == html.Problem.Syntax(wanted)
   }
@@ -160,7 +160,7 @@ pure text_end_attributes(): Bool {
 pure tag_name_null(): Bool {
   source = "<!doctype html><p" + bytes().push(0).decode_utf8() + ">"
   parsed <- html.parse(source, structure.options()) or problem { return false }
-  if parsed.nodes.len() != 6 || parsed.nodes[5] != html.Node(html.Kind.Element(), "p�", "", [], Some(4), 3, 15, false) ||
+  if parsed.nodes.len() != 6 || parsed.nodes[5] != html.Node(html.Namespace.Html(), html.Kind.Element(), "p�", "", [], Some(4), 3, 15, false) ||
     parsed.diagnostic_count != 2 || parsed.diagnostics.len() != 2 || parsed.diagnostics[0].code != html.comments.Code.UnexpectedNullCharacter() ||
     parsed.diagnostics[0].span.start.offset != 17 || parsed.diagnostics[1].code != html.comments.Code.EofWithOpenElements() ||
     parsed.diagnostics[1].span.start.offset != source.encode_utf8().length() { return false }
@@ -216,5 +216,5 @@ pure indexed_unicode_boundary(): Bool {
     } or { return false }
   } or { return false }
   parsed <- html.parse(source, { ..structure.options(), diagnostics: 0 }) or problem { return false }
-  parsed.nodes[5].attributes == [html.Attribute("a", "x"), html.Attribute("éé", "y"), html.Attribute("long", "z")] && parsed.diagnostic_count == 1
+  parsed.nodes[5].attributes == [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "éé", "y"), html.Attribute(html.Namespace.NoNamespace(), "", "long", "z")] && parsed.diagnostic_count == 1
 }

@@ -4288,3 +4288,15 @@ document/table placement, raw text, extraction, strict/capped diagnostics,
 positions, character boundaries and combined transient/retained output limits.
 The complete example adds instruction-containing saved-page extraction. See the
 [delivery record](../docs/roadmap/records/html-processing-instructions.md).
+
+## Embedded SVG and MathML
+
+Foreign content adds 15 focused groups, bringing the native HTML collection to
+452 assertions. Namespace metadata, adjusted names/attributes, HTML integration,
+CDATA, start/end recovery, NUL handling, inert content, extraction and exact
+resource limits are covered. Invalid namespace declarations are checked in strict
+and permissive modes, with diagnostic caps, tokenizer ordering and exact/work-minus-one
+budgets. Three pinned upstream files add 66 complete trees and two checked frameset
+exclusions. The saved-page mixed-namespace fixture checks complete extraction output.
+See the [delivery record](../docs/roadmap/records/html-foreign-content.md) for final
+validation and remaining scope; these checks do not establish general conformance.

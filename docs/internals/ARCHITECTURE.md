@@ -3025,3 +3025,12 @@ head-noscript insertion phase and normal body markup; enabled parsing reuses
 RAWTEXT. Both preserve scope/adoption classification and table routing. Existing
 callers explicitly select disabled parsing. This is a tree-construction policy,
 not script execution. See the [noscript record](../roadmap/records/html-noscript-recovery.md).
+
+Embedded SVG/MathML parsing keeps namespace metadata on internal elements and
+attributes. Foreign dispatch precedes HTML insertion-mode routing; integration
+points re-enter HTML rules, and scope/adoption/table predicates distinguish
+namespace from local spelling. CDATA is available only with a foreign current
+node. Literal NUL follows the selected character rules. Foreign name/attribute
+adjustment and namespace-declaration diagnostics precede allocation. All content
+remains inert, and extraction recognises HTML titles/anchors rather than foreign
+namesakes. See the [foreign-content record](../roadmap/records/html-foreign-content.md).

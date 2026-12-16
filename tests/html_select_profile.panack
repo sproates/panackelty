@@ -15,12 +15,12 @@ run(wrong: Bool): Result[Unit, Str] {
       parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
       end <- time.now() or problem { return Error("Clock unavailable") }
       if parsed.nodes.len() != 6 + count * 2 || parsed.diagnostic_count != 0 { return Error("Select size mismatch") }
-      if parsed.nodes[5] != html.Node(html.Kind.Element(), "select", "", [], Some(4), 3, 21, false) { return Error("Select tree oracle mismatch") }
+      if parsed.nodes[5] != html.Node(html.Namespace.Html(), html.Kind.Element(), "select", "", [], Some(4), 3, 21, false) { return Error("Select tree oracle mismatch") }
       for choice in 0..count {
         at = 6 + choice * 2
         offset = prefix.len() + choice * 9
-        if parsed.nodes[at] != html.Node(html.Kind.Element(), "option", "", [], Some(5), 4, offset, false) ||
-          parsed.nodes[at + 1] != html.Node(html.Kind.Text(), "", if wrong { "bad" } else { "x" }, [], Some(at), 5, offset + 8, false) {
+        if parsed.nodes[at] != html.Node(html.Namespace.Html(), html.Kind.Element(), "option", "", [], Some(5), 4, offset, false) ||
+          parsed.nodes[at + 1] != html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", if wrong { "bad" } else { "x" }, [], Some(at), 5, offset + 8, false) {
           return Error("Select tree oracle mismatch")
         }
       }

@@ -4264,3 +4264,11 @@ across 128 attributes; node and retained-output boundaries are asserted directly
 Pinned trees select 90/112 cases. The attribute matrix accepts 270 cases, with
 20 explicit unsupported and 1,316 exclusions; complete extraction adds
 `wrapper-recovery.html`. See the [delivery record](../docs/roadmap/records/html-wrapper-attribute-recovery.md).
+
+HTML doctype recovery adds nine focused groups and a separate adapter for 824
+pinned doctype inputs: 772 supported and 52 explicit input-character exclusions.
+The focused registration becomes 415 assertions. Tests cover literal optional
+identifiers, recovery/EOF states, current document-mode boundaries, strict/capped
+diagnostics, table placement, provenance and independent resource boundaries.
+Source/saved execution, an extraction fixture and a one-case wrong oracle are
+registered through `tests/html_document.sh`. See the [doctype record](../docs/roadmap/records/html-doctype-recovery.md).

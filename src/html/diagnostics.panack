@@ -14,6 +14,13 @@ pub enum Code {
   MissingWhitespaceBetweenAttributes, UnexpectedSolidusInTag,
   EndTagWithAttributes, EndTagWithTrailingSolidus, UnexpectedEndTag, EofWithOpenElements,
   UnexpectedStartTag, UnexpectedContentAfterBody, UnexpectedTableContent,
-  NonVoidHtmlElementStartTagWithTrailingSolidus
+  NonVoidHtmlElementStartTagWithTrailingSolidus, InvalidDoctype,
+  EofInDoctype, MissingWhitespaceBeforeDoctypeName, MissingDoctypeName,
+  InvalidCharacterSequenceAfterDoctypeName, MissingWhitespaceAfterDoctypePublicKeyword,
+  MissingDoctypePublicIdentifier, MissingQuoteBeforeDoctypePublicIdentifier,
+  AbruptDoctypePublicIdentifier, MissingWhitespaceBetweenDoctypePublicAndSystemIdentifiers,
+  MissingWhitespaceAfterDoctypeSystemKeyword, MissingDoctypeSystemIdentifier,
+  MissingQuoteBeforeDoctypeSystemIdentifier, AbruptDoctypeSystemIdentifier,
+  UnexpectedCharacterAfterDoctypeSystemIdentifier
 }
 pub record Diagnostic { code: Code, span: Span }

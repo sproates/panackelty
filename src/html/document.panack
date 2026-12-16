@@ -36,7 +36,9 @@ pub record Node {
   implied: Bool
 }
 
-pub enum DocumentMode { NoQuirks, Quirks }
+pub enum DocumentMode { NoQuirks, LimitedQuirks, Quirks }
+
+pub record Declaration { name: Str, public_id: Option[Str], system_id: Option[Str], force_quirks: Bool }
 
 pub record Document {
   nodes: [Node],
@@ -44,7 +46,8 @@ pub record Document {
   diagnostic_count: Nat,
   diagnostics_truncated: Bool,
   work: Nat,
-  mode: DocumentMode
+  mode: DocumentMode,
+  doctype: Option[Declaration]
 }
 
 pub record Link { href: Str, text: Str }
@@ -794,7 +797,181 @@ enum DocumentPhase { BeforeDoctype, BeforeHtml, BeforeHead, InHead, AfterHead, I
 
 record Token {
   kind: Kind, name: Str, text: Str, attributes: [Attribute],
-  closing: Bool, slash: Bool, eof: Bool, end: Nat, work: Nat, notes: Notes
+  closing: Bool, slash: Bool, eof: Bool, end: Nat, work: Nat, notes: Notes,
+  declaration: Option[Declaration]
+}
+
+// Tokenizer states retain missing versus explicitly empty identifiers. Quoted
+// identifiers are literal: references are not decoded and only ASCII names fold.
+enum DoctypeState { Start, BeforeName, Name, AfterName, AfterPublicKeyword,
+  BeforePublic, Public, AfterPublic, Between, AfterSystemKeyword, BeforeSystem,
+  System, AfterSystem, Bogus }
+
+pure read_doctype(data: Bytes, start: Nat, used: Nat, options: Options): Result[Token, ParseError] {
+  mut state: DoctypeState = DoctypeState.Start()
+  mut index = start + 9
+  mut work = used
+  mut notes = Notes([], 0)
+  mut value = Declaration("", None(), None(), false)
+  mut builder = Builder([], 0, used)
+  mut active: Nat = 0
+  mut retained: Nat = 0
+  mut quote: Nat = 0
+  while true {
+    charged <- charge(work, 12, options, index)
+    work = charged
+    byte = at(data, index)
+    if unsupported_input(data, index) { return Error(fail(Unsupported(), index, "input character needs recovery")) }
+    width = if byte == 256 { 0 } else if byte < 128 { 1 } else if byte < 224 { 2 } else if byte < 240 { 3 } else { 4 }
+    mut end = index + width
+    if byte == 13 && at(data, end) == 10 { end += 1 }
+    mut advance = true
+    mut done = false
+    mut append = false
+    mut code: Option[comments.Code] = None()
+    // Finish a field before its delimiter. Missing and empty remain distinct.
+    if active != 0 && (byte == 256 || byte == 62 ||
+      (state == DoctypeState.Name() && space(byte)) ||
+      ((state == DoctypeState.Public() || state == DoctypeState.System()) && byte == quote)) {
+      finished <- finish_text({ ..builder, work }, options, index)
+      work = finished.work
+      retained += builder.size
+      if active == 1 { value = { ..value, name: finished.text } }
+      else if active == 2 { value = { ..value, public_id: Some(finished.text) } }
+      else { value = { ..value, system_id: Some(finished.text) } }
+      builder = Builder([], 0, work)
+      active = 0
+    }
+    if byte == 256 {
+      if state != DoctypeState.Bogus() { code = Some(comments.Code.EofInDoctype()); value = { ..value, force_quirks: true } }
+      done = true
+    } else if state == DoctypeState.Start() {
+      state = DoctypeState.BeforeName()
+      if !space(byte) {
+        advance = false
+        if byte != 62 { code = Some(comments.Code.MissingWhitespaceBeforeDoctypeName()) }
+      }
+    } else if state == DoctypeState.BeforeName() {
+      if byte == 62 { code = Some(comments.Code.MissingDoctypeName()); value = { ..value, force_quirks: true }; done = true }
+      else if !space(byte) { state = DoctypeState.Name(); active = 1; advance = false }
+    } else if state == DoctypeState.Name() {
+      if byte == 62 { done = true }
+      else if space(byte) { state = DoctypeState.AfterName() }
+      else { append = true }
+    } else if state == DoctypeState.AfterName() {
+      if byte == 62 { done = true }
+      else if !space(byte) {
+        if starts(data, index, "public") { state = DoctypeState.AfterPublicKeyword(); end = index + 6 }
+        else if starts(data, index, "system") { state = DoctypeState.AfterSystemKeyword(); end = index + 6 }
+        else { code = Some(comments.Code.InvalidCharacterSequenceAfterDoctypeName()); value = { ..value, force_quirks: true }; state = DoctypeState.Bogus(); advance = false }
+      }
+    } else if state == DoctypeState.AfterPublicKeyword() || state == DoctypeState.BeforePublic() ||
+      state == DoctypeState.AfterSystemKeyword() || state == DoctypeState.BeforeSystem() {
+      public_field = state == DoctypeState.AfterPublicKeyword() || state == DoctypeState.BeforePublic()
+      after_keyword = state == DoctypeState.AfterPublicKeyword() || state == DoctypeState.AfterSystemKeyword()
+      if space(byte) { state = if public_field { DoctypeState.BeforePublic() } else { DoctypeState.BeforeSystem() } }
+      else if byte == 34 || byte == 39 {
+        if after_keyword { code = Some(if public_field { comments.Code.MissingWhitespaceAfterDoctypePublicKeyword() } else { comments.Code.MissingWhitespaceAfterDoctypeSystemKeyword() }) }
+        quote = byte
+        active = if public_field { 2 } else { 3 }
+        if public_field { value = { ..value, public_id: Some("") }; state = DoctypeState.Public() }
+        else { value = { ..value, system_id: Some("") }; state = DoctypeState.System() }
+      } else {
+        value = { ..value, force_quirks: true }
+        if byte == 62 { code = Some(if public_field { comments.Code.MissingDoctypePublicIdentifier() } else { comments.Code.MissingDoctypeSystemIdentifier() }); done = true }
+        else { code = Some(if public_field { comments.Code.MissingQuoteBeforeDoctypePublicIdentifier() } else { comments.Code.MissingQuoteBeforeDoctypeSystemIdentifier() }); state = DoctypeState.Bogus(); advance = false }
+      }
+    } else if state == DoctypeState.Public() || state == DoctypeState.System() {
+      public_field = state == DoctypeState.Public()
+      if byte == quote { state = if public_field { DoctypeState.AfterPublic() } else { DoctypeState.AfterSystem() } }
+      else if byte == 62 { code = Some(if public_field { comments.Code.AbruptDoctypePublicIdentifier() } else { comments.Code.AbruptDoctypeSystemIdentifier() }); value = { ..value, force_quirks: true }; done = true }
+      else { append = true }
+    } else if state == DoctypeState.AfterPublic() || state == DoctypeState.Between() {
+      if byte == 62 { done = true }
+      else if space(byte) { state = DoctypeState.Between() }
+      else if byte == 34 || byte == 39 {
+        if state == DoctypeState.AfterPublic() { code = Some(comments.Code.MissingWhitespaceBetweenDoctypePublicAndSystemIdentifiers()) }
+        quote = byte; active = 3; value = { ..value, system_id: Some("") }; state = DoctypeState.System()
+      } else { code = Some(comments.Code.MissingQuoteBeforeDoctypeSystemIdentifier()); value = { ..value, force_quirks: true }; state = DoctypeState.Bogus(); advance = false }
+    } else if state == DoctypeState.AfterSystem() {
+      if byte == 62 { done = true }
+      else if !space(byte) { code = Some(comments.Code.UnexpectedCharacterAfterDoctypeSystemIdentifier()); state = DoctypeState.Bogus(); advance = false }
+    } else {
+      if byte == 62 { done = true }
+      else if byte == 0 { code = Some(comments.Code.UnexpectedNullCharacter()) }
+    }
+    if append && byte == 0 { code = Some(comments.Code.UnexpectedNullCharacter()) }
+    Some(problem) <- code {
+      noted <- notice(data, problem, index, work, notes, options)
+      work = noted.work; notes = noted.notes
+    }
+    if append {
+      piece = if byte == 0 { "�" } else if byte == 13 { "\n" } else if state == DoctypeState.Name() && byte >= 65 && byte <= 90 { ascii(lower(byte)) } else { data.slice(index, end).decode_utf8() }
+      if retained + builder.size + piece.encode_utf8().length() > options.output_bytes { return Error(fail(OutputLimit(), index, "doctype output limit")) }
+      updated <- append_text({ ..builder, work }, piece, options, index)
+      builder = updated; work = updated.work
+    }
+    if advance { index = end }
+    if done { break }
+  }
+  Ok(Token(Doctype(), value.name, "", [], false, false, false, index, work, notes, Some(value)))
+}
+
+record ClassifiedDoctype { mode: DocumentMode, work: Nat }
+
+pure doctype_mode(value: Declaration, used: Nat, options: Options, offset: Nat): Result[ClassifiedDoctype, ParseError] {
+  if value.force_quirks || value.name != "html" { return Ok(ClassifiedDoctype(Quirks(), used)) }
+  if value.public_id == None() && value.system_id == None() { return Ok(ClassifiedDoctype(NoQuirks(), used)) }
+  mut public_id = ""
+  mut system_id = ""
+  Some(text) <- value.public_id { public_id = text }
+  Some(text) <- value.system_id { system_id = text }
+  // Bound all case folding/copying and comparisons before doing them. The
+  // fixed compatibility table is independent of document input length.
+  charged <- charge(used, 4 * (public_id.encode_utf8().length() + system_id.encode_utf8().length()) + 8192, options, offset)
+  public_bytes = public_id.encode_utf8()
+  system_bytes = system_id.encode_utf8()
+  for exact in ["-//w3o//dtd w3 html strict 3.0//en//", "-/w3c/dtd html 4.0 transitional/en", "html"] {
+    if public_bytes.length() == exact.len() && starts(public_bytes, 0, exact) { return Ok(ClassifiedDoctype(Quirks(), charged)) }
+  }
+  ibm = "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd"
+  if system_bytes.length() == ibm.len() && starts(system_bytes, 0, ibm) { return Ok(ClassifiedDoctype(Quirks(), charged)) }
+  for prefix in quirks_prefixes() {
+    if starts(public_bytes, 0, prefix) { return Ok(ClassifiedDoctype(Quirks(), charged)) }
+  }
+  html4 = starts(public_bytes, 0, "-//w3c//dtd html 4.01 frameset//") || starts(public_bytes, 0, "-//w3c//dtd html 4.01 transitional//")
+  if html4 && system_id == "" { return Ok(ClassifiedDoctype(Quirks(), charged)) }
+  if html4 || starts(public_bytes, 0, "-//w3c//dtd xhtml 1.0 frameset//") || starts(public_bytes, 0, "-//w3c//dtd xhtml 1.0 transitional//") {
+    return Ok(ClassifiedDoctype(LimitedQuirks(), charged))
+  }
+  Ok(ClassifiedDoctype(NoQuirks(), charged))
+}
+
+pure quirks_prefixes(): [Str] {
+  ["+//silmaril//dtd html pro v0r11 19970101//", "-//as//dtd html 3.0 aswedit + extensions//",
+   "-//advasoft ltd//dtd html 3.0 aswedit + extensions//", "-//ietf//dtd html 2.0 level 1//",
+   "-//ietf//dtd html 2.0 level 2//", "-//ietf//dtd html 2.0 strict level 1//",
+   "-//ietf//dtd html 2.0 strict level 2//", "-//ietf//dtd html 2.0 strict//", "-//ietf//dtd html 2.0//",
+   "-//ietf//dtd html 2.1e//", "-//ietf//dtd html 3.0//", "-//ietf//dtd html 3.2 final//",
+   "-//ietf//dtd html 3.2//", "-//ietf//dtd html 3//", "-//ietf//dtd html level 0//",
+   "-//ietf//dtd html level 1//", "-//ietf//dtd html level 2//", "-//ietf//dtd html level 3//",
+   "-//ietf//dtd html strict level 0//", "-//ietf//dtd html strict level 1//",
+   "-//ietf//dtd html strict level 2//", "-//ietf//dtd html strict level 3//",
+   "-//ietf//dtd html strict//", "-//ietf//dtd html//", "-//metrius//dtd metrius presentational//",
+   "-//microsoft//dtd internet explorer 2.0 html strict//", "-//microsoft//dtd internet explorer 2.0 html//",
+   "-//microsoft//dtd internet explorer 2.0 tables//", "-//microsoft//dtd internet explorer 3.0 html strict//",
+   "-//microsoft//dtd internet explorer 3.0 html//", "-//microsoft//dtd internet explorer 3.0 tables//",
+   "-//netscape comm. corp.//dtd html//", "-//netscape comm. corp.//dtd strict html//",
+   "-//o'reilly and associates//dtd html 2.0//", "-//o'reilly and associates//dtd html extended 1.0//",
+   "-//o'reilly and associates//dtd html extended relaxed 1.0//", "-//sq//dtd html 2.0 hotmetal + extensions//",
+   "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+   "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//", "-//spyglass//dtd html 2.0 extended//",
+   "-//sun microsystems corp.//dtd hotjava html//", "-//sun microsystems corp.//dtd hotjava strict html//",
+   "-//w3c//dtd html 3 1995-03-24//", "-//w3c//dtd html 3.2 draft//", "-//w3c//dtd html 3.2 final//",
+   "-//w3c//dtd html 3.2//", "-//w3c//dtd html 3.2s draft//", "-//w3c//dtd html 4.0 frameset//",
+   "-//w3c//dtd html 4.0 transitional//", "-//w3c//dtd html experimental 19960712//",
+   "-//w3c//dtd html experimental 970421//", "-//w3c//dtd w3 html//", "-//w3o//dtd w3 html 3.0//",
+   "-//webtechs//dtd mozilla html 2.0//", "-//webtechs//dtd mozilla html//"]
 }
 
 pure text_element(name: Str): Bool { name == "title" || name == "textarea" || name == "style" || name == "xmp" || name == "script" || name == "iframe" || name == "noembed" || name == "noframes" }
@@ -849,13 +1026,13 @@ pure malformed_open(data: Bytes, start: Nat, table: [references.entities.Entry],
     return Error(syntax(data, issue))
   }
   notes = combine(Notes([], 0), Notes([issue], 1), options.diagnostics)
-  if !bogus { return Ok(Token(Text(), "", text, [], false, false, false, end, initial, notes)) }
+  if !bogus { return Ok(Token(Text(), "", text, [], false, false, false, end, initial, notes, None())) }
   decoded <- text_part(data, content, 62, data.length(), table, initial, options,
     decode_references: false, recover_null: true)
   end = decoded.end + if decoded.end < data.length() { 1 } else { 0 }
   work <- charge(decoded.work, 1, options, decoded.end)
   Ok(Token(CommentNode(), "", decoded.text, [], false, false, false, end, work,
-    combine(notes, decoded.notes, options.diagnostics)))
+    combine(notes, decoded.notes, options.diagnostics), None()))
 }
 
 // Locate the text boundary without interpreting JavaScript. Fixed-size lookahead
@@ -898,17 +1075,17 @@ pure script_range(data: Bytes, start: Nat, used: Nat, options: Options): Result[
 
 pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,
   table: [references.entities.Entry], used: Nat, options: Options): Result[Token, ParseError] {
-  if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0))) }
+  if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0), None())) }
   if text_name == "plaintext" {
     scanned <- charge(used, distance(data.length(), start), options, start)
     value <- text_part(data, start, 257, data.length(), table, scanned, options,
       decode_references: false, recover_null: true)
-    return Ok(Token(Text(), "", value.text, [], false, false, false, value.end, value.work, value.notes))
+    return Ok(Token(Text(), "", value.text, [], false, false, false, value.end, value.work, value.notes, None()))
   }
   if leading_lf && (at(data, start) == 10 || at(data, start) == 13) {
     end = start + if at(data, start) == 13 && at(data, start + 1) == 10 { 2 } else { 1 }
     work <- charge(used, distance(end, start) + 1, options, start)
-    return Ok(Token(Text(), "", "\n", [], false, false, false, end, work, Notes([], 0)))
+    return Ok(Token(Text(), "", "\n", [], false, false, false, end, work, Notes([], 0), None()))
   }
   if text_name == "" && starts(data, start, "<!--") {
     copy_work <- charge(used, data.length() + start, options, start)
@@ -923,18 +1100,17 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
       issues = issues.append(references.Issue(diagnostic.code, start + diagnostic.span.start.offset))
     }
     return Ok(Token(CommentNode(), "", comment.text, [], false, false, false,
-      start + comment.span.end.offset, copy_work + comment.work, Notes(issues, comment.diagnostic_count)))
+      start + comment.span.end.offset, copy_work + comment.work, Notes(issues, comment.diagnostic_count), None()))
   }
   if text_name == "" && starts(data, start, "<!doctype html>") {
-    return Ok(Token(Doctype(), "html", "", [], false, false, false, start + 15, used, Notes([], 0)))
+    return Ok(Token(Doctype(), "html", "", [], false, false, false, start + 15, used, Notes([], 0), Some(Declaration("html", None(), None(), false))))
   }
   if text_name == "" && at(data, start) == 60 {
     // The pinned specification has processing-instruction states for <?.
     if at(data, start + 1) == 63 { return Error(fail(Unsupported(), start, "processing instructions not implemented")) }
     first = at(data, start + if at(data, start + 1) == 47 { 2 } else { 1 })
     if !letter(first) {
-      // Other doctype forms still need their own tokenizer and quirks rules.
-      if starts(data, start, "<!doctype") { return Error(fail(Unsupported(), start, "doctype form not implemented")) }
+      if starts(data, start, "<!doctype") { return read_doctype(data, start, used, options) }
       return malformed_open(data, start, table, used, options)
     }
   }
@@ -943,10 +1119,10 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   if (text_name == "" && at(data, start) == 60) || appropriate_end {
     value <- tag(data, start, table, used, options)
     if value.incomplete {
-      return Ok(Token(Text(), "", "", [], false, false, true, value.end, value.work, value.notes))
+      return Ok(Token(Text(), "", "", [], false, false, true, value.end, value.work, value.notes, None()))
     }
     return Ok(Token(Element(), value.name, "", value.attributes, value.closing, value.slash,
-      false, value.end, value.work, value.notes))
+      false, value.end, value.work, value.notes, None()))
   }
   if text_name == "script" {
     range <- script_range(data, start, used, options)
@@ -961,13 +1137,13 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
       }
       notes = combine(notes, Notes([issue], 1), options.diagnostics)
     }
-    return Ok(Token(Text(), "", value.text, [], false, false, false, range.end, value.work, notes))
+    return Ok(Token(Text(), "", value.text, [], false, false, false, range.end, value.work, notes, None()))
   }
   if (!group_text || leading_lf) && at(data, start) == 38 {
     value <- references.scan(data, start, false, table, used, options.work)
       or problem { return Error(fail(WorkLimit(), problem.offset, "reference work limit")) }
     return Ok(Token(Text(), "", value.text, [], false, false, false, value.end,
-      value.work, Notes(value.issues, value.issues.len())))
+      value.work, Notes(value.issues, value.issues.len()), None()))
   }
   mut end = start
   white = space(at(data, start))
@@ -982,7 +1158,7 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   scanned_work <- charge(used, distance(end, start), options, start)
   value <- text_part(data, start, 257, end, table, scanned_work, options,
     decode_references: text_name == "" || text_name == "title" || text_name == "textarea", recover_null: text_name != "")
-  Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes))
+  Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes, None()))
 }
 
 pure tree_error(problem: topology.slots.Problem, offset: Nat): ParseError {
@@ -1682,6 +1858,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut index: Nat = 0
   mut phase: DocumentPhase = BeforeDoctype()
   mut mode: DocumentMode = NoQuirks()
+  mut declaration: Option[Declaration] = None()
   mut output_bytes: Nat = 0
   mut attribute_count: Nat = 0
   mut html_index: Nat = 0
@@ -1874,6 +2051,25 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         } else if comment {
           ready = true
         } else if token.kind == Doctype() && !token.eof {
+          Some(value) <- token.declaration {
+            if value.name != "html" || value.public_id != None() ||
+              (value.system_id != None() && value.system_id != Some("about:legacy-compat")) {
+              tree_issue = Some(comments.Code.InvalidDoctype())
+            }
+            // Strict initial-mode diagnosis precedes retained allocation/classification.
+            if options.strict && tree_issue != None() {
+              charge(work, start + 1, options, start) or problem { return Error(problem) }
+              return Error(syntax(data, references.Issue(comments.Code.InvalidDoctype(), start)))
+            }
+            classified <- doctype_mode(value, work, options, start)
+            mode = classified.mode; work = classified.work
+            mut bytes: Nat = 0
+            Some(public_id) <- value.public_id { bytes += public_id.encode_utf8().length() }
+            Some(system_id) <- value.system_id { bytes += system_id.encode_utf8().length() }
+            if output_bytes + bytes > options.output_bytes { return Error(fail(OutputLimit(), start, "doctype output limit")) }
+            output_bytes += bytes
+            declaration = Some(value)
+          }
           phase = BeforeHtml()
           ready = true
         } else {
@@ -2234,8 +2430,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       formats = formats.append(marker); work = copied
     }
     if token.kind == Element() && token.name == "html" { html_index = created.index }
-    if token.name == "head" { head_index = created.index }
-    if token.name == "body" { body_index = created.index }
+    if token.kind == Element() && token.name == "head" { head_index = created.index }
+    if token.kind == Element() && token.name == "body" { body_index = created.index }
     if token.slash && token.kind == Element() && is_void(token.name) { solidus = None() }
     if token.kind == Element() && token.name == "form" { form = Some(created.index) }
     if token.kind == Element() && !is_void(token.name) && !(token.name == "form" && table_insertion) {
@@ -2275,7 +2471,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     nodes = projected; work = charged
   }
-  Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work, mode))
+  Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work, mode, declaration))
 }
 
 

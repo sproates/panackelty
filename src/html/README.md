@@ -247,7 +247,35 @@ part of current parsing or extraction. It assigns dense stable IDs, retains old
 snapshots and copies bounded 32-entry pages/branches on updates. Its node limit
 counts logical slots; its work limit charges traversal and structural copies.
 Tables must originate from its constructors and successful operations. It does
-not validate the Links payload as a tree. Activation, transactional moves,
-cycle/depth checks and canonical output remain separate gates. The
+not validate the Links payload as a tree. The
 [backend record](../../docs/roadmap/records/html-topology-backend.md) retains the
 large-update advantage, slower reads and small-workload regressions.
+
+`topology.panack` builds an ordered forest on that store. `activate` accepts a
+nonempty creation-order parent array with root zero; parent subtrees need not be
+contiguous. `allocate` retains detached slots, `insert` attaches or moves a
+subtree before a child (or appends with None), `detach` removes its external edge,
+and `move_children` appends all children in order. Root zero cannot be moved.
+Inserting immediately before itself is a validated no-op; moving a node into
+itself or a descendant fails. Moving children to their own parent is rejected.
+Depth is checked across the entire moved subtree. Detached roots have depth zero
+and still consume allocation capacity. Failed compound operations return no
+partially changed table; earlier persistent snapshots remain usable.
+
+Mutation inputs must originate from these constructors and successful tree
+operations. Raw slot writes are not a graph-editing interface. `check_forest`
+checks all allocated components, reciprocal edges and reachability, including
+detached components. `materialise` checks the forest and returns root-reachable
+IDs in canonical preorder with parents remapped to output positions and depths
+recomputed. IDs select the unchanged payloads, including source positions and
+implied flags; detached payloads are omitted. `walk` instead retains stable parent
+IDs within a selected subtree. Neither API merges adjacent text nodes.
+
+Work charges precede traversal, record-array copies and map updates. Empty
+activation is invalid; an exhausted incoming work budget takes precedence there.
+Other invalid-input checks can precede resource checks, as the tests specify.
+Traversal arrays and the final position map retain potentially quadratic work.
+These operations are tested with real parser payloads and extraction, but the
+parser does not yet call them. Formatting recovery will activate them on demand;
+the ordinary append-only parser remains unchanged. See the
+[ordered repair record](../../docs/roadmap/records/html-tree-repair.md).

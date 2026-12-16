@@ -1,5 +1,15 @@
 # Specification coverage
 
+Ordered tree repair adds ten source/saved groups and complete-output profile
+controls at 32/128/512 nodes. These cover activation of noncontiguous parents,
+subtree and child moves, sibling order, detached allocation, reciprocal forest
+checks, remapped parent/depth output, source provenance and extraction. Exhaustive
+insufficient insert budgets and late compound failure check atomic results.
+The focused native runner now has 317 assertions. The unchanged ten HTML parser
+suites reuse the `2d5fe0b3` evidence retained in the prior topology delivery;
+parser production code has not changed. See the
+[repair record](../docs/roadmap/records/html-tree-repair.md) for current validation.
+
 Ordered-text tests cover arbitrary update order against an independent map oracle,
 explicit UTF-8 work charges and linear 8/16/32-document work growth. The old parser
 fails exactly the new scaling assertion. The structural suite now has 22 groups;

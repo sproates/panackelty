@@ -284,6 +284,10 @@
       "reason": "Internal ordered text-edit support has direct source/saved-bytecode tests and a focused native session outside the published measured corpus."
     },
     {
+      "path": "src/html/topology.panack",
+      "reason": "Internal ordered HTML tree repair; exercised by focused native assertions outside the published baseline corpus."
+    },
+    {
       "path": "src/html/topology_slots.panack",
       "reason": "Internal paged topology storage candidate has direct source/saved-bytecode tests and a focused native session outside the published measured corpus; parser integration remains gated."
     },

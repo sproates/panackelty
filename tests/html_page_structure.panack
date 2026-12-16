@@ -91,7 +91,7 @@ pure limits(): Bool {
 
 pure boundaries(): Bool {
   for source in ["<article><table><select>",
-    "<section><table><form></table></section>", "<main/>", "<pre><div>x</div></pre>", "<input></input>"] {
+    "<section><table><template></table></section>", "<main/>", "<pre><div>x</div></pre>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }

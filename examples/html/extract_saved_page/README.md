@@ -93,3 +93,8 @@ a table; recovery moves it before the table and reconstructs it around later
 text. Its four links appear in document order (`A`, `C`, `B`, `D`), with three
 grouped table-content diagnostics. This is the order of the recovered tree,
 which can differ from the source order.
+
+`forms.html` retains links before and after a misnested form end, then a link
+inside a table cell. It also includes a table form, a hidden input and an
+ordinary input. The three links retain document order, with four diagnostics.
+This demonstrates tree recovery; the example does not submit forms.

@@ -5,11 +5,14 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [foster recovery](html-foster-recovery.md) adds
+Current delivery checkpoint: [form/input recovery](html-form-input-recovery.md)
+adds form pointers, retained open descendants and special table insertion.
+Depth is a positive stack-position hint only, including before topology activation.
+[Foster recovery](html-foster-recovery.md) adds
 live insertion before tables, preceding-text coalescing, buffered characters and
 formatting/adoption placement. [Structured tables](html-table-structure.md) adds
 cell/caption markers, table scope, omitted wrappers and nested table contexts.
-Special table fallback, templates and foreign content retain
+Special table select handling, templates and foreign content retain
 their gates. [Marker/button recovery](html-formatting-markers.md) adds
 applet/marquee/object boundaries and button scope behaviour. [F2 adoption](html-adoption-recovery.md) adds
 ordered subtree moves, production activation/payload projection, all fourteen

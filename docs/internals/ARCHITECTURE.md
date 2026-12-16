@@ -212,7 +212,9 @@ entries and their attributes with new implied-node provenance. Formatting ends
 handle absent, no-longer-open and no-furthest-block cases, then activate ordered
 topology when adoption needs subtree moves. Stable IDs survive stack/list changes
 and pending text edits; final output remaps parents and depths in canonical
-preorder. Stored depth is only a positive stack-position hint after activation.
+preorder. Stored depth is only a positive stack-position hint: form removal can
+shift open descendants even without topology activation. A miss uses a charged
+stack search.
 Nested anchors and nobr use their distinct start rules. Applet/marquee/object
 push formatting markers and bound scope; matching ends clear the current marker
 suffix. Buttons recover through scope and reconstruction without creating markers.
@@ -225,8 +227,14 @@ head-like script/style insertion bypass body formatting reconstruction. Foster
 insertion activates ordered topology and selects the live parent/reference
 sibling; text coalesces with the preceding text at that location. Reconstruction
 and adoption share that insertion rule. Buffered table characters retain lexical
-diagnostic order and emitted-token boundaries. Special table form/input/template/select handling remains gated;
+diagnostic order and emitted-token boundaries. Special table template/select handling remains gated;
 see the [foster-recovery record](../roadmap/records/html-foster-recovery.md).
+Form pointers track stable arena identities independently of stack membership.
+An in-body form end clears the pointer and removes only that in-scope form;
+remaining descendants retain their parents. Table forms insert without staying
+open. Hidden inputs bypass reconstruction and foster insertion, while other
+inputs take the body fallback. Strict misnested endings diagnose before copying
+the retained stack. See the [form/input record](../roadmap/records/html-form-input-recovery.md).
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule

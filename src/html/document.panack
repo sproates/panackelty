@@ -562,7 +562,7 @@ pure formatting(name: Str): Bool {
 // Dialog has container start/end rules but is not in HTML's special category.
 pure special(name: Str): Bool {
   (container(name) && name != "dialog") || scope_boundary(name) || table_part(name) || name == "button" || name == "head" || name == "body" ||
-    name == "p" || name == "li" || name == "ul" || name == "ol" ||
+    name == "form" || name == "p" || name == "li" || name == "ul" || name == "ol" ||
     name == "pre" || name == "listing" || text_element(name) || heading(name) || definition(name)
 }
 
@@ -592,6 +592,42 @@ pure inline_element(name: Str): Bool {
 pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || text_element(name) || inline_element(name) }
 
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
+
+record FormClosed { stack: [Nat], open: Nat, work: Nat, diagnostic: Bool }
+
+// Unlike block closure, a form end removes only the pointed-to form. Its open
+// descendants retain their tree parents and remain available for later tokens.
+pure close_form(nodes: [Node], stack: [Nat], open: Nat, pointer: Option[Nat],
+  used: Nat, offset: Nat, options: Options): Result[FormClosed, ParseError] {
+  mut work = used
+  Some(id) <- pointer {
+    mut cursor = open
+    while cursor > 1 {
+      cursor -= 1
+      charged <- charge(work, 1, options, offset)
+      work = charged
+      if stack[cursor] == id {
+        mut remaining = open
+        while remaining > cursor + 1 {
+          name = nodes[stack[distance(remaining, 1)]].name
+          if name != "p" && name != "li" && !definition(name) { break }
+          implied <- charge(work, 1, options, offset)
+          work = implied
+          remaining = distance(remaining, 1)
+        }
+        unexpected = remaining != cursor + 1
+        // Let the shared diagnostic path reject strict syntax before copying.
+        if unexpected && options.strict { return Ok(FormClosed(stack, open, work, true)) }
+        copied <- charge(work, 2 * remaining, options, offset)
+        mut active: [Nat] = []
+        for slot in 0..remaining { if slot != cursor { active = active.append(stack[slot]) } }
+        return Ok(FormClosed(active, active.len(), copied, unexpected))
+      }
+      if scope_boundary(nodes[stack[cursor]].name) { break }
+    }
+  }
+  Ok(FormClosed(stack, open, work, true))
+}
 
 pure close_ordinary(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat,
   offset: Nat, options: Options): Result[Closed, ParseError] {
@@ -657,13 +693,15 @@ pure phrasing(name: Str): Bool {
 }
 
 pure block_start(name: Str): Bool {
-  container(name) || name == "table" || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
+  container(name) || name == "form" || name == "table" || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
     heading(name) || definition(name) || name == "xmp" || name == "li"
 }
 
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
+  if parent == "form" { return flow(name) }
+  if name == "form" && parent != "head" { return true }
   if name == "table" && parent != "head" { return true }
   if cell(parent) || parent == "caption" { return flow(name) }
   if formatting(parent) || parent == "span" || inline_element(parent) || marker_element(parent) || parent == "button" { return flow(name) }
@@ -946,8 +984,6 @@ record FormatList { entries: [Option[Format]], work: Nat }
 record Reconstructed { nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], tree: Option[topology.slots.Table], work: Nat, output: Nat, attributes: Nat }
 record FormatClosed { state: Reconstructed, diagnostics: Nat }
 
-// The original depth is a safe positive hint. Absence is conclusive only before
-// adoption; afterwards search the actual stack with an explicit work charge.
 record Position { index: Option[Nat], work: Nat }
 pure scope_position(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
   mut cursor = open
@@ -980,10 +1016,11 @@ pure clear_marker(entries: [Option[Format]], used: Nat, offset: Nat, options: Op
   }
   Ok(FormatList(retained, work))
 }
-pure format_position(nodes: [Node], stack: [Nat], open: Nat, id: Nat, tree: Option[topology.slots.Table], used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
+pure format_position(nodes: [Node], stack: [Nat], open: Nat, id: Nat, used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
   depth = nodes[id].depth
   if depth < open && stack[depth] == id { return Ok(Position(Some(depth), used)) }
-  if tree == None() { return Ok(Position(None(), used)) }
+  // Form removal can shift stack positions without changing the tree. Depth
+  // remains a positive hint, never proof that an element has left the stack.
   mut work = used
   for slot in 0..open {
     charged <- charge(work, 1, options, offset)
@@ -1055,7 +1092,7 @@ pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format
     charged <- charge(work, 1, options, offset)
     work = charged
     item = match entries[previous] { None() => { break }, Some(value) => value }
-    position <- format_position(nodes, stack, open, item.node, tree, work, offset, options)
+    position <- format_position(nodes, stack, open, item.node, work, offset, options)
     work = position.work
     if position.index != None() { break }
     first = previous
@@ -1125,7 +1162,7 @@ pure end_format_step(state: Reconstructed, name: Str, offset: Nat, data: Bytes, 
   Some(at) <- found {
     item = match entries[at] { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "formatting marker selected")) } }
     checked <- charge(work, 1, options, offset)
-    position <- format_position(nodes, stack, open, item.node, state.tree, checked, offset, options)
+    position <- format_position(nodes, stack, open, item.node, checked, offset, options)
     work = position.work
     live = position.index != None()
     diagnostic = !live || stack[distance(open, 1)] != item.node
@@ -1375,7 +1412,7 @@ pure table_position(nodes: [Node], stack: [Nat], open: Nat, name: Str,
   Ok(Position(None(), work))
 }
 
-pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
+pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Option[Nat],
   used: Nat, offset: Nat, options: Options): Result[TableStep, ParseError] {
   mut result = TableStep(open, used, false, false, false, "", false, false, None(), false)
   mut context = distance(open, 1)
@@ -1479,7 +1516,25 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
   if ending && (table_part(token.name) || token.name == "body" || token.name == "html") {
     return Ok({ ..result, discard: true, issue: Some(unexpected) })
   }
-  if token.name == "form" || token.name == "input" || token.name == "template" || token.name == "select" {
+  if opening && token.name == "form" {
+    return Ok({ ..result, ready: form == None(), discard: form != None(), issue: Some(unexpected) })
+  }
+  if opening && token.name == "input" {
+    for item in token.attributes {
+      charged <- charge(result.work, 1 + item.name.encode_utf8().length(), options, offset)
+      result = { ..result, work: charged }
+      if item.name == "type" {
+        value = item.value.encode_utf8()
+        compared <- charge(result.work, value.length(), options, offset)
+        result = { ..result, work: compared }
+        if value.length() == 6 && starts(value, 0, "hidden") {
+          return Ok({ ..result, ready: true, issue: Some(unexpected) })
+        }
+        break
+      }
+    }
+  }
+  if token.name == "template" || token.name == "select" {
     return Error(fail(Unsupported(), offset, "special table recovery not implemented"))
   }
   Ok({ ..result, body: true, foster: true, issue: Some(comments.Code.UnexpectedTableContent()) })
@@ -1501,6 +1556,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut stack: [Nat] = [0]
   mut open: Nat = 1
   mut tables: Nat = 0
+  // Stable arena identity survives removal from the open stack and tree moves.
+  // Templates and fragments remain outside this document parser's admitted set.
+  mut form: Option[Nat] = None()
   mut index: Nat = 0
   mut phase: DocumentPhase = BeforeDoctype()
   mut mode: DocumentMode = NoQuirks()
@@ -1614,7 +1672,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       mut tree_issue_count = 1
       mut table_handled = false
       if !body_reprocess && tables > 0 && phase == InBody() && text_name == "" {
-        routed <- table_step(nodes, stack, open, token, work, start, options)
+        routed <- table_step(nodes, stack, open, token, form, work, start, options)
         work = routed.work
         table_handled = !routed.body
         table_insertion = table_handled
@@ -1643,7 +1701,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
       } else if !body_reprocess { table_insertion = false; foster = false }
 
-      if phase != InBody() && token.closing && (scoped_end(token.name) || marker_element(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
+      if phase != InBody() && token.closing && (scoped_end(token.name) || marker_element(token.name) || token.name == "form" || token.name == "input" || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
       }
@@ -1765,6 +1823,19 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         starts_block = opening && block_start(token.name)
         if (opening && table_part(token.name)) || (token.closing && (table_part(token.name) || token.name == "table")) {
           tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
+          discard = true
+        } else if opening && token.name == "form" && form != None() {
+          tree_issue = Some(comments.Code.UnexpectedStartTag())
+          discard = true
+        } else if token.closing && token.name == "form" {
+          pointer = form
+          form = None()
+          closed <- close_form(nodes, stack, open, pointer, work, start, options)
+          stack = closed.stack; open = closed.open; work = closed.work
+          if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          discard = true
+        } else if token.closing && token.name == "input" {
+          tree_issue = Some(comments.Code.UnexpectedEndTag())
           discard = true
         } else if opening && token.name == "button" {
           scoped <- scope_position(nodes, stack, open, "button", work, start, options)
@@ -1970,7 +2041,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     if token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }
-    if token.kind == Element() && !is_void(token.name) {
+    if token.kind == Element() && token.name == "form" { form = Some(created.index) }
+    if token.kind == Element() && !is_void(token.name) && !(token.name == "form" && table_insertion) {
       if token.name == "table" { tables += 1 }
       ignore_leading_lf = token.name == "textarea" || token.name == "pre" || token.name == "listing"
       stack_work <- charge(work, open + 1, options, start)

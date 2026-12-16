@@ -188,7 +188,7 @@ pure limits(): Bool {
 }
 
 pure boundaries(): Bool {
-  for input in ["<b><table>", "<template>", "<svg>"] {
+  for input in ["<b><table>misplaced", "<template>", "<svg>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   for input in ["<!doctype html></b><style>x</style>", "<!doctype html><head></i>"] {

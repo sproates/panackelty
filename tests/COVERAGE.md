@@ -1,9 +1,16 @@
 # Specification coverage
 
-Formatting markers add seven groups for applet/marquee/object and buttons, with
+Structured tables add eight groups covering captions, columns, sections, rows,
+cells, omitted wrappers, nested contexts, formatting isolation and resource
+boundaries. Source/saved tests include five-link extraction and complete-node
+profiles with wrong-oracle controls. The focused native runner contains 348
+assertions; the pinned selection is 55/112 with 57 exclusions. See the
+[table delivery record](../docs/roadmap/records/html-table-structure.md).
+
+The preceding formatting-marker slice added seven groups for applet/marquee/object and buttons, with
 complete nested trees, scope barriers, adoption interactions, strict resource
-precedence and a mutation-sensitive failure offset. The native runner contains
-340 assertions and the pinned tree selection is 47/112 (65 exclusions). See the
+precedence and a mutation-sensitive failure offset. That checkpoint contained
+340 native assertions and selected 47/112 trees (65 exclusions). See the
 [marker delivery record](../docs/roadmap/records/html-formatting-markers.md).
 
 Adoption recovery adds six groups for complete subtree moves, fourteen formatting

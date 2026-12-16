@@ -31,6 +31,26 @@ grep -qx 'tests: 6, failures: 0' "$work/adoption-source.out"
 "$panack" run "$work/marker.bc" > "$work/marker-saved.out"
 cmp "$work/marker-source.out" "$work/marker-saved.out"
 grep -qx 'tests: 7, failures: 0' "$work/marker-source.out"
+"$panack" tests/html_tables.panack > "$work/table-source.out"
+"$panack" compile tests/html_tables.panack -o "$work/table.bc" > /dev/null
+"$vm" check "$work/table.bc" > /dev/null
+"$panack" run "$work/table.bc" > "$work/table-saved.out"
+cmp "$work/table-source.out" "$work/table-saved.out"
+grep -qx 'tests: 8, failures: 0' "$work/table-source.out"
+"$panack" compile tests/html_table_profile.panack -o "$work/table-profile.bc" > /dev/null
+"$vm" check "$work/table-profile.bc" > /dev/null
+"$panack" tests/html_table_profile.panack > "$work/table-profile-source.csv"
+"$panack" run "$work/table-profile.bc" > "$work/table-profile-saved.csv"
+cut -d, -f1-3,5-6 "$work/table-profile-source.csv" > "$work/table-source-shape.csv"
+cut -d, -f1-3,5-6 "$work/table-profile-saved.csv" > "$work/table-saved-shape.csv"
+cmp "$work/table-source-shape.csv" "$work/table-saved-shape.csv"
+for mode in source saved; do
+  if [ "$mode" = source ]; then set -- tests/html_table_profile.panack; else set -- run "$work/table-profile.bc"; fi
+  if "$panack" "$@" --wrong > "$work/table-wrong.out" 2> "$work/table-wrong.err"; then
+    echo 'Mutated table oracle unexpectedly passed' >&2; exit 1
+  fi
+  grep -qx 'Table tree oracle mismatch' "$work/table-wrong.err"
+done
 "$panack" compile tests/html_formatting_profile.panack -o "$work/profile.bc" > /dev/null
 "$vm" check "$work/profile.bc" > /dev/null
 "$panack" tests/html_formatting_profile.panack > "$work/profile-source.csv"

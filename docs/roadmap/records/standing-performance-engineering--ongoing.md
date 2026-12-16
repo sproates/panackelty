@@ -21,6 +21,13 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The [table slice](html-table-structure.md) retains ordinary-page controls, mixed
+at 512 fragments from -4.7% to +3.4%. New 512-row tables take 211.7 ms with
+explicit endings and 170.9 ms with omitted endings in the retained cohort.
+Deep cell content still pays a charged ancestor scan per token. These bounded
+costs remain visible while functional delivery continues; no comparative
+superiority or final performance acceptance is claimed.
+
 The [marker/button slice](html-formatting-markers.md) retains six-sample ordinary
 controls: 512-fragment medians rise 0.2–0.9%; medium recovery/inline rise
 11.3/14.6% (3.6/6.3 ms). These mixed observations are retained without attributing

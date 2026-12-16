@@ -213,8 +213,11 @@ handle absent, no-longer-open and no-furthest-block cases, then activate ordered
 topology when adoption needs subtree moves. Stable IDs survive stack/list changes
 and pending text edits; final output remaps parents and depths in canonical
 preorder. Stored depth is only a positive stack-position hint after activation.
-Nested anchors and nobr use their distinct start rules; marker contexts remain
-unsupported. Strict parsing stops before repair on the first syntax diagnostic.
+Nested anchors and nobr use their distinct start rules. Applet/marquee/object
+push formatting markers and bound scope; matching ends clear the current marker
+suffix. Buttons recover through scope and reconstruction without creating markers.
+Strict parsing diagnoses a misnested marker close before copying its retained
+formatting prefix. Table/template marker contexts remain unsupported.
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule

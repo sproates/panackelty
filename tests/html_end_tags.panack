@@ -42,7 +42,7 @@ pure boundaries(): Bool {
       } or { return false }
     }
   }
-  for source in ["<b><table>", "<a><button>", "<nobr><template>"] {
+  for source in ["<b><table>", "<a><select>", "<nobr><template>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }

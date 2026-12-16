@@ -542,7 +542,9 @@ pure heading(name: Str): Bool {
 
 pure definition(name: Str): Bool { name == "dd" || name == "dt" }
 
-pure scoped_end(name: Str): Bool { container(name) || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
+pure marker_element(name: Str): Bool { name == "applet" || name == "marquee" || name == "object" }
+pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) }
+pure scoped_end(name: Str): Bool { container(name) || name == "button" || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
 
 pure formatting(name: Str): Bool {
   name == "a" || name == "b" || name == "i" || name == "em" || name == "strong" || name == "code" ||
@@ -554,7 +556,7 @@ pure formatting(name: Str): Bool {
 // must not search through these; adding element families must extend this set.
 // Dialog has container start/end rules but is not in HTML's special category.
 pure special(name: Str): Bool {
-  (container(name) && name != "dialog") || name == "html" || name == "head" || name == "body" ||
+  (container(name) && name != "dialog") || scope_boundary(name) || name == "button" || name == "head" || name == "body" ||
     name == "p" || name == "li" || name == "ul" || name == "ol" ||
     name == "pre" || name == "listing" || text_element(name) || heading(name) || definition(name)
 }
@@ -620,8 +622,8 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
       found = Some(cursor)
       break
     }
-    // All other HTML scope boundaries require currently unsupported elements.
-    if current == "html" { break }
+    if scope_boundary(current) { break }
+    if name == "p" && current == "button" { break }
     if name == "li" && (current == "ul" || current == "ol") { break }
     // New li/dd/dt searches stop at special nodes except address, div and p.
     // Explicit dd/dt ends use HTML scope; explicit li ends use list-item scope.
@@ -646,7 +648,7 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
 }
 
 pure phrasing(name: Str): Bool {
-  body_void(name) || name == "span" || formatting(name) || name == "textarea" || name == "style" || name == "script" || inline_element(name)
+  body_void(name) || name == "span" || formatting(name) || marker_element(name) || name == "button" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
 }
 
 pure block_start(name: Str): Bool {
@@ -657,7 +659,7 @@ pure block_start(name: Str): Bool {
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if formatting(parent) || parent == "span" || inline_element(parent) { return flow(name) }
+  if formatting(parent) || parent == "span" || inline_element(parent) || marker_element(parent) || parent == "button" { return flow(name) }
   if name == "xmp" && parent != "head" { return true }
   if (name == "li" || definition(name)) && parent != "head" { return true }
   if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" || definition(parent) { flow(name) } else { phrasing(name) }
@@ -904,6 +906,37 @@ record FormatClosed { state: Reconstructed, diagnostics: Nat }
 // The original depth is a safe positive hint. Absence is conclusive only before
 // adoption; afterwards search the actual stack with an explicit work charge.
 record Position { index: Option[Nat], work: Nat }
+pure scope_position(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
+  mut cursor = open
+  mut work = used
+  while cursor > 0 {
+    cursor -= 1
+    charged <- charge(work, 1 + name.encode_utf8().length() + nodes[stack[cursor]].name.encode_utf8().length(), options, offset)
+    work = charged
+    current = nodes[stack[cursor]].name
+    if current == name { return Ok(Position(Some(cursor), work)) }
+    if scope_boundary(current) { break }
+  }
+  Ok(Position(None(), work))
+}
+
+pure clear_marker(entries: [Option[Format]], used: Nat, offset: Nat, options: Options): Result[FormatList, ParseError] {
+  mut cursor = entries.len()
+  mut work = used
+  while cursor > 0 {
+    cursor -= 1
+    charged <- charge(work, 1, options, offset)
+    work = charged
+    if entries[cursor] == None() { break }
+  }
+  mut retained: [Option[Format]] = []
+  for index in 0..cursor {
+    copied <- charge(work, 2 * (retained.len() + 1), options, offset)
+    work = copied
+    retained = retained.append(entries[index])
+  }
+  Ok(FormatList(retained, work))
+}
 pure format_position(nodes: [Node], stack: [Nat], open: Nat, id: Nat, tree: Option[topology.slots.Table], used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
   depth = nodes[id].depth
   if depth < open && stack[depth] == id { return Ok(Position(Some(depth), used)) }
@@ -1209,7 +1242,7 @@ pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
 }
 
 pure reconstruct_start(name: Str): Bool {
-  name == "span" || formatting(name) || inline_element(name) || name == "xmp" ||
+  name == "span" || formatting(name) || inline_element(name) || marker_element(name) || name == "button" || name == "xmp" ||
     name == "area" || name == "br" || name == "embed" || name == "img" || name == "input" || name == "wbr"
 }
 
@@ -1224,16 +1257,9 @@ pure start_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, opt
   mut selected: Option[Nat] = None()
   if name == "nobr" {
     // Scope is a stack property, independent of Noah's Ark list eviction.
-    // html is the only scope boundary admitted by this parser.
-    mut cursor = current.open
-    while cursor > 0 {
-      cursor -= 1
-      charged <- charge(current.work, 1, options, offset)
-      current = { ..current, work: charged }
-      id = current.stack[cursor]
-      if current.nodes[id].name == "nobr" { selected = Some(id); break }
-      if current.nodes[id].name == "html" { break }
-    }
+    scoped <- scope_position(current.nodes, current.stack, current.open, name, current.work, offset, options)
+    current = { ..current, work: scoped.work }
+    Some(position) <- scoped.index { selected = Some(current.stack[position]) }
   } else {
     mut cursor = current.entries.len()
     while cursor > 0 {
@@ -1359,7 +1385,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       mut tree_issue: Option[comments.Code] = None()
       mut tree_issue_count = 1
 
-      if phase != InBody() && token.closing && (scoped_end(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
+      if phase != InBody() && token.closing && (scoped_end(token.name) || marker_element(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
       }
@@ -1477,7 +1503,26 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         // Structural closures leave formatting entries pending for later reconstruction.
         parent_name = nodes[parent_index].name
         starts_block = opening && block_start(token.name)
-        if starts_block {
+        if opening && token.name == "button" {
+          scoped <- scope_position(nodes, stack, open, "button", work, start, options)
+          work = scoped.work
+          Some(position) <- scoped.index {
+            open = position
+            tree_issue = Some(comments.Code.UnexpectedStartTag())
+          }
+          parent_index = stack[distance(open, 1)]
+          ready = true
+        } else if token.closing && marker_element(token.name) {
+          closed <- close_scoped(nodes, stack, open, token.name, false, work, start, options)
+          work = closed.work
+          if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          // Strict syntax wins before marker-list repair can exhaust its budget.
+          if closed.open != open && (!closed.diagnostic || !options.strict) {
+            cleared <- clear_marker(formats, work, start, options)
+            formats = cleared.entries; work = cleared.work; open = closed.open
+          }
+          discard = true
+        } else if starts_block {
           if token.name == "li" || definition(token.name) {
             item <- close_scoped(nodes, stack, open, token.name, true, work, start, options)
             open = item.open
@@ -1485,9 +1530,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             if item.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
           }
           paragraph_parent = nodes[stack[distance(open, 1)]].name
-          // In this subset, an open paragraph can only contain inline/formatting
-          // stack entries. Every supported block start closes it, void nodes
-          // never enter the stack, and text modes bypass this branch.
+          // A paragraph still in button scope can only have inline/formatting
+          // descendants here. Marker/button barriers can retain an outer p,
+          // but stop its scope search; blocks beyond them do not expose it.
+          // Void nodes never enter the stack, and text modes bypass this branch.
           if paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) || inline_element(paragraph_parent) {
             paragraph <- close_scoped(nodes, stack, open, "p", true, work, start, options)
             open = paragraph.open
@@ -1523,6 +1569,16 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
           discard = true
         } else if token.eof || (token.closing && (token.name == "body" || token.name == "html")) {
+          mut body_in_scope = true
+          if !token.eof {
+            scoped <- scope_position(nodes, stack, open, "body", work, start, options)
+            work = scoped.work
+            body_in_scope = scoped.index != None()
+          }
+          if !body_in_scope {
+            tree_issue = Some(comments.Code.UnexpectedEndTag())
+            discard = true
+          } else {
           mut needs_error = false
           for slot in 1..open {
             charged <- charge(work, 1, options, start)
@@ -1538,6 +1594,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           }
           if !token.eof { phase = AfterBody() }
           discard = token.eof || token.name == "body"
+          }
         } else { ready = true }
       }
       Some(code) <- tree_issue {
@@ -1632,6 +1689,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if token.kind == Element() && formatting(token.name) {
       added <- add_format(nodes, formats, created.index, work, start, options)
       formats = added.entries; work = added.work
+    }
+    if token.kind == Element() && marker_element(token.name) {
+      copied <- charge(work, 2 * (formats.len() + 1), options, start)
+      marker: Option[Format] = None()
+      formats = formats.append(marker); work = copied
     }
     if token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }

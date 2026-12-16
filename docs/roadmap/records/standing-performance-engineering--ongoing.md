@@ -1296,3 +1296,14 @@ remain mixed and index construction remains potentially quadratic. Independent
 review supports the bounded correction; general comparative acceptance remains
 open. The parser implementation owner will revisit these controls during F0
 topology selection and if representative inputs exhaust work limits.
+
+### HTML repair-store candidate, 16 December 2026
+
+The [backend comparison](html-topology-backend.md) evaluates binary, wide and
+paged persistent stores before parser integration. Paged updates at 8,192 slots
+are about 83% faster than the matched flat Map API, with much lower conservative
+work totals. Reads are about five times slower and small workloads regress.
+The paged store is a candidate for repair-heavy work, not an ordinary-path
+replacement. The parser owner must measure activation, complete moves and
+materialisation before selecting integration; rejected candidates and raw
+measurements remain reproducible.

@@ -262,6 +262,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/html-script sh tests/html_script.sh
 	@$(PROFILE) functional/html-open sh tests/html_open.sh
 	@$(PROFILE) functional/html-tree sh tests/html_tree.sh
+	@$(PROFILE) functional/html-topology sh tests/html_topology.sh
 	@$(PROFILE) functional/html-attributes sh tests/html_attributes.sh
 	@$(PROFILE) functional/html-page-structure sh tests/html_page_structure.sh
 	@$(PROFILE) functional/html-end-tags sh tests/html_end_tags.sh

@@ -1,0 +1,99 @@
+// Private paged HTML topology store candidate. Tables must originate from empty()
+// and successful append/write results; this is not a public stable-handle API.
+pub record Links {
+  parent: Option[Nat], first: Option[Nat], last: Option[Nat],
+  previous: Option[Nat], next: Option[Nat]
+}
+pub enum Slots { Empty, Page(Map[Nat, Links]), Branch(Map[Nat, Slots]) }
+pub record Table { root: Slots, width: Nat, count: Nat }
+pub enum Problem { Invalid, WorkLimit, NodeLimit }
+pub record Read { links: Links, work: Nat }
+pub record Written { table: Table, work: Nat }
+record Changed { root: Slots, work: Nat }
+
+pub pure empty(): Table { Table(Slots.Empty(), 32, 0) }
+pub pure detached(): Links { Links(None(), None(), None(), None(), None()) }
+
+pure charge(used: Nat, amount: Nat, limit: Nat): Result[Nat, Problem] {
+  if used + amount > limit { Error(WorkLimit()) } else { Ok(used + amount) }
+}
+
+pub pure read(table: Table, index: Nat, used: Nat, limit: Nat): Result[Read, Problem] {
+  initial <- charge(used, 1, limit)
+  if table.width == 0 || table.count > table.width || index >= table.count { return Error(Invalid()) }
+  mut root = table.root
+  mut width = table.width
+  mut slot = index
+  mut work = initial
+  while width > 32 {
+    next_work <- charge(work, 1, limit)
+    work = next_work
+    half = width.divide(32)
+    if half == 0 { return Error(Invalid()) }
+    match root {
+      Branch(children) => {
+        searched <- charge(work, 2 * children.len(), limit)
+        work = searched
+        key = slot.divide(half)
+        if !children.has(key) { return Error(Invalid()) }
+        root = children.get(key)
+        slot %= half
+      },
+      Empty() => { return Error(Invalid()) },
+      Page(links) => { return Error(Invalid()) }
+    }
+    width = half
+  }
+  match root {
+    Page(links) => {
+      final_work <- charge(work, 1 + 2 * links.len(), limit)
+      if !links.has(slot) { return Error(Invalid()) }
+      Ok(Read(links.get(slot), final_work))
+    },
+    Empty() => Error(Invalid()), Branch(children) => Error(Invalid())
+  }
+}
+
+// Maps contain at most 32 entries in constructor-origin tables. Charge visits,
+// lookups and persistent map copies; untouched branches and payloads are shared.
+pure put(root: Slots, width: Nat, index: Nat, links: Links, used: Nat, limit: Nat): Result[Changed, Problem] {
+  work <- charge(used, 2, limit)
+  if width == 32 {
+    items: Map[Nat, Links] = match root { Page(values) => values, Empty() => map(), Branch(children) => { return Error(Invalid()) } }
+    copied <- charge(work, 10 * (items.len() + 1), limit)
+    return Ok(Changed(Page(items.put(index, links)), copied))
+  }
+  half = width.divide(32)
+  if half == 0 { return Error(Invalid()) }
+  children: Map[Nat, Slots] = match root { Branch(items) => items, Empty() => map(), Page(value) => { return Error(Invalid()) } }
+  searched <- charge(work, 2 * children.len(), limit)
+  key = index.divide(half)
+  previous = if children.has(key) { children.get(key) } else { Empty() }
+  changed <- put(previous, half, index % half, links, searched, limit)
+  copied <- charge(changed.work, 10 * (children.len() + 1), limit)
+  Ok(Changed(Branch(children.put(key, changed.root)), copied))
+}
+
+pub pure write(table: Table, index: Nat, links: Links, used: Nat, limit: Nat): Result[Written, Problem] {
+  observed <- read(table, index, used, limit)
+  changed <- put(table.root, table.width, index, links, observed.work, limit)
+  Ok(Written({ ..table, root: changed.root }, changed.work))
+}
+
+pub pure append(table: Table, links: Links, used: Nat, limit: Nat, max_nodes: Nat): Result[Written, Problem] {
+  if table.width == 0 || table.count > table.width { return Error(Invalid()) }
+  if table.count >= max_nodes { return Error(NodeLimit()) }
+  initial <- charge(used, 1, limit)
+  mut work = initial
+  mut root = table.root
+  mut width = table.width
+  if table.count == width {
+    grown <- charge(work, 11, limit)
+    work = grown
+    children: Map[Nat, Slots] = map()
+    root = Branch(children.put(0, root))
+    width *= 32
+  }
+  changed <- put(root, width, table.count, links, work, limit)
+  Ok(Written(Table(changed.root, width, table.count + 1), changed.work))
+}

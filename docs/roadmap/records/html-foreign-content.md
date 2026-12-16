@@ -41,8 +41,13 @@ SVG and MathML, including HTML links inside both foreign namespaces.
 All 452 native assertions pass. The [coverage collection](html-foreign-coverage.json)
 records 150/153 functions (three unavailable), 3,284/3,573 branches and
 4,879/4,932 lines (33 unobserved, 20 unavailable), with source/compiler/VM hashes.
-All 90 coverage-integrity tests, layout and documentation checks pass. Final
-retained-suite and hosted integration evidence is pending. No full-project local validation or general HTML conformance is claimed.
+All 90 coverage-integrity tests, layout and documentation checks pass.
+
+Integration requires all retained HTML source and verified saved-v10 suites,
+complete extraction/error outputs, profile parity, wrong-oracle controls and the
+exact-head hosted Check. [PR #863](https://github.com/sproates/panackelty/pull/863)
+records their final results; delivery is conditional on those gates and merge.
+No full-project local validation or general HTML conformance is claimed.
 
 ## Programme position
 

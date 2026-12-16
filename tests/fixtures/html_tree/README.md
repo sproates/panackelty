@@ -18,7 +18,10 @@ and the expanded formatting family. Six more cases add button adoption, ordinary
 end barriers and marquee/anchor isolation. Eight table cases add omitted rows,
 cells and column groups, repeated groups, formatting isolation and heading scope.
 Foster recovery adds cases 31, 33, 56, 78–80, 91 and 102 for misplaced text,
-formatting, nested anchors and adoption through table contexts. The remaining 49
+formatting, nested anchors and adoption through table contexts. Select recovery
+adds cases 30, 35 and 100, covering nested select starts, pending formatting and
+options outside selects. Their complete trees agree with the current body-based
+select rules despite the historical diagnostic wording. The remaining 46
 cases are excluded, not conformance passes. These selected tree expectations do
 not involve processing instructions or other subsequently changed semantics.
 The historical upstream diagnostic vocabulary is not asserted by this adapter;

@@ -227,7 +227,7 @@ head-like script/style insertion bypass body formatting reconstruction. Foster
 insertion activates ordered topology and selects the live parent/reference
 sibling; text coalesces with the preceding text at that location. Reconstruction
 and adoption share that insertion rule. Buffered table characters retain lexical
-diagnostic order and emitted-token boundaries. Special table template/select handling remains gated;
+diagnostic order and emitted-token boundaries. Special table template handling remains gated;
 see the [foster-recovery record](../roadmap/records/html-foster-recovery.md).
 Form pointers track stable arena identities independently of stack membership.
 An in-body form end clears the pointer and removes only that in-scope form;
@@ -235,6 +235,13 @@ remaining descendants retain their parents. Table forms insert without staying
 open. Hidden inputs bypass reconstruction and foster insertion, while other
 inputs take the body fallback. Strict misnested endings diagnose before copying
 the retained stack. See the [form/input record](../roadmap/records/html-form-input-recovery.md).
+Selects use the current body rules, not a historical select insertion mode.
+Select is a scope boundary without a formatting marker; option/optgroup are
+ordinary implied-end elements. Shared closure paths consume those endings, while
+option/group/hr starts use select-scope preparation. Nested selects and in-body
+inputs pop an in-scope select. Strict separator errors stop before further scope
+work; permissive mode can retain two errors at one separator. See the
+[select/option record](../roadmap/records/html-select-option-recovery.md).
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule

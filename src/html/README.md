@@ -321,7 +321,7 @@ Structured tables now support captions, columns, sections, rows and cells,
 including omitted wrappers and endings and nested tables inside cells/captions.
 Cell/caption markers isolate formatting; table scope differs from general scope.
 Whitespace, comments and inert scripts/styles preserve table parentage without
-reconstructing outer formatting. Special table template/select rules remain
+reconstructing outer formatting. Special table template rules remain
 explicit Unsupported gates.
 See the [table delivery record](../../docs/roadmap/records/html-table-structure.md)
 for limits, complete-tree tests and performance controls.
@@ -344,3 +344,15 @@ other inputs use foster recovery. The first decoded `type` value must match
 Pre-body form/input ends remain explicit Unsupported boundaries, consistent with
 the existing structural-end gate. No DOM form-owner association or submission API
 is exposed. See the [form/input record](../../docs/roadmap/records/html-form-input-recovery.md).
+
+Selects follow the current HTML body rules and retain ordinary element children.
+Select bounds general scope but creates no formatting marker. Option/optgroup
+are ordinary implied-end elements. Nested select starts close the in-scope select
+and are ignored; in-body input starts close it before insertion. Option/group
+and hr starts generate the applicable implied endings, preserving optgroup for
+an option start. Outside selects, option/group starts only pop a current option.
+Ordinary ends, form ends and cell/caption closures share the expanded implied-end
+set. Table fallback still fosters content, with hidden inputs using the direct
+table rule. Early end tags, templates and foreign content retain explicit gates.
+See the [select/option record](../../docs/roadmap/records/html-select-option-recovery.md)
+for current-versus-historical semantics, complete-tree tests and measured controls.

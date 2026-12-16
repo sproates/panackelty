@@ -1,5 +1,12 @@
 # Specification coverage
 
+Select/option recovery adds eight groups for complete trees, ordinary children,
+omitted endings, nested/input recovery, separators, scope and resource limits.
+The focused native runner contains 369 assertions; 66/112 pinned trees are now
+selected (46 exclusions). Full-field option profiles and complete extraction
+transcripts run in source and saved v10, with wrong-oracle controls. See the
+[select/option record](../docs/roadmap/records/html-select-option-recovery.md).
+
 Form/input recovery adds seven groups for pointer identity, scope, retained
 descendants, table forms, hidden matching, formatting and resource boundaries.
 The focused native runner now contains 361 assertions. The pinned tree selection

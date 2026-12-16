@@ -49,6 +49,26 @@ grep -qx 'tests: 6, failures: 0' "$work/foster-source.out"
 "$panack" run "$work/forms.bc" > "$work/forms-saved.out"
 cmp "$work/forms-source.out" "$work/forms-saved.out"
 grep -qx 'tests: 7, failures: 0' "$work/forms-source.out"
+"$panack" tests/html_select.panack > "$work/select-source.out"
+"$panack" compile tests/html_select.panack -o "$work/select.bc" > /dev/null
+"$vm" check "$work/select.bc" > /dev/null
+"$panack" run "$work/select.bc" > "$work/select-saved.out"
+cmp "$work/select-source.out" "$work/select-saved.out"
+grep -qx 'tests: 8, failures: 0' "$work/select-source.out"
+"$panack" compile tests/html_select_profile.panack -o "$work/select-profile.bc" > /dev/null
+"$vm" check "$work/select-profile.bc" > /dev/null
+"$panack" tests/html_select_profile.panack > "$work/select-profile-source.csv"
+"$panack" run "$work/select-profile.bc" > "$work/select-profile-saved.csv"
+cut -d, -f1-3,5-6 "$work/select-profile-source.csv" > "$work/select-source-shape.csv"
+cut -d, -f1-3,5-6 "$work/select-profile-saved.csv" > "$work/select-saved-shape.csv"
+cmp "$work/select-source-shape.csv" "$work/select-saved-shape.csv"
+for mode in source saved; do
+  if [ "$mode" = source ]; then set -- tests/html_select_profile.panack; else set -- run "$work/select-profile.bc"; fi
+  if "$panack" "$@" --wrong > "$work/select-wrong.out" 2> "$work/select-wrong.err"; then
+    echo 'Mutated select oracle unexpectedly passed' >&2; exit 1
+  fi
+  grep -qx 'Select tree oracle mismatch' "$work/select-wrong.err"
+done
 "$panack" compile tests/html_foster_profile.panack -o "$work/foster-profile.bc" > /dev/null
 "$vm" check "$work/foster-profile.bc" > /dev/null
 "$panack" tests/html_foster_profile.panack > "$work/foster-profile-source.csv"

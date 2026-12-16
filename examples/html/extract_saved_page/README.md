@@ -98,3 +98,8 @@ which can differ from the source order.
 inside a table cell. It also includes a table form, a hidden input and an
 ordinary input. The three links retain document order, with four diagnostics.
 This demonstrates tree recovery; the example does not submit forms.
+
+`select.html` retains links inside three options, including a select recovered
+from a table context. Its transcript checks `Red`, `Blue` and `Green` in tree
+order and six table-content diagnostics. Select content follows the current
+body-based HTML rules; ordinary child elements are retained.

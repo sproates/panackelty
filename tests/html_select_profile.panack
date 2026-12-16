@@ -1,0 +1,32 @@
+import project/src/html/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(wrong: Bool): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 8192, 64, 4096, 1048576, 16777216, 0)
+  print("context,count,sample,parse_ns,work,nodes")
+  for count in [32, 128, 512] {
+    prefix = "<!doctype html><body><select>"
+    mut source = prefix
+    for choice in 0..count { source += "<option>x" }
+    source += "</select>"
+    for sample in 0..3 {
+      start <- time.now() or problem { return Error("Clock unavailable") }
+      parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+      end <- time.now() or problem { return Error("Clock unavailable") }
+      if parsed.nodes.len() != 6 + count * 2 || parsed.diagnostic_count != 0 { return Error("Select size mismatch") }
+      if parsed.nodes[5] != html.Node(html.Kind.Element(), "select", "", [], Some(4), 3, 21, false) { return Error("Select tree oracle mismatch") }
+      for choice in 0..count {
+        at = 6 + choice * 2
+        offset = prefix.len() + choice * 9
+        if parsed.nodes[at] != html.Node(html.Kind.Element(), "option", "", [], Some(5), 4, offset, false) ||
+          parsed.nodes[at + 1] != html.Node(html.Kind.Text(), "", if wrong { "bad" } else { "x" }, [], Some(at), 5, offset + 8, false) {
+          return Error("Select tree oracle mismatch")
+        }
+      }
+      print("select,${count},${sample},${end.difference(start).as_nanoseconds()},${parsed.work},${parsed.nodes.len()}")
+    }
+  }
+  Ok(())
+}
+main(): Unit { run(host.arguments().len() > 0) or problem { host.stderr(problem); host.exit(1) }; () }

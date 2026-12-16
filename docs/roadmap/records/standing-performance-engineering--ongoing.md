@@ -21,6 +21,14 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The [select/option slice](html-select-option-recovery.md) retains all three control
+families. Largest ordinary-page medians cost 0.4–1.9% more (0.6–3.5 ms), while
+largest table and foster cases are modestly faster. The new flat 512-option case
+takes about 64 ms and 68,454 work units. Parser maintainers propose accepting this
+bounded functional delivery, retaining controls and investigating widening costs
+or practical-limit regressions. The earlier foster work-budget breach and final
+comparative acceptance remain open; no limits are relaxed.
+
 The subsequent [form/input slice](html-form-input-recovery.md) retains all three
 control families. At size 512, ordinary-page medians cost 2.4–7.8% more (4–9 ms),
 valid tables cost 5.0–8.7% less, and fostered rows cost 4.7% more (20 ms) than

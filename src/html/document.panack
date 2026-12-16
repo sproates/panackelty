@@ -542,14 +542,16 @@ pure heading(name: Str): Bool {
 }
 
 pure definition(name: Str): Bool { name == "dd" || name == "dt" }
+pure option_element(name: Str): Bool { name == "option" || name == "optgroup" }
+pure implied_end(name: Str): Bool { name == "p" || name == "li" || definition(name) || option_element(name) }
 
 pure marker_element(name: Str): Bool { name == "applet" || name == "marquee" || name == "object" }
 pure cell(name: Str): Bool { name == "td" || name == "th" }
 pure table_section(name: Str): Bool { name == "tbody" || name == "thead" || name == "tfoot" }
 pure table_part(name: Str): Bool { cell(name) || table_section(name) || name == "tr" || name == "caption" || name == "colgroup" || name == "col" }
 pure format_marker(name: Str): Bool { marker_element(name) || cell(name) || name == "caption" }
-pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) || name == "table" || name == "caption" || cell(name) }
-pure scoped_end(name: Str): Bool { container(name) || name == "button" || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
+pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) || name == "select" || name == "table" || name == "caption" || cell(name) }
+pure scoped_end(name: Str): Bool { container(name) || name == "select" || name == "button" || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
 
 pure formatting(name: Str): Bool {
   name == "a" || name == "b" || name == "i" || name == "em" || name == "strong" || name == "code" ||
@@ -589,9 +591,38 @@ pure inline_element(name: Str): Bool {
   else { false }
 }
 
-pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || text_element(name) || inline_element(name) }
+pure ordinary_end(name: Str): Bool { name == "span" || name == "head" || option_element(name) || text_element(name) || inline_element(name) }
 
 record Closed { open: Nat, work: Nat, diagnostic: Bool }
+
+// Current HTML uses body rules for options, including ordinary element children.
+// A select bounds scope, while option/optgroup are implied-end, ordinary nodes.
+pure prepare_options(nodes: [Node], stack: [Nat], open: Nat, name: Str,
+  used: Nat, offset: Nat, options: Options): Result[Closed, ParseError] {
+  selected <- scope_position(nodes, stack, open, "select", used, offset, options)
+  mut remaining = open
+  mut work = selected.work
+  if selected.index != None() {
+    while remaining > 1 {
+      current = nodes[stack[distance(remaining, 1)]].name
+      if !implied_end(current) || (name == "option" && current == "optgroup") { break }
+      charged <- charge(work, 1, options, offset)
+      work = charged; remaining = distance(remaining, 1)
+    }
+    option <- scope_position(nodes, stack, remaining, "option", work, offset, options)
+    work = option.work
+    mut unexpected = option.index != None()
+    if name != "option" && !unexpected {
+      group <- scope_position(nodes, stack, remaining, "optgroup", work, offset, options)
+      work = group.work; unexpected = unexpected || group.index != None()
+    }
+    return Ok(Closed(remaining, work, unexpected))
+  }
+  if name != "hr" && nodes[stack[distance(open, 1)]].name == "option" {
+    remaining = distance(open, 1)
+  }
+  Ok(Closed(remaining, work, false))
+}
 
 record FormClosed { stack: [Nat], open: Nat, work: Nat, diagnostic: Bool }
 
@@ -610,7 +641,7 @@ pure close_form(nodes: [Node], stack: [Nat], open: Nat, pointer: Option[Nat],
         mut remaining = open
         while remaining > cursor + 1 {
           name = nodes[stack[distance(remaining, 1)]].name
-          if name != "p" && name != "li" && !definition(name) { break }
+          if !implied_end(name) { break }
           implied <- charge(work, 1, options, offset)
           work = implied
           remaining = distance(remaining, 1)
@@ -639,7 +670,14 @@ pure close_ordinary(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat
     charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
     work = charged
     if current == name {
-      return Ok(Closed(cursor, work, cursor + 1 != open))
+      mut remaining = open
+      while remaining > cursor + 1 {
+        child = nodes[stack[distance(remaining, 1)]].name
+        if child == name || !implied_end(child) { break }
+        implied <- charge(work, 1, options, offset)
+        work = implied; remaining = distance(remaining, 1)
+      }
+      return Ok(Closed(cursor, work, cursor + 1 != remaining))
     }
     if special(current) { break }
   }
@@ -677,7 +715,7 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
     mut implied = open
     while implied > target + 1 {
       current = nodes[stack[distance(implied, 1)]].name
-      if current == name || (current != "p" && current != "li" && !definition(current)) { break }
+      if current == name || !implied_end(current) { break }
       charged <- charge(work, 1, options, offset)
       work = charged
       implied = distance(implied, 1)
@@ -689,7 +727,7 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
 }
 
 pure phrasing(name: Str): Bool {
-  body_void(name) || name == "span" || formatting(name) || marker_element(name) || name == "button" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
+  body_void(name) || name == "select" || option_element(name) || name == "span" || formatting(name) || marker_element(name) || name == "button" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
 }
 
 pure block_start(name: Str): Bool {
@@ -700,6 +738,8 @@ pure block_start(name: Str): Bool {
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
+  if parent == "select" || option_element(parent) { return flow(name) }
+  if option_element(name) && parent != "head" { return true }
   if parent == "form" { return flow(name) }
   if name == "form" && parent != "head" { return true }
   if name == "table" && parent != "head" { return true }
@@ -1331,7 +1371,7 @@ pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
 }
 
 pure reconstruct_start(name: Str): Bool {
-  name == "span" || formatting(name) || inline_element(name) || marker_element(name) || name == "button" || name == "xmp" ||
+  name == "select" || option_element(name) || name == "span" || formatting(name) || inline_element(name) || marker_element(name) || name == "button" || name == "xmp" ||
     name == "area" || name == "br" || name == "embed" || name == "img" || name == "input" || name == "wbr"
 }
 
@@ -1443,7 +1483,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
       mut current = open
       while current > context + 1 {
         child = nodes[stack[distance(current, 1)]].name
-        if child != "p" && child != "li" && !definition(child) { break }
+        if !implied_end(child) { break }
         charged <- charge(result.work, 1, options, offset)
         result = { ..result, work: charged }
         current = distance(current, 1)
@@ -1534,7 +1574,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
       }
     }
   }
-  if token.name == "template" || token.name == "select" {
+  if token.name == "template" {
     return Error(fail(Unsupported(), offset, "special table recovery not implemented"))
   }
   Ok({ ..result, body: true, foster: true, issue: Some(comments.Code.UnexpectedTableContent()) })
@@ -1824,6 +1864,22 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         if (opening && table_part(token.name)) || (token.closing && (table_part(token.name) || token.name == "table")) {
           tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
           discard = true
+        } else if opening && (token.name == "select" || token.name == "input") {
+          selected <- scope_position(nodes, stack, open, "select", work, start, options)
+          work = selected.work
+          Some(position) <- selected.index {
+            open = position
+            tree_issue = Some(comments.Code.UnexpectedStartTag())
+            discard = token.name == "select"
+          }
+          parent_index = stack[distance(open, 1)]
+          ready = !discard
+        } else if opening && option_element(token.name) {
+          prepared <- prepare_options(nodes, stack, open, token.name, work, start, options)
+          open = prepared.open; work = prepared.work
+          if prepared.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
+          parent_index = stack[distance(open, 1)]
+          ready = true
         } else if opening && token.name == "form" && form != None() {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           discard = true
@@ -1868,7 +1924,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           // descendants here. Marker/button barriers can retain an outer p,
           // but stop its scope search; blocks beyond them do not expose it.
           // Void nodes never enter the stack, and text modes bypass this branch.
-          if (token.name != "table" || mode != Quirks()) && (paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) || inline_element(paragraph_parent)) {
+          if (token.name != "table" || mode != Quirks()) && (paragraph_parent == "p" || paragraph_parent == "span" || option_element(paragraph_parent) || formatting(paragraph_parent) || inline_element(paragraph_parent)) {
             paragraph <- close_scoped(nodes, stack, open, "p", true, work, start, options)
             open = paragraph.open
             work = paragraph.work
@@ -1877,6 +1933,14 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           if heading(token.name) && heading(nodes[stack[distance(open, 1)]].name) {
             open = distance(open, 1)
             tree_issue = Some(comments.Code.UnexpectedStartTag())
+          }
+          if token.name == "hr" && (tree_issue == None() || !options.strict) {
+            prepared <- prepare_options(nodes, stack, open, token.name, work, start, options)
+            open = prepared.open; work = prepared.work
+            if prepared.diagnostic {
+              if tree_issue != None() { tree_issue_count += 1 }
+              tree_issue = Some(comments.Code.UnexpectedStartTag())
+            }
           }
           parent_index = stack[distance(open, 1)]
           ready = true
@@ -1918,7 +1982,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
             charged <- charge(work, 1, options, start)
             work = charged
             name = nodes[stack[slot]].name
-            if name != "html" && name != "body" && name != "p" && name != "li" && !definition(name) {
+            if name != "html" && name != "body" && !implied_end(name) {
               needs_error = true
             }
           }

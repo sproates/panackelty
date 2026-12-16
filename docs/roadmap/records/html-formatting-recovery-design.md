@@ -5,7 +5,11 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [body-element recovery](html-body-element-recovery.md)
+Current delivery checkpoint: [generic elements and text modes](html-generic-elements-text-modes.md)
+extends ordinary recovery to unknown names while preserving specialised starts.
+Dialog is non-special but must not reconstruct before insertion. Plaintext retains
+body formatting processing while its tokenizer state persists independently of
+the current node. The preceding [body-element recovery](html-body-element-recovery.md)
 adds ordinary media/fallback elements, menu/dir and ruby annotation preparation.
 Annotation starts do not reconstruct formatting; ruby itself does. Shared implied
 endings cover annotations through form, select, cell and caption recovery.

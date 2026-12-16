@@ -9,7 +9,8 @@ The file contains 14 cases and 24 initial-state executions. The Panackelty adapt
 uses `stdlib/json`, verifies the pinned bytes and all classification counts, and
 wraps each applicable input in a canonical doctype plus its original start tag.
 Expected character data comes from the upstream output tokens. The wrapper adds
-an EOF-in-text-element diagnostic when no end tag closes the element; this is
+an EOF-in-text-element diagnostic when no end tag closes a temporary text mode;
+plaintext instead retains the ordinary open-element EOF diagnostic. This is
 document-tree behaviour, separate from the tokenizer fixture's expectations.
 
 | Case indices (zero-based) / state | Disposition |
@@ -17,12 +18,12 @@ document-tree behaviour, separate from the tokenizer fixture's expectations.
 | 2, 3, 5, 7, 8, 9, 10, 12 / RAWTEXT with `xmp` | Eight accepted character/end-tag cases |
 | 13 / RCDATA with `textarea` | One accepted reference case |
 | 4, 6 / RAWTEXT with `xmp` | Two accepted incomplete-end-tag cases; assert EofInTag then EofInTextElement at EOF |
-| 11 / RAWTEXT with `xmp` | Assert explicit Unsupported for the unmatched `baz` end tag after leaving raw text |
+| 11 / RAWTEXT with `xmp` | Accept text and diagnose the unmatched ordinary `baz` end after leaving raw text |
 | 2–11 / RCDATA with `xmp` | Ten inapplicable document initial states: HTML `xmp` selects RAWTEXT |
-| 0, 1 / PLAINTEXT | Two not-yet-supported initial states |
+| 0, 1 / PLAINTEXT | Two accepted cases; apparent markup and closing tags remain literal |
 
-Thus eleven cases are accepted, one asserts explicit unsupported behaviour, and
-twelve states are classified without execution. None is reported as a conformance
+Thus fourteen cases are accepted, none remains explicitly unsupported, and
+ten states are classified without execution. None is reported as a conformance
 pass by omission. The same corpus runs from source and verified saved v10;
 `--wrong` corrupts one expected text and must produce exactly one failure.
 Local document tests separately cover title/style/textarea/xmp contexts, newline

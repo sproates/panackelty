@@ -5,6 +5,15 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+The [generic-element/text-mode controls](html-generic-elements-text-modes.md#retained-performance-controls)
+compare against PR#856 using the same compiler/VM and B/C/C/B cohorts. All size-32
+controls are slower (+2.16% to +25.32%); explicit tables are slower at all sizes
+(+2.16%, +6.26%, +5.75%). At size 512, ordinary pages range from -4.6% to +3.4%,
+omitted tables cost 8.2% more and fostered rows 3.3% less. Work and node counts
+are unchanged. Independent review supports this bounded functional cost with
+deviations and retained controls explicit. The foster work-budget breach and
+comparative acceptance remain open; example limits are unchanged.
+
 The [body-element controls](html-body-element-recovery.md#retained-performance-controls)
 compare against PR#855 with unchanged compiler/VM and B/C/C/B cohorts. At size
 512, ordinary-page controls are 0.6–4.0% lower, fostered rows 1.9% lower, omitted

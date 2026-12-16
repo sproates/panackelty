@@ -4240,3 +4240,10 @@ menu/dir scope, ruby annotations, implied closures, parent contexts and resource
 limits. Pinned tree coverage selects 68/112 cases, with 44 exclusions. Complete
 extraction includes `body-families.html`; the source/saved runner and focused
 native registration include the new groups. See the [delivery record](../docs/roadmap/records/html-body-element-recovery.md).
+
+The generic-element/text-mode batch adds seven groups for arbitrary HTML names,
+ordinary recovery, inert raw text, persistent plaintext, special-family gates,
+positions and resource bounds. Pinned coverage now selects 70/112 trees and
+14 text cases (ten inapplicable initial states). Complete extraction includes
+`generic-text.html`; the focused native registration totals 386 assertions.
+See the [delivery record](../docs/roadmap/records/html-generic-elements-text-modes.md).

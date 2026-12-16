@@ -53,7 +53,7 @@ unsupported. Document wrappers (`html`, `head`, `body`) and their end tags may b
 omitted. The tree inserts wrappers with an `implied` flag and the triggering byte
 offset. Simple `p` and `li` endings may also be omitted, retaining pending
 formatting entries for later reconstruction. The head supports `title`,
-`meta`, `link`, `style` and `script`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
+`meta`, `link`, `style`, `script` and `noframes`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
 phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea`, `style` and `script`.
 Scripts are also accepted directly under list parents.
 The [page-structure slice](../../docs/roadmap/records/html-page-structure.md)
@@ -89,7 +89,7 @@ recover invalid scalars as U+FFFD, retain noncharacters and map legacy Windows-1
 controls. Missing semicolons, unknown names and numeric errors have diagnostics;
 strict mode stops at the first error. Unknown names remain literal in permissive
 mode. Numeric accumulation saturates above Unicode range. `title` and `textarea` use
-RCDATA; `style` and `xmp` use RAWTEXT, retaining references literally. Markup-like
+RCDATA; `style`, `xmp`, `iframe`, `noembed` and `noframes` use RAWTEXT, retaining references literally. Markup-like
 text stays text until the appropriate end tag. Textarea drops one initial LF
 token; the other text elements retain it. NUL recovers to U+FFFD with a diagnostic;
 EOF in a text element diagnoses and closes it in permissive mode, while strict
@@ -99,7 +99,7 @@ strict failures and globally relocated byte/scalar diagnostics. Other unimplemen
 input diagnostics are unsupported errors in both modes. Strict mode is not
 an XML mode, and these development restrictions are not the eventual HTML rules.
 
-A style or script between a closed head and the body reports a diagnostic and attaches to that retained
+Title, style, script or noframes between a closed head and the body reports a diagnostic and attaches to that retained
 head in permissive mode; strict mode rejects it. Closing the text element or recovering
 at EOF restores the enclosing insertion phase. An explicit body can follow late
 text elements without an earlier implied body being introduced.
@@ -364,5 +364,15 @@ body elements, plus menu/dir container recovery. Ruby annotation children
 rb/rp/rt/rtc use scope-dependent implied endings without reconstructing formatting
 on their starts. All admitted body parents accept supported body elements and
 text under tree-construction rules, including lists, headings and pre/listing.
-Unknown/custom names and additional text modes remain explicit gates. Media
+The later generic-element slice below removes the unknown/custom-name gate. Media
 fallback and pronunciation text are retained; no media is fetched or played.
+
+The [generic-element/text-mode batch](../../docs/roadmap/records/html-generic-elements-text-modes.md)
+admits unknown HTML names under ordinary insertion and end rules, while recognised
+special families retain their own routing or explicit gates. Custom elements are
+tree nodes only; no constructors execute. Iframe/noembed/noframes use inert raw
+text. Noframes and title restore the retained head when encountered after head
+closure. Plaintext consumes the entire remaining input literally, while body
+formatting and table insertion still operate; its tokenizer state persists even
+when reconstruction changes the current node. Noscript policy, framesets,
+templates, foreign content, fragments and broader document recovery remain open.

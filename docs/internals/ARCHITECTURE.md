@@ -247,12 +247,19 @@ media/fallback containers, menu/dir and supported body content inside lists and
 headings. Annotation starts have their own scope preparation and do not trigger
 formatting reconstruction; ordinary media/ruby starts do. This adds no network
 or rendering dependency. See the [body-element record](../roadmap/records/html-body-element-recovery.md).
-Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
+Unknown HTML names use ordinary insertion/end rules, with explicit exclusions for
+recognised specialised families. Dialog remains non-special for stack searches,
+but its block-start rule prevents premature formatting reconstruction.
+Title/textarea use RCDATA, while style/xmp/iframe/noembed/noframes use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
 is applied before text-node allocation. Scripts have a separate bounded boundary
 scanner for data, escaped and double-escaped states, sharing text assembly and
 diagnostics. Scripts stay inert; parsing neither executes code nor fetches URLs.
+Plaintext has a persistent tokenizer flag independent of the current node, while
+body/table processing and formatting reconstruction remain active. Its EOF follows
+ordinary body rules. Late title/noframes restore the retained head. See the
+[generic-element record](../roadmap/records/html-generic-elements-text-modes.md).
 Data-mode tag-opening recovery preserves literal text or creates bounded comment
 nodes for malformed declarations/end openings. Ignored empty end tags do not
 change insertion state. Processing-instruction states remain unimplemented.

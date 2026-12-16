@@ -1,0 +1,125 @@
+pub import project/src/html/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_tables as tables
+import stdlib/host as host
+
+pure end_error(): html.comments.Code { html.comments.Code.UnexpectedEndTag() }
+pure start_error(): html.comments.Code { html.comments.Code.UnexpectedStartTag() }
+pure eof_error(): html.comments.Code { html.comments.Code.EofWithOpenElements() }
+pure nul(): Str { bytes().push(0).decode_utf8() }
+
+pure unknown_names(): Bool {
+  for name in ["widget", "my-card", "widget:part", "x-é", "spacer", "command", "isindex"] {
+    if !tables.checked("<${name} data-x='a&amp;b'><span>x</span></${name}>",
+      "|     <${name}>\n|       data-x=\"a&b\"\n|       <span>\n|         \"x\"\n", []) { return false }
+    if !tables.checked("<${name}><span>x</${name}>y", "|     <${name}>\n|       <span>\n|         \"x\"\n|     \"y\"\n", [end_error()]) { return false }
+    if !tables.checked("<${name}><p>x</${name}></p></${name}>", "|     <${name}>\n|       <p>\n|         \"x\"\n", [end_error()]) { return false }
+    if !tables.checked("</${name}>x", "|     \"x\"\n", [end_error()]) { return false }
+  }
+  tables.checked("<MY-CARD><Child>X</CHILD></my-card>", "|     <my-card>\n|       <child>\n|         \"X\"\n", [])
+}
+
+pure generic_interactions(): Bool {
+  if !tables.checked("<p><b>x</p><dialog></dialog>y</b>", "|     <p>\n|       <b>\n|         \"x\"\n|     <dialog>\n|     <b>\n|       \"y\"\n", [end_error()]) { return false }
+  if !tables.checked("<p><b>x</p><dialog>y</b></dialog>", "|     <p>\n|       <b>\n|         \"x\"\n|     <dialog>\n|       <b>\n|         \"y\"\n", [end_error()]) { return false }
+  if !tables.checked("<p><widget>x<div>y</div>", "|     <p>\n|       <widget>\n|         \"x\"\n|     <div>\n|       \"y\"\n", [start_error()]) { return false }
+  if !tables.checked("<p><b>x</p><my-card>y</my-card></b>", "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <my-card>\n|         \"y\"\n", [end_error()]) { return false }
+  if !tables.checked("<ul><li><widget>x<li>y</ul>", "|     <ul>\n|       <li>\n|         <widget>\n|           \"x\"\n|       <li>\n|         \"y\"\n", [start_error()]) { return false }
+  if !tables.checked("<table><my-card>x</my-card></table>", "|     <my-card>\n|       \"x\"\n|     <table>\n", [html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent()]) { return false }
+  tables.checked("<widget><rt>x</widget>", "|     <widget>\n|       <rt>\n|         \"x\"\n", [])
+}
+
+pure raw_modes(): Bool {
+  for name in ["iframe", "noembed", "noframes"] {
+    if !tables.checked("<${name} src=x><b>&amp;<!--x--></${name}x>\r\n</${name}><p>after",
+      "|     <${name}>\n|       src=\"x\"\n|       \"<b>&amp;<!--x--></${name}x>\n\"\n|     <p>\n|       \"after\"\n", []) { return false }
+    if !tables.checked("<${name}>a" + nul() + "b</${name}>", "|     <${name}>\n|       \"a�b\"\n", [html.comments.Code.UnexpectedNullCharacter()]) { return false }
+    if !tables.checked("<${name}>tail", "|     <${name}>\n|       \"tail\"\n", [html.comments.Code.EofInTextElement()]) { return false }
+    if !tables.checked("<${name}>x</${name} ", "|     <${name}>\n|       \"x\"\n", [html.comments.Code.EofInTag(), html.comments.Code.EofInTextElement()]) { return false }
+    if !tables.checked("<p><b>x</p><${name}>y</${name}>z</b>", "|     <p>\n|       <b>\n|         \"x\"\n|     <${name}>\n|       \"y\"\n|     <b>\n|       \"z\"\n", [end_error()]) { return false }
+  }
+  tables.checked("<title>A&amp;B</title>", "|     <title>\n|       \"A&B\"\n", [])
+}
+
+pure head_and_table(): Bool {
+  for name in ["title", "noframes"] { for late in [false, true] {
+    text = if name == "title" { "x&" } else { "x&amp;" }
+    source = if late { "<!doctype html><head></head><${name}>x&amp;</${name}><body><p>y" }
+      else { "<!doctype html><head><${name}>x&amp;</${name}></head><body><p>y" }
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    expected = "| <!DOCTYPE html>\n| <html>\n|   <head>\n|     <${name}>\n|       \"${text}\"\n|   <body>\n|     <p>\n|       \"y\"\n"
+    if structure.tree(parsed.nodes) != expected || parsed.diagnostic_count != (if late { 1 } else { 0 }) { return false }
+    if late && parsed.diagnostics[0].code != html.comments.Code.UnexpectedHeadElementAfterHead() { return false }
+  }
+    incomplete <- html.parse("<!doctype html><head></head><${name}>x", structure.options()) or problem { return false }
+    if structure.tree(incomplete.nodes) != "| <!DOCTYPE html>\n| <html>\n|   <head>\n|     <${name}>\n|       \"x\"\n|   <body>\n" || incomplete.diagnostic_count != 2 ||
+      incomplete.diagnostics[0].code != html.comments.Code.UnexpectedHeadElementAfterHead() || incomplete.diagnostics[1].code != html.comments.Code.EofInTextElement() { return false }
+    for cap in [0, 1, 16] {
+      Error(problem) <- html.parse("<!doctype html><head></head><${name}>x", { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.UnexpectedHeadElementAfterHead() || issue.span.start.offset != 28 { return false } } or { return false }
+      } or { return false }
+    }
+  }
+  for name in ["iframe", "noembed", "noframes"] {
+    if !tables.checked("<table><${name}><tr>&amp;</${name}></table>", "|     <${name}>\n|       \"<tr>&amp;\"\n|     <table>\n", [html.comments.Code.UnexpectedTableContent()]) { return false }
+  }
+  true
+}
+
+pure plaintext_mode(): Bool {
+  if !tables.checked("<p>x<plaintext>\n</plaintext><b>&amp;<!--x-->",
+    "|     <p>\n|       \"x\"\n|     <plaintext>\n|       \"\n</plaintext><b>&amp;<!--x-->\"\n", [eof_error()]) { return false }
+  if !tables.checked("<plaintext>a" + nul() + "b\r\nc\rd", "|     <plaintext>\n|       \"a�b\nc\nd\"\n", [html.comments.Code.UnexpectedNullCharacter(), eof_error()]) { return false }
+  if !tables.checked("<p><b>x</p><plaintext>y</b>z", "|     <p>\n|       <b>\n|         \"x\"\n|     <plaintext>\n|       <b>\n|         \"y</b>z\"\n", [end_error(), eof_error()]) { return false }
+  if !tables.checked("<plaintext>", "|     <plaintext>\n", [eof_error()]) { return false }
+  tables.checked("<table><plaintext>x</table>", "|     <plaintext>\n|       \"x</table>\"\n|     <table>\n", [html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent(), eof_error()])
+}
+
+pure positions_and_limits(): Bool {
+  for body in ["<widget>é</widget>", "<iframe>\r\né</iframe>", "<plaintext>é</plaintext>&amp;"] {
+    source = "<!doctype html><body>" + body
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+    if exact != parsed || parsed.nodes[5].offset != 21 || parsed.nodes[5].implied || parsed.nodes[5].parent != Some(4) || parsed.nodes[6].parent != Some(5) || parsed.nodes[6].depth != 4 { return false }
+    work = parsed.work
+    if work > 0 { Error(problem) <- html.parse(source, { ..structure.options(), work: work - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+    count = parsed.nodes.len()
+    if count > 0 { Error(problem) <- html.parse(source, { ..structure.options(), nodes: count - 1 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false } }
+  }
+  for name in ["iframe", "noembed", "noframes", "plaintext"] {
+    prefix = "<!doctype html><body><${name}>é\r\n"
+    for cap in [0, 1, 16] {
+      Error(problem) <- html.parse(prefix + nul(), { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind {
+          if issue.code != html.comments.Code.UnexpectedNullCharacter() || issue.span.start.offset != prefix.encode_utf8().length() || issue.span.start.line != 2 || issue.span.start.column != 1 { return false }
+        } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure explicit_gates(): Bool {
+  for tag in ["base", "basefont", "bgsound", "frame", "frameset", "image", "keygen", "math", "noscript", "svg", "template"] {
+    Error(problem) <- html.parse("<!doctype html><body><" + tag + ">", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  }
+  for body in ["<my-card/>", "<iframe/>", "<plaintext/>"] {
+    Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  }
+  for name in ["widget", "iframe", "noembed", "noframes"] {
+    Error(problem) <- html.parse("<!doctype html></${name}>", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("unknown HTML element names and ordinary ends", unknown_names(), "unknown mismatch"),
+   testing.expect("generic elements share body recovery", generic_interactions(), "generic mismatch"),
+   testing.expect("inert raw text element families", raw_modes(), "raw mismatch"),
+   testing.expect("raw head restoration and table placement", head_and_table(), "context mismatch"),
+   testing.expect("plaintext retains body tree processing", plaintext_mode(), "plaintext mismatch"),
+   testing.expect("generic and text mode positions and limits", positions_and_limits(), "limit mismatch"),
+   testing.expect("recognised special families stay gated", explicit_gates(), "gate mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

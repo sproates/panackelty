@@ -5,6 +5,7 @@ For the current release and selected next work, see the [roadmap](../../ROADMAP.
 Dated plans describe the decision at that time; they do not override published release status.
 
 - [HTML extraction tree-order checkpoint](records/html-extraction-tree-order.md)
+- [HTML adoption recovery](records/html-adoption-recovery.md)
 - [Active HTML formatting reconstruction](records/html-formatting-reconstruction.md)
 - [Ordered HTML tree repair and materialisation](records/html-tree-repair.md)
 - [Measured HTML topology slot-store candidate](records/html-topology-backend.md)

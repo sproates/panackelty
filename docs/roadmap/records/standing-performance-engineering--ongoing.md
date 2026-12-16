@@ -21,20 +21,30 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The [adoption slice](html-adoption-recovery.md) now activates ordered topology
+only when subtree moves are required. Complete-result profiles cover actual
+repair at 32/128/512 fragments; the largest median is about 960 ms and 73.5 million
+logical work units. Ordinary-page controls are mixed: article128 +21.9% (7.2 ms), recovery128 +7.1%,
+and inline +4.0–4.8%; 512 div/article/recovery fall 3.0/5.7/0.8%. These are
+observations, not a noise explanation or universal parity. The bounded cost is
+accepted for this functional slice, with comparative acceptance open. This delivers
+functionality, not final performance acceptance; quadratic materialisation work
+and the example's lower work allowance remain explicit.
+
 The [formatting reconstruction slice](html-formatting-reconstruction.md) adds
 active-formatting state and cloning. Six-sample existing-page controls at 512
 fragments record +2.5% for div/article, -1.3% for ordinary recovery and +6.6%
 for inline links, about 11 ms. This is an explicit intermediate feature cost;
 retain the controls and continue implementation. The implementation owner keeps
-adoption integration and final comparative acceptance open under GI#789.
+final comparative acceptance open under GI#789.
 
 Owner direction prioritises completing parser behaviour over further storage
 experiments. Retain existing regression checks and investigate material
 regressions or practical usability failures. The [ordered repair slice](html-tree-repair.md)
 delivers activation, graph edits and canonical output; its 32/128/512-node controls
 verify full results and record total work. Potentially quadratic traversal/output
-charges remain explicit. The parser's ordinary path is unchanged, and integration
-and comparative acceptance remain the implementation owner's responsibility.
+charges remain explicit. The parser's ordinary path avoids activation;
+comparative acceptance remains the implementation owner's responsibility.
 
 ### Early HTML optimisation — 15 December 2026
 

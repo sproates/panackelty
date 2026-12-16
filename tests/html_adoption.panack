@@ -1,0 +1,179 @@
+pub import project/src/html/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure prefix(): Str { "<!doctype html><body>" }
+pure root(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
+pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  for cap in [0, 1, 32] {
+    parsed <- html.parse(prefix() + input, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if structure.tree(parsed.nodes) != root() + expected || parsed.diagnostic_count != codes.len() { return false }
+    kept = if codes.len() < cap { codes.len() } else { cap }
+    if parsed.diagnostics.len() != kept || parsed.diagnostics_truncated != (codes.len() > cap) { return false }
+    for index in 0..kept { if parsed.diagnostics[index].code != codes[index] { return false } }
+    if codes.len() > 0 {
+      Error(problem) <- html.parse(prefix() + input, { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != codes[0] { return false } } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure moves(): Bool {
+  for name in ["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"] {
+    if !checked("<${name}>x<div>y</${name}>z</div>",
+      "|     <${name}>\n|       \"x\"\n|     <div>\n|       <${name}>\n|         \"y\"\n|       \"z\"\n", [html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  for block in ["p", "div", "article", "li", "dd", "dt", "h1", "pre", "listing", "ul", "ol"] {
+    // Empty block avoids unrelated list-content and raw-text rules.
+    if !checked("<b><${block}></b></${block}>",
+      "|     <b>\n|     <${block}>\n|       <b>\n", [html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  checked("<b><span>x<div>y</b>z</div>",
+    "|     <b>\n|       <span>\n|         \"x\"\n|     <div>\n|       <b>\n|         \"y\"\n|       \"z\"\n", [html.comments.Code.UnexpectedEndTag()])
+}
+
+pure starts(): Bool {
+  for name in ["a", "nobr"] {
+    if !checked("<${name}>x<${name}>y</${name}>z",
+      "|     <${name}>\n|       \"x\"\n|     <${name}>\n|       \"y\"\n|     \"z\"\n", [html.comments.Code.UnexpectedStartTag()]) { return false }
+    if !checked("<${name}><p>x<${name}>y</${name}>z</p>",
+      "|     <${name}>\n|     <p>\n|       <${name}>\n|         \"x\"\n|       <${name}>\n|         \"y\"\n|       \"z\"\n", [html.comments.Code.UnexpectedStartTag(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  if !checked("<p><a>x</p><a>y</a>",
+    "|     <p>\n|       <a>\n|         \"x\"\n|     <a>\n|       \"y\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedStartTag(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  // nobr reconstructs first, so its pending predecessor becomes an empty clone.
+  checked("<p><nobr>x</p><nobr>y</nobr>",
+    "|     <p>\n|       <nobr>\n|         \"x\"\n|     <nobr>\n|     <nobr>\n|       \"y\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedStartTag()])
+}
+
+pure inner_loop(): Bool {
+  // Four active nodes between the subject and block: only the nearest three
+  // are cloned. The farther i survives solely in the original tree.
+  before = "<b><i><em><strong><u>x<div>y</b>z</div>"
+  expected = "|     <b>\n|       <i>\n|         <em>\n|           <strong>\n|             <u>\n|               \"x\"\n|     <em>\n|       <strong>\n|         <u>\n|           <div>\n|             <b>\n|               \"y\"\n|             \"z\"\n"
+  // Remaining em/strong/u are still open at EOF.
+  if !checked(before, expected, [html.comments.Code.UnexpectedEndTag(), html.comments.Code.EofWithOpenElements()]) { return false }
+  // A second adoption consumes the replacement entry from the moved bookmark.
+  checked("<b><i>x<p>y</b>z</i></p>",
+    "|     <b>\n|       <i>\n|         \"x\"\n|     <i>\n|     <p>\n|       <i>\n|         <b>\n|           \"y\"\n|         \"z\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()])
+}
+
+pure projection(): Bool {
+  if !checked("<b><div>x</body><!--outer--><span>y</span></b>z</div>",
+    "|     <b>\n|     <div>\n|       <b>\n|         \"x\"\n|         <span>\n|           \"y\"\n|       \"z\"\n|   <!-- outer -->\n",
+    [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedContentAfterBody(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  before = prefix() + "<a href='/é' title=x>é<div>A</span>B"
+  parsed <- html.parse(before + "</a>C</span>D</div><a href=/last>E</a>", structure.options()) or problem { return false }
+  result <- html.extract(parsed, 1000000) or problem { return false }
+  if result.links != [html.Link("/é", "é"), html.Link("/é", "AB"), html.Link("/last", "E")] { return false }
+  mut clones = 0
+  mut merged = 0
+  for node in parsed.nodes {
+    if node.name == "a" && node.implied {
+      clones += 1
+      if node.offset != before.encode_utf8().length() || node.attributes != [html.Attribute("href", "/é"), html.Attribute("title", "x")] { return false }
+    }
+    if node.text == "AB" || node.text == "CD" { merged += 1 }
+  }
+  if clones != 1 || merged != 2 { return false }
+  // Text already moved under a newer parent remains the last child for appends.
+  checked("<b><div>x</b>y</span>z</div>",
+    "|     <b>\n|     <div>\n|       <b>\n|         \"x\"\n|       \"yz\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()])
+}
+
+pure outer_limit(): Bool {
+  for count in [8, 10] {
+  mut source = "<b>"
+  mut expected = "|     <b>\n"
+  mut indent = "    "
+  for level in 1..count + 1 {
+    source += "<div>"
+    expected += "| ${indent}<div>\n"
+    indent += "  "
+    if level <= 8 {
+      expected += "| ${indent}<b>\n"
+      if level == 8 { indent += "  " }
+    }
+  }
+  source += "x</b>y"
+  expected += "| ${indent}\"xy\"\n"
+  for level in 0..count { source += "</div>" }
+  mut codes: [html.comments.Code] = []
+  for index in 0..9 { codes = codes.append(html.comments.Code.UnexpectedEndTag()) }
+  if !checked(source, expected, codes) { return false }
+  }
+  // After exactly eight repairs, the replacement nobr is still current. Its
+  // next start must diagnose from stack scope and close it before inserting.
+  mut source = "<nobr>"
+  mut expected = "|     <nobr>\n"
+  mut indent = "    "
+  for level in 1..9 {
+    source += "<div>"
+    expected += "| ${indent}<div>\n"
+    indent += "  "
+    expected += "| ${indent}<nobr>\n"
+  }
+  source += "x</nobr><nobr>y</nobr>"
+  expected += "| ${indent}  \"x\"\n| ${indent}<nobr>\n| ${indent}  \"y\"\n"
+  for level in 0..8 { source += "</div>" }
+  mut codes: [html.comments.Code] = []
+  for index in 0..8 { codes = codes.append(html.comments.Code.UnexpectedEndTag()) }
+  codes = codes.append(html.comments.Code.UnexpectedStartTag())
+  checked(source, expected, codes)
+}
+
+pure limits(): Bool {
+  moved_prefix = prefix() + "<b><div></b><span>"
+  moved_source = moved_prefix + "x</span></div>"
+  // Before activation all nodes fit at depth four. The final x is at depth
+  // five, although stale arena metadata would incorrectly place it at six.
+  html.parse(moved_source, { ..structure.options(), depth: 5 }) or problem { return false }
+  Error(problem) <- html.parse(moved_source, { ..structure.options(), depth: 4 }) {
+    if problem.kind != html.Problem.DepthLimit() || problem.offset != moved_prefix.len() { return false }
+  } or { return false }
+  source = prefix() + "<b a=1><i><div>x</b>y</i></div>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  mut attrs = 0
+  mut output = 0
+  for node in parsed.nodes {
+    attrs += node.attributes.len()
+    output += node.name.encode_utf8().length() + node.text.encode_utf8().length()
+    for attribute in node.attributes { output += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
+  }
+  options = { ..structure.options(), nodes: parsed.nodes.len(), attributes: attrs, output_bytes: output, work: parsed.work }
+  exact <- html.parse(source, options) or problem { return false }
+  if exact != parsed { return false }
+  for bound in ["nodes", "attributes", "output", "work", "depth"] {
+    mut restricted = options
+    mut expected = html.Problem.WorkLimit()
+    if bound == "nodes" { value = options.nodes; if value > 0 { restricted = { ..options, nodes: value - 1 }; expected = html.Problem.NodeLimit() } }
+    if bound == "attributes" { if attrs > 0 { restricted = { ..options, attributes: attrs - 1 }; expected = html.Problem.AttributeLimit() } }
+    if bound == "output" { if output > 0 { restricted = { ..options, output_bytes: output - 1 }; expected = html.Problem.OutputLimit() } }
+    if bound == "work" { value = parsed.work; if value > 0 { restricted = { ..options, work: value - 1 } } }
+    if bound == "depth" { restricted = { ..options, depth: 5 }; expected = html.Problem.DepthLimit() }
+    Error(problem) <- html.parse(source, restricted) { if problem.kind != expected { return false } } or { return false }
+  }
+  // Sample throughout repair and final projection, not just the final charge.
+  mut budget = 1
+  while budget < parsed.work {
+    Error(problem) <- html.parse(source, { ..structure.options(), work: budget }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false }
+    budget += 257
+  }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("adoption moves complete subtrees across formatting families", moves(), "move tree mismatch"),
+   testing.expect("anchor and nobr starts use their distinct recovery ordering", starts(), "start tree mismatch"),
+   testing.expect("adoption inner-loop eviction and bookmark survive later repairs", inner_loop(), "inner-loop tree mismatch"),
+   testing.expect("adoption projects provenance links and pending text edits", projection(), "projection mismatch"),
+   testing.expect("adoption stops at eight outer iterations and preserves deeper content", outer_limit(), "outer-loop tree mismatch"),
+   testing.expect("adoption charges clones moves and finalisation", limits(), "resource mismatch")]
+}
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}

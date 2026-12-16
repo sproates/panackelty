@@ -6,10 +6,10 @@ run(wrong: Bool): Result[Unit, Str] {
   options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 0)
   print("context,count,sample,parse_ns,work,nodes")
   for count in [32, 128, 512] {
-    for context in ["paragraph", "crossing"] {
+    for context in ["paragraph", "crossing", "adoption"] {
       mut source = "<!doctype html><body>"
       for index in 0..count {
-        source += if context == "paragraph" { "<p><b>x</p>y</b>" } else { "<b><i>x</b>y</i>" }
+        source += if context == "paragraph" { "<p><b>x</p>y</b>" } else if context == "crossing" { "<b><i>x</b>y</i>" } else { "<b><div>x</b>y</div>" }
       }
       for sample in 0..3 {
         start <- time.now() or problem { return Error("Clock unavailable") }
@@ -18,6 +18,16 @@ run(wrong: Bool): Result[Unit, Str] {
         if parsed.nodes.len() != 5 + 5 * count || parsed.diagnostic_count != count { return Error("Formatting result size mismatch") }
         for index in 0..count {
           at = 5 + 5 * index
+          if context == "adoption" {
+            offset = 21 + 20 * index
+            expected = [html.Node(html.Kind.Element(), "b", "", [], Some(4), 3, offset, false),
+              html.Node(html.Kind.Element(), "div", "", [], Some(4), 3, offset + 3, false),
+              html.Node(html.Kind.Element(), "b", "", [], Some(at + 1), 4, offset + 9, true),
+              html.Node(html.Kind.Text(), "", "x", [], Some(at + 2), 5, offset + 8, false),
+              html.Node(html.Kind.Text(), "", if wrong { "z" } else { "y" }, [], Some(at + 1), 4, offset + 13, false)]
+            for slot in 0..5 { if parsed.nodes[at + slot] != expected[slot] { return Error("Formatting tree oracle mismatch") } }
+            continue
+          }
           outer = if context == "paragraph" { "p" } else { "b" }
           inner = if context == "paragraph" { "b" } else { "i" }
           original = parsed.nodes[at + 1]

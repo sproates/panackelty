@@ -3,6 +3,7 @@
 pub import "comment.panack" as comments
 pub import "references.panack" as references
 import "text_edits.panack" as text_edits
+import "topology.panack" as topology
 
 pub record Options {
   strict: Bool,
@@ -477,27 +478,39 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
 }
 
 // Arena text may be stale until finalisation; merge readers must consult edits.
-// Metadata and indices remain authoritative throughout parsing.
+// IDs remain stable; after activation, topology owns parent/order/depth metadata.
 record Stored { nodes: [Node], index: Nat, work: Nat }
 
-// Arena order is creation order; parent indices are authoritative. Later text
-// after </body> can extend an earlier body text node across outer comments.
-pure store_node(nodes: [Node], node: Node, used: Nat, options: Options): Result[Stored, ParseError] {
+// Before repair, creation order and parent indices identify the last sibling.
+// Later text after </body> can extend an earlier node across outer comments.
+pure store_node(nodes: [Node], node: Node, tree: Option[topology.slots.Table], used: Nat, options: Options): Result[Stored, ParseError] {
   mut work = used
-  if node.kind == Text() {
-    mut index = nodes.len()
-    // A child is always allocated after its parent. Earlier arena entries
-    // cannot be siblings, even when later body text follows outer comments.
-    first_child = match node.parent { Some(parent) => parent + 1, None() => 0 }
-    while index > first_child {
-      index = distance(index, 1)
-      previous = nodes[index]
-      next_work <- charge(work, 1, options, node.offset)
-      work = next_work
-      if previous.parent == node.parent {
-        if previous.kind != Text() { break }
-        // Return the existing index; the parse loop applies its pending text.
-        return Ok(Stored(nodes, index, work))
+  Some(table) <- tree {
+    if node.kind == Text() {
+      Some(parent) <- node.parent {
+        owner <- topology.slots.read(table, parent, work, options.work) or problem { return Error(tree_error(problem, node.offset)) }
+        work = owner.work
+        Some(last) <- owner.links.last {
+          if nodes[last].kind == Text() { return Ok(Stored(nodes, last, work)) }
+        }
+      }
+    }
+  } or {
+    if node.kind == Text() {
+      mut index = nodes.len()
+      // A child is always allocated after its parent. Earlier arena entries
+      // cannot be siblings, even when later body text follows outer comments.
+      first_child = match node.parent { Some(parent) => parent + 1, None() => 0 }
+      while index > first_child {
+        index = distance(index, 1)
+        previous = nodes[index]
+        next_work <- charge(work, 1, options, node.offset)
+        work = next_work
+        if previous.parent == node.parent {
+          if previous.kind != Text() { break }
+          // Return the existing index; the parse loop applies its pending text.
+          return Ok(Stored(nodes, index, work))
+        }
       }
     }
   }
@@ -532,7 +545,9 @@ pure definition(name: Str): Bool { name == "dd" || name == "dt" }
 pure scoped_end(name: Str): Bool { container(name) || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
 
 pure formatting(name: Str): Bool {
-  name == "a" || name == "b" || name == "i" || name == "em" || name == "strong" || name == "code"
+  name == "a" || name == "b" || name == "i" || name == "em" || name == "strong" || name == "code" ||
+    name == "big" || name == "font" || name == "nobr" || name == "s" || name == "small" ||
+    name == "strike" || name == "tt" || name == "u"
 }
 
 // Special stack entries currently admitted by this parser. Ordinary end tags
@@ -631,8 +646,7 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
 }
 
 pure phrasing(name: Str): Bool {
-  body_void(name) || name == "span" || name == "a" || name == "em" || name == "strong" ||
-    name == "b" || name == "i" || name == "code" || name == "br" || name == "img" || name == "textarea" || name == "style" || name == "script" || inline_element(name)
+  body_void(name) || name == "span" || formatting(name) || name == "textarea" || name == "style" || name == "script" || inline_element(name)
 }
 
 pure block_start(name: Str): Bool {
@@ -643,6 +657,7 @@ pure block_start(name: Str): Bool {
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
+  if formatting(parent) || parent == "span" || inline_element(parent) { return flow(name) }
   if name == "xmp" && parent != "head" { return true }
   if (name == "li" || definition(name)) && parent != "head" { return true }
   if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" || definition(parent) { flow(name) } else { phrasing(name) }
@@ -845,31 +860,61 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   Ok(Token(Text(), "", value.text, [], false, false, false, end, value.work, value.notes))
 }
 
-record Allocated { nodes: [Node], index: Nat, work: Nat, output: Nat, attributes: Nat }
+pure tree_error(problem: topology.slots.Problem, offset: Nat): ParseError {
+  kind = match problem {
+    topology.slots.Problem.WorkLimit() => WorkLimit(),
+    topology.slots.Problem.NodeLimit() => NodeLimit(),
+    topology.slots.Problem.DepthLimit() => DepthLimit(),
+    topology.slots.Problem.Invalid() => Unsupported()
+  }
+  fail(kind, offset, "ordered tree repair limit or invariant")
+}
 
-pure allocate(nodes: [Node], node: Node, used: Nat, output: Nat, attributes: Nat,
+record Allocated { nodes: [Node], index: Nat, tree: Option[topology.slots.Table], work: Nat, output: Nat, attributes: Nat }
+
+pure allocate(nodes: [Node], node: Node, tree: Option[topology.slots.Table], used: Nat, output: Nat, attributes: Nat,
   options: Options): Result[Allocated, ParseError] {
-  if node.depth > options.depth { return Error(fail(DepthLimit(), node.offset, "tree depth limit")) }
+  // Stored depths belong to the append-only arena. Ordered insertion checks the
+  // actual parent chain and complete subtree once repair has activated.
+  if tree == None() && node.depth > options.depth { return Error(fail(DepthLimit(), node.offset, "tree depth limit")) }
   total_attributes = attributes + node.attributes.len()
   if total_attributes > options.attributes { return Error(fail(AttributeLimit(), node.offset, "document attribute limit")) }
   mut total = output + node.name.encode_utf8().length() + node.text.encode_utf8().length()
   for attribute in node.attributes { total += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
   if total > options.output_bytes { return Error(fail(OutputLimit(), node.offset, "retained document byte limit")) }
-  stored <- store_node(nodes, node, used, options)
-  Ok(Allocated(stored.nodes, stored.index, stored.work, total, total_attributes))
+  stored <- store_node(nodes, node, tree, used, options)
+  Some(table) <- tree {
+    if stored.index == nodes.len() {
+      added <- topology.allocate(table, stored.work, options.work, options.nodes) or problem { return Error(tree_error(problem, node.offset)) }
+      Some(parent) <- node.parent {
+        attached <- topology.insert(added.table, stored.index, parent, None(), added.work, options.work, options.depth) or problem { return Error(tree_error(problem, node.offset)) }
+        return Ok(Allocated(stored.nodes, stored.index, Some(attached.table), attached.work, total, total_attributes))
+      }
+      return Ok(Allocated(stored.nodes, stored.index, Some(added.table), added.work, total, total_attributes))
+    }
+  }
+  Ok(Allocated(stored.nodes, stored.index, tree, stored.work, total, total_attributes))
 }
 
 record Format { node: Nat, original: Nat }
 record FormatList { entries: [Option[Format]], work: Nat }
-record Reconstructed { nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], work: Nat, output: Nat, attributes: Nat }
-record FormatClosed { open: Nat, entries: [Option[Format]], work: Nat, diagnostic: Bool }
+record Reconstructed { nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], tree: Option[topology.slots.Table], work: Nat, output: Nat, attributes: Nat }
+record FormatClosed { state: Reconstructed, diagnostics: Nat }
 
-// F1 never reparents an existing node. Formatting entries are created only in
-// body mode, so their stored depth is their stack position when still open.
-// The later adoption layer must replace this test if it invalidates that invariant.
-pure format_on_stack(nodes: [Node], stack: [Nat], open: Nat, id: Nat): Bool {
+// The original depth is a safe positive hint. Absence is conclusive only before
+// adoption; afterwards search the actual stack with an explicit work charge.
+record Position { index: Option[Nat], work: Nat }
+pure format_position(nodes: [Node], stack: [Nat], open: Nat, id: Nat, tree: Option[topology.slots.Table], used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
   depth = nodes[id].depth
-  depth < open && stack[depth] == id
+  if depth < open && stack[depth] == id { return Ok(Position(Some(depth), used)) }
+  if tree == None() { return Ok(Position(None(), used)) }
+  mut work = used
+  for slot in 0..open {
+    charged <- charge(work, 1, options, offset)
+    work = charged
+    if stack[slot] == id { return Ok(Position(Some(slot), work)) }
+  }
+  Ok(Position(None(), work))
 }
 
 pure remove_format(entries: [Option[Format]], removed: Nat, used: Nat, offset: Nat, options: Options): Result[FormatList, ParseError] {
@@ -925,7 +970,7 @@ pure add_format(nodes: [Node], entries: [Option[Format]], id: Nat, used: Nat, of
   Ok(FormatList(result.append(Some(Format(id, id))), copied))
 }
 
-pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], used: Nat,
+pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], tree: Option[topology.slots.Table], used: Nat,
   output: Nat, attributes: Nat, offset: Nat, options: Options): Result[Reconstructed, ParseError] {
   mut work = used
   mut first = entries.len()
@@ -934,10 +979,12 @@ pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format
     charged <- charge(work, 1, options, offset)
     work = charged
     item = match entries[previous] { None() => { break }, Some(value) => value }
-    if format_on_stack(nodes, stack, open, item.node) { break }
+    position <- format_position(nodes, stack, open, item.node, tree, work, offset, options)
+    work = position.work
+    if position.index != None() { break }
     first = previous
   }
-  if first == entries.len() { return Ok(Reconstructed(nodes, stack, open, entries, work, output, attributes)) }
+  if first == entries.len() { return Ok(Reconstructed(nodes, stack, open, entries, tree, work, output, attributes)) }
   mut active: [Option[Format]] = []
   for index in 0..first {
     copied <- charge(work, 2 * (active.len() + 1), options, offset)
@@ -945,6 +992,7 @@ pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format
     active = active.append(entries[index])
   }
   mut arena = nodes
+  mut ordered = tree
   mut current_stack: [Nat] = []
   copied_stack <- charge(work, open, options, offset)
   work = copied_stack
@@ -962,29 +1010,31 @@ pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format
     work = charged
     parent_id = current_stack[distance(current_stack.len(), 1)]
     created <- allocate(arena, Node(Element(), original.name, "", original.attributes,
-      Some(parent_id), arena[parent_id].depth + 1, offset, true), work, total_output, total_attributes, options)
-    arena = created.nodes; work = created.work
+      Some(parent_id), arena[parent_id].depth + 1, offset, true), ordered, work, total_output, total_attributes, options)
+    arena = created.nodes; ordered = created.tree; work = created.work
     total_output = created.output; total_attributes = created.attributes
     current_stack = current_stack.append(created.index)
     active = active.append(Some(Format(created.index, item.original)))
   }
-  Ok(Reconstructed(arena, current_stack, current_stack.len(), active, work, total_output, total_attributes))
+  Ok(Reconstructed(arena, current_stack, current_stack.len(), active, ordered, work, total_output, total_attributes))
 }
 
-pure end_format(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], name: Str,
-  used: Nat, offset: Nat, data: Bytes, options: Options): Result[FormatClosed, ParseError] {
+record Adopted { state: Reconstructed, again: Bool, diagnostic: Bool }
+
+pure end_format_step(state: Reconstructed, name: Str, offset: Nat, data: Bytes, options: Options, first: Bool): Result[Adopted, ParseError] {
+  nodes = state.nodes; stack = state.stack; open = state.open; entries = state.entries
   mut cursor = entries.len()
-  mut work = used
+  mut work = state.work
   mut found: Option[Nat] = None()
   current = stack[distance(open, 1)]
-  if nodes[current].name == name {
+  if first && nodes[current].name == name {
     mut listed = false
     for entry in entries {
       charged <- charge(work, 1, options, offset)
       work = charged
       Some(item) <- entry { if item.node == current { listed = true; break } }
     }
-    if !listed { return Ok(FormatClosed(distance(open, 1), entries, work, false)) }
+    if !listed { return Ok(Adopted({ ..state, open: distance(open, 1), work: work }, false, false)) }
   }
   while cursor > 0 {
     cursor -= 1
@@ -998,8 +1048,9 @@ pure end_format(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]
   Some(at) <- found {
     item = match entries[at] { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "formatting marker selected")) } }
     checked <- charge(work, 1, options, offset)
-    work = checked
-    live = format_on_stack(nodes, stack, open, item.node)
+    position <- format_position(nodes, stack, open, item.node, state.tree, checked, offset, options)
+    work = position.work
+    live = position.index != None()
     diagnostic = !live || stack[distance(open, 1)] != item.node
     if diagnostic && options.strict {
       charge(work, offset + 1, options, offset) or problem { return Error(problem) }
@@ -1007,26 +1058,221 @@ pure end_format(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]
     }
     if !live {
       removed <- remove_format(entries, at, work, offset, options)
-      return Ok(FormatClosed(open, removed.entries, removed.work, true))
+      return Ok(Adopted({ ..state, entries: removed.entries, work: removed.work }, false, true))
     }
-    target = nodes[item.node].depth
+    target = position.index ?? 0
     for slot in target + 1..open {
       charged <- charge(work, 1, options, offset)
       work = charged
       if special(nodes[stack[slot]].name) {
-        return Error(fail(Unsupported(), offset, "formatting end needs adoption subtree moves"))
+        repaired <- adopt({ ..state, work: work }, at, target, slot, offset, options)
+        return Ok(Adopted(repaired, true, diagnostic))
       }
     }
     removed <- remove_format(entries, at, work, offset, options)
-    return Ok(FormatClosed(target, removed.entries, removed.work, diagnostic))
+    return Ok(Adopted({ ..state, open: target, entries: removed.entries, work: removed.work }, false, diagnostic))
   }
   closed <- close_ordinary(nodes, stack, open, name, work, offset, options)
-  Ok(FormatClosed(closed.open, entries, closed.work, closed.diagnostic))
+  Ok(Adopted({ ..state, open: closed.open, work: closed.work }, false, closed.diagnostic))
+}
+
+pure end_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, options: Options): Result[FormatClosed, ParseError] {
+  mut current = state
+  mut diagnostics = 0
+  for iteration in 0..8 {
+    step <- end_format_step(current, name, offset, data, options, iteration == 0)
+    current = step.state
+    if step.diagnostic { diagnostics += 1 }
+    if !step.again { break }
+  }
+  Ok(FormatClosed(current, diagnostics))
+}
+
+// Adoption operates on stable IDs. No payload is reordered until finalisation.
+// Only admitted HTML contexts reach this routine: no table foster parenting,
+// foreign content, template markers, scripting or sanitizer redirection.
+pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
+  offset: Nat, options: Options): Result[Reconstructed, ParseError] {
+  mut work = state.work
+  mut tree = match state.tree {
+    Some(table) => table,
+    None() => {
+      copied <- charge(work, state.nodes.len(), options, offset)
+      mut parents: [Option[Nat]] = []
+      for node in state.nodes { parents = parents.append(node.parent) }
+      active <- topology.activate(parents, copied, options.work, options.nodes, options.depth) or problem { return Error(tree_error(problem, offset)) }
+      work = active.work
+      active.table
+    }
+  }
+  item = match state.entries[entry_index] { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "adoption marker selected")) } }
+  common = state.stack[distance(target, 1)]
+  block = state.stack[furthest]
+  mut arena = state.nodes
+  mut entries = state.entries
+  copied <- charge(work, state.open, options, offset)
+  work = copied
+  mut stack: [Nat] = []
+  for slot in 0..state.open { stack = stack.append(state.stack[slot]) }
+  mut output = state.output
+  mut attributes = state.attributes
+  mut bookmark = entry_index
+  mut bookmark_moved = false
+  mut last = block
+  mut cursor = furthest
+  mut inner = 0
+  while cursor > target + 1 {
+    cursor = distance(cursor, 1)
+    inner += 1
+    id = stack[cursor]
+    mut listed: Option[Nat] = None()
+    for slot in 0..entries.len() {
+      charged <- charge(work, 1, options, offset)
+      work = charged
+      Some(value) <- entries[slot] { if value.node == id { listed = Some(slot); break } }
+    }
+    if inner > 3 {
+      Some(slot) <- listed {
+        removed <- remove_format(entries, slot, work, offset, options)
+        entries = removed.entries; work = removed.work
+        if slot < bookmark && bookmark > 0 { bookmark -= 1 }
+        listed = None()
+      }
+    }
+    Some(slot) <- listed {
+      original = match entries[slot] { Some(value) => value.original, None() => { return Error(fail(Unsupported(), offset, "missing adoption entry")) } }
+      source = arena[original]
+      mut bytes = source.name.encode_utf8().length()
+      for attribute in source.attributes { bytes += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
+      charged <- charge(work, 1 + bytes + source.attributes.len() + 2 * (entries.len() + stack.len()), options, offset)
+      clone <- allocate(arena, Node(Element(), source.name, "", source.attributes, None(), 0, offset, true), Some(tree), charged, output, attributes, options)
+      arena = clone.nodes; work = clone.work; output = clone.output; attributes = clone.attributes
+      tree = clone.tree ?? tree
+      mut replaced: [Option[Format]] = []
+      for index in 0..entries.len() { replaced = replaced.append(if index == slot { Some(Format(clone.index, original)) } else { entries[index] }) }
+      entries = replaced
+      mut active: [Nat] = []
+      for index in 0..stack.len() { active = active.append(if index == cursor { clone.index } else { stack[index] }) }
+      stack = active
+      if !bookmark_moved { bookmark = slot + 1; bookmark_moved = true }
+      moved <- topology.insert(tree, last, clone.index, None(), work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
+      tree = moved.table; work = moved.work; last = clone.index
+    } or {
+      charged <- charge(work, 2 * stack.len(), options, offset)
+      work = charged
+      mut active: [Nat] = []
+      for index in 0..stack.len() { if index != cursor { active = active.append(stack[index]) } }
+      stack = active
+    }
+  }
+  moved <- topology.insert(tree, last, common, None(), work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
+  tree = moved.table; work = moved.work
+  source = arena[item.original]
+  mut bytes = source.name.encode_utf8().length()
+  for attribute in source.attributes { bytes += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
+  clone_work <- charge(work, 1 + bytes + source.attributes.len(), options, offset)
+  clone <- allocate(arena, Node(Element(), source.name, "", source.attributes, None(), 0, offset, true), Some(tree), clone_work, output, attributes, options)
+  arena = clone.nodes; tree = clone.tree ?? tree; output = clone.output; attributes = clone.attributes
+  children <- topology.move_children(tree, block, clone.index, clone.work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
+  attached <- topology.insert(children.table, clone.index, block, None(), children.work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
+  tree = attached.table; work = attached.work
+  // The bookmark is a gap in the old list. Removing the formatting element
+  // before that gap shifts it left; inner-loop removals adjusted it above.
+  mut kept: [Option[Format]] = []
+  for index in 0..entries.len() {
+    charged <- charge(work, 1 + 2 * (kept.len() + 1), options, offset)
+    work = charged
+    value = entries[index]
+    Some(entry) <- value {
+      if entry.node == item.node {
+        if index < bookmark && bookmark > 0 { bookmark -= 1 }
+        continue
+      }
+    }
+    kept = kept.append(value)
+  }
+  mut active_entries: [Option[Format]] = []
+  for index in 0..kept.len() + 1 {
+    charged <- charge(work, 4 * (active_entries.len() + 2), options, offset)
+    work = charged
+    if index == bookmark { active_entries = active_entries.append(Some(Format(clone.index, item.original))) }
+    if index < kept.len() { active_entries = active_entries.append(kept[index]) }
+  }
+  mut active_stack: [Nat] = []
+  for id in stack {
+    charged <- charge(work, 4 * (active_stack.len() + 2), options, offset)
+    work = charged
+    if id != item.node { active_stack = active_stack.append(id) }
+    if id == block { active_stack = active_stack.append(clone.index) }
+  }
+  Ok(Reconstructed(arena, active_stack, active_stack.len(), active_entries, Some(tree), work, output, attributes))
 }
 
 pure reconstruct_start(name: Str): Bool {
   name == "span" || formatting(name) || inline_element(name) || name == "xmp" ||
     name == "area" || name == "br" || name == "embed" || name == "img" || name == "input" || name == "wbr"
+}
+
+record FormatStarted { state: Reconstructed, unexpected: Bool, end_diagnostics: Nat }
+pure start_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, options: Options): Result[FormatStarted, ParseError] {
+  mut current = state
+  // nobr reconstructs before its scope test; a searches its existing list first.
+  if name == "nobr" {
+    rebuilt <- reconstruct(current.nodes, current.stack, current.open, current.entries, current.tree, current.work, current.output, current.attributes, offset, options)
+    current = rebuilt
+  }
+  mut selected: Option[Nat] = None()
+  if name == "nobr" {
+    // Scope is a stack property, independent of Noah's Ark list eviction.
+    // html is the only scope boundary admitted by this parser.
+    mut cursor = current.open
+    while cursor > 0 {
+      cursor -= 1
+      charged <- charge(current.work, 1, options, offset)
+      current = { ..current, work: charged }
+      id = current.stack[cursor]
+      if current.nodes[id].name == "nobr" { selected = Some(id); break }
+      if current.nodes[id].name == "html" { break }
+    }
+  } else {
+    mut cursor = current.entries.len()
+    while cursor > 0 {
+      cursor -= 1
+      charged <- charge(current.work, 1, options, offset)
+      current = { ..current, work: charged }
+      entry = match current.entries[cursor] { Some(value) => value, None() => { break } }
+      if current.nodes[entry.original].name == name { selected = Some(entry.node); break }
+    }
+  }
+  Some(id) <- selected {
+    if options.strict {
+      charge(current.work, offset + 1, options, offset) or problem { return Error(problem) }
+      return Error(syntax(data, references.Issue(comments.Code.UnexpectedStartTag(), offset)))
+    }
+    closed <- end_format(current, name, offset, data, options)
+    current = closed.state
+    if name == "a" {
+      // The original anchor may survive the bounded adoption loop. Remove only
+      // its identity, not newer reconstructed/replacement anchors of that name.
+      mut entries: [Option[Format]] = []
+      mut stack: [Nat] = []
+      mut work = current.work
+      for entry in current.entries {
+        charged <- charge(work, 1 + 2 * (entries.len() + 1), options, offset)
+        work = charged
+        Some(value) <- entry { if value.node == id { continue } }
+        entries = entries.append(entry)
+      }
+      for slot in 0..current.open {
+        charged <- charge(work, 1 + 2 * (stack.len() + 1), options, offset)
+        work = charged
+        if current.stack[slot] != id { stack = stack.append(current.stack[slot]) }
+      }
+      current = { ..current, entries: entries, stack: stack, open: stack.len(), work: work }
+    }
+    return Ok(FormatStarted(current, true, closed.diagnostics))
+  }
+  Ok(FormatStarted(current, false, 0))
 }
 
 pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
@@ -1041,6 +1287,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut nodes = [Node(DocumentRoot(), "", "", [], None(), 0, 0, false)]
   mut edits = text_edits.Edits.Empty()
   mut formats: [Option[Format]] = []
+  mut tree: Option[topology.slots.Table] = None()
   mut stack: [Nat] = [0]
   mut open: Nat = 1
   mut index: Nat = 0
@@ -1110,6 +1357,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       opening = !token.eof && token.kind == Element() && !token.closing
       mut implied = ""
       mut tree_issue: Option[comments.Code] = None()
+      mut tree_issue_count = 1
 
       if phase != InBody() && token.closing && (scoped_end(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
@@ -1253,9 +1501,12 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           parent_index = stack[distance(open, 1)]
           ready = true
         } else if token.closing && formatting(token.name) {
-          closed <- end_format(nodes, stack, open, formats, token.name, work, start, data, options)
-          open = closed.open; formats = closed.entries; work = closed.work
-          if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          closed <- end_format(Reconstructed(nodes, stack, open, formats, tree, work, output_bytes, attribute_count), token.name, start, data, options)
+          changed = closed.state
+          nodes = changed.nodes; stack = changed.stack; open = changed.open
+          formats = changed.entries; tree = changed.tree; work = changed.work
+          output_bytes = changed.output; attribute_count = changed.attributes
+          if closed.diagnostics > 0 { tree_issue = Some(comments.Code.UnexpectedEndTag()); tree_issue_count = closed.diagnostics }
           discard = true
         } else if token.closing && parent_name != token.name &&
           (token.name == "p" || token.name == "li" || scoped_end(token.name) || heading(token.name) || definition(token.name)) {
@@ -1290,19 +1541,20 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         } else { ready = true }
       }
       Some(code) <- tree_issue {
-        diagnostic_count += 1
-        if options.strict || diagnostics.len() < options.diagnostics {
+        diagnostic_count += tree_issue_count
+        for occurrence in 0..tree_issue_count { if options.strict || diagnostics.len() < options.diagnostics {
           charged <- charge(work, start + 1, options, start)
           work = charged
           problem = syntax(data, references.Issue(code, start))
           if options.strict { return Error(problem) }
           Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
-        }
+        } }
       }
       if implied != "" {
         parent = nodes[parent_index]
-        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), work, output_bytes, attribute_count, options)
+        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), tree, work, output_bytes, attribute_count, options)
         nodes = created.nodes
+        tree = created.tree
         work = created.work
         output_bytes = created.output
         if implied == "html" { html_index = created.index }
@@ -1317,12 +1569,32 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     if token.eof { break }
     if discard { continue }
+    if text_name == "" && phase == InBody() && token.kind == Element() && !token.closing &&
+      (token.name == "a" || token.name == "nobr") {
+      prepared <- start_format(Reconstructed(nodes, stack, open, formats, tree, work, output_bytes, attribute_count), token.name, start, data, options)
+      changed = prepared.state
+      nodes = changed.nodes; stack = changed.stack; open = changed.open; formats = changed.entries
+      tree = changed.tree; work = changed.work; output_bytes = changed.output; attribute_count = changed.attributes
+      parent_index = stack[distance(open, 1)]
+      if prepared.unexpected {
+        diagnostic_count += 1 + prepared.end_diagnostics
+        for occurrence in 0..1 + prepared.end_diagnostics {
+          if diagnostics.len() < options.diagnostics {
+            charged <- charge(work, start + 1, options, start)
+            work = charged
+            code = if occurrence == 0 { comments.Code.UnexpectedStartTag() } else { comments.Code.UnexpectedEndTag() }
+            problem = syntax(data, references.Issue(code, start))
+            Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+          }
+        }
+      }
+    }
     if formats.len() > 0 && text_name == "" &&
       (phase == InBody() || phase == AfterBody() || phase == AfterHtml()) &&
       (token.kind == Text() || (token.kind == Element() && !token.closing && reconstruct_start(token.name))) {
-      rebuilt <- reconstruct(nodes, stack, open, formats, work, output_bytes, attribute_count, start, options)
+      rebuilt <- reconstruct(nodes, stack, open, formats, tree, work, output_bytes, attribute_count, start, options)
       nodes = rebuilt.nodes; stack = rebuilt.stack; open = rebuilt.open
-      formats = rebuilt.entries; work = rebuilt.work
+      formats = rebuilt.entries; tree = rebuilt.tree; work = rebuilt.work
       output_bytes = rebuilt.output; attribute_count = rebuilt.attributes
       parent_index = stack[distance(open, 1)]
     }
@@ -1339,21 +1611,12 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
       if !wrapper && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
-      if token.name == "a" {
-        for entry in formats {
-          ancestor_work <- charge(work, 1, options, start)
-          work = ancestor_work
-          Some(item) <- entry {
-            if nodes[item.original].name == "a" { return Error(fail(Unsupported(), start, "nested anchors need formatting recovery")) }
-          }
-        }
-      }
     }
     if token.kind == Text() && (parent.name == "ul" || parent.name == "ol") && !whitespace(token.text) {
       return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
     }
     created <- allocate(nodes, Node(token.kind, token.name, token.text, token.attributes,
-      Some(parent_index), parent.depth + 1, start, false), work, output_bytes, attribute_count, options)
+      Some(parent_index), parent.depth + 1, start, false), tree, work, output_bytes, attribute_count, options)
     work = created.work
     if created.index < nodes.len() {
       updated <- text_edits.merge(edits, created.index, nodes[created.index].text, token.text, work, options.work) or problem {
@@ -1363,6 +1626,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       work = updated.work
     }
     nodes = created.nodes
+    tree = created.tree
     output_bytes = created.output
     attribute_count = created.attributes
     if token.kind == Element() && formatting(token.name) {
@@ -1396,6 +1660,15 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     nodes = finished
     work = finished_work
+  }
+  Some(final_tree) <- tree {
+    ordered <- topology.materialise(final_tree, work, options.work, options.depth) or problem { return Error(tree_error(problem, data.length())) }
+    charged <- charge(ordered.work, 3 * ordered.nodes.len(), options, data.length())
+    mut projected: [Node] = []
+    for visit in ordered.nodes {
+      projected = projected.append({ ..nodes[visit.id], parent: visit.parent, depth: visit.depth })
+    }
+    nodes = projected; work = charged
   }
   Ok(Document(nodes, diagnostics, diagnostic_count, diagnostic_count > diagnostics.len(), work, mode))
 }

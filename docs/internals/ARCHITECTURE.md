@@ -221,9 +221,13 @@ construction fails explicitly; this is not the installed HTML API.
 `src/html/topology_slots.panack` is a separately tested storage candidate for
 future ordered tree repair. It retains stable logical IDs in persistent 32-entry
 pages and branches, charging path reads and copies before they occur. Existing
-parser execution does not use it. Link reciprocity, cycles, attachment, depth and
-preorder materialisation belong to the subsequent topology layer; arbitrary link
-values in the storage layer are not validated as a tree. See the
+parser execution does not use it. `src/html/topology.panack` supplies ordered
+attachment, subtree moves, detachment and moving all children, preserving stable
+IDs and immutable failure semantics. It activates creation-order parent links,
+checks all forest components and produces canonical preorder IDs with remapped
+parents and recomputed depths. Payload projection remains with the caller;
+formatting recovery has not yet activated this layer in the parser. Arbitrary
+link values in the storage layer are not validated as a tree. See the
 [backend measurements](../roadmap/records/html-topology-backend.md).
 
 `src/html/` contains internal pure HTML tokenizer work, starting with the bounded

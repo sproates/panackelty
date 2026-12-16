@@ -5,6 +5,13 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
+16 December checkpoint: extraction is corrected and the
+[ordered repair layer](html-tree-repair.md) implements activation, transactional
+graph edits, whole-subtree depth checks and canonical preorder identities. Parser
+activation/payload projection and F1 formatting recovery are next. Functional
+delivery now takes priority over further backend experiments; retain regression
+controls and investigate material regressions or practical usability failures.
+
 ## Confirmed prerequisite
 
 The current Node arena is in creation order. Parent indices describe the actual

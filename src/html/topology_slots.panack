@@ -6,7 +6,7 @@ pub record Links {
 }
 pub enum Slots { Empty, Page(Map[Nat, Links]), Branch(Map[Nat, Slots]) }
 pub record Table { root: Slots, width: Nat, count: Nat }
-pub enum Problem { Invalid, WorkLimit, NodeLimit }
+pub enum Problem { Invalid, WorkLimit, NodeLimit, DepthLimit }
 pub record Read { links: Links, work: Nat }
 pub record Written { table: Table, work: Nat }
 record Changed { root: Slots, work: Nat }

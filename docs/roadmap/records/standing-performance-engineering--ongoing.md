@@ -19,6 +19,16 @@ establishment tranche below has its own stable denominator.
 
 ## Development default after PR #810
 
+### Functional HTML delivery balance, 16 December 2026
+
+Owner direction prioritises completing parser behaviour over further storage
+experiments. Retain existing regression checks and investigate material
+regressions or practical usability failures. The [ordered repair slice](html-tree-repair.md)
+delivers activation, graph edits and canonical output; its 32/128/512-node controls
+verify full results and record total work. Potentially quadratic traversal/output
+charges remain explicit. The parser's ordinary path is unchanged, and integration
+and comparative acceptance remain the implementation owner's responsibility.
+
 ### Early HTML optimisation — 15 December 2026
 
 Owner direction moves optimisation into active implementation work now. The

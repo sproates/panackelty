@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [ordered tree repair](roadmap/records/html-tree-repair.md) adds activation, insertion, detachment, subtree and child moves, forest checks and canonical output with remapped parents/depths. Functional tests preserve complete output, payload provenance and failure atomicity. Parser integration accompanies formatting recovery next. Functional delivery takes priority over further storage experiments, with regression checks retained. Delivery takes effect on validated integration into `next`; release allocation and the provisional 22.25-point programme estimate are unchanged.
+
 RM#191 / GI#789: the [measured topology slot-store candidate](roadmap/records/html-topology-backend.md) provides stable IDs, persistent snapshots and bounded page copies for later tree repair. Independent storage checks, six source/saved test groups and 307 native assertions pass; the paged candidate improves large-update workloads but has slower reads and small-workload regressions. Parser activation, transactional moves and materialisation remain the next gate. Delivery takes effect on validated integration into `next`; programme scope and the 22.25-point estimate are unchanged.
 
 RM#191 / GI#789: the [extraction tree-order checkpoint](roadmap/records/html-extraction-tree-order.md) corrects lost late anchor text and records the reviewed [formatting recovery design](roadmap/records/html-formatting-recovery-design.md). Indexed fallback and guarded decrement reduce the measured candidate costs. Independent review supports the bounded correction; mixed end-to-end timings and fallback limits remain documented. Delivery takes effect on validated integration into `next`. Programme scope and the 22.25-point estimate are unchanged.
@@ -1526,7 +1528,7 @@ delivery or a working crawler.
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 Copies on other branches or release tags are snapshots, not current progress.
 
-Updated: 4 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 16 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The

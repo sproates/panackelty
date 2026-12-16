@@ -168,7 +168,7 @@ limits, diagnostics, Unicode, document structure, extraction and explicit failur
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
-records accepted, explicitly unsupported and inapplicable states. Broad recovery, table foster parenting,
+records accepted, explicitly unsupported and inapplicable states. Broad recovery, special table contexts,
 templates, foreign content,
 fragments, selectors, public handles and comparative acceptance remain outstanding.
 
@@ -320,7 +320,14 @@ Structured tables now support captions, columns, sections, rows and cells,
 including omitted wrappers and endings and nested tables inside cells/captions.
 Cell/caption markers isolate formatting; table scope differs from general scope.
 Whitespace, comments and inert scripts/styles preserve table parentage without
-reconstructing outer formatting. Misplaced content requiring foster parenting,
-and special table form/input/template rules, remain explicit Unsupported gates.
+reconstructing outer formatting. Special table form/input/template/select rules
+remain explicit Unsupported gates.
 See the [table delivery record](../../docs/roadmap/records/html-table-structure.md)
 for limits, complete-tree tests and performance controls.
+
+Misplaced table text and admitted body elements now use foster insertion before
+the innermost table in its live parent. Ordered topology preserves preceding-text
+coalescing, formatting reconstruction/adoption and canonical extraction order.
+Pending character runs retain token boundaries, lexical diagnostic order and
+source offsets, including transitions out of colgroups. See the
+[foster-recovery record](../../docs/roadmap/records/html-foster-recovery.md).

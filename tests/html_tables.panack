@@ -7,7 +7,7 @@ pure prefix(): Str { "<!doctype html><body>" }
 pure root(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
 pure end_error(): html.comments.Code { html.comments.Code.UnexpectedEndTag() }
 pure start_error(): html.comments.Code { html.comments.Code.UnexpectedStartTag() }
-pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
+pub pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
   for cap in [0, 1, 32] {
     parsed <- html.parse(prefix() + input, { ..structure.options(), diagnostics: cap }) or problem { return false }
     if structure.tree(parsed.nodes) != root() + expected || parsed.diagnostic_count != codes.len() { return false }
@@ -195,7 +195,7 @@ pure limits_provenance(): Bool {
 }
 
 pure boundaries_quirks(): Bool {
-  for input in ["<table>x", "<table> x ", "<table>&#32;x&Tab;", "<table><tbody>x", "<table><tr><div>", "<table><form>", "<table><input type=hidden>", "<table><template>"] {
+  for input in ["<table><form>", "<table><input type=hidden>", "<table><template>", "<table><select>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   if !checked("<p>A<table></table>B", "|     <p>\n|       \"A\"\n|     <table>\n|     \"B\"\n", []) { return false }

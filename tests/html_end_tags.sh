@@ -37,6 +37,26 @@ grep -qx 'tests: 7, failures: 0' "$work/marker-source.out"
 "$panack" run "$work/table.bc" > "$work/table-saved.out"
 cmp "$work/table-source.out" "$work/table-saved.out"
 grep -qx 'tests: 8, failures: 0' "$work/table-source.out"
+"$panack" tests/html_foster.panack > "$work/foster-source.out"
+"$panack" compile tests/html_foster.panack -o "$work/foster.bc" > /dev/null
+"$vm" check "$work/foster.bc" > /dev/null
+"$panack" run "$work/foster.bc" > "$work/foster-saved.out"
+cmp "$work/foster-source.out" "$work/foster-saved.out"
+grep -qx 'tests: 6, failures: 0' "$work/foster-source.out"
+"$panack" compile tests/html_foster_profile.panack -o "$work/foster-profile.bc" > /dev/null
+"$vm" check "$work/foster-profile.bc" > /dev/null
+"$panack" tests/html_foster_profile.panack > "$work/foster-profile-source.csv"
+"$panack" run "$work/foster-profile.bc" > "$work/foster-profile-saved.csv"
+cut -d, -f1-3,5-6 "$work/foster-profile-source.csv" > "$work/foster-source-shape.csv"
+cut -d, -f1-3,5-6 "$work/foster-profile-saved.csv" > "$work/foster-saved-shape.csv"
+cmp "$work/foster-source-shape.csv" "$work/foster-saved-shape.csv"
+for mode in source saved; do
+  if [ "$mode" = source ]; then set -- tests/html_foster_profile.panack; else set -- run "$work/foster-profile.bc"; fi
+  if "$panack" "$@" --wrong > "$work/foster-wrong.out" 2> "$work/foster-wrong.err"; then
+    echo 'Mutated foster oracle unexpectedly passed' >&2; exit 1
+  fi
+  grep -qx 'Foster tree oracle mismatch' "$work/foster-wrong.err"
+done
 "$panack" compile tests/html_table_profile.panack -o "$work/table-profile.bc" > /dev/null
 "$vm" check "$work/table-profile.bc" > /dev/null
 "$panack" tests/html_table_profile.panack > "$work/table-profile-source.csv"

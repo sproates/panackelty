@@ -20,13 +20,13 @@ cmp tests/fixtures/html_document/page.stdout "$work/source.out"
 "$vm" check "$work/extract.bc" > /dev/null
 "$panack" run "$work/extract.bc" tests/fixtures/html_document/page.html > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables; do
+for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables foster; do
   "$panack" "$example" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-source.out"
   "$panack" run "$work/extract.bc" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-bytecode.out"
   cmp "tests/fixtures/html_document/$fixture.stdout" "$work/ordinary-source.out"
   cmp "$work/ordinary-source.out" "$work/ordinary-bytecode.out"
 done
-printf '<!doctype html><html><head></head><body><table>misplaced</table></body></html>' > "$work/unsupported.html"
+printf '<!doctype html><html><head></head><body><table><form></table></body></html>' > "$work/unsupported.html"
 printf '\377' > "$work/invalid.html"
 for mode in source bytecode; do
   for input in unsupported invalid missing; do
@@ -42,7 +42,7 @@ for mode in source bytecode; do
     test ! -s "$work/error.out"
     test -s "$work/error.err"
     case "$input" in
-      unsupported) grep -q 'table content needs foster parenting or special table recovery' "$work/error.err" ;;
+      unsupported) grep -q 'special table recovery not implemented' "$work/error.err" ;;
       invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
     esac
   done

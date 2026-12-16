@@ -50,8 +50,15 @@ output contains only the visible title and links, with no hidden descendant text
 Integration requires all retained HTML source and verified saved-v10 suites,
 complete example/error outputs, profile parity, native coverage and its integrity
 checks, layout/docs checks and the exact-head hosted Check. No local whole-project
-validation or complete HTML conformance is claimed. Final evidence is recorded
-in the delivery PR and the accompanying coverage/control records.
+validation or complete HTML conformance is claimed. [PR #864](https://github.com/sproates/panackelty/pull/864) records the remaining
+results; delivery is conditional on those gates and merge.
+
+All 465 native assertions pass. The [coverage collection](html-template-coverage.json)
+records 153/156 functions (three unavailable), 3,431/3,743 branches and
+4,966/5,020 lines (34 unobserved, 20 unavailable), with source/compiler/VM hashes.
+The 13-group template suite and all 110 selected template trees pass source and
+verified saved-v10 execution, including wrong-oracle controls. Coverage-integrity,
+layout and documentation checks pass.
 
 ## Programme position
 
@@ -64,7 +71,30 @@ claim. No website change is needed before public packaging/release.
 
 ## Performance disposition
 
-Existing page, table and foster controls are compared against baseline
-`84f3a53ccdc9c3a0e7caf487a51b25a3e9979f64` with the same compiler and VM.
-The existing large-foster work-budget breach remains open. No resource limit is
-raised, and this batch does not close comparative performance acceptance.
+The [fixed controls](html-template-controls.csv) retain 252 samples across 21
+page/table/foster workloads against baseline
+`84f3a53ccdc9c3a0e7caf487a51b25a3e9979f64`, using the same compiler and VM.
+Owned validation processes were paused during measurement and resumed afterwards.
+Cohort order is baseline/candidate/candidate/baseline, with six samples per variant.
+All work and node counts match.
+
+At size 512, page medians change by +4.08% (div), +8.94% (article), +7.78%
+(recovered endings) and +1.19% (inline formatting). Explicit tables change
+241.994 to 265.281 ms (+9.62%); omitted tables change 187.430 to 203.715 ms
+(+8.69%). Fostered tables change 460.680 to 471.784 ms (+2.41%). The largest
+smaller relative increase is omitted128 at +11.48%, or 5.416 ms. These are
+measured costs of this functional addition, not performance gains.
+
+The disposition, accepted by independent review, is to retain these observed
+costs and continue functional completion, with comparative acceptance still open.
+These controls do not establish a tight latency bound: div512 candidate samples
+range from 157.179 to 246.255 ms, versus 150.626–156.214 ms baseline. Its median
+increase is 4.08%, while its mean increase is 16.76%. The spread remains in the CSV. The existing large-foster
+work-budget breach is unchanged: 27,811,095 against the example allowance of
+16,777,216. No resource limit is raised. The maintainer owns the later comparative
+acceptance review, including these retained controls.
+
+The next performance acceptance action is comparison on complete practical
+parser/scraper applications, including the established Beautiful Soup/Scrapy
+comparison. The maintainer will revisit these costs if that acceptance shows
+practical usability deterioration or later slices materially increase them.

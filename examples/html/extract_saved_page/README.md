@@ -68,3 +68,9 @@ Nested inline text is retained in link order, with no diagnostics.
 `tree-order.html` retains text added to an earlier anchor after an early body end
 and an outer comment. Complete-output checks require `ABCD`, then the independent
 `E` link, and both recovery diagnostics.
+
+`tests/fixtures/html_document/formatting.html` demonstrates formatting recovery.
+An anchor closed implicitly by a paragraph end is reconstructed for later text,
+so extraction returns two links with the same target and their respective text.
+The fixture also crosses bold/italic end tags and reports two syntax diagnostics.
+This covers reconstruction, not full adoption-agency tree moves or nested anchors.

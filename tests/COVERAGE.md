@@ -1,5 +1,14 @@
 # Specification coverage
 
+Formatting reconstruction adds ten groups covering the supported-name pair
+matrix, all ordinary inline closure families, structural recovery, clone resource
+limits, equivalent attribute sets, original provenance and extraction. Complete
+source/saved profiles exercise 32/128/512 repairs with a wrong-text oracle.
+Upstream tree cases 53 and 58 expand the pinned selection to 22 of 112; the 90
+remaining cases are excluded. The focused native runner has 327 assertions.
+Full adoption and marker contexts are not claimed. See the
+[F1 delivery record](../docs/roadmap/records/html-formatting-reconstruction.md).
+
 Ordered tree repair adds ten source/saved groups and complete-output profile
 controls at 32/128/512 nodes. These cover activation of noncontiguous parents,
 subtree and child moves, sibling order, detached allocation, reciprocal forest

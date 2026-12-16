@@ -42,7 +42,7 @@ pure boundaries(): Bool {
       } or { return false }
     }
   }
-  for source in ["<div><b>x</div>", "<div><a href=x>x</div>", "<section><code>x</section>", "<p><b>x</p>", "<p><b>x<p>", "<ul><li><em>x<li>", "<span><b>x</span>"] {
+  for source in ["<b><li>x</b>", "<a><a>", "<p><a>x</p><a>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
@@ -277,7 +277,7 @@ pure family_boundaries(): Bool {
       }
     }
   }
-  for source in ["<h1><b>x</h2>", "<dl><dt><b>x<dd>", "<dl><dd><i>x</dd>", "<h1><span><h2>"] {
+  for source in ["<h1><span><h2>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
@@ -360,8 +360,7 @@ pure inline_boundaries(): Bool {
         } or { return false }
       }
     }
-    for source in ["<${name}><b>x</${name}>", "<p><b><${name}>x<div>",
-      "<${name}/>", "<${name}><div>"] {
+    for source in ["<${name}/>", "<${name}><div>"] {
       Error(problem) <- html.parse(prefix() + source, structure.options()) {
         if problem.kind != html.Problem.Unsupported() { return false }
       } or { return false }
@@ -401,7 +400,7 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("EOF retains open element tree", eof_matrix(), "EOF tree mismatch"),
    testing.expect("EOF emits one error for multiple open nodes", checked("<div><span>x", "|     <div>\n|       <span>\n|         \"x\"\n", [html.comments.Code.EofWithOpenElements()], [12]), "EOF count mismatch"),
    testing.expect("recovery resource boundaries", limits(), "recovery limit mismatch"),
-   testing.expect("formatting reconstruction remains unsupported", boundaries(), "unsupported boundary mismatch"),
+   testing.expect("pre-body and adoption recovery boundaries", boundaries(), "unsupported boundary mismatch"),
    testing.expect("paragraph closes through ordinary descendants", checked("<p><span>x</p>y",
      "|     <p>\n|       <span>\n|         \"x\"\n|     \"y\"\n",
      [html.comments.Code.UnexpectedEndTag()], [10]), "paragraph ending mismatch"),

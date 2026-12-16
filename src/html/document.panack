@@ -513,8 +513,8 @@ pure body_void(name: Str): Bool {
 
 pure is_void(name: Str): Bool { body_void(name) || name == "hr" || name == "meta" || name == "link" }
 
-// These in-body containers share insertion and paragraph-closing rules. This
-// does not implement arbitrary end-tag scope or active-formatting repair.
+// These in-body containers share insertion and paragraph-closing rules.
+// End-tag scope and active-formatting recovery have separate dispatch below.
 pure container(name: Str): Bool {
   name == "div" || name == "address" || name == "article" || name == "aside" ||
     name == "blockquote" || name == "center" || name == "details" || name == "dialog" ||
@@ -575,20 +575,15 @@ pure close_ordinary(nodes: [Node], stack: [Nat], open: Nat, name: Str, used: Nat
   offset: Nat, options: Options): Result[Closed, ParseError] {
   mut cursor = open
   mut work = used
-  mut crosses_formatting = false
   while cursor > 1 {
     cursor = cursor - 1
     current = nodes[stack[cursor]].name
     charged <- charge(work, 1 + current.encode_utf8().length() + name.encode_utf8().length(), options, offset)
     work = charged
     if current == name {
-      if crosses_formatting {
-        return Error(fail(Unsupported(), offset, "end tag needs active-formatting reconstruction"))
-      }
       return Ok(Closed(cursor, work, cursor + 1 != open))
     }
     if special(current) { break }
-    if formatting(current) { crosses_formatting = true }
   }
   Ok(Closed(open, work, true))
 }
@@ -621,13 +616,6 @@ pure close_scoped(nodes: [Node], stack: [Nat], open: Nat, name: Str, starting: B
     }
   }
   Some(target) <- found {
-    for slot in target + 1..open {
-      charged <- charge(work, 1, options, offset)
-      work = charged
-      if formatting(nodes[stack[slot]].name) {
-        return Error(fail(Unsupported(), offset, "end tag needs active-formatting reconstruction"))
-      }
-    }
     mut implied = open
     while implied > target + 1 {
       current = nodes[stack[distance(implied, 1)]].name
@@ -655,6 +643,7 @@ pure block_start(name: Str): Bool {
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
+  if name == "xmp" && parent != "head" { return true }
   if (name == "li" || definition(name)) && parent != "head" { return true }
   if name == "script" { true } else if parent == "head" { name == "title" || name == "style" || name == "meta" || name == "link" } else if parent == "ul" || parent == "ol" { name == "li" } else if parent == "body" || container(parent) || parent == "li" || definition(parent) { flow(name) } else { phrasing(name) }
 }
@@ -870,6 +859,176 @@ pure allocate(nodes: [Node], node: Node, used: Nat, output: Nat, attributes: Nat
   Ok(Allocated(stored.nodes, stored.index, stored.work, total, total_attributes))
 }
 
+record Format { node: Nat, original: Nat }
+record FormatList { entries: [Option[Format]], work: Nat }
+record Reconstructed { nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], work: Nat, output: Nat, attributes: Nat }
+record FormatClosed { open: Nat, entries: [Option[Format]], work: Nat, diagnostic: Bool }
+
+// F1 never reparents an existing node. Formatting entries are created only in
+// body mode, so their stored depth is their stack position when still open.
+// The later adoption layer must replace this test if it invalidates that invariant.
+pure format_on_stack(nodes: [Node], stack: [Nat], open: Nat, id: Nat): Bool {
+  depth = nodes[id].depth
+  depth < open && stack[depth] == id
+}
+
+pure remove_format(entries: [Option[Format]], removed: Nat, used: Nat, offset: Nat, options: Options): Result[FormatList, ParseError] {
+  mut work = used
+  mut result: [Option[Format]] = []
+  for index in 0..entries.len() {
+    charged <- charge(work, 1 + 2 * (result.len() + 1), options, offset)
+    work = charged
+    if index != removed { result = result.append(entries[index]) }
+  }
+  Ok(FormatList(result, work))
+}
+
+record Equivalent { same: Bool, work: Nat }
+pure equivalent_format(a: Node, b: Node, used: Nat, offset: Nat, options: Options): Result[Equivalent, ParseError] {
+  initial <- charge(used, 1 + a.name.encode_utf8().length() + b.name.encode_utf8().length(), options, offset)
+  if a.name != b.name || a.attributes.len() != b.attributes.len() { return Ok(Equivalent(false, initial)) }
+  mut work = initial
+  for left in a.attributes {
+    mut found = false
+    for right in b.attributes {
+      charged <- charge(work, 1 + left.name.encode_utf8().length() + right.name.encode_utf8().length() + left.value.encode_utf8().length() + right.value.encode_utf8().length(), options, offset)
+      work = charged
+      if left == right { found = true; break }
+    }
+    if !found { return Ok(Equivalent(false, work)) }
+  }
+  Ok(Equivalent(true, work))
+}
+
+pure add_format(nodes: [Node], entries: [Option[Format]], id: Nat, used: Nat, offset: Nat, options: Options): Result[FormatList, ParseError] {
+  mut work = used
+  mut cursor = entries.len()
+  mut equal = 0
+  mut result = entries
+  while cursor > 0 {
+    cursor -= 1
+    charged <- charge(work, 1, options, offset)
+    work = charged
+    old = match entries[cursor] { None() => { break }, Some(item) => item }
+    compared <- equivalent_format(nodes[id], nodes[old.original], work, offset, options)
+    work = compared.work
+    if compared.same {
+      equal += 1
+      if equal == 3 {
+        removed <- remove_format(entries, cursor, work, offset, options)
+        result = removed.entries; work = removed.work
+        break
+      }
+    }
+  }
+  copied <- charge(work, 2 * (result.len() + 1), options, offset)
+  Ok(FormatList(result.append(Some(Format(id, id))), copied))
+}
+
+pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], used: Nat,
+  output: Nat, attributes: Nat, offset: Nat, options: Options): Result[Reconstructed, ParseError] {
+  mut work = used
+  mut first = entries.len()
+  while first > 0 {
+    previous = first - 1
+    charged <- charge(work, 1, options, offset)
+    work = charged
+    item = match entries[previous] { None() => { break }, Some(value) => value }
+    if format_on_stack(nodes, stack, open, item.node) { break }
+    first = previous
+  }
+  if first == entries.len() { return Ok(Reconstructed(nodes, stack, open, entries, work, output, attributes)) }
+  mut active: [Option[Format]] = []
+  for index in 0..first {
+    copied <- charge(work, 2 * (active.len() + 1), options, offset)
+    work = copied
+    active = active.append(entries[index])
+  }
+  mut arena = nodes
+  mut current_stack: [Nat] = []
+  copied_stack <- charge(work, open, options, offset)
+  work = copied_stack
+  for slot in 0..open { current_stack = current_stack.append(stack[slot]) }
+  mut total_output = output
+  mut total_attributes = attributes
+  for index in first..entries.len() {
+    item = match entries[index] { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "formatting marker in reconstruction suffix")) } }
+    original = arena[item.original]
+    mut bytes = original.name.encode_utf8().length()
+    for attribute in original.attributes {
+      bytes += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length()
+    }
+    charged <- charge(work, 1 + bytes + original.attributes.len() + current_stack.len() + 1 + 2 * (active.len() + 1), options, offset)
+    work = charged
+    parent_id = current_stack[distance(current_stack.len(), 1)]
+    created <- allocate(arena, Node(Element(), original.name, "", original.attributes,
+      Some(parent_id), arena[parent_id].depth + 1, offset, true), work, total_output, total_attributes, options)
+    arena = created.nodes; work = created.work
+    total_output = created.output; total_attributes = created.attributes
+    current_stack = current_stack.append(created.index)
+    active = active.append(Some(Format(created.index, item.original)))
+  }
+  Ok(Reconstructed(arena, current_stack, current_stack.len(), active, work, total_output, total_attributes))
+}
+
+pure end_format(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], name: Str,
+  used: Nat, offset: Nat, data: Bytes, options: Options): Result[FormatClosed, ParseError] {
+  mut cursor = entries.len()
+  mut work = used
+  mut found: Option[Nat] = None()
+  current = stack[distance(open, 1)]
+  if nodes[current].name == name {
+    mut listed = false
+    for entry in entries {
+      charged <- charge(work, 1, options, offset)
+      work = charged
+      Some(item) <- entry { if item.node == current { listed = true; break } }
+    }
+    if !listed { return Ok(FormatClosed(distance(open, 1), entries, work, false)) }
+  }
+  while cursor > 0 {
+    cursor -= 1
+    charged <- charge(work, 1 + name.encode_utf8().length(), options, offset)
+    work = charged
+    item = match entries[cursor] { None() => { break }, Some(value) => value }
+    compared <- charge(work, nodes[item.original].name.encode_utf8().length(), options, offset)
+    work = compared
+    if nodes[item.original].name == name { found = Some(cursor); break }
+  }
+  Some(at) <- found {
+    item = match entries[at] { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "formatting marker selected")) } }
+    checked <- charge(work, 1, options, offset)
+    work = checked
+    live = format_on_stack(nodes, stack, open, item.node)
+    diagnostic = !live || stack[distance(open, 1)] != item.node
+    if diagnostic && options.strict {
+      charge(work, offset + 1, options, offset) or problem { return Error(problem) }
+      return Error(syntax(data, references.Issue(comments.Code.UnexpectedEndTag(), offset)))
+    }
+    if !live {
+      removed <- remove_format(entries, at, work, offset, options)
+      return Ok(FormatClosed(open, removed.entries, removed.work, true))
+    }
+    target = nodes[item.node].depth
+    for slot in target + 1..open {
+      charged <- charge(work, 1, options, offset)
+      work = charged
+      if special(nodes[stack[slot]].name) {
+        return Error(fail(Unsupported(), offset, "formatting end needs adoption subtree moves"))
+      }
+    }
+    removed <- remove_format(entries, at, work, offset, options)
+    return Ok(FormatClosed(target, removed.entries, removed.work, diagnostic))
+  }
+  closed <- close_ordinary(nodes, stack, open, name, work, offset, options)
+  Ok(FormatClosed(closed.open, entries, closed.work, closed.diagnostic))
+}
+
+pure reconstruct_start(name: Str): Bool {
+  name == "span" || formatting(name) || inline_element(name) || name == "xmp" ||
+    name == "area" || name == "br" || name == "embed" || name == "img" || name == "input" || name == "wbr"
+}
+
 pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   if options.input_bytes == 0 || options.nodes == 0 || options.depth == 0 || options.work == 0 {
     return Error(fail(InvalidOptions(), 0, "input, node, depth and work limits must be positive"))
@@ -881,6 +1040,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut work = initial_work
   mut nodes = [Node(DocumentRoot(), "", "", [], None(), 0, 0, false)]
   mut edits = text_edits.Edits.Empty()
+  mut formats: [Option[Format]] = []
   mut stack: [Nat] = [0]
   mut open: Nat = 1
   mut index: Nat = 0
@@ -955,7 +1115,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
       }
-      if phase != InBody() && text_name == "" && token.closing && ordinary_end(token.name) &&
+      if phase != InBody() && text_name == "" && token.closing && (ordinary_end(token.name) || formatting(token.name)) &&
         (token.name != "head" || phase == AfterHead()) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
         return Error(fail(Unsupported(), start, "ordinary end tag before body needs insertion-mode recovery"))
@@ -1066,7 +1226,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           phase = InBody()
         }
       } else {
-        // The bounded optional-end-tag subset never reconstructs active formatting.
+        // Structural closures leave formatting entries pending for later reconstruction.
         parent_name = nodes[parent_index].name
         starts_block = opening && block_start(token.name)
         if starts_block {
@@ -1092,6 +1252,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           }
           parent_index = stack[distance(open, 1)]
           ready = true
+        } else if token.closing && formatting(token.name) {
+          closed <- end_format(nodes, stack, open, formats, token.name, work, start, data, options)
+          open = closed.open; formats = closed.entries; work = closed.work
+          if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          discard = true
         } else if token.closing && parent_name != token.name &&
           (token.name == "p" || token.name == "li" || scoped_end(token.name) || heading(token.name) || definition(token.name)) {
           closed <- close_scoped(nodes, stack, open, token.name, false, work, start, options)
@@ -1152,6 +1317,15 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     if token.eof { break }
     if discard { continue }
+    if formats.len() > 0 && text_name == "" &&
+      (phase == InBody() || phase == AfterBody() || phase == AfterHtml()) &&
+      (token.kind == Text() || (token.kind == Element() && !token.closing && reconstruct_start(token.name))) {
+      rebuilt <- reconstruct(nodes, stack, open, formats, work, output_bytes, attribute_count, start, options)
+      nodes = rebuilt.nodes; stack = rebuilt.stack; open = rebuilt.open
+      formats = rebuilt.entries; work = rebuilt.work
+      output_bytes = rebuilt.output; attribute_count = rebuilt.attributes
+      parent_index = stack[distance(open, 1)]
+    }
     parent = nodes[parent_index]
     if token.kind == Doctype() && phase != BeforeHtml() { return Error(fail(Unsupported(), start, "doctype outside initial position")) }
     if token.closing {
@@ -1165,11 +1339,13 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
       if !wrapper && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
-      for slot in 0..open {
-        ancestor_work <- charge(work, 1, options, start)
-        work = ancestor_work
-        if token.name == "a" && nodes[stack[slot]].name == "a" {
-          return Error(fail(Unsupported(), start, "nested anchors need formatting recovery"))
+      if token.name == "a" {
+        for entry in formats {
+          ancestor_work <- charge(work, 1, options, start)
+          work = ancestor_work
+          Some(item) <- entry {
+            if nodes[item.original].name == "a" { return Error(fail(Unsupported(), start, "nested anchors need formatting recovery")) }
+          }
         }
       }
     }
@@ -1189,6 +1365,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     nodes = created.nodes
     output_bytes = created.output
     attribute_count = created.attributes
+    if token.kind == Element() && formatting(token.name) {
+      added <- add_format(nodes, formats, created.index, work, start, options)
+      formats = added.entries; work = added.work
+    }
     if token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }
     if token.kind == Element() && !is_void(token.name) {

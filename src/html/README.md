@@ -51,8 +51,8 @@ The canonical ASCII-case-insensitive `<!doctype html>` selects no-quirks mode.
 Missing doctypes produce a diagnostic and quirks mode; other doctype forms remain
 unsupported. Document wrappers (`html`, `head`, `body`) and their end tags may be
 omitted. The tree inserts wrappers with an `implied` flag and the triggering byte
-offset. Simple `p` and `li` endings may also be omitted when no intervening
-formatting elements need reconstruction. The head supports `title`,
+offset. Simple `p` and `li` endings may also be omitted, retaining pending
+formatting entries for later reconstruction. The head supports `title`,
 `meta`, `link`, `style` and `script`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
 phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea`, `style` and `script`.
 Scripts are also accepted directly under list parents.
@@ -61,8 +61,9 @@ adds address, article, aside, blockquote, center, details, dialog, fieldset,
 figcaption, figure, footer, header, hgroup, main, nav, search, section and summary
 as flow containers. Area, embed, input, param, source, track, wbr and hr are void
 nodes. Pre/listing ignore one initial LF token and otherwise preserve whitespace
-while parsing markup and references. Container and hr starts close an open paragraph through ordinary descendants;
-formatting reconstruction remains unsupported.
+while parsing markup and references. Container and hr starts close an open paragraph
+through ordinary and formatting descendants; later eligible tokens reconstruct
+pending formatting.
 Parent contexts are checked; unsupported recovery never silently returns a
 plausible tree. Quoted/unquoted/boolean attributes retain source order, with
 ASCII-lowercase names. Non-ASCII name scalars and state-appropriate punctuation
@@ -174,8 +175,8 @@ fragments, selectors, public handles and comparative acceptance remain outstandi
 Structural end tags for the supported containers, pre/listing and ul/ol now
 search HTML scope. An absent target diagnoses without changing the stack; a
 present target closes intervening ordinary elements with the required diagnostic,
-including clean implied p/li endings. Popping active formatting remains explicitly
-unsupported because later content may require reconstruction. At EOF during in-body processing, retain the
+including clean implied p/li endings. Popped formatting stays on its separate
+active list until reconstruction or a matching formatting end. At EOF during in-body processing, retain the
 tree and diagnose once if non-optional elements remain open. See the
 [end-tag record](../../docs/roadmap/records/html-scoped-end-tags.md) for exact scope.
 
@@ -221,15 +222,15 @@ element intervenes (except address, div and p). Explicit dd/dt ends require the
 same name and use HTML scope, so they can cross dl. Optional dd/dt endings are
 generated alongside p/li endings and need no EOF/body-end diagnostic by themselves.
 Definition elements also form barriers for new li and ordinary end searches.
-Formatting reconstruction and unsupported pre-body or parent contexts still fail
-explicitly. This does not add arbitrary block insertion beneath phrasing elements.
+Unsupported pre-body or parent contexts still fail explicitly. This does not add
+arbitrary block insertion beneath phrasing elements.
 
 The [ordinary-inline slice](../../docs/roadmap/records/html-inline-elements.md)
 adds abbr, bdi, bdo, cite, data, dfn, kbd, mark, q, samp, sub, sup, time, var,
 ins, del, label, output, meter and progress. These names use generic insertion
 and ordinary end recovery, retaining attributes and nested content. Paragraph
-and item recovery can close through them, but active-formatting repair remains
-unsupported. Dialog retains its container start/end rules while no longer acting
+and item recovery can close through them, retaining pending formatting. Dialog
+retains its container start/end rules while no longer acting
 as a special search barrier for new li/dd/dt. A separate block-start predicate
 avoids repeated inline-family classification on block starts.
 
@@ -279,3 +280,22 @@ These operations are tested with real parser payloads and extraction, but the
 parser does not yet call them. Formatting recovery will activate them on demand;
 the ordinary append-only parser remains unchanged. See the
 [ordered repair record](../../docs/roadmap/records/html-tree-repair.md).
+
+Active formatting now supports `a`, `b`, `i`, `em`, `strong` and `code` through
+reconstruction and formatting ends that do not require adoption subtree moves.
+An ordinary/structural closure can leave entries pending; text, ordinary inline
+starts, formatting starts, area/br/embed/img/input/wbr and xmp reconstruct them.
+Comments, EOF, param/source/track/hr and textarea/style/script starts do not.
+Raw-text contents never reconstruct. Trailing-body whitespace uses the body rule.
+Generated clones preserve normalised names and attributes, use the triggering
+byte offset with `implied=true`, and consume node, attribute, output and work
+budgets. At most three equivalent active entries remain per name/attribute set;
+attribute order does not affect equivalence. The original nodes remain allocated.
+
+Nested anchors, actual marker-creating contexts, additional formatting names and
+furthest-block adoption remain explicit unsupported boundaries. The internal list
+can represent markers, but no supported input currently creates one; this is not
+marker-context conformance. All supported formats are HTML elements, so namespace
+equivalence is implicit. No existing node moves in F1: canonical materialisation
+and the separate topology layer remain for the adoption integration. See the
+[formatting delivery record](../../docs/roadmap/records/html-formatting-reconstruction.md).

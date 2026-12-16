@@ -5,6 +5,13 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
+Current delivery checkpoint: [F1 reconstruction](html-formatting-reconstruction.md)
+implements the admitted six-name family, token-specific cloning, equivalent-entry
+handling and no-furthest-block endings. Marker-creating contexts remain outside
+the admitted subset; full adoption and nested anchors are next. The detailed
+design below retains the complete programme scope, not a claim that all of it
+has been implemented.
+
 16 December checkpoint: extraction is corrected and the
 [ordered repair layer](html-tree-repair.md) implements activation, transactional
 graph edits, whole-subtree depth checks and canonical preorder identities. Parser
@@ -205,8 +212,8 @@ and comparative acceptance 10. Completion remains 70%, 45%, 10%, 0%, 10% and 10%
 selectors, crawling and comparative acceptance remain; GI#833 is separate.
 No release allocation, installed API or website publication changes.
 
-Independent design review supports this direction after clarifying move-versus-
+At the original checkpoint, independent design review supported this direction after clarifying move-versus-
 insertion text handling, root-reachable materialisation/provenance, token-specific
-triggers and the guards being replaced. Immediate work is F0, starting with the
-confirmed extraction regression; the measured tree-order backend remains a
-separate gate before broader adoption.
+triggers and the guards being replaced. F0 then corrected extraction and supplied
+the ordered tree layer. The current delivery checkpoint above identifies the
+remaining adoption integration.

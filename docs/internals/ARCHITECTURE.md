@@ -206,6 +206,12 @@ references share diagnostic types. Document mode and implied nodes are explicit.
 Body/title text runs decode references through bounded binary-carry assembly
 before node insertion. Other insertion phases retain token boundaries where tree
 decisions or diagnostic ordering depend on them.
+An active-formatting list retains current and original node identities for the
+six admitted formatting names. Token-specific reconstruction clones pending
+entries and their attributes with new implied-node provenance. Formatting ends
+handle absent, no-longer-open and no-furthest-block cases; full adoption moves
+remain Unsupported. This append-only F1 path uses stored formatting depth for
+stack membership. Adoption must replace that shortcut when nodes can move.
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
@@ -226,7 +232,7 @@ attachment, subtree moves, detachment and moving all children, preserving stable
 IDs and immutable failure semantics. It activates creation-order parent links,
 checks all forest components and produces canonical preorder IDs with remapped
 parents and recomputed depths. Payload projection remains with the caller;
-formatting recovery has not yet activated this layer in the parser. Arbitrary
+adoption recovery has not yet activated this layer in the parser. Arbitrary
 link values in the storage layer are not validated as a tree. See the
 [backend measurements](../roadmap/records/html-topology-backend.md).
 

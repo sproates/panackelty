@@ -21,6 +21,13 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The [formatting reconstruction slice](html-formatting-reconstruction.md) adds
+active-formatting state and cloning. Six-sample existing-page controls at 512
+fragments record +2.5% for div/article, -1.3% for ordinary recovery and +6.6%
+for inline links, about 11 ms. This is an explicit intermediate feature cost;
+retain the controls and continue implementation. The implementation owner keeps
+adoption integration and final comparative acceptance open under GI#789.
+
 Owner direction prioritises completing parser behaviour over further storage
 experiments. Retain existing regression checks and investigate material
 regressions or practical usability failures. The [ordered repair slice](html-tree-repair.md)

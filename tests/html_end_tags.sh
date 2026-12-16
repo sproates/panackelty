@@ -13,4 +13,24 @@ vm=${PANACK_VM:-./panack-vm}
 "$panack" run "$work/end.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
 grep -qx 'tests: 60, failures: 0' "$work/source.out"
+"$panack" tests/html_formatting.panack > "$work/format-source.out"
+"$panack" compile tests/html_formatting.panack -o "$work/format.bc" > /dev/null
+"$vm" check "$work/format.bc" > /dev/null
+"$panack" run "$work/format.bc" > "$work/format-saved.out"
+cmp "$work/format-source.out" "$work/format-saved.out"
+grep -qx 'tests: 10, failures: 0' "$work/format-source.out"
+"$panack" compile tests/html_formatting_profile.panack -o "$work/profile.bc" > /dev/null
+"$vm" check "$work/profile.bc" > /dev/null
+"$panack" tests/html_formatting_profile.panack > "$work/profile-source.csv"
+"$panack" run "$work/profile.bc" > "$work/profile-saved.csv"
+cut -d, -f1-3,5-6 "$work/profile-source.csv" > "$work/source-shape.csv"
+cut -d, -f1-3,5-6 "$work/profile-saved.csv" > "$work/saved-shape.csv"
+cmp "$work/source-shape.csv" "$work/saved-shape.csv"
+for mode in source saved; do
+  if [ "$mode" = source ]; then set -- tests/html_formatting_profile.panack; else set -- run "$work/profile.bc"; fi
+  if "$panack" "$@" --wrong > "$work/wrong.out" 2> "$work/wrong.err"; then
+    echo 'Mutated formatting oracle unexpectedly passed' >&2; exit 1
+  fi
+  grep -qx 'Formatting tree oracle mismatch' "$work/wrong.err"
+done
 printf '%s\n' 'HTML end tags: scoped recovery and EOF checks passed in source and saved v10.'

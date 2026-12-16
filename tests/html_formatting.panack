@@ -1,0 +1,232 @@
+pub import project/src/html/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure prefix(): Str { "<!doctype html><body>" }
+pure tree_prefix(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
+pure names(): [Str] { ["a", "b", "i", "em", "strong", "code"] }
+
+pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  source = prefix() + input
+  for cap in [0, 1, 16] {
+    parsed <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if structure.tree(parsed.nodes) != tree_prefix() + expected || parsed.diagnostic_count != codes.len() { return false }
+    kept = if codes.len() < cap { codes.len() } else { cap }
+    if parsed.diagnostics.len() != kept || parsed.diagnostics_truncated != (codes.len() > cap) { return false }
+    for index in 0..kept { if parsed.diagnostics[index].code != codes[index] { return false } }
+    strict = html.parse(source, { ..structure.options(), strict: true, diagnostics: cap })
+    if codes.len() == 0 { Ok(value) <- strict { if value.nodes != parsed.nodes { return false } } or { return false } }
+    else { Error(problem) <- strict {
+      html.Problem.Syntax(issue) <- problem.kind { if issue.code != codes[0] { return false } } or { return false }
+    } or { return false } }
+  }
+  true
+}
+
+pure pairs(): Bool {
+  for outer in names() {
+    for inner in names() {
+      if outer == "a" && inner == "a" { continue }
+      if !checked("<${outer}><${inner}>x</${inner}>y</${outer}>",
+        "|     <${outer}>\n|       <${inner}>\n|         \"x\"\n|       \"y\"\n", []) { return false }
+      if outer != inner {
+        if !checked("<${outer}><${inner}>x</${outer}>y</${inner}>",
+          "|     <${outer}>\n|       <${inner}>\n|         \"x\"\n|     <${inner}>\n|       \"y\"\n",
+          [html.comments.Code.UnexpectedEndTag()]) { return false }
+      }
+    }
+  }
+  true
+}
+
+pure closures(): Bool {
+  for name in ["div", "section", "article", "p", "span", "abbr", "bdi", "bdo", "cite", "data", "dfn", "del", "ins", "kbd", "label", "mark", "meter", "output", "progress", "q", "samp", "sub", "sup", "time", "var", "h1", "dd", "dt"] {
+    for format in names() {
+      if !checked("<${name}><${format}>x</${name}>y</${format}>",
+        "|     <${name}>\n|       <${format}>\n|         \"x\"\n|     <${format}>\n|       \"y\"\n",
+        [html.comments.Code.UnexpectedEndTag()]) { return false }
+    }
+  }
+  for name in ["p", "div", "section", "h1", "pre", "listing"] {
+    if !checked("<p><b>x<${name}>y</b></${name}>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <${name}>\n|       <b>\n|         \"y\"\n",
+      [html.comments.Code.UnexpectedStartTag()]) { return false }
+  }
+  if !checked("<ul><li><em>x<li>y</em></ul>",
+    "|     <ul>\n|       <li>\n|         <em>\n|           \"x\"\n|       <li>\n|         <em>\n|           \"y\"\n",
+    [html.comments.Code.UnexpectedStartTag()]) { return false }
+  checked("<dl><dt><b>x<dd>y</b></dl>",
+    "|     <dl>\n|       <dt>\n|         <b>\n|           \"x\"\n|       <dd>\n|         <b>\n|           \"y\"\n",
+    [html.comments.Code.UnexpectedStartTag()])
+}
+
+pure triggers(): Bool {
+  if !checked("<p><b>x</p><ul>y</b></ul>",
+    "|     <p>\n|       <b>\n|         \"x\"\n|     <ul>\n|       <b>\n|         \"y\"\n",
+    [html.comments.Code.UnexpectedEndTag()]) { return false }
+  for name in ["span", "abbr", "b", "i", "em", "strong", "code"] {
+    if !checked("<p><b>x</p><${name}>y</${name}></b>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <${name}>\n|         \"y\"\n",
+      [html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  for name in ["area", "br", "embed", "img", "input", "wbr"] {
+    if !checked("<p><b>x</p><${name}></b>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <${name}>\n",
+      [html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  for name in ["param", "source", "track", "hr"] {
+    if !checked("<p><b>x</p><${name}>y</b>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <${name}>\n|     <b>\n|       \"y\"\n",
+      [html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  true
+}
+
+pure text_modes(): Bool {
+  for name in ["textarea", "style", "script"] {
+    value = if name == "textarea" { "\ny" } else { "y" }
+    if !checked("<p><b>x</p><${name}>${value}</${name}>z</b>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <${name}>\n|       \"y\"\n|     <b>\n|       \"z\"\n",
+      [html.comments.Code.UnexpectedEndTag()]) { return false }
+  }
+  checked("<p><b>x<xmp>y</xmp>z</b>",
+    "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <xmp>\n|         \"y\"\n|       \"z\"\n",
+    [html.comments.Code.UnexpectedStartTag()])
+}
+
+pure endings(): Bool {
+  if !checked("<b><i>x</b></i>y", "|     <b>\n|       <i>\n|         \"x\"\n|     \"y\"\n",
+    [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !checked("x</b>y", "|     \"xy\"\n", [html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !checked("<p><b>x</p>", "|     <p>\n|       <b>\n|         \"x\"\n", [html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !checked("<p><b>x</p><!--c-->y</b>",
+    "|     <p>\n|       <b>\n|         \"x\"\n|     <!-- c -->\n|     <b>\n|       \"y\"\n", [html.comments.Code.UnexpectedEndTag()]) { return false }
+  for ending in ["</body>", "</body></html>"] {
+    if !checked("<p><b>x</p>${ending} \n</b>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       \" \n\"\n",
+      [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedContentAfterBody()]) { return false }
+  }
+  true
+}
+
+pure attributes(): Bool {
+  before = prefix() + "<p><a href='/é' title=x><i>é\r\n</p><!--c-->"
+  parsed <- html.parse(before + "z</i></a>", structure.options()) or problem { return false }
+  mut clones: [html.Node] = []
+  for node in parsed.nodes { if node.implied && (node.name == "a" || node.name == "i") { clones = clones.append(node) } }
+  if clones.len() != 2 || clones[0].name != "a" || clones[1].name != "i" { return false }
+  if clones[0].attributes != [html.Attribute("href", "/é"), html.Attribute("title", "x")] || clones[1].attributes != [] { return false }
+  for clone in clones { if clone.offset != before.encode_utf8().length() { return false } }
+  if parsed.diagnostics.len() != 1 || parsed.diagnostics[0].span.start.offset != (prefix() + "<p><a href='/é' title=x><i>é\r\n").encode_utf8().length() { return false }
+  extracted <- html.extract(parsed, 1000000) or problem { return false }
+  extracted.links == [html.Link("/é", "é\n"), html.Link("/é", "z")]
+}
+
+pure equivalent_entries(): Bool {
+  if !checked("<b><span><b><b><b>x</span></b>y</b></b></b>",
+    "|     <b>\n|       <span>\n|         <b>\n|           <b>\n|             <b>\n|               \"x\"\n|     <b>\n|       <b>\n|         <b>\n|           \"y\"\n",
+    [html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !checked("<b id=outer><b><b><b><b>x</b></b></b></b>y</b>",
+    "|     <b>\n|       id=\"outer\"\n|       <b>\n|         <b>\n|           <b>\n|             <b>\n|               \"x\"\n|       \"y\"\n", []) { return false }
+  input = "<p><b a=1 b=2><b b=2 a=1><b a=1 b=2><b b=2 a=1>x</p>y</b></b></b>"
+  expected = "|     <p>\n|       <b>\n|         a=\"1\"\n|         b=\"2\"\n|         <b>\n|           b=\"2\"\n|           a=\"1\"\n|           <b>\n|             a=\"1\"\n|             b=\"2\"\n|             <b>\n|               b=\"2\"\n|               a=\"1\"\n|               \"x\"\n|     <b>\n|       b=\"2\"\n|       a=\"1\"\n|       <b>\n|         a=\"1\"\n|         b=\"2\"\n|         <b>\n|           b=\"2\"\n|           a=\"1\"\n|           \"y\"\n"
+  if !checked(input, expected, [html.comments.Code.UnexpectedEndTag()]) { return false }
+  parsed <- html.parse(prefix() + "<p><b a=1><b a=2><b a=3><b a=4>x</p>y</b></b></b></b>", structure.options()) or problem { return false }
+  mut count = 0
+  for node in parsed.nodes { if node.name == "b" && node.implied {
+    count += 1
+    if node.attributes != [html.Attribute("a", "${count}")] { return false }
+  } }
+  count == 4
+}
+
+pure limits(): Bool {
+  source = prefix() + "<p><b a=1><i>x</p>y</i></b>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  mut attrs = 0
+  mut output = 0
+  mut depth = 0
+  for node in parsed.nodes {
+    attrs += node.attributes.len()
+    output += node.name.encode_utf8().length() + node.text.encode_utf8().length()
+    for attribute in node.attributes { output += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
+    if node.depth > depth { depth = node.depth }
+  }
+  options = { ..structure.options(), nodes: parsed.nodes.len(), attributes: attrs, output_bytes: output, depth: depth, work: parsed.work }
+  exact <- html.parse(source, options) or problem { return false }
+  if exact != parsed { return false }
+  for bound in ["nodes", "attributes", "output", "work"] {
+    mut restricted = options
+    mut expected = html.Problem.WorkLimit()
+    if bound == "nodes" { count = options.nodes; if count > 0 { restricted = { ..options, nodes: count - 1 }; expected = html.Problem.NodeLimit() } }
+    if bound == "attributes" { count = attrs; if count > 0 { restricted = { ..options, attributes: count - 1 }; expected = html.Problem.AttributeLimit() } }
+    if bound == "output" { count = output; if count > 0 { restricted = { ..options, output_bytes: count - 1 }; expected = html.Problem.OutputLimit() } }
+    if bound == "work" { count = parsed.work; if count > 0 { restricted = { ..options, work: count - 1 } } }
+    Error(problem) <- html.parse(source, restricted) { if problem.kind != expected { return false } } or { return false }
+  }
+  before = prefix() + "<p><b a=1><i>x</p>"
+  partial <- html.parse(before, structure.options()) or problem { return false }
+  for count in partial.nodes.len()..parsed.nodes.len() {
+    Error(problem) <- html.parse(source, { ..structure.options(), nodes: count }) {
+      if problem.kind != html.Problem.NodeLimit() || problem.offset != before.len() { return false }
+    } or { return false }
+  }
+  mut failed_in_reconstruction = false
+  for budget in partial.work..parsed.work {
+    Error(problem) <- html.parse(source, { ..structure.options(), work: budget }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+      if problem.offset == before.len() { failed_in_reconstruction = true }
+    } or { return false }
+  }
+  if !failed_in_reconstruction { return false }
+  deep_prefix = prefix() + "<p><b><i>x</p><div><div><div>"
+  Error(problem) <- html.parse(deep_prefix + "y", { ..structure.options(), depth: 6 }) {
+    return problem.kind == html.Problem.DepthLimit() && problem.offset == deep_prefix.len()
+  }
+  false
+}
+
+pure boundaries(): Bool {
+  for input in ["<b><li>x</b>", "<a><a>", "<p><a>x</p><a>", "<b><table>", "<button>", "<object>", "<marquee>", "<template>", "<svg>"] {
+    Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  }
+  for input in ["<!doctype html></b><style>x</style>", "<!doctype html><head></i>"] {
+    Error(problem) <- html.parse(input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  }
+  Error(problem) <- html.parse(prefix() + "<b><li>x</b>", { ..structure.options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind { return issue.code == html.comments.Code.UnexpectedEndTag() }
+  }
+  false
+}
+
+pure precedence(): Bool {
+  if !checked("<b><i>x</b a=1>y</i>",
+    "|     <b>\n|       <i>\n|         \"x\"\n|     <i>\n|       \"y\"\n",
+    [html.comments.Code.EndTagWithAttributes(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  // A live formatting prefix survives while only the pending suffix is cloned.
+  if !checked("<b><span><i>x</span>y</i></b>",
+    "|     <b>\n|       <span>\n|         <i>\n|           \"x\"\n|       <i>\n|         \"y\"\n",
+    [html.comments.Code.UnexpectedEndTag()]) { return false }
+  // Ignored syntax produces no insertion and must not reconstruct or consume LF.
+  checked("<p><b>x<pre></>\ny</b></pre>",
+    "|     <p>\n|       <b>\n|         \"x\"\n|     <pre>\n|       <b>\n|         \"y\"\n",
+    [html.comments.Code.UnexpectedStartTag(), html.comments.Code.MissingEndTagName()])
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("formatting clean and crossing pair matrix", pairs(), "pair tree mismatch"),
+   testing.expect("formatting reconstructs after structural and ordinary closures", closures(), "closure tree mismatch"),
+   testing.expect("formatting reconstruction follows start-token families", triggers(), "trigger mismatch"),
+   testing.expect("formatting raw-text triggers and initial LF", text_modes(), "text mode mismatch"),
+   testing.expect("formatting absent ends pending EOF comments and trailing whitespace", endings(), "end mismatch"),
+   testing.expect("formatting clones preserve attributes provenance and extraction", attributes(), "attribute mismatch"),
+   testing.expect("formatting keeps three equivalent entries independent of attribute order", equivalent_entries(), "equivalence mismatch"),
+   testing.expect("formatting clones obey exact resource budgets", limits(), "limit mismatch"),
+   testing.expect("formatting retains adoption marker and pre-body gates", boundaries(), "boundary mismatch"),
+   testing.expect("formatting preserves token diagnostic precedence and live prefixes", precedence(), "precedence mismatch")]
+}
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}

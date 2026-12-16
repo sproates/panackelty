@@ -1,0 +1,46 @@
+import project/src/html/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(wrong: Bool): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 0)
+  print("context,count,sample,parse_ns,work,nodes")
+  for count in [32, 128, 512] {
+    for context in ["paragraph", "crossing"] {
+      mut source = "<!doctype html><body>"
+      for index in 0..count {
+        source += if context == "paragraph" { "<p><b>x</p>y</b>" } else { "<b><i>x</b>y</i>" }
+      }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        if parsed.nodes.len() != 5 + 5 * count || parsed.diagnostic_count != count { return Error("Formatting result size mismatch") }
+        for index in 0..count {
+          at = 5 + 5 * index
+          outer = if context == "paragraph" { "p" } else { "b" }
+          inner = if context == "paragraph" { "b" } else { "i" }
+          original = parsed.nodes[at + 1]
+          clone = parsed.nodes[at + 3]
+          trigger = 21 + index * 16 + 11
+          if parsed.nodes[at] != html.Node(html.Kind.Element(), outer, "", [], Some(4), 3, 21 + index * 16, false) ||
+            original != html.Node(html.Kind.Element(), inner, "", [], Some(at), 4, 24 + index * 16, false) ||
+            parsed.nodes[at + 2] != html.Node(html.Kind.Text(), "", "x", [], Some(at + 1), 5, 27 + index * 16, false) ||
+            clone != html.Node(html.Kind.Element(), inner, "", [], Some(4), 3, trigger, true) ||
+            parsed.nodes[at + 4] != html.Node(html.Kind.Text(), "", if wrong { "z" } else { "y" }, [], Some(at + 3), 4, trigger, false) {
+            return Error("Formatting tree oracle mismatch")
+          }
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${context},${count},${sample},${elapsed},${parsed.work},${parsed.nodes.len()}")
+      }
+    }
+  }
+  Ok(())
+}
+main(): Unit {
+  args = host.arguments()
+  if args.len() > 0 && args != ["--wrong"] { host.stderr("Usage: html_formatting_profile [--wrong]"); host.exit(1) }
+  run(args == ["--wrong"]) or problem { host.stderr(problem); host.exit(1) }
+  ()
+}

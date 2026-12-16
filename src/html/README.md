@@ -177,7 +177,7 @@ The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
 records accepted, explicitly unsupported and inapplicable states. Broad recovery, special table contexts,
-templates, foreign content,
+templates,
 fragments, selectors, public handles and comparative acceptance remain outstanding.
 
 Structural end tags for the supported containers, pre/listing and ul/ol now
@@ -230,8 +230,9 @@ element intervenes (except address, div and p). Explicit dd/dt ends require the
 same name and use HTML scope, so they can cross dl. Optional dd/dt endings are
 generated alongside p/li endings and need no EOF/body-end diagnostic by themselves.
 Definition elements also form barriers for new li and ordinary end searches.
-Later head/document recovery below handles early ends. Template starts and
-foreign content remain gated. Later body-element recovery removes content-model
+Later head/document recovery below handles early ends. Template starts remain
+gated; foreign content uses the namespace-aware recovery below. Later body-element
+recovery removes content-model
 restrictions for supported names, including block insertion beneath ordinary
 phrasing elements.
 
@@ -317,9 +318,9 @@ also bound general scope, list-item scope and paragraph/button scope. Button
 starts recover an in-scope earlier button before reconstruction; buttons create
 no markers and bound only paragraph/button scope, not general scope. Body/html
 ends outside general scope diagnose and leave the insertion phase unchanged.
-Templates, foreign content and their additional marker contexts remain
-explicit gates. All supported formats are HTML elements, so namespace
-equivalence is implicit. Stored arena depth is only a positive stack-position
+Templates and their additional marker contexts remain explicit gates. Active
+formatting entries are HTML elements; foreign integration points contribute
+namespace-aware scope and special-element boundaries. Stored arena depth is only a positive stack-position
 hint: form removal can shift the stack even before adoption. A miss searches the
 actual stack with charged work; ordered paths govern depth limits. Moves preserve
 text identities, and later character insertion alone coalesces with a last text
@@ -363,7 +364,7 @@ and hr starts generate the applicable implied endings, preserving optgroup for
 an option start. Outside selects, option/group starts only pop a current option.
 Ordinary ends, form ends and cell/caption closures share the expanded implied-end
 set. Table fallback still fosters content, with hidden inputs using the direct
-table rule. Template starts and foreign content retain explicit gates.
+table rule. Template starts retain an explicit gate. Foreign content follows namespace-aware dispatch.
 See the [select/option record](../../docs/roadmap/records/html-select-option-recovery.md)
 for current-versus-historical semantics, complete-tree tests and measured controls.
 
@@ -384,7 +385,7 @@ text. Noframes and title restore the retained head when encountered after head
 closure. Plaintext consumes the entire remaining input literally, while body
 formatting and table insertion still operate; its tokenizer state persists even
 when reconstruction changes the current node. Framesets,
-templates, foreign content, fragments and broader document recovery remain open.
+templates, fragments and broader document recovery remain open.
 
 The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
 adds early-end recovery, base/basefont/bgsound metadata, late metadata restoration,
@@ -422,3 +423,26 @@ do not contribute link or title text. They do not execute, load resources or
 interpret pseudo-attributes. Valid instruction data retains the general explicit
 unsupported null/control/noncharacter boundary; malformed-comment nulls use
 existing comment recovery. See the [processing-instruction record](../../docs/roadmap/records/html-processing-instructions.md).
+
+## Embedded SVG and MathML
+
+The parser accepts foreign elements with explicit `Node.namespace` values:
+`Html`, `Svg` and `MathMl`; non-elements use `NoNamespace`. Attributes expose
+`namespace`, `prefix`, local `name` and `value`. Recognised XLink, XML and XMLNS
+attributes are adjusted only on foreign elements. `attribute(node, name)` looks
+up unqualified attributes, so it never treats `xlink:href` as `href`.
+
+SVG/MathML integration points admit HTML children; ordinary foreign children keep
+their namespace even when named like HTML elements. Foreign self-closing tags,
+SVG case adjustments, MathML attributes, CDATA and malformed boundary recovery are
+supported. NUL becomes U+FFFD in ordinary foreign content and is ignored with a
+diagnostic under HTML integration rules. Invalid namespace declarations diagnose
+without changing the element namespace; strict mode rejects the first error.
+Scripts and processing instructions remain inert. Retained-byte limits include
+attribute prefixes. Source positions and all existing limits still apply.
+
+Extraction selects HTML titles and anchors only, including HTML descendants inside
+foreign content. Run `sh tests/html_foreign.sh` or the saved-page example with
+`tests/fixtures/html_document/foreign.html`. Templates, fragments, framesets and
+remaining input-character recovery stay unfinished. See the
+[delivery record](../../docs/roadmap/records/html-foreign-content.md) for evidence.

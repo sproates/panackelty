@@ -1440,3 +1440,15 @@ Earlier observations remain recorded without claiming a cause or resolution.
 Comparative acceptance and the 27,811,095/16,777,216 foster budget breach remain
 open. The implementation owner retains the fixed controls for subsequent slices;
 no limits or acceptance thresholds change.
+
+### Embedded foreign content, 16 December 2026
+
+RM#191 / GI#789's [SVG/MathML batch](html-foreign-content.md#performance-disposition)
+retains 252 isolated fixed-control samples against the preceding merged parser.
+Work/node counts are unchanged. Large ordinary-page timings range from -2.30% to
++3.96%; explicit/omitted tables cost +4.57%/+5.61%, while large fostered tables
+improve 1.86%. The maintainer proposes retaining these mixed costs for functional
+delivery; independent review found no objection. Comparative acceptance stays
+open, owned by the maintainer. The unchanged foster512 work-budget breach remains
+part of that acceptance review; no bounds are increased. Optional optimisation
+studies remain deferred under the current functional-completion priority.

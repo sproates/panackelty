@@ -20,11 +20,11 @@ run(wrong: Bool): Result[Unit, Str] {
           at = 5 + 5 * index
           if context == "adoption" {
             offset = 21 + 20 * index
-            expected = [html.Node(html.Kind.Element(), "b", "", [], Some(4), 3, offset, false),
-              html.Node(html.Kind.Element(), "div", "", [], Some(4), 3, offset + 3, false),
-              html.Node(html.Kind.Element(), "b", "", [], Some(at + 1), 4, offset + 9, true),
-              html.Node(html.Kind.Text(), "", "x", [], Some(at + 2), 5, offset + 8, false),
-              html.Node(html.Kind.Text(), "", if wrong { "z" } else { "y" }, [], Some(at + 1), 4, offset + 13, false)]
+            expected = [html.Node(html.Namespace.Html(), html.Kind.Element(), "b", "", [], Some(4), 3, offset, false),
+              html.Node(html.Namespace.Html(), html.Kind.Element(), "div", "", [], Some(4), 3, offset + 3, false),
+              html.Node(html.Namespace.Html(), html.Kind.Element(), "b", "", [], Some(at + 1), 4, offset + 9, true),
+              html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", "x", [], Some(at + 2), 5, offset + 8, false),
+              html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", if wrong { "z" } else { "y" }, [], Some(at + 1), 4, offset + 13, false)]
             for slot in 0..5 { if parsed.nodes[at + slot] != expected[slot] { return Error("Formatting tree oracle mismatch") } }
             continue
           }
@@ -33,11 +33,11 @@ run(wrong: Bool): Result[Unit, Str] {
           original = parsed.nodes[at + 1]
           clone = parsed.nodes[at + 3]
           trigger = 21 + index * 16 + 11
-          if parsed.nodes[at] != html.Node(html.Kind.Element(), outer, "", [], Some(4), 3, 21 + index * 16, false) ||
-            original != html.Node(html.Kind.Element(), inner, "", [], Some(at), 4, 24 + index * 16, false) ||
-            parsed.nodes[at + 2] != html.Node(html.Kind.Text(), "", "x", [], Some(at + 1), 5, 27 + index * 16, false) ||
-            clone != html.Node(html.Kind.Element(), inner, "", [], Some(4), 3, trigger, true) ||
-            parsed.nodes[at + 4] != html.Node(html.Kind.Text(), "", if wrong { "z" } else { "y" }, [], Some(at + 3), 4, trigger, false) {
+          if parsed.nodes[at] != html.Node(html.Namespace.Html(), html.Kind.Element(), outer, "", [], Some(4), 3, 21 + index * 16, false) ||
+            original != html.Node(html.Namespace.Html(), html.Kind.Element(), inner, "", [], Some(at), 4, 24 + index * 16, false) ||
+            parsed.nodes[at + 2] != html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", "x", [], Some(at + 1), 5, 27 + index * 16, false) ||
+            clone != html.Node(html.Namespace.Html(), html.Kind.Element(), inner, "", [], Some(4), 3, trigger, true) ||
+            parsed.nodes[at + 4] != html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", if wrong { "z" } else { "y" }, [], Some(at + 3), 4, trigger, false) {
             return Error("Formatting tree oracle mismatch")
           }
         }

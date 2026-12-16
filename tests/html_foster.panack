@@ -84,7 +84,7 @@ pure extraction_and_limits(): Bool {
   count = parsed.nodes.len()
   if count > 0 { Error(problem) <- html.parse(source, { ..structure.options(), nodes: count - 1 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false } }
   for node in parsed.nodes {
-    if node.name == "a" && node.implied && node.attributes != [html.Attribute("href", "/outer")] { return false }
+    if node.name == "a" && node.implied && node.attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "href", "/outer")] { return false }
   }
   merged <- html.parse(prefix() + "A<table>B</table>", { ..structure.options(), output_bytes: 23, nodes: 7, depth: 3 }) or problem { return false }
   if merged.nodes.len() != 7 || merged.nodes[5].text != "AB" { return false }

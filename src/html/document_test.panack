@@ -647,7 +647,7 @@ pub pure cases(): [testing.TestResult] {
     check("script NUL states and original positions", script_null_states()),
     check("script data EOF", text_eof("script")),
     check("unfinished script end tags", unfinished_text_end("script")),
-    check("foreign content unsupported", rejected(page("<svg></svg>"), html.Problem.Unsupported())),
+    check("foreign content retains HTML extraction", matches(page("<svg><title>diagram</title></svg>"), Some("A & B"), [])),
     check("template unsupported", rejected(page("<template></template>"), html.Problem.Unsupported())),
     check("full named reference", body_text("<!doctype html>&copy;&NotEqualTilde;", "©≂̸", [])),
     check("missing semicolon", body_text("<!doctype html>&amp", "&", [html.comments.Code.MissingSemicolonAfterCharacterReference()])),

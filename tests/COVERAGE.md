@@ -1,10 +1,17 @@
 # Specification coverage
 
+Foster recovery adds six groups for complete trees, text merging, ordered
+insertion, formatting/adoption, nested tables, lexical diagnostics, provenance
+and resource bounds. The focused native runner contains 354 assertions and the
+pinned selection is 63/112 (49 exclusions). Complete extraction and full-node
+source/saved profile oracles accompany the slice. See the
+[foster-recovery record](../docs/roadmap/records/html-foster-recovery.md).
+
 Structured tables add eight groups covering captions, columns, sections, rows,
 cells, omitted wrappers, nested contexts, formatting isolation and resource
 boundaries. Source/saved tests include five-link extraction and complete-node
-profiles with wrong-oracle controls. The focused native runner contains 348
-assertions; the pinned selection is 55/112 with 57 exclusions. See the
+profiles with wrong-oracle controls. That checkpoint contained 348 native
+assertions and selected 55/112 trees with 57 exclusions. See the
 [table delivery record](../docs/roadmap/records/html-table-structure.md).
 
 The preceding formatting-marker slice added seven groups for applet/marquee/object and buttons, with

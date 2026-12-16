@@ -21,6 +21,14 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The [foster-recovery slice](html-foster-recovery.md) retains mixed ordinary-page
+controls and a 7.1/8.8% cost on large explicit/omitted valid tables (about 15–16 ms).
+The new 512-row fostered-text profile takes about 479 ms and 27.8 million work
+units, above the saved-page example's allowance. The parser maintainer retains
+ordinary, valid-table and foster profiles in the next slice. These intermediate
+costs are recorded without a noise explanation or final comparative acceptance;
+functional completion takes priority over another optional storage experiment.
+
 The [table slice](html-table-structure.md) retains ordinary-page controls, mixed
 at 512 fragments from -4.7% to +3.4%. New 512-row tables take 211.7 ms with
 explicit endings and 170.9 ms with omitted endings in the retained cohort.

@@ -222,8 +222,11 @@ fast path routes table tokens using the nearest table/section/row/cell/caption
 context, with separate table-scope searches and reprocessing for omitted wrappers
 and endings. General scope blocks adoption across tables. Table whitespace and
 head-like script/style insertion bypass body formatting reconstruction. Foster
-parenting and special table form/input/template handling remain explicit gates;
-see the [table record](../roadmap/records/html-table-structure.md).
+insertion activates ordered topology and selects the live parent/reference
+sibling; text coalesces with the preceding text at that location. Reconstruction
+and adoption share that insertion rule. Buffered table characters retain lexical
+diagnostic order and emitted-token boundaries. Special table form/input/template/select handling remains gated;
+see the [foster-recovery record](../roadmap/records/html-foster-recovery.md).
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
@@ -238,8 +241,8 @@ construction fails explicitly; this is not the installed HTML API.
 
 `src/html/topology_slots.panack` stores ordered tree repair state. It retains
 stable logical IDs in persistent 32-entry pages and branches, charging path reads
-and copies before they occur. The parser activates it only when adoption requires
-moves. `src/html/topology.panack` supplies ordered
+and copies before they occur. The parser activates it for adoption moves or
+foster insertion. `src/html/topology.panack` supplies ordered
 attachment, subtree moves, detachment and moving all children, preserving stable
 IDs and immutable failure semantics. It activates creation-order parent links,
 checks all forest components and produces canonical preorder IDs with remapped

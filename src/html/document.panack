@@ -483,14 +483,15 @@ record Stored { nodes: [Node], index: Nat, work: Nat }
 
 // Before repair, creation order and parent indices identify the last sibling.
 // Later text after </body> can extend an earlier node across outer comments.
-pure store_node(nodes: [Node], node: Node, tree: Option[topology.slots.Table], used: Nat, options: Options): Result[Stored, ParseError] {
+pure store_node(nodes: [Node], node: Node, tree: Option[topology.slots.Table], used: Nat, options: Options, before: Option[Nat] = None()): Result[Stored, ParseError] {
   mut work = used
   Some(table) <- tree {
     if node.kind == Text() {
       Some(parent) <- node.parent {
-        owner <- topology.slots.read(table, parent, work, options.work) or problem { return Error(tree_error(problem, node.offset)) }
+        owner <- topology.slots.read(table, before ?? parent, work, options.work) or problem { return Error(tree_error(problem, node.offset)) }
         work = owner.work
-        Some(last) <- owner.links.last {
+        previous = if before == None() { owner.links.last } else { owner.links.previous }
+        Some(last) <- previous {
           if nodes[last].kind == Text() { return Ok(Stored(nodes, last, work)) }
         }
       }
@@ -881,7 +882,7 @@ pure tree_error(problem: topology.slots.Problem, offset: Nat): ParseError {
 record Allocated { nodes: [Node], index: Nat, tree: Option[topology.slots.Table], work: Nat, output: Nat, attributes: Nat }
 
 pure allocate(nodes: [Node], node: Node, tree: Option[topology.slots.Table], used: Nat, output: Nat, attributes: Nat,
-  options: Options): Result[Allocated, ParseError] {
+  options: Options, before: Option[Nat] = None()): Result[Allocated, ParseError] {
   // Stored depths belong to the append-only arena. Ordered insertion checks the
   // actual parent chain and complete subtree once repair has activated.
   if tree == None() && node.depth > options.depth { return Error(fail(DepthLimit(), node.offset, "tree depth limit")) }
@@ -890,12 +891,12 @@ pure allocate(nodes: [Node], node: Node, tree: Option[topology.slots.Table], use
   mut total = output + node.name.encode_utf8().length() + node.text.encode_utf8().length()
   for attribute in node.attributes { total += attribute.name.encode_utf8().length() + attribute.value.encode_utf8().length() }
   if total > options.output_bytes { return Error(fail(OutputLimit(), node.offset, "retained document byte limit")) }
-  stored <- store_node(nodes, node, tree, used, options)
+  stored <- store_node(nodes, node, tree, used, options, before)
   Some(table) <- tree {
     if stored.index == nodes.len() {
       added <- topology.allocate(table, stored.work, options.work, options.nodes) or problem { return Error(tree_error(problem, node.offset)) }
       Some(parent) <- node.parent {
-        attached <- topology.insert(added.table, stored.index, parent, None(), added.work, options.work, options.depth) or problem { return Error(tree_error(problem, node.offset)) }
+        attached <- topology.insert(added.table, stored.index, parent, before, added.work, options.work, options.depth) or problem { return Error(tree_error(problem, node.offset)) }
         return Ok(Allocated(stored.nodes, stored.index, Some(attached.table), attached.work, total, total_attributes))
       }
       return Ok(Allocated(stored.nodes, stored.index, Some(added.table), added.work, total, total_attributes))
@@ -905,6 +906,42 @@ pure allocate(nodes: [Node], node: Node, tree: Option[topology.slots.Table], use
 }
 
 record Format { node: Nat, original: Nat }
+record Insertion { parent: Nat, before: Option[Nat], tree: Option[topology.slots.Table], work: Nat }
+
+pure table_target(name: Str): Bool { name == "table" || name == "tr" || table_section(name) }
+
+// Use the live ordered parent, not arena metadata, after any earlier repair.
+// Templates, fragments and script-driven DOM mutation are not admitted here.
+pure insertion(nodes: [Node], stack: [Nat], open: Nat, target: Nat,
+  ordered: Option[topology.slots.Table], foster: Bool, used: Nat, offset: Nat,
+  options: Options): Result[Insertion, ParseError] {
+  if !foster || !table_target(nodes[target].name) { return Ok(Insertion(target, None(), ordered, used)) }
+  mut work = used
+  mut cursor = open
+  mut found: Option[Nat] = None()
+  while cursor > 1 {
+    cursor -= 1
+    charged <- charge(work, 1, options, offset)
+    work = charged
+    if nodes[stack[cursor]].name == "table" { found = Some(stack[cursor]); break }
+  }
+  id = match found { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "foster insertion without an open table")) } }
+  tree = match ordered {
+    Some(value) => value,
+    None() => {
+      copied <- charge(work, nodes.len(), options, offset)
+      mut parents: [Option[Nat]] = []
+      for node in nodes { parents = parents.append(node.parent) }
+      active <- topology.activate(parents, copied, options.work, options.nodes, options.depth) or problem { return Error(tree_error(problem, offset)) }
+      work = active.work
+      active.table
+    }
+  }
+  location <- topology.slots.read(tree, id, work, options.work) or problem { return Error(tree_error(problem, offset)) }
+  parent = match location.links.parent { Some(value) => value,
+    None() => { return Error(fail(Unsupported(), offset, "detached table foster insertion")) } }
+  Ok(Insertion(parent, Some(id), Some(tree), location.work))
+}
 record FormatList { entries: [Option[Format]], work: Nat }
 record Reconstructed { nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], tree: Option[topology.slots.Table], work: Nat, output: Nat, attributes: Nat }
 record FormatClosed { state: Reconstructed, diagnostics: Nat }
@@ -1010,7 +1047,7 @@ pure add_format(nodes: [Node], entries: [Option[Format]], id: Nat, used: Nat, of
 }
 
 pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format]], tree: Option[topology.slots.Table], used: Nat,
-  output: Nat, attributes: Nat, offset: Nat, options: Options): Result[Reconstructed, ParseError] {
+  output: Nat, attributes: Nat, offset: Nat, options: Options, foster: Bool = false): Result[Reconstructed, ParseError] {
   mut work = used
   mut first = entries.len()
   while first > 0 {
@@ -1047,9 +1084,10 @@ pure reconstruct(nodes: [Node], stack: [Nat], open: Nat, entries: [Option[Format
     }
     charged <- charge(work, 1 + bytes + original.attributes.len() + current_stack.len() + 1 + 2 * (active.len() + 1), options, offset)
     work = charged
-    parent_id = current_stack[distance(current_stack.len(), 1)]
+    place <- insertion(arena, current_stack, current_stack.len(), current_stack[distance(current_stack.len(), 1)], ordered, foster, work, offset, options)
+    parent_id = place.parent
     created <- allocate(arena, Node(Element(), original.name, "", original.attributes,
-      Some(parent_id), arena[parent_id].depth + 1, offset, true), ordered, work, total_output, total_attributes, options)
+      Some(parent_id), arena[parent_id].depth + 1, offset, true), place.tree, place.work, total_output, total_attributes, options, place.before)
     arena = created.nodes; ordered = created.tree; work = created.work
     total_output = created.output; total_attributes = created.attributes
     current_stack = current_stack.append(created.index)
@@ -1135,8 +1173,8 @@ pure end_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, optio
 }
 
 // Adoption operates on stable IDs. No payload is reordered until finalisation.
-// Only admitted HTML contexts reach this routine: no table foster parenting,
-// foreign content, template markers, scripting or sanitizer redirection.
+// Only admitted HTML contexts reach this routine. A table common ancestor uses
+// foster insertion; foreign content, templates and script mutation stay gated.
 pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
   offset: Nat, options: Options): Result[Reconstructed, ParseError] {
   mut work = state.work
@@ -1211,7 +1249,8 @@ pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
       stack = active
     }
   }
-  moved <- topology.insert(tree, last, common, None(), work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
+  place <- insertion(arena, stack, stack.len(), common, Some(tree), true, work, offset, options)
+  moved <- topology.insert(place.tree ?? tree, last, place.parent, place.before, place.work, options.work, options.depth) or problem { return Error(tree_error(problem, offset)) }
   tree = moved.table; work = moved.work
   source = arena[item.original]
   mut bytes = source.name.encode_utf8().length()
@@ -1260,11 +1299,11 @@ pure reconstruct_start(name: Str): Bool {
 }
 
 record FormatStarted { state: Reconstructed, unexpected: Bool, end_diagnostics: Nat }
-pure start_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, options: Options): Result[FormatStarted, ParseError] {
+pure start_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, options: Options, foster: Bool = false): Result[FormatStarted, ParseError] {
   mut current = state
   // nobr reconstructs before its scope test; a searches its existing list first.
   if name == "nobr" {
-    rebuilt <- reconstruct(current.nodes, current.stack, current.open, current.entries, current.tree, current.work, current.output, current.attributes, offset, options)
+    rebuilt <- reconstruct(current.nodes, current.stack, current.open, current.entries, current.tree, current.work, current.output, current.attributes, offset, options, foster)
     current = rebuilt
   }
   mut selected: Option[Nat] = None()
@@ -1316,7 +1355,7 @@ pure start_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, opt
 
 record TableStep {
   open: Nat, work: Nat, body: Bool, ready: Bool, discard: Bool,
-  implied: Str, marker: Bool, closed: Bool, issue: Option[comments.Code]
+  implied: Str, marker: Bool, closed: Bool, issue: Option[comments.Code], foster: Bool
 }
 
 // Table scope deliberately differs from general scope: cells and object-like
@@ -1338,7 +1377,7 @@ pure table_position(nodes: [Node], stack: [Nat], open: Nat, name: Str,
 
 pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
   used: Nat, offset: Nat, options: Options): Result[TableStep, ParseError] {
-  mut result = TableStep(open, used, false, false, false, "", false, false, None())
+  mut result = TableStep(open, used, false, false, false, "", false, false, None(), false)
   mut context = distance(open, 1)
   while context > 0 {
     charged <- charge(result.work, 1, options, offset)
@@ -1418,9 +1457,9 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
       return Ok({ ..result, discard: true, issue: Some(unexpected) })
     }
   }
-  // Row and section fallback follows the table rules. Misplaced non-whitespace
-  // needs foster parenting, which remains an explicit boundary in this slice.
-  if token.kind == CommentNode() || (token.kind == Text() && whitespace(token.text)) ||
+  // Row and section fallback follows the table rules. Whitespace uses direct
+  // insertion only at table targets; fostered descendants use body processing.
+  if token.kind == CommentNode() || (token.kind == Text() && whitespace(token.text) && table_target(nodes[stack[distance(open, 1)]].name)) ||
     (opening && (token.name == "style" || token.name == "script")) {
     return Ok({ ..result, ready: true })
   }
@@ -1440,7 +1479,10 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
   if ending && (table_part(token.name) || token.name == "body" || token.name == "html") {
     return Ok({ ..result, discard: true, issue: Some(unexpected) })
   }
-  Error(fail(Unsupported(), offset, "table content needs foster parenting or special table recovery"))
+  if token.name == "form" || token.name == "input" || token.name == "template" || token.name == "select" {
+    return Error(fail(Unsupported(), offset, "special table recovery not implemented"))
+  }
+  Ok({ ..result, body: true, foster: true, issue: Some(comments.Code.UnexpectedTableContent()) })
 }
 
 pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
@@ -1469,6 +1511,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut diagnostics: [comments.Diagnostic] = []
   mut diagnostic_count: Nat = 0
   mut ignore_leading_lf = false
+  mut pending: Option[Token] = None()
 
   while true {
     input_start = index
@@ -1476,11 +1519,50 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     text_name = if text_element(current_parent_name) { current_parent_name } else { "" }
     // Only group runs where text cannot change insertion phase or fail a parent
     // context check. Other phases retain token order and diagnostic precedence.
-    group_text = text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol")
-    split_space = text_name == "" && phase != InBody()
+    group_text = text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol" && current_parent_name != "colgroup")
+    split_space = text_name == "" && (phase != InBody() || current_parent_name == "colgroup")
     drop_lf = ignore_leading_lf
     ignore_leading_lf = false
-    token <- read_token(data, index, text_name, split_space, group_text, drop_lf, table, work, options)
+    scanned <- match pending {
+      Some(saved) => Ok({ ..saved, work }),
+      None() => read_token(data, index, text_name, split_space, group_text, drop_lf, table, work, options)
+    }
+    pending = None()
+    mut token = scanned
+    if options.strict && token.notes.issues.len() > 0 {
+      issue = token.notes.issues[0]
+      charge(token.work, issue.offset + 1, options, issue.offset) or problem { return Error(problem) }
+      return Error(syntax(data, issue))
+    }
+    // Table text is one pending character run, even across malformed openings
+    // and ignored tokens. A non-character token ends the run, even if ignored
+    // later by tree construction. Tokenizer diagnostics precede its flush.
+    if phase == InBody() && token.kind == Text() && token.text != "" && !token.eof &&
+      (table_target(current_parent_name) || (current_parent_name == "colgroup" && !whitespace(token.text))) {
+      initial <- append_text(Builder([], 0, token.work), token.text, options, input_start)
+      mut builder = initial
+      mut notes = token.notes
+      mut end = token.end
+      while true {
+        next <- read_token(data, end, "", false, true, false, table, builder.work, options)
+        if options.strict && next.notes.issues.len() > 0 {
+          issue = next.notes.issues[0]
+          charge(next.work, issue.offset + 1, options, issue.offset) or problem { return Error(problem) }
+          return Error(syntax(data, issue))
+        }
+        notes = combine(notes, next.notes, options.diagnostics)
+        builder = { ..builder, work: next.work }
+        if next.kind != Text() || next.eof {
+          pending = Some({ ..next, notes: Notes([], 0) })
+          break
+        }
+        appended <- append_text(builder, next.text, options, end)
+        builder = appended
+        end = next.end
+      }
+      finished <- finish_text(builder, options, input_start)
+      token = { ..token, text: finished.text, end, work: finished.work, notes }
+    }
     start = if token.eof { token.end } else { input_start }
     index = token.end
     work = token.work
@@ -1517,6 +1599,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     mut discard = false
     mut ready = false
     mut table_insertion = false
+    mut foster = false
+    mut body_reprocess = false
     mut parent_index = stack[distance(open, 1)]
     while !ready && !discard {
       step_work <- charge(work, 1 + token.text.encode_utf8().length(), options, start)
@@ -1529,11 +1613,24 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       mut tree_issue: Option[comments.Code] = None()
       mut tree_issue_count = 1
       mut table_handled = false
-      if tables > 0 && phase == InBody() && text_name == "" {
+      if !body_reprocess && tables > 0 && phase == InBody() && text_name == "" {
         routed <- table_step(nodes, stack, open, token, work, start, options)
         work = routed.work
         table_handled = !routed.body
         table_insertion = table_handled
+        foster = routed.foster
+        if foster {
+          body_reprocess = true
+          // Diagnose before body recovery, reconstruction or topology copying.
+          diagnostic_count += 1
+          if options.strict || diagnostics.len() < options.diagnostics {
+            charged <- charge(work, start + 1, options, start)
+            work = charged
+            problem = syntax(data, references.Issue(comments.Code.UnexpectedTableContent(), start))
+            if options.strict { return Error(problem) }
+            Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+          }
+        }
         if table_handled {
           open = routed.open; ready = routed.ready; discard = routed.discard
           implied = routed.implied; tree_issue = routed.issue
@@ -1544,7 +1641,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           }
           parent_index = stack[distance(open, 1)]
         }
-      } else { table_insertion = false }
+      } else if !body_reprocess { table_insertion = false; foster = false }
 
       if phase != InBody() && token.closing && (scoped_end(token.name) || marker_element(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
@@ -1774,8 +1871,13 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         } }
       }
       if implied != "" {
+        mut before: Option[Nat] = None()
+        if foster {
+          place <- insertion(nodes, stack, open, parent_index, tree, true, work, start, options)
+          parent_index = place.parent; tree = place.tree; work = place.work; before = place.before
+        }
         parent = nodes[parent_index]
-        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), tree, work, output_bytes, attribute_count, options)
+        created <- allocate(nodes, Node(Element(), implied, "", [], Some(parent_index), parent.depth + 1, start, true), tree, work, output_bytes, attribute_count, options, before)
         nodes = created.nodes
         tree = created.tree
         work = created.work
@@ -1794,7 +1896,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if discard { continue }
     if text_name == "" && phase == InBody() && token.kind == Element() && !token.closing &&
       (token.name == "a" || token.name == "nobr") {
-      prepared <- start_format(Reconstructed(nodes, stack, open, formats, tree, work, output_bytes, attribute_count), token.name, start, data, options)
+      prepared <- start_format(Reconstructed(nodes, stack, open, formats, tree, work, output_bytes, attribute_count), token.name, start, data, options, foster)
       changed = prepared.state
       nodes = changed.nodes; stack = changed.stack; open = changed.open; formats = changed.entries
       tree = changed.tree; work = changed.work; output_bytes = changed.output; attribute_count = changed.attributes
@@ -1815,11 +1917,16 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if !table_insertion && formats.len() > 0 && text_name == "" &&
       (phase == InBody() || phase == AfterBody() || phase == AfterHtml()) &&
       (token.kind == Text() || (token.kind == Element() && !token.closing && reconstruct_start(token.name))) {
-      rebuilt <- reconstruct(nodes, stack, open, formats, tree, work, output_bytes, attribute_count, start, options)
+      rebuilt <- reconstruct(nodes, stack, open, formats, tree, work, output_bytes, attribute_count, start, options, foster)
       nodes = rebuilt.nodes; stack = rebuilt.stack; open = rebuilt.open
       formats = rebuilt.entries; tree = rebuilt.tree; work = rebuilt.work
       output_bytes = rebuilt.output; attribute_count = rebuilt.attributes
       parent_index = stack[distance(open, 1)]
+    }
+    mut before: Option[Nat] = None()
+    if foster && !token.closing {
+      place <- insertion(nodes, stack, open, parent_index, tree, true, work, start, options)
+      parent_index = place.parent; tree = place.tree; work = place.work; before = place.before
     }
     parent = nodes[parent_index]
     if token.kind == Doctype() && phase != BeforeHtml() { return Error(fail(Unsupported(), start, "doctype outside initial position")) }
@@ -1839,7 +1946,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
     }
     created <- allocate(nodes, Node(token.kind, token.name, token.text, token.attributes,
-      Some(parent_index), parent.depth + 1, start, false), tree, work, output_bytes, attribute_count, options)
+      Some(parent_index), parent.depth + 1, start, false), tree, work, output_bytes, attribute_count, options, before)
     work = created.work
     if created.index < nodes.len() {
       updated <- text_edits.merge(edits, created.index, nodes[created.index].text, token.text, work, options.work) or problem {

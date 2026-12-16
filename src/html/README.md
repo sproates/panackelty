@@ -5,6 +5,32 @@ This component is under development for RM#191 / GI#789. It isn't an installed
 network dependency. The [implementation record](../../docs/roadmap/records/html-tokenizer-foundation.md)
 tracks evidence and remaining scope.
 
+## Focused validation
+
+With the native compiler and VM already built and current, run one complete cycle
+from the repository root:
+
+```sh
+make -f tests/html_check.mk -j4 OUTPUT=build/html-check-NEW
+```
+
+Choose a new output directory each time. This runs native coverage and the existing
+HTML suites in independent groups. Document/recovery launchers own their nested
+suites, so do not also run those separately as part of the same final cycle.
+Individual launchers remain useful during development or when checking a fix.
+The runner does not rebuild compiler or VM prerequisites.
+
+Each suite uses a fresh private compilation cache, removed by its existing cleanup
+trap. Reuse validates source/import contents, compiler, VM and compilation context;
+every program invocation and assertion still executes. Fixture changes, different
+arguments, source/bytecode comparisons, error paths and wrong-oracle checks remain
+active. Existing cache confinement may disable reuse for generated temporary
+projects; ordinary compilation remains the fallback. No test result is cached.
+The optional topology benchmark and coverage collector retain their existing
+compilation policy. See the [validation record](../../docs/roadmap/records/html-validation-reuse.md).
+
+## Comment scanner
+
 `comment.panack` scans one comment beginning exactly with `<!--`. It returns
 the comment token, original-input span, bounded diagnostics and work used. Its
 end offset identifies the unconsumed suffix. Non-comment starts are rejected;

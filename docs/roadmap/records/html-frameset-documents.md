@@ -26,7 +26,7 @@ reference's source offset. Diagnostic caps affect retention, not total counts.
 Independent review identified two defects before integration: foreign literal
 NULs incorrectly disabled body replacement, and grouped rejected text produced
 one diagnostic per run. Both have regression tests for diagnostic caps, exact
-work bounds and contrasting character-reference behaviour. Tests also cover
+work bounds and contrasting character-reference behaviour.
 Malformed numeric-reference fallback offsets were also corrected during follow-up
 review. The final read-only review found no remaining concrete defect. Tests cover
 self-closing diagnostic order, removal after formatting repair, trailing

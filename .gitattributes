@@ -6,3 +6,10 @@ tests/functional/cases/string_updates/multiline.panack -text -whitespace
 tests/fixtures/json/corpus/*.json -text -whitespace
 # Pinned HTML corpus bytes include literal CR/form feed and trailing whitespace.
 tests/fixtures/html_tree/processing-instructions.dat -text -whitespace
+tests/fixtures/html_tree/tests2.dat -text -whitespace
+tests/fixtures/html_tree/tests6.dat -text -whitespace
+tests/fixtures/html_tree/tests9.dat -text -whitespace
+tests/fixtures/html_tree/tests15.dat -text -whitespace
+tests/fixtures/html_tree/tests18.dat -text -whitespace
+tests/fixtures/html_tree/tests19.dat -text -whitespace
+tests/fixtures/html_tree/webkit01.dat -text -whitespace

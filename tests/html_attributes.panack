@@ -174,7 +174,8 @@ main(): Unit {
 }
 
 pure indexed_work(): Bool {
-  // Work totals captured from the pre-index scan, including its first-match rule.
+  // Pre-index totals retain the first-match rule. F1 removes the unrelated
+  // ancestor scan at explicit body (2 entries) and p (3 entries): minus 5.
   for duplicate in [false, true] {
     mut source = "<!doctype html><body><p"
     for index in 0..32 { source += " data-long-attribute-${index}=value" }
@@ -182,7 +183,7 @@ pure indexed_work(): Bool {
       for index in 0..32 { source += " DATA-LONG-ATTRIBUTE-${index}=discard" }
     }
     source += ">"
-    expected_work = if duplicate { 86495 } else { 51353 }
+    expected_work = if duplicate { 86490 } else { 51348 }
     options = { ..structure.options(), diagnostics: 0, work: expected_work }
     parsed <- html.parse(source, options) or problem { return false }
     if parsed.work != expected_work || parsed.nodes.len() != 6 || parsed.nodes[5].attributes.len() != 32 ||
@@ -191,7 +192,7 @@ pure indexed_work(): Bool {
       attribute = parsed.nodes[5].attributes[index]
       if attribute.name != "data-long-attribute-${index}" || attribute.value != "value" { return false }
     }
-    Error(problem) <- html.parse(source, { ..options, work: if duplicate { 86494 } else { 51352 } }) {
+    Error(problem) <- html.parse(source, { ..options, work: if duplicate { 86489 } else { 51347 } }) {
       if problem.kind != html.Problem.WorkLimit() { return false }
     } or { return false }
   }
@@ -201,9 +202,10 @@ pure indexed_work(): Bool {
 pure indexed_unicode_boundary(): Bool {
   source = "<!doctype html><body><p a=x éé=y long=z éé=discard>"
   for strict in [false, true] {
-    // Baseline reaches the second comparison at 25,474 work. The first-match
+    // F1 removes 2 body-ancestor visits before this comparison: 25,472 work.
+    // The first-match
     // prefix is 1+4 UTF-8 bytes; the new four-byte name is compared twice.
-    result = html.parse(source, { ..structure.options(), strict: strict, diagnostics: 0, work: 25475 })
+    result = html.parse(source, { ..structure.options(), strict: strict, diagnostics: 0, work: 25473 })
     if result != Error(html.ParseError(html.Problem.WorkLimit(), 46, "parser work limit")) { return false }
   }
   Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: 0, work: 25530 }) {

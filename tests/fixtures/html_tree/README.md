@@ -6,10 +6,12 @@ the parent of the commit moving tree-construction tests to WPT. SHA-256:
 `8438d7948b366c77821cff1fc71826a8090759a78ac8a691a5c82a51fc7e5d57`.
 The upstream MIT licence is retained in `LICENSE`.
 
-The adapter selects the first ten cases, cases 22, 29, 95 and 104, and original cases 63–68 of 112, covering
+The adapter selects the first ten cases, cases 22, 29, 53, 58, 95 and 104, and original cases 63–68 of 112, covering
 implied document structure, omitted paragraph ends, void-element siblings and
 EOF with ordinary/formatting elements still open, stray paragraph ends and nested
-list-item scope and consecutive heading recovery. The remaining 92
+list-item scope, consecutive heading recovery and formatting-end recovery.
+Cases 53 and 58 add removal of a pending formatting entry after paragraph closure
+and an absent formatting end preserving live text. The remaining 90
 cases are excluded, not conformance passes. These selected tree expectations do
 not involve processing instructions or other subsequently changed semantics.
 The historical upstream diagnostic vocabulary is not asserted by this adapter;
@@ -17,7 +19,7 @@ focused document tests assert the current diagnostic contract separately.
 
 The adapter compares complete trees by traversing parent links, retaining sibling
 order and text. It does not assume arena creation order equals document order.
-The selected cases have no attributes; attribute ordering in this helper is not a
+The selected attribute case has one attribute per element; ordering in this helper is not a
 claim about the upstream serializer's sorting convention. The launcher verifies
 the pinned file hash before source and saved-bytecode runs. Its negative control
 adds a node to one expected tree and must fail exactly one comparison.

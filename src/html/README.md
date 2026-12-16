@@ -310,7 +310,8 @@ ends outside general scope diagnose and leave the insertion phase unchanged.
 Templates, foreign content and their additional marker contexts remain
 explicit gates. All supported formats are HTML elements, so namespace
 equivalence is implicit. Stored arena depth is only a positive stack-position
-hint after adoption; actual ordered paths govern depth limits. Moves preserve
+hint: form removal can shift the stack even before adoption. A miss searches the
+actual stack with charged work; ordered paths govern depth limits. Moves preserve
 text identities, and later character insertion alone coalesces with a last text
 child. See the [adoption delivery record](../../docs/roadmap/records/html-adoption-recovery.md).
 The [marker/button record](../../docs/roadmap/records/html-formatting-markers.md)
@@ -320,8 +321,8 @@ Structured tables now support captions, columns, sections, rows and cells,
 including omitted wrappers and endings and nested tables inside cells/captions.
 Cell/caption markers isolate formatting; table scope differs from general scope.
 Whitespace, comments and inert scripts/styles preserve table parentage without
-reconstructing outer formatting. Special table form/input/template/select rules
-remain explicit Unsupported gates.
+reconstructing outer formatting. Special table template/select rules remain
+explicit Unsupported gates.
 See the [table delivery record](../../docs/roadmap/records/html-table-structure.md)
 for limits, complete-tree tests and performance controls.
 
@@ -331,3 +332,15 @@ coalescing, formatting reconstruction/adoption and canonical extraction order.
 Pending character runs retain token boundaries, lexical diagnostic order and
 source offsets, including transitions out of colgroups. See the
 [foster-recovery record](../../docs/roadmap/records/html-foster-recovery.md).
+
+Forms retain a stable element pointer independently of the open stack. Nested
+starts are ignored; a form end clears the pointer, checks that exact element's
+scope, generates implied ends and removes only the form from the stack. Open
+descendants keep their original tree parents. In table contexts a form is
+inserted without remaining open; its pointer persists until a form end. Hidden
+inputs stay at the current table target without formatting reconstruction;
+other inputs use foster recovery. The first decoded `type` value must match
+`hidden` exactly apart from ASCII case. Input end tags diagnose and are ignored.
+Pre-body form/input ends remain explicit Unsupported boundaries, consistent with
+the existing structural-end gate. No DOM form-owner association or submission API
+is exposed. See the [form/input record](../../docs/roadmap/records/html-form-input-recovery.md).

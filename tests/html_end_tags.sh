@@ -43,6 +43,12 @@ grep -qx 'tests: 8, failures: 0' "$work/table-source.out"
 "$panack" run "$work/foster.bc" > "$work/foster-saved.out"
 cmp "$work/foster-source.out" "$work/foster-saved.out"
 grep -qx 'tests: 6, failures: 0' "$work/foster-source.out"
+"$panack" tests/html_forms.panack > "$work/forms-source.out"
+"$panack" compile tests/html_forms.panack -o "$work/forms.bc" > /dev/null
+"$vm" check "$work/forms.bc" > /dev/null
+"$panack" run "$work/forms.bc" > "$work/forms-saved.out"
+cmp "$work/forms-source.out" "$work/forms-saved.out"
+grep -qx 'tests: 7, failures: 0' "$work/forms-source.out"
 "$panack" compile tests/html_foster_profile.panack -o "$work/foster-profile.bc" > /dev/null
 "$vm" check "$work/foster-profile.bc" > /dev/null
 "$panack" tests/html_foster_profile.panack > "$work/foster-profile-source.csv"

@@ -1,5 +1,12 @@
 # Specification coverage
 
+Form/input recovery adds seven groups for pointer identity, scope, retained
+descendants, table forms, hidden matching, formatting and resource boundaries.
+The focused native runner now contains 361 assertions. The pinned tree selection
+remains 63/112 (49 exclusions); complete extraction and retained source/saved
+controls accompany the slice. The [form/input record](../docs/roadmap/records/html-form-input-recovery.md)
+links the focused native evidence without changing published coverage policy.
+
 Foster recovery adds six groups for complete trees, text merging, ordered
 insertion, formatting/adoption, nested tables, lexical diagnostics, provenance
 and resource bounds. The focused native runner contains 354 assertions and the

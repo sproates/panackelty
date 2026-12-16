@@ -21,6 +21,14 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The subsequent [form/input slice](html-form-input-recovery.md) retains all three
+control families. At size 512, ordinary-page medians cost 2.4–7.8% more (4–9 ms),
+valid tables cost 5.0–8.7% less, and fostered rows cost 4.7% more (20 ms) than
+PR#853. Parser maintainers propose accepting this bounded functional trade-off,
+retaining the controls in the next slice and investigating widening costs or
+practical-limit regressions. The existing foster work-budget breach remains open
+under GI#789; example limits and final comparative criteria are unchanged.
+
 The [foster-recovery slice](html-foster-recovery.md) retains mixed ordinary-page
 controls and a 7.1/8.8% cost on large explicit/omitted valid tables (about 15–16 ms).
 The new 512-row fostered-text profile takes about 479 ms and 27.8 million work

@@ -195,7 +195,7 @@ pure limits_provenance(): Bool {
 }
 
 pure boundaries_quirks(): Bool {
-  for input in ["<table><form>", "<table><input type=hidden>", "<table><template>", "<table><select>"] {
+  for input in ["<table><template>", "<table><select>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   if !checked("<p>A<table></table>B", "|     <p>\n|       \"A\"\n|     <table>\n|     \"B\"\n", []) { return false }

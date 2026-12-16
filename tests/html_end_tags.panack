@@ -42,7 +42,7 @@ pure boundaries(): Bool {
       } or { return false }
     }
   }
-  for source in ["<b><table><form>", "<a><select>", "<nobr><template>"] {
+  for source in ["<b><table><select>", "<a><select>", "<nobr><template>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
@@ -358,7 +358,7 @@ pure inline_boundaries(): Bool {
     }
     if !checked("<${name}><div>x</div></${name}>",
       "|     <${name}>\n|       <div>\n|         \"x\"\n", [], []) { return false }
-    for source in ["<${name}/>", "<${name}><table><form>"] {
+    for source in ["<${name}/>", "<${name}><table><select>"] {
       Error(problem) <- html.parse(prefix() + source, structure.options()) {
         if problem.kind != html.Problem.Unsupported() { return false }
       } or { return false }

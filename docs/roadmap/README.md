@@ -9,6 +9,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [HTML formatting markers and button recovery](records/html-formatting-markers.md)
 - [Structured HTML tables](records/html-table-structure.md)
 - [Misplaced HTML table content](records/html-foster-recovery.md)
+- [HTML forms and table inputs](records/html-form-input-recovery.md)
 - [Active HTML formatting reconstruction](records/html-formatting-reconstruction.md)
 - [Ordered HTML tree repair and materialisation](records/html-tree-repair.md)
 - [Measured HTML topology slot-store candidate](records/html-topology-backend.md)

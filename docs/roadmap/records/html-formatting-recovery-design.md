@@ -5,9 +5,11 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [marker/button recovery](html-formatting-markers.md)
-adds applet/marquee/object boundaries and button scope behaviour. Tables,
-templates and foreign content retain their gates. [F2 adoption](html-adoption-recovery.md) adds
+Current delivery checkpoint: [structured tables](html-table-structure.md) adds
+cell/caption markers, table scope, omitted wrappers and nested table contexts.
+Foster parenting, special table fallback, templates and foreign content retain
+their gates. [Marker/button recovery](html-formatting-markers.md) adds
+applet/marquee/object boundaries and button scope behaviour. [F2 adoption](html-adoption-recovery.md) adds
 ordered subtree moves, production activation/payload projection, all fourteen
 formatting names and special anchor/nobr starts. It builds on delivered F0 tree
 repair and F1 reconstruction. The detailed design below retains the original

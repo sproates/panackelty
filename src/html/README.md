@@ -168,7 +168,7 @@ limits, diagnostics, Unicode, document structure, extraction and explicit failur
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
-records accepted, explicitly unsupported and inapplicable states. Broad recovery, tables,
+records accepted, explicitly unsupported and inapplicable states. Broad recovery, table foster parenting,
 templates, foreign content,
 fragments, selectors, public handles and comparative acceptance remain outstanding.
 
@@ -307,7 +307,7 @@ also bound general scope, list-item scope and paragraph/button scope. Button
 starts recover an in-scope earlier button before reconstruction; buttons create
 no markers and bound only paragraph/button scope, not general scope. Body/html
 ends outside general scope diagnose and leave the insertion phase unchanged.
-Tables, templates, foreign content and their additional marker contexts remain
+Templates, foreign content and their additional marker contexts remain
 explicit gates. All supported formats are HTML elements, so namespace
 equivalence is implicit. Stored arena depth is only a positive stack-position
 hint after adoption; actual ordered paths govern depth limits. Moves preserve
@@ -315,3 +315,12 @@ text identities, and later character insertion alone coalesces with a last text
 child. See the [adoption delivery record](../../docs/roadmap/records/html-adoption-recovery.md).
 The [marker/button record](../../docs/roadmap/records/html-formatting-markers.md)
 covers nested scope, strict error precedence and reconstruction after closure.
+
+Structured tables now support captions, columns, sections, rows and cells,
+including omitted wrappers and endings and nested tables inside cells/captions.
+Cell/caption markers isolate formatting; table scope differs from general scope.
+Whitespace, comments and inert scripts/styles preserve table parentage without
+reconstructing outer formatting. Misplaced content requiring foster parenting,
+and special table form/input/template rules, remain explicit Unsupported gates.
+See the [table delivery record](../../docs/roadmap/records/html-table-structure.md)
+for limits, complete-tree tests and performance controls.

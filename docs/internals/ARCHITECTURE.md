@@ -217,7 +217,13 @@ Nested anchors and nobr use their distinct start rules. Applet/marquee/object
 push formatting markers and bound scope; matching ends clear the current marker
 suffix. Buttons recover through scope and reconstruction without creating markers.
 Strict parsing diagnoses a misnested marker close before copying its retained
-formatting prefix. Table/template marker contexts remain unsupported.
+formatting prefix. Cells and captions also create markers. A counted open-table
+fast path routes table tokens using the nearest table/section/row/cell/caption
+context, with separate table-scope searches and reprocessing for omitted wrappers
+and endings. General scope blocks adoption across tables. Table whitespace and
+head-like script/style insertion bypass body formatting reconstruction. Foster
+parenting and special table form/input/template handling remain explicit gates;
+see the [table record](../roadmap/records/html-table-structure.md).
 Title/textarea use RCDATA, while style/xmp use RAWTEXT. These modes share matching
 end-tag handling, bounded assembly and original-byte diagnostics. Text-element
 EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule

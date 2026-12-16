@@ -524,7 +524,7 @@ pure body_void(name: Str): Bool {
     name == "input" || name == "param" || name == "source" || name == "track" || name == "wbr"
 }
 
-pure is_void(name: Str): Bool { body_void(name) || name == "hr" || name == "meta" || name == "link" }
+pure is_void(name: Str): Bool { body_void(name) || name == "col" || name == "hr" || name == "meta" || name == "link" }
 
 // These in-body containers share insertion and paragraph-closing rules.
 // End-tag scope and active-formatting recovery have separate dispatch below.
@@ -543,7 +543,11 @@ pure heading(name: Str): Bool {
 pure definition(name: Str): Bool { name == "dd" || name == "dt" }
 
 pure marker_element(name: Str): Bool { name == "applet" || name == "marquee" || name == "object" }
-pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) }
+pure cell(name: Str): Bool { name == "td" || name == "th" }
+pure table_section(name: Str): Bool { name == "tbody" || name == "thead" || name == "tfoot" }
+pure table_part(name: Str): Bool { cell(name) || table_section(name) || name == "tr" || name == "caption" || name == "colgroup" || name == "col" }
+pure format_marker(name: Str): Bool { marker_element(name) || cell(name) || name == "caption" }
+pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) || name == "table" || name == "caption" || cell(name) }
 pure scoped_end(name: Str): Bool { container(name) || name == "button" || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
 
 pure formatting(name: Str): Bool {
@@ -556,7 +560,7 @@ pure formatting(name: Str): Bool {
 // must not search through these; adding element families must extend this set.
 // Dialog has container start/end rules but is not in HTML's special category.
 pure special(name: Str): Bool {
-  (container(name) && name != "dialog") || scope_boundary(name) || name == "button" || name == "head" || name == "body" ||
+  (container(name) && name != "dialog") || scope_boundary(name) || table_part(name) || name == "button" || name == "head" || name == "body" ||
     name == "p" || name == "li" || name == "ul" || name == "ol" ||
     name == "pre" || name == "listing" || text_element(name) || heading(name) || definition(name)
 }
@@ -652,13 +656,15 @@ pure phrasing(name: Str): Bool {
 }
 
 pure block_start(name: Str): Bool {
-  container(name) || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
+  container(name) || name == "table" || name == "pre" || name == "listing" || name == "hr" || name == "p" || name == "ul" || name == "ol" ||
     heading(name) || definition(name) || name == "xmp" || name == "li"
 }
 
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
+  if name == "table" && parent != "head" { return true }
+  if cell(parent) || parent == "caption" { return flow(name) }
   if formatting(parent) || parent == "span" || inline_element(parent) || marker_element(parent) || parent == "button" { return flow(name) }
   if name == "xmp" && parent != "head" { return true }
   if (name == "li" || definition(name)) && parent != "head" { return true }
@@ -1094,13 +1100,20 @@ pure end_format_step(state: Reconstructed, name: Str, offset: Nat, data: Bytes, 
       return Ok(Adopted({ ..state, entries: removed.entries, work: removed.work }, false, true))
     }
     target = position.index ?? 0
+    // A live entry can be outside general scope across a table. Check the
+    // complete path while retaining the first special node for adoption.
+    mut furthest: Option[Nat] = None()
     for slot in target + 1..open {
-      charged <- charge(work, 1, options, offset)
-      work = charged
-      if special(nodes[stack[slot]].name) {
-        repaired <- adopt({ ..state, work: work }, at, target, slot, offset, options)
-        return Ok(Adopted(repaired, true, diagnostic))
+      scoped_work <- charge(work, 1, options, offset)
+      work = scoped_work
+      if scope_boundary(nodes[stack[slot]].name) {
+        return Ok(Adopted({ ..state, work: work }, false, true))
       }
+      if furthest == None() && special(nodes[stack[slot]].name) { furthest = Some(slot) }
+    }
+    Some(slot) <- furthest {
+      repaired <- adopt({ ..state, work: work }, at, target, slot, offset, options)
+      return Ok(Adopted(repaired, true, diagnostic))
     }
     removed <- remove_format(entries, at, work, offset, options)
     return Ok(Adopted({ ..state, open: target, entries: removed.entries, work: removed.work }, false, diagnostic))
@@ -1301,6 +1314,135 @@ pure start_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, opt
   Ok(FormatStarted(current, false, 0))
 }
 
+record TableStep {
+  open: Nat, work: Nat, body: Bool, ready: Bool, discard: Bool,
+  implied: Str, marker: Bool, closed: Bool, issue: Option[comments.Code]
+}
+
+// Table scope deliberately differs from general scope: cells and object-like
+// containers do not stop a search for the enclosing row, section or table.
+pure table_position(nodes: [Node], stack: [Nat], open: Nat, name: Str,
+  used: Nat, offset: Nat, options: Options): Result[Position, ParseError] {
+  mut cursor = open
+  mut work = used
+  while cursor > 1 {
+    cursor -= 1
+    charged <- charge(work, 1, options, offset)
+    work = charged
+    current = nodes[stack[cursor]].name
+    if current == name { return Ok(Position(Some(cursor), work)) }
+    if current == "table" || current == "html" { break }
+  }
+  Ok(Position(None(), work))
+}
+
+pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token,
+  used: Nat, offset: Nat, options: Options): Result[TableStep, ParseError] {
+  mut result = TableStep(open, used, false, false, false, "", false, false, None())
+  mut context = distance(open, 1)
+  while context > 0 {
+    charged <- charge(result.work, 1, options, offset)
+    result = { ..result, work: charged }
+    name = nodes[stack[context]].name
+    if name == "table" || table_part(name) { break }
+    context -= 1
+  }
+  name = nodes[stack[context]].name
+  opening = token.kind == Element() && !token.closing && !token.eof
+  ending = token.closing
+  unexpected = if ending { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() }
+  if token.eof { return Ok({ ..result, body: true }) }
+  if cell(name) || name == "caption" {
+    mut close = ending && token.name == name
+    mut consume = close
+    if opening && table_part(token.name) { close = true }
+    if ending && (token.name == "table" || (cell(name) && (table_section(token.name) || token.name == "tr" || cell(token.name)))) {
+      target <- table_position(nodes, stack, open, token.name, result.work, offset, options)
+      result = { ..result, work: target.work }
+      if target.index == None() { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+      close = true
+      consume = cell(token.name)
+    }
+    if close {
+      mut current = open
+      while current > context + 1 {
+        child = nodes[stack[distance(current, 1)]].name
+        if child != "p" && child != "li" && !definition(child) { break }
+        charged <- charge(result.work, 1, options, offset)
+        result = { ..result, work: charged }
+        current = distance(current, 1)
+      }
+      return Ok({ ..result, open: context, marker: true, discard: consume,
+        issue: if current != context + 1 { Some(unexpected) } else { None() } })
+    }
+    if ending && (token.name == "body" || token.name == "html" || token.name == "caption" || token.name == "col" || token.name == "colgroup" ||
+      (name == "caption" && (table_section(token.name) || cell(token.name) || token.name == "tr"))) {
+      return Ok({ ..result, discard: true, issue: Some(unexpected) })
+    }
+    return Ok({ ..result, body: true })
+  }
+  if name == "colgroup" {
+    if (token.kind == Text() && whitespace(token.text)) || token.kind == CommentNode() || (opening && token.name == "col") {
+      return Ok({ ..result, ready: true })
+    }
+    if ending && token.name == "col" { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+    if token.kind != Doctype() { return Ok({ ..result, open: context, discard: ending && token.name == "colgroup" }) }
+  }
+  if name == "tr" {
+    if opening && cell(token.name) { return Ok({ ..result, open: context + 1, ready: true }) }
+    if ending && table_section(token.name) {
+      target <- table_position(nodes, stack, open, token.name, result.work, offset, options)
+      result = { ..result, work: target.work }
+      if target.index == None() { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+      return Ok({ ..result, open: context })
+    }
+    if (ending && (token.name == "tr" || token.name == "table")) ||
+      (opening && table_part(token.name)) {
+      return Ok({ ..result, open: context, discard: ending && token.name == "tr" })
+    }
+    if ending && (token.name == "body" || token.name == "caption" || token.name == "col" || token.name == "colgroup" || token.name == "html" || cell(token.name)) {
+      return Ok({ ..result, discard: true, issue: Some(unexpected) })
+    }
+  }
+  if table_section(name) {
+    if opening && token.name == "tr" { return Ok({ ..result, open: context + 1, ready: true }) }
+    if opening && cell(token.name) { return Ok({ ..result, open: context + 1, implied: "tr", issue: Some(unexpected) }) }
+    if ending && table_section(token.name) {
+      if token.name != name { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+      return Ok({ ..result, open: context, discard: true })
+    }
+    if (opening && (token.name == "caption" || token.name == "col" || token.name == "colgroup" || table_section(token.name))) || (ending && token.name == "table") {
+      return Ok({ ..result, open: context })
+    }
+    if ending && (token.name == "body" || token.name == "caption" || token.name == "col" || token.name == "colgroup" || token.name == "html" || cell(token.name) || token.name == "tr") {
+      return Ok({ ..result, discard: true, issue: Some(unexpected) })
+    }
+  }
+  // Row and section fallback follows the table rules. Misplaced non-whitespace
+  // needs foster parenting, which remains an explicit boundary in this slice.
+  if token.kind == CommentNode() || (token.kind == Text() && whitespace(token.text)) ||
+    (opening && (token.name == "style" || token.name == "script")) {
+    return Ok({ ..result, ready: true })
+  }
+  if token.kind == Doctype() { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+  if opening && (table_part(token.name) || token.name == "table") || (ending && token.name == "table") {
+    target <- table_position(nodes, stack, open, "table", result.work, offset, options)
+    at = target.index ?? 0
+    result = { ..result, work: target.work }
+    if token.name == "table" {
+      return Ok({ ..result, open: at, closed: true, discard: ending,
+        issue: if opening { Some(unexpected) } else { None() } })
+    }
+    if token.name == "col" { return Ok({ ..result, open: at + 1, implied: "colgroup" }) }
+    if cell(token.name) || token.name == "tr" { return Ok({ ..result, open: at + 1, implied: "tbody" }) }
+    return Ok({ ..result, open: at + 1, ready: true })
+  }
+  if ending && (table_part(token.name) || token.name == "body" || token.name == "html") {
+    return Ok({ ..result, discard: true, issue: Some(unexpected) })
+  }
+  Error(fail(Unsupported(), offset, "table content needs foster parenting or special table recovery"))
+}
+
 pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   if options.input_bytes == 0 || options.nodes == 0 || options.depth == 0 || options.work == 0 {
     return Error(fail(InvalidOptions(), 0, "input, node, depth and work limits must be positive"))
@@ -1316,6 +1458,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut tree: Option[topology.slots.Table] = None()
   mut stack: [Nat] = [0]
   mut open: Nat = 1
+  mut tables: Nat = 0
   mut index: Nat = 0
   mut phase: DocumentPhase = BeforeDoctype()
   mut mode: DocumentMode = NoQuirks()
@@ -1373,6 +1516,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     }
     mut discard = false
     mut ready = false
+    mut table_insertion = false
     mut parent_index = stack[distance(open, 1)]
     while !ready && !discard {
       step_work <- charge(work, 1 + token.text.encode_utf8().length(), options, start)
@@ -1384,6 +1528,23 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       mut implied = ""
       mut tree_issue: Option[comments.Code] = None()
       mut tree_issue_count = 1
+      mut table_handled = false
+      if tables > 0 && phase == InBody() && text_name == "" {
+        routed <- table_step(nodes, stack, open, token, work, start, options)
+        work = routed.work
+        table_handled = !routed.body
+        table_insertion = table_handled
+        if table_handled {
+          open = routed.open; ready = routed.ready; discard = routed.discard
+          implied = routed.implied; tree_issue = routed.issue
+          if routed.closed { tables = distance(tables, 1) }
+          if routed.marker && (routed.issue == None() || !options.strict) {
+            cleared <- clear_marker(formats, work, start, options)
+            formats = cleared.entries; work = cleared.work
+          }
+          parent_index = stack[distance(open, 1)]
+        }
+      } else { table_insertion = false }
 
       if phase != InBody() && token.closing && (scoped_end(token.name) || marker_element(token.name) || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
         (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
@@ -1395,7 +1556,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         return Error(fail(Unsupported(), start, "ordinary end tag before body needs insertion-mode recovery"))
       }
 
-      if text_name != "" {
+      if table_handled {
+        // The shared diagnostic and implied-element paths below preserve order.
+      } else if text_name != "" {
         // Text mode retains the insertion phase to resume after closing/EOF.
         ready = true
       } else if phase == BeforeDoctype() {
@@ -1503,7 +1666,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         // Structural closures leave formatting entries pending for later reconstruction.
         parent_name = nodes[parent_index].name
         starts_block = opening && block_start(token.name)
-        if opening && token.name == "button" {
+        if (opening && table_part(token.name)) || (token.closing && (table_part(token.name) || token.name == "table")) {
+          tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
+          discard = true
+        } else if opening && token.name == "button" {
           scoped <- scope_position(nodes, stack, open, "button", work, start, options)
           work = scoped.work
           Some(position) <- scoped.index {
@@ -1534,7 +1700,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           // descendants here. Marker/button barriers can retain an outer p,
           // but stop its scope search; blocks beyond them do not expose it.
           // Void nodes never enter the stack, and text modes bypass this branch.
-          if paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) || inline_element(paragraph_parent) {
+          if (token.name != "table" || mode != Quirks()) && (paragraph_parent == "p" || paragraph_parent == "span" || formatting(paragraph_parent) || inline_element(paragraph_parent)) {
             paragraph <- close_scoped(nodes, stack, open, "p", true, work, start, options)
             open = paragraph.open
             work = paragraph.work
@@ -1646,7 +1812,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
       }
     }
-    if formats.len() > 0 && text_name == "" &&
+    if !table_insertion && formats.len() > 0 && text_name == "" &&
       (phase == InBody() || phase == AfterBody() || phase == AfterHtml()) &&
       (token.kind == Text() || (token.kind == Element() && !token.closing && reconstruct_start(token.name))) {
       rebuilt <- reconstruct(nodes, stack, open, formats, tree, work, output_bytes, attribute_count, start, options)
@@ -1667,7 +1833,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       wrapper = (token.name == "html" && parent.kind == DocumentRoot()) ||
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
-      if !wrapper && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
+      if !wrapper && !table_insertion && !allowed(parent.name, token.name) { return Error(fail(Unsupported(), start, "element or parent context not implemented")) }
     }
     if token.kind == Text() && (parent.name == "ul" || parent.name == "ol") && !whitespace(token.text) {
       return Error(fail(Unsupported(), start, "text needs tree-construction rules"))
@@ -1690,7 +1856,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       added <- add_format(nodes, formats, created.index, work, start, options)
       formats = added.entries; work = added.work
     }
-    if token.kind == Element() && marker_element(token.name) {
+    if token.kind == Element() && format_marker(token.name) {
       copied <- charge(work, 2 * (formats.len() + 1), options, start)
       marker: Option[Format] = None()
       formats = formats.append(marker); work = copied
@@ -1698,6 +1864,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }
     if token.kind == Element() && !is_void(token.name) {
+      if token.name == "table" { tables += 1 }
       ignore_leading_lf = token.name == "textarea" || token.name == "pre" || token.name == "listing"
       stack_work <- charge(work, open + 1, options, start)
       work = stack_work

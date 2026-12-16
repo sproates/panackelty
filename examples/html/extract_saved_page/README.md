@@ -31,8 +31,8 @@ simple omitted paragraph/list-item endings and the full named-reference table.
 Try `tests/fixtures/html_document/ordinary.html` for these cases. A missing
 doctype selects quirks mode with a diagnostic. The `scripts.html` fixture shows
 inert script text, including apparent links and embedded JSON. Script contents
-are retained without execution or external fetching. Tables, formatting recovery and embedded SVG/MathML are now supported. Templates,
-fragments, framesets and remaining input-character recovery are still unfinished.
+are retained without execution or external fetching. Tables, formatting recovery, embedded SVG/MathML and template contents are supported.
+Fragments, framesets and remaining input-character recovery are still unfinished.
 
 The `malformed-openings.html` fixture demonstrates recoverable invalid openings
 and declaration comments, preserving real link extraction and diagnostic counts.
@@ -77,8 +77,8 @@ This covers reconstruction, not full adoption-agency tree moves or nested anchor
 `adoption.html` demonstrates both subtree repair and nested-anchor recovery.
 An anchor crossing a div yields separate `First` and `Second` links to `/one`;
 a later nested anchor yields `Last` and `Next` with their own targets. The complete
-output includes all four links and two diagnostics. Special table modes,
-template contexts and foreign content still require further parser work.
+output includes all four links and two diagnostics. Tables, templates and foreign
+content have their own fixtures below.
 
 `markers.html` retains an outer anchor across an object containing an independent
 inner anchor. A button closes through a link without clearing its formatting
@@ -118,3 +118,8 @@ Their HTML integration points contain normal links, so the output includes
 `/diagram`, `/formula` and the ordinary `/next` link. The SVG title and anchor
 remain in the parsed tree but are not mistaken for the document title or HTML
 links. No diagram, script or external resource is executed or fetched.
+
+The `templates.html` fixture retains nested template content and a template row
+inside a table. Its output includes only the visible title and links. A template
+inside a visible anchor contributes no text to that anchor. Templates are parsed
+without instantiation, script execution or shadow-root creation.

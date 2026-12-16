@@ -26,7 +26,7 @@ pub enum Namespace { NoNamespace, Html, Svg, MathMl, XLink, Xml, Xmlns }
 
 pub record Attribute { namespace: Namespace, prefix: Str, name: Str, value: Str }
 
-pub enum Kind { DocumentRoot, Doctype, Element, Text, CommentNode, ProcessingInstruction }
+pub enum Kind { DocumentRoot, Doctype, Element, Text, CommentNode, ProcessingInstruction, TemplateContent }
 
 pub record Node {
   namespace: Namespace,
@@ -565,8 +565,8 @@ pure marker_element(name: Str): Bool { name == "applet" || name == "marquee" || 
 pure cell(name: Str): Bool { name == "td" || name == "th" }
 pure table_section(name: Str): Bool { name == "tbody" || name == "thead" || name == "tfoot" }
 pure table_part(name: Str): Bool { cell(name) || table_section(name) || name == "tr" || name == "caption" || name == "colgroup" || name == "col" }
-pure format_marker(name: Str): Bool { marker_element(name) || cell(name) || name == "caption" }
-pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) || name == "select" || name == "table" || name == "caption" || cell(name) }
+pure format_marker(name: Str): Bool { marker_element(name) || cell(name) || name == "caption" || name == "template" }
+pure scope_boundary(name: Str): Bool { name == "html" || marker_element(name) || name == "select" || name == "table" || name == "caption" || name == "template" || cell(name) }
 pure scoped_end(name: Str): Bool { container(name) || name == "select" || name == "button" || name == "pre" || name == "listing" || name == "ul" || name == "ol" }
 
 pure formatting(name: Str): Bool {
@@ -1012,7 +1012,8 @@ pure block_start(name: Str): Bool {
 pure flow(name: Str): Bool { block_start(name) || phrasing(name) || head_void(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if parent == "head" { head_content(name) || name == "noscript" }
+  if name == "template" { true }
+  else if parent == "head" { head_content(name) || name == "noscript" }
   else { flow(name) }
 }
 
@@ -1025,6 +1026,21 @@ pure whitespace(text: Str): Bool {
 }
 
 enum DocumentPhase { BeforeDoctype, BeforeHtml, BeforeHead, InHead, InHeadNoscript, AfterHead, InBody, AfterBody, AfterHtml }
+
+enum TemplateMode { Initial, Body, Table, ColumnGroup, TableBody, Row }
+record TemplateFrame { element: Nat, mode: TemplateMode, phase: DocumentPhase, tables: Nat }
+
+pure template_context(mode: TemplateMode): Str {
+  match mode { Initial() => "", Body() => "", Table() => "table", ColumnGroup() => "colgroup", TableBody() => "tbody", Row() => "tr" }
+}
+
+pure template_node(node: Node): Bool { node.namespace == Html() && node.kind == Element() && node.name == "template" }
+
+// Content is an owned fragment, not an ordinary child of the template element.
+// Allocate it immediately after its owner; only elements enter the open stack.
+pure content_target(nodes: [Node], target: Nat): Nat {
+  if template_node(nodes[target]) { target + 1 } else { target }
+}
 
 record Token {
   kind: Kind, name: Str, text: Str, attributes: [Attribute],
@@ -1555,11 +1571,11 @@ record Insertion { parent: Nat, before: Option[Nat], tree: Option[topology.slots
 pure table_target(name: Str): Bool { name == "table" || name == "tr" || table_section(name) }
 
 // Use the live ordered parent, not arena metadata, after any earlier repair.
-// Templates, fragments and script-driven DOM mutation are not admitted here.
+// A later template takes precedence over an earlier table for foster insertion.
 pure insertion(nodes: [Node], stack: [Nat], open: Nat, target: Nat,
   ordered: Option[topology.slots.Table], foster: Bool, used: Nat, offset: Nat,
   options: Options): Result[Insertion, ParseError] {
-  if !foster || nodes[target].namespace != Html() || !table_target(nodes[target].name) { return Ok(Insertion(target, None(), ordered, used)) }
+  if !foster || nodes[target].namespace != Html() || !table_target(nodes[target].name) { return Ok(Insertion(content_target(nodes, target), None(), ordered, used)) }
   mut work = used
   mut cursor = open
   mut found: Option[Nat] = None()
@@ -1567,6 +1583,7 @@ pure insertion(nodes: [Node], stack: [Nat], open: Nat, target: Nat,
     cursor -= 1
     charged <- charge(work, 1, options, offset)
     work = charged
+    if template_node(nodes[stack[cursor]]) { return Ok(Insertion(content_target(nodes, stack[cursor]), None(), ordered, work)) }
     if nodes[stack[cursor]].namespace == Html() && nodes[stack[cursor]].name == "table" { found = Some(stack[cursor]); break }
   }
   id = match found { Some(value) => value, None() => { return Error(fail(Unsupported(), offset, "foster insertion without an open table")) } }
@@ -1817,7 +1834,7 @@ pure end_format(state: Reconstructed, name: Str, offset: Nat, data: Bytes, optio
 
 // Adoption operates on stable IDs. No payload is reordered until finalisation.
 // Only admitted HTML contexts reach this routine. A table common ancestor uses
-// foster insertion; foreign content, templates and script mutation stay gated.
+// foster insertion; template ancestors redirect to their owned contents.
 pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
   offset: Nat, options: Options): Result[Reconstructed, ParseError] {
   mut work = state.work
@@ -2013,30 +2030,28 @@ pure table_position(nodes: [Node], stack: [Nat], open: Nat, name: Str,
     work = charged
     current = nodes[stack[cursor]].name
     if nodes[stack[cursor]].namespace == Html() && current == name { return Ok(Position(Some(cursor), work)) }
-    if nodes[stack[cursor]].namespace == Html() && (current == "table" || current == "html") { break }
+    if nodes[stack[cursor]].namespace == Html() && (current == "table" || current == "html" || current == "template") { break }
   }
   Ok(Position(None(), work))
 }
 
 pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Option[Nat],
-  used: Nat, offset: Nat, options: Options): Result[TableStep, ParseError] {
+  used: Nat, offset: Nat, options: Options, template_mode: Str, in_template: Bool): Result[TableStep, ParseError] {
   mut result = TableStep(open, used, false, false, false, "", false, false, None(), false)
   mut context = distance(open, 1)
   while context > 0 {
     charged <- charge(result.work, 1, options, offset)
     result = { ..result, work: charged }
     name = nodes[stack[context]].name
-    if nodes[stack[context]].namespace == Html() && (name == "table" || table_part(name)) { break }
+    if nodes[stack[context]].namespace == Html() && (name == "table" || name == "template" || table_part(name)) { break }
     context -= 1
   }
-  name = nodes[stack[context]].name
+  virtual = template_node(nodes[stack[context]])
+  name = if virtual { template_mode } else { nodes[stack[context]].name }
   opening = token.kind == Element() && !token.closing && !token.eof
   ending = token.closing
   unexpected = if ending { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() }
   if token.eof { return Ok({ ..result, body: true }) }
-  // Template starts are unsupported, so no template can be open. Every
-  // table mode delegates its stray end to head rules without closing context.
-  if ending && token.name == "template" { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
   if cell(name) || name == "caption" {
     mut close = ending && token.name == name
     mut consume = close
@@ -2072,6 +2087,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
       return Ok({ ..result, ready: true })
     }
     if ending && token.name == "col" { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+    if virtual { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
     if token.kind != Doctype() { return Ok({ ..result, open: context, discard: ending && token.name == "colgroup" }) }
   }
   if name == "tr" {
@@ -2084,6 +2100,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
     }
     if (ending && (token.name == "tr" || token.name == "table")) ||
       (opening && table_part(token.name)) {
+      if virtual { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
       return Ok({ ..result, open: context, discard: ending && token.name == "tr" })
     }
     if ending && (token.name == "body" || token.name == "caption" || token.name == "col" || token.name == "colgroup" || token.name == "html" || cell(token.name)) {
@@ -2094,10 +2111,11 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
     if opening && token.name == "tr" { return Ok({ ..result, open: context + 1, ready: true }) }
     if opening && cell(token.name) { return Ok({ ..result, open: context + 1, implied: "tr", issue: Some(unexpected) }) }
     if ending && table_section(token.name) {
-      if token.name != name { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
+      if virtual || token.name != name { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
       return Ok({ ..result, open: context, discard: true })
     }
     if (opening && (token.name == "caption" || token.name == "col" || token.name == "colgroup" || table_section(token.name))) || (ending && token.name == "table") {
+      if virtual { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
       return Ok({ ..result, open: context })
     }
     if ending && (token.name == "body" || token.name == "caption" || token.name == "col" || token.name == "colgroup" || token.name == "html" || cell(token.name) || token.name == "tr") {
@@ -2113,9 +2131,10 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
   if token.kind == Doctype() { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
   if opening && (table_part(token.name) || token.name == "table") || (ending && token.name == "table") {
     target <- table_position(nodes, stack, open, "table", result.work, offset, options)
-    at = target.index ?? 0
+    at = target.index ?? context
     result = { ..result, work: target.work }
     if token.name == "table" {
+      if target.index == None() { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
       return Ok({ ..result, open: at, closed: true, discard: ending,
         issue: if opening { Some(unexpected) } else { None() } })
     }
@@ -2127,7 +2146,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
     return Ok({ ..result, discard: true, issue: Some(unexpected) })
   }
   if opening && token.name == "form" {
-    return Ok({ ..result, ready: form == None(), discard: form != None(), issue: Some(unexpected) })
+    return Ok({ ..result, ready: !in_template && form == None(), discard: in_template || form != None(), issue: Some(unexpected) })
   }
   if opening && token.name == "input" {
     for item in token.attributes {
@@ -2143,9 +2162,6 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
         break
       }
     }
-  }
-  if token.name == "template" {
-    return Error(fail(Unsupported(), offset, "special table recovery not implemented"))
   }
   Ok({ ..result, body: true, foster: true, issue: Some(comments.Code.UnexpectedTableContent()) })
 }
@@ -2166,8 +2182,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut stack: [Nat] = [0]
   mut open: Nat = 1
   mut tables: Nat = 0
+  mut templates: [TemplateFrame] = []
   // Stable arena identity survives removal from the open stack and tree moves.
-  // Templates and fragments remain outside this document parser's admitted set.
+  // Forms inside template contents do not change the outer form pointer.
   mut form: Option[Nat] = None()
   mut index: Nat = 0
   mut phase: DocumentPhase = BeforeDoctype()
@@ -2212,10 +2229,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       ignore_foreign_null = math_text(current_node) || html_integration(current_node)
     }
     text_name = if !current_foreign && (text_element(current_parent_name) || (options.scripting && current_parent_name == "noscript")) { current_parent_name } else { "" }
+    column_text = current_parent_name == "colgroup" || (template_node(current_node) && templates.len() > 0 && templates[distance(templates.len(), 1)].mode == ColumnGroup())
     // Group ordinary body runs, retaining established list token boundaries
     // and the separate phase/table rules for diagnostic and work ordering.
-    group_text = plaintext || text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol" && current_parent_name != "colgroup")
-    split_space = text_name == "" && (phase != InBody() || current_parent_name == "colgroup")
+    group_text = plaintext || text_name != "" || (phase == InBody() && current_parent_name != "ul" && current_parent_name != "ol" && !column_text)
+    split_space = text_name == "" && (phase != InBody() || column_text)
     drop_lf = ignore_leading_lf
     ignore_leading_lf = false
     scanned <- match pending {
@@ -2335,8 +2353,79 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
       }
       mut table_handled = foreign_rules
-      if !foreign_rules && !body_reprocess && tables > 0 && phase == InBody() && text_name == "" {
-        routed <- table_step(nodes, stack, open, token, form, work, start, options)
+      if !foreign_rules && text_name == "" && (phase == InHead() || phase == AfterHead() || phase == InBody()) {
+        if (token.closing && token.name == "template") || (token.eof && templates.len() > 0) {
+          if templates.len() == 0 {
+            tree_issue = Some(comments.Code.UnexpectedEndTag()); discard = true; table_handled = true
+          } else {
+            frame = templates[distance(templates.len(), 1)]
+            mut cursor = open
+            while cursor > 1 && nodes[stack[distance(cursor, 1)]].namespace == Html() &&
+              (implied_end(nodes[stack[distance(cursor, 1)]].name) || table_part(nodes[stack[distance(cursor, 1)]].name)) {
+              charged <- charge(work, 1, options, start)
+              work = charged; cursor -= 1
+            }
+            if token.eof || stack[distance(cursor, 1)] != frame.element {
+              diagnostic_count += 1
+              if options.strict || diagnostics.len() < options.diagnostics {
+                charged <- charge(work, start + 1, options, start)
+                work = charged
+                problem = syntax(data, references.Issue(if token.eof { comments.Code.EofWithOpenElements() } else { comments.Code.UnexpectedEndTag() }, start))
+                if options.strict { return Error(problem) }
+                Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+              }
+            }
+            while cursor > 1 && stack[distance(cursor, 1)] != frame.element {
+              charged <- charge(work, 1, options, start)
+              work = charged; cursor -= 1
+            }
+            open = distance(cursor, 1)
+            cleared <- clear_marker(formats, work, start, options)
+            formats = cleared.entries; work = cleared.work
+            copied <- charge(work, templates.len(), options, start)
+            work = copied
+            mut retained: [TemplateFrame] = []
+            for frame_index in 0..distance(templates.len(), 1) { retained = retained.append(templates[frame_index]) }
+            templates = retained
+            phase = frame.phase; tables = frame.tables
+            body_reprocess = false
+            if token.eof { continue }
+            discard = true; table_handled = true
+          }
+        } else if opening && token.name == "template" {
+          if phase == AfterHead() && options.strict {
+            charge(work, start + 1, options, start) or problem { return Error(problem) }
+            return Error(syntax(data, references.Issue(comments.Code.UnexpectedHeadElementAfterHead(), start)))
+          }
+          for item in token.attributes {
+            checked <- charge(work, 1 + item.name.encode_utf8().length(), options, start)
+            work = checked
+            if item.name == "for" { return Error(fail(Unsupported(), start, "template DOM patching is not implemented")) }
+          }
+          if phase == AfterHead() { parent_index = head_index; tree_issue = Some(comments.Code.UnexpectedHeadElementAfterHead()) }
+          ready = true; table_handled = true
+        } else if templates.len() > 0 && templates[distance(templates.len(), 1)].mode == Initial() {
+          if opening && !head_content(token.name) {
+            next_mode = if token.name == "caption" || token.name == "colgroup" || table_section(token.name) { Table() }
+              else if token.name == "col" { ColumnGroup() }
+              else if token.name == "tr" { TableBody() }
+              else if cell(token.name) { Row() } else { Body() }
+            copied <- charge(work, templates.len(), options, start)
+            work = copied
+            mut changed: [TemplateFrame] = []
+            for frame_index in 0..templates.len() {
+              frame = templates[frame_index]
+              changed = changed.append(if frame_index + 1 == templates.len() { { ..frame, mode: next_mode } } else { frame })
+            }
+            templates = changed
+          } else if token.closing {
+            discard = true; table_handled = true; tree_issue = Some(comments.Code.UnexpectedEndTag())
+          }
+        }
+      }
+      template_table = if templates.len() > 0 { template_context(templates[distance(templates.len(), 1)].mode) } else { "" }
+      if !table_handled && !body_reprocess && (tables > 0 || template_table != "") && phase == InBody() && text_name == "" {
+        routed <- table_step(nodes, stack, open, token, form, work, start, options, template_table, templates.len() > 0)
         work = routed.work
         table_handled = !routed.body
         table_insertion = table_handled
@@ -2368,7 +2457,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       if !table_handled && text_name == "" {
         if opening && ((token.name == "html" && html_index != 0) || (token.name == "body" && phase == InBody())) {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
-          merge_target = Some(if token.name == "html" { html_index } else { body_index })
+          if templates.len() == 0 { merge_target = Some(if token.name == "html" { html_index } else { body_index }) }
           discard = true
         } else if token.kind == Doctype() && phase != BeforeDoctype() {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
@@ -2537,9 +2626,9 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           tree_issue = Some(comments.Code.UnexpectedEndTag())
           token = { ..token, closing: false, attributes: [] }
           ready = true
-        } else if (opening && (token.name == "head" || token.name == "frame")) ||
-          (token.closing && (is_void(token.name) || token.name == "template")) {
-          // Void nodes never enter the stack; template starts remain gated.
+        } else if (opening && (token.name == "head" || token.name == "frame" || (token.name == "frameset" && templates.len() > 0))) ||
+          (token.closing && (is_void(token.name) || token.name == "template" || ((token.name == "frameset" || token.name == "frame") && templates.len() > 0))) {
+          // Void nodes never enter the stack; stray template ends are ignored.
           tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
           discard = true
         }
@@ -2574,15 +2663,21 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           if prepared.diagnostic { tree_issue = Some(comments.Code.UnexpectedStartTag()) }
           parent_index = stack[distance(open, 1)]
           ready = true
-        } else if opening && token.name == "form" && form != None() {
+        } else if opening && token.name == "form" && form != None() && templates.len() == 0 {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           discard = true
         } else if token.closing && token.name == "form" {
+          if templates.len() > 0 {
+            closed <- close_scoped(nodes, stack, open, "form", false, work, start, options)
+            open = closed.open; work = closed.work
+            if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          } else {
           pointer = form
           form = None()
           closed <- close_form(nodes, stack, open, pointer, work, start, options)
           stack = closed.stack; open = closed.open; work = closed.work
           if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
+          }
           discard = true
         } else if opening && token.name == "button" {
           scoped <- scope_position(nodes, stack, open, "button", work, start, options)
@@ -2702,8 +2797,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       }
       if implied != "" {
         mut before: Option[Nat] = None()
-        if foster {
-          place <- insertion(nodes, stack, open, parent_index, tree, true, work, start, options)
+        if foster || template_node(nodes[parent_index]) {
+          place <- insertion(nodes, stack, open, parent_index, tree, foster, work, start, options)
           parent_index = place.parent; tree = place.tree; work = place.work; before = place.before
         }
         parent = nodes[parent_index]
@@ -2755,8 +2850,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       parent_index = stack[distance(open, 1)]
     }
     mut before: Option[Nat] = None()
-    if foster && !token.closing {
-      place <- insertion(nodes, stack, open, parent_index, tree, true, work, start, options)
+    if (foster || template_node(nodes[parent_index])) && !token.closing {
+      place <- insertion(nodes, stack, open, parent_index, tree, foster, work, start, options)
       parent_index = place.parent; tree = place.tree; work = place.work; before = place.before
     }
     parent = nodes[parent_index]
@@ -2820,7 +2915,14 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
     if namespace == Html() && token.kind == Element() && token.name == "head" { head_index = created.index }
     if namespace == Html() && token.kind == Element() && token.name == "body" { body_index = created.index }
     if token.slash && token.kind == Element() && (namespace != Html() || is_void(token.name)) { solidus = None() }
-    if namespace == Html() && token.kind == Element() && token.name == "form" { form = Some(created.index) }
+    if namespace == Html() && token.kind == Element() && token.name == "form" && templates.len() == 0 { form = Some(created.index) }
+    if namespace == Html() && token.kind == Element() && token.name == "template" {
+      fragment <- allocate(nodes, Node(NoNamespace(), TemplateContent(), "", "", [], Some(created.index), parent.depth + 2, start, true), tree, work, output_bytes, attribute_count, options, None())
+      nodes = fragment.nodes; tree = fragment.tree; work = fragment.work
+      copied <- charge(work, templates.len() + 1, options, start)
+      templates = templates.append(TemplateFrame(created.index, Initial(), phase, tables))
+      work = copied; tables = 0; phase = InBody()
+    }
     if token.kind == Element() && (if namespace == Html() { !is_void(token.name) && !(token.name == "form" && table_insertion) } else { !token.slash }) {
       if namespace == Html() && token.name == "plaintext" { plaintext = true }
       if namespace == Html() && token.name == "table" { tables += 1 }
@@ -2956,17 +3058,29 @@ pub pure extract(document: Document, max_work: Nat): Result[Extracted, ParseErro
   mut work = ordered.work
   mut title: Option[Str] = None()
   mut links: [Link] = []
+  mut content_depth: Option[Nat] = None()
   for position in 0..ordered.nodes.len() {
     node = ordered.nodes[position]
     work += 1 + node.name.encode_utf8().length()
     if work > max_work { return Error(fail(WorkLimit(), node.offset, "extraction work limit")) }
+    Some(depth) <- content_depth {
+      if node.depth > depth { continue }
+      content_depth = None()
+    }
+    if node.kind == TemplateContent() { content_depth = Some(node.depth); continue }
     if node.namespace != Html() || node.kind != Element() || (node.name != "title" && node.name != "a") { continue }
     mut text = ""
     mut child = position + 1
+    mut nested_content: Option[Nat] = None()
     while child < ordered.nodes.len() && ordered.nodes[child].depth > node.depth {
       item = ordered.nodes[child]
       work += 1
       if work > max_work { return Error(fail(WorkLimit(), item.offset, "extraction traversal limit")) }
+      Some(depth) <- nested_content {
+        if item.depth > depth { child += 1; continue }
+        nested_content = None()
+      }
+      if item.kind == TemplateContent() { nested_content = Some(item.depth); child += 1; continue }
       if item.kind == Text() {
         work += text.encode_utf8().length() + item.text.encode_utf8().length()
         if work > max_work { return Error(fail(WorkLimit(), item.offset, "extraction text limit")) }

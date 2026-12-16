@@ -154,7 +154,7 @@ pure limits_and_boundaries(): Bool {
     }
   }
   if !tables.checked("<select><option>x", "|     <select>\n|       <option>\n|         \"x\"\n", [html.comments.Code.EofWithOpenElements()]) { return false }
-  for body in ["<select><template>"] {
+  for body in ["<select><template for=target>"] {
     Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }

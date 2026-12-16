@@ -16,7 +16,7 @@ for entry in html_instructions html_instruction_corpus; do
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
     html_instructions) grep -qx 'tests: 11, failures: 0' "$work/source.out" ;;
-    html_instruction_corpus) grep -qx 'HTML instruction trees: 122 selected, 2 template exclusions' "$work/source.out" ;;
+    html_instruction_corpus) grep -qx 'HTML instruction trees: 124 selected' "$work/source.out" ;;
   esac
 done
 for mode in source bytecode; do

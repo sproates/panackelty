@@ -150,7 +150,7 @@ pure boundaries(): Bool {
       if !structure.early_end(prefix, tag, "") { return false }
     }
   }
-  for body in ["<ruby><template>", "<frameset>"] {
+  for body in ["<ruby><template for=target>", "<frameset>"] {
     Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }

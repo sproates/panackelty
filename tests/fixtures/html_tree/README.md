@@ -75,8 +75,7 @@ The licence already retained here applies to this additional fixture too.
 [Upstream source](https://github.com/web-platform-tests/wpt/blob/37cfee8549b687f1cb0bc8cf772a81ab86de657d/html/syntax/parsing/resources/processing-instructions.dat).
 SHA-256: `3d4c6e67b59fda8fa0eb798106a42d244c69a84d7e3a385f9845bfc40071b4f1`.
 The upstream BSD licence is retained in `WPT-LICENSE.md`. The adapter selects
-122 of 124 complete trees and explicitly checks the unsupported boundary for
-the two template cases. Input and expected tree bytes are preserved, including
+all 124 complete trees, including the two template cases. Input and expected tree bytes are preserved, including
 literal CR, LF and form feed. The script-off case uses the existing disabled
 default. Historical error lists are not asserted; focused tests check current
 diagnostics. One deliberately wrong expected tree must fail in both execution
@@ -92,3 +91,15 @@ diagnostic lists are not asserted; focused cases assert current diagnostics.
 The serializer sorts attributes for these upstream comparisons only; local
 snapshots and production nodes retain source order. A deliberately wrong expected
 tree must fail in both execution modes. The launcher verifies all three hashes.
+
+`template.dat` is unmodified from html5lib-tests revision
+`9329e64694e7835d0dcff9811e22856ef6ad16f9`, under the retained MIT licence.
+[Upstream source](https://github.com/html5lib/html5lib-tests/blob/9329e64694e7835d0dcff9811e22856ef6ad16f9/tree-construction/template.dat).
+SHA-256: `74bc8308e673589d81b63eb71411a6f8ecea6fd6af649b5802c22615b7102a03`.
+The adapter selects 110 complete document trees. Case 40 requires frameset
+parsing and is checked as unsupported; case 109 requires the unfinished fragment
+API and is excluded. Neither counts as a passing tree. The `content` tree label
+represents a template-owned fragment. Historical error lists are not asserted;
+focused native tests check diagnostics and resource boundaries. The launcher
+verifies the pinned hash and rejects a deliberately wrong tree in source and
+saved-bytecode execution.

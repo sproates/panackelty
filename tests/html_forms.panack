@@ -126,7 +126,7 @@ pure limits(): Bool {
       if problem.kind != html.Problem.NodeLimit() { return false }
     } or { return false } }
   }
-  for source in ["<!doctype html><body><table><template>"] {
+  for source in ["<!doctype html><body><table><template for=target>"] {
     Error(problem) <- html.parse(source, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   for early_prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><html><head>", "<!doctype html><html><head></head>"] {

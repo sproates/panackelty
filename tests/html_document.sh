@@ -20,13 +20,13 @@ cmp tests/fixtures/html_document/page.stdout "$work/source.out"
 "$vm" check "$work/extract.bc" > /dev/null
 "$panack" run "$work/extract.bc" tests/fixtures/html_document/page.html > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables foster forms select body-families generic-text head-recovery wrapper-recovery legacy-doctype noscript instructions foreign; do
+for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables foster forms select body-families generic-text head-recovery wrapper-recovery legacy-doctype noscript instructions foreign templates; do
   "$panack" "$example" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-source.out"
   "$panack" run "$work/extract.bc" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-bytecode.out"
   cmp "tests/fixtures/html_document/$fixture.stdout" "$work/ordinary-source.out"
   cmp "$work/ordinary-source.out" "$work/ordinary-bytecode.out"
 done
-printf '<!doctype html><html><head></head><body><table><template></table></body></html>' > "$work/unsupported.html"
+printf '<!doctype html><html><head></head><body><table><template for=target></table></body></html>' > "$work/unsupported.html"
 printf '\377' > "$work/invalid.html"
 for mode in source bytecode; do
   for input in unsupported invalid missing; do
@@ -42,7 +42,7 @@ for mode in source bytecode; do
     test ! -s "$work/error.out"
     test -s "$work/error.err"
     case "$input" in
-      unsupported) grep -q 'special table recovery not implemented' "$work/error.err" ;;
+      unsupported) grep -q 'template DOM patching is not implemented' "$work/error.err" ;;
       invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
     esac
   done
@@ -55,3 +55,4 @@ sh tests/html_doctypes.sh
 sh tests/html_instructions.sh
 
 sh tests/html_foreign.sh
+sh tests/html_templates.sh

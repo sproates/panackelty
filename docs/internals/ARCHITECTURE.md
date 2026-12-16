@@ -234,7 +234,7 @@ head-like script/style insertion bypass body formatting reconstruction. Foster
 insertion activates ordered topology and selects the live parent/reference
 sibling; text coalesces with the preceding text at that location. Reconstruction
 and adoption share that insertion rule. Buffered table characters retain lexical
-diagnostic order and emitted-token boundaries. Template starts and content remain gated;
+diagnostic order and emitted-token boundaries. Templates have separate content fragments;
 see the [foster-recovery record](../roadmap/records/html-foster-recovery.md).
 Form pointers track stable arena identities independently of stack membership.
 An in-body form end clears the pointer and removes only that in-scope form;
@@ -3034,3 +3034,23 @@ node. Literal NUL follows the selected character rules. Foreign name/attribute
 adjustment and namespace-declaration diagnostics precede allocation. All content
 remains inert, and extraction recognises HTML titles/anchors rather than foreign
 namesakes. See the [foreign-content record](../roadmap/records/html-foreign-content.md).
+
+### HTML template content ownership
+
+The internal document arena includes `TemplateContent` fragments. Each fragment
+is allocated immediately after its HTML template owner; its parent edge records
+ownership rather than ordinary DOM child membership. The template stays on the
+open-element stack, while insertion redirects to its fragment. Ordered topology
+retains and bounds this edge during foster/adoption repair. Extraction skips
+fragment subtrees in both target discovery and descendant text collection.
+
+Template frames retain the enclosing document phase and table count, plus the
+template insertion mode. Nested frames isolate virtual table/column/section/row
+contexts. Closing a template or recovering EOF restores its enclosing frame,
+clears the formatting marker and preserves the outside form pointer. Templates
+bound scope searches. SVG/MathML elements with the same name have no content
+fragment unless HTML integration rules actually create an HTML template.
+
+Shadow-root creation and script execution are disabled. Template DOM patching
+with the `for` attribute is an explicit unsupported boundary. See the
+[template record](../roadmap/records/html-template-content.md).

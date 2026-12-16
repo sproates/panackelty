@@ -35,8 +35,12 @@ fixture. Cache tracing confirmed a stored compilation followed by a validated
 source-input hit. Both complete outputs matched their independent fixtures.
 These are individual invocation timings, not a whole-suite speedup claim.
 
-The final acceptance cycle runs all retained HTML assertions and corpora using
-the new runner. Compiler/runtime behaviour and parser performance are unchanged;
+All 465 native assertions pass, as do the runner failure/isolation contracts,
+shell syntax, documentation and layout checks. The final acceptance cycle runs
+all retained HTML assertions and corpora using the new runner.
+[PR #865](https://github.com/sproates/panackelty/pull/865) records its final result
+and elapsed time, plus exact-head hosted integration checks. Delivery takes
+effect only after those gates pass and the PR merges into `next`. Compiler/runtime behaviour and parser performance are unchanged;
 this work reduces validation overhead. Whole-project acceptance, parser conformance
 and the existing parser performance questions remain outside this change.
 

@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+PANACKELTY_BOOTSTRAP_ROOT=$PWD
+export PANACKELTY_BOOTSTRAP_ROOT
+work=$(mktemp -d "${TMPDIR:-/tmp}/panack-html-instructions.XXXXXX")
+trap 'rm -r "$work"' 0
+trap 'exit 1' HUP INT TERM
+panack=${PANACK_BIN:-./bin/panack}
+vm=${PANACK_VM:-./panack-vm}
+printf '%s\n' '3d4c6e67b59fda8fa0eb798106a42d244c69a84d7e3a385f9845bfc40071b4f1  tests/fixtures/html_tree/processing-instructions.dat' | shasum -a 256 -c - > /dev/null
+for entry in html_instructions html_instruction_corpus; do
+  "$panack" "tests/$entry.panack" > "$work/source.out"
+  "$panack" compile "tests/$entry.panack" -o "$work/$entry.bc" > /dev/null
+  "$vm" check "$work/$entry.bc" > /dev/null
+  "$panack" run "$work/$entry.bc" > "$work/bytecode.out"
+  cmp "$work/source.out" "$work/bytecode.out"
+  case "$entry" in
+    html_instructions) grep -qx 'tests: 11, failures: 0' "$work/source.out" ;;
+    html_instruction_corpus) grep -qx 'HTML instruction trees: 122 selected, 2 template exclusions' "$work/source.out" ;;
+  esac
+done
+for mode in source bytecode; do
+  if [ "$mode" = source ]; then set -- tests/html_instruction_corpus.panack; else set -- run "$work/html_instruction_corpus.bc"; fi
+  if "$panack" "$@" --wrong > "$work/wrong.out" 2> "$work/wrong.err"; then
+    echo 'Mutated tree oracle unexpectedly passed' >&2
+    exit 1
+  fi
+  grep -qx 'Tree oracle mismatches: 1' "$work/wrong.err"
+done
+printf '%s\n' 'HTML instructions: syntax, recovery and pinned oracle passed in source and saved v10.'

@@ -4280,3 +4280,11 @@ policies, head fallback, body reconstruction/scope, table continuation, raw-text
 end diagnostics, original positions and independent resource bounds. Existing
 options constructors explicitly select scripting disabled. See the [noscript
 record](../docs/roadmap/records/html-noscript-recovery.md).
+
+Processing instructions add eleven focused groups (437 native assertions in the
+HTML collection), 122 pinned WPT trees and two explicit template exclusions.
+Tests cover inert distinct nodes, malformed target/comment recovery, EOF discard,
+document/table placement, raw text, extraction, strict/capped diagnostics,
+positions, character boundaries and combined transient/retained output limits.
+The complete example adds instruction-containing saved-page extraction. See the
+[delivery record](../docs/roadmap/records/html-processing-instructions.md).

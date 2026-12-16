@@ -1,0 +1,74 @@
+import project/tests/html_structure as structure
+import project/src/html/document as html
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure lines(source: Str): [Str] {
+  mut result: [Str] = []
+  mut start: Nat = 0
+  for index in 0..source.len() {
+    if source[index] == "\n" {
+      result = result.append(source.slice(start, index))
+      start = index + 1
+    }
+  }
+  if start < source.len() { result = result.append(source.slice(start, source.len())) }
+  result
+}
+
+run(wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_tree/processing-instructions.dat") or problem { return Error("Invalid fixture path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  mut index: Nat = 0
+  mut state = ""
+  mut input = ""
+  mut input_lines: Nat = 0
+  mut expected = ""
+  mut failed: Nat = 0
+  mut selected: Nat = 0
+  mut excluded: Nat = 0
+  // A sentinel finishes the final case without changing the pinned fixture.
+  for line in lines(source).append("#data") {
+    if line == "#data" {
+      if (index > 0) {
+        if input == "<body><template><?something></template>" || input == "<template><?pi>" {
+          Error(problem) <- html.parse(input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return Error("Template gate changed") } } or { return Error("Template unexpectedly accepted") }
+          excluded += 1
+        } else {
+          parsed <- html.parse(input, structure.options()) or problem { return Error("Case ${index}: " + problem.detail) }
+          oracle = if wrong && index == 1 { expected + "|     <unexpected>\n" } else { expected }
+          if structure.tree(parsed.nodes) != oracle { failed += 1; print("Tree mismatch: ${index}") }
+          selected += 1
+        }
+      }
+      index += 1
+      input = ""
+      input_lines = 0
+      expected = ""
+      state = "input"
+    } else if line == "#errors" { state = "errors" }
+    else if line == "#script-off" { state = "script-off" }
+    else if line == "#document" { state = "document" }
+    else if state == "input" {
+      if input_lines > 0 { input += "\n" }
+      input += line
+      input_lines += 1
+    }
+    else if state == "document" && line != "" { expected += line + "\n" }
+  }
+  if selected != 122 || excluded != 2 || index != 125 { return Error("Pinned tree inventory changed") }
+  if failed > 0 { return Error("Tree oracle mismatches: ${failed}") }
+  Ok(selected)
+}
+
+main(): Unit {
+  result = run(host.arguments().len() > 0)
+  match result {
+    Ok(count) => print("HTML instruction trees: ${count} selected, 2 template exclusions"),
+    Error(problem) => { host.stderr(problem); host.exit(1) }
+  }
+  ()
+}

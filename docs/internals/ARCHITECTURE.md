@@ -1,5 +1,12 @@
 # Panackelty architecture
 
+The internal HTML tree retains processing instructions as a distinct node kind,
+with target and literal data in the existing name/text fields. Tokenisation owns
+validation, comment fallback and EOF recovery; insertion uses the supported
+document/table placement rules. Extraction ignores instruction data. The nodes
+are inert and have no handler or pseudo-attribute execution layer. See the
+[delivery record](../roadmap/records/html-processing-instructions.md).
+
 The internal owned-worker foundation is described in the
 [implementation record](../roadmap/records/owned-worker-implementation.md).
 `worker_group` wraps independent native task roots without changing ordinary
@@ -275,7 +282,7 @@ insertion acknowledges it. Ignored tokens do not acknowledge flags. See the
 [wrapper recovery record](../roadmap/records/html-wrapper-attribute-recovery.md).
 Data-mode tag-opening recovery preserves literal text or creates bounded comment
 nodes for malformed declarations/end openings. Ignored empty end tags do not
-change insertion state. Processing-instruction states remain unimplemented.
+change insertion state. Processing-instruction states retain distinct inert nodes and malformed-comment recovery; their general input-character boundaries remain explicit.
 Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 

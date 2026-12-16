@@ -13,6 +13,7 @@ pub enum Code {
   DuplicateAttribute, MissingAttributeValue, UnexpectedCharacterInUnquotedAttributeValue,
   MissingWhitespaceBetweenAttributes, UnexpectedSolidusInTag,
   EndTagWithAttributes, EndTagWithTrailingSolidus, UnexpectedEndTag, EofWithOpenElements,
-  UnexpectedStartTag, UnexpectedContentAfterBody, UnexpectedTableContent
+  UnexpectedStartTag, UnexpectedContentAfterBody, UnexpectedTableContent,
+  NonVoidHtmlElementStartTagWithTrailingSolidus
 }
 pub record Diagnostic { code: Code, span: Span }

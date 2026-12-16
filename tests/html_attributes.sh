@@ -15,7 +15,7 @@ for entry in html_attributes html_attribute_corpus; do
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
     html_attributes) grep -qx 'tests: 22, failures: 0' "$work/source.out" ;;
-    html_attribute_corpus) grep -qx 'HTML attributes: 266 accepted, 24 explicit unsupported, 1316 outside scope, failures: 0' "$work/source.out" ;;
+    html_attribute_corpus) grep -qx 'HTML attributes: 270 accepted, 20 explicit unsupported, 1316 outside scope, failures: 0' "$work/source.out" ;;
   esac
 done
 for mode in source bytecode; do
@@ -24,7 +24,7 @@ for mode in source bytecode; do
     echo 'Mutated attribute oracle unexpectedly passed' >&2
     exit 1
   fi
-  grep -qx 'HTML attributes: 266 accepted, 24 explicit unsupported, 1316 outside scope, failures: 1' "$work/wrong.out"
+  grep -qx 'HTML attributes: 270 accepted, 20 explicit unsupported, 1316 outside scope, failures: 1' "$work/wrong.out"
   test ! -s "$work/wrong.err"
 done
 printf '%s\n' 'HTML attributes: focused and upstream assertions passed in source and saved v10.'

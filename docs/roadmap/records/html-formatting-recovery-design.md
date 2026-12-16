@@ -5,7 +5,10 @@ This is an implementation design checkpoint, not delivered formatting support.
 The current explicit Unsupported boundaries remain until their replacement is
 implemented, reviewed and validated.
 
-Current delivery checkpoint: [head, document and special-tag recovery](html-head-special-tag-recovery.md)
+Current delivery checkpoint: [wrapper attributes and self-closing recovery](html-wrapper-attribute-recovery.md)
+merges missing html/body attributes without changing identity or reconstruction
+state. Self-closing non-void starts remain open and diagnose after tree processing.
+The preceding [head, document and special-tag recovery](html-head-special-tag-recovery.md)
 adds early-end insertion-mode handling, inert void metadata and image/br aliases.
 Late metadata uses the retained head pointer without reconstructing formatting.
 Stray template ends preserve table context; starts remain unsupported.

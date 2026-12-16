@@ -997,6 +997,44 @@ pure tree_error(problem: topology.slots.Problem, offset: Nat): ParseError {
 
 record Allocated { nodes: [Node], index: Nat, tree: Option[topology.slots.Table], work: Nat, output: Nat, attributes: Nat }
 
+record MergedAttributes { nodes: [Node], work: Nat, output: Nat, attributes: Nat }
+
+// Wrapper identity and topology stay fixed. Only new names consume retained
+// attribute/output budgets; ignored values never replace earlier attributes.
+pure merge_attributes(nodes: [Node], target: Nat, incoming: [Attribute], used: Nat,
+  output: Nat, attributes: Nat, offset: Nat, options: Options): Result[MergedAttributes, ParseError] {
+  if incoming.len() == 0 { return Ok(MergedAttributes(nodes, used, output, attributes)) }
+  mut work = used
+  mut retained = nodes[target].attributes
+  mut total = output
+  mut count = attributes
+  for item in incoming {
+    size = item.name.encode_utf8().length()
+    mut duplicate = false
+    for previous in retained {
+      compared <- charge(work, 1 + size + previous.name.encode_utf8().length(), options, offset)
+      work = compared
+      if previous.name == item.name { duplicate = true; break }
+    }
+    if !duplicate {
+      bytes = size + item.value.encode_utf8().length()
+      if count + 1 > options.attributes { return Error(fail(AttributeLimit(), offset, "document attribute limit")) }
+      if total + bytes > options.output_bytes { return Error(fail(OutputLimit(), offset, "retained document byte limit")) }
+      copied <- charge(work, 2 * (retained.len() + 1) + bytes, options, offset)
+      work = copied; total += bytes; count += 1
+      retained = retained.append(item)
+    }
+  }
+  if count == attributes { return Ok(MergedAttributes(nodes, work, output, attributes)) }
+  copied <- charge(work, 2 * nodes.len(), options, offset)
+  mut changed: [Node] = []
+  for index in 0..nodes.len() {
+    item = nodes[index]
+    changed = changed.append(if index == target { { ..item, attributes: retained } } else { item })
+  }
+  Ok(MergedAttributes(changed, copied, total, count))
+}
+
 pure allocate(nodes: [Node], node: Node, tree: Option[topology.slots.Table], used: Nat, output: Nat, attributes: Nat,
   options: Options, before: Option[Nat] = None()): Result[Allocated, ParseError] {
   // Stored depths belong to the append-only arena. Ordered insertion checks the
@@ -1539,6 +1577,7 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
     return Ok({ ..result, body: true })
   }
   if name == "colgroup" {
+    if opening && token.name == "html" { return Ok({ ..result, body: true }) }
     if (token.kind == Text() && whitespace(token.text)) || token.kind == CommentNode() || (opening && token.name == "col") {
       return Ok({ ..result, ready: true })
     }
@@ -1647,6 +1686,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   mut attribute_count: Nat = 0
   mut html_index: Nat = 0
   mut head_index: Nat = 0
+  mut body_index: Nat = 0
   mut diagnostics: [comments.Diagnostic] = []
   mut diagnostic_count: Nat = 0
   mut ignore_leading_lf = false
@@ -1654,8 +1694,22 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
   // current node. Its tree builder remains in the ordinary insertion mode.
   mut plaintext = false
   mut pending: Option[Token] = None()
+  // Report an unacknowledged flag after tree processing, before scanning the
+  // next token. Inserted void nodes acknowledge it; ignored tokens do not.
+  mut solidus: Option[Nat] = None()
 
   while true {
+    Some(offset) <- solidus {
+      diagnostic_count += 1
+      if options.strict || diagnostics.len() < options.diagnostics {
+        charged <- charge(work, offset + 1, options, offset)
+        work = charged
+        problem = syntax(data, references.Issue(comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus(), offset))
+        if options.strict { return Error(problem) }
+        Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
+      }
+      solidus = None()
+    }
     input_start = index
     current_parent_name = nodes[stack[distance(open, 1)]].name
     text_name = if text_element(current_parent_name) { current_parent_name } else { "" }
@@ -1739,6 +1793,8 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       continue
     }
     mut discard = false
+    if token.slash && !token.closing && token.kind == Element() { solidus = Some(start) }
+    mut merge_target: Option[Nat] = None()
     mut ready = false
     mut table_insertion = false
     mut foster = false
@@ -1786,7 +1842,11 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else if !body_reprocess { table_insertion = false; foster = false }
 
       if !table_handled && text_name == "" {
-        if token.kind == Doctype() && phase != BeforeDoctype() {
+        if opening && ((token.name == "html" && html_index != 0) || (token.name == "body" && phase == InBody())) {
+          tree_issue = Some(comments.Code.UnexpectedStartTag())
+          merge_target = Some(if token.name == "html" { html_index } else { body_index })
+          discard = true
+        } else if token.kind == Doctype() && phase != BeforeDoctype() {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           discard = true
         } else if token.closing &&
@@ -1891,9 +1951,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           phase = InBody()
         }
       } else if phase == AfterBody() || phase == AfterHtml() {
-        if opening && token.name == "html" {
-          return Error(fail(Unsupported(), start, "late document wrapper needs recovery"))
-        } else if token.eof {
+        if token.eof {
           discard = true
         } else if white {
           // Body/html end tags change insertion mode, not the open stack.
@@ -2076,6 +2134,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           Syntax(diagnostic) <- problem.kind { diagnostics = diagnostics.append(diagnostic) }
         } }
       }
+      Some(target) <- merge_target {
+        merged <- merge_attributes(nodes, target, token.attributes, work, output_bytes, attribute_count, start, options)
+        nodes = merged.nodes; work = merged.work; output_bytes = merged.output; attribute_count = merged.attributes
+      }
       if implied != "" {
         mut before: Option[Nat] = None()
         if foster {
@@ -2090,6 +2152,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         output_bytes = created.output
         if implied == "html" { html_index = created.index }
         if implied == "head" { head_index = created.index }
+        if implied == "body" { body_index = created.index }
         stack_work <- charge(work, open + 1, options, start)
         work = stack_work
         mut active: [Nat] = []
@@ -2142,7 +2205,6 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       continue
     }
     if token.kind == Element() {
-      if token.slash && !is_void(token.name) { return Error(fail(Unsupported(), start, "self-closing non-void element needs recovery")) }
       wrapper = (token.name == "html" && parent.kind == DocumentRoot()) ||
         (token.name == "head" && phase == InHead() && parent.name == "html") ||
         (token.name == "body" && phase == InBody() && parent.name == "html")
@@ -2171,8 +2233,10 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       marker: Option[Format] = None()
       formats = formats.append(marker); work = copied
     }
-    if token.name == "html" { html_index = created.index }
+    if token.kind == Element() && token.name == "html" { html_index = created.index }
     if token.name == "head" { head_index = created.index }
+    if token.name == "body" { body_index = created.index }
+    if token.slash && token.kind == Element() && is_void(token.name) { solidus = None() }
     if token.kind == Element() && token.name == "form" { form = Some(created.index) }
     if token.kind == Element() && !is_void(token.name) && !(token.name == "form" && table_insertion) {
       if token.name == "plaintext" { plaintext = true }

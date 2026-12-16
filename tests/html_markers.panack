@@ -132,7 +132,7 @@ pure limits_and_provenance(): Bool {
     for before in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
       if !structure.early_end(before, name, "") { return false }
     }
-    Error(problem) <- html.parse(prefix() + "<${name}/>", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+    if !structure.self_closed(name) { return false }
   }
   // A long prefix makes marker-list copying more expensive than locating the
   // syntax error. Strict mode must diagnose before that recovery copy.

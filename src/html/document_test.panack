@@ -654,7 +654,7 @@ pub pure cases(): [testing.TestResult] {
     check("null numeric recovery", body_text("<!doctype html>&#0;", "�", [html.comments.Code.NullCharacterReference()])),
     check("duplicate attributes preserve first value", matches(page("<a href='x' HREF='y'>x</a>"), Some("A & B"), [html.Link("x", "x")])),
     check("unterminated attribute discards unfinished tag", unfinished_attribute()),
-    check("self closing nonvoid", rejected(page("<div/>"), html.Problem.Unsupported())),
+    check("self closing nonvoid retains children", element_text("<!doctype html><body><div/>x</div>", "div", "x", [html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus()])),
     check("omitted document end tags", matches("<!doctype html><html><head></head><body>", None(), [])),
     check("input byte limit", limited({ ..options(), input_bytes: 1 }, html.Problem.InputLimit())),
     check("node limit", limited({ ..options(), nodes: 1 }, html.Problem.NodeLimit())),

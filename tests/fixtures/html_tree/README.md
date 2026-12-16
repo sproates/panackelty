@@ -56,3 +56,6 @@ attribute and the ordinary obsolete spacer name: 70 selected, 42 excluded.
 Head/document recovery adds cases 11–19, 27, 84–86, 89, 90, 92, 93, 99 and 101
 for early ends, head metadata and image recovery: 89 selected, 23 excluded. The
 fixture bytes and historical diagnostic exclusions remain unchanged.
+
+Wrapper-attribute recovery adds case 88 for repeated body starts and body metadata:
+90 selected, 22 excluded. No pinned fixture bytes or tree expectations change.

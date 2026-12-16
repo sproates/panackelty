@@ -7,8 +7,8 @@ The upstream MIT licence is retained in `LICENSE`.
 
 The adapter accounts for all 1,606 cases. It selects the 290 whose original input
 starts with `<a `, covering the attribute-state matrix without renaming any input
-or expected attribute. Of these, 266 are accepted. Twenty input-stream control
-cases and four self-closing non-void tags remain explicitly unsupported with
+or expected attribute. Of these, 270 are accepted, including four self-closing
+non-void tags. Twenty input-stream control cases remain explicitly unsupported with
 checked category, detail and original offset in both policies. The other 1,316
 cases are outside this adapter, not conformance passes.
 
@@ -21,6 +21,8 @@ explicit provenance, with no extra nodes. Every upstream diagnostic code and
 original UTF-8/scalar position is checked, including CR/CRLF normalisation.
 Strict mode must report the first diagnostic; zero/one/full retention caps are
 exercised. Supported clean cases must produce the same strict/permissive result.
+For self-closing starts, the document builder adds its trailing-solidus error
+after the upstream tokenizer diagnostics and leaves the element open for `</a>`.
 
 Source and verified saved-v10 runs must agree. The negative control changes one
 expected attribute object and must fail exactly one comparison. A hash check

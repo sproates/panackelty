@@ -5,6 +5,14 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+The [wrapper recovery controls](html-wrapper-attribute-recovery.md#retained-performance-controls)
+compare against PR#858 with unchanged work/node counts. At size 512, ordinary
+pages range from -3.55% to +0.33%, explicit/omitted tables cost 1.68%/1.67% more
+and fostered rows cost 3.07% less. Medium article/div cases cost 12.79%/7.37%
+more (4.814/2.669 ms). Independent review supports the bounded functional cost
+with all deviations and prior cohorts retained. Comparative acceptance and the
+existing foster budget breach remain open; no limits change.
+
 The [head/document controls](html-head-special-tag-recovery.md#retained-performance-controls)
 compare against PR#857. Work and node counts are unchanged. Explicit tables add
 8.60%, 8.53% and 8.71% across the three sizes, or 20.178 ms at size 512; all small

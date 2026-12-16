@@ -73,7 +73,8 @@ Missing whitespace, missing values, unexpected attribute characters and misplace
 solidus characters follow their tokenizer recovery states with diagnostics.
 NUL in names and values becomes U+FFFD. End-tag attributes and trailing solidus
 flags diagnose at emission and are ignored by supported tree-closing rules.
-Self-closing non-void start tags still need unsupported tree recovery.
+Supported non-void start tags with a self-closing flag diagnose and remain open;
+the flag does not make them void elements.
 
 The per-tag attribute limit counts encountered attributes, including duplicates;
 the document-wide count covers retained attributes. The temporary tag byte budget
@@ -211,7 +212,7 @@ node; substantive trailing content diagnoses and resumes in-body processing.
 Comments remain under html after body, and under the document after html.
 Ordinary end recovery respects special-element barriers; subsequent slices below
 extend its element families and add formatting reconstruction. Early ends now
-recover; duplicate html/body attributes remain unsupported. Repeated end
+recover; repeated html/body starts retain existing values and add missing attributes. Repeated end
 tokens can produce both phase-transition and tree diagnostics; caps preserve totals.
 
 The [heading and definition-list slice](../../docs/roadmap/records/html-heading-definition-recovery.md)
@@ -383,6 +384,15 @@ adds early-end recovery, base/basefont/bgsound metadata, late metadata restorati
 image/br aliases and keygen void insertion. Stray head/frame starts and supported
 void ends diagnose and are ignored. Stray template ends preserve table context;
 template starts remain gated. Misplaced canonical doctypes do not alter document
-mode. Duplicate html/body attribute merging and self-closing non-void recovery
-remain unsupported. Metadata is inert: no encoding changes, URL resolution or
+mode. Later wrapper recovery below adds duplicate attributes and non-void
+self-closing recovery. Metadata is inert: no encoding changes, URL resolution or
 network access occurs during parsing.
+
+The [wrapper recovery batch](../../docs/roadmap/records/html-wrapper-attribute-recovery.md)
+merges missing attributes from repeated html/body starts without replacing
+existing values or changing node identity, source provenance or tree position.
+Every comparison and copy is charged; only retained additions consume document
+attribute/output limits. Token-level limits still apply to discarded values.
+Self-closing flags on non-void and ignored starts diagnose after tree processing;
+they do not close the element. Successfully inserted void elements acknowledge
+the flag. Raw-text state and formatting reconstruction retain their normal rules.

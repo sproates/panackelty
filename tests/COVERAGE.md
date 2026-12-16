@@ -4343,3 +4343,19 @@ includes this suite through its document parent; it must not be invoked again
 as a separate final-cycle dependency. These are bounded component checks, not
 whole-project or full HTML conformance acceptance. See the
 [delivery record](../docs/roadmap/records/html-frameset-documents.md).
+
+## Context-aware HTML fragments
+
+Fifteen focused groups cover ordinary and text contexts, tables and foster
+fallback, templates/form pointers, SVG/MathML integration, scripting policy,
+source offsets, strict recovery and cumulative resource boundaries. Exact and
+one-short output/attribute checks include non-empty UTF-8 context attributes.
+The native collection now contains 492 assertions.
+
+The fragment adapter compares 148 complete pinned trees: all 81 innerHTML cases,
+all 66 foreign fragment cases and template case 109. Source and verified saved
+v10 execution must agree; a changed expected tree must fail in both modes.
+The complete fragment extraction example covers a row snippet, invalid context,
+invalid UTF-8, missing input and usage errors. The document launcher owns the
+fragment suite, so the combined runner executes each of its 18 suites once.
+See the [delivery record](../docs/roadmap/records/html-context-fragments.md).

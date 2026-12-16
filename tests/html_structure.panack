@@ -26,7 +26,8 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
         html.Kind.ProcessingInstruction() => "<?" + node.name + " " + node.text + "?>",
         html.Kind.Doctype() => "<!DOCTYPE " + node.name + ">",
         html.Kind.TemplateContent() => "content",
-        html.Kind.DocumentRoot() => "INVALID ROOT"
+        html.Kind.DocumentRoot() => "INVALID ROOT",
+        html.Kind.FragmentRoot() => "INVALID FRAGMENT ROOT"
       }
       result += "| " + indent + label + "\n"
       mut attributes: [Str] = []
@@ -50,7 +51,7 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
 }
 
 pub pure tree(nodes: [html.Node], sorted: Bool = false): Str {
-  if nodes.len() == 0 || nodes[0].kind != html.Kind.DocumentRoot() { return "INVALID ROOT" }
+  if nodes.len() == 0 || (nodes[0].kind != html.Kind.DocumentRoot() && nodes[0].kind != html.Kind.FragmentRoot()) { return "INVALID ROOT" }
   for index in 1..nodes.len() {
     Some(parent) <- nodes[index].parent {
       if parent >= index || nodes[index].depth != nodes[parent].depth + 1 { return "INVALID PARENT" }

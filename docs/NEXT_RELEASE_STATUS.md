@@ -1,6 +1,6 @@
 # Next release status
 
-RM#191 / GI#789: [frameset documents](roadmap/records/html-frameset-documents.md) adds nested framesets, inert fallback text and recovery that replaces an eligible implied body while preserving ordinary body content. Delivery takes effect on validated integration into `next`. Fragment parsing, remaining input-character recovery, public queries and crawling remain open.
+RM#191 / GI#789: [context-aware fragments](roadmap/records/html-context-fragments.md) adds snippet parsing with HTML, table, template, SVG and MathML contexts, bounded metadata and extraction without document wrappers. Delivery takes effect on validated integration into `next`. Remaining input-character recovery, public queries, crawling and comparative acceptance remain open.
 
 RM#191 / GI#789: [HTML validation reuse](roadmap/records/html-validation-reuse.md) enables disposable validated compilation caches and one parallel focused cycle, preserving all assertions and source/bytecode coverage. This reduces development overhead without changing parser scope. Delivery takes effect on validated integration into `next`.
 

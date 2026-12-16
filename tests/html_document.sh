@@ -61,3 +61,5 @@ sh tests/html_instructions.sh
 sh tests/html_foreign.sh
 sh tests/html_templates.sh
 sh tests/html_framesets.sh
+
+sh tests/html_fragments.sh

@@ -410,7 +410,7 @@ tree nodes only; no constructors execute. Iframe/noembed/noframes use inert raw
 text. Noframes and title restore the retained head when encountered after head
 closure. Plaintext consumes the entire remaining input literally, while body
 formatting and table insertion still operate; its tokenizer state persists even
-when reconstruction changes the current node. Framesets, fragments and remaining
+when reconstruction changes the current node. Remaining
 input-character recovery remain open.
 
 The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
@@ -491,8 +491,8 @@ Foreign elements merely named `template` remain ordinary SVG/MathML elements.
 
 Scripts remain inert. `shadowrootmode` is retained as an ordinary attribute; this
 parser does not create declarative shadow roots. The newer `template for` DOM
-patching feature returns `Unsupported` explicitly. Standalone fragment parsing
-is still unfinished. Run `sh tests/html_templates.sh`; see the
+patching feature returns `Unsupported` explicitly. Context-aware fragment parsing
+is described below. Run `sh tests/html_templates.sh`; see the
 [delivery record](../../docs/roadmap/records/html-template-content.md).
 
 ## Frameset documents
@@ -518,3 +518,35 @@ processing instructions retain document-versus-element placement.
 Run `sh tests/html_framesets.sh` for the focused checks, or use the combined
 HTML validation command above. The [delivery record](../../docs/roadmap/records/html-frameset-documents.md)
 records the corpus selection, review and acceptance limits.
+
+## Context-aware fragments
+
+Use `parse_fragment(source, context, options)` for HTML snippets. A
+`FragmentContext` supplies the element namespace, canonical local name,
+attributes, inherited document mode and whether a form ancestor exists. HTML
+names must be lowercase; foreign names retain their canonical case. The context
+is metadata, never an element inserted into the returned tree.
+
+The result is a `Fragment` with `FragmentRoot` at index zero, ordered nodes,
+diagnostics, work and inherited mode. Top-level children have parent zero and
+depth one. Text modes, table insertion, templates, form pointers, SVG/MathML
+integration and scripting policy use the supplied context. A closing tag matching
+a text context is literal text: there was no opening tag in this input. Scripts
+remain inert. Source offsets refer to the snippet, without fabricated wrappers.
+
+The same strict/recovering policy and resource limits apply as for documents.
+Context name/attribute UTF-8 bytes and attributes consume cumulative quotas;
+the internal HTML root also consumes node, depth and output limits. Returned
+node counts can therefore be smaller than the allocation charged to the budget.
+Fragment projection is charged to the work limit. `extract_fragment` applies
+ordinary ordered title/link extraction while excluding inert template contents.
+
+Run the complete example from the checkout:
+
+```sh
+PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/extract_fragment/main.panack tests/fixtures/html_document/fragment.html tr
+```
+
+The fragment API remains internal and is not installed as a public stdlib module.
+Run `sh tests/html_fragments.sh` for focused checks. See the
+[delivery record](../../docs/roadmap/records/html-context-fragments.md).

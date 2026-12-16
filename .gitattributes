@@ -13,3 +13,5 @@ tests/fixtures/html_tree/tests15.dat -text -whitespace
 tests/fixtures/html_tree/tests18.dat -text -whitespace
 tests/fixtures/html_tree/tests19.dat -text -whitespace
 tests/fixtures/html_tree/webkit01.dat -text -whitespace
+tests/fixtures/html_tree/tests_innerHTML_1.dat -text -whitespace
+tests/fixtures/html_tree/foreign-fragment.dat -text -whitespace

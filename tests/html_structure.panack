@@ -40,6 +40,27 @@ pub pure tree(nodes: [html.Node]): Str {
   children(nodes, 0, "")
 }
 
+// An ignored early end must leave the insertion mode unchanged. In particular,
+// following comments and head content must retain their original parents.
+pub pure early_end(before: Str, name: Str, tail: Str = "<style>x</style>"): Bool {
+  control <- html.parse(before + tail, options()) or problem { return false }
+  source = before + "</${name}>" + tail
+  for cap in [0, 1, 16] {
+    parsed <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+    if tree(parsed.nodes) != tree(control.nodes) || parsed.mode != control.mode ||
+      parsed.diagnostic_count != control.diagnostic_count + 1 ||
+      parsed.diagnostics_truncated != (parsed.diagnostic_count > cap) { return false }
+    if cap > 0 && (parsed.diagnostics[0].code != html.comments.Code.UnexpectedEndTag() ||
+      parsed.diagnostics[0].span.start.offset != before.encode_utf8().length()) { return false }
+    Error(problem) <- html.parse(source, { ..options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind {
+        if issue.code != html.comments.Code.UnexpectedEndTag() || problem.offset != before.encode_utf8().length() { return false }
+      } or { return false }
+    } or { return false }
+  }
+  true
+}
+
 pure node(kind: html.Kind, name: Str, text: Str, parent: Option[Nat], depth: Nat,
   offset: Nat, implied: Bool): html.Node {
   html.Node(kind, name, text, [], parent, depth, offset, implied)

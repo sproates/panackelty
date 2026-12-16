@@ -150,9 +150,7 @@ pure limits_and_boundaries(): Bool {
   }
   for prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
     for tag in ["select", "option", "optgroup"] {
-      Error(problem) <- html.parse(prefix + "</${tag}>", structure.options()) {
-        if problem.kind != html.Problem.Unsupported() || problem.offset != prefix.len() { return false }
-      } or { return false }
+      if !structure.early_end(prefix, tag, "") { return false }
     }
   }
   if !tables.checked("<select><option>x", "|     <select>\n|       <option>\n|         \"x\"\n", [html.comments.Code.EofWithOpenElements()]) { return false }

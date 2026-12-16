@@ -202,16 +202,16 @@ address, div and p. Items outside lists are retained. UnexpectedStartTag reports
 intervening ordinary descendants on implicit closure. All scans and allocations
 consume the existing limits, with strict errors preceding synthetic allocation.
 The no-paragraph shortcut relies on the current admitted child types and must be
-revisited when those types expand. Pre-body p/li end recovery and formatting repair remain outside that slice;
-body-ending support follows below.
+revisited when those types expand. Later slices below add pre-body p/li end
+recovery, formatting repair and body-ending support.
 
 The [body-ending slice](../../docs/roadmap/records/html-body-end-recovery.md)
 retains open elements across body/html ends. Whitespace stays under the current
 node; substantive trailing content diagnoses and resumes in-body processing.
 Comments remain under html after body, and under the document after html.
 Ordinary end recovery respects special-element barriers; subsequent slices below
-extend its element families and add formatting reconstruction. Unsupported
-pre-body/late-wrapper contexts remain explicit limits. Repeated end
+extend its element families and add formatting reconstruction. Early ends now
+recover; duplicate html/body attributes remain unsupported. Repeated end
 tokens can produce both phase-transition and tree diagnostics; caps preserve totals.
 
 The [heading and definition-list slice](../../docs/roadmap/records/html-heading-definition-recovery.md)
@@ -222,9 +222,10 @@ element intervenes (except address, div and p). Explicit dd/dt ends require the
 same name and use HTML scope, so they can cross dl. Optional dd/dt endings are
 generated alongside p/li endings and need no EOF/body-end diagnostic by themselves.
 Definition elements also form barriers for new li and ordinary end searches.
-Unsupported pre-body contexts still fail explicitly. Later body-element recovery
-below removes content-model restrictions for supported names, including block
-insertion beneath ordinary phrasing elements.
+Later head/document recovery below handles early ends. Template starts and
+foreign content remain gated. Later body-element recovery removes content-model
+restrictions for supported names, including block insertion beneath ordinary
+phrasing elements.
 
 The [ordinary-inline slice](../../docs/roadmap/records/html-inline-elements.md)
 adds abbr, bdi, bdo, cite, data, dfn, kbd, mark, q, samp, sub, sup, time, var,
@@ -342,8 +343,8 @@ inserted without remaining open; its pointer persists until a form end. Hidden
 inputs stay at the current table target without formatting reconstruction;
 other inputs use foster recovery. The first decoded `type` value must match
 `hidden` exactly apart from ASCII case. Input end tags diagnose and are ignored.
-Pre-body form/input ends remain explicit Unsupported boundaries, consistent with
-the existing structural-end gate. No DOM form-owner association or submission API
+Pre-body form/input ends now diagnose and are ignored without advancing the
+insertion mode. No DOM form-owner association or submission API
 is exposed. See the [form/input record](../../docs/roadmap/records/html-form-input-recovery.md).
 
 Selects follow the current HTML body rules and retain ordinary element children.
@@ -354,7 +355,7 @@ and hr starts generate the applicable implied endings, preserving optgroup for
 an option start. Outside selects, option/group starts only pop a current option.
 Ordinary ends, form ends and cell/caption closures share the expanded implied-end
 set. Table fallback still fosters content, with hidden inputs using the direct
-table rule. Early end tags, templates and foreign content retain explicit gates.
+table rule. Template starts and foreign content retain explicit gates.
 See the [select/option record](../../docs/roadmap/records/html-select-option-recovery.md)
 for current-versus-historical semantics, complete-tree tests and measured controls.
 
@@ -376,3 +377,12 @@ closure. Plaintext consumes the entire remaining input literally, while body
 formatting and table insertion still operate; its tokenizer state persists even
 when reconstruction changes the current node. Noscript policy, framesets,
 templates, foreign content, fragments and broader document recovery remain open.
+
+The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
+adds early-end recovery, base/basefont/bgsound metadata, late metadata restoration,
+image/br aliases and keygen void insertion. Stray head/frame starts and supported
+void ends diagnose and are ignored. Stray template ends preserve table context;
+template starts remain gated. Misplaced canonical doctypes do not alter document
+mode. Duplicate html/body attribute merging and self-closing non-void recovery
+remain unsupported. Metadata is inert: no encoding changes, URL resolution or
+network access occurs during parsing.

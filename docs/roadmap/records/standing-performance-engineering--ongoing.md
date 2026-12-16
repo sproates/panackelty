@@ -5,6 +5,14 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+The [head/document controls](html-head-special-tag-recovery.md#retained-performance-controls)
+compare against PR#857. Work and node counts are unchanged. Explicit tables add
+8.60%, 8.53% and 8.71% across the three sizes, or 20.178 ms at size 512; all small
+controls are slower by 1.54–9.28%. This follows the preceding explicit-table
+increase; both cohorts remain retained without claiming a measured cumulative
+percentage. Independent review supports the bounded functional cost with
+comparative acceptance and the foster work-budget breach still open.
+
 The [generic-element/text-mode controls](html-generic-elements-text-modes.md#retained-performance-controls)
 compare against PR#856 using the same compiler/VM and B/C/C/B cohorts. All size-32
 controls are slower (+2.16% to +25.32%); explicit tables are slower at all sizes

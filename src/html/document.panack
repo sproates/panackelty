@@ -522,10 +522,18 @@ pure store_node(nodes: [Node], node: Node, tree: Option[topology.slots.Table], u
 
 pure body_void(name: Str): Bool {
   name == "area" || name == "br" || name == "embed" || name == "img" ||
-    name == "input" || name == "param" || name == "source" || name == "track" || name == "wbr"
+    name == "input" || name == "keygen" || name == "param" || name == "source" || name == "track" || name == "wbr"
 }
 
-pure is_void(name: Str): Bool { body_void(name) || name == "col" || name == "hr" || name == "meta" || name == "link" }
+pure head_void(name: Str): Bool {
+  name == "meta" || name == "link" || name == "base" || name == "basefont" || name == "bgsound"
+}
+
+pure head_content(name: Str): Bool {
+  head_void(name) || name == "title" || name == "style" || name == "script" || name == "noframes"
+}
+
+pure is_void(name: Str): Bool { body_void(name) || name == "col" || name == "hr" || head_void(name) }
 
 // These in-body containers share insertion and paragraph-closing rules.
 // End-tag scope and active-formatting recovery have separate dispatch below.
@@ -767,10 +775,10 @@ pure block_start(name: Str): Bool {
     heading(name) || definition(name) || name == "xmp" || name == "plaintext" || name == "li"
 }
 
-pure flow(name: Str): Bool { block_start(name) || phrasing(name) }
+pure flow(name: Str): Bool { block_start(name) || phrasing(name) || head_void(name) }
 
 pure allowed(parent: Str, name: Str): Bool {
-  if parent == "head" { name == "title" || name == "style" || name == "script" || name == "noframes" || name == "meta" || name == "link" }
+  if parent == "head" { head_content(name) }
   else { flow(name) }
 }
 
@@ -1402,7 +1410,7 @@ pure adopt(state: Reconstructed, entry_index: Nat, target: Nat, furthest: Nat,
 
 pure reconstruct_start(name: Str): Bool {
   name == "select" || option_element(name) || name == "span" || formatting(name) || ordinary_element(name) || marker_element(name) || name == "button" || name == "xmp" ||
-    name == "area" || name == "br" || name == "embed" || name == "img" || name == "input" || name == "wbr"
+    name == "area" || name == "br" || name == "embed" || name == "img" || name == "input" || name == "keygen" || name == "wbr"
 }
 
 record FormatStarted { state: Reconstructed, unexpected: Bool, end_diagnostics: Nat }
@@ -1498,6 +1506,9 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
   ending = token.closing
   unexpected = if ending { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() }
   if token.eof { return Ok({ ..result, body: true }) }
+  // Template starts are unsupported, so no template can be open. Every
+  // table mode delegates its stray end to head rules without closing context.
+  if ending && token.name == "template" { return Ok({ ..result, discard: true, issue: Some(unexpected) }) }
   if cell(name) || name == "caption" {
     mut close = ending && token.name == name
     mut consume = close
@@ -1774,17 +1785,25 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         }
       } else if !body_reprocess { table_insertion = false; foster = false }
 
-      if phase != InBody() && token.closing && (scoped_end(token.name) || marker_element(token.name) || token.name == "form" || token.name == "input" || token.name == "p" || token.name == "li" || heading(token.name) || definition(token.name)) &&
-        (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
-        return Error(fail(Unsupported(), start, "structural end tag before body needs insertion-mode recovery"))
-      }
-      if phase != InBody() && text_name == "" && token.closing && (ordinary_end(token.name) || formatting(token.name)) &&
-        (token.name != "head" || phase == AfterHead()) &&
-        (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) {
-        return Error(fail(Unsupported(), start, "ordinary end tag before body needs insertion-mode recovery"))
+      if !table_handled && text_name == "" {
+        if token.kind == Doctype() && phase != BeforeDoctype() {
+          tree_issue = Some(comments.Code.UnexpectedStartTag())
+          discard = true
+        } else if token.closing &&
+          (phase == BeforeHtml() || phase == BeforeHead() || phase == InHead() || phase == AfterHead()) &&
+          token.name != "body" && token.name != "html" && token.name != "br" &&
+          (token.name != "head" || phase == AfterHead()) {
+          // Ignore stray ends without advancing the insertion mode. The four
+          // exceptional names instead create/close the implied wrappers below.
+          tree_issue = Some(comments.Code.UnexpectedEndTag())
+          discard = true
+        } else if opening && token.name == "head" && (phase == InHead() || phase == AfterHead()) {
+          tree_issue = Some(comments.Code.UnexpectedStartTag())
+          discard = true
+        }
       }
 
-      if table_handled {
+      if discard || table_handled {
         // The shared diagnostic and implied-element paths below preserve order.
       } else if text_name != "" {
         // Text mode retains the insertion phase to resume after closing/EOF.
@@ -1837,7 +1856,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else if phase == InHead() {
         if white || comment {
           ready = true
-        } else if opening && (token.name == "title" || token.name == "style" || token.name == "script" || token.name == "noframes" || token.name == "meta" || token.name == "link") {
+        } else if opening && head_content(token.name) {
           ready = true
         } else if token.closing && token.name == "head" {
           open = distance(open, 1)
@@ -1850,7 +1869,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
       } else if phase == AfterHead() {
         if white || comment {
           ready = true
-        } else if opening && (token.name == "title" || token.name == "style" || token.name == "script" || token.name == "noframes") {
+        } else if opening && head_content(token.name) {
           issue = references.Issue(comments.Code.UnexpectedHeadElementAfterHead(), start)
           diagnostic_count += 1
           if options.strict || diagnostics.len() < options.diagnostics {
@@ -1872,7 +1891,7 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           phase = InBody()
         }
       } else if phase == AfterBody() || phase == AfterHtml() {
-        if token.kind == Doctype() || (opening && token.name == "html") {
+        if opening && token.name == "html" {
           return Error(fail(Unsupported(), start, "late document wrapper needs recovery"))
         } else if token.eof {
           discard = true
@@ -1894,7 +1913,23 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
         // Structural closures leave formatting entries pending for later reconstruction.
         parent_name = nodes[parent_index].name
         starts_block = opening && block_start(token.name)
-        if (opening && table_part(token.name)) || (token.closing && (table_part(token.name) || token.name == "table")) {
+        if opening && token.name == "image" {
+          tree_issue = Some(comments.Code.UnexpectedStartTag())
+          token = { ..token, name: "img" }
+          ready = true
+        } else if token.closing && token.name == "br" {
+          tree_issue = Some(comments.Code.UnexpectedEndTag())
+          token = { ..token, closing: false, attributes: [] }
+          ready = true
+        } else if (opening && (token.name == "head" || token.name == "frame")) ||
+          (token.closing && (is_void(token.name) || token.name == "template")) {
+          // Void nodes never enter the stack; template starts remain gated.
+          tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
+          discard = true
+        }
+        if ready || discard {
+          // Aliases use the shared insertion/reconstruction path below.
+        } else if (opening && table_part(token.name)) || (token.closing && (table_part(token.name) || token.name == "table")) {
           tree_issue = Some(if token.closing { comments.Code.UnexpectedEndTag() } else { comments.Code.UnexpectedStartTag() })
           discard = true
         } else if opening && (token.name == "select" || token.name == "input") {
@@ -1928,9 +1963,6 @@ pub pure parse(source: Str, options: Options): Result[Document, ParseError] {
           closed <- close_form(nodes, stack, open, pointer, work, start, options)
           stack = closed.stack; open = closed.open; work = closed.work
           if closed.diagnostic { tree_issue = Some(comments.Code.UnexpectedEndTag()) }
-          discard = true
-        } else if token.closing && token.name == "input" {
-          tree_issue = Some(comments.Code.UnexpectedEndTag())
           discard = true
         } else if opening && token.name == "button" {
           scoped <- scope_position(nodes, stack, open, "button", work, start, options)

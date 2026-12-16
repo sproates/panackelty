@@ -227,7 +227,7 @@ head-like script/style insertion bypass body formatting reconstruction. Foster
 insertion activates ordered topology and selects the live parent/reference
 sibling; text coalesces with the preceding text at that location. Reconstruction
 and adoption share that insertion rule. Buffered table characters retain lexical
-diagnostic order and emitted-token boundaries. Special table template handling remains gated;
+diagnostic order and emitted-token boundaries. Template starts and content remain gated;
 see the [foster-recovery record](../roadmap/records/html-foster-recovery.md).
 Form pointers track stable arena identities independently of stack membership.
 An in-body form end clears the pointer and removes only that in-scope form;
@@ -260,6 +260,12 @@ Plaintext has a persistent tokenizer flag independent of the current node, while
 body/table processing and formatting reconstruction remain active. Its EOF follows
 ordinary body rules. Late title/noframes restore the retained head. See the
 [generic-element record](../roadmap/records/html-generic-elements-text-modes.md).
+Early end-tag recovery preserves the insertion phase except for the specified
+wrapper-closing names. Late void metadata uses the retained head pointer without
+pushing head or reconstructing formatting. Image/br aliases share ordinary
+void insertion after their diagnostics; stray template ends preserve table
+context. Misplaced canonical doctypes leave document mode unchanged. See the
+[head/document record](../roadmap/records/html-head-special-tag-recovery.md).
 Data-mode tag-opening recovery preserves literal text or creates bounded comment
 nodes for malformed declarations/end openings. Ignored empty end tags do not
 change insertion state. Processing-instruction states remain unimplemented.

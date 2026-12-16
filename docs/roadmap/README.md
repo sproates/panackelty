@@ -143,3 +143,4 @@ Dated plans describe the decision at that time; they do not override published r
 - [Body elements and ruby annotations](records/html-body-element-recovery.md)
 
 - [Generic elements and additional text modes](records/html-generic-elements-text-modes.md)
+- [Head, document and special-tag recovery](records/html-head-special-tag-recovery.md)

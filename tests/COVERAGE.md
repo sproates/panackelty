@@ -4247,3 +4247,11 @@ positions and resource bounds. Pinned coverage now selects 70/112 trees and
 14 text cases (ten inapplicable initial states). Complete extraction includes
 `generic-text.html`; the focused native registration totals 386 assertions.
 See the [delivery record](../docs/roadmap/records/html-generic-elements-text-modes.md).
+
+Head/document and special-tag recovery adds ten groups for early-end insertion
+modes, metadata and aliases, ignored special tags, diagnostic ordering, retained
+head provenance and exact resource limits. Existing negative early-end matrices
+now assert recovery under permissive/strict/capped policies. Pinned trees select
+89/112 cases, with 23 exclusions; the focused native registration totals 396
+assertions. Complete extraction includes `head-recovery.html`. See the
+[delivery record](../docs/roadmap/records/html-head-special-tag-recovery.md).

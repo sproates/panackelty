@@ -176,9 +176,8 @@ limits, diagnostics, Unicode, document structure, extraction and explicit failur
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
-records accepted, explicitly unsupported and inapplicable states. Broad recovery, special table contexts,
-templates,
-fragments, selectors, public handles and comparative acceptance remain outstanding.
+records accepted, explicitly unsupported and inapplicable states. Fragments, framesets,
+remaining input-character recovery, selectors, public handles and comparative acceptance remain outstanding.
 
 Structural end tags for the supported containers, pre/listing and ul/ol now
 search HTML scope. An absent target diagnoses without changing the stack; a
@@ -230,8 +229,8 @@ element intervenes (except address, div and p). Explicit dd/dt ends require the
 same name and use HTML scope, so they can cross dl. Optional dd/dt endings are
 generated alongside p/li endings and need no EOF/body-end diagnostic by themselves.
 Definition elements also form barriers for new li and ordinary end searches.
-Later head/document recovery below handles early ends. Template starts remain
-gated; foreign content uses the namespace-aware recovery below. Later body-element
+Later head/document recovery below handles early ends. Templates and foreign
+content use the specialised recovery described below. Later body-element
 recovery removes content-model
 restrictions for supported names, including block insertion beneath ordinary
 phrasing elements.
@@ -318,7 +317,7 @@ also bound general scope, list-item scope and paragraph/button scope. Button
 starts recover an in-scope earlier button before reconstruction; buttons create
 no markers and bound only paragraph/button scope, not general scope. Body/html
 ends outside general scope diagnose and leave the insertion phase unchanged.
-Templates and their additional marker contexts remain explicit gates. Active
+Templates create their own formatting markers and scope barriers. Active
 formatting entries are HTML elements; foreign integration points contribute
 namespace-aware scope and special-element boundaries. Stored arena depth is only a positive stack-position
 hint: form removal can shift the stack even before adoption. A miss searches the
@@ -332,8 +331,8 @@ Structured tables now support captions, columns, sections, rows and cells,
 including omitted wrappers and endings and nested tables inside cells/captions.
 Cell/caption markers isolate formatting; table scope differs from general scope.
 Whitespace, comments and inert scripts/styles preserve table parentage without
-reconstructing outer formatting. Special table template rules remain
-explicit Unsupported gates.
+reconstructing outer formatting. Templates retain independent insertion modes
+and content fragments even when nested inside tables.
 See the [table delivery record](../../docs/roadmap/records/html-table-structure.md)
 for limits, complete-tree tests and performance controls.
 
@@ -364,7 +363,8 @@ and hr starts generate the applicable implied endings, preserving optgroup for
 an option start. Outside selects, option/group starts only pop a current option.
 Ordinary ends, form ends and cell/caption closures share the expanded implied-end
 set. Table fallback still fosters content, with hidden inputs using the direct
-table rule. Template starts retain an explicit gate. Foreign content follows namespace-aware dispatch.
+table rule. Templates isolate their insertion modes and form handling. Foreign
+content follows namespace-aware dispatch.
 See the [select/option record](../../docs/roadmap/records/html-select-option-recovery.md)
 for current-versus-historical semantics, complete-tree tests and measured controls.
 
@@ -384,14 +384,13 @@ tree nodes only; no constructors execute. Iframe/noembed/noframes use inert raw
 text. Noframes and title restore the retained head when encountered after head
 closure. Plaintext consumes the entire remaining input literally, while body
 formatting and table insertion still operate; its tokenizer state persists even
-when reconstruction changes the current node. Framesets,
-templates, fragments and broader document recovery remain open.
+when reconstruction changes the current node. Framesets, fragments and remaining
+input-character recovery remain open.
 
 The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
 adds early-end recovery, base/basefont/bgsound metadata, late metadata restoration,
 image/br aliases and keygen void insertion. Stray head/frame starts and supported
-void ends diagnose and are ignored. Stray template ends preserve table context;
-template starts remain gated. Misplaced canonical doctypes do not alter document
+void ends diagnose and are ignored. Stray template ends preserve table context. Misplaced canonical doctypes do not alter document
 mode. Later wrapper recovery below adds duplicate attributes and non-void
 self-closing recovery. Metadata is inert: no encoding changes, URL resolution or
 network access occurs during parsing.
@@ -443,6 +442,29 @@ attribute prefixes. Source positions and all existing limits still apply.
 
 Extraction selects HTML titles and anchors only, including HTML descendants inside
 foreign content. Run `sh tests/html_foreign.sh` or the saved-page example with
-`tests/fixtures/html_document/foreign.html`. Templates, fragments, framesets and
+`tests/fixtures/html_document/foreign.html`. Fragments, framesets and
 remaining input-character recovery stay unfinished. See the
 [delivery record](../../docs/roadmap/records/html-foreign-content.md) for evidence.
+
+## Template contents
+
+HTML templates own a separate `Kind.TemplateContent` fragment. Its `parent` is
+the owning template and its children are the template contents. This ownership
+edge is represented in the same bounded arena; it is not an ordinary DOM child
+edge. Content fragments have no namespace, have an implied origin at the opening
+tag, and consume a node and a depth level. Template contents remain available
+for inspection, while ordinary title/link extraction skips the entire fragment,
+including text inside a visible ancestor anchor.
+
+Nested templates retain independent insertion modes, formatting markers and form
+behaviour. Table, column, section and row contexts inside templates use the
+corresponding recovery rules; foster insertion targets a later template before
+an earlier table. Template closure restores the enclosing context, including at
+EOF. HTML wrapper starts cannot alter the outer document from inside a template.
+Foreign elements merely named `template` remain ordinary SVG/MathML elements.
+
+Scripts remain inert. `shadowrootmode` is retained as an ordinary attribute; this
+parser does not create declarative shadow roots. The newer `template for` DOM
+patching feature returns `Unsupported` explicitly. Standalone fragment parsing
+is still unfinished. Run `sh tests/html_templates.sh`; see the
+[delivery record](../../docs/roadmap/records/html-template-content.md).

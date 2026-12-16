@@ -1,0 +1,154 @@
+pub import project/src/html/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_tables as tables
+import stdlib/host as host
+
+pure basic(): Bool {
+  tables.checked("<template><p>hidden</p></template><p>visible</p>", "|     <template>\n|       content\n|         <p>\n|           \"hidden\"\n|     <p>\n|       \"visible\"\n", [])
+}
+
+pure columns(): Bool {
+  tables.checked("<template><col> \tx \n</template>", "|     <template>\n|       content\n|         <col>\n|         \" \t \n\"\n", [html.comments.Code.UnexpectedStartTag()])
+}
+
+pure extraction(): Bool {
+  source = "<!doctype html><template><title>hidden</title><a href=hidden>hidden</a><template><a href=nested>nested</a></template></template><title>visible</title><body><a href=shown>before<template>hidden<a href=inner>inner</a></template>after</a>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  result <- html.extract(parsed, 100000) or problem { return false }
+  result.title == Some("visible") && result.links == [html.Link("shown", "beforeafter")]
+}
+
+pure ownership(): Bool {
+  parsed <- html.parse("<!doctype html><body><template id=outer><template id=inner>x</template></template>", structure.options()) or problem { return false }
+  mut count: Nat = 0
+  for index in 0..parsed.nodes.len() {
+    node = parsed.nodes[index]
+    if node.kind == html.Kind.TemplateContent() {
+      owner = node.parent ?? 0
+      if owner + 1 != index || parsed.nodes[owner].name != "template" || node.namespace != html.Namespace.NoNamespace() || node.depth != parsed.nodes[owner].depth + 1 || !node.implied { return false }
+      count += 1
+    }
+  }
+  count == 2
+}
+
+pure forms(): Bool {
+  tables.checked("<form id=outer><template><form id=inner><input></form><form id=second></form></template><input></form><form id=after></form>", "|     <form>\n|       id=\"outer\"\n|       <template>\n|         content\n|           <form>\n|             id=\"inner\"\n|             <input>\n|           <form>\n|             id=\"second\"\n|       <input>\n|     <form>\n|       id=\"after\"\n", [])
+}
+
+pure wrappers(): Bool {
+  source = "<!doctype html><html id=outer><body id=body><template><html hidden=x><body hidden=y></body></html></template><p>after</p>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if html.attribute(parsed.nodes[2], "hidden") != None() || html.attribute(parsed.nodes[4], "hidden") != None() { return false }
+  count = parsed.nodes.len()
+  if count > 0 { parsed.nodes[count - 1].text == "after" && parsed.diagnostic_count == 4 } else { false }
+}
+
+pure formatting(): Bool {
+  tables.checked("<b>before<template><i>inside</i></template>after</b>", "|     <b>\n|       \"before\"\n|       <template>\n|         content\n|           <i>\n|             \"inside\"\n|       \"after\"\n", []) &&
+  tables.checked("<template><b><p>x</b>y</p></template><p>after</p>", "|     <template>\n|       content\n|         <b>\n|         <p>\n|           <b>\n|             \"x\"\n|           \"y\"\n|     <p>\n|       \"after\"\n", [html.comments.Code.UnexpectedEndTag()])
+}
+
+pure resources(): Bool {
+  for body in ["<template>x</template>", "<template><template>x</template></template>", "<table><template><tr><td>x</template></table>", "<template><b><p>x</b>y</p></template>"] {
+    source = "<!doctype html><body>" + body
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+    if exact != parsed { return false }
+    used = parsed.work
+    if used > 0 { Error(problem) <- html.parse(source, { ..structure.options(), work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+    count = parsed.nodes.len()
+    if count > 0 { Error(problem) <- html.parse(source, { ..structure.options(), nodes: count - 1 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false } }
+    mut depth: Nat = 0
+    for node in parsed.nodes { if node.depth > depth { depth = node.depth } }
+    html.parse(source, { ..structure.options(), depth }) or problem { return false }
+    if depth > 1 { Error(problem) <- html.parse(source, { ..structure.options(), depth: depth - 1 }) { if problem.kind != html.Problem.DepthLimit() { return false } } or { return false } }
+  }
+  true
+}
+
+pure diagnostics(): Bool {
+  for cap in [0, 1, 16] {
+    source = "<!doctype html><body><template><template><div>"
+    parsed <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if parsed.diagnostic_count != 2 || parsed.diagnostics.len() != (if cap == 0 { 0 } else if cap == 1 { 1 } else { 2 }) { return false }
+    exact <- html.parse(source, { ..structure.options(), diagnostics: cap, work: parsed.work }) or problem { return false }
+    if exact != parsed { return false }
+    used = parsed.work
+    if used > 0 { Error(problem) <- html.parse(source, { ..structure.options(), diagnostics: cap, work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+    Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.EofWithOpenElements() || issue.span.start.offset != source.len() { return false } } or { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure inert(): Bool {
+  parsed <- html.parse("<!doctype html><body><template shadowrootmode=open><script>notExecuted()</script><p>x</p></template>", structure.options()) or problem { return false }
+  result <- html.extract(parsed, 100000) or problem { return false }
+  result.links == [] && parsed.diagnostic_count == 0 && parsed.nodes[6].kind == html.Kind.TemplateContent()
+}
+
+pure foreign(): Bool {
+  parsed <- html.parse("<!doctype html><body><svg><template>x</template><foreignObject><template><p>hidden</p></template></foreignObject></svg>", structure.options()) or problem { return false }
+  mut fragments: Nat = 0
+  mut foreign_templates: Nat = 0
+  for node in parsed.nodes {
+    if node.kind == html.Kind.TemplateContent() { fragments += 1 }
+    if node.name == "template" && node.namespace == html.Namespace.Svg() { foreign_templates += 1 }
+  }
+  fragments == 1 && foreign_templates == 1
+}
+
+pure precedence_and_payload(): Bool {
+  before = "<!doctype html><head></head>"
+  for cap in [0, 1, 16] {
+    Error(problem) <- html.parse(before + "<template for=x>", { ..structure.options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind {
+        if issue.code != html.comments.Code.UnexpectedHeadElementAfterHead() || issue.span.start.offset != before.len() { return false }
+      } or { return false }
+    } or { return false }
+  }
+  source = "<!doctype html><body><template id=outer><a href=hidden>text</a></template>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  mut bytes: Nat = 0
+  mut attributes: Nat = 0
+  for node in parsed.nodes {
+    bytes += node.name.encode_utf8().length() + node.text.encode_utf8().length()
+    for item in node.attributes {
+      bytes += item.prefix.encode_utf8().length() + item.name.encode_utf8().length() + item.value.encode_utf8().length()
+      attributes += 1
+    }
+  }
+  exact <- html.parse(source, { ..structure.options(), output_bytes: bytes, attributes }) or problem { return false }
+  if exact != parsed { return false }
+  if bytes > 0 { Error(problem) <- html.parse(source, { ..structure.options(), output_bytes: bytes - 1 }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false } }
+  if attributes > 0 { Error(problem) <- html.parse(source, { ..structure.options(), attributes: attributes - 1 }) { if problem.kind != html.Problem.AttributeLimit() { return false } } or { return false } }
+  true
+}
+
+pure repaired_extraction(): Bool {
+  source = "<!doctype html><body><table><a href=first>First</a><template><a href=hidden>Hidden</a></template><tr><td><a href=second>Second<template>Hidden text</template></a></td></tr></table><template><b><p><a href=inside>Inside</a></b></p></template><a href=last>Last</a>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  result <- html.extract(parsed, 100000) or problem { return false }
+  result.links == [html.Link("first", "First"), html.Link("second", "Second"), html.Link("last", "Last")]
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("template content is a separate retained fragment", basic(), "basic tree mismatch"),
+   testing.expect("template column mode preserves whitespace around ignored text", columns(), "column text mismatch"),
+   testing.expect("nested template text and links stay out of page extraction", extraction(), "extraction mismatch"),
+   testing.expect("template ownership and depths are explicit", ownership(), "ownership mismatch"),
+   testing.expect("template forms preserve the outside pointer", forms(), "form mismatch"),
+   testing.expect("template wrapper tokens cannot change the page", wrappers(), "wrapper mismatch"),
+   testing.expect("template markers isolate reconstruction and adoption", formatting(), "formatting mismatch"),
+   testing.expect("template storage and recovery obey exact bounds", resources(), "resource mismatch"),
+   testing.expect("template EOF diagnostics retain order and strict precedence", diagnostics(), "diagnostic mismatch"),
+   testing.expect("template scripts and shadow attributes remain inert", inert(), "inert mismatch"),
+   testing.expect("foreign template spelling differs from HTML contents", foreign(), "namespace mismatch"),
+   testing.expect("template syntax precedence and retained payload limits", precedence_and_payload(), "precedence or payload mismatch"),
+   testing.expect("template extraction survives foster and adoption ordering", repaired_extraction(), "repaired extraction mismatch")]
+}
+
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

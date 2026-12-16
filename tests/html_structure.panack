@@ -25,6 +25,7 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
         html.Kind.CommentNode() => "<!-- " + node.text + " -->",
         html.Kind.ProcessingInstruction() => "<?" + node.name + " " + node.text + "?>",
         html.Kind.Doctype() => "<!DOCTYPE " + node.name + ">",
+        html.Kind.TemplateContent() => "content",
         html.Kind.DocumentRoot() => "INVALID ROOT"
       }
       result += "| " + indent + label + "\n"

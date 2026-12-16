@@ -188,7 +188,7 @@ pure limits(): Bool {
 }
 
 pure boundaries(): Bool {
-  for input in ["<b><table><template>", "<template>"] {
+  for input in ["<b><table><template for=target>", "<template for=target>"] {
     Error(problem) <- html.parse(prefix() + input, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
   if !structure.early_end("<!doctype html>", "b") || !structure.early_end("<!doctype html><head>", "i", "") { return false }

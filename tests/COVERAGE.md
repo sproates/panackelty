@@ -4300,3 +4300,19 @@ budgets. Three pinned upstream files add 66 complete trees and two checked frame
 exclusions. The saved-page mixed-namespace fixture checks complete extraction output.
 See the [delivery record](../docs/roadmap/records/html-foreign-content.md) for final
 validation and remaining scope; these checks do not establish general conformance.
+
+### HTML template contents
+
+The template batch registers 13 focused groups and 465 native HTML assertions.
+It covers owned content fragments, nested/form/formatting isolation, table modes,
+column whitespace, EOF recovery, strict diagnostic precedence, namespaces and
+page extraction before and after foster/adoption reordering. Exact work, node,
+depth, output and attribute limits have one-under failure controls.
+
+The unchanged pinned template fixture contributes 110 complete tree comparisons;
+one frameset gate and one fragment case are not counted as passing trees. The
+processing-instruction corpus now includes all 124 trees. The saved-page fixture
+checks the complete visible title/link output despite nested hidden contents.
+Source and verified saved-v10 execution, wrong-oracle controls and the retained
+HTML suites are integration gates. See the
+[delivery record](../docs/roadmap/records/html-template-content.md) for evidence.

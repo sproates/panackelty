@@ -35,7 +35,7 @@ pure boundaries(): Bool {
   for before in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
     if !structure.early_end(before, "div") { return false }
   }
-  for source in ["<b><table><template>", "<a><template>", "<nobr><template>"] {
+  for source in ["<b><table><template for=target>", "<a><template for=target>", "<nobr><template for=target>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
@@ -335,7 +335,7 @@ pure inline_boundaries(): Bool {
     if !checked("<${name}><div>x</div></${name}>",
       "|     <${name}>\n|       <div>\n|         \"x\"\n", [], []) { return false }
     if !structure.self_closed(name) { return false }
-    for source in ["<${name}><table><template>"] {
+    for source in ["<${name}><table><template for=target>"] {
       Error(problem) <- html.parse(prefix() + source, structure.options()) {
         if problem.kind != html.Problem.Unsupported() { return false }
       } or { return false }

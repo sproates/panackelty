@@ -168,10 +168,7 @@ pure grouped_notes(): Bool {
 }
 
 pure list_error_precedence(): Bool {
-  match html.parse("<!doctype html><ul>x&#0;</ul>", { ..options(), strict: true }) {
-    Ok(value) => false,
-    Error(problem) => problem.kind == html.Problem.Unsupported() && problem.offset == 19
-  }
+  strict_syntax("<!doctype html><ul>x&#0;</ul>", html.comments.Code.NullCharacterReference(), 23)
 }
 
 pure grouped_resource_precedence(limits: html.Options, expected: html.Problem): Bool {
@@ -674,7 +671,7 @@ pub pure cases(): [testing.TestResult] {
     check("grouped syntax before node limit", grouped_resource_precedence({ ..options(), nodes: 6 }, html.Problem.NodeLimit())),
     check("grouped syntax before depth limit", grouped_resource_precedence({ ..options(), depth: 3 }, html.Problem.DepthLimit())),
     check("grouped syntax before output limit", grouped_resource_precedence({ ..options(), output_bytes: 17 }, html.Problem.OutputLimit())),
-    check("list context error precedes later reference error", list_error_precedence()),
+    check("list text preserves reference error", list_error_precedence()),
     check("grouped title false end and reference", matches("<!doctype html><title>a&amp;</titlex> b</title>", Some("a&</titlex> b"), [])),
     check("grouped text preserves child boundaries", matches("<!doctype html><a href=x>a&amp;<b>b&amp;</b>c&amp;</a>", None(), [html.Link("x", "a&b&c&")])),
     check("style keeps markup and references literal", element_text("<!doctype html><style>a<b>&amp;<!--x--></style>", "style", "a<b>&amp;<!--x-->", [])),

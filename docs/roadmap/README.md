@@ -139,3 +139,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Body endings and ordinary end recovery](records/html-body-end-recovery.md): retained stacks, trailing-content phases and explicit subset boundaries.
 - [Heading and definition-list recovery](records/html-heading-definition-recovery.md): nearest heading families, omitted definition endings and distinct start/end scope.
 - [Ordinary inline elements](records/html-inline-elements.md): twenty text-level names, dialog search correction and early classification profiling.
+
+- [Body elements and ruby annotations](records/html-body-element-recovery.md)

@@ -4,7 +4,7 @@ import stdlib/host as host
 import project/src/html/text_edits as text_edits
 
 pub pure options(): html.Options {
-  html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+  html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
 }
 
 // Traverse parent links: arena creation order is not necessarily tree order.

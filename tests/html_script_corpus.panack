@@ -80,7 +80,7 @@ run(wrong: Bool): Result[Nat, Str] {
     raw <- string(input_value)
     input <- unpack(raw, escaped)
     prefix = "<!doctype html><script>"
-    options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+    options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
     parsed = html.parse(prefix + input, options)
     output_value <- field(item, "output")
     output <- array(output_value)

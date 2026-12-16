@@ -3,7 +3,7 @@ import stdlib/time as time
 import stdlib/host as host
 
 run(): Result[Unit, Str] {
-  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 0)
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 0, false)
   print("context,count,sample,parse_ns,work")
   for count in [32, 128, 512] {
     for context in ["unique", "duplicate", "text"] {

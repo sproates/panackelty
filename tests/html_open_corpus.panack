@@ -63,7 +63,7 @@ run(wrong: Bool): Result[Nat, Str] {
     input_value <- field(item, "input")
     input <- string(input_value)
     prefix = "<!doctype html><body>"
-    options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+    options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
     parsed <- html.parse(prefix + input, options) or problem { return Error(problem.detail) }
     expected <- field(item, "output")
     oracle = if wrong && index == 4 {

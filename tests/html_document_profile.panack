@@ -4,7 +4,7 @@ import stdlib/time as time
 import stdlib/host as host
 
 run(): Result[Unit, Str] {
-  options = html.Options(false, 1048576, 4096, 64, 1024, 1048576, 1000000000, 16)
+  options = html.Options(false, 1048576, 4096, 64, 1024, 1048576, 1000000000, 16, false)
   print("context,fragments,sample,parse_ns,work,nodes")
   for count in [512, 2048, 8192] {
     mut content = ""

@@ -23,7 +23,7 @@ main(): Unit {
     host.stderr("Input must be UTF-8")
     host.exit(1)
   }
-  options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16)
+  options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
   document <- html.parse(source, options) or problem {
     host.stderr("HTML at byte ${problem.offset}: ${problem.detail}")
     host.exit(1)

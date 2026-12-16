@@ -383,7 +383,7 @@ tree nodes only; no constructors execute. Iframe/noembed/noframes use inert raw
 text. Noframes and title restore the retained head when encountered after head
 closure. Plaintext consumes the entire remaining input literally, while body
 formatting and table insertion still operate; its tokenizer state persists even
-when reconstruction changes the current node. Noscript policy, framesets,
+when reconstruction changes the current node. Framesets,
 templates, foreign content, fragments and broader document recovery remain open.
 
 The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
@@ -403,3 +403,13 @@ attribute/output limits. Token-level limits still apply to discarded values.
 Self-closing flags on non-void and ignored starts diagnose after tree processing;
 they do not close the element. Successfully inserted void elements acknowledge
 the flag. Raw-text state and formatting reconstruction retain their normal rules.
+
+`Options.scripting` explicitly controls the HTML noscript parsing policy. The
+saved-page example and existing test/profile defaults use `false`, which parses
+body fallback content as markup and applies the restricted head-noscript mode.
+Use `{ ..options, scripting: true }` for the enabled-policy tree: noscript contents
+are raw text in both head and body. This option does not execute scripts or fetch
+resources. Strictness remains the independent `strict` option. Both policies
+retain the existing input-character boundaries, resource budgets and original
+positions. Disabled data-state nulls remain explicitly unsupported; enabled raw
+text recovers nulls with diagnostics. See the [noscript record](../../docs/roadmap/records/html-noscript-recovery.md).

@@ -5,7 +5,7 @@ import stdlib/host as host
 // New recovery workloads have no successful baseline result. Measure their
 // depth scaling separately; construction and full verification stay untimed.
 scope_profile(): Result[Unit, Str] {
-  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0)
+  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0, false)
   print("context,count,sample,parse_ns,work,nodes")
   for depth in [8, 32, 128] {
     for context in ["paragraph", "item", "missing-item", "missing-p"] {
@@ -59,7 +59,7 @@ scope_profile(): Result[Unit, Str] {
 }
 
 body_profile(): Result[Unit, Str] {
-  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0)
+  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0, false)
   print("context,count,sample,parse_ns,work,nodes")
   for depth in [8, 32, 128] {
     for ending in ["body", "html", "span"] {
@@ -94,7 +94,7 @@ body_profile(): Result[Unit, Str] {
 }
 
 family_profile(): Result[Unit, Str] {
-  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0)
+  options = html.Options(false, 1048576, 4096, 256, 4096, 1048576, 1000000000, 0, false)
   print("context,count,sample,parse_ns,work,nodes")
   for depth in [8, 32, 128] {
     for name in ["h1", "dt", "dd", "abbr", "time", "progress"] {
@@ -129,7 +129,7 @@ family_profile(): Result[Unit, Str] {
 }
 
 extraction_profile(late: Bool, selected_context: Str, selected_count: Str, pipeline: Bool): Result[Unit, Str] {
-  options = html.Options(false, 1048576, 4096, 1024, 4096, 1048576, 1000000000, 0)
+  options = html.Options(false, 1048576, 4096, 1024, 4096, 1048576, 1000000000, 0, false)
   print(if pipeline { "context,count,sample,pipeline_ns,nodes,million_work,parse_ns" }
     else { "context,count,sample,extract_ns,nodes,million_work" })
   for count in [32, 128, 512] {
@@ -204,7 +204,7 @@ run(): Result[Unit, Str] {
   if host.arguments().first() == Some("--body-scope") { return body_profile() }
   if host.arguments().first() == Some("--scope") { return scope_profile() }
   baseline = host.arguments().len() > 0
-  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16)
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16, false)
   print("context,count,sample,parse_ns,work,nodes")
   for count in [32, 128, 512] {
     for name in ["div", "article", "recovery", "inline"] {

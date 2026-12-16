@@ -135,4 +135,5 @@ for mode in source saved; do
   fi
   grep -qx 'Formatting tree oracle mismatch' "$work/wrong.err"
 done
+sh tests/html_noscript.sh
 printf '%s\n' 'HTML end tags: scoped recovery and EOF checks passed in source and saved v10.'

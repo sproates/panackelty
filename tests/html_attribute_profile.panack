@@ -6,7 +6,7 @@ import stdlib/host as host
 
 run(): Result[Unit, Str] {
   baseline = host.arguments().len() > 0
-  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16)
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 16, false)
   print("context,count,sample,parse_ns,work,attributes")
   for count in [32, 128, 512] {
     for context in ["name", "value", "many", "duplicate"] {

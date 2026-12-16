@@ -69,7 +69,7 @@ run(wrong: Bool): Result[Nat, Str] {
         continue
       }
       parsed = html.parse("<!doctype html><" + name + ">" + input,
-        html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16))
+        html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false))
       mut expected = ""
       mut closed = false
       mut other_ends: Nat = 0

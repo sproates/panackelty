@@ -44,6 +44,10 @@ The final validation uses the combined parallel HTML runner, including the
 focused native source-coverage session, all retained HTML suites and corpora,
 complete extraction examples and failure paths. The frameset example contains
 nested frame URLs and fallback markup without fetching or extracting them.
+The first document group stopped at a stale block in the expanded foreign
+corpus adapter. That block and the new launcher's expected negative-control
+message were corrected and reviewed. The unchanged successful groups were
+retained; foreign, template and frameset suites were completed separately.
 Final results and integration evidence are recorded in the PR.
 
 ## Performance and remaining scope

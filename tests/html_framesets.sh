@@ -38,6 +38,6 @@ for mode in source bytecode; do
     echo 'Mutated tree oracle unexpectedly passed' >&2
     exit 1
   fi
-  grep -qx 'Tree oracle mismatches: 1' "$work/wrong.err"
+  grep -qx 'tests19: Tree oracle mismatches: 1' "$work/wrong.err" || { cat "$work/wrong.err" >&2; exit 1; }
 done
 printf '%s\n' 'HTML framesets: replacement, nesting, fallback, limits and pinned oracles passed in source and saved v10.'

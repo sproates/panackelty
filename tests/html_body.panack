@@ -150,12 +150,12 @@ pure boundaries(): Bool {
       if !structure.early_end(prefix, tag, "") { return false }
     }
   }
-  for body in ["<video><svg>", "<ruby><template>", "<menu><noscript>", "<frameset>", "<video/>"] {
+  for body in ["<video><svg>", "<ruby><template>", "<menu><noscript>", "<frameset>"] {
     Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
   }
-  true
+  structure.self_closed("video")
 }
 
 pub pure cases(): [testing.TestResult] {

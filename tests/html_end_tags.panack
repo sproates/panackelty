@@ -334,7 +334,8 @@ pure inline_boundaries(): Bool {
     }
     if !checked("<${name}><div>x</div></${name}>",
       "|     <${name}>\n|       <div>\n|         \"x\"\n", [], []) { return false }
-    for source in ["<${name}/>", "<${name}><table><template>"] {
+    if !structure.self_closed(name) { return false }
+    for source in ["<${name}><table><template>"] {
       Error(problem) <- html.parse(prefix() + source, structure.options()) {
         if problem.kind != html.Problem.Unsupported() { return false }
       } or { return false }

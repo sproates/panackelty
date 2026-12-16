@@ -104,8 +104,8 @@ pure explicit_gates(): Bool {
   for tag in ["frameset", "math", "noscript", "svg", "template"] {
     Error(problem) <- html.parse("<!doctype html><body><" + tag + ">", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
   }
-  for body in ["<my-card/>", "<iframe/>", "<plaintext/>"] {
-    Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  for name in ["my-card", "iframe", "plaintext"] {
+    if !structure.self_closed(name) { return false }
   }
   for name in ["widget", "iframe", "noembed", "noframes"] {
     if !structure.early_end("<!doctype html>", name, "") { return false }

@@ -133,25 +133,22 @@ run(wrong: Bool): Result[Nat, Str] {
     output <- array(output_value)
     if output.len() != 1 { return Error("Expected one upstream start tag") }
     token <- array(output[0])
-    if token.len() == 4 && token[3] == json.Value.Boolean(true) {
-      for strict in [false, true] {
-        Error(problem) <- html.parse(actual_source, { ..structure.options(), strict: strict }) {
-          if problem.kind != html.Problem.Unsupported() || problem.offset != "<!doctype html><body>".len() || problem.detail != "self-closing non-void element needs recovery" { return Error("Self-closing boundary changed") }
-        } or { return Error("Self-closing non-void input unexpectedly accepted") }
-      }
-      unsupported += 1
-      continue
-    }
-    if token.len() != 3 || token[0] != json.Value.String("StartTag") || token[1] != json.Value.String("a") { return Error("Unexpected token kind") }
+    slash = token.len() == 4 && token[3] == json.Value.Boolean(true)
+    if (!slash && token.len() != 3) || token[0] != json.Value.String("StartTag") || token[1] != json.Value.String("a") { return Error("Unexpected token kind") }
     oracle = if wrong && accepted == 0 { json.Value.Object([json.Member("WRONG", json.Value.String("value"))]) } else { token[2] }
     mut valid = true
     for cap in [0, 1, 16] {
       parsed <- html.parse(actual_source, { ..structure.options(), diagnostics: cap }) or problem { return Error("Case ${index}: " + problem.detail) }
-      kept = if errors.len() < cap { errors.len() } else { cap }
+      total = errors.len() + if slash { 1 } else { 0 }
+      kept = if total < cap { total } else { cap }
       valid = valid && parsed.nodes.len() == 6 && parsed.nodes[5].name == "a" && parsed.nodes[5].parent == Some(4) &&
         parsed.nodes[5].depth == 3 && parsed.nodes[5].offset == "<!doctype html><body>".len() && !parsed.nodes[5].implied && attributes_match(parsed.nodes[5], oracle) &&
-        parsed.diagnostic_count == errors.len() && parsed.diagnostics.len() == kept && parsed.diagnostics_truncated == (errors.len() > cap)
+        parsed.diagnostic_count == total && parsed.diagnostics.len() == kept && parsed.diagnostics_truncated == (total > cap)
       for e in 0..kept {
+        if e == errors.len() {
+          valid = valid && parsed.diagnostics[e].code == html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() && parsed.diagnostics[e].span.start.offset == 21
+          continue
+        }
         code_value <- field(errors[e], "code")
         name <- string(code_value)
         wanted <- code(name)
@@ -159,7 +156,12 @@ run(wrong: Bool): Result[Nat, Str] {
         valid = valid && parsed.diagnostics[e].code == wanted && parsed.diagnostics[e].span.start == position
       }
       strict_result = html.parse(actual_source, { ..structure.options(), strict: true, diagnostics: cap })
-      if errors.len() == 0 { Ok(document) <- strict_result { valid = valid && document == parsed } or { valid = false } }
+      if total == 0 { Ok(document) <- strict_result { valid = valid && document == parsed } or { valid = false } }
+      else if errors.len() == 0 {
+        Error(problem) <- strict_result {
+          html.Problem.Syntax(issue) <- problem.kind { valid = valid && issue.code == html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() && problem.offset == 21 } or { valid = false }
+        } or { valid = false }
+      }
       else {
         code_value <- field(errors[0], "code")
         name <- string(code_value)
@@ -173,7 +175,7 @@ run(wrong: Bool): Result[Nat, Str] {
     accepted += 1
     if !valid { failures += 1; print("FAIL attribute corpus case ${index}") }
   }
-  if accepted != 266 || unsupported != 24 || excluded != 1316 { return Error("Attribute corpus classification changed") }
+  if accepted != 270 || unsupported != 20 || excluded != 1316 { return Error("Attribute corpus classification changed") }
   print("HTML attributes: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} outside scope, failures: ${failures}")
   Ok(failures)
 }

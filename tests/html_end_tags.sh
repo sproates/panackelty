@@ -73,6 +73,12 @@ grep -qx 'tests: 7, failures: 0' "$work/generic-source.out"
 "$panack" run "$work/head.bc" > "$work/head-saved.out"
 cmp "$work/head-source.out" "$work/head-saved.out"
 grep -qx 'tests: 10, failures: 0' "$work/head-source.out"
+"$panack" tests/html_wrappers.panack > "$work/wrapper-source.out"
+"$panack" compile tests/html_wrappers.panack -o "$work/wrapper.bc" > /dev/null
+"$vm" check "$work/wrapper.bc" > /dev/null
+"$panack" run "$work/wrapper.bc" > "$work/wrapper-saved.out"
+cmp "$work/wrapper-source.out" "$work/wrapper-saved.out"
+grep -qx 'tests: 10, failures: 0' "$work/wrapper-source.out"
 "$panack" compile tests/html_select_profile.panack -o "$work/select-profile.bc" > /dev/null
 "$vm" check "$work/select-profile.bc" > /dev/null
 "$panack" tests/html_select_profile.panack > "$work/select-profile-source.csv"

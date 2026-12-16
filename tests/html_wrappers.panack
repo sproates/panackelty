@@ -1,0 +1,159 @@
+pub import project/src/html/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_head_recovery as head
+import project/tests/html_tables as tables
+import stdlib/host as host
+
+pure start_error(): html.comments.Code { html.comments.Code.UnexpectedStartTag() }
+pure slash_error(): html.comments.Code { html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() }
+pure root(): Str { "| <!DOCTYPE html>\n| <html>\n" }
+pure body(): Str { root() + "|   <head>\n|   <body>\n" }
+
+pure html_phases(): Bool {
+  for suffix in ["", "<head>", "<head></head>", "<body>", "<body></body>", "<body></body></html>"] {
+    source = "<!doctype html><html a=first>" + suffix + "<HTML a=later b='&amp;'>"
+    if !head.checked(source, root() + "|   a=\"first\"\n|   b=\"&\"\n|   <head>\n|   <body>\n", [start_error()]) { return false }
+  }
+  if !head.checked("<!doctype html><head><html lang=en><title>x</title>", root() + "|   lang=\"en\"\n|   <head>\n|     <title>\n|       \"x\"\n|   <body>\n", [start_error()]) { return false }
+  head.checked("<!doctype html><body></body></html><html lang=en><!--outer-->", root() + "|   lang=\"en\"\n|   <head>\n|   <body>\n| <!-- outer -->\n", [start_error()])
+}
+
+pure body_phases(): Bool {
+  for suffix in ["", "</body>", "</body></html>"] {
+    codes = if suffix == "" { [start_error()] } else { [html.comments.Code.UnexpectedContentAfterBody(), start_error()] }
+    if !head.checked("<!doctype html><body a=first><p>x</p>" + suffix + "<body a=later b=y><!--c-->", root() + "|   <head>\n|   <body>\n|     a=\"first\"\n|     b=\"y\"\n|     <p>\n|       \"x\"\n|     <!-- c -->\n", codes) { return false }
+  }
+  head.checked("<!doctype html>x<body a=y>z", root() + "|   <head>\n|   <body>\n|     a=\"y\"\n|     \"xz\"\n", [start_error()])
+}
+
+pure formatting_and_topology(): Bool {
+  source = "<!doctype html><body><p><b>x</p><html lang=en><body id=body>y</b>"
+  if !head.checked(source, root() + "|   lang=\"en\"\n|   <head>\n|   <body>\n|     id=\"body\"\n|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       \"y\"\n", [html.comments.Code.UnexpectedEndTag(), start_error(), start_error()]) { return false }
+  // Fostered text activates ordered topology before wrapper payload changes.
+  head.checked("<!doctype html><body><table>x</table><html lang=en><body id=body>y", root() + "|   lang=\"en\"\n|   <head>\n|   <body>\n|     id=\"body\"\n|     \"x\"\n|     <table>\n|     \"y\"\n", [html.comments.Code.UnexpectedTableContent(), start_error(), start_error()])
+}
+
+pure table_wrappers(): Bool {
+  for tag in ["html", "body"] {
+    for prefix in ["<table>", "<table><tbody>", "<table><tbody><tr>", "<table><tbody><tr><td>"] {
+      suffix = if prefix == "<table>" { "<tbody><tr><td>" } else if prefix == "<table><tbody>" { "<tr><td>" } else if prefix == "<table><tbody><tr>" { "<td>" } else { "" }
+      expected = root() + (if tag == "html" { "|   a=\"x\"\n" } else { "" }) + "|   <head>\n|   <body>\n" + (if tag == "body" { "|     a=\"x\"\n" } else { "" }) + "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"x\"\n"
+      codes = if suffix == "" { [start_error()] } else { [html.comments.Code.UnexpectedTableContent(), start_error()] }
+      if !head.checked("<!doctype html><body>" + prefix + "<${tag} a=x>" + suffix + "x</td></tr></tbody></table>", expected, codes) { return false }
+    }
+  }
+  head.checked("<!doctype html><body><table><colgroup><html a=x><col></colgroup></table>", root() + "|   a=\"x\"\n|   <head>\n|   <body>\n|     <table>\n|       <colgroup>\n|         <col>\n", [start_error()])
+}
+
+pure solidus_nodes(): Bool {
+  for name in ["div", "span", "my-card", "b", "a", "object", "button", "select", "option", "textarea", "script", "iframe", "plaintext"] {
+    if !structure.self_closed(name) { return false }
+  }
+  if !tables.checked("<div/><span>x</span></div><p>y", "|     <div>\n|       <span>\n|         \"x\"\n|     <p>\n|       \"y\"\n", [slash_error()]) { return false }
+  if !tables.checked("<table/><tr/><td/>x</td></tr></table>", "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"x\"\n", [slash_error(), slash_error(), slash_error()]) { return false }
+  head.checked("<!doctype html><html/><head/><title/>x</title><body/><p>y", root() + "|   <head>\n|     <title>\n|       \"x\"\n|   <body>\n|     <p>\n|       \"y\"\n", [slash_error(), slash_error(), slash_error(), slash_error()])
+}
+
+pure ignored_solidus(): Bool {
+  for name in ["head", "frame", "col", "tr"] {
+    if !tables.checked("a<${name}/>b", "|     \"ab\"\n", [start_error(), slash_error()]) { return false }
+  }
+  if !tables.checked("<form><form/></form>", "|     <form>\n", [start_error(), slash_error()]) { return false }
+  if !tables.checked("<select><select/>", "|     <select>\n", [start_error(), slash_error()]) { return false }
+  if !tables.checked("<br/><img/><input/><keygen/><hr/>", "|     <br>\n|     <img>\n|     <input>\n|     <keygen>\n|     <hr>\n", []) { return false }
+  if !tables.checked("<image/>", "|     <img>\n", [start_error()]) { return false }
+  head.checked("<!doctype html><body><html/><body/>", body(), [start_error(), slash_error(), start_error(), slash_error()])
+}
+
+pure diagnostic_order(): Bool {
+  if !tables.checked("<table> <style/>x</style></table>", "|     <table>\n|       \" \"\n|       <style>\n|         \"x\"\n", [slash_error()]) { return false }
+  if !tables.checked("<table>x<style a=1 a=2 />y</style></table>", "|     \"x\"\n|     <table>\n|       <style>\n|         a=\"1\"\n|         \"y\"\n", [html.comments.Code.DuplicateAttribute(), html.comments.Code.UnexpectedTableContent(), slash_error()]) { return false }
+  if !tables.checked("<div a=1 a=2/>x</div>", "|     <div>\n|       a=\"1\"\n|       \"x\"\n", [html.comments.Code.DuplicateAttribute()]) { return false }
+  if !tables.checked("<div a=1 a=2 />x</div>", "|     <div>\n|       a=\"1\"\n|       \"x\"\n", [html.comments.Code.DuplicateAttribute(), slash_error()]) { return false }
+  if !tables.checked("<table><div/>x</div></table>", "|     <div>\n|       \"x\"\n|     <table>\n", [html.comments.Code.UnexpectedTableContent(), slash_error(), html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent()]) { return false }
+  source = "<!doctype html><body>é\r\n<div/>&unknown;</div>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if parsed.diagnostics.len() != 2 || parsed.diagnostics[0].code != slash_error() || parsed.diagnostics[0].span.start.offset != 25 || parsed.diagnostics[0].span.start.line != 2 || parsed.diagnostics[0].span.start.column != 1 { return false }
+  for cap in [0, 1, 16] {
+    Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind { if issue.code != slash_error() || problem.offset != 25 { return false } } or { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure provenance(): Bool {
+  for source in ["<!doctype html><html a=x><body b=y><html c=z><body d=w>", "<!doctype html>x<html c=z><body d=w>"] {
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    mut html_count: Nat = 0
+    mut body_count: Nat = 0
+    for node in parsed.nodes {
+      if node.kind == html.Kind.Element() && node.name == "html" { html_count += 1; if node.offset != 15 || node.parent != Some(0) { return false } }
+      if node.name == "body" { body_count += 1; if node.offset != (if source == "<!doctype html>x<html c=z><body d=w>" { 15 } else { 25 }) { return false } }
+    }
+    if html_count != 1 || body_count != 1 { return false }
+  }
+  true
+}
+
+pure limits(): Bool {
+  for count in [5, 6] {
+    Error(problem) <- html.parse("<!doctype html><body><div/>", { ..structure.options(), strict: true, nodes: count }) {
+      if problem.offset != 21 { return false }
+      if count == 5 { if problem.kind != html.Problem.NodeLimit() { return false } }
+      else { html.Problem.Syntax(issue) <- problem.kind { if issue.code != slash_error() { return false } } or { return false } }
+    } or { return false }
+  }
+  source = "<!doctype html><html a=x><body b=y><html a=ignored c=é><body d=w>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  // Doctype and html/head/body names =16 bytes; attributes =9, including é.
+  exact <- html.parse(source, { ..structure.options(), attributes: 4, output_bytes: 25, work: parsed.work, nodes: 5 }) or problem { return false }
+  if exact != parsed { return false }
+  for less in [true, false] {
+    limited = if less { { ..structure.options(), attributes: 3 } } else { { ..structure.options(), output_bytes: 24 } }
+    Error(problem) <- html.parse(source, limited) { if problem.kind != (if less { html.Problem.AttributeLimit() } else { html.Problem.OutputLimit() }) { return false } } or { return false }
+  }
+  budget = parsed.work
+  if budget > 0 { Error(problem) <- html.parse(source, { ..structure.options(), work: budget - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+  // Strict duplicate-wrapper syntax precedes applying attributes/retained limits.
+  Error(problem) <- html.parse(source, { ..structure.options(), strict: true, attributes: 2 }) {
+    html.Problem.Syntax(issue) <- problem.kind { if issue.code != start_error() || problem.offset != 35 { return false } } or { return false }
+  } or { return false }
+  mut wide = "<!doctype html><html"
+  for prefix in ["a", "b", "c", "d"] {
+    for index in 0..32 { wide += " ${prefix}${index}=x" }
+  }
+  wide += "><body>"
+  mut early = wide
+  mut late = wide
+  for repeat in 0..6 { early += "<html a10=y>"; late += "<html d31=y>" }
+  first <- html.parse(early, structure.options()) or problem { return false }
+  last <- html.parse(late, structure.options()) or problem { return false }
+  // Same-size tokens and unchanged payloads. Each late lookup makes 117 extra
+  // comparisons: 87 names of three bytes, 30 of two, plus 4 units per name.
+  // Six lookups must therefore charge 6 * (87*3 + 30*2 + 117*4) = 4734 more.
+  if last.work != first.work + 4734 || last.nodes != first.nodes || last.diagnostic_count != 6 { return false }
+  true
+}
+
+pure gates(): Bool {
+  for name in ["template", "svg", "math", "frameset", "noscript"] {
+    Error(problem) <- html.parse("<!doctype html><body><${name}/>", structure.options()) { if problem.kind != html.Problem.Unsupported() { return false } } or { return false }
+  }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("duplicate html attributes across phases", html_phases(), "html mismatch"),
+   testing.expect("duplicate body attributes across phases", body_phases(), "body mismatch"),
+   testing.expect("wrapper merges preserve formatting and topology", formatting_and_topology(), "topology mismatch"),
+   testing.expect("wrapper tokens retain table mode", table_wrappers(), "table mismatch"),
+   testing.expect("self-closing nonvoid tags remain open", solidus_nodes(), "solidus mismatch"),
+   testing.expect("ignored flags and void acknowledgements", ignored_solidus(), "acknowledgement mismatch"),
+   testing.expect("solidus diagnostics follow tree errors", diagnostic_order(), "diagnostic mismatch"),
+   testing.expect("wrapper merging retains node provenance", provenance(), "provenance mismatch"),
+   testing.expect("merged attributes obey retained limits", limits(), "limit mismatch"),
+   testing.expect("special contexts remain explicitly gated", gates(), "gate mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

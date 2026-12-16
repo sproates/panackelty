@@ -8,7 +8,7 @@ pure end_error(): html.comments.Code { html.comments.Code.UnexpectedEndTag() }
 pure start_error(): html.comments.Code { html.comments.Code.UnexpectedStartTag() }
 pure root(): Str { "| <!DOCTYPE html>\n| <html>\n" }
 
-pure checked(source: Str, expected: Str, codes: [html.comments.Code]): Bool {
+pub pure checked(source: Str, expected: Str, codes: [html.comments.Code]): Bool {
   for cap in [0, 1, 16] {
     value <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
     if structure.tree(value.nodes) != expected || value.diagnostic_count != codes.len() ||
@@ -79,7 +79,7 @@ pure ignored_special(): Bool {
     if !tables.checked("<p>a</${name}>b", "|     <p>\n|       \"ab\"\n", [end_error()]) { return false }
   }
   for name in ["head", "frame"] {
-    if !tables.checked("<p>a<${name} x=y />b", "|     <p>\n|       \"ab\"\n", [start_error()]) { return false }
+    if !tables.checked("<p>a<${name} x=y />b", "|     <p>\n|       \"ab\"\n", [start_error(), html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus()]) { return false }
   }
   if !checked("<!doctype html><head><head><title>x</title>", root() + "|   <head>\n|     <title>\n|       \"x\"\n|   <body>\n", [start_error()]) { return false }
   checked("<!doctype html><head></head><head><meta>", root() + "|   <head>\n|     <meta>\n|   <body>\n", [start_error(), html.comments.Code.UnexpectedHeadElementAfterHead()])

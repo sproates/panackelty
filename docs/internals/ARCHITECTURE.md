@@ -266,6 +266,13 @@ pushing head or reconstructing formatting. Image/br aliases share ordinary
 void insertion after their diagnostics; stray template ends preserve table
 context. Misplaced canonical doctypes leave document mode unchanged. See the
 [head/document record](../roadmap/records/html-head-special-tag-recovery.md).
+Repeated html/body starts merge missing attributes into stable wrapper identities.
+The merge changes arena payload only; ordered topology and pending text remain
+valid. Direct name comparisons and array copies consume work, while only retained
+additions consume document attributes/output. A pending self-closing flag is
+reported after tree processing and before reading the next token, unless void
+insertion acknowledges it. Ignored tokens do not acknowledge flags. See the
+[wrapper recovery record](../roadmap/records/html-wrapper-attribute-recovery.md).
 Data-mode tag-opening recovery preserves literal text or creates bounded comment
 nodes for malformed declarations/end openings. Ignored empty end tags do not
 change insertion state. Processing-instruction states remain unimplemented.

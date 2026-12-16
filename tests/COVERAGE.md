@@ -4255,3 +4255,12 @@ now assert recovery under permissive/strict/capped policies. Pinned trees select
 89/112 cases, with 23 exclusions; the focused native registration totals 396
 assertions. Complete extraction includes `head-recovery.html`. See the
 [delivery record](../docs/roadmap/records/html-head-special-tag-recovery.md).
+
+Wrapper/solidus recovery adds ten groups and brings native registration to 406
+assertions. Tests cover duplicate wrapper phases, stable identities, first-value
+retention, active formatting/topology, table delegation, ignored flags and
+post-tree diagnostics. Independent work accounting compares early/late matches
+across 128 attributes; node and retained-output boundaries are asserted directly.
+Pinned trees select 90/112 cases. The attribute matrix accepts 270 cases, with
+20 explicit unsupported and 1,316 exclusions; complete extraction adds
+`wrapper-recovery.html`. See the [delivery record](../docs/roadmap/records/html-wrapper-attribute-recovery.md).

@@ -91,12 +91,12 @@ pure limits(): Bool {
 
 pure boundaries(): Bool {
   for source in ["<article><table><template>",
-    "<section><table><template></table></section>", "<main/>", "<pre><noscript>x</noscript></pre>"] {
+    "<section><table><template></table></section>", "<pre><noscript>x</noscript></pre>"] {
     Error(problem) <- html.parse(prefix() + source, structure.options()) {
       if problem.kind != html.Problem.Unsupported() { return false }
     } or { return false }
   }
-  true
+  structure.self_closed("main")
 }
 
 pub pure cases(): [testing.TestResult] {

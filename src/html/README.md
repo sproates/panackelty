@@ -47,9 +47,14 @@ or `sh tests/html_document.sh`. This is a development subset, not the general
 HTML profile or the eventual public handle API. `Document`/`Node` are internal
 value records; they do not solve the public representation/opacity design gate.
 
-The canonical ASCII-case-insensitive `<!doctype html>` selects no-quirks mode.
-Missing doctypes produce a diagnostic and quirks mode; other doctype forms remain
-unsupported. Document wrappers (`html`, `head`, `body`) and their end tags may be
+Doctype tokenisation supports names, PUBLIC/SYSTEM identifiers, malformed and
+truncated declarations, with literal identifier text and ASCII name folding.
+The initial declaration selects no-quirks, limited-quirks or quirks mode; missing
+doctypes diagnose and select quirks. Later declarations diagnose and are ignored.
+`Document.doctype` retains the initial `Declaration` (name, optional public/system
+IDs and force-quirks flag); absent and explicitly empty identifiers stay distinct.
+The doctype node retains its original position, with identifiers in the document
+metadata rather than fabricated element attributes. Document wrappers (`html`, `head`, `body`) and their end tags may be
 omitted. The tree inserts wrappers with an `implied` flag and the triggering byte
 offset. Simple `p` and `li` endings may also be omitted, retaining pending
 formatting entries for later reconstruction. The head supports `title`,
@@ -141,7 +146,9 @@ It has a separate positive work limit and returns no successful partial result.
 Parser options explicitly bound input bytes, total nodes (including the document
 root), depth, total attributes, retained UTF-8 bytes, work and diagnostic detail.
 Zero input/nodes/depth/work is invalid; zero attributes/output/diagnostic detail
-is permitted. Output includes tag/attribute names, values, text and comment data.
+is permitted. Output includes tag/attribute names, values, text, comment data
+and retained doctype public/system IDs. Declaration names are charged once as
+node names; ignored declarations still obey transient output and work limits.
 Work counts initial input bytes, the generated table cost (25,292 units), reads, name comparisons, string copies, builder
 slots, tree visits and stack/arena rebuilding. Text and attribute values use
 binary-carry assembly. Normal body/title runs include references in that builder

@@ -1404,3 +1404,13 @@ The paged store is a candidate for repair-heavy work, not an ordinary-path
 replacement. The parser owner must measure activation, complete moves and
 materialisation before selecting integration; rejected candidates and raw
 measurements remain reproducible.
+
+RM#191 / GI#789's [doctype batch](html-doctype-recovery.md) retains 252 samples
+against `384f1d1b`, with unchanged work/node counts. Small foster is slower by
+19.33% (+4.293 ms), in both candidate cohorts; medium foster adds 2.47% and large
+foster improves 1.10%. Size-512 ordinary controls range from -4.77% to +3.74%,
+explicit tables improve 3.96% and omitted tables add 2.43%. Review supports
+continuing the bounded functional delivery with this regression visible. The
+implementation owner will compare small foster again at the next substantive
+HTML slice. Prior table cohorts and the foster512 work-budget breach remain
+recorded; comparative acceptance remains open and no limits are raised.

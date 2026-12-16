@@ -28,3 +28,12 @@ Source and verified saved-v10 runs must agree. The negative control changes one
 expected attribute object and must fail exactly one comparison. A hash check
 prevents accidental fixture changes. EOF, end-tag attributes, discarded-value
 budgets, Unicode names and a complete recovered-link example supplement the matrix.
+
+The separate `tests/html_doctype_corpus.panack` adapter selects all 824 DOCTYPE
+inputs from the same unchanged file. It accepts 772 and verifies the remaining
+52 as explicit input-character exclusions. The other 782 cases are outside that
+adapter. It checks names, optional literal identifiers, force-quirks flags and
+ordered diagnostic positions, with capped details and strict first errors.
+The corpus counts supplementary scalars as two UTF-16 columns; positions are
+converted to original UTF-8 offsets and scalar columns. Its wrong-oracle control
+changes one expected declaration and must fail exactly that case.

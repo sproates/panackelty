@@ -3003,3 +3003,11 @@ purity for both source checking and bytecode verification. The VM validates
 numeric operands, precision and mode again for untrusted bytecode. It rounds
 integer coefficients and rational remainders exactly, using digit positions for
 decimal scaling so extreme negative exponents do not allocate giant powers of ten.
+
+The internal HTML document parser tokenises complete doctype declarations using
+bounded state transitions and the existing text builder. Initial declaration
+metadata is retained separately from its tree node. Optional identifiers preserve
+missing/empty distinctions; mode selection distinguishes no-quirks, limited-quirks
+and quirks. Later declarations cannot change mode. Retained identifier bytes are
+charged once, alongside the node-name charge; strict initial-mode diagnosis
+precedes retained allocation. See the [doctype record](../roadmap/records/html-doctype-recovery.md).

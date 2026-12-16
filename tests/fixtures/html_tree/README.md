@@ -6,15 +6,16 @@ the parent of the commit moving tree-construction tests to WPT. SHA-256:
 `8438d7948b366c77821cff1fc71826a8090759a78ac8a691a5c82a51fc7e5d57`.
 The upstream MIT licence is retained in `LICENSE`.
 
-The adapter selects the first ten cases, cases 22, 23, 29, 32, 52–55, 57–61,
-63–76, 82, 95, 96 and 104 of 112, covering
+The adapter selects the first ten cases, cases 22–26, 29, 32, 52–55, 57–61,
+63–76, 81, 82, 95–98 and 104 of 112, covering
 implied document structure, omitted paragraph ends, void-element siblings and
 EOF with ordinary/formatting elements still open, stray paragraph ends and nested
 list-item scope, consecutive heading recovery and formatting-end recovery.
 Cases 53 and 58 add removal of a pending formatting entry after paragraph closure
 and an absent formatting end preserving live text. Adoption adds nineteen cases
 for moved blocks, nested anchors, ordinary intervening nodes, repeated repair
-and the expanded formatting family. The remaining 71
+and the expanded formatting family. Six more cases add button adoption, ordinary
+end barriers and marquee/anchor isolation. The remaining 65
 cases are excluded, not conformance passes. These selected tree expectations do
 not involve processing instructions or other subsequently changed semantics.
 The historical upstream diagnostic vocabulary is not asserted by this adapter;

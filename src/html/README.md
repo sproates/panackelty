@@ -286,7 +286,8 @@ into canonical preorder after applying pending text edits. See the
 Active formatting supports `a`, `b`, `big`, `code`, `em`, `font`, `i`, `nobr`,
 `s`, `small`, `strike`, `strong`, `tt` and `u`, including adoption subtree moves.
 An ordinary/structural closure can leave entries pending; text, ordinary inline
-starts, formatting starts, area/br/embed/img/input/wbr and xmp reconstruct them.
+starts, formatting starts, applet/marquee/object/button, area/br/embed/img/input/wbr
+and xmp reconstruct them.
 Comments, EOF, param/source/track/hr and textarea/style/script starts do not.
 Raw-text contents never reconstruct. Trailing-body whitespace uses the body rule.
 Generated clones preserve normalised names and attributes, use the triggering
@@ -298,11 +299,19 @@ Adoption uses up to eight outer iterations, removes inner active entries after
 the third intervening node, and updates the stack, list and bookmark by stable
 identity. Nested anchors search the active list before reconstruction; nobr
 reconstructs and then checks stack scope. Blocks beneath formatting and ordinary
-inline elements reach their applicable body rules. Actual marker-creating
-contexts, tables, templates and foreign content remain explicit gates. The internal list
-can represent markers, but no supported input currently creates one; this is not
-marker-context conformance. All supported formats are HTML elements, so namespace
+inline elements reach their applicable body rules. Applet, marquee and object
+create active-formatting markers after reconstruction. A matching in-scope end
+generates implied endings, closes the element and clears through its last marker.
+Unmatched or blocked ends preserve the marker and its entries. These three names
+also bound general scope, list-item scope and paragraph/button scope. Button
+starts recover an in-scope earlier button before reconstruction; buttons create
+no markers and bound only paragraph/button scope, not general scope. Body/html
+ends outside general scope diagnose and leave the insertion phase unchanged.
+Tables, templates, foreign content and their additional marker contexts remain
+explicit gates. All supported formats are HTML elements, so namespace
 equivalence is implicit. Stored arena depth is only a positive stack-position
 hint after adoption; actual ordered paths govern depth limits. Moves preserve
 text identities, and later character insertion alone coalesces with a last text
 child. See the [adoption delivery record](../../docs/roadmap/records/html-adoption-recovery.md).
+The [marker/button record](../../docs/roadmap/records/html-formatting-markers.md)
+covers nested scope, strict error precedence and reconstruction after closure.

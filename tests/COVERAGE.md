@@ -1,5 +1,11 @@
 # Specification coverage
 
+Formatting markers add seven groups for applet/marquee/object and buttons, with
+complete nested trees, scope barriers, adoption interactions, strict resource
+precedence and a mutation-sensitive failure offset. The native runner contains
+340 assertions and the pinned tree selection is 47/112 (65 exclusions). See the
+[marker delivery record](../docs/roadmap/records/html-formatting-markers.md).
+
 Adoption recovery adds six groups for complete subtree moves, fourteen formatting
 names, nested-anchor/nobr ordering, inner-loop eviction, bookmarks, repeated and
 eight-pass recovery, text edits, source provenance and resource limits. The pinned

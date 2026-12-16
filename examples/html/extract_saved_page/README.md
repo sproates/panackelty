@@ -78,5 +78,11 @@ This covers reconstruction, not full adoption-agency tree moves or nested anchor
 `adoption.html` demonstrates both subtree repair and nested-anchor recovery.
 An anchor crossing a div yields separate `First` and `Second` links to `/one`;
 a later nested anchor yields `Last` and `Next` with their own targets. The complete
-output includes all four links and two diagnostics. Tables, marker contexts and
+output includes all four links and two diagnostics. Tables, template contexts and
 foreign content still require further parser work.
+
+`markers.html` retains an outer anchor across an object containing an independent
+inner anchor. A button closes through a link without clearing its formatting
+entry, which reconstructs for the following text. The transcript contains four
+links and one diagnostic. Objects/applets are inert nodes: the parser neither
+loads their resources nor executes embedded code.

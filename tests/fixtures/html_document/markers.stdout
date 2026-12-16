@@ -1,0 +1,6 @@
+Title: Scoped formatting
+BeforeInsideAfter -> [/outer]
+Inside -> [/inner]
+Press -> [/button]
+Again -> [/button]
+Diagnostics: 1

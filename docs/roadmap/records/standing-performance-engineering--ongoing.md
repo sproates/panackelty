@@ -21,6 +21,12 @@ establishment tranche below has its own stable denominator.
 
 ### Functional HTML delivery balance, 16 December 2026
 
+The [marker/button slice](html-formatting-markers.md) retains six-sample ordinary
+controls: 512-fragment medians rise 0.2–0.9%; medium recovery/inline rise
+11.3/14.6% (3.6/6.3 ms). These mixed observations are retained without attributing
+them to noise. Bounded functional delivery continues, with final comparative
+acceptance open and no extra optimisation study selected.
+
 The [adoption slice](html-adoption-recovery.md) now activates ordered topology
 only when subtree moves are required. Complete-result profiles cover actual
 repair at 32/128/512 fragments; the largest median is about 960 ms and 73.5 million

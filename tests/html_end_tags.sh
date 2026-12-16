@@ -25,6 +25,12 @@ grep -qx 'tests: 10, failures: 0' "$work/format-source.out"
 "$panack" run "$work/adoption.bc" > "$work/adoption-saved.out"
 cmp "$work/adoption-source.out" "$work/adoption-saved.out"
 grep -qx 'tests: 6, failures: 0' "$work/adoption-source.out"
+"$panack" tests/html_markers.panack > "$work/marker-source.out"
+"$panack" compile tests/html_markers.panack -o "$work/marker.bc" > /dev/null
+"$vm" check "$work/marker.bc" > /dev/null
+"$panack" run "$work/marker.bc" > "$work/marker-saved.out"
+cmp "$work/marker-source.out" "$work/marker-saved.out"
+grep -qx 'tests: 7, failures: 0' "$work/marker-source.out"
 "$panack" compile tests/html_formatting_profile.panack -o "$work/profile.bc" > /dev/null
 "$vm" check "$work/profile.bc" > /dev/null
 "$panack" tests/html_formatting_profile.panack > "$work/profile-source.csv"

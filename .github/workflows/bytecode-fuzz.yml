@@ -8,9 +8,13 @@ on:
       - 'tests/fixtures/vm_contracts/**'
       - 'Makefile'
       - '.github/workflows/bytecode-fuzz.yml'
+      - 'scripts/ci_apt.sh'
+      - 'tests/ci_apt.sh'
   pull_request:
     paths:
       - '.github/workflows/bytecode-fuzz.yml'
+      - 'scripts/ci_apt.sh'
+      - 'tests/ci_apt.sh'
       - 'src/vm/**'
       - 'tests/fuzz/**'
       - 'tests/fixtures/vm_contracts/**'
@@ -32,9 +36,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install native dependencies
+        timeout-minutes: 5
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes clang-18 libclang-rt-18-dev libcurl4-openssl-dev zlib1g-dev libssl-dev xxd
+          sudo bash scripts/ci_apt.sh clang-18 libclang-rt-18-dev libcurl4-openssl-dev zlib1g-dev libssl-dev xxd
       - name: Verify LLVM toolchain
         run: /usr/bin/clang-18 --version
       - name: Check the harness and replay the independent corpus

@@ -20,6 +20,7 @@ case "$route" in
     route=workflow)
         echo 'Running focused workflow and CI routing validation; product validation is not applicable.'
         bash tests/ci_scope.sh
+        bash tests/ci_apt.sh
         sh tests/workflow_yaml.sh
         sh tests/unit/harness/layout.sh
         node --test .github/actions/artifact-network/index.test.cjs

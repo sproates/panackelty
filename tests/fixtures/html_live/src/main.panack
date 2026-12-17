@@ -1,0 +1,55 @@
+import http/server as http
+import stdlib/host/async as host
+
+pure repeated(value: Str, count: Nat): Str {
+  mut result = ""
+  mut remaining = count
+  mut block = value
+  while remaining > 0 {
+    if remaining % 2 == 1 { result += block }
+    remaining = remaining.divide(2)
+    if remaining > 0 { block += block }
+  }
+  result
+}
+
+async page(request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
+  response.header("Content-Type", "text/html; charset=utf-8")
+  if request.path == "/page" {
+    response.send("<!doctype html><title>Shop</title><main><p class=price>£12 &amp; delivery<p class=price>€8 <b>today</b></main><script>not extracted</script>")
+  } else if request.path == "/redirect" {
+    response.status(302)
+    response.header("Location", "/page")
+    response.send("<p>must not extract redirect</p>")
+  } else if request.path == "/invalid" {
+    response.send_bytes(bytes().push(255))
+  } else if request.path == "/many" {
+    response.send(repeated("<p>x</p>", 257))
+  } else if request.path == "/full" {
+    response.send(repeated("<p>x</p>", 256))
+  } else if request.path == "/exact" || request.path == "/over" {
+    extra = if request.path == "/over" { "<p></p>" } else { "" }
+    response.send("<div><p>" + repeated("λ", 16383) + "a</p>" + extra + "</div>")
+  } else if request.path == "/large" {
+    response.send(repeated("x", 65537))
+  } else if request.path == "/overlap" {
+    response.send("<div><div><p>" + repeated("x", 24000) + "</p></div></div>")
+  } else if request.path == "/ready" {
+    response.send("ready")
+  } else {
+    response.status(404)
+    response.send("<p>must not extract error page</p>")
+  }
+  Ok(())
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  server = http.create_bound_server("127.0.0.1", arguments[0].parse_nat())
+  server.fallback(@page)
+  await server.listen() or problem {
+    reported = await host.stderr(problem.message)
+    await host.exit(1)
+  }
+  ()
+}

@@ -1,5 +1,9 @@
 # Specification coverage
 
+Live HTML extraction adds a complete source workflow and fourteen verified
+saved-v10 HTTP scenarios using a local Panackelty server, including empty
+selections, exact UTF-8 output boundaries and bounded failures.
+
 Recovered-page preparation adds five groups for complete 512/1,024-row
 extraction, template isolation, exact work/storage boundaries and independent
 breadth-first-to-preorder oracles at strategy boundaries, plus a deeply reordered

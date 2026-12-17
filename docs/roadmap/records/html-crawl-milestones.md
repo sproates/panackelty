@@ -21,9 +21,10 @@ comparative acceptance remain unfinished.
 
 The current functional milestone is internal navigation and selector queries.
 Public handles still depend on module-private representation. The
-[public-value design](html-public-value-design.md) proposes whole-record opacity,
-retention/equality contracts and a prepared public API; spelling and runtime
-metadata remain proposals for owner review, not implemented language features. Crawling remains undelivered; internal queries
+[public-value design](html-public-value-design.md) records the approved
+`pub opaque record` direction, with detailed representation, retention/equality
+and runtime metadata design still subject to implementation review. The language
+feature is not implemented. Crawling remains undelivered; internal queries
 do not imply public-package or crawler acceptance.
 
 The [navigation/query record](html-navigation-selectors.md) records the current

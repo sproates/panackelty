@@ -1,9 +1,14 @@
 # Public HTML values and private record representation
 
-17 December 2026. RM#191 / GI#789. **Design proposal for owner review**, following
+17 December 2026. RM#191 / GI#789. **Language direction approved; detailed design
+remains subject to implementation review**, following
 [PR #869](https://github.com/sproates/panackelty/pull/869). No new syntax, compiler
 behaviour, bytecode version or public package is implemented by this document.
 The owner selected this design work after the internal parser/query milestone.
+The owner approved the `pub opaque record` direction: callers can name and use
+the exported type through its public API, while fields and construction remain
+private to its defining module. This approval does not settle every compiler or
+bytecode detail below, or claim that the feature is implemented.
 
 The goal is a convenient `html` API whose documents and elements remain valid
 when retained, cannot be assembled from arbitrary node indices in ordinary source
@@ -14,7 +19,7 @@ recommended representation, not as inherently unusable language features.
 
 ## Recommended language feature
 
-Add **whole-record opacity**, spelled provisionally `pub opaque record`:
+Add **whole-record opacity**, spelled `pub opaque record`:
 
 ```text
 record Tree { nodes: [StoredNode], mode: DocumentMode }

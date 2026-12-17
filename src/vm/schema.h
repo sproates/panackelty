@@ -97,6 +97,7 @@ typedef struct {
     VMSchemaPackage package;
     const char *package_name, *package_version, *module, *name;
     uint32_t binder, field_start, field_count;
+    bool opaque;
 } VMSchemaRecord;
 
 typedef struct {

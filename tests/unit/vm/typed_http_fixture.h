@@ -30,8 +30,8 @@ static bool typed_http_fixture_init_limit(TypedHttpFixture *f,size_t quota)
     uint32_t arguments[]={HTTP_UNIT,HTTP_STR,HTTP_STR,HTTP_RESPONSE,HTTP_STR,HTTP_RESPONSE,HTTP_RESULT,
         HTTP_UNIT,HTTP_HANDLER,HTTP_CONNECTION,HTTP_RESULT,HTTP_SERVER};
     uint32_t binders[]={2,0,0,0,0};
-    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0},
-        {SCHEMA_STANDALONE,"","","fixture","Choice",1,0,0}};
+    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false},
+        {SCHEMA_STANDALONE,"","","fixture","Choice",1,0,0, false}};
     VMSchemaInput input={records,2,types,HTTP_TYPE_COUNT,arguments,12,NULL,0,binders,5};
     VMSchemaEnum groups[]={{0,0,2},{1,2,2}};
     VMSchemaVariant choices[]={{"Ok",0,1},{"Error",1,1},{"None",2,0},{"Some",2,1}};

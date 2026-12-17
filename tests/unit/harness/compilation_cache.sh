@@ -214,7 +214,7 @@ for file in "$work/user-cache/panackelty/compiler"/module-*.cache.typed; do
     node - "$file" <<'JS'
 const fs = require('node:fs'), crypto = require('node:crypto'), assert = require('node:assert/strict');
 const file = process.argv[2], payload = fs.readFileSync(file).subarray(32);
-assert.ok(payload.toString('ascii', 0, 23).startsWith('PANACK-TYPED-MODULES-2\n'));
+assert.ok(payload.toString('ascii', 0, 23).startsWith('PANACK-TYPED-MODULES-3\n'));
 payload.write('PANACK-TYPED-MODULES-1\n');
 fs.writeFileSync(file, Buffer.concat([crypto.createHash('sha256').update(payload).digest(), payload]));
 JS

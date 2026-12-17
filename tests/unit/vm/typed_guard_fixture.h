@@ -39,9 +39,9 @@ static bool typed_guard_fixture_init_limit(TypedGuardFixture *f, size_t limit)
     uint32_t arguments[] = {2, 2}, binders[] = {0, 0, 0, 0, 0, 0};
     VMSchemaField field = {"value", 2};
     VMSchemaRecord records[] = {
-        {SCHEMA_STANDALONE, "", "", "fixture", "Small", 0, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "fixture", "NotSeven", 1, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "fixture", "Box", 2, 0, 1}};
+        {SCHEMA_STANDALONE, "", "", "fixture", "Small", 0, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "fixture", "NotSeven", 1, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "fixture", "Box", 2, 0, 1, false}};
     VMSchemaInput input = {records, 3, types, 8, arguments, 2, &field, 1, binders, 6};
     VMSchemaGuard guards[] = {{0, 0, 0, 3}, {1, 1, 3, 2}};
     VMSchemaGuardNode nodes[] = {{GUARD_GE, 0, 0, "1"}, {GUARD_LE, 0, 0, "10"},

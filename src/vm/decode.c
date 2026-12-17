@@ -186,7 +186,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
         if (r.error || !u32(&r, &field[i].type)) break;
     }
     for (size_t i = 0; i < binders && !r.error; i++) u32(&r, &binder[i]);
-    if (!r.error && r.at != r.len) {
+    if (!r.error && r.len - r.at >= 4 && !memcmp(r.data + r.at, "GRD1", 4)) {
         const uint8_t *magic = NULL;
         if (!take(&r, 4, &magic) || memcmp(magic, "GRD1", 4) ||
             !u32(&r, &guard_count) || !u32(&r, &node_count)) goto cleanup;
@@ -209,6 +209,19 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
             if (!u8(&r, &op) || !u32(&r, &node[i].left) || !u32(&r, &node[i].right)) break;
             node[i].op = (VMSchemaGuardOp)op;
             node[i].literal = guard_literal(&r, literal_arena, literal_capacity, &literal_used, &status);
+        }
+    }
+    if (!r.error && r.at != r.len) {
+        const uint8_t *magic = NULL;
+        uint32_t count = 0, previous = 0;
+        if (!take(&r, 4, &magic) || memcmp(magic, "OPQ1", 4) || !u32(&r, &count)) goto cleanup;
+        if (count > VM_SCHEMA_MAX_DECLARATIONS) { status = SCHEMA_LIMIT; goto cleanup; }
+        if (!count || count > records || (size_t)count * 4 > r.len - r.at) goto cleanup;
+        for (uint32_t i = 0; i < count; i++) {
+            uint32_t target;
+            if (!u32(&r, &target) || target >= records || (i && target <= previous)) goto cleanup;
+            record[target].opaque = true;
+            previous = target;
         }
     }
     if (r.error || r.at != r.len) goto cleanup;

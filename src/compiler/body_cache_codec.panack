@@ -682,7 +682,7 @@ pure decode_Optional_OwnedIntrinsic(reader: CacheReader): CacheRead[Option[Owned
 }
 
 pure encode_ModuleDeclarationBinding(pool: CachePool, value: ModuleDeclarationBinding): Bytes {
-  byte_buffer.empty().join(encode_DeclarationIdentity(pool, value.identity)).join(encode_ModuleDeclarationKind(pool, value.kind)).join(encode_Bool(pool, value.is_public)).join(encode_SourceSpan(pool, value.span)).join(encode_Optional_OwnedMethodIdentity(pool, value.method)).join(encode_Optional_OwnedIntrinsic(pool, value.intrinsic))
+  byte_buffer.empty().join(encode_DeclarationIdentity(pool, value.identity)).join(encode_ModuleDeclarationKind(pool, value.kind)).join(encode_Bool(pool, value.is_public)).join(encode_SourceSpan(pool, value.span)).join(encode_Optional_OwnedMethodIdentity(pool, value.method)).join(encode_Optional_OwnedIntrinsic(pool, value.intrinsic)).join(encode_Bool(pool, value.is_opaque))
 }
 
 pure decode_ModuleDeclarationBinding(reader: CacheReader): CacheRead[ModuleDeclarationBinding] {
@@ -699,7 +699,9 @@ pure decode_ModuleDeclarationBinding(reader: CacheReader): CacheRead[ModuleDecla
   cursor = field_method.reader
   field_intrinsic = decode_Optional_OwnedIntrinsic(cursor)
   cursor = field_intrinsic.reader
-  CacheRead(cursor, ModuleDeclarationBinding(field_identity.value, field_kind.value, field_is_public.value, field_span.value, field_method.value, field_intrinsic.value))
+  field_is_opaque = decode_Bool(cursor)
+  cursor = field_is_opaque.reader
+  CacheRead(cursor, ModuleDeclarationBinding(field_identity.value, field_kind.value, field_is_public.value, field_span.value, field_method.value, field_intrinsic.value, field_is_opaque.value))
 }
 
 pure encode_Array_Str(pool: CachePool, value: [Str]): Bytes {
@@ -1459,7 +1461,7 @@ pure decode_BodyTarget(reader: CacheReader): CacheRead[BodyTarget] {
     v0 = decode_Str(cursor)
     cursor = v0.reader
     CacheRead(cursor, BodyCore(v0.value))
-  } else { CacheRead(failed(tag.reader), BodyDeclaration(ModuleDeclarationBinding(DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), ""), ""), ModuleFunction(), false, SourceSpan(SourcePos("", 0, 0, 0), SourcePos("", 0, 0, 0)), None(), None()))) }
+  } else { CacheRead(failed(tag.reader), BodyDeclaration(ModuleDeclarationBinding(DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), ""), ""), ModuleFunction(), false, SourceSpan(SourcePos("", 0, 0, 0), SourcePos("", 0, 0, 0)), None(), None(), false))) }
 }
 
 pure encode_Array_BodyTarget(pool: CachePool, value: [BodyTarget]): Bytes {
@@ -1863,7 +1865,7 @@ pure decode_EffectCheckFact(reader: CacheReader): CacheRead[EffectCheckFact] {
     v0 = decode_Diagnostic(cursor)
     cursor = v0.reader
     CacheRead(cursor, EffectStaticCheck(v0.value))
-  } else { CacheRead(failed(tag.reader), EffectCallCheck(EffectCallFact(BodyDeclaration(ModuleDeclarationBinding(DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), ""), ""), ModuleFunction(), false, SourceSpan(SourcePos("", 0, 0, 0), SourcePos("", 0, 0, 0)), None(), None())), SourceSpan(SourcePos("", 0, 0, 0), SourcePos("", 0, 0, 0)), None(), false), false)) }
+  } else { CacheRead(failed(tag.reader), EffectCallCheck(EffectCallFact(BodyDeclaration(ModuleDeclarationBinding(DeclarationIdentity(ModuleIdentity(StandaloneModulePackage(), ""), ""), ModuleFunction(), false, SourceSpan(SourcePos("", 0, 0, 0), SourcePos("", 0, 0, 0)), None(), None(), false)), SourceSpan(SourcePos("", 0, 0, 0), SourcePos("", 0, 0, 0)), None(), false), false)) }
 }
 
 pure encode_Array_EffectCheckFact(pool: CachePool, value: [EffectCheckFact]): Bytes {
@@ -2495,7 +2497,7 @@ pure decode_Optional_OwnedMethodSyntax(reader: CacheReader): CacheRead[Option[Ow
 }
 
 pure encode_DeclarationSyntax(pool: CachePool, value: DeclarationSyntax): Bytes {
-  byte_buffer.empty().join(encode_SourceSpan(pool, value.span)).join(encode_Array_SourceSpan(pool, value.type_spans)).join(encode_Bool(pool, value.is_public)).join(encode_ImportBindingSyntax(pool, value.binding)).join(encode_Optional_OwnedMethodSyntax(pool, value.method))
+  byte_buffer.empty().join(encode_SourceSpan(pool, value.span)).join(encode_Array_SourceSpan(pool, value.type_spans)).join(encode_Bool(pool, value.is_public)).join(encode_ImportBindingSyntax(pool, value.binding)).join(encode_Optional_OwnedMethodSyntax(pool, value.method)).join(encode_Bool(pool, value.is_opaque))
 }
 
 pure decode_DeclarationSyntax(reader: CacheReader): CacheRead[DeclarationSyntax] {
@@ -2510,7 +2512,9 @@ pure decode_DeclarationSyntax(reader: CacheReader): CacheRead[DeclarationSyntax]
   cursor = field_binding.reader
   field_method = decode_Optional_OwnedMethodSyntax(cursor)
   cursor = field_method.reader
-  CacheRead(cursor, DeclarationSyntax(field_span.value, field_type_spans.value, field_is_public.value, field_binding.value, field_method.value))
+  field_is_opaque = decode_Bool(cursor)
+  cursor = field_is_opaque.reader
+  CacheRead(cursor, DeclarationSyntax(field_span.value, field_type_spans.value, field_is_public.value, field_binding.value, field_method.value, field_is_opaque.value))
 }
 
 pure encode_Array_DeclarationSyntax(pool: CachePool, value: [DeclarationSyntax]): Bytes {
@@ -2660,6 +2664,7 @@ pure collect_ModuleDeclarationBinding(pool: CachePool, value: ModuleDeclarationB
   result = collect_SourceSpan(result, value.span)
   result = collect_Optional_OwnedMethodIdentity(result, value.method)
   result = collect_Optional_OwnedIntrinsic(result, value.intrinsic)
+  result = collect_Bool(result, value.is_opaque)
   result
 }
 
@@ -3589,6 +3594,7 @@ pure collect_DeclarationSyntax(pool: CachePool, value: DeclarationSyntax): Cache
   result = collect_Bool(result, value.is_public)
   result = collect_ImportBindingSyntax(result, value.binding)
   result = collect_Optional_OwnedMethodSyntax(result, value.method)
+  result = collect_Bool(result, value.is_opaque)
   result
 }
 
@@ -3657,7 +3663,7 @@ pure collect_Array_Diagnostic(pool: CachePool, value: [Diagnostic]): CachePool {
 
 pub pure encode_checked_bodies(bodies: [BoundFunctionBody]): Bytes {
   pool = collect_Array_BoundFunctionBody(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-BODIES-3\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-BODIES-4\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -3702,7 +3708,7 @@ pure read_type_table(reader: CacheReader): CacheReader {
 }
 
 pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
-  magic = "PANACK-BODIES-3\n".encode_utf8()
+  magic = "PANACK-BODIES-4\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
@@ -3725,7 +3731,7 @@ pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
 
 pub pure encode_module_code(bodies: CachedModuleCode): Bytes {
   pool = collect_CachedModuleCode(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-CODE-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-CODE-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -3737,7 +3743,7 @@ pub pure encode_module_code(bodies: CachedModuleCode): Bytes {
 }
 
 pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
-  magic = "PANACK-CODE-2\n".encode_utf8()
+  magic = "PANACK-CODE-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
@@ -3760,7 +3766,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
 
 pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
   pool = collect_ModuleSummary(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-SUMMARY-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-SUMMARY-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -3772,7 +3778,7 @@ pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
 }
 
 pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
-  magic = "PANACK-SUMMARY-2\n".encode_utf8()
+  magic = "PANACK-SUMMARY-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
@@ -3795,7 +3801,7 @@ pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
 
 pub pure encode_typed_code(bodies: TypedCode): Bytes {
   pool = collect_TypedCode(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-TYPED-MODULES-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-TYPED-MODULES-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -3807,7 +3813,7 @@ pub pure encode_typed_code(bodies: TypedCode): Bytes {
 }
 
 pub pure decode_typed_code(data: Bytes): Option[TypedCode] {
-  magic = "PANACK-TYPED-MODULES-2\n".encode_utf8()
+  magic = "PANACK-TYPED-MODULES-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
     count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))

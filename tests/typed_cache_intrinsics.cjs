@@ -82,7 +82,7 @@ main(): Void {
     test_host.exit(9)
   }
   truncated = encode_u32(1).join(encode_u32(3)).join("ab".encode_utf8())
-  match decode_checked_bodies("PANACK-BODIES-3\\n".encode_utf8().join(truncated)) {
+  match decode_checked_bodies("PANACK-BODIES-4\\n".encode_utf8().join(truncated)) {
     Some(bodies) => test_host.exit(10),
     None() => {}
   }

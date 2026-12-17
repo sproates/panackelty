@@ -256,6 +256,47 @@ printf '42\n1\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
 pass
 
+case_name=opaque-record-tooling
+mkdir "$work/opaque"
+cat > "$work/opaque/model.panack" <<'SOURCE'
+record Private { stamp: Nat }
+pub opaque record Box[T] { value: T, hidden: Private }
+pub pure make[T](value: T): Box[T] { Box(value, Private(7)) }
+impl[T] Box[T] { pub pure read(): T { self.value } }
+SOURCE
+cat > "$work/opaque/main.panack" <<'SOURCE'
+import "model.panack" as model
+record Wrapper { value: model.Box[Int] }
+main(): Void {
+  box = model.make(42)
+  print(box)
+  print([box])
+  print(box.read())
+  widened: model.Box[Int] = box
+  print(Wrapper(widened))
+}
+SOURCE
+capture 0 30 "$panack" check "$work/opaque/main.panack"
+capture 0 30 "$panack" run "$work/opaque/main.panack"
+printf 'Box(<opaque>)\n[Box(<opaque>)]\n42\nWrapper(value: Box(<opaque>))\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+capture 0 30 "$panack" explain "$work/opaque/main.panack" --function main
+absent "$work/stdout" 'opaque records require typed bytecode emission'
+capture 0 30 "$panack" compile "$work/opaque/main.panack" -o "$work/opaque.bc" --source-map "$work/opaque.map"
+capture 0 30 "$panack" locate "$work/opaque.bc" --source "$work/opaque/main.panack" --source-map "$work/opaque.map" --source-file project/main.panack --source-at 1 1
+cp "$work/opaque/model.panack" "$work/library/src/api.panack"
+capture 0 30 "$panack" deps lock --project "$work/library/panack.json"
+capture 0 30 "$panack" check --project "$work/library/panack.json"
+# A declaration-only privacy edit must invalidate consumers' cached field access.
+printf 'pub record Box { value: Nat }\npub pure make(): Box { Box(1) }\n' > "$work/opaque/model.panack"
+printf 'import "model.panack" as model\nmain(): Void { print(model.make().value) }\n' > "$work/opaque/main.panack"
+capture 0 30 "$panack" compile --incremental "$work/opaque/main.panack" -o "$work/transparent.bc"
+printf 'pub opaque record Box { value: Nat }\npub pure make(): Box { Box(1) }\n' > "$work/opaque/model.panack"
+capture 1 30 "$panack" compile --incremental "$work/opaque/main.panack" -o "$work/forbidden.bc"
+contains "$work/stderr" 'opaque record representation is private'
+test ! -e "$work/forbidden.bc" || fail 'cached access published opaque bytecode'
+pass
+
 case_name=direct-compiler-v10-inspection
 driver="$prefix/share/panackelty/compiler-v10.bc"
 vm="$prefix/libexec/panackelty/panack-vm"

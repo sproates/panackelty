@@ -25,9 +25,9 @@ static bool typed_arithmetic_guard_fixture_base(TypedArithmeticGuardFixture *f,
         {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}, {SCHEMA_GUARD, 1, VM_SCHEMA_CLOSED, 0, 0},
         {SCHEMA_STATE, 0, VM_SCHEMA_CLOSED, 0, 1}, {SCHEMA_NOMINAL, 2, VM_SCHEMA_CLOSED, 0, 0}};
     uint32_t args[] = {3}, binders[] = {0, 0, 0};
-    VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "arithmetic", "Natural", 0, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "arithmetic", "Integer", 1, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "arithmetic", "Box", 2, 0, 1}};
+    VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "arithmetic", "Natural", 0, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "arithmetic", "Integer", 1, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "arithmetic", "Box", 2, 0, 1, false}};
     VMSchemaField field = {"value", 3};
     VMSchemaInput input = {records, 3, types, 6, args, 1, &field, 1, binders, 3};
     VMSchemaGuard guards[] = {{0, 0, 0, (uint32_t)count}, {1, 1, (uint32_t)count, (uint32_t)count}};

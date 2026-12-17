@@ -972,7 +972,7 @@ pub pure body_context_with_facts(context: BodyContext, facts: Map[Str, Bounds]):
     context.retain_guard_conversions,
     context.return_type,
     context.loop_depth,
-    context.typed_guard_retention
+    context.typed_guard_retention, context.representation_module
   )
 }
 
@@ -1449,12 +1449,12 @@ pub pure body_facts_after_statement(statement: Statement, facts: Map[Str, Bounds
     ExpressionStatement(value) => body_facts_after_expression(value, facts, locals),
     WhileStatement(condition, body) => body_facts_after_block(
       body,
-      body_facts_after_expression(condition, facts, locals)
-    , locals),
+      body_facts_after_expression(condition, facts, locals), locals
+    ),
     ForStatement(name, iterable, body) => body_facts_after_block(
       body,
-      body_facts_after_expression(iterable, facts, locals)
-    , locals)
+      body_facts_after_expression(iterable, facts, locals), locals
+    )
   }
 }
 

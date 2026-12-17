@@ -275,7 +275,15 @@ pure bind_runtime_validation(context: BodyContext, arguments: [Expr], types: [St
             Ok(declaration) => validation_target_name(declaration.identity), Error(message) => body_type_text(target)
           }
           checks = runtime_validation_expression(spec.guard,spec.guard_name,spec.base,target_name,span)
-          tail = bind_body_expression(context,checks,span,scope,path.append(2))
+          guard_module = match target.identity {
+            SignatureNominal(identity) => identity.module,
+            SignatureCore(name) => context.owner.module,
+            SignatureParameter(owner, index) => context.owner.module,
+            SignatureCallable(effect) => context.owner.module,
+            SignatureHole(owner, hole_path, index) => context.owner.module
+          }
+          guard_context = { ..context, representation_module: guard_module }
+          tail = bind_body_expression(guard_context,checks,span,scope,path.append(2))
           error_type = SignatureType(SignatureNominal(DeclarationIdentity(
             ModuleIdentity(ToolchainModulePackage(),"validation.panack"),"ValidationError")),[])
           output = match tail.body.type {
@@ -1362,7 +1370,13 @@ pure check_destructured_value(context: BodyContext, value: BodyResult, origin: S
       shape = if body_guard_spec(context, type) != None() { domain_base_type(context, type).value_or(type) } else { type }
       match shape.identity {
         SignatureNominal(owner) => match body_signature(context.signatures, owner) {
-          None() => {}, Some(signature) => { valid = signature.binding.kind == ModuleRecord() }
+          None() => {}, Some(signature) => {
+            if signature.binding.is_opaque && signature.binding.identity.module != context.owner.module {
+              return BodyResult(value.body, value.diagnostics.append(Diagnostic(
+                "opaque record representation is private to " + signature.binding.identity.module.path, origin.start)), value.deferred)
+            }
+            valid = signature.binding.kind == ModuleRecord()
+          }
         },
         SignatureCore(n) => {}, SignatureParameter(o,i) => {}, SignatureHole(o,p,i) => {}, SignatureCallable(e) => {}
       }
@@ -1422,6 +1436,8 @@ pure bind_record_value(context: BodyContext, expression: Expr, span: SourceSpan,
     None() => body_failure("record literal requires an expected named record type; add an annotation or explicit constructor", span),
     Some(record) => if record.binding.kind != ModuleRecord() {
       body_failure("record literal requires a named record type", span)
+    } else if record.binding.is_opaque && record.binding.identity.module != context.owner.module {
+      body_failure("opaque record construction is private to " + record.binding.identity.module.path, span)
     } else {
       type = shape.value_or(SignatureType(SignatureNominal(record.binding.identity), []))
       mut visible = locals
@@ -1659,7 +1675,7 @@ pure bind_anonymous_body(
   for component in path { name = name + "$" + body_nat_text(component) }
   owner = DeclarationIdentity(outer.owner.module, name)
   mut context = BodyContext(outer.graph, outer.modules, outer.signatures, owner,
-    outer.parameters, map(), outer.retain_guard_conversions, None(), 0, outer.typed_guard_retention)
+    outer.parameters, map(), outer.retain_guard_conversions, None(), 0, outer.typed_guard_retention, outer.representation_module)
   mut locals: Map[Str, BodyLocal] = outer_locals
   mut bound_parameters: [BodyLocal] = []
   mut slots: [SignatureSlot] = []
@@ -1731,7 +1747,7 @@ pure bind_anonymous_body(
       }
     }
     context = BodyContext(context.graph, context.modules, context.signatures, context.owner,
-      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0, context.typed_guard_retention)
+      context.parameters, context.facts, context.retain_guard_conversions, declared_result, 0, context.typed_guard_retention, context.representation_module)
     checked = bind_body_expression_expected(context, expression, span, locals, [1], declared_result)
     match declared_result {
       None() => {},
@@ -1760,7 +1776,7 @@ pure bind_anonymous_body(
     },
     Some(result_type) => {
       slots = slots.append(SignatureSlot("result", result_type))
-      binding = ModuleDeclarationBinding(owner, ModuleFunction(), false, span, None(), None())
+      binding = ModuleDeclarationBinding(owner, ModuleFunction(), false, span, None(), None(), false)
       mut arguments: [SignatureType] = []
       for slot in slots {
         match substitute_signature_type(slot.type, owner, outer_types) {
@@ -2587,7 +2603,7 @@ pure bind_body_block_expected(
         loop_context = BodyContext(facts_context.graph, facts_context.modules,
           facts_context.signatures, facts_context.owner, facts_context.parameters,
           facts_context.facts, facts_context.retain_guard_conversions,
-          facts_context.return_type, facts_context.loop_depth + 1, facts_context.typed_guard_retention)
+          facts_context.return_type, facts_context.loop_depth + 1, facts_context.typed_guard_retention, facts_context.representation_module)
         checked_body: BodyResult = bind_body_expression(
           loop_context,
           BlockExpr(body),
@@ -2637,7 +2653,7 @@ pure bind_body_block_expected(
         loop_context = BodyContext(current_context.graph, current_context.modules,
           current_context.signatures, current_context.owner, current_context.parameters,
           current_context.facts, current_context.retain_guard_conversions,
-          current_context.return_type, current_context.loop_depth + 1, current_context.typed_guard_retention)
+          current_context.return_type, current_context.loop_depth + 1, current_context.typed_guard_retention, current_context.representation_module)
         nested: BodyResult = bind_body_block(
           loop_context,
           body,
@@ -2757,7 +2773,7 @@ pub pure check_module_guards_indexed(
         match body_signature(signatures, owner) {
           None() => {},
           Some(signature) => {
-            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0, false)
+            context: BodyContext = BodyContext(graph, modules, signatures, owner, [], map(), false, None(), 0, false, owner.module)
             local: BodyLocal = BodyLocal(BodyLocalIdentity(owner, [0], guard_name), Some(signature.slots[0].type), false)
             checked: BodyResult = bind_body_expression(context, guard, signature.binding.span, map().put(guard_name, local), [1])
             required: BodyResult = body_require_value(context, checked.body, SignatureType(SignatureCore("Bool"), []), "type guard")
@@ -2842,7 +2858,7 @@ pure check_module_bodies_mode(
               diagnostic_start: Nat = diagnostics.len()
               context: BodyContext = BodyContext(
                 graph, modules, signatures, owner, type_parameters, initial_facts, retain_guard_conversions,
-                Some(signature.slots[parameters.len()].type), 0, typed_guard_retention
+                Some(signature.slots[parameters.len()].type), 0, typed_guard_retention, owner.module
               )
               mut locals: Map[Str, BodyLocal] = map()
               mut bound_parameters: [BodyLocal] = []
@@ -4142,6 +4158,9 @@ pure body_contract(context: BodyContext, target: BodyTarget): Result[Option[Body
   match target {
     BodyCore(name) => Ok(body_core_constructor(name)),
     BodyDeclaration(binding) => {
+      if binding.is_opaque && binding.identity.module != context.owner.module {
+        return Error("opaque record construction is private to " + binding.identity.module.path)
+      }
       mut owner: DeclarationIdentity = binding.identity
       mut variant: Str = ""
       match binding.kind {
@@ -4493,6 +4512,12 @@ pure check_body_field(context: BodyContext, checked: BodyResult, field: Str): Bo
               checked.body.span.start
             )
             )
+          } else if signature.binding.is_opaque && signature.binding.identity.module != context.representation_module {
+            reason = "Opaque record fields are private to their defining module."
+            accepted = Some(false)
+            diagnostics = diagnostics.append(Diagnostic(
+              "opaque record representation is private to " + signature.binding.identity.module.path,
+              checked.body.span.start))
           } else {
             mut found: Bool = false
             for slot in signature.slots {
@@ -4961,7 +4986,7 @@ pure bind_body_match(
     mut checked: BodyResult = bind_body_expression_expected(
       if looping && index == 1 {
         BodyContext(context.graph, context.modules, context.signatures, context.owner, context.parameters,
-          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1, context.typed_guard_retention)
+          context.facts, context.retain_guard_conversions, context.return_type, context.loop_depth + 1, context.typed_guard_retention, context.representation_module)
       } else { context },
       arm.body,
       span,

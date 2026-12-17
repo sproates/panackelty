@@ -38,7 +38,7 @@ static bool typed_state_fixture_init_limit(TypedStateFixture *f, size_t limit)
         {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
         {SCHEMA_STATE, 0, VM_SCHEMA_CLOSED, 5, 1}};
     uint32_t arguments[] = {0, 0, 2, 4, 1, 8}, binders[] = {0, 0, 0, 0, 0};
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "fixture", "Choice", 4, 0, 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "fixture", "Choice", 4, 0, 0, false};
     VMSchemaInput input = {&record, 1, types, 10, arguments, 6, NULL, 0, binders, 5};
     VMSchemaEnum group = {0, 0, 2};
     VMSchemaVariant variants[] = {{"None", 0, 0}, {"Some", 0, 1}};

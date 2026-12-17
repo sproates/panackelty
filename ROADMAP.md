@@ -1,6 +1,6 @@
 # Roadmap
 
-RM#191 / GI#789: the [public HTML value proposal](docs/roadmap/records/html-public-value-design.md) specifies module-private record representation, retained document/element values, equality, generic display and transport boundaries. This is design work for owner review; no syntax or bytecode version is selected and public packaging remains open.
+RM#191 / GI#789: [opaque records](docs/roadmap/records/opaque-record-implementation.md) implement the approved module-private representation prerequisite, with v10 metadata and redacted display. Delivery takes effect on validated integration into `next`. Public HTML handles, identifier escaping, packaging and crawling remain open.
 
 RM#191 / GI#789: [navigation and selectors](docs/roadmap/records/html-navigation-selectors.md) add scoped tag, class, ID and attribute queries, child/descendant groups, text and sibling navigation, with explicit template access. Delivery takes effect on validated integration into `next`. Public handle representation, packaging, broader conformance and crawling remain open.
 

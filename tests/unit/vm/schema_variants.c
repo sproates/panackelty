@@ -26,7 +26,7 @@ static void fixture(Variants *f)
     memset(f, 0, sizeof(*f));
     const char *names[] = {"Option", "Result", "Tree", "Never"};
     for (uint32_t i = 0; i < 4; i++)
-        f->declarations[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main", names[i], i, 0, 0};
+        f->declarations[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main", names[i], i, 0, 0, false};
     f->binders[0] = 1; f->binders[1] = 2; f->binders[2] = 1;
     f->enums[0] = (VMSchemaEnum){0, 0, 2};
     f->enums[1] = (VMSchemaEnum){1, 2, 2};
@@ -115,6 +115,7 @@ static void native_variants(void)
     fixture(&f); f.table.variant_count = VM_SCHEMA_MAX_VARIANTS + 1u; reject(budget, &f, SCHEMA_LIMIT);
     fixture(&f); f.table.payload_count = VM_SCHEMA_MAX_PAYLOADS + 1u; reject(budget, &f, SCHEMA_LIMIT);
     fixture(&f); f.enums[3].declaration = 4; reject(budget, &f, SCHEMA_INVALID);
+    fixture(&f); f.declarations[0].opaque = true; reject(budget, &f, SCHEMA_INVALID);
     fixture(&f); f.enums[3].declaration = 2; reject(budget, &f, SCHEMA_INVALID);
     fixture(&f); f.enums[0].variant_start = 1; reject(budget, &f, SCHEMA_INVALID);
     fixture(&f); f.enums[2].variant_count = 2; reject(budget, &f, SCHEMA_INVALID);
@@ -152,7 +153,7 @@ static void native_variants(void)
 static void variant_limits(void)
 {
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "E", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "E", 0, 0, 0, false};
     uint32_t binder = 0, payloads[65] = {0};
     VMSchemaType type = {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0};
     VMSchemaInput input = {&record, 1, &type, 1, NULL, 0, NULL, 0, &binder, 1};

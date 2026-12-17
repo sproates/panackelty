@@ -29,7 +29,7 @@ static bool typed_http_transport_fixture_init_limit(TypedHttpTransportFixture *f
         {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,6,2},{SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,8,1}};
     uint32_t arguments[]={TRANSPORT_NAT,TRANSPORT_STR,TRANSPORT_BYTES,TRANSPORT_STR,TRANSPORT_UNIT,TRANSPORT_STR,
         TRANSPORT_STREAM,TRANSPORT_STR,TRANSPORT_STREAM},binders[]={2,0,0};
-    VMSchemaRecord record={SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0};
+    VMSchemaRecord record={SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false};
     VMSchemaInput input={&record,1,types,TRANSPORT_TYPE_COUNT,arguments,9,NULL,0,binders,3};
     VMSchemaEnum group={0,0,2};VMSchemaVariant variants[]={{"Ok",0,1},{"Error",1,1}};
     uint32_t payloads[]={TRANSPORT_P0,TRANSPORT_P1};VMSchemaVariants choices={&group,1,variants,2,payloads,2};

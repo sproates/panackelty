@@ -29,8 +29,8 @@ static bool typed_stage_fixture_init(TypedStageFixture *f,const char *operation,
         {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,4,2},{SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,6,1},
         {SCHEMA_NOMINAL,2,VM_SCHEMA_CLOSED,6,1}};
     uint32_t args[]={STG_STAGE,STG_ERROR,STG_PATH,STG_ERROR,STG_UNIT,STG_ERROR,STG_STAGE},binders[]={2,0,1,0,0};
-    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0},
-        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3},{SCHEMA_TOOLCHAIN,"","","core.panack","Option",2,0,0}};
+    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3, false},{SCHEMA_TOOLCHAIN,"","","core.panack","Option",2,0,0, false}};
     VMSchemaField fields[]={{"operation",STG_STR},{"code",STG_STR},{"native_code",STG_NAT}};
     VMSchemaInput input={records,3,types,STG_TYPE_COUNT,args,7,fields,3,binders,5};
     VMSchemaEnum enums[]={{0,0,2},{2,2,2}};VMSchemaVariant variants[]={{"Ok",0,1},{"Error",1,1},{"None",2,0},{"Some",2,1}};

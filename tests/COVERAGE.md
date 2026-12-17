@@ -1,5 +1,13 @@
 # Specification coverage
 
+Opaque-record coverage checks owner access and external rejection through aliases,
+re-exports, contextual literals, updates and destructuring. It also checks public
+guard validation without leaking field access into caller code, compiler-cache
+invalidation, library/explanation/source-map tooling, generic conversions and
+source/saved-bytecode behaviour. Native fixtures cover malformed `OPQ1` metadata,
+nested display redaction, retained snapshots and hidden-field snapshot eligibility.
+See the [implementation record](../docs/roadmap/records/opaque-record-implementation.md).
+
 Select/option recovery adds eight groups for complete trees, ordinary children,
 omitted endings, nested/input recovery, separators, scope and resource limits.
 The focused native runner contains 369 assertions; 66/112 pinned trees are now

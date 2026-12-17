@@ -541,7 +541,7 @@ pub pure check_module_signatures(
           owner,
           parameters,
           field.type_name,
-          syntax.is_public,
+          syntax.is_public && !syntax.is_opaque,
           field_index + 1 == fields.len() && result_void
         ) {
           Error(message) => {

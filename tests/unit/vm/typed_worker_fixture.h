@@ -33,7 +33,7 @@ static bool typed_worker_fixture_init(TypedWorkerFixture *f)
         {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 2, 2},
         {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 4, 2}};
     uint32_t arguments[] = {0, 4, 4, 0, 1, 0}, binders[] = {2, 0, 0, 0};
-    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Result", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Result", 0, 0, 0, false};
     VMSchemaInput input = {&record, 1, types, 8, arguments, 6, NULL, 0, binders, 4};
     VMSchemaEnum group = {0, 0, 2};
     VMSchemaVariant choices[] = {{"Ok", 0, 1}, {"Error", 1, 1}};

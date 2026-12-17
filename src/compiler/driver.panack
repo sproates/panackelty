@@ -23,7 +23,7 @@ import project/src/compiler/coverage::{run_coverage_report}
 import project/src/compiler/source_inventory::{run_inventory_command}
 import project/src/compiler/module_emission::{ModuleIdentity}
 import project/src/compiler/loader::{
-  LoadedProject, LoadedProjectSources, load_project_sources, load_project_package_sources,
+  LoadedProject, LoadedProjectSources, ProjectPreparationContext, load_project_sources, load_project_package_sources,
   check_project_sources_cached, load_project_package_for_check,
   load_project_explained, load_project_for_source_map
 }
@@ -37,7 +37,7 @@ pub import project/src/compiler/types::{Diagnostic}
 import project/src/compiler/diagnostics::{diagnostic_with_source}
 import project/src/compiler/source_maps::{serialize_source_map_view, source_map_location_view, source_map_reverse_view, SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_write, source_snapshots_unchanged, source_map_function_selector}
 import project/src/compiler/module_bindings::{source_module_identity, source_package_module_identity}
-import project/src/compiler/project_frontend::{prepare_project_program, prepare_project_program_with_dependencies}
+import project/src/compiler/project_frontend::{check_project_preparation}
 
 // The command boundary owns host I/O and user-visible status. Pure compiler passes
 // receive prepared projects; failed checks must not publish bytecode.
@@ -111,9 +111,10 @@ prepare_loaded_project(path: Str, loaded: LoadedProject): PreparedProject {
     entry,
     source_module_identity(entry, root, stdlib_root)
   )
-  match prepare_project_program(loaded, root, stdlib_root, identity) {
+  match check_project_preparation(loaded, ProjectPreparationContext(
+    root, stdlib_root, identity, false, std_package_filesystem.FilesystemRootIdentity(0, 0), [])) {
     Error(diagnostics) => PreparedProject(false, loaded.program, diagnostic_messages(diagnostics, loaded.sources)),
-    Ok(program) => PreparedProject(true, program, "")
+    Ok(done) => PreparedProject(true, loaded.program, "")
   }
 }
 
@@ -274,11 +275,11 @@ driver_run_cached_source(
         loaded = checked.snapshot.project
         context = source.context
         identity = driver_entry_identity(loaded, source.entry_path, context.entry)
-        match prepare_project_program_with_dependencies(loaded, context.project_root,
+        match check_project_preparation(loaded, ProjectPreparationContext(context.project_root,
             context.stdlib_root, identity, context.package_confined,
-            context.package_root_identity, context.dependencies) {
+            context.package_root_identity, context.dependencies)) {
           Error(diagnostics) => Error(diagnostic_messages(diagnostics, loaded.sources)),
-          Ok(program) => Error(message)
+          Ok(done) => Error(message)
         }
       },
       Ok(artifact) => {
@@ -434,11 +435,11 @@ prepare_resolved_package(
     entry,
     source_package_module_identity(entry, root, stdlib_root, project.name, project.version)
   )
-  match prepare_project_program_with_dependencies(
-    loaded, root, stdlib_root, identity, true, project.identity, dependencies
-  ) {
+  match check_project_preparation(loaded, ProjectPreparationContext(
+    root, stdlib_root, identity, true, project.identity, dependencies
+  )) {
     Error(diagnostics) => PreparedProject(false, loaded.program, diagnostic_messages(diagnostics, loaded.sources)),
-    Ok(program) => PreparedProject(true, program, "")
+    Ok(done) => PreparedProject(true, loaded.program, "")
   }
 }
 

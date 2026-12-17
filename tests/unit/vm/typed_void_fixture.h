@@ -26,9 +26,9 @@ static bool typed_void_fixture_init_mode(TypedVoidFixture *f,size_t limit,bool a
         {SCHEMA_PARAMETER,0,4,0,0},{SCHEMA_PARAMETER,0,5,0,0},{SCHEMA_CALLABLE,SCHEMA_PURE,VM_SCHEMA_CLOSED,4,1},
         {SCHEMA_NOMINAL,1,VM_SCHEMA_CLOSED,2,1},{SCHEMA_NOMINAL,2,VM_SCHEMA_CLOSED,2,1},{SCHEMA_NOMINAL,3,VM_SCHEMA_CLOSED,2,1}};
     uint32_t arguments[]={VOID_COMPLETION,VOID_FN,VOID_T,VOID_COMPLETION,VOID_CALLBACK_PARAMETER},binders[]={0,1,1,1,1,1,1,0};
-    VMSchemaRecord records[]={{SCHEMA_STANDALONE,"","","fixture.panack","Box",3,0,1},
-        {SCHEMA_STANDALONE,"","","fixture.panack","Callback",4,1,1},{SCHEMA_TOOLCHAIN,"","","core.panack","Option",5,0,0},
-        {SCHEMA_STANDALONE,"","","fixture.panack","Phantom",6,0,0}};
+    VMSchemaRecord records[]={{SCHEMA_STANDALONE,"","","fixture.panack","Box",3,0,1, false},
+        {SCHEMA_STANDALONE,"","","fixture.panack","Callback",4,1,1, false},{SCHEMA_TOOLCHAIN,"","","core.panack","Option",5,0,0, false},
+        {SCHEMA_STANDALONE,"","","fixture.panack","Phantom",6,0,0, false}};
     VMSchemaField fields[]={{"value",VOID_FIELD_T},{"callback",VOID_CALLBACK_FIELD}};
     VMSchemaInput input={records,4,types,VOID_TYPE_COUNT,arguments,5,fields,2,binders,8};
     VMSchemaEnum group={2,0,2};VMSchemaVariant choices[]={{"None",0,0},{"Some",0,1}};uint32_t payload=VOID_OPTION_PARAMETER;

@@ -1,5 +1,5 @@
 pub import project/src/compiler/domain_guards::{DomainFacts}
-pub import project/src/compiler/module_bindings::{DeclarationIdentity, ModuleDeclarationBinding, LoadedModule}
+pub import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity, ModuleDeclarationBinding, LoadedModule}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 pub import project/src/compiler/module_signatures::{SignatureType, SignatureTypeIdentity, ModuleSignature}
 pub import project/src/compiler/parser::{Expr}
@@ -89,7 +89,10 @@ pub record BodyContext {
   retain_guard_conversions: Bool,
   return_type: Option[SignatureType],
   loop_depth: Nat,
-  typed_guard_retention: Bool
+  typed_guard_retention: Bool,
+  // Generated validation predicates read fields in their declaration module;
+  // lexical locals and user expressions retain their ordinary owner identity.
+  representation_module: ModuleIdentity
 }
 
 pub record BodyResult {

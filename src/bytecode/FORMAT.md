@@ -701,8 +701,24 @@ Standalone Rat guard bases remain unsupported by the source language. Nat/Int
 guards also support arithmetic terms, exact fractional intermediates, Boolean constants and
 short-circuit Boolean evaluation.
 
-The schema section may end with a `GRD1` extension: four ASCII bytes, a u32
+An optional `OPQ1` extension follows the base tables and any `GRD1` extension.
+It contains four ASCII marker bytes, a u32 nonzero count, and that many u32
+declaration indices in strictly increasing order. The indices identify ordinary
+opaque records, never enums or guarded declarations. Counts remain bounded by
+the schema declaration limit. No extension is emitted when there are no opaque
+records. Duplicate, reversed, unknown, truncated and trailing extensions are
+invalid; both known extensions may occur at most once and only in this order.
+Ordinary declaration rows and instructions are unchanged. Updated readers accept
+older transparent v10 artifacts; older readers reject the unfamiliar extension.
+
+Opacity controls source access and value rendering. Runtime field operations
+remain available to compiled owner code; this marker is not bytecode authority
+or authentication. Native schema ownership, reconstruction and snapshots retain
+the flag, while stored layouts remain available for type and snapshot validation.
+
+The schema section may contain a `GRD1` extension: four ASCII bytes, a u32
 guard count and a u32 predicate-node count, followed by the descriptors and nodes.
+
 Each descriptor contains four u32 values: declaration index, base type-expression
 index, node start and node count. Descriptors are ordered by declaration index
 and partition the node table. A guard has 1–64 nodes, with at most 4096 nodes

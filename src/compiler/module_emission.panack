@@ -808,12 +808,26 @@ pure module_emission_anonymous(
     module_emission_block(graph, entry, signature.parameters, function.body), signature.parameters)
 }
 
+pub pure opaque_emission_diagnostics(modules: [LoadedModule]): [Diagnostic] {
+  mut diagnostics: [Diagnostic] = []
+  for module in modules {
+    for binding in module.bindings.declarations {
+      if binding.is_opaque {
+        diagnostics = diagnostics.append(Diagnostic(
+          "opaque records require typed bytecode emission", binding.span.start))
+      }
+    }
+  }
+  diagnostics
+}
+
 pub pure module_emission_program_reusing(
   graph: ModuleBindingGraph, modules: [LoadedModule], signatures: [ModuleSignature],
   bodies: [BoundFunctionBody], entry: ModuleIdentity, skipped: [ModuleIdentity]
 ): ModuleEmissionResult {
   mut declarations: [TopLevel] = []
-  mut diagnostics: [Diagnostic] = []
+  mut diagnostics: [Diagnostic] = opaque_emission_diagnostics(modules)
+  if diagnostics.len() > 0 { return ModuleEmissionResult(indexed_program([]), diagnostics) }
   for module in modules {
     mut skip = false
     for identity in skipped { skip = skip || identity == module.bindings.identity }

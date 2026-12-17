@@ -67,7 +67,7 @@ static bool typed_domain_guard_fixture_init(TypedDomainGuardFixture *f)
         "Pair", "Hidden", "OneMap", "OneSet", "OptionResource", "Nested", "ExactlyThree", "Holder", "Maybe", "Spans"};
     VMSchemaRecord records[16];
     for (size_t i = 0; i < 16; i++) records[i] =
-        (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "domains", names[i], (uint32_t)i, i == 13 ? 2u : 0u, i == 6 || i == 13 ? 2u : 0u};
+        (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "domains", names[i], (uint32_t)i, i == 13 ? 2u : 0u, i == 6 || i == 13 ? 2u : 0u, false};
     VMSchemaField fields[] = {{"left", DG_PARAMETER}, {"right", DG_PARAMETER},
         {"ordered", DG_ORDERED_RAT}, {"spans", DG_SPANS}};
     VMSchemaInput input = {records, 16, types, DG_COUNT, args, 11, fields, 4, binders, 16};

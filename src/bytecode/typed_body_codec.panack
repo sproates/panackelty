@@ -2205,6 +2205,17 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
     schemas = schemas.join("GRD1".encode_utf8()).join(encode_u32(guard_count)).join(encode_u32(guard_node_count))
       .join(guard_bytes).join(guard_nodes)
   }
+  mut opaque_ids = buffers.empty()
+  mut opaque_count: Nat = 0
+  for index in 0..records.len() {
+    if records[index].binding.is_opaque {
+      opaque_ids = opaque_ids.join(encode_u32(index))
+      opaque_count += 1
+    }
+  }
+  if opaque_count > 0 {
+    schemas = schemas.join("OPQ1".encode_utf8()).join(encode_u32(opaque_count)).join(opaque_ids)
+  }
   function_schemas = encode_u32(functions.len()).join(encode_u32(parameter_count)).join(contracts).join(parameters)
   variants = encode_u32(enum_count).join(encode_u32(variant_count)).join(encode_u32(payload_count))
     .join(enum_bytes).join(variant_bytes).join(payload_bytes)

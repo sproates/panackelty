@@ -8,6 +8,8 @@
 #include "crawl_delivery.h"
 #include "crawl_emitter.h"
 #include "crawl_invocation.h"
+#include "typed_native.h"
+#include "crawl_registry.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -939,6 +941,29 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     puts("typed HTTP workers: grants, captures, results, denial, cancellation and deadline passed");
 }
 
+static void crawl_registry_phantom(VM *vm)
+{
+    Program *p=vm->program;
+    VMSchemaCall *nat=NULL,*str=NULL,*status=NULL;
+    assert(vm_schema_call_create(p->schema_owner,(uint32_t)(crawl_function(p,"registry_nat_shape")-p->functions),NULL,0,&nat)==SCHEMA_OK);
+    assert(vm_schema_call_create(p->schema_owner,(uint32_t)(crawl_function(p,"registry_str_shape")-p->functions),NULL,0,&str)==SCHEMA_OK);
+    assert(vm_schema_call_create(p->schema_owner,(uint32_t)(crawl_function(p,"registry_status_shape")-p->functions),NULL,0,&status)==SCHEMA_OK);
+    Value *limits=execute(vm,crawl_function(p,"registry_limits"),NULL);
+    assert(limits && !vm->error);
+    Value *created=vm_crawl_registry_call(vm,0,&limits,vm_schema_call_result(nat));
+    assert(created && !strcmp(created->as.named.name,"Ok"));
+    Value *registry=created->as.named.values[0],*forged=NULL;
+    Value *anchor=registry->as.named.values[0];
+    assert(vm_schema_record_create(vm_schema_handle_argument(vm_schema_call_result(str),0),&anchor,1,&forged)==SCHEMA_OK);
+    Value *denied=vm_crawl_registry_call(vm,4,&forged,vm_schema_call_result(status));
+    assert(denied && !strcmp(denied->as.named.name,"Error"));
+    Value *valid=vm_crawl_registry_call(vm,4,&registry,vm_schema_call_result(status));
+    assert(valid && !strcmp(valid->as.named.name,"Ok"));
+    release(valid); release(denied); release(forged); release(created); release(limits);
+    vm_crawl_registries_destroy(vm);
+    vm_schema_call_release(nat); vm_schema_call_release(str); vm_schema_call_release(status);
+}
+
 void crawl_batch_artifact(const char *path, const char *base, const char *received)
 {
     FILE *file = fopen(path, "rb");
@@ -960,14 +985,14 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     assert(nat != UINT32_MAX);
     for (size_t f = 0; f < loaded.count; f++) for (size_t i = 0; i < loaded.functions[f].ins_count; i++) {
         Instruction *instruction = &loaded.functions[f].ins[i];
-        if (instruction->op != OP_TYPED_NATIVE_AWAIT || (strcmp(instruction->name, "worker_crawl_batch_async") && strcmp(instruction->name, "worker_crawl_schedule_async"))) continue;
+        if (instruction->op != OP_TYPED_NATIVE_AWAIT || (strcmp(instruction->name, "worker_crawl_batch_async") && strcmp(instruction->name, "worker_crawl_schedule_async") && typed_crawl_registry_operation(instruction->name)<0)) continue;
         calls++;
         uint32_t target = instruction->target;
         instruction->target = nat;
         assert(!verify(&loaded, &error));
         instruction->target = target;
         uint8_t arity = instruction->arity;
-        instruction->arity = 4;
+        instruction->arity = arity+1;
         assert(!verify(&loaded, &error));
         instruction->arity = arity;
         instruction->op = OP_AWAIT_CALL;
@@ -977,18 +1002,19 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     }
     assert(calls);
     VM vm = {.program = &loaded};
+    crawl_registry_phantom(&vm);
     size_t baseline = http_probe_descriptors();
     Value *check_url = value_data(V_STR, (const uint8_t *)base, strlen(base));
     Value *checked = execute(&vm, crawl_function(&loaded, "checks"), &check_url);
     assert(checked && !vm.error && !strcmp(checked->as.named.name, "Ok"));
     release(checked); release(check_url);
     assert(http_probe_descriptors() == baseline);
-    for (size_t rolling = 0; rolling < 4; rolling++) for (size_t grant = 0; grant < 3; grant++) {
+    for (size_t rolling = 0; rolling < 6; rolling++) for (size_t grant = 0; grant < 3; grant++) {
         size_t descriptors = http_probe_descriptors();
         off_t before = http_probe_received(received);
         Value *url = value_data(V_STR, (const uint8_t *)base, strlen(base));
         VMExecution *execution = vm_execution_create_async(&vm,
-            crawl_function(&loaded, rolling == 3 ? "sink_cancel_probe" : rolling == 2 ? "provider_cancel_probe" : rolling == 1 ? "schedule_cancel_probe" : "cancel_probe"), &url, NULL, NULL, &error);
+            crawl_function(&loaded, rolling == 5 ? "routes_sink_cancel_probe" : rolling == 4 ? "routes_cancel_probe" : rolling == 3 ? "sink_cancel_probe" : rolling == 2 ? "provider_cancel_probe" : rolling == 1 ? "schedule_cancel_probe" : "cancel_probe"), &url, NULL, NULL, &error);
         release(url);
         assert(execution && !error && vm_execution_enable_tcp(execution));
         if (grant) assert(vm_execution_enable_crawl(execution));
@@ -999,7 +1025,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
             if (grant == 2 && status == VM_COMPLETED) { completed = true; break; }
             assert(status == VM_YIELDED || status == VM_WAITING);
             if (status == VM_WAITING) vm_execution_poll_network(execution, 0);
-            if (http_probe_received(received) - before >= (off_t)((rolling > 1 ? 1 : 2) * strlen("slow-request\n"))) {
+            if (http_probe_received(received) - before >= (off_t)((rolling == 2 || rolling == 3 || rolling == 5 ? 1 : 2) * strlen("slow-request\n"))) {
                 both = true;
                 assert(!vm_execution_complete_print(execution, NULL));
                 if (grant == 1) break;
@@ -1011,7 +1037,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
             assert(completed && both && !vm.error);
             Value *result = vm_execution_result(execution);
             assert(result && !strcmp(result->as.named.name, "Ok"));
-            assert(result->as.named.values[0]->kind == V_ARRAY && result->as.named.values[0]->as.sequence.count == (rolling == 3 ? 1u : rolling == 2 ? 0u : 2u));
+            assert(result->as.named.values[0]->kind == V_ARRAY && result->as.named.values[0]->as.sequence.count == (rolling >= 4 ? 3u : rolling == 3 ? 1u : rolling == 2 ? 0u : 2u));
         } else if (grant) {
             assert(both && http_probe_descriptors() > descriptors && !vm.error);
             Value *foreign = value_unit();

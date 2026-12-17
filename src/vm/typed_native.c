@@ -132,7 +132,7 @@ bool typed_worker_native(const char *name)
 {
     return name && (!strcmp(name, "worker_send_async") || !strcmp(name, "worker_receive_async") ||
         !strcmp(name, "worker_send_value_async") || !strcmp(name, "worker_receive_value_async") ||
-        !strcmp(name, "worker_crawl_run_async") || !strcmp(name, "worker_crawl_batch_async") || !strcmp(name, "worker_crawl_schedule_async"));
+        !strcmp(name, "worker_crawl_run_async") || !strcmp(name, "worker_crawl_batch_async") || !strcmp(name, "worker_crawl_registry_status_async") || !strcmp(name, "worker_crawl_registry_async") || !strcmp(name, "worker_crawl_route_async") || !strcmp(name, "worker_crawl_submit_async") || !strcmp(name, "worker_crawl_routes_async") || !strcmp(name, "worker_crawl_schedule_async"));
 }
 
 bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression, bool send)
@@ -1006,4 +1006,79 @@ bool typed_crawl_schedule_arguments(Value **a, VMSchemaHandle *result)
         http_same(tcp_child(option, 0), tcp_child((TcpType){owner, handles[0], UINT32_MAX}, 0)) &&
         http_same((TcpType){owner, vm_schema_handle_argument(endpoint, 0), UINT32_MAX},
             tcp_child((TcpType){owner, handles[2], UINT32_MAX}, 0));
+}
+
+int typed_crawl_registry_operation(const char *name)
+{
+    static const char *const names[] = {"worker_crawl_registry_async", "worker_crawl_route_async", "worker_crawl_submit_async", "worker_crawl_routes_async", "worker_crawl_registry_status_async"};
+    for (int i = 0; i < 5; i++) if (name && !strcmp(name,names[i])) return i;
+    return -1;
+}
+static bool registry_record(TcpType t, int kind)
+{
+    static const char *const names[] = {"Registry","Route","RegistryLimits","Admission","RegistryStatus"};
+    static const char *const fields[][6] = {{"anchor"},{"registry","slot"},{"routes","requests","context_bytes","key_bytes","max_nodes","max_work"},{"accepted","request"},{"registered","admitted","dispatched","pending","closed"}};
+    size_t count = kind == 0 ? 1 : kind == 2 ? 6 : kind == 4 ? 5 : 2;
+    uint32_t arity = kind == 0 ? 1 : kind == 1 ? 2 : 0, actual;
+    const VMSchemaRecord *r = vm_schema_record(t.owner,tcp_target(t));
+    if (tcp_kind(t) != SCHEMA_NOMINAL || tcp_arity(t) != arity || !r || r->opaque != (kind < 2) ||
+        vm_schema_enum(t.owner,tcp_target(t)) || vm_schema_guard(t.owner,tcp_target(t)) ||
+        r->package != SCHEMA_TOOLCHAIN || strcmp(r->package_name,"") || strcmp(r->package_version,"") ||
+        strcmp(r->module,"internal/crawl/async.panack") || strcmp(r->name,names[kind]) || r->field_count != count ||
+        !vm_schema_binder(t.owner,r->binder,&actual) || actual != arity) return false;
+    for (size_t i=0;i<count;i++) {
+        const VMSchemaField *f=vm_schema_field(t.owner,r->field_start+i);
+        if (!f || strcmp(f->name,fields[kind][i])) return false;
+        // Generic fields are resolved in the record's closed environment below.
+        if (kind == 1 && i == 0) continue;
+        TcpType field={t.owner,NULL,f->type};
+        if (kind == 0) {
+            if (tcp_kind(field)!=SCHEMA_STATE || tcp_arity(field)!=1 || !tcp_core(tcp_child(field,0),SCHEMA_UNIT)) return false;
+        } else if (!tcp_core(field,((kind==3 && i==0) || (kind==4 && i==4)) ? SCHEMA_BOOL : SCHEMA_NAT)) return false;
+    }
+    if (kind == 1) {
+        const VMSchemaField *f=vm_schema_field(t.owner,r->field_start);
+        TcpType field={t.owner,NULL,f->type};
+        const VMSchemaType *argument=vm_schema_type(t.owner,tcp_child(field,0).expression);
+        if (!registry_record(field,0) || !argument || argument->kind!=SCHEMA_PARAMETER || argument->binder!=r->binder || argument->target!=1) return false;
+    }
+    return true;
+}
+bool typed_crawl_registry_result_schema(const VMSchemaOwner *owner, uint32_t expression, int op)
+{
+    TcpType t={owner,NULL,expression};
+    return op==3 ? typed_crawl_schedule_result_schema(owner,expression) :
+        op>=0 && op<=4 && tcp_result(t) && registry_record(tcp_child(t,0),op==2?3:op);
+}
+bool typed_crawl_registry_arguments(Value **a, VMSchemaHandle *result, int op)
+{
+    if (!result || op<0 || op>4) return false;
+    VMSchemaOwner *owner=vm_schema_handle_owner(result);
+    TcpType r={owner,result,UINT32_MAX}, payload=tcp_child(r,0);
+    if (!tcp_result(r) || !(op==3 ? crawl_schedule_record(payload,true) : registry_record(payload,op==2?3:op))) return false;
+    if (op==0) return value_schema(a[0]) && vm_schema_handle_owner(value_schema(a[0]))==owner && registry_record((TcpType){owner,value_schema(a[0]),UINT32_MAX},2);
+    TcpType first={owner,value_schema(a[0]),UINT32_MAX};
+    if (!first.handle || vm_schema_handle_owner(first.handle)!=owner || !registry_record(first,op==2?1:0)) return false;
+    if (op==4) return true;
+    if (op==1) {
+        VMSchemaHandle *h=value_schema(a[1]);
+        if (!h || vm_schema_handle_owner(h)!=owner) return false;
+        TcpType handler={owner,h,UINT32_MAX}, endpoint=tcp_child(handler,1);
+        return tcp_kind(handler)==SCHEMA_CALLABLE && tcp_target(handler)==SCHEMA_ASYNC && tcp_arity(handler)==3 &&
+            tcp_kind(endpoint)==SCHEMA_ENDPOINT && tcp_arity(endpoint)==1 && http_result(tcp_child(handler,2)) &&
+            http_same(tcp_child(first,0),tcp_child(endpoint,0)) && http_same(tcp_child(payload,0),tcp_child(handler,0)) &&
+            http_same(tcp_child(payload,1),tcp_child(first,0));
+    }
+    if (op==2) {
+        bool matches=false;
+        return a[1]->kind==V_STR && a[2]->kind==V_STR && a[3]->kind==V_STR &&
+            vm_schema_runtime_check(vm_schema_handle_argument(first.handle,0),a[4],&matches)==SCHEMA_OK && matches;
+    }
+    VMSchemaHandle *sink=value_schema(a[1]), *finish=value_schema(a[2]), *limits=value_schema(a[3]);
+    if (!sink || !finish || !limits || vm_schema_handle_owner(sink)!=owner || vm_schema_handle_owner(finish)!=owner || vm_schema_handle_owner(limits)!=owner) return false;
+    TcpType output={owner,sink,UINT32_MAX}, final={owner,finish,UINT32_MAX};
+    return tcp_kind(output)==SCHEMA_CALLABLE && tcp_target(output)==SCHEMA_ASYNC && tcp_arity(output)==2 &&
+        http_same(tcp_child(output,0),tcp_child(first,0)) && http_result(tcp_child(output,1)) &&
+        tcp_kind(final)==SCHEMA_CALLABLE && tcp_target(final)==SCHEMA_ASYNC && tcp_arity(final)==1 && http_result(tcp_child(final,0)) &&
+        crawl_schedule_record((TcpType){owner,limits,UINT32_MAX},false);
 }

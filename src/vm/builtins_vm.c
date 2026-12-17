@@ -28,6 +28,7 @@ Value *builtins_vm_call(VM *vm, const char *name, Value **a)
         child.http_streams = NULL;
         child.digests = NULL;
         child.resource_parent = vm;
+        child.crawl_registries = NULL; child.crawl_active_registry = NULL; child.crawl_registries_borrowed = false;
         if (!vm->coverage_run) vm_coverage_gap(vm->coverage);
         child.coverage_run = vm_coverage_child(vm->coverage_run, &nested,
             a[0]->as.bytes.data, a[0]->as.bytes.length, "nested\n");
@@ -82,6 +83,7 @@ Value *builtins_vm_call(VM *vm, const char *name, Value **a)
         child.http_streams = NULL;
         child.digests = NULL;
         child.resource_parent = vm;
+        child.crawl_registries = NULL; child.crawl_active_registry = NULL; child.crawl_registries_borrowed = false;
         if (!vm->coverage_run) vm_coverage_gap(vm->coverage);
         child.coverage_run = vm_coverage_child(vm->coverage_run, &nested,
             a[0]->as.bytes.data, a[0]->as.bytes.length, "nested\n");

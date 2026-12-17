@@ -59,3 +59,46 @@ pub async schedule[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]],
     else { reports.SinkOutcome.Finalised() }
   Ok(reports.terminal_schedule(pages, raw.offered, problem, raw.drained, sink_result))
 }
+
+pub import stdlib/internal/crawl/async::{Registry, RegistryLimits, RegistryStatus, Admission}
+pub import http/url as urls
+pub import http/client/async as client
+
+// Initial policy is a bounded GET, without automatic redirects or response sharing.
+pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat }
+pub record Request[C] { url: urls.Url, original: Str, context: C, policy: FetchPolicy }
+pub opaque record Route[C,I] { registered: native.Route[Request[C],I] }
+pub record RoutedReport { schedule: ScheduleReport, registry: RegistryStatus }
+
+pub async registry[I](limits: RegistryLimits): Result[Registry[I],Str] { await native.registry[I](limits) }
+pub async route[C,I](registry: Registry[I], handler: AsyncFn[Request[C],WorkerEndpoint[I],Result[Unit,Str]]): Result[Route[C,I],Str] {
+  registered <- await native.route(registry,handler)
+  Ok(Route(registered))
+}
+pub async submit[C,I](route: Route[C,I], base: urls.Url, reference: Str, context: C,
+  key: Str, policy: FetchPolicy): Result[Admission,Str] {
+  if policy.timeout_ms == 0 || policy.timeout_ms > 60000 || policy.header_bytes == 0 || policy.header_bytes > 65536 ||
+      policy.body_bytes == 0 || policy.body_bytes > 1048576 { return Error("invalid crawl GET policy") }
+  address <- urls.resolve(base,reference)
+  identity = "get-v1:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}"
+  await native.submit(route.registered,urls.fetch_address(address),identity,key,Request(address,reference,context,policy))
+}
+pub async fetch[C](request: Request[C]): Result[client.Response,Str] {
+  response <- await client.get_with_limits(urls.fetch_address(request.url),
+    client.ClientLimits(request.policy.timeout_ms,request.policy.header_bytes,request.policy.body_bytes))
+    or problem { return Error(problem.render()) }
+  Ok(response)
+}
+pub async registry_status[I](registry: Registry[I]): Result[RegistryStatus,Str] { await native.registry_status(registry) }
+pub async run_routes[I](registry: Registry[I], sink: AsyncFn[I,Result[Unit,Str]],
+  finish: AsyncFn[Result[Unit,Str]], limits: ScheduleLimits): Result[RoutedReport,Str] {
+  raw <- await native.routes(registry,sink,finish,limits)
+  mut pages: [Report] = []
+  for summary in raw.pages { page <- from_summary(summary)
+    pages = pages.append(page) }
+  problem: Option[Str] = if raw.problem == "" { None() } else { Some(raw.problem) }
+  sink_result: reports.SinkOutcome = if raw.sink_failed { reports.SinkOutcome.FinalisationFailed(raw.sink_detail) }
+    else { reports.SinkOutcome.Finalised() }
+  status <- await native.registry_status(registry)
+  Ok(RoutedReport(reports.terminal_schedule(pages,raw.offered,problem,raw.drained,sink_result),status))
+}

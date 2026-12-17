@@ -1,0 +1,32 @@
+# Crawl a catalogue and its products
+
+From the development checkout:
+
+```sh
+./bin/panack run --project examples/html/crawl_catalogue/panack.json http://localhost:8080/catalogue
+```
+
+The catalogue route extracts `a.product[href]` links. The product route extracts
+`h1` and `.price` text from each linked page. Their context types are different;
+both emit the shared `Event` type. A serial sink submits discoveries to the typed
+product route and prints completed products. The scheduler replaces finished
+pages while other HTTP requests remain active.
+
+Repeated links to the same product, including different fragments, produce one
+processing request per category. Another category would use a different explicit
+context key and preserve its own processing intent. Duplicate admission does not
+replace the first context or imply that processing succeeded.
+
+The example uses a bounded GET policy, follows only same-origin product links,
+refuses non-200 responses, and performs no automatic redirects or retries. Output
+order is unspecified. Finalisation runs once; the console sink has no buffered
+output to flush. Partial output remains written after failure, and the final
+summary includes admitted requests and undispatched pending work.
+
+Route handles stay with the orchestrator and sink. Workers receive snapshotted
+request/context data and emit discovery messages; they do not capture or transport
+route handles. The current registered handlers are named, non-generic functions.
+
+`tests/crawl_batch.sh` runs this complete example through source and saved bytecode
+against a local catalogue with two products and a repeated link. The same gate
+checks route typing, processing identities, bounds and owned cancellation.

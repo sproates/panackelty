@@ -40,9 +40,21 @@ cmp "$work/source" "$work/saved"
 if [ -n "${PANACK_BATCH_EXTRA_NATIVE:-}" ]; then
   "$PANACK_BATCH_EXTRA_NATIVE" crawl-batch "$work/contracts.bc" "http://127.0.0.1:$port" "$work/server.out"
 fi
+example=examples/html/crawl_catalogue/panack.json
+"$panack" compile --project "$example" -o "$work/catalogue.bc" > /dev/null
+"$vm" check "$work/catalogue.bc" > /dev/null
+"$panack" run --project "$example" "http://127.0.0.1:$port/catalogue" > "$work/catalogue.source"
+"$panack" run "$work/catalogue.bc" "http://127.0.0.1:$port/catalogue" > "$work/catalogue.saved"
+printf 'catalogue: Milk | £2\ncatalogue: Tea | £3\nproducts=2 duplicates=1 admitted=3 pending=0\n' > "$work/catalogue.expected"
+LC_ALL=C sort "$work/catalogue.expected" > "$work/catalogue.expected.sorted"
+LC_ALL=C sort "$work/catalogue.source" > "$work/catalogue.source.sorted"
+LC_ALL=C sort "$work/catalogue.saved" > "$work/catalogue.saved.sorted"
+cmp "$work/catalogue.expected.sorted" "$work/catalogue.source.sorted"
+cmp "$work/catalogue.source.sorted" "$work/catalogue.saved.sorted"
 mkdir -p "$work/wrong/src"
 cp "$project" "$work/wrong/panack.json"
 cp tests/fixtures/crawl_batch/panack.lock.json "$work/wrong/panack.lock.json"
+cp tests/fixtures/crawl_batch/src/routes.panack "$work/wrong/src/routes.panack"
 sed -e 's/async discard(item: Nat)/async discard(item: Str)/' -e 's/async finish():/async finish(unexpected: Str):/' tests/fixtures/crawl_batch/src/main.panack > "$work/wrong/src/main.panack"
 if "$panack" compile --project "$work/wrong/panack.json" -o "$work/wrong.bc" > "$work/wrong.out" 2> "$work/wrong.err"; then
   echo 'wrong batch sink signature accepted' >&2
@@ -51,4 +63,12 @@ fi
 grep -F 'argument 3 to batch' "$work/wrong.err" > /dev/null || { cat "$work/wrong.err"; exit 1; }
 grep -F 'argument 4 to batch' "$work/wrong.err" > /dev/null || { cat "$work/wrong.err"; exit 1; }
 test ! -e "$work/wrong.bc"
+cp tests/fixtures/crawl_batch/src/main.panack "$work/wrong/src/main.panack"
+sed 's/Listing("food")/Detail("food",0)/' tests/fixtures/crawl_batch/src/routes.panack > "$work/wrong/src/routes.panack"
+if "$panack" compile --project "$work/wrong/panack.json" -o "$work/context.bc" > "$work/context.out" 2> "$work/context.err"; then
+  echo 'wrong route context accepted' >&2
+  exit 1
+fi
+grep -F 'argument 4 to submit' "$work/context.err" > /dev/null || { cat "$work/context.err"; exit 1; }
+test ! -e "$work/context.bc"
 printf 'Concurrent crawl: HTTP rendezvous, serial sinks, finalisation, peer failure and bounds passed.\n'

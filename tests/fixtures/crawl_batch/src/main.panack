@@ -1,3 +1,4 @@
+import "routes.panack" as routed
 import crawl/run as crawl
 import crawl/report as reports
 import http/client/async as http
@@ -40,6 +41,9 @@ async finish(): Result[Unit, Str] { Ok(()) }
 async bad_finish(): Result[Unit, Str] { Error("flush failed") }
 
 async checks(base: Str): Result[Unit, Str] {
+  await routed.checks(base) or return
+  await routed.boundaries(base) or return
+  await routed.identity_and_foreign(base) or return
   await rolling_checks(base) or return
   await rolling_fairness() or return
   seen = await state.create(Seen(false,0,0,0))
@@ -335,3 +339,12 @@ async sink_cancel_probe(base: Str): Result[[reports.Report],Str] {
   if !reports.schedule_complete(result) { return Error("sink probe incomplete") }
   Ok(reports.pages(result))
 }
+
+async routes_cancel_probe(base: Str): Result[[reports.Report],Str] { await routed.cancel_probe(base,false) }
+async routes_sink_cancel_probe(base: Str): Result[[reports.Report],Str] { await routed.cancel_probe(base,true) }
+
+// Closed type witnesses for native forged-phantom ownership checks.
+async registry_nat_shape(): Result[crawl.Registry[Nat],Str] { Error("type witness") }
+async registry_str_shape(): Result[crawl.Registry[Str],Str] { Error("type witness") }
+async registry_status_shape(): Result[crawl.RegistryStatus,Str] { Error("type witness") }
+pure registry_limits(): crawl.RegistryLimits { crawl.RegistryLimits(1,1,8192,1024,128,4096) }

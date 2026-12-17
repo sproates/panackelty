@@ -23,6 +23,12 @@ async page(request: http.Request, response: http.ResponseWriter): Result[Unit, S
     response.send("<title>Before failure</title><a href=/missing>Missing</a>")
   } else if request.path == "/crawl/chapter" {
     response.send("<title>Chapter</title><a href=start#cycle>Back</a><a href=other#duplicate>Other</a>")
+  } else if request.path == "/catalogue" {
+    response.send("<title>Catalogue</title><a class=product href=/product/milk>Milk</a><a class=product href=/product/tea>Tea</a><a class=product href=/product/milk#again>Milk again</a>")
+  } else if request.path == "/product/milk" {
+    response.send("<h1>Milk</h1><p class=price>£2</p>")
+  } else if request.path == "/product/tea" {
+    response.send("<h1>Tea</h1><p class=price>£3</p>")
   } else if request.path == "/crawl/capacity" {
     response.send("<title>Capacity</title><a href=other>Admitted</a><a href=overflow>Refused</a>")
   } else if request.path == "/crawl/other" {

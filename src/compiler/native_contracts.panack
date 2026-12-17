@@ -698,6 +698,16 @@ pure value_native_specialisations(): [NativeSpecialisation] {
 
 pure worker_native_specialisations(): [NativeSpecialisation] {
   [
+    NativeSpecialisation("worker_crawl_registry_status_async", "worker_crawl_registry_status_async", 1, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "registry_status")], "async_service_only", "BUILTIN_CRAWL_REGISTRY_STATUS"),
+    NativeSpecialisation("worker_crawl_registry_async", "worker_crawl_registry_async", 1, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "registry")], "async_service_only", "BUILTIN_CRAWL_REGISTRY"),
+    NativeSpecialisation("worker_crawl_route_async", "worker_crawl_route_async", 2, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "route")], "async_service_only", "BUILTIN_CRAWL_ROUTE"),
+    NativeSpecialisation("worker_crawl_submit_async", "worker_crawl_submit_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "submit")], "async_service_only", "BUILTIN_CRAWL_SUBMIT"),
+    NativeSpecialisation("worker_crawl_routes_async", "worker_crawl_routes_async", 4, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "routes")], "async_service_only", "BUILTIN_CRAWL_ROUTES"),
     NativeSpecialisation("worker_crawl_schedule_async", "worker_crawl_schedule_async", 5, false, true, false, true,
       [NativeOwner("internal/crawl/async.panack", "schedule")], "async_service_only", "BUILTIN_CRAWL_SCHEDULE"),
     NativeSpecialisation("worker_crawl_batch_async", "worker_crawl_batch_async", 5, false, true, false, true,

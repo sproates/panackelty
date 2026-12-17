@@ -35,6 +35,9 @@ typedef struct VM {
     struct VMFilesystemStages *numeric_stages;
     struct VMGzipStreams *numeric_gzip;
     struct VMDigests *numeric_digests;
+    struct VMCrawlRegistry *crawl_registries;
+    bool crawl_registries_borrowed;
+    struct VMCrawlRegistry *crawl_active_registry;
     struct VM *resource_parent; /* Synchronous nested execution only. */
     struct VMHttpRuntime *http_runtime; /* Borrowed from the root invocation. */
     VMCoverageRun *coverage_run; /* Optional registered execution; owned by caller. */

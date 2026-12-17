@@ -15,4 +15,5 @@ Value *vm_crawl_run_result(const VMCrawlRun *);
 const char *vm_crawl_run_error(const VMCrawlRun *);
 void vm_crawl_run_destroy(VMCrawlRun *);
 VMCrawlRun *vm_crawl_schedule_create(const VM *, Value **, VMSchemaHandle *, bool, bool, bool, const char **);
+VMCrawlRun *vm_crawl_routes_create(const VM *, Value **, VMSchemaHandle *, bool, bool, bool, const char **);
 #endif

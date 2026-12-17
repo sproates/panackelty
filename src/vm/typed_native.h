@@ -51,4 +51,6 @@ bool typed_crawl_arguments(Value **, VMSchemaHandle *);
 bool typed_crawl_batch_result_schema(const VMSchemaOwner *, uint32_t);
 bool typed_crawl_batch_result_contract(VMSchemaHandle *);
 bool typed_crawl_batch_arguments(Value **, VMSchemaHandle *);
+bool typed_crawl_schedule_result_schema(const VMSchemaOwner *, uint32_t);
+bool typed_crawl_schedule_arguments(Value **, VMSchemaHandle *);
 #endif

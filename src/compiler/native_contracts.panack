@@ -698,6 +698,8 @@ pure value_native_specialisations(): [NativeSpecialisation] {
 
 pure worker_native_specialisations(): [NativeSpecialisation] {
   [
+    NativeSpecialisation("worker_crawl_schedule_async", "worker_crawl_schedule_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "schedule")], "async_service_only", "BUILTIN_CRAWL_SCHEDULE"),
     NativeSpecialisation("worker_crawl_batch_async", "worker_crawl_batch_async", 5, false, true, false, true,
       [NativeOwner("internal/crawl/async.panack", "batch")], "async_service_only", "BUILTIN_CRAWL_BATCH"),
     NativeSpecialisation("worker_crawl_run_async", "worker_crawl_run_async", 5, false, true, false, true,

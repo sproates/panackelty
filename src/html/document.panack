@@ -1464,7 +1464,7 @@ pure scan_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   }
   cursor <- if comment { Ok(InputCursor(token.end, token.work, Notes([], 0))) }
     else { input_until(data, input.end, boundary, token.work, options) }
-  Ok(Scanned({ ..token, work: cursor.work, notes: merge_input(cursor.notes, token.notes, options.diagnostics) }, cursor))
+  Ok(Scanned({ ..token, work: cursor.work, notes: merge_input(cursor.notes, token.notes, if options.strict && options.diagnostics == 0 { 1 } else { options.diagnostics }) }, cursor))
 }
 
 pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,

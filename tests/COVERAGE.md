@@ -4374,3 +4374,15 @@ The original outputs, diagnostics, strict modes, cap checks and negative control
 are retained. The new extraction fixture checks literal recovery in source and
 saved v10. The combined cycle has 19 HTML suites and 503 native assertions.
 See the [record](../docs/roadmap/records/html-input-character-recovery.md).
+
+## HTML navigation and selectors
+
+The focused query suite adds 19 groups covering the documented selector subset,
+ordered deduplication, descendant backtracking, bounded scopes, template isolation,
+Unicode/namespace/case rules, literal tag lookup, text/sibling navigation, exact
+resource boundaries and caller-edited tree rejection. Noncontiguous creation-order
+fragment and late-head cases verify original result indices and tree order.
+The saved-page query example checks output and errors in source and verified
+saved v10. Registration brings the focused session to 522 native assertions
+across 20 HTML suites. Review and final validation evidence is recorded in the
+[navigation record](../docs/roadmap/records/html-navigation-selectors.md).

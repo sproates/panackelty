@@ -569,3 +569,28 @@ continues to replace NUL. No instruction or script is executed.
 Run `sh tests/html_input.sh`; the complete extraction example also accepts
 `tests/fixtures/html_document/input-recovery.html`. See the
 [delivery record](../../docs/roadmap/records/html-input-character-recovery.md).
+
+## Navigation and queries
+
+`query.panack` is an internal engine over parser node arrays and subtree indices.
+It provides literal tag lookup (`find`, `find_all`), selectors (`select_first`,
+`select`), children, parent/sibling navigation, exact descendant text and explicit
+`template_content` access. Results retain original indices in tree order,
+including parser recovery paths whose arena is not contiguous preorder.
+Ordinary traversal excludes template contents and searches exclude the receiver.
+
+Selectors support tags, `*`, IDs, classes, attribute presence/quoted equality,
+child/descendant combinators and comma groups. Unsupported syntax is a positioned
+error, even when an earlier selector group matches. Independent deterministic
+limits bound parsing, matching, storage, results and text. The
+[contract and delivery record](../../docs/roadmap/records/html-navigation-selectors.md)
+defines grammar, case rules, scopes and costs. These indexed development records
+are not the eventual opaque public handles; module-private representation and
+public packaging remain unresolved.
+
+```sh
+PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/query_saved_page/main.panack tests/fixtures/html_document/query.html 'nav > a[href], .notice'
+```
+
+Run `sh tests/html_queries.sh` for source/saved-v10 assertions and the complete
+saved-page example, including its input and selector error paths.

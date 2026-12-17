@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [source report contract](docs/roadmap/records/crawl-report-contract.md) adds an opaque single-page report with separate handler, stop, delivery and sink outcomes. Source/saved assertions and real HTTP projections check the contract. Delivery takes effect on validated integration into `next`; the typed async execution bridge and source run entry point remain ahead.
+
 RM#191 / GI#789: [single-page invocation ownership](docs/roadmap/records/crawl-invocation-owner.md) composes bounded typed context admission, HTTP-capable worker execution, acknowledged output, cancellation and guarded teardown. Two real-HTTP routes exercise different context types. Delivery takes effect on validated integration into `next`; the source package entry point and full crawler remain ahead.
 
 RM#191 / GI#789: [source emission acknowledgement](docs/roadmap/records/crawl-source-emission.md) connects typed source sends to explicit sink outcomes, with invocation-bound authority, completion-pressure handling and cancellation accounting. Real HTTP handlers emit sequential records through the adapter. Delivery takes effect on validated integration into `next`; public one-page crawl composition remains ahead.

@@ -588,6 +588,40 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
         assert(vm_crawl_invocation_begin_finalise(invocation));
         assert(!vm_crawl_invocation_begin_finalise(invocation));
         assert(vm_crawl_invocation_finish(invocation, mode != SINK_FAILURE));
+        report = vm_crawl_invocation_report(invocation);
+        VMTaskStatus status = vm_crawl_invocation_status(invocation);
+        Value *handler_result = vm_crawl_invocation_result(invocation);
+        size_t handler_code = status == TASK_CANCELLED ? 3 : status == TASK_TRAPPED ? 2 :
+            handler_result && !strcmp(handler_result->as.named.name, "Error") ? 1 : 0;
+        /* Stop reason is supplied by this driver; native preservation is a later bridge obligation. */
+        size_t stop_code = mode == EXPIRED ? 2 : mode == STOP_SETUP || mode == SUBMITTED_STOP ? 1 :
+            mode == SINK_FAILURE ? 5 : mode == NETWORK_DENIED || mode == FETCH_FAILURE ? 4 : 0;
+        const char *trap_text = status == TASK_TRAPPED ? vm_crawl_invocation_error(invocation) : "";
+        Value *handler_detail = handler_code == 1 ? retain(handler_result->as.named.values[0]) :
+            value_data(V_STR, (const uint8_t *)trap_text, strlen(trap_text));
+        const char *sink_detail = mode == SINK_FAILURE ? "sink finalisation failed" : "";
+        Value *arguments[] = {value_size(handler_code), value_size(stop_code), value_size(report.accepted),
+            value_size(report.acknowledged), value_size(report.rejected), value_size(report.failed),
+            value_size(report.unknown), value_size(report.sink == CRAWL_SINK_FINISHED ? 0 : 1),
+            handler_detail, value_data(V_STR, (const uint8_t *)sink_detail, strlen(sink_detail))};
+        for (size_t i = 0; i < 10; i++) assert(arguments[i]);
+        Value *observed = execute(vm, crawl_function(vm->program, "observe_report"), arguments);
+        for (size_t i = 0; i < 10; i++) release(arguments[i]);
+        assert(observed && !vm->error);
+        const char *expected_handler = mode == LISTING_OK || mode == DETAIL_OK ? "completed" :
+            mode == SINK_FAILURE || mode == FETCH_FAILURE ? "failed" : mode == NETWORK_DENIED ? "trapped" : "cancelled";
+        const char *expected_detail = mode == SINK_FAILURE ? "sink rejected item" :
+            mode == FETCH_FAILURE ? "unexpected HTTP status" : mode == NETWORK_DENIED ? trap_text : "";
+        const char *expected_stop = mode == EXPIRED ? "deadline" : mode == STOP_SETUP || mode == SUBMITTED_STOP ? "requested" :
+            mode == SINK_FAILURE ? "sink" : mode == NETWORK_DENIED || mode == FETCH_FAILURE ? "handler" : "none";
+        char expected[512];
+        int expected_length = snprintf(expected, sizeof(expected), "%s|%s|%s|%s|%s|%s|%zu:%zu:%zu:%zu:%zu",
+            mode == LISTING_OK || mode == DETAIL_OK ? "true" : "false", expected_handler, expected_detail,
+            expected_stop, mode == SINK_FAILURE ? "failed" : "finalised", sink_detail, report.accepted,
+            report.acknowledged, report.rejected, report.failed, report.unknown);
+        assert(expected_length > 0 && (size_t)expected_length < sizeof(expected));
+        text_is(observed, expected);
+        release(observed);
         assert(vm_crawl_invocation_destroy(invocation));
         assert(http_probe_descriptors() == descriptors);
     }

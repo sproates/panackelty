@@ -1,0 +1,187 @@
+// CSS identifier spelling and decoding. Input Bytes below come from valid Str.
+pub enum Code { Empty, Nul, Limit, Syntax, Storage, Work }
+pub record Failure { code: Code, offset: Nat, detail: Str }
+pub record Word { value: Str, end: Nat, size: Nat, work: Nat }
+record Scalar { value: Nat, end: Nat }
+
+pure at(data: Bytes, index: Nat): Nat { if index < data.length() { data.at(index) } else { 256 } }
+pure digit(c: Nat): Bool { c >= 48 && c <= 57 }
+pure hex(c: Nat): Bool { digit(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102) }
+pure hex_value(c: Nat): Nat {
+  if c >= 97 { c - 87 } else if c >= 65 { c - 55 } else if c >= 48 { c - 48 } else { 0 }
+}
+pure space(c: Nat): Bool { c == 9 || c == 10 || c == 12 || c == 13 || c == 32 }
+pure newline(c: Nat): Bool { c == 10 || c == 12 || c == 13 }
+
+// CSS Syntax Level 3, 29 November 2026, non-ASCII ident code points.
+pure non_ascii(c: Nat): Bool {
+  c == 183 || (c >= 192 && c <= 214) || (c >= 216 && c <= 246) ||
+  (c >= 248 && c <= 893) || (c >= 895 && c <= 8191) ||
+  (c >= 8204 && c <= 8205) || (c >= 8255 && c <= 8256) ||
+  (c >= 8304 && c <= 8591) || (c >= 11264 && c <= 12271) ||
+  (c >= 12289 && c <= 55295) || (c >= 63744 && c <= 64975) ||
+  (c >= 65008 && c <= 65533) || (c >= 65536 && c <= 1114111)
+}
+pure start_scalar(c: Nat): Bool {
+  c == 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || non_ascii(c)
+}
+pure scalar(data: Bytes, index: Nat): Scalar {
+  first = at(data, index)
+  if first < 128 { return Scalar(first, index + 1) }
+  if first < 224 { return Scalar((first % 32) * 64 + data.at(index + 1) % 64, index + 2) }
+  if first < 240 {
+    return Scalar((first % 16) * 4096 + (data.at(index + 1) % 64) * 64 + data.at(index + 2) % 64, index + 3)
+  }
+  Scalar((first % 8) * 262144 + (data.at(index + 1) % 64) * 4096 +
+    (data.at(index + 2) % 64) * 64 + data.at(index + 3) % 64, index + 4)
+}
+pure encoded(c: Nat): Bytes {
+  if c < 128 { bytes().push(c) }
+  else if c < 2048 { bytes().push(192 + c.divide(64)).push(128 + c % 64) }
+  else if c < 65536 {
+    bytes().push(224 + c.divide(4096)).push(128 + c.divide(64) % 64).push(128 + c % 64)
+  } else {
+    bytes().push(240 + c.divide(262144)).push(128 + c.divide(4096) % 64)
+      .push(128 + c.divide(64) % 64).push(128 + c % 64)
+  }
+}
+pure hexadecimal(c: Nat): Bytes {
+  digits = "0123456789abcdef".encode_utf8()
+  mut divisor: Nat = 1
+  while divisor * 16 <= c { divisor *= 16 }
+  mut result = bytes().push(92)
+  while divisor > 0 {
+    result = result.push(digits.at(c.divide(divisor) % 16))
+    divisor = divisor.divide(16)
+  }
+  result.push(32)
+}
+
+// Binary carry keeps only logarithmically many pieces live. A flat growing
+// array incurs repeated typed collection checks even for independent Bytes.
+enum Pieces { NoPieces, Part(Bytes, Nat, Pieces) }
+pure append(parts: Pieces, piece: Bytes, weight: Nat): Pieces {
+  match parts {
+    NoPieces() => Part(piece, weight, NoPieces()),
+    Part(previous, prior_weight, rest) => {
+      if prior_weight == weight { append(rest, previous.join(piece), weight * 2) }
+      else { Part(piece, weight, parts) }
+    }
+  }
+}
+pure finish(parts: Pieces): Bytes {
+  match parts {
+    NoPieces() => bytes(),
+    Part(piece, weight, rest) => finish(rest).join(piece)
+  }
+}
+pure copy_work(count: Nat, size: Nat): Nat {
+  mut width: Nat = 1
+  mut depth: Nat = 0
+  while width < count { width *= 2; depth += 1 }
+  // Two decode passes, carry/final joins and final UTF-8 conversion. A byte is
+  // copied through at most depth carry merges and depth+1 final joins.
+  depth + count * 4 + size * (depth * 2 + 2)
+}
+
+pub pure identifier(value: Str, max_bytes: Nat): Result[Str, Failure] {
+  length = value.len()
+  if length == 0 { return Error(Failure(Empty(), 0, "identifier must not be empty")) }
+  // Every scalar contributes at least one output byte. Copy only the prefix
+  // that can succeed plus one scalar that establishes a limit failure.
+  prefix = if length > max_bytes { max_bytes + 1 } else { length }
+  data = value.slice(0, prefix).encode_utf8()
+  mut parts = NoPieces()
+  mut index: Nat = 0
+  mut size: Nat = 0
+  mut position: Nat = 0
+  while index < data.length() {
+    next = scalar(data, index)
+    c = next.value
+    if c == 0 { return Error(Failure(Nul(), index, "identifier must not contain NUL")) }
+    numeric = c <= 31 || c == 127 || (digit(c) && (position == 0 || (position == 1 && data.at(0) == 45)))
+    piece = if numeric { hexadecimal(c) }
+      else if c == 45 && length == 1 { bytes().push(92).push(45) }
+      else if start_scalar(c) || digit(c) || c == 45 { encoded(c) }
+      else { bytes().push(92).join(encoded(c)) }
+    if size + piece.length() > max_bytes {
+      return Error(Failure(Limit(), index, "escaped identifier byte limit"))
+    }
+    parts = append(parts, piece, 1)
+    size += piece.length()
+    index = next.end
+    position += 1
+  }
+  Ok(finish(parts).decode_utf8())
+}
+
+pub pure starts(data: Bytes, index: Nat): Bool {
+  if index >= data.length() { return false }
+  first = at(data, index)
+  if first == 92 { return true } // Decode reports malformed escape positions.
+  if first == 45 {
+    if index + 1 >= data.length() { return false }
+    second = at(data, index + 1)
+    return second == 45 || second == 92 || start_scalar(scalar(data, index + 1).value)
+  }
+  start_scalar(scalar(data, index).value)
+}
+
+pure escape(data: Bytes, start: Nat): Result[Scalar, Failure] {
+  mut index = start + 1
+  if index >= data.length() || newline(at(data, index)) {
+    return Error(Failure(Syntax(), start, "incomplete identifier escape"))
+  }
+  if !hex(at(data, index)) {
+    next = scalar(data, index)
+    if next.value == 0 { return Error(Failure(Syntax(), index, "raw NUL in selector")) }
+    return Ok(next)
+  }
+  mut value: Nat = 0
+  mut count: Nat = 0
+  while count < 6 && hex(at(data, index)) {
+    value = value * 16 + hex_value(at(data, index))
+    index += 1; count += 1
+  }
+  if space(at(data, index)) {
+    cr = at(data, index) == 13
+    index += 1
+    if cr && at(data, index) == 10 { index += 1 }
+  }
+  if value == 0 || (value >= 55296 && value <= 57343) || value > 1114111 { value = 65533 }
+  Ok(Scalar(value, index))
+}
+
+pub pure word(data: Bytes, start: Nat, storage: Nat, budget: Nat): Result[Word, Failure] {
+  if !starts(data, start) { return Error(Failure(Syntax(), start, "expected an identifier")) }
+  mut index = start
+  mut count: Nat = 0
+  mut size: Nat = 0
+  while index < data.length() {
+    mut next = scalar(data, index)
+    if at(data, index) == 92 {
+      escaped <- escape(data, index)
+      next = escaped
+    } else if !start_scalar(next.value) && !digit(next.value) && next.value != 45 { break }
+    width = if next.value < 128 { 1 } else if next.value < 2048 { 2 } else if next.value < 65536 { 3 } else { 4 }
+    if size + width > storage { return Error(Failure(Storage(), index, "decoded identifier storage limit")) }
+    size += width
+    count += 1
+    index = next.end
+  }
+  work = copy_work(count, size)
+  if work > budget { return Error(Failure(Work(), start, "identifier decode work limit")) }
+  end = index
+  index = start
+  mut parts = NoPieces()
+  while index < end {
+    mut next = scalar(data, index)
+    if at(data, index) == 92 {
+      escaped <- escape(data, index)
+      next = escaped
+    }
+    parts = append(parts, encoded(next.value), 1)
+    index = next.end
+  }
+  Ok(Word(finish(parts).decode_utf8(), end, size, work))
+}

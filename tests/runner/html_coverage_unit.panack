@@ -27,10 +27,11 @@ import project/tests/html_fragments as fragments
 import project/tests/html_input as input
 import project/tests/html_queries as queries
 import project/tests/html_handles as handles
+import project/tests/html_identifiers as identifiers
 import stdlib/testing as testing
 import stdlib/host as host
 
 main(): Unit {
-  if testing.report(comments.cases().concat(documents.cases()).concat(structure.cases()).concat(attributes.cases()).concat(pages.cases()).concat(endings.cases()).concat(topology.cases()).concat(tree.cases()).concat(formatting.cases()).concat(adoption.cases()).concat(markers.cases()).concat(tables.cases()).concat(foster.cases()).concat(forms.cases()).concat(selections.cases()).concat(body.cases()).concat(generic.cases()).concat(head_recovery.cases()).concat(wrappers.cases()).concat(doctypes.cases()).concat(noscript.cases()).concat(instructions.cases()).concat(foreign.cases()).concat(templates.cases()).concat(framesets.cases()).concat(fragments.cases()).concat(input.cases()).concat(queries.cases()).concat(handles.cases())) > 0 { host.exit(1) }
+  if testing.report(comments.cases().concat(documents.cases()).concat(structure.cases()).concat(attributes.cases()).concat(pages.cases()).concat(endings.cases()).concat(topology.cases()).concat(tree.cases()).concat(formatting.cases()).concat(adoption.cases()).concat(markers.cases()).concat(tables.cases()).concat(foster.cases()).concat(forms.cases()).concat(selections.cases()).concat(body.cases()).concat(generic.cases()).concat(head_recovery.cases()).concat(wrappers.cases()).concat(doctypes.cases()).concat(noscript.cases()).concat(instructions.cases()).concat(foreign.cases()).concat(templates.cases()).concat(framesets.cases()).concat(fragments.cases()).concat(input.cases()).concat(queries.cases()).concat(handles.cases()).concat(identifiers.cases())) > 0 { host.exit(1) }
   ()
 }

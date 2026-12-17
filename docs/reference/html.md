@@ -63,11 +63,44 @@ memory.
 - `element_children(configuration: QueryOptions = query_options()): Result[[Element], QueryError]`
 - `as_node(): Node`
 
-Selectors currently support ASCII tag/ID/class identifiers, universal selectors,
+Selectors support Unicode and escaped tag/ID/class identifiers, universal selectors,
 unqualified attribute presence and quoted equality, child/descendant combinators
 and comma-separated groups. Unsupported syntax is an error, including in an
-unused group passed to `select_first`. The identifier-escaping helper and matching
-parser support have not yet shipped. There is no public `find` API.
+unused group passed to `select_first`. There is no public `find` API.
+
+`identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]` encodes
+one literal name for a tag, ID, class or attribute-name position:
+
+```text
+id <- html.identifier("order:1042")
+order <- document.select_first("#${id}")
+```
+
+This returns `order\:1042`, preserving the colon as part of the ID. It does not
+escape whole selectors, HTML text or quoted attribute values. Static selectors
+need no helper. Do not trim, decode or escape its output again.
+
+Empty input and NUL return `InvalidIdentifier`; an exceeded UTF-8 output cap
+returns `SelectorLimit`. Offsets from this helper refer to the original input's
+UTF-8 bytes. An encountered NUL takes precedence at that scalar, but a prior
+limit failure stops processing. No partial successful string is returned.
+The completed selector separately obeys its query limits, including any added
+`#`, `.`, brackets or combinators. Decoded identifier bytes count towards query
+storage alongside selector parts; decoding/copying counts towards compile work.
+These are accounting units, not an exact peak-memory measure. Temporary leaf
+buffers and balanced join copies remain proportional to the bounded decoded size.
+
+Name decoding accepts simple escapes and one-to-six-digit hex escapes with an
+optional whitespace terminator; CRLF counts as one terminator. Numeric zero,
+surrogates and out-of-range values decode to U+FFFD. Raw NUL, dangling backslashes
+and backslash-newline are syntax errors. Bare `-` and `-1` require escaping.
+Unicode identifier ranges follow the pinned CSS Syntax draft of 29 November 2026.
+The [design record](../roadmap/records/html-selector-identifier-helper.md) defines
+those ranges and the intentional differences from browser `CSS.escape`.
+
+Assembly takes O(B log B) time and O(B) live storage in the bounded processed
+size B. A small cap inspects only a bounded prefix even for a large input string.
+See the [dynamic-ID example](../../examples/html/extract_by_id/README.md).
 
 Search excludes its receiver, deduplicates in document order and stays inside its
 scope. Template content is excluded until explicitly entered. Empty results are

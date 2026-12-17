@@ -83,6 +83,13 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Pending HTML package/release acceptance: the website maintainer should include
+  `html.identifier` and the [dynamic-ID extraction example](../../../examples/html/extract_by_id/README.md)
+  in the HTML reference. Explain literal-name interpolation, empty/NUL errors,
+  byte limits and supported CSS identifier syntax. The
+  [implementation record](html-identifier-implementation.md) owns the core evidence.
+  This does not authorise website publication or changes to existing articles.
+
 - Pending package/release acceptance: the website maintainer should document the
   opaque HTML facade, scoped selectors, template fragments and complete product
   extraction workflow. Use the [checkout API](../../reference/html.md) and

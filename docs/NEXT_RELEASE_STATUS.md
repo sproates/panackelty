@@ -1,6 +1,6 @@
 # Next release status
 
-RM#191 / GI#789, current on 17 December 2026: public HTML parsing/querying and
+RM#191 / GI#789, current on 18 December 2026: public HTML parsing/querying and
 development packaging, live extraction, a bounded same-origin frontier and rolling
 concurrent crawling are delivered on `next`. [Typed routes and processing identity](roadmap/records/crawl-routes-identity.md)
 add run-owned registration for different context types, bounded indexed admission
@@ -14,7 +14,12 @@ same-origin following, chain deadlines and final-URL discovery.
 [Robots policy and pacing](roadmap/records/crawl-robots-pacing.md) add prepared site
 rules, coordinated request starts and explicit skipped-fetch outcomes.
 
-Remaining programme work is retries and broader scope policy, direct route
+[Bounded GET retries](roadmap/records/crawl-retry-handling.md) add opt-in transient
+recovery within the original deadline, without replaying handlers or sink writes.
+Independent review findings are addressed and focused validation passed; delivery
+takes effect on validated integration into `next`.
+
+Remaining programme work is broader scope policy, direct route
 captures, broader parser conformance, the known large-foster budget issue and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)

@@ -1,6 +1,8 @@
 import stdlib/internal/crawl/async as native
 import stdlib/internal/worker/typed as worker
 import stdlib/time/async as time
+import "retry.panack" as retry
+pub import "retry.panack"::{RetryPolicy}
 pub import "robots.panack" as robots
 pub import "site.panack" as sites
 import "report.panack" as reports
@@ -69,14 +71,15 @@ pub import http/client/async as client
 
 // Redirects are opt-in. Byte limits apply to each response; timeout spans the chain.
 pub enum RedirectPolicy { Refuse, SameOrigin(Nat) }
-pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy, site: Option[sites.Site] }
+pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy, site: Option[sites.Site], retries: RetryPolicy }
 pub record RedirectHop { from: urls.Url, to: urls.Url, status: Nat, location: Str }
 pub record FetchResponse { status: Nat, headers: [client.Header], body: Bytes,
-  requested_url: urls.Url, final_url: urls.Url, redirects: [RedirectHop] }
+  requested_url: urls.Url, final_url: urls.Url, redirects: [RedirectHop], retries: Nat }
 
 pure validate_policy(policy: FetchPolicy): Result[Nat,Str] {
   if policy.timeout_ms == 0 || policy.timeout_ms > 60000 || policy.header_bytes == 0 || policy.header_bytes > 65536 ||
       policy.body_bytes == 0 || policy.body_bytes > 1048576 { return Error("invalid crawl GET policy") }
+  retry.check(policy.retries) or return
   match policy.redirects {
     RedirectPolicy.Refuse() => Ok(0),
     RedirectPolicy.SameOrigin(limit) => {
@@ -111,7 +114,8 @@ pub async submit[C,I](route: Route[C,I], base: urls.Url, reference: Str, context
   hops <- validate_policy(policy)
   address <- urls.resolve(base,reference)
   site_key = match policy.site { Some(site) => sites.identity(site), None() => "unmanaged" }
-  identity = "get-v3:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}:${site_key}"
+  retry_key = retry.identity(policy.retries)
+  identity = "get-v4:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}:${site_key}:${retry_key}"
   await native.submit(route.registered,urls.fetch_address(address),identity,key,Request(address,reference,context,policy))
 }
 pub enum FetchOutcome { Fetched(FetchResponse), Skipped(urls.Url) }
@@ -125,6 +129,7 @@ pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
   limit <- validate_policy(request.policy)
   started <- await time.now() or problem { return Error("crawl clock unavailable") }
   deadline = started.add(time.milliseconds(request.policy.timeout_ms))
+  mut used: Nat = 0
   mut current = request.url
   mut trace: [RedirectHop] = []
   mut visited: [Str] = [urls.fetch_address(current)]
@@ -142,17 +147,35 @@ pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
     response <- await client.get_identified(urls.fetch_address(current),
       client.ClientLimits(budget,request.policy.header_bytes,request.policy.body_bytes),agent)
       or problem {
+        if retry.transient_error(problem.kind) {
+          Some(delay) <- retry.delay(request.policy.retries, used) {
+            await retry_wait(delay, deadline) or return
+            used += 1
+            continue
+          }
+        }
         if problem.kind == client.HttpError.Timeout() { return Error("crawl redirect chain timed out") }
-        return Error("crawl fetch ${urls.fetch_address(current)}: ${problem.render()}")
+        return Error("crawl fetch ${urls.fetch_address(current)} after ${used} retries: ${problem.render()}")
       }
     completed <- await time.now() or problem { return Error("crawl clock unavailable") }
     if completed.difference(started).as_nanoseconds() >= request.policy.timeout_ms * 1000000 {
       return Error("crawl redirect chain timed out")
     }
+    if retry.transient_status(response.status) {
+      Some(delay) <- retry.response_delay(request.policy.retries, used, response.headers) {
+        retry_now <- await time.now() or problem { return Error("crawl clock unavailable") }
+        // Preserve the response when its requested wait cannot fit the deadline.
+        if retry_now.add(time.milliseconds(delay + 1)).is_before(deadline) {
+          await retry_wait(delay, deadline) or return
+          used += 1
+          continue
+        }
+      }
+    }
     redirect = response.status == 301 || response.status == 302 || response.status == 303 ||
       response.status == 307 || response.status == 308
     if !redirect || limit == 0 {
-      return Ok(FetchOutcome.Fetched(FetchResponse(response.status,response.headers,response.body,request.url,current,trace)))
+      return Ok(FetchOutcome.Fetched(FetchResponse(response.status,response.headers,response.body,request.url,current,trace,used)))
     }
     if trace.len() >= limit { return Error("crawl redirect hop limit exceeded") }
     mut locations: [Str] = []
@@ -182,4 +205,15 @@ pub async run_routes[I](registry: Registry[I], sink: AsyncFn[I,Result[Unit,Str]]
     else { reports.SinkOutcome.Finalised() }
   status <- await native.registry_status(registry)
   Ok(RoutedReport(reports.terminal_schedule(pages,raw.offered,problem,raw.drained,sink_result),status))
+}
+
+async retry_wait(delay: Nat, deadline: Instant): Result[Unit, Str] {
+  now <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !now.add(time.milliseconds(delay + 1)).is_before(deadline) {
+    return Error("crawl retry deadline expired")
+  }
+  await time.sleep(time.milliseconds(delay)) or problem { return Error("crawl retry timer failed") }
+  completed <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !completed.is_before(deadline) { return Error("crawl retry deadline expired") }
+  Ok(())
 }

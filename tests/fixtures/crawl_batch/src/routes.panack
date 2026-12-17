@@ -1,4 +1,5 @@
 import stdlib/encoding/utf8 as utf8
+import "../../../../packages/crawl/src/retry.panack" as retry_contract
 import stdlib/time/async as time
 import stdlib/internal/crawl/async as native
 import crawl/run as crawl
@@ -25,14 +26,14 @@ pub async checks(base: Str): Result[Unit,Str] {
   registry <- await crawl.registry[Item](crawl.RegistryLimits(4,16,1048576,65536,1024,16384))
   listing_route <- await crawl.route(registry,@listing)
   detail_route <- await crawl.route(registry,@detail)
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
   url <- crawl.urls.parse(base+"/page")
   first <- await crawl.submit(listing_route,url,"#listing",Listing("food"),"catalogue",policy)
   duplicate <- await crawl.submit(listing_route,url,"#again",Listing("must not replace"),"catalogue",policy)
   if !first.accepted || duplicate.accepted || first.request != duplicate.request { return Error("listing identity failed") }
   a <- await crawl.submit(detail_route,url,"",Detail("direct",1),"same",policy)
   b <- await crawl.submit(detail_route,url,"",Detail("second",2),"other",policy)
-  c <- await crawl.submit(detail_route,url,"",Detail("policy",3),"same",crawl.FetchPolicy(2000,4096,8192,crawl.RedirectPolicy.Refuse(),None()))
+  c <- await crawl.submit(detail_route,url,"",Detail("policy",3),"same",crawl.FetchPolicy(2000,4096,8192,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never()))
   if !a.accepted || !b.accepted || !c.accepted { return Error("route/context/policy identity conflated") }
   products = await state.create[Nat](0)
   sink = async (item: Item): Result[Unit,Str] => {
@@ -79,7 +80,7 @@ async bad_context(page: crawl.Request[State[Nat]], output: WorkerEndpoint[Item])
 async bad_callable(page: crawl.Request[[PureFn[Nat,Nat]]], output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
 async discard(item: Item): Result[Unit,Str] { Ok(()) }
 pub async boundaries(base: Str): Result[Unit,Str] {
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
   url <- crawl.urls.parse(base+"/page")
   limits = crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),1,4,5000)
   match await crawl.registry[State[Nat]](crawl.RegistryLimits(2,4,65536,65536,1024,16384)) {
@@ -133,11 +134,12 @@ pub async boundaries(base: Str): Result[Unit,Str] {
 }
 
 pub async identity_and_foreign(base: Str): Result[Unit,Str] {
-  registry <- await crawl.registry[Item](crawl.RegistryLimits(2,1024,2097152,262144,1024,16384))
+  // The additional retry policy is part of every snapshot; retain the 1,024-request load.
+  registry <- await crawl.registry[Item](crawl.RegistryLimits(2,1024,3145728,262144,1024,16384))
   one <- await crawl.route(registry,@idle)
   two <- await crawl.route(registry,@idle)
   url <- crawl.urls.parse(base+"/page")
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
   for i in 0..512 {
     a <- await crawl.submit(one,url,"#one",Detail("one",i),"key:${i}",policy)
     b <- await crawl.submit(two,url,"#two",Detail("two",i),"key:${i}",policy)
@@ -182,7 +184,7 @@ pub async cancel_probe(base: Str, slow_sink: Bool): Result[[reports.Report],Str]
   registry <- await crawl.registry[Item](crawl.RegistryLimits(1,3,65536,65536,1024,16384))
   route <- await crawl.route(registry,@detail)
   url <- crawl.urls.parse(base+if slow_sink { "/page" } else { "/slow" })
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
   for i in 0..3 { admitted <- await crawl.submit(route,url,"",Detail("pending",i),"${i}",policy) }
   sink = async (item: Item): Result[Unit,Str] => {
     if slow_sink {
@@ -198,7 +200,7 @@ pub async cancel_probe(base: Str, slow_sink: Bool): Result[[reports.Report],Str]
 }
 
 pub async redirects(base: Str): Result[Unit,Str] {
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None(),crawl.RetryPolicy.Never())
   for status in [301,302,303,307,308] {
     url <- crawl.urls.parse(base+"/redirect-code?${status}")
     response <- await crawl.fetch(crawl.Request(url,"original",(),policy))
@@ -212,7 +214,7 @@ pub async redirects(base: Str): Result[Unit,Str] {
   if response.redirects.len() != 2 || crawl.urls.fetch_address(response.final_url) != base+"/page" {
     return Error("relative redirect chain failed")
   }
-  refused <- await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())))
+  refused <- await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())))
   if refused.status != 302 || refused.redirects.len() != 0 || refused.final_url != chain { return Error("redirect refusal changed response") }
   for check in [["/redirect-cycle","crawl redirect cycle"],
     ["/redirect-invalid","invalid crawl redirect Location:"],
@@ -227,11 +229,11 @@ pub async redirects(base: Str): Result[Unit,Str] {
       }
     }
   }
-  match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1),None()))) {
+  match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1),None(),crawl.RetryPolicy.Never()))) {
     Ok(unexpected) => { return Error("hop limit ignored") }, Error(problem) => { if problem != "crawl redirect hop limit exceeded" { return Error(problem) } }
   }
   for limit in [0,17] {
-    match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit),None()))) {
+    match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit),None(),crawl.RetryPolicy.Never()))) {
       Ok(unexpected) => { return Error("invalid redirect policy accepted") }, Error(problem) => {}
     }
   }
@@ -239,7 +241,7 @@ pub async redirects(base: Str): Result[Unit,Str] {
   before <- await counter_value(base,"/redirect-final-count")
   successful <- await crawl.fetch(crawl.Request(delayed,"",(),policy))
   if successful.status != 200 { return Error("delayed chain control failed") }
-  match await crawl.fetch(crawl.Request(delayed,"",(),crawl.FetchPolicy(650,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None()))) {
+  match await crawl.fetch(crawl.Request(delayed,"",(),crawl.FetchPolicy(650,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None(),crawl.RetryPolicy.Never()))) {
     Ok(unexpected) => { return Error("chain deadline renewed per hop") }, Error(problem) => { if problem != "crawl redirect chain timed out" { return Error(problem) } }
   }
   after <- await counter_value(base,"/redirect-final-count")
@@ -274,15 +276,15 @@ pub async redirect_identity(base: Str): Result[Unit,Str] {
   route <- await crawl.route(registry,@redirect_page)
   url <- crawl.urls.parse(base+"/redirect")
   for limit in [0,17] {
-    match await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit),None())) {
+    match await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit),None(),crawl.RetryPolicy.Never())) {
       Ok(unexpected) => { return Error("invalid submitted redirect policy accepted") }, Error(problem) => {}
     }
   }
-  refuse = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
-  follow = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None())
+  refuse = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
+  follow = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None(),crawl.RetryPolicy.Never())
   first <- await crawl.submit(route,url,"",(),"same",refuse)
   second <- await crawl.submit(route,url,"",(),"same",follow)
-  third <- await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1),None()))
+  third <- await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1),None(),crawl.RetryPolicy.Never()))
   fourth <- await crawl.submit(route,url,"/page",(),"same",follow)
   duplicate <- await crawl.submit(route,url,"#duplicate",(),"same",follow)
   if !first.accepted || !second.accepted || !third.accepted || !fourth.accepted || duplicate.accepted {
@@ -361,7 +363,7 @@ pub async site_checks(base: Str): Result[Unit,Str] {
   if !reports.complete(proof) { return Error("robots parser checks failed or exceeded bounded execution time") }
   root <- crawl.urls.parse(base)
   site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",100,3000))
-  policy = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),Some(site))
+  policy = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),Some(site),crawl.RetryPolicy.Never())
   paced <- crawl.urls.parse(base+"/paced")
   denied <- crawl.urls.parse(base+"/denied")
   redirected <- crawl.urls.parse(base+"/robots-redirect")
@@ -384,7 +386,7 @@ pub async site_checks(base: Str): Result[Unit,Str] {
     return Error("site spacing or robots skip accounting failed")
   }
   slow_site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",500,3000))
-  slow = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(slow_site))
+  slow = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(slow_site),crawl.RetryPolicy.Never())
   start <- await counter_value(base,"/pace-count")
   stopped <- await crawl.batch(@site_page,[crawl.Request(paced,"",(),slow),crawl.Request(paced,"",(),slow)],
     @ignore_status,@finish,crawl.Limits(1048576,65536,4096,65536,150))
@@ -444,14 +446,14 @@ pub async site_boundaries(base: Str): Result[Unit,Str] {
   }
   redirected <- await crawl.sites.load(root,crawl.sites.Policy("RedirectBot",0,3000))
   denied <- crawl.urls.parse(base+"/denied")
-  redirect_report <- await crawl.run(@site_page,crawl.Request(denied,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(redirected))),
+  redirect_report <- await crawl.run(@site_page,crawl.Request(denied,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(redirected),crawl.RetryPolicy.Never())),
     @expect_skip,@finish,crawl.Limits(1048576,65536,4096,65536,3000))
   if !reports.complete(redirect_report) { return Error("robots five-hop cross-authority policy not used at original origin") }
   large <- await crawl.sites.load(root,crawl.sites.Policy("LargeBot",0,5000))
   blocked <- crawl.urls.parse(base+"/blocked")
   registry <- await crawl.registry[Nat](crawl.RegistryLimits(1,1,1048576,65536,4096,65536))
   route <- await crawl.route(registry,@site_page)
-  submitted <- await crawl.submit(route,blocked,"",(),"large",crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(large)))
+  submitted <- await crawl.submit(route,blocked,"",(),"large",crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(large),crawl.RetryPolicy.Never()))
   result <- await crawl.run_routes(registry,@expect_skip,@closed_pacing_finish,crawl.ScheduleLimits(crawl.Limits(1048576,65536,4096,65536,5000),1,1,5000))
   if !reports.schedule_complete(result.schedule) { return Error("large robots policy cannot cross snapshots") }
   gate <- await crawl.run(@pacing_boundaries,(),@ignore_status,@closed_pacing_finish,crawl.Limits(65536,65536,4096,65536,3000))
@@ -473,4 +475,184 @@ async closed_pacing_finish(): Result[Unit,Str] {
     Ok(value) => Error("finalisation admitted another request"),
     Error(problem) => if problem == "crawl pacing is closed" { Ok(()) } else { Error(problem) }
   }
+}
+
+async reset_retries(base: Str): Result[Unit, Str] {
+  response <- await crawl.client.get(base + "/retry-reset") or problem { return Error(problem.render()) }
+  Ok(())
+}
+
+pub async retry_checks(base: Str): Result[Unit, Str] {
+  retry_policy_checks() or return
+  retry = crawl.RetryPolicy.Transient(2, 10, 40)
+  policy = crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.SameOrigin(4), None(), retry)
+  await reset_retries(base) or return
+  flaky <- crawl.urls.parse(base + "/retry-flaky")
+  recovered <- await crawl.fetch(crawl.Request(flaky, "", (), policy))
+  counter1 <- await counter_value(base, "/retry-count")
+  counter2 <- await counter_value(base, "/retry-gap")
+  if recovered.status != 200 || recovered.retries != 2 || counter1 != 3 {
+    return Error("retry recovery/count failed")
+  }
+  gap = counter2
+  if gap < 9000000 { return Error("retry backoff was skipped") }
+  for status in [408, 429, 500, 502, 503, 504, 400, 401, 403, 404, 501, 200] {
+    await reset_retries(base) or return
+    url <- crawl.urls.parse(base + "/retry-status?${status}")
+    response1 <- await crawl.fetch(crawl.Request(url, "", (), policy))
+    expected: Nat = if status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504 { 2 } else { 0 }
+    counter3 <- await counter_value(base, "/retry-count")
+    if response1.status != status || response1.retries != expected || counter3 != expected + 1 {
+      return Error("retry classification/exhaustion failed for ${status}")
+    }
+  }
+  await reset_retries(base) or return
+  never = crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Never())
+  response2 <- await crawl.fetch(crawl.Request(flaky, "", (), never))
+  counter4 <- await counter_value(base, "/retry-count")
+  if response2.status != 503 || response2.retries != 0 || counter4 != 1 {
+    return Error("disabled retry changed behaviour")
+  }
+  // Retries and redirects have independent counters, both shared across the chain.
+  await reset_retries(base) or return
+  hop <- crawl.urls.parse(base + "/retry-hop")
+  exhausted <- await crawl.fetch(crawl.Request(hop, "", (), policy))
+  counter5 <- await counter_value(base, "/retry-count")
+  if exhausted.status != 503 || exhausted.retries != 2 || exhausted.redirects.len() != 1 ||
+    counter5 != 4 || crawl.urls.fetch_address(exhausted.final_url) != base + "/retry-status?503" {
+    return Error("redirect reset retry allowance or trace")
+  }
+  for value in ["0", "1", "999999999999999999", "invalid", "date", "-1", "1.5", ""] {
+    await reset_retries(base) or return
+    url <- crawl.urls.parse(base + "/retry-after?" + value)
+    response3 <- await crawl.fetch(crawl.Request(url, "", (), policy))
+    expected: Nat = if value == "0" { 2 } else { 0 }
+    counter6 <- await counter_value(base, "/retry-count")
+    if response3.status != 503 || response3.retries != expected || counter6 != expected + 1 {
+      return Error("Retry-After not respected: ${value}")
+    }
+  }
+  await reset_retries(base) or return
+  duplicate_url <- crawl.urls.parse(base + "/retry-duplicate")
+  response4 <- await crawl.fetch(crawl.Request(duplicate_url, "", (), policy))
+  counter7 <- await counter_value(base, "/retry-count")
+  if response4.retries != 0 || counter7 != 1 { return Error("duplicate Retry-After accepted") }
+  await reset_retries(base) or return
+  url <- crawl.urls.parse(base + "/retry-after?1")
+  delayed = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Transient(1, 10, 1000))
+  response5 <- await crawl.fetch(crawl.Request(url, "", (), delayed))
+  counter8 <- await counter_value(base, "/retry-gap")
+  if response5.retries != 1 || counter8 < 990000000 { return Error("server delay ignored") }
+  await reset_retries(base) or return
+  short = crawl.FetchPolicy(100, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Transient(1, 10, 1000))
+  response6 <- await crawl.fetch(crawl.Request(url, "", (), short))
+  counter9 <- await counter_value(base, "/retry-count")
+  if response6.retries != 0 || counter9 != 1 { return Error("retry escaped total deadline") }
+  await reset_retries(base) or return
+  slow <- crawl.urls.parse(base + "/retry-slow")
+  cumulative = crawl.FetchPolicy(500, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Transient(3, 150, 150))
+  match await crawl.fetch(crawl.Request(slow, "", (), cumulative)) {
+    Ok(final) => {
+      if final.status != 503 || final.retries >= 3 { return Error("retry renewed the cumulative deadline") }
+    },
+    Error(problem) => {
+      if problem != "crawl redirect chain timed out" { return Error(problem) }
+    }
+  }
+  cumulative_count <- await counter_value(base, "/retry-count")
+  if cumulative_count < 2 || cumulative_count > 3 { return Error("cumulative retry request count") }
+  await reset_retries(base) or return
+  large <- crawl.urls.parse(base + "/retry-large")
+  match await crawl.fetch(crawl.Request(large, "", (), policy)) {
+    Ok(final) => { return Error("retry accepted oversized response") },
+    Error(problem) => {
+      if !has_text(problem, "after 0 retries") || !has_text(problem, "limit was exceeded") { return Error(problem) }
+    }
+  }
+  large_count <- await counter_value(base, "/retry-count")
+  if large_count != 1 { return Error("byte-limit failure was retried") }
+  root <- crawl.urls.parse(base)
+  site <- await crawl.sites.load(root, crawl.sites.Policy("Panackelty", 50, 2000))
+  managed = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.Refuse(), Some(site), retry)
+  await reset_retries(base) or return
+  report <- await crawl.run(@redirect_page, crawl.Request(flaky, "", (), managed), @ignore_status, @finish,
+    crawl.Limits(65536, 65536, 1024, 16384, 4000))
+  counter10 <- await counter_value(base, "/retry-count")
+  counter11 <- await counter_value(base, "/retry-gap")
+  if !reports.complete(report) || counter10 != 3 || counter11 < 45000000 {
+    return Error("retry bypassed shared site pacing")
+  }
+  denied <- crawl.urls.parse(base + "/robots-redirect")
+  skipped <- await crawl.run(@site_page, crawl.Request(denied, "", (),
+    crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.SameOrigin(2), Some(site), retry)),
+    @expect_skip, @finish, crawl.Limits(65536, 65536, 1024, 16384, 3000))
+  counter12 <- await counter_value(base, "/denied-count")
+  if !reports.complete(skipped) || counter12 != 0 { return Error("retry bypassed robots") }
+  await reset_retries(base) or return
+  cancelled <- await crawl.run(@redirect_page, crawl.Request(flaky, "", (),
+    crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Transient(2, 500, 500))),
+    @ignore_status, @finish, crawl.Limits(65536, 65536, 1024, 16384, 150))
+  if reports.stop_reason(cancelled) != reports.StopReason.Deadline() { return Error("retry timer not cancelled") }
+  await time.sleep(time.milliseconds(550)) or problem { return Error("timer") }
+  counter13 <- await counter_value(base, "/retry-count")
+  if counter13 != 1 { return Error("retry continued after cancellation") }
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(1, 8, 65536, 65536, 1024, 16384))
+  route <- await crawl.route(registry, @redirect_page)
+  for invalid in [crawl.RetryPolicy.Transient(0, 1, 1), crawl.RetryPolicy.Transient(9, 1, 1),
+    crawl.RetryPolicy.Transient(1, 0, 1), crawl.RetryPolicy.Transient(1, 2, 1), crawl.RetryPolicy.Transient(1, 1, 60001)] {
+    match await crawl.submit(route, root, "/page", (), "invalid",
+      crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), invalid)) {
+      Ok(value) => { return Error("invalid retry policy admitted") }, Error(problem) => {}
+    }
+  }
+  first <- await crawl.submit(route, root, "/page", (), "same", never)
+  second <- await crawl.submit(route, root, "/page", (), "same", policy)
+  duplicate <- await crawl.submit(route, root, "/page", (), "same", policy)
+  if !first.accepted || !second.accepted || duplicate.accepted { return Error("retry policy identity conflated") }
+  result <- await crawl.run_routes(registry, @ignore_status, @finish,
+    crawl.ScheduleLimits(crawl.Limits(65536, 65536, 1024, 16384, 3000), 2, 8, 5000))
+  if !reports.schedule_complete(result.schedule) || result.registry.admitted != 2 { return Error("retry route accounting failed") }
+  Ok(())
+}
+
+pure retry_policy_checks(): Result[Unit, Str] {
+  policy = crawl.RetryPolicy.Transient(8, 10, 35)
+  expected: [Nat] = [10, 20, 35, 35, 35, 35, 35, 35]
+  for index in 0..expected.len() {
+    if retry_contract.delay(policy, index) != Some(expected[index]) { return Error("exponential retry cap failed") }
+  }
+  if retry_contract.delay(policy, 8) != None() || retry_contract.delay(policy, 100) != None() ||
+    retry_contract.delay(crawl.RetryPolicy.Never(), 0) != None() { return Error("retry exhaustion failed") }
+  for kind in [crawl.client.HttpError.DnsFailure(), crawl.client.HttpError.ConnectFailure(), crawl.client.HttpError.TransportFailure("reset")] {
+    if !retry_contract.transient_error(kind) { return Error("transient transport classification failed") }
+  }
+  for kind in [crawl.client.HttpError.TlsFailure(), crawl.client.HttpError.Timeout(), crawl.client.HttpError.Cancelled(),
+    crawl.client.HttpError.InvalidLimits(), crawl.client.HttpError.InvalidUrl("bad"), crawl.client.HttpError.ProtocolError("bad"),
+    crawl.client.HttpError.LimitExceeded("body"), crawl.client.HttpError.UnsupportedHost(), crawl.client.HttpError.InvalidRequest(),
+    crawl.client.HttpError.InvalidResponse(), crawl.client.HttpError.UnsupportedMethod("POST"),
+    crawl.client.HttpError.UnsupportedVersion("HTTP/2"), crawl.client.HttpError.UnsupportedTransferEncoding()] {
+    if retry_contract.transient_error(kind) { return Error("permanent transport error classified for retry") }
+  }
+  for value in ["0", " 0\t", "000000", "1"] {
+    wanted: Option[Nat] = if value == "1" { None() } else { Some(10) }
+    if retry_contract.response_delay(policy, 0, [crawl.client.Header("RETRY-after", value)]) != wanted {
+      return Error("retry header whitespace or cap failed")
+    }
+  }
+  Ok(())
+}
+
+pub async retry_transport_checks(address: Str): Result[Unit, Str] {
+  url <- crawl.urls.parse(address)
+  policy = crawl.FetchPolicy(4000, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Transient(8, 10, 35))
+  started <- await time.now() or problem { return Error("clock") }
+  match await crawl.fetch(crawl.Request(url, "", (), policy)) {
+    Ok(response) => { return Error("closed-port retry unexpectedly succeeded") },
+    Error(problem) => {
+      if !has_text(problem, "after 8 retries") { return Error("transport retry exhaustion: ${problem}") }
+    }
+  }
+  completed <- await time.now() or problem { return Error("clock") }
+  if completed.difference(started).as_nanoseconds() < 240000000 { return Error("transport backoff skipped") }
+  Ok(())
 }

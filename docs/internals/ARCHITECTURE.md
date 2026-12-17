@@ -3163,3 +3163,10 @@ waiters use cancellable source timers and recheck the gate. The table is borrowe
 by page/callback VMs and released only after their destruction. The typed pacing
 bridge uses the existing v10 host-call instruction and validates its Nat/Str
 result before publication. See [robots and pacing](../roadmap/records/crawl-robots-pacing.md).
+
+GET retries are implemented entirely in `packages/crawl/src/run.panack` and
+`retry.panack`. Pure policy helpers classify failures and calculate bounded waits;
+the existing async timer suspends a page during backoff. Each transport attempt
+re-enters robots/pacing under the same deadline, preserving redirect history and
+one shared retry allowance. The scheduler, page handler and sink are not replayed.
+See [bounded retry handling](../roadmap/records/crawl-retry-handling.md).

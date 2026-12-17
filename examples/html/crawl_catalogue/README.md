@@ -20,7 +20,8 @@ replace the first context or imply that processing succeeded.
 The example prepares robots rules as `Panackelty`, spaces requests to each origin
 by at least 100 ms at admission, and follows only same-origin product links,
 follows up to eight same-origin redirects, resolves product links against the final
-response URL, refuses non-200 final responses and performs no retries. Output
+response URL and retries transient GET failures up to twice, with 100–1,000 ms
+backoff inside the original fetch deadline. It refuses non-200 final responses. Output
 order is unspecified. Finalisation runs once; the console sink has no buffered
 output to flush. Partial output remains written after failure, and the final
 summary includes admitted requests and undispatched pending work.

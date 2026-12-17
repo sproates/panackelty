@@ -41,13 +41,14 @@ async finish(): Result[Unit, Str] { Ok(()) }
 async bad_finish(): Result[Unit, Str] { Error("flush failed") }
 
 async checks(base: Str): Result[Unit, Str] {
-  await routed.site_checks(base) or return
-  await routed.site_boundaries(base) or return
-  await routed.redirects(base) or return
-  await routed.redirect_identity(base) or return
-  await routed.checks(base) or return
-  await routed.boundaries(base) or return
-  await routed.identity_and_foreign(base) or return
+  await routed.retry_checks(base) or problem { return Error("retry_checks: ${problem}") }
+  await routed.site_checks(base) or problem { return Error("site_checks: ${problem}") }
+  await routed.site_boundaries(base) or problem { return Error("site_boundaries: ${problem}") }
+  await routed.redirects(base) or problem { return Error("redirects: ${problem}") }
+  await routed.redirect_identity(base) or problem { return Error("redirect_identity: ${problem}") }
+  await routed.checks(base) or problem { return Error("checks: ${problem}") }
+  await routed.boundaries(base) or problem { return Error("boundaries: ${problem}") }
+  await routed.identity_and_foreign(base) or problem { return Error("identity_and_foreign: ${problem}") }
   await rolling_checks(base) or return
   await rolling_fairness() or return
   seen = await state.create(Seen(false,0,0,0))
@@ -152,6 +153,13 @@ async cancel_probe(base: Str): Result[[reports.Report], Str] {
 
 async main(): Unit {
   arguments = await host.arguments()
+  if arguments.len() > 1 {
+    await routed.retry_transport_checks(arguments[1]) or problem {
+      await host.stderr(problem) or failure { await host.exit(2) }
+      await host.exit(1)
+      return ()
+    }
+  }
   await checks(arguments[0]) or problem {
     await host.stderr(problem) or failure { await host.exit(2) }
     await host.exit(1)

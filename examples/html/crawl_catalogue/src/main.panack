@@ -61,7 +61,7 @@ async run(address: Str): Result[Unit,Str] {
   catalogues <- await crawl.route(registry,@catalogue)
   products <- await crawl.route(registry,@product)
   site <- await crawl.sites.load(base,crawl.sites.Policy("Panackelty",100,10000))
-  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.SameOrigin(8),Some(site))
+  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.SameOrigin(8),Some(site),crawl.RetryPolicy.Transient(2,100,1000))
   seeded <- await crawl.submit(catalogues,base,"",Catalogue("catalogue"),"catalogue",policy)
   duplicates = await state.create[Nat](0)
   written = await state.create[Nat](0)

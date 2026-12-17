@@ -1,0 +1,109 @@
+pub import http/client/async as client
+
+// Counts additional transport attempts across the whole redirect chain.
+pub enum RetryPolicy { Never, Transient(Nat, Nat, Nat) }
+
+pub pure check(policy: RetryPolicy): Result[Unit, Str] {
+  match policy {
+    RetryPolicy.Never() => Ok(()),
+    RetryPolicy.Transient(count, initial, maximum) => {
+      if count == 0 || count > 8 || initial == 0 || initial > maximum || maximum > 60000 {
+        return Error("retry policy requires 1..8 retries and 1..60000 ms ordered delays")
+      }
+      Ok(())
+    }
+  }
+}
+
+pub pure identity(policy: RetryPolicy): Str {
+  match policy {
+    RetryPolicy.Never() => "never",
+    RetryPolicy.Transient(count, initial, maximum) => "${count}:${initial}:${maximum}"
+  }
+}
+
+pub pure delay(policy: RetryPolicy, used: Nat): Option[Nat] {
+  match policy {
+    RetryPolicy.Never() => None(),
+    RetryPolicy.Transient(count, initial, maximum) => {
+      if used >= count { return None() }
+      mut wait = initial
+      for index in 0..used {
+        wait = if wait * 2 > maximum { maximum } else { wait * 2 }
+      }
+      Some(wait)
+    }
+  }
+}
+
+pub pure transient_status(status: Nat): Bool {
+  status == 408 || status == 429 || status == 500 || status == 502 ||
+    status == 503 || status == 504
+}
+
+pub pure transient_error(kind: client.HttpError): Bool {
+  if kind == client.HttpError.DnsFailure() || kind == client.HttpError.ConnectFailure() {
+    return true
+  }
+  client.HttpError.TransportFailure(detail) <- kind { return true }
+  false
+}
+
+pure retry_after_name(name: Str): Bool {
+  bytes = name.encode_utf8()
+  expected = "retry-after".encode_utf8()
+  if bytes.len() != expected.len() { return false }
+  for index in 0..bytes.len() {
+    value = bytes.at(index)
+    folded = if value >= 65 && value <= 90 { value + 32 } else { value }
+    if folded != expected.at(index) { return false }
+  }
+  true
+}
+
+// Do not retry earlier than a server asks. Unsupported date forms, duplicate or
+// invalid fields and delays above the configured cap preserve the response.
+pub pure response_delay(policy: RetryPolicy, used: Nat, headers: [client.Header]): Option[Nat] {
+  backoff = match delay(policy, used) {
+    Some(value) => value,
+    None() => { return None() }
+  }
+  mut found = false
+  mut wait = backoff
+  for header in headers {
+    if retry_after_name(header.name) {
+      if found { return None() }
+      found = true
+      bytes = header.value.encode_utf8()
+      mut first: Nat = 0
+      mut last = bytes.len()
+      while first < last && (bytes.at(first) == 32 || bytes.at(first) == 9) { first += 1 }
+      while last > 0 {
+        if last <= first { break }
+        previous = last - 1
+        value = bytes.at(previous)
+        if value != 32 && value != 9 { break }
+        last = previous
+      }
+      if first == last { return None() }
+      mut seconds: Nat = 0
+      for index in first..last {
+        value = bytes.at(index)
+        if value >= 48 {
+          if value > 57 { return None() }
+          seconds = seconds * 10 + (value - 48)
+        } else { return None() }
+        if seconds > 60 { return None() }
+      }
+      requested = seconds * 1000
+      match policy {
+        RetryPolicy.Transient(count, initial, maximum) => {
+          if requested > maximum { return None() }
+        },
+        RetryPolicy.Never() => { return None() }
+      }
+      if requested > wait { wait = requested }
+    }
+  }
+  Some(wait)
+}

@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [single-page invocation ownership](roadmap/records/crawl-invocation-owner.md) composes bounded typed context admission, HTTP-capable worker execution, acknowledged output, cancellation and guarded teardown. Two real-HTTP routes exercise different context types. Delivery takes effect on validated integration into `next`; the source package entry point and full crawler remain ahead.
+
 RM#191 / GI#789: [source emission acknowledgement](roadmap/records/crawl-source-emission.md) connects typed source sends to explicit sink outcomes, with invocation-bound authority, completion-pressure handling and cancellation accounting. Real HTTP handlers emit sequential records through the adapter. Delivery takes effect on validated integration into `next`; public one-page crawl composition remains ahead.
 
 RM#191 / GI#789: [bounded item delivery](roadmap/records/crawl-item-delivery.md) adds typed snapshot ownership, explicit sink acknowledgement and failure outcomes, cancellation accounting and separate finalisation. The real-HTTP extraction fixture delivers records after worker teardown. Delivery takes effect on validated integration into `next`; public emission and the complete one-page adapter remain ahead.

@@ -3,6 +3,10 @@
 17 December 2026. RM#191 / GI#789. Delivery takes effect on validated integration
 into `next`.
 
+Follow-up: [native terminal observations](crawl-terminal-observations.md) now
+retain stop reasons and sink diagnostics and require `Result[Unit, Str]` handlers.
+The account below records the earlier delivery boundary.
+
 A native caller now creates one invocation owner rather than assembling a worker
 group, context lifetime and emission adapter separately. The owner admits a
 verified asynchronous route with an explicit context and typed output endpoint,

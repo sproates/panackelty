@@ -1,5 +1,8 @@
 #include "crawl_invocation.h"
 #include "snapshot.h"
+#include "typed_native.h"
+#include "utf8.h"
+#include <string.h>
 #include <stdlib.h>
 
 struct VMCrawlInvocation {
@@ -7,6 +10,9 @@ struct VMCrawlInvocation {
     VMCrawlEmitter *output;
     VMSnapshotBudget *contexts;
     VMTaskId task;
+    uint64_t deadline;
+    VMCrawlStopReason stop;
+    char sink_error[VM_CRAWL_DIAGNOSTIC_BYTES + 1];
 };
 
 VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
@@ -25,13 +31,15 @@ VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
     if (vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call) != SCHEMA_OK)
         return NULL;
     VMSchemaHandle *endpoint = vm_schema_call_parameter(call, 1);
-    if (vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT || vm_schema_handle_arity(endpoint) != 1) {
+    if (vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT || vm_schema_handle_arity(endpoint) != 1 ||
+        !typed_worker_result_contract(vm_schema_call_result(call), endpoint, true)) {
         vm_schema_call_release(call);
         return NULL;
     }
     VMCrawlInvocation *invocation = calloc(1, sizeof(*invocation));
     Value *snapshot = NULL, *output = NULL;
     if (!invocation) { vm_schema_call_release(call); *error = "crawl allocation failed"; return NULL; }
+    invocation->deadline = limits.deadline;
     invocation->contexts = vm_snapshot_budget_create(limits.context_bytes, limits.max_nodes, limits.max_work);
     if (!invocation->contexts) { *error = "crawl context budget unavailable"; goto fail; }
     VMSnapshotStatus copied = vm_snapshot_create(invocation->contexts,
@@ -88,6 +96,15 @@ bool vm_crawl_invocation_pump(VMCrawlInvocation *invocation, uint64_t now, size_
 {
     if (!invocation || !vm_worker_group_pump(invocation->group, now, budget)) return false;
     vm_crawl_emitter_poll(invocation->output);
+    VMTaskStatus status = vm_crawl_invocation_status(invocation);
+    if (invocation->stop == CRAWL_STOP_NONE) {
+        Value *result = vm_crawl_invocation_result(invocation);
+        if (status == TASK_CANCELLED && invocation->deadline != UINT64_MAX && now >= invocation->deadline)
+            invocation->stop = CRAWL_STOP_DEADLINE;
+        else if (status == TASK_TRAPPED || status == TASK_EXITED ||
+                 (status == TASK_COMPLETED && result && !strcmp(result->as.named.name, "Error")))
+            invocation->stop = CRAWL_STOP_HANDLER;
+    }
     return true;
 }
 bool vm_crawl_invocation_done(const VMCrawlInvocation *invocation)
@@ -112,21 +129,47 @@ bool vm_crawl_invocation_take(VMCrawlInvocation *invocation, VMQueueTicket *tick
 }
 bool vm_crawl_invocation_resolve(VMCrawlInvocation *invocation, VMQueueTicket ticket, VMCrawlItemOutcome outcome)
 {
-    return invocation && vm_crawl_emitter_resolve(invocation->output, ticket, outcome);
+    if (!invocation || !vm_crawl_emitter_resolve(invocation->output, ticket, outcome)) return false;
+    if (outcome != CRAWL_ITEM_ACKNOWLEDGED && invocation->stop == CRAWL_STOP_NONE)
+        invocation->stop = CRAWL_STOP_SINK;
+    return true;
 }
-void vm_crawl_invocation_stop(VMCrawlInvocation *invocation)
+bool vm_crawl_invocation_stop(VMCrawlInvocation *invocation, VMCrawlStopReason reason)
 {
-    if (!invocation) return;
+    if (!invocation || (reason != CRAWL_STOP_REQUESTED && reason != CRAWL_STOP_LIMIT)) return false;
+    VMCrawlSinkState sink = vm_crawl_invocation_report(invocation).sink;
+    if (sink == CRAWL_SINK_FINISHED || sink == CRAWL_SINK_FAILED) return false;
+    if (invocation->stop == CRAWL_STOP_NONE) invocation->stop = reason;
     vm_worker_group_stop(invocation->group);
     vm_crawl_emitter_poll(invocation->output);
+    return true;
 }
 bool vm_crawl_invocation_begin_finalise(VMCrawlInvocation *invocation)
 {
     return invocation && vm_crawl_emitter_begin_finalise(invocation->output);
 }
-bool vm_crawl_invocation_finish(VMCrawlInvocation *invocation, bool success)
+bool vm_crawl_invocation_finish(VMCrawlInvocation *invocation, const char *error)
 {
-    return invocation && vm_crawl_emitter_finish(invocation->output, success);
+    if (!invocation) return false;
+    size_t length = 0;
+    if (error) {
+        while (length <= VM_CRAWL_DIAGNOSTIC_BYTES && error[length]) length++;
+        if (!length || length > VM_CRAWL_DIAGNOSTIC_BYTES || !utf8((const uint8_t *)error, length)) return false;
+    }
+    if (!vm_crawl_emitter_finish(invocation->output, !error)) return false;
+    if (error) {
+        memcpy(invocation->sink_error, error, length + 1);
+        if (invocation->stop == CRAWL_STOP_NONE) invocation->stop = CRAWL_STOP_SINK;
+    }
+    return true;
+}
+VMCrawlStopReason vm_crawl_invocation_stop_reason(const VMCrawlInvocation *invocation)
+{
+    return invocation ? invocation->stop : CRAWL_STOP_NONE;
+}
+const char *vm_crawl_invocation_sink_error(const VMCrawlInvocation *invocation)
+{
+    return invocation && invocation->sink_error[0] ? invocation->sink_error : NULL;
 }
 VMCrawlDeliveryReport vm_crawl_invocation_report(const VMCrawlInvocation *invocation)
 {

@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [native terminal observations](docs/roadmap/records/crawl-terminal-observations.md) retain the first observed stop reason and a bounded copied sink diagnostic. Real HTTP report projections read owner facts, including failure after acknowledgement and preservation of earlier stops. Delivery takes effect on validated integration into `next`; the source async bridge remains ahead.
+
 RM#191 / GI#789: [source report contract](docs/roadmap/records/crawl-report-contract.md) adds an opaque single-page report with separate handler, stop, delivery and sink outcomes. Source/saved assertions and real HTTP projections check the contract. Delivery takes effect on validated integration into `next`; the typed async execution bridge and source run entry point remain ahead.
 
 RM#191 / GI#789: [single-page invocation ownership](docs/roadmap/records/crawl-invocation-owner.md) composes bounded typed context admission, HTTP-capable worker execution, acknowledged output, cancellation and guarded teardown. Two real-HTTP routes exercise different context types. Delivery takes effect on validated integration into `next`; the source package entry point and full crawler remain ahead.

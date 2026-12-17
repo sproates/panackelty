@@ -76,6 +76,7 @@ async crawl_detail(context: Detail, output: WorkerEndpoint[Item]): Result[Unit, 
   await worker.send(output, item)
 }
 
+async wrong_result_route(context: Listing, output: WorkerEndpoint[Item]): Result[Nat, Str] { Ok(1) }
 async wrong_output_route(context: Listing, output: Str): Result[Unit, Str] { Ok(()) }
 async generic_route[C](context: C, output: WorkerEndpoint[Item]): Result[Unit, Str] { Ok(()) }
 

@@ -1,0 +1,64 @@
+import html/document as html
+import http/client/async as http
+import stdlib/encoding/utf8 as utf8
+import stdlib/host/async as host
+import stdlib/console/async as console
+
+// Decode explicitly as UTF-8, without charset detection or transcoding.
+pure extract(body: Bytes, selector: Str): Result[[Str], Str] {
+  source <- utf8.decode(body) or problem { return Error("Response must be UTF-8") }
+  document <- html.parse(source) or problem {
+    return Error("HTML at byte ${problem.offset}: ${problem.detail}")
+  }
+  selected <- document.select(selector, { ..html.query_options(), results: 256 }) or problem {
+    return Error(problem.render())
+  }
+  mut lines: [Str] = []
+  mut size: Nat = 0
+  for element in selected {
+    text <- element.text() or problem { return Error(problem.render()) }
+    size += text.encode_utf8().length() + 1
+    if size > 65536 { return Error("Extracted text exceeds 65536 bytes") }
+    lines = lines.append(text)
+  }
+  Ok(lines)
+}
+
+async write_text(text: Str): Result[Unit, console.ConsoleError] {
+  mut start: Nat = 0
+  while start < text.len() {
+    end = if start + 4096 < text.len() { start + 4096 } else { text.len() }
+    // A scalar occupies at most four UTF-8 bytes: never split an encoded value
+    // or exceed the console's 16-KiB per-message limit.
+    await console.write(text.slice(start, end)) or problem { return Error(problem) }
+    start = end
+  }
+  await console.write_line("")
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments.len() != 2 {
+    reported = await console.write_error_line("Usage: extract_url URL SELECTOR")
+    await host.exit(2)
+  }
+  response <- await http.get_with_limits(arguments[0], http.ClientLimits(5000, 16384, 65536)) or problem {
+    reported = await console.write_error_line(problem.render())
+    await host.exit(1)
+  }
+  if response.status < 200 || response.status >= 300 {
+    reported = await console.write_error_line("HTTP ${response.status}: expected a successful response; redirects are not followed")
+    await host.exit(1)
+  }
+  lines <- extract(response.body, arguments[1]) or problem {
+    reported = await console.write_error_line(problem)
+    await host.exit(1)
+  }
+  for line in lines {
+    await write_text(line) or problem {
+      reported = await console.write_error_line(problem.render())
+      await host.exit(1)
+    }
+  }
+  ()
+}

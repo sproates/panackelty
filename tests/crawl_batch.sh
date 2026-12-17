@@ -45,7 +45,7 @@ example=examples/html/crawl_catalogue/panack.json
 "$vm" check "$work/catalogue.bc" > /dev/null
 "$panack" run --project "$example" "http://127.0.0.1:$port/catalogue" > "$work/catalogue.source"
 "$panack" run "$work/catalogue.bc" "http://127.0.0.1:$port/catalogue" > "$work/catalogue.saved"
-printf 'catalogue: Milk | £2\ncatalogue: Tea | £3\nproducts=2 duplicates=1 admitted=3 pending=0\n' > "$work/catalogue.expected"
+printf 'catalogue: Milk | £2\ncatalogue: Tea | £3\nproducts=2 duplicates=1 admitted=3 pending=0 skipped=0\n' > "$work/catalogue.expected"
 LC_ALL=C sort "$work/catalogue.expected" > "$work/catalogue.expected.sorted"
 LC_ALL=C sort "$work/catalogue.source" > "$work/catalogue.source.sorted"
 LC_ALL=C sort "$work/catalogue.saved" > "$work/catalogue.saved.sorted"

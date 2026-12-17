@@ -1,3 +1,5 @@
+RM#191 / GI#789: [robots rules and per-origin pacing](docs/roadmap/records/crawl-robots-pacing.md) add prepared site policies, coordinated request starts and explicit skipped-fetch outcomes. Independent review findings are addressed. Delivery takes effect on validated integration into `next`; retries, broader scope policy and comparative acceptance remain ahead.
+
 # Roadmap
 
 RM#191 / GI#789: [concurrent crawling in bounded groups](docs/roadmap/records/crawl-concurrent-groups.md) adds 1–16 overlapping page invocations, one serial sink and one finalisation callback. The linked-site example defaults to four pages. Reports preserve context order and prior outcomes on failure; rolling replacement and whole-run policy remain ahead. Delivery takes effect on validated integration into `next`.

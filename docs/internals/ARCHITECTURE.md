@@ -3154,3 +3154,12 @@ descendant chains. Scope boundaries and separate template fragments apply to
 selectors, navigation and text. These development indices are not the proposed
 public handles; the package exports only the opaque facade as `html/document`.
 See the [query contract](../roadmap/records/html-navigation-selectors.md).
+
+### Crawl site policy and pacing
+
+The crawl package's prepared site policies contain bounded packed robots rules.
+A run-owned origin table coordinates request admission across its worker VMs;
+waiters use cancellable source timers and recheck the gate. The table is borrowed
+by page/callback VMs and released only after their destruction. The typed pacing
+bridge uses the existing v10 host-call instruction and validates its Nat/Str
+result before publication. See [robots and pacing](../roadmap/records/crawl-robots-pacing.md).

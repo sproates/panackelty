@@ -317,7 +317,7 @@ pure typed_host_stems(): [Str] {
     "stage_create", "stage_path", "stage_directory", "stage_write", "stage_symlink", "stage_publish", "stage_discard"]
 }
 pure typed_invocation_async(name: Str): Bool {
-  name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
+  name == "crawl_pace_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
     name == "host_arguments_async" || name == "host_stdout_async" || name == "host_stderr_async" ||
     name == "host_exit_async"
 }

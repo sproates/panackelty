@@ -11,7 +11,10 @@ bootstrap checks passed. This does not allocate a public release.
 [Bounded redirect handling](roadmap/records/crawl-redirect-handling.md) adds explicit
 same-origin following, chain deadlines and final-URL discovery.
 
-Remaining programme work is broader robots/retry policy, direct route
+[Robots policy and pacing](roadmap/records/crawl-robots-pacing.md) add prepared site
+rules, coordinated request starts and explicit skipped-fetch outcomes.
+
+Remaining programme work is retries and broader scope policy, direct route
 captures, broader parser conformance, the known large-foster budget issue and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)

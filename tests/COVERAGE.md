@@ -4458,3 +4458,21 @@ destination untouched. Source and verified saved bytecode execute the same
 assertions and a moved catalogue with relative product links. Existing native
 lifecycle and descriptor-balance probes remain in the gate. This is focused crawl
 acceptance, not whole-project or comparative scraping acceptance.
+
+## Robots policy and shared pacing
+
+The crawl gate adds pure rules tests for merged exact agents and wildcard
+fallback, empty groups, invalid agent lines, long nonmatching agents, path
+specificity, escaped reserved/Unicode octets, wildcards and end anchors. A
+near-limit Unicode unknown record runs under a worker deadline, and a 4,096-rule
+prepared policy crosses both registry and page snapshots.
+
+Real HTTP tests check User-Agent receipt and injection rejection, five robots
+redirects across authorities, missing versus unavailable files, preparation
+spacing deadlines, denied initial/redirect targets, concurrent same-origin
+spacing and cancellation of a waiting page. Native gate tests cover independent
+origins, conflicting intervals, capacity, outside-run rejection and closure before
+ordinary/routed finalisation. Bytecode mutations change pacing argument/result
+types, arity and opcode. Normal and sanitizer lifecycle/descriptor checks execute
+the same owned scheduler. These are focused programme checks, not comparative
+scraper acceptance or complete robots/parser conformance.

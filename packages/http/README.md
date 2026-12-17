@@ -166,3 +166,10 @@ Inputs and resolved URLs are limited to 8,192 ASCII bytes. Invalid percent escap
 spaces, controls, raw Unicode, backslashes, userinfo, IPv6 and non-HTTP schemes are
 rejected. This is not browser URL repair or a full international URL implementation.
 It does not change the existing client's accepted input or redirect behaviour.
+
+The development async client also provides `get_identified(url, limits, agent)`.
+It sends a User-Agent value of at most 256 printable ASCII bytes; an empty value
+omits the header. Control bytes, CR/LF and non-ASCII values return InvalidRequest
+before transport. Existing `get` and `get_with_limits` retain their previous
+header behaviour. The crawl package uses this operation to match its robots
+product token to its actual request identification.

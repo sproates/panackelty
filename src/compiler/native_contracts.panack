@@ -304,6 +304,9 @@ pub pure native_contracts(): [NativeContract] {
     NativeContract("host_sleep_async", ["Duration"], NativeFallible("Unit", "HostError"), true, false,
       [NativeOwner("time/async.panack", "sleep")],
       "async_service_only", "BUILTIN_HOST_SLEEP_ASYNC", "wait", "time"),
+    NativeContract("crawl_pace_async", ["Str", "Nat"], NativeFallible("Nat", "Str"), true, false,
+      [NativeOwner("internal/crawl/async.panack", "pace")],
+      "async_service_only", "BUILTIN_CRAWL_PACING_ASYNC", "wait", "time"),
     NativeContract("instant_now_async", [], NativeFallible("Instant", "ClockError"), true, false,
       [NativeOwner("time/async.panack", "now")],
       "async_service_only", "BUILTIN_INSTANT_NOW_ASYNC", "read", "time"),
@@ -416,7 +419,7 @@ pub pure native_contract(name: Str): Option[NativeContract] {
   mut found: Option[NativeContract] = None()
   // Avoid constructing the family table for unrelated compiler queries. The
   // emitter validates this namespace; a matching prefix alone grants nothing.
-  if name.starts_with("http_stream_") || name.starts_with("stage_") ||
+  if name == "crawl_pace_async" || name.starts_with("http_stream_") || name.starts_with("stage_") ||
     name.starts_with("fs_") || name.starts_with("sha256_") ||
     name.starts_with("digest_") || name.starts_with("gzip_") ||
     name.starts_with("console_") || name.starts_with("process_run") ||

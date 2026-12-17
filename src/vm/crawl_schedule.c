@@ -57,6 +57,7 @@ static void stop(VMCrawlSchedule *s, const Value *problem, const char *fallback)
 {
     if (!s->problem[0]) diagnostic(s->problem, problem, fallback);
     s->stopping = true;
+    vm_crawl_pacing_close(s->template.crawl_pacing);
     vm_crawl_registry_close(s->registry);
     for (size_t i = 0; i < s->width; i++)
         if (s->pages[i] && !vm_crawl_invocation_done(s->pages[i])) vm_crawl_invocation_stop(s->pages[i], CRAWL_STOP_REQUESTED);
@@ -176,6 +177,8 @@ static VMCrawlSchedule *schedule_new(const VM *vm, Value **a, VMSchemaHandle *re
     s->template = (VM){.program=vm->program, .argc=vm->argc, .argv=vm->argv, .env_count=vm->env_count, .environment=vm->environment,
         .http_runtime=vm->http_runtime, .coverage=vm->coverage, .coverage_run=vm->coverage_run,
         .crawl_registries=vm->crawl_registries, .crawl_registries_borrowed=true};
+    s->template.crawl_pacing=vm_crawl_pacing_create();
+    if(!s->template.crawl_pacing) { *error="crawl pacing allocation failed"; vm_crawl_schedule_destroy(s); return NULL; }
     s->handler = handler.function; s->network = network; s->filesystem = filesystem; s->console = console;
     s->next = routed ? NULL : retain(a[1]); s->sink = retain(a[2]); s->finish = retain(a[3]);
     s->summaries = calloc(s->maximum, sizeof(*s->summaries));
@@ -258,6 +261,7 @@ bool vm_crawl_schedule_poll(VMCrawlSchedule *s)
         return false;
     }
     if (!s->active && (s->stopping || s->empty)) {
+        vm_crawl_pacing_close(s->template.crawl_pacing);
         s->drained = !s->stopping && s->empty; s->finalising = true;
         vm_crawl_registry_close(s->registry);
         if (!callback_start(s, CALLBACK_FINISH, s->finish, NULL, 0, now + s->timeout)) return true;
@@ -281,6 +285,7 @@ void vm_crawl_schedule_destroy(VMCrawlSchedule *s)
     release(s->next); release(s->sink); release(s->finish); release(s->result);
     vm_schema_handle_release(s->array_type); vm_schema_handle_release(s->result_type);
     vm_crawl_registry_close(s->registry);
+    vm_crawl_pacing_destroy(s->template.crawl_pacing);
     free(s->summaries); free(s);
 }
 

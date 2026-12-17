@@ -3,6 +3,8 @@ import stdlib/host/async as host
 import stdlib/time/async as time
 import stdlib/state/async as state
 
+record Pace { last: Instant, count: Nat, minimum: Int }
+
 pure repeated(value: Str, count: Nat): Str {
   mut result = ""
   mut remaining = count
@@ -175,6 +177,70 @@ async main(): Unit {
   server.get("/redirect-forbidden-count", async (request, response): Result[Unit,Str] => {
     count = await state.read(blocked)
     response.send("${count}")
+    Ok(())
+  })
+  server.get("/robots.txt", async (request, response): Result[Unit,Str] => {
+    agent = request.header("User-Agent") ?? ""
+    if agent == "MissingBot" { response.status(404)
+      response.send("missing") }
+    else if agent == "GoneBot" { response.status(410)
+      response.send("gone") }
+    else if agent == "FailedBot" { response.status(503)
+      response.send("unavailable") }
+    else if agent == "LargeBot" { response.send("User-agent: LargeBot\n"+repeated("Disallow: /blocked\n",4096)) }
+    else if agent == "RedirectBot" { response.status(302)
+      response.header("Location","http://localhost:${arguments[0]}/robots-hop?1")
+      response.send("moved") }
+    else if agent == "Panackelty" { response.send("User-agent: *\nDisallow: /denied\nUser-agent: Panackelty\nDisallow: /denied\nAllow: /denied/allowed\n") }
+    else { response.status(403)
+      response.send("identity required") }
+    Ok(())
+  })
+  server.get("/robots-hop", async (request, response): Result[Unit,Str] => {
+    step = request.query.parse_nat()
+    if step < 5 { response.status(302)
+      response.header("Location","/robots-hop?${step+1}")
+      response.send("hop") }
+    else { response.send("User-agent: RedirectBot\nDisallow: /denied\n") }
+    Ok(())
+  })
+  begun <- await time.now() or problem { return () }
+  pace = await state.create(Pace(begun,0,999999999999))
+  server.get("/paced", async (request, response): Result[Unit,Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    updated = await state.update(pace,pure (prior: Pace): Pace => {
+      gap = now.difference(prior.last).as_nanoseconds()
+      smallest = if prior.count > 0 && gap < prior.minimum { gap } else { prior.minimum }
+      Pace(now,prior.count+1,smallest)
+    })
+    response.send("${updated.count}")
+    Ok(())
+  })
+  server.get("/pace-count", async (request, response): Result[Unit,Str] => {
+    value = await state.read(pace)
+    response.send("${value.count}")
+    Ok(())
+  })
+  server.get("/pace-minimum", async (request, response): Result[Unit,Str] => {
+    value = await state.read(pace)
+    response.send("${value.minimum}")
+    Ok(())
+  })
+  denied = await state.create[Nat](0)
+  server.get("/denied", async (request, response): Result[Unit,Str] => {
+    count = await state.update(denied,pure (n: Nat): Nat => n+1)
+    response.send("must not fetch")
+    Ok(())
+  })
+  server.get("/denied-count", async (request, response): Result[Unit,Str] => {
+    count = await state.read(denied)
+    response.send("${count}")
+    Ok(())
+  })
+  server.get("/robots-redirect", async (request, response): Result[Unit,Str] => {
+    response.status(302)
+    response.header("Location","/denied")
+    response.send("moved")
     Ok(())
   })
   server.fallback(@page)

@@ -1,6 +1,6 @@
 # Next release status
 
-RM#191 / GI#789: [HTML packaging](roadmap/records/html-package.md) makes the public API an explicit `panackelty.html` dependency, imported as `html/document`, and includes it in development native archives. The product and dynamic-ID examples use that dependency. Delivery takes effect on validated integration into `next`; publication, larger recovered-page preparation, comparative acceptance and crawling remain open.
+RM#191 / GI#789: [HTML packaging](roadmap/records/html-package.md) makes the public API an explicit `panackelty.html` dependency, imported as `html/document`, and includes it in development native archives. The product and dynamic-ID examples use that dependency. Delivered on `next` through [PR #874](https://github.com/sproates/panackelty/pull/874); publication, larger recovered-page preparation, comparative acceptance and crawling remain open.
 
 RM#191 / GI#789: [input-character recovery](roadmap/records/html-input-character-recovery.md) retains control/noncharacter input with diagnostics across tokenizer contexts, preserves state-specific NUL recovery and admits 72 previously unsupported corpus cases. Delivery takes effect on validated integration into `next`. Public queries/packaging, broader conformance, crawling and comparative acceptance remain open.
 

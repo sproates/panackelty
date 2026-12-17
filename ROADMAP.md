@@ -1,6 +1,6 @@
 # Roadmap
 
-RM#191 / GI#789: [HTML packaging](docs/roadmap/records/html-package.md) makes the public API an explicit `panackelty.html` dependency, imported as `html/document`, and includes it in development native archives. The product and dynamic-ID examples use that dependency. Delivery takes effect on validated integration into `next`; publication, larger recovered-page preparation, comparative acceptance and crawling remain open.
+RM#191 / GI#789: [HTML packaging](docs/roadmap/records/html-package.md) makes the public API an explicit `panackelty.html` dependency, imported as `html/document`, and includes it in development native archives. The product and dynamic-ID examples use that dependency. Delivered on `next` through [PR #874](https://github.com/sproates/panackelty/pull/874); publication, larger recovered-page preparation, comparative acceptance and crawling remain open.
 
 RM#191 / GI#789: [literal selector identifiers](docs/roadmap/records/html-identifier-implementation.md) add `html.identifier`, matching Unicode/escape decoding, bounded assembly and a complete dynamic-ID extraction example. Delivery takes effect on validated integration into `next`. Packaging, larger recovered-page preparation, comparative acceptance and crawling remain open.
 

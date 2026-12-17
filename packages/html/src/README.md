@@ -2,7 +2,7 @@
 
 This component is under development for RM#191 / GI#789. It isn't an installed
 `html` package, a general document parser or a stable public API. It has no crawler or
-network dependency. The [implementation record](../../docs/roadmap/records/html-tokenizer-foundation.md)
+network dependency. The [implementation record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-tokenizer-foundation.md)
 tracks evidence and remaining scope.
 
 ## Focused validation
@@ -27,7 +27,7 @@ arguments, source/bytecode comparisons, error paths and wrong-oracle checks rema
 active. Existing cache confinement may disable reuse for generated temporary
 projects; ordinary compilation remains the fallback. No test result is cached.
 The optional topology benchmark and coverage collector retain their existing
-compilation policy. See the [validation record](../../docs/roadmap/records/html-validation-reuse.md).
+compilation policy. See the [validation record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-validation-reuse.md).
 
 ## Comment scanner
 
@@ -68,7 +68,7 @@ pinned corpus and an intentionally incorrect oracle. The unit runner is
 ## Small-document extraction
 
 `document.panack` now joins tokenisation, an immutable indexed tree and bounded
-extraction. Run the [saved-page example](../../examples/html/extract_saved_page/README.md)
+extraction. Run the [saved-page example](https://github.com/sproates/panackelty/blob/next/examples/html/extract_saved_page/README.md)
 or `sh tests/html_document.sh`. This is a development subset, not the general
 HTML profile or the eventual public handle API. `Document`/`Node` are internal
 value records; they do not solve the public representation/opacity design gate.
@@ -87,7 +87,7 @@ formatting entries for later reconstruction. The head supports `title`,
 `meta`, `link`, `style`, `script` and `noframes`; body flow supports `div`, `p`, `h1`–`h6`, `ul`, `ol`, `li`, `xmp`, and
 phrasing elements `span`, `a`, `em`, `strong`, `b`, `i`, `code`, `br`, `img`, `textarea`, `style` and `script`.
 Scripts are also accepted directly under list parents.
-The [page-structure slice](../../docs/roadmap/records/html-page-structure.md)
+The [page-structure slice](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-page-structure.md)
 adds address, article, aside, blockquote, center, details, dialog, fieldset,
 figcaption, figure, footer, header, hgroup, main, nav, search, section and summary
 as flow containers. Area, embed, input, param, source, track, wbr and hr are void
@@ -110,7 +110,7 @@ the flag does not make them void elements.
 The per-tag attribute limit counts encountered attributes, including duplicates;
 the document-wide count covers retained attributes. The temporary tag byte budget
 includes retained names/values and the current attribute, even when that attribute
-will be discarded. The [attribute matrix](../../tests/fixtures/html_attributes/README.md)
+will be discarded. The [attribute matrix](https://github.com/sproates/panackelty/blob/next/tests/fixtures/html_attributes/README.md)
 and `sh tests/html_attributes.sh` cover these states, strict/capped ordering and
 original positions in source and verified saved bytecode.
 
@@ -138,7 +138,7 @@ text elements without an earlier implied body being introduced.
 Scripts use their own data/escaped/double-escaped states and retain references
 literally. They are inert text: neither inline code nor external sources execute.
 Escaped EOF adds `EofInScriptHtmlCommentLikeText` before the tree EOF diagnostic.
-The [script corpus](../../tests/fixtures/html_script/README.md) records its subset
+The [script corpus](https://github.com/sproates/panackelty/blob/next/tests/fixtures/html_script/README.md) records its subset
 and oracle checks. Script boundary scanning has a bounded charge per step and
 precedes decoding; an exhausted scan budget can precede a text syntax diagnostic.
 
@@ -149,7 +149,7 @@ comment nodes ending at the first `>` or EOF. References stay literal; newlines
 normalise and NUL is replaced. EOF adds no ordinary-comment EOF diagnostic. HTML
 CDATA is case-sensitive and becomes a comment with a distinct diagnostic. Strict
 mode reports the opening error before scanning comment data, even with no retained
-diagnostics. The [opening corpus](../../tests/fixtures/html_open/README.md) records
+diagnostics. The [opening corpus](https://github.com/sproates/panackelty/blob/next/tests/fixtures/html_open/README.md) records
 the selected upstream cases. Text-element modes bypass this recovery path.
 Processing instructions (`<?...>`) use the separate states described below.
 Unimplemented input-stream errors at
@@ -180,12 +180,12 @@ binary-carry assembly. Normal body/title runs include references in that builder
 before storing a text node, avoiding repeated prefix copying for each reference.
 Other insertion phases and list-parent text retain their existing individual-token
 boundaries and diagnostic ordering. Their fallback coalescing can still copy
-accumulated text. See the [scaling record](../../docs/roadmap/records/html-text-assembly.md).
+accumulated text. See the [scaling record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-text-assembly.md).
 When coalescing text, the sibling search stops just after the parent, because
 children are allocated later than their parent. This avoids scanning unrelated
 earlier sections for every first text child. Element barriers and late body text
 across outer comments retain their existing behaviour; actual scans and copies
-remain charged. See the [early optimisation record](../../docs/roadmap/records/html-early-optimisation.md).
+remain charged. See the [early optimisation record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-early-optimisation.md).
 The comment adapter currently copies the remaining suffix
 and scans the prefix for positions; that cost is charged. Numeric reference
 arithmetic and VM allocation are not promises of constant-time operations.
@@ -200,7 +200,7 @@ groups plus functional examples cover source and saved-v10 execution,
 limits, diagnostics, Unicode, document structure, extraction and explicit failure.
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
-a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
+a general tree-construction conformance result. A separate [text-mode corpus](https://github.com/sproates/panackelty/blob/next/tests/fixtures/html_text/README.md)
 records accepted and inapplicable states. Selectors, public handles, broader
 conformance and comparative acceptance remain outstanding.
 
@@ -210,7 +210,7 @@ present target closes intervening ordinary elements with the required diagnostic
 including clean implied p/li endings. Popped formatting stays on its separate
 active list until reconstruction or a matching formatting end. At EOF during in-body processing, retain the
 tree and diagnose once if non-optional elements remain open. See the
-[end-tag record](../../docs/roadmap/records/html-scoped-end-tags.md) for exact scope.
+[end-tag record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-scoped-end-tags.md) for exact scope.
 
 Attribute duplicate detection uses a private normalised-name index while retaining
 source-order values separately. Prefix name-byte totals preserve the prior
@@ -224,7 +224,7 @@ helpers. A forward final pass materialises the document with linear work charges
 finalisation can fail its work budget at EOF. Earlier-index updates remain
 supported through charged binary search and reconstruction.
 
-The [paragraph/list recovery slice](../../docs/roadmap/records/html-paragraph-list-recovery.md)
+The [paragraph/list recovery slice](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-paragraph-list-recovery.md)
 adds scoped p/li endings and implied endings on block/item starts. A stray `</p>`
 diagnoses and inserts an empty paragraph at the current parent; its attributes
 are empty, `implied` is true and its offset identifies the end tag. An unmatched
@@ -237,7 +237,7 @@ The no-paragraph shortcut relies on the current admitted child types and must be
 revisited when those types expand. Later slices below add pre-body p/li end
 recovery, formatting repair and body-ending support.
 
-The [body-ending slice](../../docs/roadmap/records/html-body-end-recovery.md)
+The [body-ending slice](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-body-end-recovery.md)
 retains open elements across body/html ends. Whitespace stays under the current
 node; substantive trailing content diagnoses and resumes in-body processing.
 Comments remain under html after body, and under the document after html.
@@ -246,7 +246,7 @@ extend its element families and add formatting reconstruction. Early ends now
 recover; repeated html/body starts retain existing values and add missing attributes. Repeated end
 tokens can produce both phase-transition and tree diagnostics; caps preserve totals.
 
-The [heading and definition-list slice](../../docs/roadmap/records/html-heading-definition-recovery.md)
+The [heading and definition-list slice](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-heading-definition-recovery.md)
 adds dl/dt/dd and heading-family recovery. A heading start closes a current
 heading; a heading end closes the nearest heading in scope, diagnosing a rank
 mismatch. Definition starts implicitly end the nearest dd/dt unless a special
@@ -260,7 +260,7 @@ recovery removes content-model
 restrictions for supported names, including block insertion beneath ordinary
 phrasing elements.
 
-The [ordinary-inline slice](../../docs/roadmap/records/html-inline-elements.md)
+The [ordinary-inline slice](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-inline-elements.md)
 adds abbr, bdi, bdo, cite, data, dfn, kbd, mark, q, samp, sub, sup, time, var,
 ins, del, label, output, meter and progress. These names use generic insertion
 and ordinary end recovery, retaining attributes and nested content. Paragraph
@@ -274,7 +274,7 @@ content follows an outer comment in creation order. Its reordered node view is
 private to extraction. Fallback indexes have conservative work charges for
 persistent-map copies and lookups; sufficiently large non-contiguous documents
 can exhaust extraction work even when parsing succeeds. See the
-[extraction checkpoint](../../docs/roadmap/records/html-extraction-tree-order.md)
+[extraction checkpoint](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-extraction-tree-order.md)
 for retained performance evidence and limits. A guarded Nat decrement avoids
 general numeric conversion in the validation loop; topology and work checks remain.
 
@@ -285,7 +285,7 @@ snapshots and copies bounded 32-entry pages/branches on updates. Its node limit
 counts logical slots; its work limit charges traversal and structural copies.
 Tables must originate from its constructors and successful operations. It does
 not validate the Links payload as a tree. The
-[backend record](../../docs/roadmap/records/html-topology-backend.md) retains the
+[backend record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-topology-backend.md) retains the
 large-update advantage, slower reads and small-workload regressions.
 
 `topology.panack` builds an ordered forest on that store. `activate` accepts a
@@ -316,7 +316,7 @@ The parser activates these operations on the first adoption subtree move.
 Ordinary pages retain the append-only arena. After activation, ordered links
 govern insertion and text coalescing; final output projects unchanged payloads
 into canonical preorder after applying pending text edits. See the
-[ordered repair record](../../docs/roadmap/records/html-tree-repair.md).
+[ordered repair record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-tree-repair.md).
 
 Active formatting supports `a`, `b`, `big`, `code`, `em`, `font`, `i`, `nobr`,
 `s`, `small`, `strike`, `strong`, `tt` and `u`, including adoption subtree moves.
@@ -348,8 +348,8 @@ namespace-aware scope and special-element boundaries. Stored arena depth is only
 hint: form removal can shift the stack even before adoption. A miss searches the
 actual stack with charged work; ordered paths govern depth limits. Moves preserve
 text identities, and later character insertion alone coalesces with a last text
-child. See the [adoption delivery record](../../docs/roadmap/records/html-adoption-recovery.md).
-The [marker/button record](../../docs/roadmap/records/html-formatting-markers.md)
+child. See the [adoption delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-adoption-recovery.md).
+The [marker/button record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-formatting-markers.md)
 covers nested scope, strict error precedence and reconstruction after closure.
 
 Structured tables now support captions, columns, sections, rows and cells,
@@ -358,7 +358,7 @@ Cell/caption markers isolate formatting; table scope differs from general scope.
 Whitespace, comments and inert scripts/styles preserve table parentage without
 reconstructing outer formatting. Templates retain independent insertion modes
 and content fragments even when nested inside tables.
-See the [table delivery record](../../docs/roadmap/records/html-table-structure.md)
+See the [table delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-table-structure.md)
 for limits, complete-tree tests and performance controls.
 
 Misplaced table text and admitted body elements now use foster insertion before
@@ -366,7 +366,7 @@ the innermost table in its live parent. Ordered topology preserves preceding-tex
 coalescing, formatting reconstruction/adoption and canonical extraction order.
 Pending character runs retain token boundaries, lexical diagnostic order and
 source offsets, including transitions out of colgroups. See the
-[foster-recovery record](../../docs/roadmap/records/html-foster-recovery.md).
+[foster-recovery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-foster-recovery.md).
 
 Forms retain a stable element pointer independently of the open stack. Nested
 starts are ignored; a form end clears the pointer, checks that exact element's
@@ -378,7 +378,7 @@ other inputs use foster recovery. The first decoded `type` value must match
 `hidden` exactly apart from ASCII case. Input end tags diagnose and are ignored.
 Pre-body form/input ends now diagnose and are ignored without advancing the
 insertion mode. No DOM form-owner association or submission API
-is exposed. See the [form/input record](../../docs/roadmap/records/html-form-input-recovery.md).
+is exposed. See the [form/input record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-form-input-recovery.md).
 
 Selects follow the current HTML body rules and retain ordinary element children.
 Select bounds general scope but creates no formatting marker. Option/optgroup
@@ -390,10 +390,10 @@ Ordinary ends, form ends and cell/caption closures share the expanded implied-en
 set. Table fallback still fosters content, with hidden inputs using the direct
 table rule. Templates isolate their insertion modes and form handling. Foreign
 content follows namespace-aware dispatch.
-See the [select/option record](../../docs/roadmap/records/html-select-option-recovery.md)
+See the [select/option record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-select-option-recovery.md)
 for current-versus-historical semantics, complete-tree tests and measured controls.
 
-The [body-element batch](../../docs/roadmap/records/html-body-element-recovery.md)
+The [body-element batch](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-body-element-recovery.md)
 adds audio, video, canvas, picture, datalist, legend, slot and ruby as ordinary
 body elements, plus menu/dir container recovery. Ruby annotation children
 rb/rp/rt/rtc use scope-dependent implied endings without reconstructing formatting
@@ -402,7 +402,7 @@ text under tree-construction rules, including lists, headings and pre/listing.
 The later generic-element slice below removes the unknown/custom-name gate. Media
 fallback and pronunciation text are retained; no media is fetched or played.
 
-The [generic-element/text-mode batch](../../docs/roadmap/records/html-generic-elements-text-modes.md)
+The [generic-element/text-mode batch](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-generic-elements-text-modes.md)
 admits unknown HTML names under ordinary insertion and end rules, while recognised
 special families retain their own routing or explicit gates. Custom elements are
 tree nodes only; no constructors execute. Iframe/noembed/noframes use inert raw
@@ -412,7 +412,7 @@ formatting and table insertion still operate; its tokenizer state persists even
 when reconstruction changes the current node. Input-character recovery is
 described below.
 
-The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
+The [head/document batch](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-head-special-tag-recovery.md)
 adds early-end recovery, base/basefont/bgsound metadata, late metadata restoration,
 image/br aliases and keygen void insertion. Stray head/frame starts and supported
 void ends diagnose and are ignored. Stray template ends preserve table context. Misplaced canonical doctypes do not alter document
@@ -420,7 +420,7 @@ mode. Later wrapper recovery below adds duplicate attributes and non-void
 self-closing recovery. Metadata is inert: no encoding changes, URL resolution or
 network access occurs during parsing.
 
-The [wrapper recovery batch](../../docs/roadmap/records/html-wrapper-attribute-recovery.md)
+The [wrapper recovery batch](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-wrapper-attribute-recovery.md)
 merges missing attributes from repeated html/body starts without replacing
 existing values or changing node identity, source provenance or tree position.
 Every comparison and copy is charged; only retained additions consume document
@@ -437,7 +437,7 @@ are raw text in both head and body. This option does not execute scripts or fetc
 resources. Strictness remains the independent `strict` option. Both policies
 retain the existing input-character boundaries, resource budgets and original
 positions. Disabled data-state nulls reach tree recovery before being ignored; enabled raw
-text replaces nulls with diagnostics. See the [noscript record](../../docs/roadmap/records/html-noscript-recovery.md).
+text replaces nulls with diagnostics. See the [noscript record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-noscript-recovery.md).
 
 Processing instructions have a distinct `Kind.ProcessingInstruction`: `name`
 retains the case-sensitive target and `text` retains literal data. Malformed or
@@ -445,7 +445,7 @@ disallowed targets recover as comments; unfinished instructions at EOF diagnose
 and emit no node. Nodes follow the supported document/table placement rules and
 do not contribute link or title text. They do not execute, load resources or
 interpret pseudo-attributes. Valid instruction data retains NUL and diagnoses input controls/noncharacters;
-malformed-comment nulls use existing comment recovery. See the [processing-instruction record](../../docs/roadmap/records/html-processing-instructions.md).
+malformed-comment nulls use existing comment recovery. See the [processing-instruction record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-processing-instructions.md).
 
 ## Embedded SVG and MathML
 
@@ -468,7 +468,7 @@ Extraction selects HTML titles and anchors only, including HTML descendants insi
 foreign content. Run `sh tests/html_foreign.sh` or the saved-page example with
 `tests/fixtures/html_document/foreign.html`. Context-aware fragments and input
 recovery are described below. See the
-[delivery record](../../docs/roadmap/records/html-foreign-content.md) for evidence.
+[delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-foreign-content.md) for evidence.
 
 ## Template contents
 
@@ -491,7 +491,7 @@ Scripts remain inert. `shadowrootmode` is retained as an ordinary attribute; thi
 parser does not create declarative shadow roots. The newer `template for` DOM
 patching feature returns `Unsupported` explicitly. Context-aware fragment parsing
 is described below. Run `sh tests/html_templates.sh`; see the
-[delivery record](../../docs/roadmap/records/html-template-content.md).
+[delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-template-content.md).
 
 ## Frameset documents
 
@@ -514,7 +514,7 @@ EOF with an open frameset uses `EofWithOpenElements`. Trailing comments and
 processing instructions retain document-versus-element placement.
 
 Run `sh tests/html_framesets.sh` for the focused checks, or use the combined
-HTML validation command above. The [delivery record](../../docs/roadmap/records/html-frameset-documents.md)
+HTML validation command above. The [delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-frameset-documents.md)
 records the corpus selection, review and acceptance limits.
 
 ## Context-aware fragments
@@ -547,7 +547,7 @@ PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/extract_fragment/mai
 
 The fragment API remains internal and is not installed as a public stdlib module.
 Run `sh tests/html_fragments.sh` for focused checks. See the
-[delivery record](../../docs/roadmap/records/html-context-fragments.md).
+[delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-context-fragments.md).
 
 ## Input characters
 
@@ -568,7 +568,7 @@ continues to replace NUL. No instruction or script is executed.
 
 Run `sh tests/html_input.sh`; the complete extraction example also accepts
 `tests/fixtures/html_document/input-recovery.html`. See the
-[delivery record](../../docs/roadmap/records/html-input-character-recovery.md).
+[delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-input-character-recovery.md).
 
 ## Navigation and queries
 
@@ -583,7 +583,7 @@ Selectors support tags, `*`, IDs, classes, attribute presence/quoted equality,
 child/descendant combinators and comma groups. Unsupported syntax is a positioned
 error, even when an earlier selector group matches. Independent deterministic
 limits bound parsing, matching, storage, results and text. The
-[contract and delivery record](../../docs/roadmap/records/html-navigation-selectors.md)
+[contract and delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-navigation-selectors.md)
 defines grammar, case rules, scopes and costs. These indexed development records
 remain editable internal values. The opaque facade below validates them once;
 public packaging remains open.
@@ -603,13 +603,13 @@ budget. Handles share their immutable tree, and queries avoid repeated whole-tre
 validation. Templates expose explicit fragment views with isolated navigation.
 The facade uses `select` and `select_first`; it does not expose internal `find`.
 
-See the [API reference](../../docs/reference/html.md) and
-[product extraction example](../../examples/html/extract_products/README.md).
+See the [API reference](https://github.com/sproates/panackelty/blob/next/docs/reference/html.md) and
+[product extraction example](https://github.com/sproates/panackelty/blob/next/examples/html/extract_products/README.md).
 This is a checkout API, not a published package. `identifier` escapes a literal
 name for interpolation into selectors; `selector_names.panack` owns bounded
 serialization and Unicode/escape decoding. Decoded bytes and copying consume
 query storage/compile-work limits. Large recovered trees can still exhaust preparation's work budget;
-the [delivery record](../../docs/roadmap/records/html-public-handles.md) records
+the [delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-public-handles.md) records
 measurements and ownership evidence.
 
 `tests/html_handles.sh` covers source/saved execution, privacy, native ownership

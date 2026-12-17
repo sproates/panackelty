@@ -1,7 +1,7 @@
-pub import project/src/html/document as html
+pub import project/packages/html/src/document as html
 pub import stdlib/testing as testing
 import stdlib/host as host
-import project/src/html/text_edits as text_edits
+import project/packages/html/src/text_edits as text_edits
 
 pub pure options(): html.Options {
   html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)

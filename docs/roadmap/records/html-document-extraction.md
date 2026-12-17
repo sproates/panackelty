@@ -13,7 +13,7 @@ nested text. A Jerez/Cádiz fixture exercises quoted/unquoted attributes, accent
 text, numeric/named references, comments, lists and absent/empty link targets.
 It neither fetches pages nor resolves relative links.
 
-The [component contract](../../../src/html/README.md#small-document-extraction)
+The [component contract](../../../packages/html/src/README.md#small-document-extraction)
 defines the accepted grammar and limits. Internal indexed nodes connect
 normalised text, attributes, comments and explicit document structure. Title
 RCDATA, void elements and trailing body text have dedicated handling. Unsupported

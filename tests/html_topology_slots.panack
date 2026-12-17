@@ -1,4 +1,4 @@
-pub import project/src/html/topology_slots as slots
+pub import project/packages/html/src/topology_slots as slots
 pub import stdlib/testing as testing
 import stdlib/host as host
 

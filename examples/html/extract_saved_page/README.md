@@ -14,7 +14,7 @@ PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack \
   tests/fixtures/html_document/page.html
 ```
 
-The explicit root enables imports from the repository's internal `src/html`
+The explicit root enables imports from the repository's internal `packages/html/src`
 component. This is not an installed `html` package or a stable public API.
 
 ```text
@@ -25,7 +25,7 @@ This page -> []
 Diagnostics: 0
 ```
 
-The [component contract](../../../src/html/README.md) lists the supported subset
+The [component contract](../../../packages/html/src/README.md) lists the supported subset
 and development restrictions. The parser accepts omitted document wrappers,
 simple omitted paragraph/list-item endings and the full named-reference table.
 Try `tests/fixtures/html_document/ordinary.html` for these cases. A missing

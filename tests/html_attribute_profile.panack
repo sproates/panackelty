@@ -1,6 +1,6 @@
 // Optional saved-bytecode profile. Construction and full attribute verification
 // are outside the parse timer. Pass --baseline to omit newly supported duplicates.
-import project/src/html/document as html
+import project/packages/html/src/document as html
 import stdlib/time as time
 import stdlib/host as host
 

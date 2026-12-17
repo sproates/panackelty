@@ -1,5 +1,5 @@
 // Optional saved-bytecode profile; input construction and extraction are untimed.
-import project/src/html/document as html
+import project/packages/html/src/document as html
 import stdlib/time as time
 import stdlib/host as host
 

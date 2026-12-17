@@ -1,4 +1,4 @@
-import project/src/html/comment_test as comments
+import project/packages/html/src/comment_test as comments
 import stdlib/testing as testing
 import stdlib/host as host
 main(): Unit {

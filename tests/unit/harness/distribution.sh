@@ -34,7 +34,8 @@ prepare_tools() {
     capture 0 90 make "BUILD_DIR=$tool_build" "$tool_build/tools/http-server.bc"
 }
 prepare_tools build
-capture 0 90 make quick-start
+# Includes source/saved HTML consumers compiled against the relocated package.
+capture 0 480 make quick-start
 set -- "$checkout"/build/panackelty-*.tar.gz
 test "$#" = 1 && test -f "$1" || fail 'expected exactly one archive'
 archive=$1

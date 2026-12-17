@@ -1,5 +1,5 @@
-import project/src/html/comment_test as comments
-import project/src/html/document_test as documents
+import project/packages/html/src/comment_test as comments
+import project/packages/html/src/document_test as documents
 import project/tests/html_structure as structure
 import project/tests/html_attributes as attributes
 import project/tests/html_page_structure as pages

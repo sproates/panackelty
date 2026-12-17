@@ -1,7 +1,7 @@
 'use strict';
 
 const measuredPath = /^src\/(?:bytecode|compiler|packages|project_model|stdlib)\/.+\.panack$/;
-const sourcePath = /^src\/(?:bytecode|compiler|html|packages|project_model|stdlib)\/.+\.panack$/;
+const sourcePath = /^(?:src\/(?:bytecode|compiler|packages|project_model|stdlib)|packages\/html\/src)\/.+\.panack$/;
 
 function validateManifest(manifest, tracked) {
   if (manifest?.schema !== 1 || !Array.isArray(manifest.eligible) ||
@@ -23,7 +23,7 @@ function validateManifest(manifest, tracked) {
   const actual = [...new Set(tracked)].sort();
   if (actual.length !== tracked.length || tracked.some(path => !sourcePath.test(path)) ||
       JSON.stringify([...accounted].sort()) !== JSON.stringify(actual)) {
-    throw new Error('Measured and unmeasured manifest entries differ from tracked src/**/*.panack');
+    throw new Error('Measured and unmeasured manifest entries differ from tracked production sources');
   }
   return {eligible: [...eligible], unmeasured: manifest.unmeasured.map(({path, reason}) => ({path, reason}))};
 }

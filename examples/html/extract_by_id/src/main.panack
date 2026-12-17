@@ -1,5 +1,5 @@
 // The ID argument is a literal name, never a selector supplied by the caller.
-import project/src/html/html as html
+import html/document as html
 import stdlib/host as host
 import stdlib/path as paths
 import stdlib/filesystem as files

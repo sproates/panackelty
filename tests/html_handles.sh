@@ -22,10 +22,10 @@ make build/vm/test_html_handles > "$work/native-build.out" 2>&1 || { cat "$work/
 "$panack" compile tests/html_handle_ownership.panack -o "$work/ownership.bc" > /dev/null
 "$vm" check "$work/ownership.bc" > /dev/null
 build/vm/test_html_handles "$work/ownership.bc"
-example=examples/html/extract_products/main.panack
-"$panack" "$example" tests/fixtures/html_document/products.html > "$work/products.out"
+example=examples/html/extract_products/panack.json
+"$panack" run --project "$example" tests/fixtures/html_document/products.html > "$work/products.out"
 cmp tests/fixtures/html_document/products.stdout "$work/products.out"
-"$panack" compile "$example" -o "$work/products.bc" > /dev/null
+"$panack" compile --project "$example" -o "$work/products.bc" > /dev/null
 "$vm" check "$work/products.bc" > /dev/null
 "$panack" run "$work/products.bc" tests/fixtures/html_document/products.html > "$work/products-saved.out"
 cmp "$work/products.out" "$work/products-saved.out"
@@ -33,7 +33,7 @@ printf '\377' > "$work/invalid.html"
 printf '%s\n' '<!doctype html><main id=products><article><h2>Incomplete</h2></article></main>' > "$work/incomplete.html"
 for mode in source saved; do
   for case in invalid missing incomplete usage; do
-    if [ "$mode" = source ]; then set -- "$example"; else set -- run "$work/products.bc"; fi
+    if [ "$mode" = source ]; then set -- run --project "$example"; else set -- run "$work/products.bc"; fi
     if [ "$case" != usage ]; then set -- "$@" "$work/$case.html"; fi
     if "$panack" "$@" > "$work/error.out" 2> "$work/error.err"; then exit 1; fi
     test ! -s "$work/error.out"
@@ -46,7 +46,7 @@ for mode in source saved; do
   done
 done
 for operation in field constructor; do
-  printf '%s\n' 'import project/src/html/html as html' > "$work/private.panack"
+  printf '%s\n' 'import project/packages/html/src/html as html' > "$work/private.panack"
   if [ "$operation" = field ]; then
     printf '%s\n' 'pure leak(value: html.Element): Nat { value.index }' 'main(): Void {}' >> "$work/private.panack"
   else

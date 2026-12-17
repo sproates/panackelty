@@ -5,7 +5,7 @@ integration of [PR #869](https://github.com/sproates/panackelty/pull/869).
 
 Parsed documents and fragments can now be queried for elements and text rather
 than being limited to the original title/link extraction example. The internal
-`src/html/query.panack` module accepts the parser's nodes and a subtree index.
+`packages/html/src/query.panack` module accepts the parser's nodes and a subtree index.
 It returns document-local indices. These are development data, not the proposed
 public `Document`/`Element` handles. Module-private representation remains an
 unresolved language-design prerequisite for those handles; this work does not

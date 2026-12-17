@@ -8,5 +8,5 @@ These modules are retained experimental controls for
 - `flat.panack`: matched flat Map API, including ID checks, work accounting and
   structured results. Run through the driver's `tree` mode when comparing APIs.
 
-The selected candidate lives in `src/html/topology_slots.panack`. See the
+The selected candidate lives in `packages/html/src/topology_slots.panack`. See the
 [measurement record](../../../docs/roadmap/records/html-topology-backend.md).

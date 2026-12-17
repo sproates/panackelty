@@ -1,5 +1,5 @@
-pub import project/src/html/document as html
-pub import project/src/html/query as query
+pub import project/packages/html/src/document as html
+pub import project/packages/html/src/query as query
 pub import stdlib/testing as testing
 import project/tests/html_structure as structure
 import project/tests/html_fragments as fragments

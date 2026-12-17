@@ -1,5 +1,5 @@
 // Run from the checkout until the html package is published.
-import project/src/html/html as html
+import html/document as html
 import stdlib/host as host
 import stdlib/path as paths
 import stdlib/filesystem as files

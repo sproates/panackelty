@@ -360,6 +360,8 @@ for example in http_server http_contextual_server; do
   done
 done
 
+sh "$root/tests/html_package.sh" "$temporary/relocated/toolchain" "$root"
+
 sh "$root/tests/functional/cases/cli_commands/package_relocation.sh" \
   "$temporary/relocated/toolchain/share/panackelty/compiler-v10.bc" \
   "$release_version" \

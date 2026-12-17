@@ -1,4 +1,4 @@
-import project/src/html/tools/entity_data as data
+import project/packages/html/src/tools/entity_data as data
 import stdlib/host as host
 
 run(check: Bool): Result[Unit, Str] {
@@ -19,7 +19,7 @@ run(check: Bool): Result[Unit, Str] {
     output += if index + 1 == entries.len() { "\n" } else { ",\n" }
   }
   output += "  ]\n}\n"
-  target = "src/html/entities.panack"
+  target = "packages/html/src/entities.panack"
   if check {
     actual <- data.read_text(target)
     if actual != output { return Error("Stale entity table") }

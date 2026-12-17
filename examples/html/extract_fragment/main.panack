@@ -1,5 +1,5 @@
 // Run from the repository checkout; this development API is not installed.
-import project/src/html/document as html
+import project/packages/html/src/document as html
 import stdlib/host as host
 import stdlib/path as paths
 import stdlib/filesystem as files

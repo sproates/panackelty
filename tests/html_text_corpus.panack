@@ -1,4 +1,4 @@
-import project/src/html/document as html
+import project/packages/html/src/document as html
 import stdlib/json as json
 import stdlib/filesystem as files
 import stdlib/path as paths

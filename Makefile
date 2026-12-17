@@ -577,6 +577,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -d "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib"
 	install -d "$(DESTDIR)$(PREFIX)/packages/http"
 	install -d "$(DESTDIR)$(PREFIX)/packages/static_http"
+	install -d "$(DESTDIR)$(PREFIX)/packages/html"
 	install -d "$(DESTDIR)$(PREFIX)/tools/http-server/src"
 	install -d "$(DESTDIR)$(PREFIX)/share/doc/panackelty"
 	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
@@ -595,6 +596,8 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	done
 	cp -R packages/http/. "$(DESTDIR)$(PREFIX)/packages/http/"
 	cp -R packages/static_http/. "$(DESTDIR)$(PREFIX)/packages/static_http/"
+	cp -R packages/html/. "$(DESTDIR)$(PREFIX)/packages/html/"
+	install -m 644 docs/reference/html.md "$(DESTDIR)$(PREFIX)/packages/html/API.md"
 	install -m 644 tools/http-server/panack.json tools/http-server/panack.lock.json tools/http-server/README.md "$(DESTDIR)$(PREFIX)/tools/http-server/"
 	install -m 644 tools/http-server/src/*.panack "$(DESTDIR)$(PREFIX)/tools/http-server/src/"
 	install -m 644 docs/licenses/Unicode-License.txt docs/licenses/OpenSSL-Apache-2.0.txt "$(DESTDIR)$(PREFIX)/share/doc/panackelty/"

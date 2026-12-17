@@ -204,7 +204,7 @@ dependency pending a separate migration. HTML build/test data generators consume
 the public JSON module, filesystem and SHA-256 APIs; the runtime HTML parser
 does not depend on those generator helpers.
 
-`src/html/document.panack` adds a bounded development document subset with an
+`packages/html/src/document.panack` adds a bounded development document subset with an
 indexed parent-linked tree and pure title/link extraction. A repository-only
 saved-page example exercises file decoding through extraction. Document insertion
 phases supply omitted wrappers and simple paragraph/list-item endings. A generated,
@@ -286,10 +286,10 @@ change insertion state. Processing-instruction states retain distinct inert node
 Unsupported tree
 construction fails explicitly; this is not the installed HTML API.
 
-`src/html/topology_slots.panack` stores ordered tree repair state. It retains
+`packages/html/src/topology_slots.panack` stores ordered tree repair state. It retains
 stable logical IDs in persistent 32-entry pages and branches, charging path reads
 and copies before they occur. The parser activates it for adoption moves or
-foster insertion. `src/html/topology.panack` supplies ordered
+foster insertion. `packages/html/src/topology.panack` supplies ordered
 attachment, subtree moves, detachment and moving all children, preserving stable
 IDs and immutable failure semantics. It activates creation-order parent links,
 checks all forest components and produces canonical preorder IDs with remapped
@@ -298,10 +298,10 @@ pending text edits. Arbitrary
 link values in the storage layer are not validated as a tree. See the
 [backend measurements](../roadmap/records/html-topology-backend.md).
 
-`src/html/` contains internal pure HTML tokenizer work, starting with the bounded
+`packages/html/src/` contains internal pure HTML tokenizer work, starting with the bounded
 comment-state scanner. It uses ordinary Panackelty values and existing VM
 operations; it adds no native dispatch path or exported package. See its
-[component contract](../../src/html/README.md) and
+[component contract](../../packages/html/src/README.md) and
 [implementation record](../roadmap/records/html-tokenizer-foundation.md).
 
 ```text
@@ -3107,14 +3107,20 @@ and initial-newline semantics. See the
 
 ### Opaque HTML values
 
-`src/html/selector_names.panack` owns literal identifier serialization and CSS
+`packages/html/src/selector_names.panack` owns literal identifier serialization and CSS
 identifier decoding. Serialization copies only a bounded input prefix and uses
 binary-carry byte pieces; decoded selectors are scanned and charged before
 assembly. The live piece spine is logarithmic, avoiding repeated checks of a
 growing flat collection. Unicode ranges and strict escape errors are pinned in
 the [identifier contract](../roadmap/records/html-selector-identifier-helper.md).
 
-`src/html/html.panack` wraps the internal parser/query engine with opaque immutable
+The `panackelty.html` package has one public export, `document`, consumed as
+`import html/document as html` through a manifest dependency named `html`.
+Native archives install its complete source tree, licence and API reference.
+Internal relative imports stay inside the package; no compiler or VM changes
+are required for packaging.
+
+`packages/html/src/html.panack` wraps the internal parser/query engine with opaque immutable
 documents, fragments, nodes and elements. Parse completion validates canonical
 order and builds paged parent/child/sibling links within the remaining work budget.
 Handles share the prepared tree; diagnostics remain outside element equality.
@@ -3125,11 +3131,11 @@ documents ownership tests and the bounded quadratic recovered-order fallback.
 
 ### Internal HTML query engine
 
-`src/html/query.panack` consumes parsed node arrays without changing the parser.
+`packages/html/src/query.panack` consumes parsed node arrays without changing the parser.
 It validates internal tree indices and uses a charged order index only where
 creation order differs from preorder. Selector plans are compiled completely
 before matching, with bounded explicit ancestor alternatives for mixed child and
 descendant chains. Scope boundaries and separate template fragments apply to
 selectors, navigation and text. These development indices are not the proposed
-public handles; module-private representation and packaging remain design gates.
+public handles; the package exports only the opaque facade as `html/document`.
 See the [query contract](../roadmap/records/html-navigation-selectors.md).

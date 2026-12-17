@@ -2,6 +2,7 @@
 #include "crawl_schedule.h"
 #include "crawl_invocation.h"
 #include "typed_native.h"
+#include "crawl_registry.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -15,6 +16,7 @@ typedef struct {
 struct VMCrawlSchedule {
     VM template, callback_vm;
     Function *handler;
+    VMCrawlRegistry *registry;
     Value *next, *sink, *finish, *result;
     VMSchemaHandle *result_type, *array_type;
     VMCrawlInvocation *pages[16];
@@ -55,6 +57,7 @@ static void stop(VMCrawlSchedule *s, const Value *problem, const char *fallback)
 {
     if (!s->problem[0]) diagnostic(s->problem, problem, fallback);
     s->stopping = true;
+    vm_crawl_registry_close(s->registry);
     for (size_t i = 0; i < s->width; i++)
         if (s->pages[i] && !vm_crawl_invocation_done(s->pages[i])) vm_crawl_invocation_stop(s->pages[i], CRAWL_STOP_REQUESTED);
 }
@@ -114,6 +117,18 @@ static void admit(VMCrawlSchedule *s, Value *context, uint64_t now)
     s->order[slot] = s->admitted++; s->active++; s->empty = false;
     if (!vm_crawl_invocation_start(p)) stop(s, NULL, "crawl worker start failed");
 }
+static void registry_next(VMCrawlSchedule *s,uint64_t now)
+{
+    Value *context=NULL;
+    s->prefer_items=true;
+    if(vm_crawl_registry_take(s->registry,&s->handler,&context)) {
+        size_t before=s->admitted;
+        admit(s,context,now);
+        if(s->admitted>before) vm_crawl_registry_commit(s->registry);
+        release(context);
+    }
+    else s->empty=true;
+}
 static void build_result(VMCrawlSchedule *s)
 {
     Value **pages = calloc(s->admitted ? s->admitted : 1, sizeof(*pages));
@@ -138,10 +153,10 @@ static void build_result(VMCrawlSchedule *s)
     for (size_t i = 0; i < s->admitted; i++) release(pages[i]);
     free(pages);
 }
-VMCrawlSchedule *vm_crawl_schedule_new(const VM *vm, Value **a, VMSchemaHandle *result, bool network, bool filesystem, bool console, const char **error)
+static VMCrawlSchedule *schedule_new(const VM *vm, Value **a, VMSchemaHandle *result, bool network, bool filesystem, bool console, bool routed, const char **error)
 {
     *error = "invalid crawl schedule contract";
-    if (!vm || !typed_crawl_schedule_arguments(a, result) || a[4]->kind != V_RECORD || a[4]->as.named.count != 4) return NULL;
+    if (!vm || (!routed && !typed_crawl_schedule_arguments(a, result)) || a[4]->kind != V_RECORD || a[4]->as.named.count != 4) return NULL;
     Value *page = a[4]->as.named.values[0];
     if (page->kind != V_RECORD || page->as.named.count != 5) return NULL;
     size_t limits[5], bounds[3];
@@ -149,9 +164,9 @@ VMCrawlSchedule *vm_crawl_schedule_new(const VM *vm, Value **a, VMSchemaHandle *
     for (size_t i = 0; i < 3; i++) if (!value_index(a[4]->as.named.values[i+1], &bounds[i]) || !bounds[i]) return NULL;
     if (limits[0] > 16777216 || limits[1] > 16777216 || limits[2] > 65536 || limits[3] > 1048576 || limits[4] > 60000 ||
         bounds[0] > 16 || bounds[1] > 4096 || bounds[2] > 3600000) { *error = "crawl schedule limits exceed runtime bounds"; return NULL; }
-    VMCallable handler = vm_resolve_callable(vm, a[0], 2);
-    if (!handler.function || !handler.closure || handler.closure->as.named.count || handler.closure->as.named.schema_call ||
-        !vm_resolve_callable(vm, a[1], 0).function || !vm_resolve_callable(vm, a[2], 1).function || !vm_resolve_callable(vm, a[3], 0).function) return NULL;
+    VMCallable handler = routed ? (VMCallable){0} : vm_resolve_callable(vm, a[0], 2);
+    if ((!routed && (!handler.function || !handler.closure || handler.closure->as.named.count || handler.closure->as.named.schema_call ||
+        !vm_resolve_callable(vm, a[1], 0).function)) || !vm_resolve_callable(vm, a[2], 1).function || !vm_resolve_callable(vm, a[3], 0).function) return NULL;
     uint64_t now;
     if (!clock_ms(&now)) { *error = "crawl clock unavailable"; return NULL; }
     VMCrawlSchedule *s = calloc(1, sizeof(*s));
@@ -159,13 +174,19 @@ VMCrawlSchedule *vm_crawl_schedule_new(const VM *vm, Value **a, VMSchemaHandle *
     s->width = bounds[0]; s->maximum = bounds[1]; s->deadline = now + bounds[2]; s->timeout = limits[4];
     s->limits = (VMCrawlInvocationLimits){limits[0],limits[1],limits[2],limits[3],0,network};
     s->template = (VM){.program=vm->program, .argc=vm->argc, .argv=vm->argv, .env_count=vm->env_count, .environment=vm->environment,
-        .http_runtime=vm->http_runtime, .coverage=vm->coverage, .coverage_run=vm->coverage_run};
+        .http_runtime=vm->http_runtime, .coverage=vm->coverage, .coverage_run=vm->coverage_run,
+        .crawl_registries=vm->crawl_registries, .crawl_registries_borrowed=true};
     s->handler = handler.function; s->network = network; s->filesystem = filesystem; s->console = console;
-    s->next = retain(a[1]); s->sink = retain(a[2]); s->finish = retain(a[3]);
+    s->next = routed ? NULL : retain(a[1]); s->sink = retain(a[2]); s->finish = retain(a[3]);
     s->summaries = calloc(s->maximum, sizeof(*s->summaries));
     if (!s->summaries || !vm_schema_handle_retain(result)) goto fail;
     s->result_type = result;
     if (vm_schema_record_field(vm_schema_handle_argument(result, 0), 0, &s->array_type) != SCHEMA_OK) goto fail;
+    if (routed) {
+        s->registry=vm_crawl_registry_claim(vm,a[0],bounds[1],error);
+        if(!s->registry) { vm_crawl_schedule_destroy(s); return NULL; }
+        s->template.crawl_active_registry=s->registry;
+    }
     *error = NULL; return s;
 fail:
     *error = "crawl schedule allocation failed"; vm_crawl_schedule_destroy(s); return NULL;
@@ -219,6 +240,7 @@ bool vm_crawl_schedule_poll(VMCrawlSchedule *s)
     }
     bool replenish = !s->stopping && !s->empty && s->active < s->width;
     if (replenish && !s->prefer_items) {
+        if(s->registry) { registry_next(s,now); return s->error!=NULL; }
         if (!callback_start(s, CALLBACK_NEXT, s->next, NULL, 0, s->deadline)) return true;
         return false;
     }
@@ -231,11 +253,13 @@ bool vm_crawl_schedule_poll(VMCrawlSchedule *s)
         return false;
     }
     if (replenish) {
+        if(s->registry) { registry_next(s,now); return s->error!=NULL; }
         if (!callback_start(s, CALLBACK_NEXT, s->next, NULL, 0, s->deadline)) return true;
         return false;
     }
     if (!s->active && (s->stopping || s->empty)) {
         s->drained = !s->stopping && s->empty; s->finalising = true;
+        vm_crawl_registry_close(s->registry);
         if (!callback_start(s, CALLBACK_FINISH, s->finish, NULL, 0, now + s->timeout)) return true;
         return false;
     }
@@ -256,5 +280,16 @@ void vm_crawl_schedule_destroy(VMCrawlSchedule *s)
     }
     release(s->next); release(s->sink); release(s->finish); release(s->result);
     vm_schema_handle_release(s->array_type); vm_schema_handle_release(s->result_type);
+    vm_crawl_registry_close(s->registry);
     free(s->summaries); free(s);
+}
+
+VMCrawlSchedule *vm_crawl_schedule_new(const VM *vm, Value **a, VMSchemaHandle *result, bool network, bool filesystem, bool console, const char **error)
+{ return schedule_new(vm,a,result,network,filesystem,console,false,error); }
+VMCrawlSchedule *vm_crawl_routes_new(const VM *vm, Value **a, VMSchemaHandle *result, bool network, bool filesystem, bool console, const char **error)
+{
+    *error="invalid routed schedule contract";
+    if(!typed_crawl_registry_arguments(a,result,3)) return NULL;
+    Value *arguments[]={a[0],NULL,a[1],a[2],a[3]};
+    return schedule_new(vm,arguments,result,network,filesystem,console,true,error);
 }

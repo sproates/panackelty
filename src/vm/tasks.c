@@ -161,6 +161,8 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
     tasks->template_vm.http_streams = NULL;
     tasks->template_vm.digests = NULL;
     tasks->template_vm.resource_parent = NULL;
+    tasks->template_vm.crawl_registries = NULL; tasks->template_vm.crawl_active_registry = NULL;
+    tasks->template_vm.crawl_registries_borrowed = false;
     if (!template_vm->coverage_run) vm_coverage_gap(template_vm->coverage);
     tasks->template_vm.coverage = NULL;
     tasks->template_vm.error = NULL;

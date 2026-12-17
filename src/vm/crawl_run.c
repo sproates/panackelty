@@ -128,7 +128,7 @@ static VMCrawlRun *create(const VM *vm, Value **a, VMSchemaHandle *result,
     if (!run) { *error = "native VM out of memory"; return NULL; }
     run->template = (VM){.program=vm->program, .argc=vm->argc, .argv=vm->argv,
         .env_count=vm->env_count, .environment=vm->environment, .http_runtime=vm->http_runtime,
-        .coverage=vm->coverage, .coverage_run=vm->coverage_run};
+        .coverage=vm->coverage, .coverage_run=vm->coverage_run, .crawl_registries=vm->crawl_registries, .crawl_registries_borrowed=true};
     run->network = network; run->filesystem = filesystem; run->console = console;
     run->timeout_ms = limits[4]; run->deadline = now + limits[4];
     run->batch = batch;
@@ -277,5 +277,14 @@ VMCrawlRun *vm_crawl_schedule_create(const VM *vm, Value **a, VMSchemaHandle *ty
     if (!run) { *error = "native VM out of memory"; return NULL; }
     run->schedule = vm_crawl_schedule_new(vm, a, type, network, filesystem, console, error);
     if (!run->schedule) { free(run); return NULL; }
+    return run;
+}
+
+VMCrawlRun *vm_crawl_routes_create(const VM *vm, Value **a, VMSchemaHandle *type, bool network, bool filesystem, bool console, const char **error)
+{
+    VMCrawlRun *run=calloc(1,sizeof(*run));
+    if(!run) { *error="native VM out of memory"; return NULL; }
+    run->schedule=vm_crawl_routes_new(vm,a,type,network,filesystem,console,error);
+    if(!run->schedule) { free(run); return NULL; }
     return run;
 }

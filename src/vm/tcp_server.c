@@ -384,6 +384,8 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
     server->template_vm.http_streams = NULL;
     server->template_vm.digests = NULL;
     server->template_vm.resource_parent = NULL;
+    server->template_vm.crawl_registries = NULL; server->template_vm.crawl_active_registry = NULL;
+    server->template_vm.crawl_registries_borrowed = false;
     if (!vm->coverage_run) vm_coverage_gap(vm->coverage);
     server->template_vm.coverage = NULL;
     server->handler = handler;

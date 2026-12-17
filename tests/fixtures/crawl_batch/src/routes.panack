@@ -1,0 +1,196 @@
+import stdlib/encoding/utf8 as utf8
+import crawl/run as crawl
+pub import crawl/report as reports
+import stdlib/state/async as state
+
+record Listing { category: Str }
+record Detail { category: Str, product: Nat }
+enum Item { Follow(Str,Str,Nat), Product(Str,Nat) }
+
+async listing(page: crawl.Request[Listing], output: WorkerEndpoint[Item]): Result[Unit,Str] {
+  response <- await crawl.fetch(page)
+  if response.status != 200 { return Error("listing fetch failed") }
+  await crawl.emit(output,Follow(crawl.urls.fetch_address(page.url),page.context.category,7))
+}
+async detail(page: crawl.Request[Detail], output: WorkerEndpoint[Item]): Result[Unit,Str] {
+  response <- await crawl.fetch(page)
+  if response.status != 200 { return Error("detail fetch failed") }
+  await crawl.emit(output,Product(page.context.category,page.context.product))
+}
+async finish(): Result[Unit,Str] { Ok(()) }
+
+pub async checks(base: Str): Result[Unit,Str] {
+  registry <- await crawl.registry[Item](crawl.RegistryLimits(4,16,1048576,65536,1024,16384))
+  listing_route <- await crawl.route(registry,@listing)
+  detail_route <- await crawl.route(registry,@detail)
+  policy = crawl.FetchPolicy(2000,4096,4096)
+  url <- crawl.urls.parse(base+"/page")
+  first <- await crawl.submit(listing_route,url,"#listing",Listing("food"),"catalogue",policy)
+  duplicate <- await crawl.submit(listing_route,url,"#again",Listing("must not replace"),"catalogue",policy)
+  if !first.accepted || duplicate.accepted || first.request != duplicate.request { return Error("listing identity failed") }
+  a <- await crawl.submit(detail_route,url,"",Detail("direct",1),"same",policy)
+  b <- await crawl.submit(detail_route,url,"",Detail("second",2),"other",policy)
+  c <- await crawl.submit(detail_route,url,"",Detail("policy",3),"same",crawl.FetchPolicy(2000,4096,8192))
+  if !a.accepted || !b.accepted || !c.accepted { return Error("route/context/policy identity conflated") }
+  products = await state.create[Nat](0)
+  sink = async (item: Item): Result[Unit,Str] => {
+    match item {
+      Follow(address,category,product) => {
+        if category != "food" { return Error("duplicate replaced first context") }
+        target <- crawl.urls.parse(address)
+        admitted <- await crawl.submit(detail_route,target,"#discovered",Detail(category,product),"discovered",policy)
+        again <- await crawl.submit(detail_route,target,"#duplicate",Detail("replacement",999),"discovered",policy)
+        if !admitted.accepted || again.accepted || admitted.request != again.request { return Error("discovery deduplication failed") }
+        match await crawl.route(registry,@detail) { Ok(value) => { return Error("registration stayed open") }, Error(problem) => {} }
+        Ok(())
+      },
+      Product(category,product) => {
+        if category == "replacement" { return Error("context replacement") }
+        n = await state.update(products,pure (n: Nat): Nat => n+1)
+        Ok(())
+      }
+    }
+  }
+  finalise = async (): Result[Unit,Str] => {
+    match await crawl.submit(detail_route,url,"",Detail("too late",8),"finalise",policy) {
+      Ok(value) => { return Error("finaliser admitted discarded work") }, Error(problem) => {}
+    }
+    Ok(())
+  }
+  result <- await crawl.run_routes(registry,sink,finalise,crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),3,16,10000))
+  if !reports.schedule_complete(result.schedule) || reports.pages(result.schedule).len() != 5 || await state.read(products) != 4 ||
+    result.registry.admitted != 5 || result.registry.dispatched != 5 || result.registry.pending != 0 || !result.registry.closed {
+    return Error("routed schedule or accounting failed")
+  }
+  match await crawl.submit(detail_route,url,"",Detail("late",8),"late",policy) {
+    Ok(value) => { return Error("expired route accepted") }, Error(problem) => {}
+  }
+  match await crawl.run_routes(registry,sink,@finish,crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),3,16,10000)) {
+    Ok(value) => { return Error("registry reused") }, Error(problem) => {}
+  }
+  Ok(())
+}
+
+async idle(page: crawl.Request[Detail], output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
+async failed(page: crawl.Request[Detail], output: WorkerEndpoint[Item]): Result[Unit,Str] { Error("expected page failure") }
+async bad_context(page: crawl.Request[State[Nat]], output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
+async bad_callable(page: crawl.Request[[PureFn[Nat,Nat]]], output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
+async discard(item: Item): Result[Unit,Str] { Ok(()) }
+pub async boundaries(base: Str): Result[Unit,Str] {
+  policy = crawl.FetchPolicy(2000,4096,4096)
+  url <- crawl.urls.parse(base+"/page")
+  limits = crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),1,4,5000)
+  match await crawl.registry[State[Nat]](crawl.RegistryLimits(2,4,65536,65536,1024,16384)) {
+    Ok(value) => { return Error("State item accepted") }, Error(problem) => {}
+  }
+  small <- await crawl.registry[Item](crawl.RegistryLimits(2,1,8192,65536,1024,16384))
+  match await crawl.route(small,@bad_context) { Ok(value) => { return Error("State context accepted") }, Error(problem) => {} }
+  match await crawl.route(small,@bad_callable) { Ok(value) => { return Error("callable context accepted") }, Error(problem) => {} }
+  small_route <- await crawl.route(small,@idle)
+  mut huge = "x"
+  for i in 0..15 { huge += huge }
+  match await crawl.submit(small_route,url,"",Detail(huge,0),"key",policy) {
+    Ok(value) => { return Error("oversized pending context accepted") }, Error(problem) => {}
+  }
+  accepted <- await crawl.submit(small_route,url,"",Detail("first",1),"key",policy)
+  duplicate <- await crawl.submit(small_route,url,"#same",Detail(huge,9),"key",policy)
+  if !accepted.accepted || duplicate.accepted || accepted.request != duplicate.request { return Error("rollback or full-ledger duplicate failed") }
+  match await crawl.submit(small_route,url,"",Detail("other",2),"other",policy) {
+    Ok(value) => { return Error("request bound ignored") }, Error(problem) => {}
+  }
+  done <- await crawl.run_routes(small,@discard,@finish,limits)
+  if !reports.schedule_complete(done.schedule) { return Error("valid post-rollback context failed") }
+  mismatch <- await crawl.registry[Item](crawl.RegistryLimits(1,4,65536,65536,1024,16384))
+  mismatch_route <- await crawl.route(mismatch,@idle)
+  queued <- await crawl.submit(mismatch_route,url,"",Detail("accepted",1),"key",policy)
+  rejected <- await crawl.run_routes(mismatch,@discard,@finish,
+    crawl.ScheduleLimits(crawl.Limits(1,65536,1024,16384,3000),1,4,5000))
+  if reports.pages(rejected.schedule).len() != 0 || rejected.registry.dispatched != 0 || rejected.registry.pending != 1 ||
+    reports.offered(rejected.schedule) != 1 || !rejected.registry.closed { return Error("dispatch rejection lost pending work") }
+  stopped <- await crawl.registry[Item](crawl.RegistryLimits(1,4,65536,65536,1024,16384))
+  fail_route <- await crawl.route(stopped,@failed)
+  one <- await crawl.submit(fail_route,url,"",Detail("one",1),"one",policy)
+  two <- await crawl.submit(fail_route,url,"",Detail("two",2),"two",policy)
+  finalise = async (): Result[Unit,Str] => {
+    match await crawl.submit(fail_route,url,"",Detail("late",3),"late",policy) {
+      Ok(value) => { return Error("stopping allowed admission") }, Error(problem) => {}
+    }
+    Ok(())
+  }
+  partial <- await crawl.run_routes(stopped,@discard,finalise,limits)
+  if partial.registry.dispatched != 1 || partial.registry.pending != 1 || reports.pages(partial.schedule).len() != 1 ||
+    reports.schedule_complete(partial.schedule) { return Error("failed route pending accounting") }
+  // Closed owners retain only status/identity; sequential runs are not capped at sixteen.
+  for i in 0..20 {
+    registry <- await crawl.registry[Item](crawl.RegistryLimits(1,1,8192,1024,128,4096))
+    route <- await crawl.route(registry,@idle)
+    empty <- await crawl.run_routes(registry,@discard,@finish,limits)
+    if !reports.schedule_complete(empty.schedule) { return Error("sequential registry failed") }
+  }
+  Ok(())
+}
+
+pub async identity_and_foreign(base: Str): Result[Unit,Str] {
+  registry <- await crawl.registry[Item](crawl.RegistryLimits(2,1024,2097152,262144,1024,16384))
+  one <- await crawl.route(registry,@idle)
+  two <- await crawl.route(registry,@idle)
+  url <- crawl.urls.parse(base+"/page")
+  policy = crawl.FetchPolicy(2000,4096,4096)
+  for i in 0..512 {
+    a <- await crawl.submit(one,url,"#one",Detail("one",i),"key:${i}",policy)
+    b <- await crawl.submit(two,url,"#two",Detail("two",i),"key:${i}",policy)
+    duplicate <- await crawl.submit(one,url,"#duplicate",Detail("replacement",0),"key:${i}",policy)
+    if !a.accepted || !b.accepted || duplicate.accepted || duplicate.request != a.request { return Error("indexed identity workload failed") }
+  }
+  full <- await crawl.run_routes(registry,@discard,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),16,1024,30000))
+  if !reports.schedule_complete(full.schedule) || full.registry.dispatched != 1024 { return Error("indexed workload did not drain") }
+  identity <- await crawl.registry[Item](crawl.RegistryLimits(1,8,65536,65536,1024,16384))
+  identity_route <- await crawl.route(identity,@idle)
+  nul <- utf8.decode(bytes().push(0)) or problem { return Error("NUL construction") }
+  for key in ["a:b","a","a"+nul+"b","ab",":",""] {
+    admitted <- await crawl.submit(identity_route,url,"#first",Detail("original",0),key,policy)
+    duplicate <- await crawl.submit(identity_route,url,"#second",Detail("replacement",1),key,policy)
+    if !admitted.accepted || duplicate.accepted || admitted.request != duplicate.request { return Error("identity component collision") }
+  }
+  identities <- await crawl.run_routes(identity,@discard,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),2,8,5000))
+  if identities.registry.admitted != 6 || !reports.schedule_complete(identities.schedule) { return Error("identity byte preservation") }
+  foreign <- await crawl.registry[Item](crawl.RegistryLimits(1,4,65536,65536,1024,16384))
+  other <- await crawl.route(foreign,@detail)
+  owner <- await crawl.registry[Item](crawl.RegistryLimits(1,4,65536,65536,1024,16384))
+  own <- await crawl.route(owner,@detail)
+  queued <- await crawl.submit(own,url,"",Detail("own",1),"one",policy)
+  sink = async (item: Item): Result[Unit,Str] => {
+    match await crawl.submit(other,url,"",Detail("foreign",2),"foreign",policy) {
+      Ok(value) => { return Error("foreign registry route accepted in sink") }, Error(problem) => {}
+    }
+    Ok(())
+  }
+  result <- await crawl.run_routes(owner,sink,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),1,4,5000))
+  foreign_status <- await crawl.registry_status(foreign)
+  if !reports.schedule_complete(result.schedule) || foreign_status.admitted != 0 { return Error("foreign registry changed") }
+  abandoned <- await crawl.submit(other,url,"",Detail("root teardown",3),"abandoned",policy)
+  if !abandoned.accepted { return Error("unrun registry setup failed") }
+  Ok(())
+}
+
+pub async cancel_probe(base: Str, slow_sink: Bool): Result[[reports.Report],Str] {
+  registry <- await crawl.registry[Item](crawl.RegistryLimits(1,3,65536,65536,1024,16384))
+  route <- await crawl.route(registry,@detail)
+  url <- crawl.urls.parse(base+if slow_sink { "/page" } else { "/slow" })
+  policy = crawl.FetchPolicy(2000,4096,4096)
+  for i in 0..3 { admitted <- await crawl.submit(route,url,"",Detail("pending",i),"${i}",policy) }
+  sink = async (item: Item): Result[Unit,Str] => {
+    if slow_sink {
+      response <- await crawl.client.get_with_limits(base+"/slow",crawl.client.ClientLimits(2000,4096,4096))
+        or problem { return Error(problem.render()) }
+    }
+    Ok(())
+  }
+  result <- await crawl.run_routes(registry,sink,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),if slow_sink { 1 } else { 2 },3,10000))
+  if !reports.schedule_complete(result.schedule) { return Error("routed probe incomplete") }
+  Ok(reports.pages(result.schedule))
+}

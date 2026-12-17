@@ -1,5 +1,25 @@
 # Next release status
 
+RM#191 / GI#789, current on 17 December 2026: public HTML parsing/querying and
+development packaging, live extraction, a bounded same-origin frontier and rolling
+concurrent crawling are delivered on `next`. [Typed routes and processing identity](roadmap/records/crawl-routes-identity.md)
+add run-owned registration for different context types, bounded indexed admission
+and a complete catalogue-to-product example on validated integration. Independent
+review feedback is addressed; focused source/saved, native/sanitizer and compiler
+bootstrap checks passed. This does not allocate a public release.
+
+Remaining programme work is broader redirect/robots/retry policy, direct route
+captures, broader parser conformance, the known large-foster budget issue and
+practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
+and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)
+is the current detailed status; historical percentages are not current estimates.
+
+## Historical HTML/crawl delivery notes
+
+The entries below retain their original checkpoints. Statements of remaining
+work and provisional estimates in them are superseded by the current summary and
+milestone register above.
+
 RM#191 / GI#789: [typed source crawl invocation](roadmap/records/crawl-source-run.md) adds the local `crawl/run` entry point, acknowledged async sinks, explicit finalisation and an opaque report. Source/saved HTTP execution and cancellation exercise the bridge. Delivery takes effect on validated integration into `next`; multi-page frontier, URL policy, retries and comparative acceptance remain ahead.
 
 RM#191 / GI#789: [native terminal observations](roadmap/records/crawl-terminal-observations.md) retain the first observed stop reason and a bounded copied sink diagnostic. Real HTTP report projections read owner facts, including failure after acknowledgement and preservation of earlier stops. Delivery takes effect on validated integration into `next`; the source async bridge remains ahead.

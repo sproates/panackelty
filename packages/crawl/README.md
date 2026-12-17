@@ -186,3 +186,64 @@ application summary checks frontier closure as well as schedule drainage.
 See the [delivery record](../../docs/roadmap/records/crawl-rolling-scheduling.md)
 for ownership, fairness and validation details. Heterogeneous routes and broader
 crawl policy remain future framework work.
+
+## Typed routes and processing identity
+
+Use `registry[Item](RegistryLimits(...))`, then `route(registry, @handler)` for each
+handler. A handler accepts `Request[Context]` and `WorkerEndpoint[Item]`, returning
+`Result[Unit, Str]`. Different routes can use different context types while sharing
+one item type. `Registry` and `Route` are opaque; registration validates transport
+eligibility before accepting contexts. Handlers currently must be named and
+non-generic. Sinks may capture route handles, but route handles and State are not
+transportable worker context. Workers emit discovery messages to the sink.
+
+`submit(route, base, reference, context, key, policy)` resolves the address and
+returns `Admission { accepted, request }`. `request` is a stable zero-based ID
+within the registry. A duplicate returns the original ID and keeps its original
+context. `FetchPolicy(timeout_ms, header_bytes, body_bytes)` describes the actual
+bounded GET used by `fetch(request)`, without automatic redirects, retries,
+headers/session configuration or response sharing. The request retains its
+resolved URL, original reference, typed context and immutable policy.
+
+Processing identity combines the fragment-free fetch address, those GET policy
+fields, the registered route ID and the explicit context key. Components are
+length-prefixed, so separators and NUL bytes cannot create ambiguous identities.
+Reusing a context key promises equivalent processing intent. The ledger is retained
+after dispatch and failure; duplicate does not mean successful processing. Different
+routes, keys or policies perform separate fetches. Custom handler HTTP calls are
+not constrained by this helper's policy or by admission scope.
+
+`run_routes(registry, sink, finish, schedule_limits)` freezes registration and uses
+the existing rolling scheduler. Sinks can submit discovered work to that registry;
+foreign-registry handles are rejected during callbacks. Admission closes before
+stopping or finalisation. The returned `RoutedReport` contains `schedule` and
+`registry`, whose status exposes registered, admitted, dispatched, pending and
+closed fields. A failed page admission remains pending, not dispatched. Successful
+page reports retain request-ID order. On terminal closure, pending payloads and
+run storage are released; pending counts describe admitted but unstarted work,
+not resumable contexts. `registry_status` remains available within the root
+invocation. Handles cannot be reused for another run.
+
+`RegistryLimits(routes, requests, context_bytes, key_bytes, max_nodes, max_work)`
+bounds registration to 1–16 routes and 1–4096 requests. Pending-context and key
+budgets are each 1–16 MiB; snapshot limits are 1–4096 nodes and 1–1,048,576 work
+units per admission. Key accounting charges component bytes plus 64 bytes per
+retained key allocation. Request/index metadata is bounded separately by request
+count. At most sixteen registries may remain open and 4,096 registry identities
+may be created within one root invocation. Closed registries retain only their
+small identity/status records until root teardown.
+
+Registration rejects State, callables and other nontransportable context/item
+schemas, even when nested in empty collections. Submission snapshots context
+before committing its key; failed admission reserves neither. Pending snapshots
+share the registry budget. Dispatch makes a separate per-page snapshot under
+`ScheduleLimits.page`, then releases the pending snapshot. Active-page storage
+therefore has its own bounded budget. Schedule request capacity must cover the
+registry's configured request limit. Invalid setup before claiming a registry
+leaves it available; claimed registries close on completion, failure or cancellation.
+A root invocation also releases registries that were never run.
+
+The complete [catalogue example](../../examples/html/crawl_catalogue/README.md)
+shows listing-to-detail discovery and extraction with two context types. Broader
+redirect/robots/retry policies, direct route captures, persistent resume and
+comparative application acceptance remain outside this delivery.

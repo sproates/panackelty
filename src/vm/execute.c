@@ -8,6 +8,7 @@
 #include "host_capabilities.h"
 #include "host_types.h"
 #include "typed_native.h"
+#include "crawl_registry.h"
 #include "http_transport.h"
 #include "http_runtime.h"
 #include "filesystem_stage.h"
@@ -1132,13 +1133,20 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         }
         return NULL;
     }
-    if (entry->dispatch == BUILTIN_CRAWL_RUN || entry->dispatch == BUILTIN_CRAWL_BATCH || entry->dispatch == BUILTIN_CRAWL_SCHEDULE) {
+    int registry_op=typed_crawl_registry_operation(entry->name);
+    if (registry_op>=0 && registry_op!=3) {
+        if (!await_result || (registry_op==0 && execution->embedded && !execution->crawl_enabled)) {
+            vm->error="VM trap: crawl service is unavailable"; return NULL;
+        }
+        return vm_crawl_registry_call(vm,registry_op,arguments,await_result);
+    }
+    if (entry->dispatch == BUILTIN_CRAWL_RUN || entry->dispatch == BUILTIN_CRAWL_BATCH || entry->dispatch == BUILTIN_CRAWL_SCHEDULE || entry->dispatch == BUILTIN_CRAWL_ROUTES) {
         if (!await_result || (execution->embedded && !execution->crawl_enabled)) {
             vm->error = "VM trap: crawl service is unavailable";
             return NULL;
         }
         const char *error = NULL;
-        execution->crawl = (entry->dispatch == BUILTIN_CRAWL_SCHEDULE ? vm_crawl_schedule_create : entry->dispatch == BUILTIN_CRAWL_BATCH ? vm_crawl_batch_create : vm_crawl_run_create)(vm, arguments, await_result,
+        execution->crawl = (entry->dispatch == BUILTIN_CRAWL_ROUTES ? vm_crawl_routes_create : entry->dispatch == BUILTIN_CRAWL_SCHEDULE ? vm_crawl_schedule_create : entry->dispatch == BUILTIN_CRAWL_BATCH ? vm_crawl_batch_create : vm_crawl_run_create)(vm, arguments, await_result,
             !execution->embedded || execution->network_enabled,
             !execution->embedded || execution->filesystem_enabled,
             !execution->embedded || execution->console_enabled, &error);
@@ -2237,6 +2245,7 @@ bool vm_execution_destroy(VMExecution *execution)
     http_stream_destroy(execution->vm);
     digest_destroy(execution->vm);
     vm_numeric_resources_destroy(execution->vm);
+    vm_crawl_registries_destroy(execution->vm);
     frames_clear(execution);
     free(execution->frames);
     constants_clear(execution);
@@ -2355,6 +2364,7 @@ Value *execute(VM *vm, Function *function, Value **arguments)
     http_stream_destroy(vm);
     digest_destroy(vm);
     vm_numeric_resources_destroy(vm);
+    vm_crawl_registries_destroy(vm);
     frames_clear(&execution);
     free(execution.frames);
     constants_clear(&execution);

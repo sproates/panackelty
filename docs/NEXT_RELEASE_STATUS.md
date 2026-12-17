@@ -16,10 +16,15 @@ rules, coordinated request starts and explicit skipped-fetch outcomes.
 
 [Bounded GET retries](roadmap/records/crawl-retry-handling.md) add opt-in transient
 recovery within the original deadline, without replaying handlers or sink writes.
+Delivered in [PR #892](https://github.com/sproates/panackelty/pull/892), with
+independent review findings addressed and local/hosted checks passed.
+
+[Explicit origin scopes](roadmap/records/crawl-scope-policy.md) add multi-origin
+allowlists, destination-specific site policies and bounded in-scope redirects.
 Independent review findings are addressed and focused validation passed; delivery
 takes effect on validated integration into `next`.
 
-Remaining programme work is broader scope policy, direct route
+Remaining programme work is direct route
 captures, broader parser conformance, the known large-foster budget issue and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)

@@ -4,7 +4,8 @@ RM#191 / GI#789, 17 December 2026. Delivery takes effect on validated integratio
 into `next`. This batch combines robots policy with shared request-start pacing.
 
 Prepare a site with `crawl.sites.load(url, crawl.sites.Policy(agent, interval_ms,
-timeout_ms))`, then attach `Some(site)` to its `FetchPolicy`. Preparation fetches
+timeout_ms))`, then attach `Some(scopes.single(site))` to its `FetchPolicy`
+under the current [scope API](crawl-scope-policy.md). Preparation fetches
 `/robots.txt` using that product token as the HTTP User-Agent. It follows up to
 five redirects, including across authorities, and applies the result to the
 original origin. Requests and spacing share one preparation deadline. Missing

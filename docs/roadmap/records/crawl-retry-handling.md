@@ -10,7 +10,7 @@ writes. Delivery takes effect on validated integration into `next`.
 
 ```panack
 policy = crawl.FetchPolicy(5000, 8192, 65536,
-  crawl.RedirectPolicy.SameOrigin(8), Some(site),
+  crawl.RedirectPolicy.SameOrigin(8), Some(crawl.scopes.single(site)),
   crawl.RetryPolicy.Transient(2, 100, 1000))
 ```
 

@@ -18,6 +18,10 @@ async catalogue(page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): 
     crawl.FetchOutcome.Skipped(url) => {
       await crawl.emit(output,Skipped(crawl.urls.fetch_address(url))) or return
       return Ok(())
+    },
+    crawl.FetchOutcome.OutOfScope(url) => {
+      await crawl.emit(output,Skipped(crawl.urls.fetch_address(url))) or return
+      return Ok(())
     }
   }
   if response.status != 200 { return Error("catalogue HTTP status ${response.status}") }
@@ -38,6 +42,10 @@ async product(page: crawl.Request[Product], output: WorkerEndpoint[Event]): Resu
     crawl.FetchOutcome.Skipped(url) => {
       await crawl.emit(output,Skipped(crawl.urls.fetch_address(url))) or return
       return Ok(())
+    },
+    crawl.FetchOutcome.OutOfScope(url) => {
+      await crawl.emit(output,Skipped(crawl.urls.fetch_address(url))) or return
+      return Ok(())
     }
   }
   if response.status != 200 { return Error("product HTTP status ${response.status}") }
@@ -55,13 +63,25 @@ async product(page: crawl.Request[Product], output: WorkerEndpoint[Event]): Resu
   Error("product lacks a name or price")
 }
 async finish(): Result[Unit,Str] { Ok(()) }
-async run(address: Str): Result[Unit,Str] {
-  base <- crawl.urls.parse(address)
+async run(addresses: [Str]): Result[Unit,Str] {
+  base <- crawl.urls.parse(addresses[0])
+  mut origins: [crawl.urls.Url] = []
+  for address in addresses {
+    url <- crawl.urls.parse(address)
+    origins = origins.append(url)
+  }
+  // Reject duplicate/oversized allowlists before any robots control request.
+  crawl.scopes.unmanaged(origins) or return
+  mut policies: [crawl.sites.Site] = []
+  for origin in origins {
+    site <- await crawl.sites.load(origin,crawl.sites.Policy("Panackelty",100,10000))
+    policies = policies.append(site)
+  }
+  scope <- crawl.scopes.managed(policies)
   registry <- await crawl.registry[Event](crawl.RegistryLimits(2,128,1048576,1048576,4096,65536))
   catalogues <- await crawl.route(registry,@catalogue)
   products <- await crawl.route(registry,@product)
-  site <- await crawl.sites.load(base,crawl.sites.Policy("Panackelty",100,10000))
-  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.SameOrigin(8),Some(site),crawl.RetryPolicy.Transient(2,100,1000))
+  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.InScope(8),Some(scope),crawl.RetryPolicy.Transient(2,100,1000))
   seeded <- await crawl.submit(catalogues,base,"",Catalogue("catalogue"),"catalogue",policy)
   duplicates = await state.create[Nat](0)
   written = await state.create[Nat](0)
@@ -71,7 +91,10 @@ async run(address: Str): Result[Unit,Str] {
       Discover(source,reference,category) => {
         parent <- crawl.urls.parse(source)
         target <- crawl.urls.resolve(parent,reference)
-        if crawl.urls.origin(target) != crawl.urls.origin(base) { return Error("off-origin product link refused") }
+        if !crawl.scopes.contains(scope,target) {
+          count = await state.update(skipped,pure (n: Nat): Nat => n+1)
+          return Ok(())
+        }
         admission <- await crawl.submit(products,parent,reference,Product(category),category,policy)
         if !admission.accepted { count = await state.update(duplicates,pure (n: Nat): Nat => n+1) }
         Ok(())
@@ -99,11 +122,11 @@ async run(address: Str): Result[Unit,Str] {
 }
 async main(): Unit {
   arguments = await host.arguments()
-  if arguments.len() != 1 {
-    await console.write_error_line("Usage: crawl_catalogue URL") or problem { await host.exit(2) }
+  if arguments.len() == 0 || arguments.len() > 64 {
+    await console.write_error_line("Usage: crawl_catalogue URL [ALLOWED_ORIGIN ...]") or problem { await host.exit(2) }
     await host.exit(2)
   }
-  await run(arguments[0]) or problem {
+  await run(arguments) or problem {
     await console.write_error_line(problem) or failure { await host.exit(2) }
     await host.exit(1)
   }

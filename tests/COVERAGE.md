@@ -4485,3 +4485,12 @@ Retry-After limits/invalid/duplicate/date cases, robots and pacing composition,
 and cancellation during backoff. Source and verified bytecode exercise the same
 assertions. The focused gate passed, including real connection failure, exact backoff/cap,
 cumulative-deadline, oversized-response and negative compiler cases. See the [delivery record](../docs/roadmap/records/crawl-retry-handling.md).
+
+## Explicit crawl origin scope
+
+The focused crawl gate adds canonical allowlists, origin limits, submission and
+fetch exclusion, destination robots/identity/pacing, cross-origin retry and cycle
+checks, and multi-origin catalogue extraction. The final gate passed, including
+64-origin admission under the native key limit, exact excluded-discovery counts
+in source/saved catalogue runs, existing native lifecycle checks and negative
+compilation cases. See the [scope record](../docs/roadmap/records/crawl-scope-policy.md).

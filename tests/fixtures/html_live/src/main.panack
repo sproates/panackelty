@@ -191,6 +191,7 @@ async main(): Unit {
     else if agent == "RedirectBot" { response.status(302)
       response.header("Location","http://localhost:${arguments[0]}/robots-hop?1")
       response.send("moved") }
+    else if agent == "ScopeBot" { response.send("User-agent: ScopeBot\nDisallow: /scope-denied\n") }
     else if agent == "Panackelty" { response.send("User-agent: *\nDisallow: /denied\nUser-agent: Panackelty\nDisallow: /denied\nAllow: /denied/allowed\n") }
     else { response.status(403)
       response.send("identity required") }
@@ -300,6 +301,55 @@ async main(): Unit {
   for path in ["/retry-flaky", "/retry-hop", "/retry-after", "/retry-status", "/retry-duplicate", "/retry-slow", "/retry-large"] {
     server.get(path, retry_response)
   }
+  scope_clock <- await time.now() or problem { return () }
+  scope_state = await state.create(Pace(scope_clock, 0, 999999999999))
+  server.get("/scope-reset", async (request, response): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    reset = await state.update(scope_state, pure (prior: Pace): Pace => Pace(now, 0, 999999999999))
+    response.send("reset")
+    Ok(())
+  })
+  server.get("/scope-count", async (request, response): Result[Unit, Str] => {
+    current = await state.read(scope_state)
+    response.send("${current.count}")
+    Ok(())
+  })
+  server.get("/scope-gap", async (request, response): Result[Unit, Str] => {
+    current = await state.read(scope_state)
+    response.send("${current.minimum}")
+    Ok(())
+  })
+  server.get("/scope-start", async (request, response): Result[Unit, Str] => {
+    path = if request.query == "denied" { "/scope-denied" }
+      else if request.query == "retry" { "/scope-retry" }
+      else if request.query == "cycle" { "/scope-cycle" } else { "/scope-target" }
+    response.status(302)
+    response.header("Location", "http://localhost:${arguments[0]}${path}")
+    response.send("moved")
+    Ok(())
+  })
+  scope_target = async (request: http.Request, response: http.ResponseWriter): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    current = await state.update(scope_state, pure (prior: Pace): Pace => {
+      gap = now.difference(prior.last).as_nanoseconds()
+      minimum = if prior.count > 0 && gap < prior.minimum { gap } else { prior.minimum }
+      Pace(now, prior.count + 1, minimum)
+    })
+    if request.path == "/scope-retry" && current.count % 2 == 1 { response.status(503) }
+    if request.path == "/scope-cycle" {
+      response.status(302)
+      response.header("Location", "http://127.0.0.1:${arguments[0]}/scope-start?cycle")
+    }
+    response.send(request.header("User-Agent") ?? "unmanaged")
+    Ok(())
+  }
+  for path in ["/scope-target", "/scope-denied", "/scope-retry", "/scope-cycle"] {
+    server.get(path, scope_target)
+  }
+  server.get("/catalogue-cross", async (request, response): Result[Unit, Str] => {
+    response.send("<a class=product href='http://localhost:${arguments[0]}/product/milk'>Milk</a><a class=product href='http://localhost:${arguments[0]}/product/milk#again'>Again</a><a class=product href='/product/tea'>Tea</a>")
+    Ok(())
+  })
   server.fallback(@page)
   await server.listen() or problem {
     reported = await host.stderr(problem.message)

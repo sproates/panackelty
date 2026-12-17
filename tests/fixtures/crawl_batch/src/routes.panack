@@ -355,7 +355,8 @@ async site_page(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Resu
   match outcome {
     crawl.FetchOutcome.Fetched(response) => { if response.status != 200 { return Error("site fetch failed") }
       await crawl.emit(output,1) },
-    crawl.FetchOutcome.Skipped(url) => await crawl.emit(output,0)
+    crawl.FetchOutcome.Skipped(url) => await crawl.emit(output,0),
+    crawl.FetchOutcome.OutOfScope(url) => Error("unexpected scope denial")
   }
 }
 pub async site_checks(base: Str): Result[Unit,Str] {
@@ -363,7 +364,7 @@ pub async site_checks(base: Str): Result[Unit,Str] {
   if !reports.complete(proof) { return Error("robots parser checks failed or exceeded bounded execution time") }
   root <- crawl.urls.parse(base)
   site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",100,3000))
-  policy = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),Some(site),crawl.RetryPolicy.Never())
+  policy = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),Some(crawl.scopes.single(site)),crawl.RetryPolicy.Never())
   paced <- crawl.urls.parse(base+"/paced")
   denied <- crawl.urls.parse(base+"/denied")
   redirected <- crawl.urls.parse(base+"/robots-redirect")
@@ -386,7 +387,7 @@ pub async site_checks(base: Str): Result[Unit,Str] {
     return Error("site spacing or robots skip accounting failed")
   }
   slow_site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",500,3000))
-  slow = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(slow_site),crawl.RetryPolicy.Never())
+  slow = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(crawl.scopes.single(slow_site)),crawl.RetryPolicy.Never())
   start <- await counter_value(base,"/pace-count")
   stopped <- await crawl.batch(@site_page,[crawl.Request(paced,"",(),slow),crawl.Request(paced,"",(),slow)],
     @ignore_status,@finish,crawl.Limits(1048576,65536,4096,65536,150))
@@ -446,14 +447,14 @@ pub async site_boundaries(base: Str): Result[Unit,Str] {
   }
   redirected <- await crawl.sites.load(root,crawl.sites.Policy("RedirectBot",0,3000))
   denied <- crawl.urls.parse(base+"/denied")
-  redirect_report <- await crawl.run(@site_page,crawl.Request(denied,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(redirected),crawl.RetryPolicy.Never())),
+  redirect_report <- await crawl.run(@site_page,crawl.Request(denied,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(crawl.scopes.single(redirected)),crawl.RetryPolicy.Never())),
     @expect_skip,@finish,crawl.Limits(1048576,65536,4096,65536,3000))
   if !reports.complete(redirect_report) { return Error("robots five-hop cross-authority policy not used at original origin") }
   large <- await crawl.sites.load(root,crawl.sites.Policy("LargeBot",0,5000))
   blocked <- crawl.urls.parse(base+"/blocked")
   registry <- await crawl.registry[Nat](crawl.RegistryLimits(1,1,1048576,65536,4096,65536))
   route <- await crawl.route(registry,@site_page)
-  submitted <- await crawl.submit(route,blocked,"",(),"large",crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(large),crawl.RetryPolicy.Never()))
+  submitted <- await crawl.submit(route,blocked,"",(),"large",crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(crawl.scopes.single(large)),crawl.RetryPolicy.Never()))
   result <- await crawl.run_routes(registry,@expect_skip,@closed_pacing_finish,crawl.ScheduleLimits(crawl.Limits(1048576,65536,4096,65536,5000),1,1,5000))
   if !reports.schedule_complete(result.schedule) { return Error("large robots policy cannot cross snapshots") }
   gate <- await crawl.run(@pacing_boundaries,(),@ignore_status,@closed_pacing_finish,crawl.Limits(65536,65536,4096,65536,3000))
@@ -573,7 +574,7 @@ pub async retry_checks(base: Str): Result[Unit, Str] {
   if large_count != 1 { return Error("byte-limit failure was retried") }
   root <- crawl.urls.parse(base)
   site <- await crawl.sites.load(root, crawl.sites.Policy("Panackelty", 50, 2000))
-  managed = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.Refuse(), Some(site), retry)
+  managed = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.Refuse(), Some(crawl.scopes.single(site)), retry)
   await reset_retries(base) or return
   report <- await crawl.run(@redirect_page, crawl.Request(flaky, "", (), managed), @ignore_status, @finish,
     crawl.Limits(65536, 65536, 1024, 16384, 4000))
@@ -584,7 +585,7 @@ pub async retry_checks(base: Str): Result[Unit, Str] {
   }
   denied <- crawl.urls.parse(base + "/robots-redirect")
   skipped <- await crawl.run(@site_page, crawl.Request(denied, "", (),
-    crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.SameOrigin(2), Some(site), retry)),
+    crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.SameOrigin(2), Some(crawl.scopes.single(site)), retry)),
     @expect_skip, @finish, crawl.Limits(65536, 65536, 1024, 16384, 3000))
   counter12 <- await counter_value(base, "/denied-count")
   if !reports.complete(skipped) || counter12 != 0 { return Error("retry bypassed robots") }

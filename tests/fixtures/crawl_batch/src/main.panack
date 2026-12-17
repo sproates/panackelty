@@ -1,5 +1,6 @@
 import "routes.panack" as routed
 import crawl/run as crawl
+import "scopes.panack" as scoped
 import crawl/report as reports
 import http/client/async as http
 import stdlib/state/async as state
@@ -41,6 +42,7 @@ async finish(): Result[Unit, Str] { Ok(()) }
 async bad_finish(): Result[Unit, Str] { Error("flush failed") }
 
 async checks(base: Str): Result[Unit, Str] {
+  await scoped.checks(base) or problem { return Error("scope: ${problem}") }
   await routed.retry_checks(base) or problem { return Error("retry_checks: ${problem}") }
   await routed.site_checks(base) or problem { return Error("site_checks: ${problem}") }
   await routed.site_boundaries(base) or problem { return Error("site_boundaries: ${problem}") }

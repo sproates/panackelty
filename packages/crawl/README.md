@@ -200,7 +200,7 @@ transportable worker context. Workers emit discovery messages to the sink.
 `submit(route, base, reference, context, key, policy)` resolves the address and
 returns `Admission { accepted, request }`. `request` is a stable zero-based ID
 within the registry. A duplicate returns the original ID and keeps its original
-context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects, site, retries)` describes the actual
+context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects, scope, retries)` describes the actual
 bounded GET used by `fetch(request)`, with explicit redirect and retry policies.
 Custom headers/session configuration and response sharing remain outside this API. The request retains its
 resolved URL, original reference, typed context and immutable policy.
@@ -244,16 +244,18 @@ leaves it available; claimed registries close on completion, failure or cancella
 A root invocation also releases registries that were never run.
 
 The complete [catalogue example](../../examples/html/crawl_catalogue/README.md)
-shows listing-to-detail discovery and extraction with two context types. Broader
-direct route captures, persistent resume and
-comparative application acceptance remain outside this delivery.
+shows listing-to-detail discovery and extraction with two context types. Direct
+route captures, persistent resume and comparative application acceptance remain
+outside this delivery.
 
 ### Redirect handling
 
 Set `redirects` to `RedirectPolicy.Refuse()` to receive the original response,
 including any 3xx status, without following it. `RedirectPolicy.SameOrigin(hops)`
-follows 301, 302, 303, 307 and 308 responses, with a limit of 1–16 hops. Every
-request remains a GET. Other statuses are returned after applying the configured retry policy.
+follows 301, 302, 303, 307 and 308 responses, with a limit of 1–16 hops.
+`InScope(hops)` follows those statuses across explicitly allowed origins and
+requires a scope. Every request remains a GET. Other statuses are returned after
+applying the configured retry policy.
 
 `fetch(request)` returns `FetchResponse { status, headers, body, requested_url,
 final_url, redirects, retries }`. Each `RedirectHop { from, to, status, location }` preserves
@@ -262,11 +264,12 @@ links against `final_url`; the request's original reference remains discovery
 provenance. HTML `<base>` is a separate, explicit application choice.
 
 Each followed response must contain exactly one valid Location header. Relative
-references use the current response URL. Targets must retain the original
+references use the current response URL. Under `SameOrigin`, targets must retain the original
 normalised scheme, host and port. Credentials, unsupported schemes, malformed
 URLs, cycles and hop exhaustion return an error before another request is sent.
 Fragment-only redirects count as cycles because fragments do not change the
-fetch address. HTTP-to-HTTPS changes are cross-origin under this policy.
+fetch address. HTTP-to-HTTPS changes are cross-origin; `InScope` requires both
+origins to be listed.
 
 `timeout_ms` is one monotonic deadline for the entire chain, including response
 processing, with the remaining whole milliseconds passed to each transport.
@@ -289,7 +292,7 @@ Prepare one immutable policy per origin before the crawl:
 ```panack
 site <- await crawl.sites.load(base, crawl.sites.Policy("Panackelty", 100, 10000))
 policy = crawl.FetchPolicy(3000, 8192, 65536,
-  crawl.RedirectPolicy.SameOrigin(8), Some(site), crawl.RetryPolicy.Never())
+  crawl.RedirectPolicy.SameOrigin(8), Some(crawl.scopes.single(site)), crawl.RetryPolicy.Never())
 ```
 
 The product token is sent as User-Agent for both robots and page requests.
@@ -300,7 +303,8 @@ includes requests, parsing and spacing. Prepare each origin once and reuse the
 site; policies expire after 24 hours with no automatic refresh or stale fallback.
 
 `fetch_outcome(request)` returns `Result[FetchOutcome,Str]`, where the outcome is
-`Fetched(response)` or `Skipped(url)`. A robots denial performs no request and is
+`Fetched(response)`, `Skipped(url)` for robots denial, or `OutOfScope(url)` for
+scope exclusion. A robots denial performs no request and is
 an expected skip; network, policy-limit and timeout failures remain errors. The
 response-only `fetch` convenience converts a skip into an error. The catalogue
 example counts skipped pages separately while retaining normal item accounting.
@@ -322,8 +326,9 @@ are 512 KiB input, 4,096 retained rules, 8,192-byte relevant fields/paths and
 8,388,608 matching steps. Limit exhaustion fails closed. Packed opaque rules
 cross ordinary worker snapshots; configured snapshot byte/work limits still apply.
 
-The fifth `FetchPolicy` field is `Option[sites.Site]`. `None()` explicitly retains
-unmanaged fetching. A prepared site's identity participates in deduplication,
+The fifth `FetchPolicy` field is `Option[scopes.Scope]`. `None()` explicitly retains
+unrestricted initial destinations and unmanaged fetching. Wrap a single prepared
+site with `scopes.single(site)`. Its identity participates in deduplication,
 including the crawler identity, pacing interval and rules digest. See the
 [delivery record](../../docs/roadmap/records/crawl-robots-pacing.md) for the supported
 profile and focused evidence.
@@ -356,3 +361,34 @@ cancellable; other pages can progress. Robots skips are never retried, and robot
 preparation retains its existing separate failure policy. See the
 [delivery record](../../docs/roadmap/records/crawl-retry-handling.md) for bounds,
 evidence and limitations.
+
+### Broader origin scope
+
+`crawl.scopes.unmanaged([url, ...])` and `crawl.scopes.managed([site, ...])` return
+`Result[Scope, Str]` for 1–64 distinct origins. The managed constructor requires
+prepared robots/pacing policies for every listed origin; it never falls back to
+unmanaged access. `scopes.single(site)` returns the equivalent one-origin scope.
+Origins compare canonical scheme, host and port, ignoring URL path/query/fragment.
+There are no wildcard domains, implicit subdomains or implicit scheme/port changes.
+
+Attach `Some(scope)` as the fifth `FetchPolicy` field. `submit` rejects excluded
+URLs before admission. Use `scopes.contains(scope, resolved_url)` to filter expected
+excluded discoveries without treating them as failures. `fetch_outcome` independently
+checks each initial/redirected request and returns `OutOfScope(url)` without
+contacting the destination. Robots exclusions remain `Skipped(url)`.
+
+`RedirectPolicy.InScope(hops)` permits cross-origin following only within that
+allowlist. `SameOrigin(hops)` keeps its original restriction. Every attempt uses
+the destination's robots, User-Agent and pacing policy, preserving the fetch-wide
+deadline, retry count and redirect history. Equivalent scope orderings deduplicate;
+different scopes and redirect modes remain separate processing requests.
+
+Scope identity is a bounded digest of the canonical configuration. The actual
+scope still consumes configured snapshot budgets. All managed sites are prepared
+explicitly before the crawl; robots control requests retain their separate
+cross-authority redirect policy. Custom HTTP calls are not constrained by this
+helper. The pure frontier convenience remains same-origin.
+
+The catalogue example accepts additional allowed-origin arguments. See the
+[scope record](../../docs/roadmap/records/crawl-scope-policy.md) for complete
+contracts, examples and acceptance evidence.

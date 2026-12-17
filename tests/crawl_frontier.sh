@@ -1,6 +1,8 @@
 #!/bin/sh
 # URL/frontier contracts and real cyclic multi-page traversal, source and bytecode.
 set -eu
+PANACKELTY_BOOTSTRAP_ROOT=$PWD
+export PANACKELTY_BOOTSTRAP_ROOT
 work=$(mktemp -d "$PWD/build/crawl-frontier.XXXXXX")
 peer=
 cleanup() {
@@ -9,6 +11,9 @@ cleanup() {
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
+mkdir -m 700 "$work/cache"
+PANACKELTY_COMPILE_CACHE_DIR=$work/cache
+export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 ports=${PANACK_HTTP_CLIENT:-build/vm/http_client}
@@ -21,8 +26,9 @@ example=examples/html/crawl_site/panack.json
 printf 'URL and frontier contracts passed\n' > "$work/contracts.expected"
 cmp "$work/contracts.expected" "$work/contracts.source"
 cmp "$work/contracts.source" "$work/contracts.saved"
-"$panack" compile --project "$example" -o "$work/site.bc" > /dev/null
 "$panack" compile --project tests/fixtures/html_live/panack.json -o "$work/server.bc" > /dev/null
+# Keep the example in the compilation cache for its source invocation below.
+"$panack" compile --project "$example" -o "$work/site.bc" > /dev/null
 "$vm" check "$work/site.bc" > /dev/null
 port=$("$ports" port)
 "$panack" run "$work/server.bc" "$port" > "$work/server.out" 2> "$work/server.err" &

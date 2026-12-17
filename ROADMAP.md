@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [bounded item delivery](docs/roadmap/records/crawl-item-delivery.md) adds typed snapshot ownership, explicit sink acknowledgement and failure outcomes, cancellation accounting and separate finalisation. The real-HTTP extraction fixture delivers records after worker teardown. Delivery takes effect on validated integration into `next`; public emission and the complete one-page adapter remain ahead.
+
 RM#191 / GI#789: [owned-worker HTTP integration](docs/roadmap/records/crawl-http-worker-gate.md) adds an explicit native transport grant and exercises typed source routes against a real local HTTP server. Delivery takes effect on validated integration into `next`; acknowledged item delivery and the public crawl adapter remain ahead.
 
 RM#191 / GI#789: [live HTML extraction](docs/roadmap/records/html-live-extraction.md) composes the public HTTP and HTML packages in a complete single-URL selector command. Local Panackelty-server cases cover source/saved success and failures. Delivery takes effect on validated integration into `next`; crawler orchestration and comparative acceptance remain open.

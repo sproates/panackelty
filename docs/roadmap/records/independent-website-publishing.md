@@ -83,6 +83,12 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Pending the release containing HTML: the website maintainer should document
+  the local `panackelty.html` dependency, `html/document` import and installed
+  package location, using the [package acceptance record](html-package.md).
+  Published alpha.16 does not contain this package. Publish only with the
+  matching release; no current article edit or deployment is authorised here.
+
 - Pending HTML package/release acceptance: the website maintainer should include
   `html.identifier` and the [dynamic-ID extraction example](../../../examples/html/extract_by_id/README.md)
   in the HTML reference. Explain literal-name interpolation, empty/NUL errors,

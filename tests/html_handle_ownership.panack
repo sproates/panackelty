@@ -1,4 +1,4 @@
-import project/src/html/html as html
+import project/packages/html/src/html as html
 
 record Evidence { document: html.Document, first: html.Element, second: html.Element, handles: [html.Element], text: Str, attribute: Str, transport: [html.Element] }
 

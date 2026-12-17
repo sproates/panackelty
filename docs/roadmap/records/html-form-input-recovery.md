@@ -86,7 +86,7 @@ Reproduce controls by compiling `tests/html_page_profile.panack`,
 `tests/html_table_profile.panack` and `tests/html_foster_profile.panack` with
 `PANACKELTY_BOOTSTRAP_ROOT=$PWD ./bin/panack compile ENTRY -o OUTPUT.bc`, verifying
 each with `./panack-vm check OUTPUT.bc`, then using `./bin/panack run OUTPUT.bc`.
-For baseline controls, copy the eight `src/html` production modules from
+For baseline controls, copy the eight `packages/html/src` production modules from
 `e8ae2eac`, point copies of those profiles at the copied document module, and
 compile with the same compiler. Run the recorded cohort order without concurrent
 validation; retain all raw rows.

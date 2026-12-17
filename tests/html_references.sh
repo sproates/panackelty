@@ -13,7 +13,7 @@ PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" scripts/generate_html_entities.panack -
 PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" compile scripts/generate_html_entities.panack -o "$work/generate.bc" > /dev/null
 "$vm" check "$work/generate.bc" > /dev/null
 "$panack" run "$work/generate.bc" --check
-cp src/html/references.panack src/html/entities.panack src/html/diagnostics.panack "$work/"
+cp packages/html/src/references.panack packages/html/src/entities.panack packages/html/src/diagnostics.panack "$work/"
 cp tests/fixtures/html_references/runner.panack "$work/main.panack"
 PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" tests/html_references_generate.panack > "$work/cases.panack"
 PANACKELTY_BOOTSTRAP_ROOT=$PWD "$panack" compile tests/html_references_generate.panack -o "$work/oracle.bc" > /dev/null

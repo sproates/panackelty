@@ -20,13 +20,13 @@ grep -qx 'tests: 17, failures: 0' "$work/source.out"
 cmp "$work/source.out" "$work/saved.out"
 if "$panack" run "$work/tests.bc" wrong-oracle > "$work/wrong.out"; then exit 1; fi
 grep -qx 'tests: 1, failures: 1' "$work/wrong.out"
-example=examples/html/extract_by_id/main.panack
+example=examples/html/extract_by_id/panack.json
 fixture=tests/fixtures/html_identifiers/orders.html
-"$panack" compile "$example" -o "$work/example.bc" > /dev/null
+"$panack" compile --project "$example" -o "$work/example.bc" > /dev/null
 "$vm" check "$work/example.bc" > /dev/null
 printf '\377' > "$work/invalid.html"
 for mode in source saved; do
-  if [ "$mode" = source ]; then set -- "$example"; else set -- run "$work/example.bc"; fi
+  if [ "$mode" = source ]; then set -- run --project "$example"; else set -- run "$work/example.bc"; fi
   "$panack" "$@" "$fixture" 'order:1042' > "$work/result"
   printf '%s\n' 'Notebook: dispatched' > "$work/expected"
   cmp "$work/result" "$work/expected"
@@ -34,7 +34,7 @@ for mode in source saved; do
   printf '%s\n' 'Literal comma ID' > "$work/expected"
   cmp "$work/result" "$work/expected"
   for failure in missing-id empty-id invalid missing-file usage; do
-    if [ "$mode" = source ]; then set -- "$example"; else set -- run "$work/example.bc"; fi
+    if [ "$mode" = source ]; then set -- run --project "$example"; else set -- run "$work/example.bc"; fi
     case "$failure" in
       missing-id) set -- "$@" "$fixture" missing ;;
       empty-id) set -- "$@" "$fixture" '' ;;

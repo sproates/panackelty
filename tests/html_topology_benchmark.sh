@@ -18,9 +18,9 @@ export PANACKELTY_BOOTSTRAP_ROOT
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 for backend in paged binary wide flat; do
-  module=project/src/html/topology_slots
+  module=project/packages/html/src/topology_slots
   if [ "$backend" != paged ]; then module="project/tests/fixtures/html_topology_backend/$backend"; fi
-  sed "s@project/src/html/topology_slots@$module@" tests/html_topology_profile.panack > "$work/$backend.panack"
+  sed "s@project/packages/html/src/topology_slots@$module@" tests/html_topology_profile.panack > "$work/$backend.panack"
   grep -qx "import $module as slots" "$work/$backend.panack"
   "$panack" compile "$work/$backend.panack" -o "$output/$backend.bc" > "$output/$backend-compile.out"
   "$vm" check "$output/$backend.bc" > "$output/$backend-verify.out"

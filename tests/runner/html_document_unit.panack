@@ -1,4 +1,4 @@
-import project/src/html/document_test as documents
+import project/packages/html/src/document_test as documents
 import stdlib/testing as testing
 import stdlib/host as host
 

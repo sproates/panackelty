@@ -1,6 +1,6 @@
-import project/src/html/html as html
-import project/src/html/document as parser
-import project/src/html/query as query
+import project/packages/html/src/html as html
+import project/packages/html/src/document as parser
+import project/packages/html/src/query as query
 import stdlib/time as time
 import stdlib/host as host
 

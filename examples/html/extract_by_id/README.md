@@ -1,9 +1,9 @@
 # Extract a saved page element by its literal ID
 
-Run from the checkout:
+Run from the development checkout:
 
 ```sh
-PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/extract_by_id/main.panack tests/fixtures/html_identifiers/orders.html 'order:1042'
+./bin/panack run --project examples/html/extract_by_id/panack.json tests/fixtures/html_identifiers/orders.html 'order:1042'
 ```
 
 Output: `Notebook: dispatched`.
@@ -13,4 +13,5 @@ so punctuation cannot introduce a different selector. Passing `order:1042,p`
 looks for that exact ID; it does not select every paragraph. Missing IDs, invalid
 input and resource limits produce explicit errors before output.
 
-The HTML facade is a development checkout API pending package publication.
+The same project works in a development native archive. Use its `bin/panack`
+and pass your own HTML file. Published alpha.16 does not include this package.

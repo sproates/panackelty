@@ -252,59 +252,59 @@
       "reason": "P02 package and host-adapter behaviour is checked by focused unit and public CLI tests outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
     },
     {
-      "path": "src/html/comment.panack",
+      "path": "packages/html/src/comment.panack",
       "reason": "Internal comment scanner covered by focused unit and upstream-corpus assertions; source-coverage collection is not yet integrated."
     },
     {
-      "path": "src/html/comment_test.panack",
+      "path": "packages/html/src/comment_test.panack",
       "reason": "Internal comment-scanner test support, executed by the unit runner; source-coverage collection is not yet integrated."
     },
     {
-      "path": "src/html/document.panack",
+      "path": "packages/html/src/document.panack",
       "reason": "Development document parser and extraction are checked by focused source/saved-bytecode tests outside coverage collection."
     },
     {
-      "path": "src/html/document_test.panack",
+      "path": "packages/html/src/document_test.panack",
       "reason": "Development document parser test support runs through the unit and functional suites; source coverage is not collected."
     },
     {
-      "path": "src/html/diagnostics.panack",
+      "path": "packages/html/src/diagnostics.panack",
       "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
     },
     {
-      "path": "src/html/entities.panack",
+      "path": "packages/html/src/entities.panack",
       "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
     },
     {
-      "path": "src/html/html.panack",
+      "path": "packages/html/src/html.panack",
       "reason": "Opaque HTML values are covered by the focused HTML session and ownership acceptance; not part of the published full-project collection."
     },
     {
-      "path": "src/html/query.panack",
+      "path": "packages/html/src/query.panack",
       "reason": "Internal HTML queries are covered by the focused HTML session; not part of the published full-project collection."
     },
     {
-      "path": "src/html/references.panack",
+      "path": "packages/html/src/references.panack",
       "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
     },
     {
-      "path": "src/html/selector_names.panack",
+      "path": "packages/html/src/selector_names.panack",
       "reason": "CSS identifier serialization and decoding are covered by the focused HTML session and pinned/golden cases; not part of the published full-project collection."
     },
     {
-      "path": "src/html/text_edits.panack",
+      "path": "packages/html/src/text_edits.panack",
       "reason": "Internal ordered text-edit support has direct source/saved-bytecode tests and a focused native session outside the published measured corpus."
     },
     {
-      "path": "src/html/topology.panack",
+      "path": "packages/html/src/topology.panack",
       "reason": "Internal ordered HTML tree repair; exercised by focused native assertions outside the published baseline corpus."
     },
     {
-      "path": "src/html/topology_slots.panack",
+      "path": "packages/html/src/topology_slots.panack",
       "reason": "Internal paged topology storage candidate has direct source/saved-bytecode tests and a focused native session outside the published measured corpus; parser integration remains gated."
     },
     {
-      "path": "src/html/tools/entity_data.panack",
+      "path": "packages/html/src/tools/entity_data.panack",
       "reason": "Panackelty entity generation uses pinned data and source/bytecode oracle checks outside the measured corpus."
     },
     {

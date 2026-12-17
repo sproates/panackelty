@@ -1,8 +1,8 @@
-pub import project/src/html/topology as tree
-pub import project/src/html/topology_slots as slots
+pub import project/packages/html/src/topology as tree
+pub import project/packages/html/src/topology_slots as slots
 pub import stdlib/testing as testing
 import stdlib/host as host
-import project/src/html/document as html
+import project/packages/html/src/document as html
 import project/tests/html_structure as structure
 
 pure sample(): Result[slots.Written, slots.Problem] {

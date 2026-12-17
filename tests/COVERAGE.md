@@ -1,5 +1,10 @@
 # Specification coverage
 
+HTML package acceptance checks installed inventory, local dependency locks,
+source and verified saved-bytecode extraction, unexported-module rejection and
+opaque-field/constructor rejection outside the checkout. The archive smoke
+suite owns relocation acceptance; existing component assertions remain intact.
+
 Opaque-record coverage checks owner access and external rejection through aliases,
 re-exports, contextual literals, updates and destructuring. It also checks public
 guard validation without leaking field access into caller code, compiler-cache

@@ -10,7 +10,7 @@ reconstruction/adoption.
 
 ## Representation and scope
 
-`src/html/topology_slots.panack` uses a persistent tree with at most 32 entries in
+`packages/html/src/topology_slots.panack` uses a persistent tree with at most 32 entries in
 each branch map and leaf page. Sequential IDs address logical slots. Capacity
 grows from 32 to 1,024 to 32,768 by retaining the old root as the first child.
 A write copies the selected path and bounded maps, sharing untouched branches

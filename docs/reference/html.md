@@ -1,13 +1,14 @@
 # HTML values (development checkout)
 
-The `html` facade is available from `project/src/html/html`. It is not yet a
-published package. The parser remains a bounded development implementation;
+The `panackelty.html` package exports `html/document`. Add it as a local
+dependency named `html`; see the [package guide](https://github.com/sproates/panackelty/blob/next/packages/html/README.md).
+It is included in development native archives, but has not yet been published. The parser remains a bounded development implementation;
 unsupported rules and resource exhaustion return errors. See the
-[delivery record](../roadmap/records/html-public-handles.md) for tested scope and
+[delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-public-handles.md) for tested scope and
 remaining limits.
 
 ```text
-import project/src/html/html as html
+import html/document as html
 
 document <- html.parse(source) or problem { return Error(problem.detail) }
 anchors <- document.select("article a[href]") or problem { return Error(problem.render()) }
@@ -95,12 +96,12 @@ optional whitespace terminator; CRLF counts as one terminator. Numeric zero,
 surrogates and out-of-range values decode to U+FFFD. Raw NUL, dangling backslashes
 and backslash-newline are syntax errors. Bare `-` and `-1` require escaping.
 Unicode identifier ranges follow the pinned CSS Syntax draft of 29 November 2026.
-The [design record](../roadmap/records/html-selector-identifier-helper.md) defines
+The [design record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-selector-identifier-helper.md) defines
 those ranges and the intentional differences from browser `CSS.escape`.
 
 Assembly takes O(B log B) time and O(B) live storage in the bounded processed
 size B. A small cap inspects only a bounded prefix even for a large input string.
-See the [dynamic-ID example](../../examples/html/extract_by_id/README.md).
+See the [dynamic-ID example](https://github.com/sproates/panackelty/blob/next/examples/html/extract_by_id/README.md).
 
 Search excludes its receiver, deduplicates in document order and stays inside its
 scope. Template content is excluded until explicitly entered. Empty results are

@@ -1,9 +1,9 @@
 pub import stdlib/testing as testing
 import stdlib/host as host
-import project/src/html/html as html
-import project/src/html/document as parser
-import project/src/html/query as query
-import project/src/html/selector_names as names
+import project/packages/html/src/html as html
+import project/packages/html/src/document as parser
+import project/packages/html/src/query as query
+import project/packages/html/src/selector_names as names
 
 pure fragment(source: Str): Result[html.Fragment, html.ParseError] {
   html.parse_fragment(source, html.FragmentContext(html.Namespace.Html(), "div", [], html.DocumentMode.NoQuirks(), false))

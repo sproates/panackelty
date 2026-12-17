@@ -1,4 +1,4 @@
-import project/src/html/topology_slots as slots
+import project/packages/html/src/topology_slots as slots
 import stdlib/time as time
 import stdlib/host as host
 

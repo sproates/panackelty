@@ -23,7 +23,7 @@ function exportPlan(tool,entry,prefix) {
 async function baseline(output, allowDirty = false, options = {}) {
   const manifestBytes = regular(path.join(checkout,'tests/source_coverage/manifest.json'));
   const manifest = JSON.parse(manifestBytes);
-  const tracked = command(['git','ls-files','src']).trim().split('\n').filter(p=>p.endsWith('.panack')).sort();
+  const tracked = command(['git','ls-files','src','packages/html/src']).trim().split('\n').filter(p=>p.endsWith('.panack')).sort();
   validateManifest(manifest,tracked);
   const policyBytes = regular(path.join(checkout,'tests/source_coverage/policy.json'));
   const policy = JSON.parse(policyBytes);

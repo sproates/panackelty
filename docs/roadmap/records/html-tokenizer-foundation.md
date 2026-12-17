@@ -7,7 +7,7 @@ It doesn't publish the proposed `html` API or require a new opacity feature.
 
 ## Delivered behaviour in this branch
 
-The pure [comment scanner](../../../src/html/comment.panack) consumes one
+The pure [comment scanner](../../../packages/html/src/comment.panack) consumes one
 `<!--` comment using all comment-state transitions, including malformed endings,
 nested-comment recovery and EOF. Its private cursor normalises line breaks,
 tracks original UTF-8 spans and Unicode-scalar positions, and reports input
@@ -16,7 +16,7 @@ permissive mode returns counted, bounded diagnostic detail. Explicit input,
 output and deterministic-work limits fail with structured errors. A binary-carry
 builder avoids repeated concatenation of the entire growing token.
 
-The [component contract](../../../src/html/README.md) defines units, zero limits,
+The [component contract](../../../packages/html/src/README.md) defines units, zero limits,
 input conversion limits and unconsumed suffix behaviour. This is one token scanner,
 not a complete tokenizer, document parser, exported package or crawler.
 

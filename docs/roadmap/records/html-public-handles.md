@@ -2,7 +2,7 @@
 
 17 December 2026. RM#191 / GI#789. This delivers the second batch in the
 [public-value design](html-public-value-design.md), on validated integration into
-`next`. The checkout facade is `src/html/html.panack`; package publication and
+`next`. The checkout facade is `packages/html/src/html.panack`; package publication and
 `html.identifier` remain separate work. No release or website publication is
 claimed.
 

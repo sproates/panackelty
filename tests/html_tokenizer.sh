@@ -9,13 +9,13 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
-"$panack" src/html/comment_test.panack > "$work/unit-source.out"
+"$panack" packages/html/src/comment_test.panack > "$work/unit-source.out"
 grep -qx 'tests: 40, failures: 0' "$work/unit-source.out"
-"$panack" compile src/html/comment_test.panack -o "$work/unit.bc" > /dev/null
+"$panack" compile packages/html/src/comment_test.panack -o "$work/unit.bc" > /dev/null
 "$vm" check "$work/unit.bc" > /dev/null
 "$panack" run "$work/unit.bc" > "$work/unit-bytecode.out"
 cmp "$work/unit-source.out" "$work/unit-bytecode.out"
-cp src/html/comment.panack src/html/diagnostics.panack "$work/"
+cp packages/html/src/comment.panack packages/html/src/diagnostics.panack "$work/"
 node tests/html_tokenizer_generate.cjs tests/fixtures/html_tokenizer/comments.json > "$work/main.panack"
 "$panack" "$work/main.panack" > "$work/corpus-source.out"
 grep -qx 'HTML comment corpus: 198, failures: 0' "$work/corpus-source.out"

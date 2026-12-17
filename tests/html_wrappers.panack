@@ -1,4 +1,4 @@
-pub import project/src/html/document as html
+pub import project/packages/html/src/document as html
 pub import stdlib/testing as testing
 import project/tests/html_structure as structure
 import project/tests/html_head_recovery as head

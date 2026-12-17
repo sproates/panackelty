@@ -1,10 +1,10 @@
 # Extract product records
 
-This checkout example uses the public HTML value facade. The `html` package has
-not yet been published.
+This example consumes the local `panackelty.html` package through its public
+`html/document` export. Use a matching development toolchain.
 
 ```sh
-PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/extract_products/main.panack tests/fixtures/html_document/products.html
+./bin/panack run --project examples/html/extract_products/panack.json tests/fixtures/html_document/products.html
 ```
 
 `element_children()` skips indentation text and comments between cards. Each

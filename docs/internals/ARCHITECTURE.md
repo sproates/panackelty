@@ -3105,6 +3105,17 @@ before body/table rules discard it, retaining head/frameset/after-body transitio
 and initial-newline semantics. See the
 [input recovery record](../roadmap/records/html-input-character-recovery.md).
 
+### Opaque HTML values
+
+`src/html/html.panack` wraps the internal parser/query engine with opaque immutable
+documents, fragments, nodes and elements. Parse completion validates canonical
+order and builds paged parent/child/sibling links within the remaining work budget.
+Handles share the prepared tree; diagnostics remain outside element equality.
+Selectors and text reuse prepared order without repeated whole-tree validation.
+Balanced concatenation constructs result arrays with explicit copy-work and peak
+storage allowances. The [delivery record](../roadmap/records/html-public-handles.md)
+documents ownership tests and the bounded quadratic recovered-order fallback.
+
 ### Internal HTML query engine
 
 `src/html/query.panack` consumes parsed node arrays without changing the parser.

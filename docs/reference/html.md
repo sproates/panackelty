@@ -1,0 +1,128 @@
+# HTML values (development checkout)
+
+The `html` facade is available from `project/src/html/html`. It is not yet a
+published package. The parser remains a bounded development implementation;
+unsupported rules and resource exhaustion return errors. See the
+[delivery record](../roadmap/records/html-public-handles.md) for tested scope and
+remaining limits.
+
+```text
+import project/src/html/html as html
+
+document <- html.parse(source) or problem { return Error(problem.detail) }
+anchors <- document.select("article a[href]") or problem { return Error(problem.render()) }
+for anchor in anchors {
+  label <- anchor.text() or problem { return Error(problem.render()) }
+  Some(address) <- anchor.attribute("href") {
+    print("${label}: ${address}")
+  }
+}
+```
+
+## Parsing and configuration
+
+- `parse(source: Str, configuration: Options = options()): Result[Document, ParseError]`
+- `parse_fragment(source: Str, context: FragmentContext, configuration: Options = options()): Result[Fragment, ParseError]`
+- `options(): Options`
+- `query_options(): QueryOptions`
+
+`Options` contains `strict`, `input_bytes`, `nodes`, `depth`, `attributes`,
+`output_bytes`, `work`, `diagnostics` and `scripting`. Defaults are permissive,
+1 MiB input/output, 65,536 nodes/attributes, depth 256, 67,108,864 work units,
+64 retained diagnostics and scripting disabled. Preparation shares the parse
+work budget; the node limit also bounds prepared navigation entries.
+
+`FragmentContext` contains `namespace`, `name`, `attributes`, `mode` and
+`form_ancestor`. It describes the existing container; it is not inserted into
+the returned fragment. For example:
+
+```text
+context = html.FragmentContext(html.Namespace.Html(), "div", [], html.DocumentMode.NoQuirks(), false)
+fragment <- html.parse_fragment("<p>Hello</p>", context)
+```
+
+`QueryOptions` contains `selector_bytes`, `complexity`, `compile_work`, `work`,
+`storage`, `results` and `output_bytes`. Defaults are 4,096 selector bytes,
+256 complexity units, 1,048,576 compile-work units, 16,777,216 execution-work
+units, 65,536 storage slots, 16,384 results and 1,048,576 output bytes. Each call
+starts fresh counters; a failed query leaves the document usable. Result-handle
+construction reserves three slots per result for indices and temporary/result
+arrays. Its conservative work allowance is `depth + count * (depth + 2)`, where
+`depth` is the smallest integer with `2^depth >= count`; empty results cost zero
+handle-construction work. These budgets do not bound wall-clock time or process
+memory.
+
+## Search and extraction
+
+`Document`, `Fragment` and `Element` provide:
+
+- `select(selector: Str, configuration: QueryOptions = query_options()): Result[[Element], QueryError]`
+- `select_first(selector: Str, configuration: QueryOptions = query_options()): Result[Option[Element], QueryError]`
+- `text(configuration: QueryOptions = query_options()): Result[Str, QueryError]`
+- `children(configuration: QueryOptions = query_options()): Result[[Node], QueryError]`
+- `element_children(configuration: QueryOptions = query_options()): Result[[Element], QueryError]`
+- `as_node(): Node`
+
+Selectors currently support ASCII tag/ID/class identifiers, universal selectors,
+unqualified attribute presence and quoted equality, child/descendant combinators
+and comma-separated groups. Unsupported syntax is an error, including in an
+unused group passed to `select_first`. The identifier-escaping helper and matching
+parser support have not yet shipped. There is no public `find` API.
+
+Search excludes its receiver, deduplicates in document order and stays inside its
+scope. Template content is excluded until explicitly entered. Empty results are
+successful; text preserves whitespace and excludes template subtrees. Extracted
+strings and application records do not retain a document backlink.
+
+## Nodes and elements
+
+`Node` provides `kind()`, `name()`, `namespace()`, `offset()`, `implied()`,
+`value(): Option[Str]`, `as_element(): Option[Element]`, `parent()`,
+`previous_sibling()`, `next_sibling()`, `children()` and `element_children()`.
+Parent/sibling results are `Option[Node]`; roots have no external relatives.
+`value()` returns text, comment content or processing-instruction data, and None
+for elements and roots. It does not concatenate descendants. `name()` supplies
+kind-specific names, including a processing instruction's target.
+
+`Element` also provides `name(): Str`, `namespace(): Namespace`,
+`attributes(): [Attribute]`, `attribute(name: Str): Option[Str]`,
+`attribute_ns(namespace: Namespace, name: Str): Option[Str]`, parent/sibling
+navigation and `template_content(): Option[Fragment]`. Attribute lookup uses the
+stored local name and preserves absent versus empty values; ordinary `attribute`
+only matches unqualified attributes. `attributes()` returns immutable value data.
+
+`children()` includes text and comments. `element_children()` is useful for
+whitespace-heavy lists of application records. Template-content roots are accessed
+through `template_content()`, not as ordinary children. Their parent/sibling
+navigation does not lead back to the owning template.
+
+## Diagnostics, metadata and value behaviour
+
+`Document.diagnostics(): Diagnostics`, `mode(): DocumentMode` and
+`doctype(): Option[Declaration]` expose document metadata.
+`Fragment.diagnostics(): Option[Diagnostics]` is Some for separately parsed
+fragments and None for template views. `Fragment.mode()` returns the owning tree's
+mode. `Diagnostics` contains `issues`, total `count` and `truncated`.
+`Diagnostic`, `DiagnosticCode`, `Position`, `Span`, `CommentError` and
+`CommentFailure` are available through the facade, alongside `ParseError` and
+`Problem`. Diagnostic spans retain original input positions.
+
+`QueryError` contains `code: Code`, `offset: Nat` and `detail: Str`, and provides
+`render(): Str`. Syntax offsets are selector-byte positions. Other errors may
+carry a tree position or zero and must not be treated as source-byte offsets;
+the renderer deliberately omits a byte label for those codes.
+
+The four handle types are opaque: callers can retain them and use their methods,
+but cannot construct them or access their fields. Generic display is
+`Document(<opaque>)`, `Element(<opaque>)`, and the equivalent other type names.
+A handle retains its whole immutable tree after the original document leaves
+scope. Releasing the last handle releases that tree; no explicit close is needed.
+
+Equality compares tree value and canonical position, including document mode and
+retained source-position metadata. Equal-looking siblings are distinct; separately
+parsed equivalent trees may produce equal corresponding handles. Node/Element
+conversion preserves position, but the two nominal types remain distinct.
+Document equality also includes diagnostics/doctype metadata; fragment equality
+includes its root and optional diagnostics. Query history does not affect equality.
+Equality and Map/Set key operations retain ordinary language costs, outside query
+budgets. Worker snapshots retain the usual transport limits and may copy the tree.

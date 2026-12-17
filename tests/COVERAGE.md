@@ -4383,6 +4383,17 @@ are retained. The new extraction fixture checks literal recovery in source and
 saved v10. The combined cycle has 19 HTML suites and 503 native assertions.
 See the [record](../docs/roadmap/records/html-input-character-recovery.md).
 
+## Public HTML handles
+
+Seventeen assertion groups cover retained opaque values, equality, navigation,
+templates, namespaces, recovered order, diagnostics, independent query limits and
+exact/one-short construction budgets. The native HTML collection now has 539
+assertions. Source and verified saved-bytecode acceptance also reject external
+field access/construction and exercise complete product extraction/error paths.
+Native allocation tests prove shared trees, last-handle release, detached strings
+and bounded snapshot reservation cleanup. See the
+[delivery record](../docs/roadmap/records/html-public-handles.md).
+
 ## HTML navigation and selectors
 
 The focused query suite adds 19 groups covering the documented selector subset,

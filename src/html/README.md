@@ -585,8 +585,8 @@ error, even when an earlier selector group matches. Independent deterministic
 limits bound parsing, matching, storage, results and text. The
 [contract and delivery record](../../docs/roadmap/records/html-navigation-selectors.md)
 defines grammar, case rules, scopes and costs. These indexed development records
-are not the eventual opaque public handles; module-private representation and
-public packaging remain unresolved.
+remain editable internal values. The opaque facade below validates them once;
+public packaging remains open.
 
 ```sh
 PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/query_saved_page/main.panack tests/fixtures/html_document/query.html 'nav > a[href], .notice'
@@ -594,3 +594,22 @@ PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/query_saved_page/mai
 
 Run `sh tests/html_queries.sh` for source/saved-v10 assertions and the complete
 saved-page example, including its input and selector error paths.
+
+## Opaque HTML facade
+
+`html.panack` exposes opaque `Document`, `Fragment`, `Node` and `Element` values.
+Parsing prepares canonical order and paged navigation within the remaining parse
+budget. Handles share their immutable tree, and queries avoid repeated whole-tree
+validation. Templates expose explicit fragment views with isolated navigation.
+The facade uses `select` and `select_first`; it does not expose internal `find`.
+
+See the [API reference](../../docs/reference/html.md) and
+[product extraction example](../../examples/html/extract_products/README.md).
+This is a checkout API, not a published package. Identifier escaping remains
+separate work. Large recovered trees can still exhaust preparation's work budget;
+the [delivery record](../../docs/roadmap/records/html-public-handles.md) records
+measurements and ownership evidence.
+
+`tests/html_handles.sh` covers source/saved execution, privacy, native ownership
+and complete example outputs/error paths. The document launcher owns this suite
+within the focused HTML cycle; do not run it a second time alongside that cycle.

@@ -1,0 +1,268 @@
+// Public value facade. Package publication is a separate delivery milestone.
+pub import "document.panack"::{Options, ParseError, Problem, Namespace, Kind, Attribute, DocumentMode, Declaration, FragmentContext}
+pub import "diagnostics.panack"::{Diagnostic, Code as DiagnosticCode, Position, Span}
+pub import "comment.panack"::{ScanError as CommentError, Failure as CommentFailure}
+pub import "query.panack"::{Code}
+import "document.panack" as parser
+import "query.panack" as query
+
+pub record QueryOptions {
+  selector_bytes: Nat, complexity: Nat, compile_work: Nat, work: Nat,
+  storage: Nat, results: Nat, output_bytes: Nat
+}
+pub record QueryError { code: Code, offset: Nat, detail: Str }
+pub record Diagnostics { issues: [Diagnostic], count: Nat, truncated: Bool }
+
+pub opaque record Document { tree: query.PreparedTree, notes: Diagnostics, declaration: Option[Declaration] }
+pub opaque record Fragment { tree: query.PreparedTree, index: Nat, notes: Option[Diagnostics] }
+pub opaque record Node { tree: query.PreparedTree, index: Nat }
+pub opaque record Element { tree: query.PreparedTree, index: Nat }
+
+pub pure options(): Options {
+  Options(false, 1048576, 65536, 256, 65536, 1048576, 67108864, 64, false)
+}
+
+pub pure query_options(): QueryOptions {
+  QueryOptions(4096, 256, 1048576, 16777216, 65536, 16384, 1048576)
+}
+
+pure internal_options(value: QueryOptions): query.Options {
+  query.Options(value.selector_bytes, value.complexity, value.compile_work,
+    value.work, value.storage, value.results, value.output_bytes)
+}
+
+pure query_error(problem: query.Problem): QueryError {
+  QueryError(problem.code, problem.offset, problem.detail)
+}
+
+impl QueryError {
+  pub pure render(): Str {
+    if self.code == Code.Syntax() { "Query at byte ${self.offset}: ${self.detail}" }
+    else { "Query: ${self.detail}" }
+  }
+}
+
+// Parsing and preparation share one work budget. No factory accepts a caller's
+// internal tree, and preparation counters are not part of handle equality.
+pure prepare(nodes: [parser.Node], used: Nat, configuration: Options, mode: DocumentMode): Result[query.PreparedTree, ParseError] {
+  budget = configuration.work
+  remaining = if budget >= used { (budget / 1 - used).nat() } else {
+    return Error(ParseError(Problem.WorkLimit(), 0, "parse work limit"))
+  }
+  limits = query.Options(0, 0, 0, remaining,
+    configuration.nodes, configuration.nodes, configuration.output_bytes)
+  prepared <- query.prepare(nodes, limits, mode) or problem {
+    kind = if problem.code == Code.WorkLimit() { Problem.WorkLimit() }
+      else if problem.code == Code.StorageLimit() { Problem.NodeLimit() }
+      else { Problem.Unsupported() }
+    return Error(ParseError(kind, problem.offset, problem.detail))
+  }
+  Ok(prepared.tree)
+}
+
+pub pure parse(source: Str, configuration: Options = options()): Result[Document, ParseError] {
+  parsed <- parser.parse(source, configuration)
+  tree <- prepare(parsed.nodes, parsed.work, configuration, parsed.mode)
+  notes = Diagnostics(parsed.diagnostics, parsed.diagnostic_count, parsed.diagnostics_truncated)
+  Ok(Document(tree, notes, parsed.doctype))
+}
+
+pub pure parse_fragment(source: Str, context: FragmentContext, configuration: Options = options()): Result[Fragment, ParseError] {
+  parsed <- parser.parse_fragment(source, context, configuration)
+  tree <- prepare(parsed.nodes, parsed.work, configuration, parsed.mode)
+  notes = Diagnostics(parsed.diagnostics, parsed.diagnostic_count, parsed.diagnostics_truncated)
+  Ok(Fragment(tree, 0, Some(notes)))
+}
+
+// Balanced concatenation avoids repeated appends of tree-retaining handles.
+// The compiler currently lowers map callbacks through append as well.
+pure elements(tree: query.PreparedTree, indices: [Nat], start: Nat, count: Nat): [Element] {
+  if count == 0 { return [] }
+  if count == 1 { return [Element(tree, indices[start])] }
+  half = count.divide(2)
+  rest = (count / 1 - half).nat()
+  left = elements(tree, indices, start, half)
+  right = elements(tree, indices, start + half, rest)
+  left.concat(right)
+}
+
+pure nodes(tree: query.PreparedTree, indices: [Nat], start: Nat, count: Nat): [Node] {
+  if count == 0 { return [] }
+  if count == 1 { return [Node(tree, indices[start])] }
+  half = count.divide(2)
+  rest = (count / 1 - half).nat()
+  left = nodes(tree, indices, start, half)
+  right = nodes(tree, indices, start + half, rest)
+  left.concat(right)
+}
+
+pure handle_work(count: Nat): Nat {
+  if count == 0 { return 0 }
+  mut depth: Nat = 0
+  mut width: Nat = 1
+  while width < count { depth += 1; width *= 2 }
+  // Handle construction, singleton references and at most depth copies of each
+  // reference. The depth calculation is charged too; no tree payload is copied.
+  depth + count * (depth + 2)
+}
+
+pure select(tree: query.PreparedTree, scope: Nat, selector: Str, configuration: QueryOptions): Result[[Element], QueryError] {
+  // Reserve balanced result construction as well as the engine's index list.
+  limits = internal_options(configuration)
+  selected <- query.prepared_select(tree, scope, selector, limits, false) or problem {
+    return Error(query_error(problem))
+  }
+  count = selected.indices.len()
+  if selected.work + handle_work(count) > configuration.work {
+    return Error(QueryError(Code.WorkLimit(), scope, "handle result work limit"))
+  }
+  if count * 3 > configuration.storage {
+    return Error(QueryError(Code.StorageLimit(), scope, "handle result storage limit"))
+  }
+  Ok(elements(tree, selected.indices, 0, count))
+}
+
+pure select_first(tree: query.PreparedTree, scope: Nat, selector: Str, configuration: QueryOptions): Result[Option[Element], QueryError] {
+  selected <- query.prepared_select(tree, scope, selector, internal_options(configuration), true) or problem {
+    return Error(query_error(problem))
+  }
+  if selected.indices.len() == 0 { return Ok(None()) }
+  Ok(Some(Element(tree, selected.indices[0])))
+}
+
+pure text(tree: query.PreparedTree, scope: Nat, configuration: QueryOptions): Result[Str, QueryError] {
+  result <- query.prepared_text(tree, scope, internal_options(configuration)) or problem {
+    return Error(query_error(problem))
+  }
+  Ok(result.value)
+}
+
+pure child_indices(tree: query.PreparedTree, scope: Nat, configuration: QueryOptions, only_elements: Bool): Result[[Nat], QueryError] {
+  selected <- query.prepared_children(tree, scope, internal_options(configuration), only_elements) or problem {
+    return Error(query_error(problem))
+  }
+  count = selected.indices.len()
+  if selected.work + handle_work(count) > configuration.work {
+    return Error(QueryError(Code.WorkLimit(), scope, "child handle work limit"))
+  }
+  if count * 3 > configuration.storage {
+    return Error(QueryError(Code.StorageLimit(), scope, "child handle storage limit"))
+  }
+  Ok(selected.indices)
+}
+
+pure children(tree: query.PreparedTree, scope: Nat, configuration: QueryOptions): Result[[Node], QueryError] {
+  indices <- child_indices(tree, scope, configuration, false)
+  Ok(nodes(tree, indices, 0, indices.len()))
+}
+
+pure element_children(tree: query.PreparedTree, scope: Nat, configuration: QueryOptions): Result[[Element], QueryError] {
+  indices <- child_indices(tree, scope, configuration, true)
+  Ok(elements(tree, indices, 0, indices.len()))
+}
+
+pure node(tree: query.PreparedTree, index: Option[Nat]): Option[Node] {
+  match index {
+    Some(value) => if value < tree.nodes.len() { Some(Node(tree, value)) } else { None() },
+    None() => None()
+  }
+}
+
+pure relative(tree: query.PreparedTree, index: Nat, direction: query.Direction): Option[Node] {
+  Some(links) <- query.navigation(tree, index) {
+    target = match direction {
+      query.Direction.Parent() => links.parent,
+      query.Direction.PreviousSibling() => links.previous,
+      query.Direction.NextSibling() => links.next
+    }
+    return node(tree, target)
+  }
+  None()
+}
+
+impl Document {
+  pub pure as_node(): Node { Node(self.tree, 0) }
+  pub pure diagnostics(): Diagnostics { self.notes }
+  pub pure mode(): DocumentMode { self.tree.mode }
+  pub pure doctype(): Option[Declaration] { self.declaration }
+  pub pure select(selector: Str, configuration: QueryOptions = query_options()): Result[[Element], QueryError] {
+    select(self.tree, 0, selector, configuration)
+  }
+  pub pure select_first(selector: Str, configuration: QueryOptions = query_options()): Result[Option[Element], QueryError] {
+    select_first(self.tree, 0, selector, configuration)
+  }
+  pub pure text(configuration: QueryOptions = query_options()): Result[Str, QueryError] { text(self.tree, 0, configuration) }
+  pub pure children(configuration: QueryOptions = query_options()): Result[[Node], QueryError] { children(self.tree, 0, configuration) }
+  pub pure element_children(configuration: QueryOptions = query_options()): Result[[Element], QueryError] { element_children(self.tree, 0, configuration) }
+}
+
+impl Fragment {
+  pub pure as_node(): Node { Node(self.tree, self.index) }
+  pub pure diagnostics(): Option[Diagnostics] { self.notes }
+  pub pure mode(): DocumentMode { self.tree.mode }
+  pub pure select(selector: Str, configuration: QueryOptions = query_options()): Result[[Element], QueryError] {
+    select(self.tree, self.index, selector, configuration)
+  }
+  pub pure select_first(selector: Str, configuration: QueryOptions = query_options()): Result[Option[Element], QueryError] {
+    select_first(self.tree, self.index, selector, configuration)
+  }
+  pub pure text(configuration: QueryOptions = query_options()): Result[Str, QueryError] { text(self.tree, self.index, configuration) }
+  pub pure children(configuration: QueryOptions = query_options()): Result[[Node], QueryError] { children(self.tree, self.index, configuration) }
+  pub pure element_children(configuration: QueryOptions = query_options()): Result[[Element], QueryError] { element_children(self.tree, self.index, configuration) }
+}
+
+impl Node {
+  pub pure kind(): Kind { self.tree.nodes[self.index].kind }
+  pub pure name(): Str { self.tree.nodes[self.index].name }
+  pub pure namespace(): Namespace { self.tree.nodes[self.index].namespace }
+  pub pure offset(): Nat { self.tree.nodes[self.index].offset }
+  pub pure implied(): Bool { self.tree.nodes[self.index].implied }
+  pub pure value(): Option[Str] {
+    kind = self.kind()
+    if kind == Kind.Text() || kind == Kind.CommentNode() || kind == Kind.ProcessingInstruction() {
+      Some(self.tree.nodes[self.index].text)
+    } else { None() }
+  }
+  pub pure as_element(): Option[Element] {
+    if self.kind() == Kind.Element() { Some(Element(self.tree, self.index)) } else { None() }
+  }
+  pub pure parent(): Option[Node] { relative(self.tree, self.index, query.Direction.Parent()) }
+  pub pure previous_sibling(): Option[Node] { relative(self.tree, self.index, query.Direction.PreviousSibling()) }
+  pub pure next_sibling(): Option[Node] { relative(self.tree, self.index, query.Direction.NextSibling()) }
+  pub pure children(configuration: QueryOptions = query_options()): Result[[Node], QueryError] { children(self.tree, self.index, configuration) }
+  pub pure element_children(configuration: QueryOptions = query_options()): Result[[Element], QueryError] { element_children(self.tree, self.index, configuration) }
+}
+
+impl Element {
+  pub pure as_node(): Node { Node(self.tree, self.index) }
+  pub pure name(): Str { self.tree.nodes[self.index].name }
+  pub pure namespace(): Namespace { self.tree.nodes[self.index].namespace }
+  pub pure attributes(): [Attribute] { self.tree.nodes[self.index].attributes }
+  pub pure attribute(name: Str): Option[Str] { self.attribute_ns(Namespace.NoNamespace(), name) }
+  pub pure attribute_ns(namespace: Namespace, name: Str): Option[Str] {
+    for attribute in self.tree.nodes[self.index].attributes {
+      if attribute.namespace == namespace && attribute.name == name { return Some(attribute.value) }
+    }
+    None()
+  }
+  pub pure parent(): Option[Node] { relative(self.tree, self.index, query.Direction.Parent()) }
+  pub pure previous_sibling(): Option[Node] { relative(self.tree, self.index, query.Direction.PreviousSibling()) }
+  pub pure next_sibling(): Option[Node] { relative(self.tree, self.index, query.Direction.NextSibling()) }
+  pub pure template_content(): Option[Fragment] {
+    match query.template_index(self.tree, self.index) {
+      Some(index) => if index < self.tree.nodes.len() {
+        Some(Fragment(self.tree, index, None()))
+      } else { None() },
+      None() => None()
+    }
+  }
+  pub pure select(selector: Str, configuration: QueryOptions = query_options()): Result[[Element], QueryError] {
+    select(self.tree, self.index, selector, configuration)
+  }
+  pub pure select_first(selector: Str, configuration: QueryOptions = query_options()): Result[Option[Element], QueryError] {
+    select_first(self.tree, self.index, selector, configuration)
+  }
+  pub pure text(configuration: QueryOptions = query_options()): Result[Str, QueryError] { text(self.tree, self.index, configuration) }
+  pub pure children(configuration: QueryOptions = query_options()): Result[[Node], QueryError] { children(self.tree, self.index, configuration) }
+  pub pure element_children(configuration: QueryOptions = query_options()): Result[[Element], QueryError] { element_children(self.tree, self.index, configuration) }
+}

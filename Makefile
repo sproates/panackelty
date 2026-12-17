@@ -395,6 +395,16 @@ native-fault-build: $(BUILD_DIR)/fault/test_faults
 native-fault: native-fault-build
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/fault/test_faults)"
 
+$(BUILD_DIR)/fault/html-injection.c: tests/unit/vm/fault_injection.c
+	@mkdir -p "$(@D)"
+	@sed 's/allocations\[32768\]/allocations[262144]/' $< > $@
+
+$(BUILD_DIR)/fault/html-injection.o: $(BUILD_DIR)/fault/html-injection.c tests/unit/vm/fault_injection.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -Itests/unit/vm -c $< -o $@
+
+$(BUILD_DIR)/vm/test_html_handles: tests/html_handle_ownership.c $(FAULT_OBJECTS) $(BUILD_DIR)/fault/html-injection.o
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/html-injection.o -o $@ $(LDLIBS)
+
 -include $(FAULT_OBJECTS:.o=.d)
 
 .PHONY: native-unit native-module-build native-sanitize native-instrumented-check

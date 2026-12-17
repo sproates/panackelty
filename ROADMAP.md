@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [public HTML handles](docs/roadmap/records/html-public-handles.md) add opaque documents, fragments, nodes and elements, prepared navigation and a complete product-extraction example. Delivery takes effect on validated integration into `next`. Identifier escaping, packaging, larger recovered-page preparation, comparative acceptance and crawling remain open.
+
 RM#191 / GI#789: [opaque records](docs/roadmap/records/opaque-record-implementation.md) implement the approved module-private representation prerequisite, with v10 metadata and redacted display. Delivery takes effect on validated integration into `next`. Public HTML handles, identifier escaping, packaging and crawling remain open.
 
 RM#191 / GI#789: [navigation and selectors](docs/roadmap/records/html-navigation-selectors.md) add scoped tag, class, ID and attribute queries, child/descendant groups, text and sibling navigation, with explicit template access. Delivery takes effect on validated integration into `next`. Public handle representation, packaging, broader conformance and crawling remain open.

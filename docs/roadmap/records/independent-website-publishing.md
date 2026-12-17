@@ -83,6 +83,13 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Pending package/release acceptance: the website maintainer should document the
+  opaque HTML facade, scoped selectors, template fragments and complete product
+  extraction workflow. Use the [checkout API](../../reference/html.md) and
+  [delivery evidence](html-public-handles.md), including retained-tree ownership
+  and recovered-page limits. Publish only with the corresponding released package;
+  this entry does not authorise website or article changes.
+
 - **Opaque records, 17 December 2026.** After release allocation and acceptance,
   the website maintainer should document `pub opaque record`, owner-only
   construction and fields, and redacted display in the versioned language

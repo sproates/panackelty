@@ -67,3 +67,5 @@ sh tests/html_fragments.sh
 sh tests/html_input.sh
 
 sh tests/html_queries.sh
+
+sh tests/html_handles.sh

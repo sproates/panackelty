@@ -23,13 +23,14 @@ async title(url: Str): Result[Str, Str] {
   }
   Error("missing title")
 }
+pure delivery_item(item: Item): Item { item }
 async listing(context: Listing): Result[Item, Str] {
   text <- await title(context.url)
-  Ok({ key: context.label, text })
+  Ok(delivery_item({ key: context.label, text }))
 }
 async detail(context: Detail): Result[Item, Str] {
   text <- await title(context.url)
-  Ok({ key: "detail:${context.number}", text })
+  Ok(delivery_item({ key: "detail:${context.number}", text }))
 }
 pure bind[C](route: Route[C], context: C): AsyncFn[Result[Item, Str]] {
   async (): Result[Item, Str] => await route.handler.call(context)

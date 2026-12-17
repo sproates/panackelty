@@ -5,6 +5,7 @@
 #include "decode.h"
 #include "verify.h"
 #include "worker_service.h"
+#include "crawl_delivery.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -209,6 +210,102 @@ static off_t http_probe_received(const char *path)
     return status.st_size;
 }
 
+/* Exercise delivery with the exact Item schema and a real extracted record. */
+static void crawl_delivery_contracts(VMSchemaHandle *type, Value *item)
+{
+    VMCrawlDelivery *delivery = vm_crawl_delivery_create(2, 65536, type, 128, 4096);
+    VMCrawlDelivery *other = vm_crawl_delivery_create(1, 65536, type, 128, 4096);
+    assert(delivery && other);
+    VMQueueTicket first, second, third, taken, foreign;
+    Value *borrowed = NULL;
+    assert(!vm_crawl_delivery_begin_finalise(delivery));
+    assert(!vm_crawl_delivery_finish(delivery, true));
+    Value *wrong = value_size(1);
+    assert(vm_crawl_delivery_admit(delivery, wrong, &first) != QUEUE_COMMITTED);
+    release(wrong);
+    assert(vm_crawl_delivery_report(delivery).accepted == 0);
+    assert(vm_crawl_delivery_admit(delivery, item, &first) == QUEUE_COMMITTED);
+    assert(vm_crawl_delivery_admit(delivery, item, &second) == QUEUE_COMMITTED);
+    assert(vm_crawl_delivery_admit(other, item, &foreign) == QUEUE_COMMITTED);
+    assert(vm_crawl_delivery_admit(delivery, item, &third) == QUEUE_LIMIT);
+    assert(vm_crawl_delivery_report(delivery).acknowledged == 0);
+    assert(!vm_crawl_delivery_resolve(delivery, first, CRAWL_ITEM_ACKNOWLEDGED));
+    assert(vm_crawl_delivery_take(delivery, &taken, &borrowed));
+    assert(taken.owner == first.owner && taken.id == first.id);
+    text_is(field(borrowed, "text"), "Shop");
+    assert(!vm_crawl_delivery_resolve(delivery, foreign, CRAWL_ITEM_ACKNOWLEDGED));
+    assert(!vm_crawl_delivery_resolve(delivery, first, (VMCrawlItemOutcome)99));
+    size_t charged = vm_crawl_delivery_usage(delivery).bytes;
+    retain(borrowed); /* A buffered backend must account for its retained alias. */
+    assert(vm_crawl_delivery_resolve(delivery, first, CRAWL_ITEM_ACKNOWLEDGED));
+    assert(vm_crawl_delivery_usage(delivery).bytes == charged);
+    release(borrowed);
+    assert(vm_crawl_delivery_usage(delivery).bytes < charged);
+    assert(!vm_crawl_delivery_resolve(delivery, first, CRAWL_ITEM_FAILED));
+    assert(vm_crawl_delivery_admit(delivery, item, &third) == QUEUE_COMMITTED);
+    assert(third.id != first.id);
+    assert(!vm_crawl_delivery_resolve(delivery, first, CRAWL_ITEM_ACKNOWLEDGED));
+    assert(vm_crawl_delivery_take(delivery, &taken, &borrowed) && taken.id == second.id);
+    vm_crawl_delivery_stop(delivery); /* Third was never submitted; second remains owned. */
+    vm_crawl_delivery_stop(delivery);
+    VMCrawlDeliveryReport report = vm_crawl_delivery_report(delivery);
+    assert(report.accepted == 3 && report.acknowledged == 1 && report.rejected == 1);
+    assert(!report.pending && report.submitted == 1 && !report.unknown && !report.failed);
+    assert(vm_crawl_delivery_admit(delivery, item, &taken) == QUEUE_CLOSED);
+    assert(!vm_crawl_delivery_begin_finalise(delivery));
+    text_is(field(borrowed, "text"), "Shop");
+    assert(vm_crawl_delivery_resolve(delivery, second, CRAWL_ITEM_UNKNOWN));
+    assert(vm_crawl_delivery_begin_finalise(delivery));
+    assert(!vm_crawl_delivery_begin_finalise(delivery));
+    assert(vm_crawl_delivery_finish(delivery, false));
+    assert(!vm_crawl_delivery_finish(delivery, true));
+    report = vm_crawl_delivery_report(delivery);
+    assert(report.sink == CRAWL_SINK_FAILED && report.unknown == 1 && report.acknowledged == 1);
+    assert(report.accepted == report.acknowledged + report.failed + report.unknown + report.rejected);
+    assert(!vm_crawl_delivery_usage(delivery).bytes && !vm_crawl_delivery_usage(delivery).messages);
+    vm_crawl_delivery_destroy(delivery);
+    vm_crawl_delivery_stop(other);
+    assert(vm_crawl_delivery_report(other).rejected == 1);
+    assert(vm_crawl_delivery_begin_finalise(other) && vm_crawl_delivery_finish(other, true));
+    vm_crawl_delivery_destroy(other);
+
+    delivery = vm_crawl_delivery_create(1, 65536, type, 128, 4096);
+    assert(delivery && vm_crawl_delivery_admit(delivery, item, &first) == QUEUE_COMMITTED);
+    size_t item_bytes = vm_crawl_delivery_usage(delivery).bytes;
+    vm_crawl_delivery_close(delivery); /* Graceful close still submits admitted work. */
+    assert(vm_crawl_delivery_take(delivery, &taken, &borrowed));
+    assert(vm_crawl_delivery_resolve(delivery, taken, CRAWL_ITEM_FAILED));
+    assert(vm_crawl_delivery_begin_finalise(delivery) && vm_crawl_delivery_finish(delivery, true));
+    report = vm_crawl_delivery_report(delivery);
+    assert(report.failed == 1 && report.sink == CRAWL_SINK_FINISHED && !report.acknowledged);
+    vm_crawl_delivery_destroy(delivery);
+    delivery = vm_crawl_delivery_create(1, item_bytes, type, 128, 4096);
+    assert(delivery && vm_crawl_delivery_admit(delivery, item, &first) == QUEUE_COMMITTED);
+    assert(vm_crawl_delivery_take(delivery, &taken, &borrowed));
+    retain(borrowed);
+    assert(vm_crawl_delivery_resolve(delivery, taken, CRAWL_ITEM_ACKNOWLEDGED));
+    assert(vm_crawl_delivery_usage(delivery).messages == 0);
+    assert(vm_crawl_delivery_usage(delivery).bytes == item_bytes);
+    assert(vm_crawl_delivery_admit(delivery, item, &second) == QUEUE_LIMIT);
+    assert(vm_crawl_delivery_report(delivery).accepted == 1);
+    release(borrowed);
+    assert(vm_crawl_delivery_usage(delivery).bytes == 0);
+    assert(vm_crawl_delivery_admit(delivery, item, &second) == QUEUE_COMMITTED);
+    vm_crawl_delivery_stop(delivery);
+    assert(vm_crawl_delivery_report(delivery).rejected == 1);
+    assert(vm_crawl_delivery_begin_finalise(delivery) && vm_crawl_delivery_finish(delivery, true));
+    vm_crawl_delivery_destroy(delivery);
+    delivery = vm_crawl_delivery_create(1, 1, type, 128, 4096);
+    assert(delivery && vm_crawl_delivery_admit(delivery, item, &first) == QUEUE_LIMIT);
+    assert(!vm_crawl_delivery_report(delivery).accepted && !vm_crawl_delivery_usage(delivery).bytes);
+    vm_crawl_delivery_close(delivery);
+    assert(vm_crawl_delivery_begin_finalise(delivery) && vm_crawl_delivery_finish(delivery, true));
+    vm_crawl_delivery_destroy(delivery);
+    assert(!vm_crawl_delivery_create(0, 65536, type, 128, 4096));
+    assert(!vm_crawl_delivery_create(1, 65536, NULL, 128, 4096));
+    puts("crawl delivery: bounded typed items, acknowledgement, cancellation and finalisation passed");
+}
+
 void worker_http_artifact(const char *path, const char *url, const char *received)
 {
     FILE *file = fopen(path, "rb");
@@ -230,6 +327,16 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
         }
     }
     assert(factory);
+    Function *item_function = NULL;
+    for (size_t i = 0; i < loaded.count; i++) {
+        if (!strcmp(loaded.functions[i].name, "delivery_item")) item_function = &loaded.functions[i];
+    }
+    assert(item_function);
+    VMSchemaCall *item_contract = NULL;
+    assert(vm_schema_call_create(loaded.schema_owner, (uint32_t)(item_function - loaded.functions),
+        NULL, 0, &item_contract) == SCHEMA_OK);
+    VMSchemaHandle *item_type = vm_schema_call_parameter(item_contract, 0);
+    assert(item_type);
     VM vm = {.program = &loaded};
     enum { SUCCESS, DENIED, CANCEL, DEADLINE, HTTP_ERROR, CASES };
     for (size_t mode = 0; mode < CASES; mode++) {
@@ -257,6 +364,8 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
         release(jobs); /* The admitted workers now own both typed route captures. */
         assert(vm_worker_group_start(group));
         assert(!vm_worker_group_enable_network(group, tasks[0]));
+        VMCrawlDelivery *delivery = vm_crawl_delivery_create(2, 65536, item_type, 128, 4096);
+        assert(delivery);
         bool interrupted = false;
         for (size_t turn = 0; !vm_worker_group_done(group); turn++) {
             assert(turn < 10000 && vm_worker_group_pump(group, 0, 2048));
@@ -290,6 +399,9 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
                     Value *item = result->as.named.values[0];
                     text_is(field(item, "key"), i ? "detail:7" : "listing");
                     text_is(field(item, "text"), "Shop");
+                    VMQueueTicket ticket;
+                    assert(vm_crawl_delivery_admit(delivery, item, &ticket) == QUEUE_COMMITTED);
+                    if (!i) crawl_delivery_contracts(item_type, item);
                 }
                 VMWorkerOutcome outcome;
                 assert(vm_worker_group_next(group, &outcome) && outcome.reason == WORKER_EXPECTED);
@@ -307,6 +419,24 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
         vm_worker_group_stop(group);
         vm_worker_group_destroy(group);
         assert(!vm.error && http_probe_descriptors() == descriptors);
+        /* Snapshots outlive worker destruction; only consumer resolution counts. */
+        vm_crawl_delivery_close(delivery);
+        assert(vm_crawl_delivery_report(delivery).acknowledged == 0);
+        VMQueueTicket ticket;
+        Value *item;
+        size_t delivered = 0;
+        while (vm_crawl_delivery_take(delivery, &ticket, &item)) {
+            text_is(field(item, "key"), delivered ? "detail:7" : "listing");
+            text_is(field(item, "text"), "Shop");
+            assert(!vm_crawl_delivery_begin_finalise(delivery));
+            assert(vm_crawl_delivery_resolve(delivery, ticket, CRAWL_ITEM_ACKNOWLEDGED));
+            delivered++;
+        }
+        assert(delivered == (mode == SUCCESS ? 2 : 0));
+        assert(vm_crawl_delivery_report(delivery).acknowledged == delivered);
+        assert(vm_crawl_delivery_begin_finalise(delivery) && vm_crawl_delivery_finish(delivery, true));
+        assert(!vm_crawl_delivery_usage(delivery).bytes && !vm_crawl_delivery_usage(delivery).messages);
+        vm_crawl_delivery_destroy(delivery);
     }
     /* A granted parent does not confer transport authority on a child. */
     char address[1024];
@@ -331,6 +461,7 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     assert(vm_tasks_error(session, child));
     assert(strstr(vm_tasks_error(session, child), "HTTP transport is unavailable"));
     vm_tasks_destroy(session);
+    vm_schema_call_release(item_contract);
     free_program(&loaded);
     puts("typed HTTP workers: grants, captures, results, denial, cancellation and deadline passed");
 }

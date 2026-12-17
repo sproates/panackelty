@@ -1,0 +1,47 @@
+// Run from the checkout. Indexed nodes are an internal API pending public handles.
+import project/src/html/document as html
+import project/src/html/query as query
+import stdlib/host as host
+import stdlib/path as paths
+import stdlib/filesystem as files
+import stdlib/encoding/utf8 as utf8
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 2 {
+    host.stderr("Usage: query_saved_page FILE SELECTOR")
+    host.exit(2)
+  }
+  path <- paths.from_text(arguments[0]) or problem {
+    host.stderr("Invalid input path")
+    host.exit(2)
+  }
+  data <- files.read(path, 65536) or problem {
+    host.stderr(problem.render())
+    host.exit(1)
+  }
+  source <- utf8.decode(data) or problem {
+    host.stderr("Input must be UTF-8")
+    host.exit(1)
+  }
+  document <- html.parse(source, html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)) or problem {
+    host.stderr("HTML at byte ${problem.offset}: ${problem.detail}")
+    host.exit(1)
+  }
+  selected <- query.select(document.nodes, 0, arguments[1], query.defaults()) or problem {
+    host.stderr("Query at byte ${problem.offset}: ${problem.detail}")
+    host.exit(1)
+  }
+  mut lines: [Str] = []
+  for index in selected.indices {
+    node = document.nodes[index]
+    text <- query.text(document.nodes, index, query.defaults()) or problem {
+      host.stderr(problem.detail)
+      host.exit(1)
+    }
+    id = html.attribute(node, "id") ?? ""
+    lines = lines.append("${node.name}#${id}: ${text.value}")
+  }
+  for line in lines { print(line) }
+  ()
+}

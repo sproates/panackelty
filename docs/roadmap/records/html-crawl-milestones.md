@@ -15,16 +15,16 @@ comparative acceptance remain unfinished.
 | Document parsing | Named/numeric references, attributes, text/script modes, doctypes/document modes, implied wrappers, scoped end recovery, formatting/adoption, tables/fostering, forms, selects, ruby, noscript, inert processing instructions, frameset documents, context-aware fragments and input-character recovery | Broader corpus/conformance acceptance |
 | Template contents | Separately owned fragments, nested/table recovery, form/formatting isolation and extraction exclusion; delivery takes effect on validated merge of [PR #864](https://github.com/sproates/panackelty/pull/864), with [evidence](html-template-content.md) | DOM patching and public representation; no shadow-root instantiation |
 | Embedded SVG and MathML | Namespaces, integration points, foreign end/start recovery, adjusted names/attributes and CDATA; delivered on validated merge of [PR #863](https://github.com/sproates/panackelty/pull/863) | General conformance and comparative acceptance; no release claim until published |
-| Queries and extraction | Runnable saved-file title/link extraction with ordered nested text and namespace discrimination | Public navigation, selector/query API and extraction ergonomics |
+| Queries and extraction | Saved-file title/link extraction; internal navigation, bounded selectors, scoped text and explicit template access, on validated integration of [this batch](html-navigation-selectors.md) | Public handles and packaging; broader selector features and extraction ergonomics |
 | Crawling | General concurrency primitives are available | Fetching/frontier policy, typed extraction callbacks, scheduling, backpressure, cancellation, retries and result delivery as a working crawler |
 | Applications and acceptance | Saved-page examples and pinned reference corpora exercise parser subsets | Complete practical scraping applications; comparison with Beautiful Soup/Scrapy on correctness, ergonomics and performance; public package/release acceptance |
 
-The current functional parser milestone is input-character recovery.
-Public navigation/query APIs follow its validated integration. Public queries and crawling
-are still substantial undelivered capabilities. They must remain visible rather
-than being implied complete by parser progress.
+The current functional milestone is internal navigation and selector queries.
+Public handles still depend on module-private representation, whose language
+syntax has not been selected. Crawling remains undelivered; internal queries
+do not imply public-package or crawler acceptance.
 
-The [input recovery record](html-input-character-recovery.md) records the current
+The [navigation/query record](html-navigation-selectors.md) records the current
 batch and evidence. Earlier implemented behaviour is documented in the
 [component contract](../../../src/html/README.md), including links to its delivery
 records. [GI#789](https://github.com/sproates/panackelty/issues/789) remains open.

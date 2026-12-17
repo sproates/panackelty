@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [HTML navigation and selectors](records/html-navigation-selectors.md)
 - [HTML processing instructions](records/html-processing-instructions.md)
 - [HTML noscript policy and recovery](records/html-noscript-recovery.md)
 - [HTML doctype recovery and document modes](records/html-doctype-recovery.md)

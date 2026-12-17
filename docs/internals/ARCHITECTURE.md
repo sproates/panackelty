@@ -3097,3 +3097,14 @@ HTML data-state NUL is a singleton token. It reaches insertion-mode processing
 before body/table rules discard it, retaining head/frameset/after-body transitions
 and initial-newline semantics. See the
 [input recovery record](../roadmap/records/html-input-character-recovery.md).
+
+### Internal HTML query engine
+
+`src/html/query.panack` consumes parsed node arrays without changing the parser.
+It validates internal tree indices and uses a charged order index only where
+creation order differs from preorder. Selector plans are compiled completely
+before matching, with bounded explicit ancestor alternatives for mixed child and
+descendant chains. Scope boundaries and separate template fragments apply to
+selectors, navigation and text. These development indices are not the proposed
+public handles; module-private representation and packaging remain design gates.
+See the [query contract](../roadmap/records/html-navigation-selectors.md).

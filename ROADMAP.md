@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [owned-worker HTTP integration](docs/roadmap/records/crawl-http-worker-gate.md) adds an explicit native transport grant and exercises typed source routes against a real local HTTP server. Delivery takes effect on validated integration into `next`; acknowledged item delivery and the public crawl adapter remain ahead.
+
 RM#191 / GI#789: [live HTML extraction](docs/roadmap/records/html-live-extraction.md) composes the public HTTP and HTML packages in a complete single-URL selector command. Local Panackelty-server cases cover source/saved success and failures. Delivery takes effect on validated integration into `next`; crawler orchestration and comparative acceptance remain open.
 
 RM#191 / GI#789: [recovered-page preparation](docs/roadmap/records/html-recovered-preparation.md) replaces quadratic ordering/remapping with paged indices and balanced assembly. The batch targets complete extraction from 512/1,024-row recovered pages within existing defaults. Delivery takes effect on validated integration into `next`; broader conformance, comparative acceptance and crawling remain open.

@@ -65,8 +65,12 @@ The internal poll_network dispatcher also handles State reservation waits.
 Polling a live wait can make a task READY even while its operation remains
 unfinished; the next dispatch may return it to WAITING. Same-time zero-budget
 polls therefore maintain readiness without promising completion. Task-owner
-sessions do not expose an execution-level network grant. The State-poll
-regression exercises this supported transition without enabling task networking.
+sessions expose an explicit per-task native TCP/HTTP grant before their first
+pump; worker groups allow it only before start. Grants are not inherited by
+children and do not enable listeners or unrelated host services. The
+[HTTP-worker gate](../roadmap/records/crawl-http-worker-gate.md) exercises real
+requests and cancellation. The State-poll regression still exercises readiness
+without enabling task networking.
 
 Task owners count settled terminal tasks. Slots are append-only and terminal
 states are permanent, so this count cannot exceed the admitted capacity. Worker

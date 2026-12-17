@@ -1,5 +1,10 @@
 # Specification coverage
 
+The crawl HTTP-worker gate exercises real fetching/parsing through captured typed
+routes, native transport grants, denied/late/foreign grants, child non-inheritance
+and cancellation/deadline cleanup. Source/saved output and wrong-context rejection
+are covered by the focused launcher.
+
 Live HTML extraction adds a complete source workflow and fourteen verified
 saved-v10 HTTP scenarios using a local Panackelty server, including empty
 selections, exact UTF-8 output boundaries and bounded failures.

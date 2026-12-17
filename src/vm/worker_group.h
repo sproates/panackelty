@@ -43,6 +43,9 @@ VMTaskId vm_worker_group_add_received(VMWorkerGroup *, VMWorkerQueue *, VMQueueT
 VMTaskId vm_worker_group_add_received_typed(VMWorkerGroup *, VMWorkerQueue *, VMQueueTicket,
     Function *, VMSchemaHandle *const *, size_t, uint64_t, const char **);
 bool vm_worker_group_start(VMWorkerGroup *group);
+/* Native-owner opt-in for one registered worker's TCP/HTTP clients. Only before
+ * start; no source grant, listener permission, child inheritance or URL policy. */
+bool vm_worker_group_enable_network(VMWorkerGroup *, VMTaskId);
 /* Mark before pumping an operation that may normally terminate this worker.
  * Only normal completion is expected; a trap/exit/deadline remains a failure. */
 bool vm_worker_group_expect_completion(VMWorkerGroup *group, VMTaskId task);

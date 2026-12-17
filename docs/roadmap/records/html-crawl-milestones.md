@@ -16,7 +16,7 @@ comparative acceptance remain unfinished.
 | Template contents | Separately owned fragments, nested/table recovery, form/formatting isolation and extraction exclusion; [parser evidence](html-template-content.md) and opaque fragment views in the [handles batch](html-public-handles.md) | DOM patching; no shadow-root instantiation |
 | Embedded SVG and MathML | Namespaces, integration points, foreign end/start recovery, adjusted names/attributes and CDATA; delivered on validated merge of [PR #863](https://github.com/sproates/panackelty/pull/863) | General conformance and comparative acceptance; no release claim until published |
 | Queries and extraction | Saved-file title/link and product extraction; opaque handles, prepared navigation, bounded selectors, scoped text and explicit template access; [literal-name escaping and dynamic-ID extraction](html-identifier-implementation.md) on validated integration | Release publication; broader selector features and extraction ergonomics |
-| Crawling | General concurrency primitives are available | Fetching/frontier policy, typed extraction callbacks, scheduling, backpressure, cancellation, retries and result delivery as a working crawler |
+| Crawling | General concurrency primitives are available; the HTTP-worker gate proves typed handler fetching on validated integration | Fetching/frontier policy, typed extraction callbacks, scheduling, backpressure, cancellation, retries and result delivery as a working crawler |
 | Applications and acceptance | Saved-page examples and pinned reference corpora exercise parser subsets; the live extraction batch connects HTTP to public parsing/querying on validated integration | Complete practical scraping applications; comparison with Beautiful Soup/Scrapy on correctness, ergonomics and performance; public package/release acceptance |
 
 [HTML packaging](html-package.md) is delivered on `next` through [PR #874](https://github.com/sproates/panackelty/pull/874).
@@ -32,8 +32,9 @@ or crawler acceptance.
 
 [Recovered-page preparation](html-recovered-preparation.md) is delivered through PR #876,
 closing the default-budget rejection of larger recovered table fragments.
-The current batch is [live extraction](html-live-extraction.md): a complete single-URL
-HTTP/HTML application, with crawler orchestration still ahead.
+[Live extraction](html-live-extraction.md) is delivered through PR #877. The current
+batch is the [HTTP-worker gate](crawl-http-worker-gate.md), connecting typed handlers
+to real HTTP under an explicit native grant. Crawler orchestration remains ahead.
 The [package record](html-package.md) retains installed-consumer evidence. Earlier implemented behaviour is documented in the
 [component contract](../../../packages/html/src/README.md), including links to its delivery
 records. [GI#789](https://github.com/sproates/panackelty/issues/789) remains open.

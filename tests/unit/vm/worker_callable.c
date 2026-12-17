@@ -1,3 +1,4 @@
+#include "platform.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -9,6 +10,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <dirent.h>
+#include <sys/stat.h>
 
 static char *params[] = {"context", "fail"};
 static Instruction code[] = {{.op = OP_LOAD, .name = "fail"},
@@ -179,4 +183,154 @@ void worker_dispatch_artifact(const char *path)
     vm_worker_group_destroy(group);
     free_program(&loaded);
     puts("compiled contextual worker dispatch: ok");
+}
+
+/* The same source-authored route closures run under a native worker owner.
+ * No source scheduler or crawler API is implied by this integration probe. */
+static size_t http_probe_descriptors(void)
+{
+    /* /dev/fd is available on both supported native test platforms. Counting
+     * this process observes worker-owned sockets, unlike the template VM. */
+    DIR *directory = opendir("/dev/fd");
+    assert(directory);
+    size_t count = 0;
+    struct dirent *entry;
+    while ((entry = readdir(directory))) {
+        if (entry->d_name[0] >= '0' && entry->d_name[0] <= '9') count++;
+    }
+    assert(!closedir(directory));
+    return count;
+}
+
+static off_t http_probe_received(const char *path)
+{
+    struct stat status;
+    assert(!stat(path, &status));
+    return status.st_size;
+}
+
+void worker_http_artifact(const char *path, const char *url, const char *received)
+{
+    FILE *file = fopen(path, "rb");
+    assert(file && !fseek(file, 0, SEEK_END));
+    long length = ftell(file);
+    assert(length > 0 && length < 16777216 && !fseek(file, 0, SEEK_SET));
+    uint8_t *wire = malloc((size_t)length);
+    assert(wire && fread(wire, 1, (size_t)length, file) == (size_t)length && !fclose(file));
+    Program loaded = {0};
+    const char *error = NULL;
+    assert(decode(wire, (size_t)length, &loaded, &error) && verify(&loaded, &error));
+    free(wire);
+    assert(loaded.verified_typed && loaded.typed_version == 10);
+    Function *factory = NULL;
+    for (size_t i = 0; i < loaded.count; i++) {
+        if (!strcmp(loaded.functions[i].name, "jobs")) {
+            assert(!factory);
+            factory = &loaded.functions[i];
+        }
+    }
+    assert(factory);
+    VM vm = {.program = &loaded};
+    enum { SUCCESS, DENIED, CANCEL, DEADLINE, HTTP_ERROR, CASES };
+    for (size_t mode = 0; mode < CASES; mode++) {
+        size_t descriptors = http_probe_descriptors();
+        off_t before_request = http_probe_received(received);
+        char address[1024];
+        int size = snprintf(address, sizeof(address), "%s/%s", url,
+            mode == CANCEL || mode == DEADLINE ? "slow" : mode == HTTP_ERROR ? "missing" : "page");
+        assert(size > 0 && (size_t)size < sizeof(address));
+        Value *input = value_data(V_STR, (const uint8_t *)address, (size_t)size);
+        Value *jobs = execute(&vm, factory, &input);
+        release(input);
+        assert(jobs && !vm.error && jobs->kind == V_ARRAY && jobs->as.sequence.count == 2);
+        VMWorkerGroup *group = vm_worker_group_create(&vm, 2, 1, &error);
+        assert(group && !error);
+        VMTaskId tasks[2];
+        size_t count = mode == SUCCESS ? 2 : 1;
+        for (size_t i = 0; i < count; i++) {
+            tasks[i] = vm_worker_group_add_callable(group, jobs->as.sequence.items[i], NULL, 0,
+                mode == DEADLINE ? 1 : UINT64_MAX, &error);
+            assert(tasks[i].slot && !error && vm_worker_group_expect_completion(group, tasks[i]));
+            assert(!vm_worker_group_enable_network(group, (VMTaskId){tasks[i].session + 1, tasks[i].slot}));
+            if (mode != DENIED) assert(vm_worker_group_enable_network(group, tasks[i]));
+        }
+        release(jobs); /* The admitted workers now own both typed route captures. */
+        assert(vm_worker_group_start(group));
+        assert(!vm_worker_group_enable_network(group, tasks[0]));
+        bool interrupted = false;
+        for (size_t turn = 0; !vm_worker_group_done(group); turn++) {
+            assert(turn < 10000 && vm_worker_group_pump(group, 0, 2048));
+            if ((mode == CANCEL || mode == DEADLINE) &&
+                http_probe_received(received) > before_request &&
+                vm_worker_group_status(group, tasks[0]) == TASK_WAITING) {
+                /* The peer has received /slow; the worker still has a pending read.
+                 * Observe live worker descriptors before requesting teardown. */
+                assert(http_probe_descriptors() > descriptors);
+                if (mode == CANCEL) vm_worker_group_stop(group);
+                else assert(vm_worker_group_pump(group, 1, 0));
+                interrupted = true;
+                break;
+            }
+            if (!vm_worker_group_done(group)) {
+                struct timespec pause = {0, 1000000};
+                assert(!nanosleep(&pause, NULL));
+            }
+        }
+        assert(vm_worker_group_done(group));
+        if (mode == SUCCESS || mode == HTTP_ERROR) {
+            assert(!vm_worker_group_failed(group));
+            for (size_t i = 0; i < count; i++) {
+                Value *result = vm_worker_group_result(group, tasks[i]);
+                assert(result && result->kind == V_VARIANT && result->as.named.count == 1);
+                if (mode == HTTP_ERROR) {
+                    assert(!strcmp(result->as.named.name, "Error"));
+                    text_is(result->as.named.values[0], "unexpected HTTP status");
+                } else {
+                    assert(!strcmp(result->as.named.name, "Ok"));
+                    Value *item = result->as.named.values[0];
+                    text_is(field(item, "key"), i ? "detail:7" : "listing");
+                    text_is(field(item, "text"), "Shop");
+                }
+                VMWorkerOutcome outcome;
+                assert(vm_worker_group_next(group, &outcome) && outcome.reason == WORKER_EXPECTED);
+            }
+        } else {
+            assert(!vm_worker_group_result(group, tasks[0]));
+            if (mode == DENIED) {
+                assert(vm_worker_group_failed(group));
+                assert(vm_worker_group_error(group, tasks[0]));
+                assert(strstr(vm_worker_group_error(group, tasks[0]), "HTTP transport is unavailable"));
+            } else {
+                assert(interrupted && vm_worker_group_status(group, tasks[0]) == TASK_CANCELLED);
+            }
+        }
+        vm_worker_group_stop(group);
+        vm_worker_group_destroy(group);
+        assert(!vm.error && http_probe_descriptors() == descriptors);
+    }
+    /* A granted parent does not confer transport authority on a child. */
+    char address[1024];
+    int size = snprintf(address, sizeof(address), "%s/slow", url);
+    assert(size > 0 && (size_t)size < sizeof(address));
+    Value *input = value_data(V_STR, (const uint8_t *)address, (size_t)size);
+    Value *jobs = execute(&vm, factory, &input);
+    release(input);
+    assert(jobs && !vm.error);
+    VMTasks *session = vm_tasks_create(&vm, 2, 1, &error);
+    assert(session && !error);
+    VMTaskId parent = vm_tasks_spawn_callable(session, (VMTaskId){0}, jobs->as.sequence.items[0],
+        NULL, 0, UINT64_MAX, &error);
+    VMTaskId child = vm_tasks_spawn_callable(session, parent, jobs->as.sequence.items[1],
+        NULL, 0, UINT64_MAX, &error);
+    assert(parent.slot && child.slot && !error && vm_tasks_enable_network(session, parent));
+    release(jobs);
+    for (size_t turn = 0; vm_tasks_status(session, child) == TASK_READY; turn++) {
+        assert(turn < 1000 && vm_tasks_pump(session, 0, 2048));
+    }
+    assert(vm_tasks_status(session, child) == TASK_TRAPPED);
+    assert(vm_tasks_error(session, child));
+    assert(strstr(vm_tasks_error(session, child), "HTTP transport is unavailable"));
+    vm_tasks_destroy(session);
+    free_program(&loaded);
+    puts("typed HTTP workers: grants, captures, results, denial, cancellation and deadline passed");
 }

@@ -3,10 +3,11 @@
 
 #include "vm.h"
 
-/* Experimental, single-thread native task owner. No stable ABI, source spawning,
- * OS callbacks or network service is implied. Async functions use typed read
- * completions or owner-enabled worker operations; ordinary functions retain fake print waits. The
- * template VM's verified program and snapshots must outlive the session. */
+/* Experimental, single-thread native task owner. No stable ABI, source spawning
+ * or OS callback API. Network service requires an explicit native grant. Async
+ * functions use typed read completions or owner-enabled worker operations;
+ * ordinary functions retain fake print waits. The template VM's verified program
+ * and snapshots must outlive the session. */
 typedef struct VMTasks VMTasks;
 
 typedef struct {
@@ -44,6 +45,10 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
  */
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
                         uint64_t deadline, const char **error);
+/* Explicit native-owner permission for this task's TCP/HTTP client operations.
+ * Grant before the session's first pump (including a zero-budget pump). Never
+ * inherited by children; grants neither listeners nor other host services. */
+bool vm_tasks_enable_network(VMTasks *, VMTaskId);
 /* Native synchronous typed entry with a closed generic environment. */
 VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,
     VMSchemaHandle *const *, size_t, uint64_t, const char **);

@@ -19,8 +19,7 @@ comparative acceptance remain unfinished.
 | Crawling | General concurrency primitives are available | Fetching/frontier policy, typed extraction callbacks, scheduling, backpressure, cancellation, retries and result delivery as a working crawler |
 | Applications and acceptance | Saved-page examples and pinned reference corpora exercise parser subsets | Complete practical scraping applications; comparison with Beautiful Soup/Scrapy on correctness, ergonomics and performance; public package/release acceptance |
 
-The current batch is [HTML packaging](html-package.md), delivered on validated
-integration into `next`.
+[HTML packaging](html-package.md) is delivered on `next` through [PR #874](https://github.com/sproates/panackelty/pull/874).
 The [opaque record implementation](opaque-record-implementation.md) supplies
 the approved module-private representation prerequisite on validated integration.
 The [public handles batch](html-public-handles.md) implements the

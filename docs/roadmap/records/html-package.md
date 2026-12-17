@@ -1,6 +1,6 @@
 # HTML package and installed consumers
 
-17 December 2026. RM#191 / GI#789. Delivery takes effect on validated integration into `next`.
+17 December 2026. RM#191 / GI#789. Delivered on `next` through [PR #874](https://github.com/sproates/panackelty/pull/874).
 
 Applications consume `panackelty.html` through a local manifest dependency named
 `html` and `import html/document as html`. The only export is the public facade;
@@ -32,14 +32,19 @@ first Linux run passed the archive step (8m42s) but reached the old whole-job
 limit during subsequent Git checks. macOS passed. All steps and assertions stay
 in place; the final hosted run must complete them on both platforms.
 
-Packaging changes require full `make check`, plus exact-head hosted integration
-checks. The staged package preflight, 81 coverage-integrity checks, fixture
-inventory and documentation checks passed. Independent review corrected the
-installed inventory and tightened hidden-module diagnostic assertions. The first
-full run exposed doubled separators in a macOS temporary path used by the new
-test manifest; canonicalising the test paths fixes that defect. Final local and
-exact-head hosted results are recorded in the delivery PR and
-[GI#789](https://github.com/sproates/panackelty/issues/789) before integration.
+Acceptance is established by the affected installed inventory, relocation,
+source/saved examples, privacy/error cases and complete HTML suites, plus
+81 coverage-integrity checks, fixture inventory and documentation checks.
+Unit/bootstrap phases also passed. The broad aggregate was deliberately stopped
+after the relevant checks; no full `make check` pass is claimed.
+
+Independent review corrected the installed inventory and tightened hidden-module
+diagnostic assertions. Archive testing exposed doubled separators in a macOS
+temporary path used by the test manifest; canonicalising the test paths fixed
+that defect. The explicit doubled-separator regression and distribution harness
+passed. All hosted checks passed on `220597a93d5f7dbda4e4fc1290aa79faeb3211db`,
+including Linux and macOS package/TLS acceptance. The merge tree matches that
+validated head.
 
 ## Performance and remaining work
 

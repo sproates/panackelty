@@ -102,6 +102,8 @@ bool vm_tasks_complete_worker(VMTasks *, VMOperationId, VMWorkerOperation, Value
  * The owner must decide admission without retaining the original input. */
 typedef bool (*VMWorkerAdmission)(void *, VMOperationId, VMWorkerOperation, Value *, Value *);
 bool vm_tasks_worker_admission(VMTasks *, uint64_t, VMWorkerAdmission, void *);
+/* Shared native adapter identity namespace; owning-thread only, zero on exhaustion. */
+uint64_t vm_worker_owner_identity(void);
 bool vm_tasks_worker_owner(VMTasks *, uint64_t, bool);
 VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation);
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error);

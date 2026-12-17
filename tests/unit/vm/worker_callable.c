@@ -6,6 +6,7 @@
 #include "verify.h"
 #include "worker_service.h"
 #include "crawl_delivery.h"
+#include "crawl_emitter.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -306,6 +307,186 @@ static void crawl_delivery_contracts(VMSchemaHandle *type, Value *item)
     puts("crawl delivery: bounded typed items, acknowledgement, cancellation and finalisation passed");
 }
 
+static void crawl_emitter_contracts(VM *vm, const char *base)
+{
+    Function *handler = NULL;
+    for (size_t i = 0; i < vm->program->count; i++)
+        if (!strcmp(vm->program->functions[i].name, "emit_titles")) handler = &vm->program->functions[i];
+    assert(handler);
+    VMSchemaCall *call = NULL;
+    assert(vm_schema_call_create(vm->program->schema_owner,
+        (uint32_t)(handler - vm->program->functions), NULL, 0, &call) == SCHEMA_OK);
+    VMSchemaHandle *endpoint_type = vm_schema_call_parameter(call, 1);
+    enum { EMIT_OK, EMIT_FAILED, EMIT_UNKNOWN, CANCEL_QUEUED, CANCEL_SUBMITTED,
+        CANCEL_ACKNOWLEDGED, WRONG_ENDPOINT, SWAPPED_ENDPOINT, BYTE_LIMIT, EMIT_CASES };
+    Value *stale = NULL;
+    for (size_t mode = 0; mode < EMIT_CASES; mode++) {
+        const char *error = NULL;
+        VMWorkerGroup *group = vm_worker_group_create(vm, 2, 1, &error);
+        assert(group && !error);
+        VMCrawlEmitter *owner = vm_crawl_emitter_create(group, endpoint_type,
+            mode == BYTE_LIMIT ? 1 : 65536, 128, 4096);
+        assert(owner && !vm_crawl_emitter_create(group, endpoint_type, 65536, 128, 4096));
+        Value *endpoints[] = {vm_crawl_emitter_prepare(owner), vm_crawl_emitter_prepare(owner)};
+        assert(endpoints[0] && endpoints[1] && !vm_crawl_emitter_prepare(owner));
+        char address[1024];
+        int length = snprintf(address, sizeof(address), "%s/page", base);
+        assert(length > 0 && (size_t)length < sizeof(address));
+        Value *url = value_data(V_STR, (const uint8_t *)address, (size_t)length);
+        VMTaskId tasks[2];
+        size_t workers = mode == EMIT_OK ? 2 : 1;
+        for (size_t i = 0; i < workers; i++) {
+            Value *arguments[] = {url, mode == WRONG_ENDPOINT ? stale : mode == SWAPPED_ENDPOINT ? endpoints[1] : endpoints[i]};
+            assert(arguments[1]);
+            tasks[i] = vm_worker_group_add(group, handler, arguments, UINT64_MAX, &error);
+            assert(tasks[i].slot && !error);
+            assert(!vm_crawl_emitter_bind(owner, endpoints[i], (VMTaskId){tasks[i].session + 1, tasks[i].slot}));
+            assert(vm_crawl_emitter_bind(owner, endpoints[i], tasks[i]));
+            assert(!vm_crawl_emitter_bind(owner, endpoints[i], tasks[i]));
+            assert(!vm_crawl_emitter_bind(owner, endpoints[1 - i], tasks[i]));
+            assert(vm_worker_group_enable_network(group, tasks[i]));
+            assert(vm_worker_group_expect_completion(group, tasks[i]));
+        }
+        release(url);
+        if (!stale) stale = retain(endpoints[0]);
+        release(endpoints[0]); release(endpoints[1]);
+        assert(vm_worker_group_start(group));
+        assert(!vm_crawl_emitter_destroy(owner));
+        size_t delivered = 0;
+        bool cancelled = false, observed_wait = false;
+        if (mode == EMIT_OK) {
+            for (size_t turn = 0; vm_crawl_emitter_report(owner).pending != 2; turn++) {
+                assert(turn < 10000 && vm_worker_group_pump(group, 0, 2048));
+                vm_crawl_emitter_poll(owner);
+                struct timespec pause = {0, 1000000};
+                assert(!nanosleep(&pause, NULL));
+            }
+            VMQueueTicket tickets[2];
+            Value *item;
+            for (size_t i = 0; i < 2; i++) {
+                assert(vm_crawl_emitter_take(owner, &tickets[i], &item));
+                text_is(field(item, "key"), "first");
+            }
+            assert(vm_crawl_emitter_report(owner).acknowledged == 0);
+            assert(vm_worker_group_pump(group, 0, 2048));
+            assert(!vm_worker_group_done(group));
+            /* Both resolutions happen without pumping a one-entry event ring. */
+            for (size_t i = 0; i < 2; i++)
+                assert(vm_crawl_emitter_resolve(owner, tickets[i], CRAWL_ITEM_ACKNOWLEDGED));
+            size_t queued = 0, waiting = 0;
+            VMOperationId retained = {0};
+            for (size_t i = 0; i < 2; i++) {
+                VMOperationId operation;
+                Value *endpoint, *input;
+                assert(vm_worker_group_request(group, tasks[i], &operation, &endpoint, &input));
+                VMTaskWait state = vm_worker_group_wait(group, operation);
+                if (state == TASK_WAIT_QUEUED) queued++;
+                else { assert(state == TASK_WAIT_WORKER_SEND); waiting++; retained = operation; }
+            }
+            assert(queued == 1 && waiting == 1);
+            /* First source resumes and emits again before its peer's completion
+             * can be delivered. The retained peer completion must win capacity. */
+            assert(vm_worker_group_pump(group, 0, 2048));
+            assert(vm_crawl_emitter_take(owner, &tickets[0], &item));
+            text_is(field(item, "key"), "second");
+            assert(vm_worker_group_wait(group, retained) == TASK_WAIT_QUEUED);
+            assert(vm_crawl_emitter_resolve(owner, tickets[0], CRAWL_ITEM_ACKNOWLEDGED));
+            delivered = 3;
+            observed_wait = true;
+        }
+        for (size_t turn = 0; !vm_worker_group_done(group); turn++) {
+            assert(turn < 10000 && vm_worker_group_pump(group, 0, 2048));
+            vm_crawl_emitter_poll(owner);
+            VMCrawlDeliveryReport report = vm_crawl_emitter_report(owner);
+            if (mode == CANCEL_QUEUED && report.pending) {
+                vm_worker_group_stop(group);
+                VMQueueTicket suppressed;
+                Value *item;
+                /* take itself must reconcile cancellation before submission. */
+                assert(!vm_crawl_emitter_take(owner, &suppressed, &item));
+                assert(vm_crawl_emitter_report(owner).rejected == 1);
+                cancelled = true;
+                break;
+            }
+            VMQueueTicket ticket;
+            Value *item;
+            while (vm_crawl_emitter_take(owner, &ticket, &item)) {
+                text_is(field(item, "text"), "Shop");
+                assert(!vm_worker_group_done(group));
+                assert(!vm_crawl_emitter_begin_finalise(owner));
+                /* Pumping without acknowledgement cannot finish the source call. */
+                VMCrawlDeliveryReport before = vm_crawl_emitter_report(owner);
+                for (size_t pause = 0; pause < 3; pause++) {
+                    assert(vm_worker_group_pump(group, 0, 2048));
+                    vm_crawl_emitter_poll(owner);
+                }
+                assert(vm_crawl_emitter_report(owner).acknowledged == before.acknowledged);
+                assert(!vm_worker_group_done(group));
+                observed_wait = true;
+                if (mode == CANCEL_SUBMITTED) {
+                    vm_worker_group_stop(group);
+                    vm_crawl_emitter_poll(owner);
+                    assert(vm_crawl_emitter_report(owner).submitted == 1);
+                    assert(!vm_crawl_emitter_destroy(owner));
+                    assert(vm_crawl_emitter_resolve(owner, ticket, CRAWL_ITEM_UNKNOWN));
+                    cancelled = true;
+                    break;
+                }
+                assert(!vm_crawl_emitter_resolve(owner, (VMQueueTicket){ticket.owner + 1, ticket.id}, CRAWL_ITEM_ACKNOWLEDGED));
+                VMCrawlItemOutcome outcome = mode == EMIT_FAILED ? CRAWL_ITEM_FAILED :
+                    mode == EMIT_UNKNOWN ? CRAWL_ITEM_UNKNOWN : CRAWL_ITEM_ACKNOWLEDGED;
+                assert(vm_crawl_emitter_resolve(owner, ticket, outcome));
+                assert(!vm_crawl_emitter_resolve(owner, ticket, outcome));
+                delivered++;
+                if (mode == CANCEL_ACKNOWLEDGED) {
+                    vm_worker_group_stop(group); /* Ack is enqueued but source has not resumed. */
+                    vm_crawl_emitter_poll(owner);
+                    cancelled = true;
+                    break;
+                }
+            }
+            if (cancelled) break;
+            if (!vm_worker_group_done(group)) {
+                struct timespec pause = {0, 1000000};
+                assert(!nanosleep(&pause, NULL));
+            }
+        }
+        VMCrawlDeliveryReport report = vm_crawl_emitter_report(owner);
+        if (mode == EMIT_OK) {
+            assert(observed_wait && delivered == 4 && report.acknowledged == 4);
+            for (size_t i = 0; i < workers; i++) {
+                Value *result = vm_worker_group_result(group, tasks[i]);
+                assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, "Ok"));
+                Value *expected = value_size(2);
+                assert(expected && value_equal(result->as.named.values[0], expected));
+                release(expected);
+            }
+        } else if (mode == CANCEL_QUEUED) {
+            assert(cancelled && report.rejected == 1 && !report.acknowledged && !report.unknown);
+        } else if (mode == CANCEL_SUBMITTED) {
+            assert(cancelled && observed_wait && report.unknown == 1 && !report.acknowledged);
+        } else if (mode == CANCEL_ACKNOWLEDGED) {
+            assert(cancelled && report.acknowledged == 1 && !report.unknown);
+        } else {
+            Value *result = vm_worker_group_result(group, tasks[0]);
+            assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, "Error"));
+            text_is(result->as.named.values[0], mode == EMIT_FAILED ? "sink rejected item" :
+                mode == EMIT_UNKNOWN ? "sink outcome unknown" :
+                mode == BYTE_LIMIT ? "crawl item limit" : "invalid crawl output authority");
+            assert(report.accepted == (mode == EMIT_FAILED || mode == EMIT_UNKNOWN ? 1 : 0));
+            assert(!report.acknowledged);
+        }
+        assert(!report.pending && !report.submitted);
+        assert(vm_crawl_emitter_begin_finalise(owner));
+        assert(vm_crawl_emitter_finish(owner, mode != EMIT_FAILED));
+        assert(vm_crawl_emitter_destroy(owner));
+        vm_worker_group_destroy(group);
+    }
+    release(stale);
+    vm_schema_call_release(call);
+    puts("crawl source emission: acknowledged waits, authority, pressure and cancellation passed");
+}
+
 void worker_http_artifact(const char *path, const char *url, const char *received)
 {
     FILE *file = fopen(path, "rb");
@@ -461,6 +642,7 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     assert(vm_tasks_error(session, child));
     assert(strstr(vm_tasks_error(session, child), "HTTP transport is unavailable"));
     vm_tasks_destroy(session);
+    crawl_emitter_contracts(&vm, url);
     vm_schema_call_release(item_contract);
     free_program(&loaded);
     puts("typed HTTP workers: grants, captures, results, denial, cancellation and deadline passed");

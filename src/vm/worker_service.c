@@ -16,7 +16,6 @@ typedef struct {
     Value *rejection; /* Borrows one of the service's preallocated errors. */
 } SourceWait;
 
-static uint64_t last_service;
 static bool source_admit(void *, VMOperationId, VMWorkerOperation, Value *, Value *);
 
 struct VMWorkerService {
@@ -50,7 +49,7 @@ VMWorkerService *vm_worker_service_create_configured(VMWorkerGroup *const *group
         group_count > SIZE_MAX / sizeof(VMWorkerWaits *) ||
         queue_count > SIZE_MAX / sizeof(VMWorkerQueue *) || capacity > SIZE_MAX / group_count ||
         capacity * group_count > SIZE_MAX / sizeof(Invocation) ||
-        capacity * group_count > SIZE_MAX / queue_count || last_service == UINT64_MAX) {
+        capacity * group_count > SIZE_MAX / queue_count) {
         return NULL;
     }
     for (size_t i = 0; i < group_count; i++) {
@@ -136,7 +135,8 @@ VMWorkerService *vm_worker_service_create_configured(VMWorkerGroup *const *group
             goto fail;
         }
     }
-    service->identity = ++last_service;
+    service->identity = vm_worker_owner_identity();
+    if (!service->identity) goto fail;
     return service;
 fail:
     vm_worker_service_destroy(service);
